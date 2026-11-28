@@ -7,7 +7,8 @@ Usage:
 REALROM_EXTRA_POSTSCRIPT=SwitchLabelCensus.java. One dir: prints a language x analyzer x kind
 count table (sites keyed by row/site/function, so a site shared by several rows counts per row).
 Two dirs (baseline then candidate): additionally lists every site whose `kind` differs between
-the two, and sites present on only one side.
+the two, every site whose cases/labels/default changed at the same kind (grm-w2rm), and
+sites present on only one side.
 """
 import collections
 import glob
@@ -67,8 +68,20 @@ def main():
                       a[k]["kind"], b[k]["kind"]))
                 print("   base: " + a[k]["line"][:230])
                 print("   cand: " + b[k]["line"][:230])
-        print("changed=%d  only-baseline=%d  only-candidate=%d" %
-              (n, len(set(a) - set(b)), len(set(b) - set(a))))
+        # grm-w2rm: a label-count/default change at the same kind (e.g. a table's repeated
+        # handlers gaining their own labels) is movement too, and the kind diff cannot see it.
+        print("== same kind, cases/labels/default CHANGED ==")
+        m = 0
+        for k in sorted(set(a) & set(b)):
+            fa = tuple(a[k].get(f) for f in ("cases", "labels", "default"))
+            fb = tuple(b[k].get(f) for f in ("cases", "labels", "default"))
+            if a[k]["kind"] == b[k]["kind"] and fa != fb:
+                m += 1
+                print("%s %s fn=%s analyzer=%s kind=%s: cases/labels/default %s -> %s" %
+                      (k[0], k[1], k[2], a[k]["analyzer"], a[k]["kind"], "/".join(map(str, fa)),
+                       "/".join(map(str, fb))))
+        print("changed=%d  relabelled=%d  only-baseline=%d  only-candidate=%d" %
+              (n, m, len(set(a) - set(b)), len(set(b) - set(a))))
         for k in sorted(set(a) ^ set(b)):
             print("only-%s %s %s fn=%s" % ("base" if k in a else "cand", k[0], k[1], k[2]))
 
