@@ -189,7 +189,7 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
-| _(none)_ | | | |
+| `grm-hf5h.36` | Decompiler: print the switch default case last | ghidra PR | **Ready.** Push: `git -C <your ghidra-pr9656 clone> push fork grm-hf5h.36-default-case-last` (`fork` = your GitHub fork; the branch lives in that clone's worktree `../ghidra-pr-hf5h36`), then open it with `python -I tools/upstream-draft.py grm-hf5h.36`. One commit `ad4b892a88` on freshly fetched `upstream/master` `da1389b1a8`, `block.cc` +17 / `block.hh` +3. WSL `decomp_test_dbg` on the branch is identical to unpatched master (758 datatests pass, unittests 183/205, same failure lists). No test added: a datatest would be a new file. Prior art: none (no open PR/issue on case print order; `#10218` touches only `jumptable.*`) |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
 re-checked 2026-10-10; `#10001` and `#10027`-`#10030` rows checked 2026-10-25, `#10027` again 2026-10-26 and retired 2026-10-27; `#10087` and `#9656` re-checked 2026-11-03 (both replies posted). `ghidra-snes#6` and `#10085`/`#10086` re-checked 2026-11-07. `#10216`-`#10218` (the three switch-label PRs) added 2026-11-14. `#9655` third-direction comment posted 2026-11-14. `#10223` (`grm-hf5h.4`) and the `grm-hf5h.13` draft added 2026-11-15; the latter opened as `#10225` 2026-11-16. `#10224` (third-party superset of `#10087`) noted 2026-11-16; `#10224`, `#10087` and `#9656` re-checked 2026-11-22; your CMOS (zp) reply on `#10224` posted 2026-11-23 (`grm-0xl1`). Re-check before acting on it, and before re-deriving anything a row covers.
