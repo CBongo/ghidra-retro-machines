@@ -242,7 +242,9 @@ copy) and puts the title, a blank line, then the body on the clipboard.
 **Writing or refreshing a draft is not done until the owner's TODO points at it.** In the same
 session, add (or update) the bead's row in `docs/human-research-todo.md` section 5a, "Drafted,
 waiting for you to post": bead, draft title, issue or PR, and anything the owner must do first
-(push a branch, wait on another item). Then run `python -I tools/upstream-draft.py --audit`, which
+(push a branch, wait on another item). A draft that waits on an item already posted goes in that
+item's row of the "Current state" table instead (e.g. a follow-up gated on a maintainer's
+answer). Then run `python -I tools/upstream-draft.py --audit`, which
 lists every drafted bead the TODO never names and must report 0. One draft per bead: the tool
 posts the LAST block, so a second, independent draft goes on its own bead. When the owner says an
 item is posted, move its row to the "Current state" table with the link; if they decline it,
