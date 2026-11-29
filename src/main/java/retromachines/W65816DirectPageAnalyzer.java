@@ -779,7 +779,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				queued.remove(g);
 				Set<Integer> s = seen.computeIfAbsent(g, k -> new LinkedHashSet<>());
 				int before = s.size();
-				knownEntryDpsBySource(sources.get(g), states, byValue).values()
+				knownEntryDpsBySource(g.getEntryPoint(), sources.get(g), states, byValue).values()
 						.forEach(s::addAll);
 				if (s.size() == before) {
 					continue;
@@ -802,7 +802,8 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			// The final count of known and ignored ways in, against the final walks.
 			for (Map.Entry<Function, Integer> e : entry.entrySet()) {
 				List<Address> src = sources.get(e.getKey());
-				int known = knownEntryDpsBySource(src, states, byValue).size();
+				int known = knownEntryDpsBySource(e.getKey().getEntryPoint(), src, states, byValue)
+						.size();
 				seeds.put(e.getKey(), new Seed(e.getValue(), Set.copyOf(seen.get(e.getKey())),
 					known, src.size() - known));
 			}
@@ -851,7 +852,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		 * instruction, outside every function, not reached by its walk, or DP unknown there) is
 		 * absent. A source inside overlapping bodies may carry more than one.
 		 */
-		private Map<Address, Set<Integer>> knownEntryDpsBySource(List<Address> src,
+		private Map<Address, Set<Integer>> knownEntryDpsBySource(Address entry, List<Address> src,
 				Map<Function, Map<Address, State>> states,
 				Map<Function, Map<Integer, Map<Address, State>>> byValue) {
 			Map<Address, Set<Integer>> out = new LinkedHashMap<>();
@@ -869,7 +870,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 						if (st == null) {
 							continue;
 						}
-						int v = W65816FarCall.flow(ins).isCall() ? st.dp : transfer(ins, st).dp;
+						int v = wayInDp(entry, ins, st);
 						if (v != UNKNOWN) {
 							out.computeIfAbsent(s, k -> new LinkedHashSet<>()).add(v);
 						}
@@ -877,6 +878,25 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			return out;
+		}
+
+		/**
+		 * The DP the way in at {@code ins} hands {@code entry}, from the source's state {@code st}.
+		 * A call INTO the entry carries the DP the caller holds at the call. Any other way in (a
+		 * jump, or the fall-through RETURN of a call to something else, which {@code entrySources}
+		 * counts when the call is the instruction just before the entry) carries the DP after the
+		 * instruction, so the callee's exit summary applies (grm-9nxj.60, the sibling of the DBR
+		 * analyzer's {@code wayInDbr}, grm-9nxj.59).
+		 */
+		private int wayInDp(Address entry, Instruction ins, State st) {
+			if (W65816FarCall.flow(ins).isCall()) {
+				for (Address t : ins.getFlows()) {
+					if (t.equals(entry)) {
+						return st.dp;
+					}
+				}
+			}
+			return transfer(ins, st).dp;
 		}
 
 		/** A walk whose jumps are yet to be scanned; {@code owner} null for a dispatch root. */
