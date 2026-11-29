@@ -456,6 +456,7 @@ public class DbrCensusProbe extends GhidraScript {
 			for (int i = 0; i < 8 && p != null; i++, p = p.getPrevious()) back.add(0, p.getAddress() + " " + p);
 			for (String b : back) println("DBR       " + b);
 		}
+		for (String line : diag.waysIn(fn.f.getEntryPoint())) println("DBR   wayin " + line);   // the seed solver's ways in
 		for (String line : diag.states(a)) println("DBR   walk " + line);   // the analyzer's own states
 		int n = 0;
 		for (Instruction in : fn.ins) {

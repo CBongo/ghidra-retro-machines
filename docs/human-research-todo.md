@@ -56,6 +56,20 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
+- [ ] **w_ff3: what sets DBR to $7E before FUN_c3cdea runs?** (`grm-9nxj.59` P2). You ruled DBR
+  is $7E at `c3ce1c JSR $C31206` (the handler body writes `$3649,X` / `$32c9,X` / `$35ca,X`,
+  open bus under $00). The analyzer still derives $00 there. Its static path: `c30012 JMP c3c51c`;
+  `c3c51c` does `PHB / LDA #0 / PHA / PLB` (an explicit $00); it calls `c300c0`, `c368fa`, `c3c586`,
+  `c3c576`, `JSL d4cd48`, `JSL c3a424`, `c31114`, `c3dd73`, `JSL d4cf3b` (all summarised as
+  DBR-preserving, or exiting $00), then `JSR c3c5a5`; the loop there dispatches `JSR ($C406,X)`,
+  whose slots 22/23 are `c3cdea`. No dispatch handler in that table exits with $7E. One emulator
+  breakpoint at `c3cdea` (read DB, then step back or watch the last PLB/MVN) would name the
+  instruction that sets $7E. Is it on this path (a callee we misread), or does `c3cdea` really run
+  from somewhere else, such as a callback through RAM?
+  - **Why it matters:** it decides whether the remaining 4 operands (`c31206`) are an analyzer
+    bug to fix or an entry we cannot see statically. The other half of the bead, `c3b211`'s
+    fall-through way in, was fixed on 2026-11-28.
+
 ---
 
 ## 2. Def-use passes on untraced titles

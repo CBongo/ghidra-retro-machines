@@ -311,6 +311,38 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			return out;
 		}
 
+		/**
+		 * The ways into the function at {@code entry} the seed solver counts (grm-9nxj.59): per
+		 * source, each walk root reaching it, that root's seed, and the DBR the way in carries.
+		 */
+		public List<String> waysIn(Address entry) {
+			List<String> out = new ArrayList<>();
+			Function g = en.program.getFunctionManager().getFunctionAt(entry);
+			if (g == null) {
+				out.add("no function at " + entry);
+				return out;
+			}
+			List<Address> src = en.entrySources(g, en.isReset(entry));
+			if (src == null) {
+				out.add("unknowable (external entry or data refs only)");
+				return out;
+			}
+			for (Address s : src) {
+				Instruction ins = en.program.getListing().getInstructionAt(s);
+				List<Address> roots = en.rootsAt(s);
+				if (ins == null || roots.isEmpty()) {
+					out.add(s + " " + (ins == null ? "no instruction" : ins) + " roots=none");
+					continue;
+				}
+				for (Address root : roots) {
+					int v = en.wayInDbr(entry, ins, en.states.get(root).get(s));
+					out.add(s + " " + ins + " root=" + root + " rootSeed=" + show(en.seedOf(root)) +
+						" sym=" + show(v) + " carries=" + show(en.resolve(v, en.seedOf(root))));
+				}
+			}
+			return out;
+		}
+
 		private static String show(int v) {
 			StringBuilder sb = new StringBuilder();
 			for (int x : expand(v)) {
@@ -1393,8 +1425,26 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			return reach.getOrDefault(a, List.of());
 		}
 
+		/**
+		 * The symbolic DBR the way in at {@code ins} hands {@code entry}, from the source's state
+		 * {@code st}. A call INTO the entry carries the DBR the caller holds at the call. Any other
+		 * way in (a jump, or the fall-through RETURN of a call to something else, which is how
+		 * {@code JSR $C378FA} at {@code c3b20e} enters {@code c3b211}, grm-9nxj.59) carries the DBR
+		 * after the instruction, so a callee's exit summary applies.
+		 */
+		private int wayInDbr(Address entry, Instruction ins, State st) {
+			if (W65816FarCall.flow(ins).isCall()) {
+				for (Address t : ins.getFlows()) {
+					if (t.equals(entry)) {
+						return st.dbr;
+					}
+				}
+			}
+			return transfer(ins, st).dbr;
+		}
+
 		/** The DBR each way in carries under the seeds known so far, by source. */
-		private Set<Integer> knownWaysIn(List<Address> src) {
+		private Set<Integer> knownWaysIn(Address entry, List<Address> src) {
 			Set<Integer> out = new LinkedHashSet<>();
 			for (Address s : src) {
 				Instruction ins = program.getListing().getInstructionAt(s);
@@ -1402,9 +1452,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 				for (Address root : rootsAt(s)) {
-					State st = states.get(root).get(s);
-					int v = W65816FarCall.flow(ins).isCall() ? st.dbr : transfer(ins, st).dbr;
-					v = resolve(v, seedOf(root));
+					int v = resolve(wayInDbr(entry, ins, states.get(root).get(s)), seedOf(root));
 					if (v != UNKNOWN) {
 						out.add(v);
 					}
@@ -1539,7 +1587,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 				Set<Integer> s = seen.computeIfAbsent(g, k -> new LinkedHashSet<>());
-				s.addAll(knownWaysIn(sources.get(g)));
+				s.addAll(knownWaysIn(g, sources.get(g)));
 				if (s.isEmpty()) {
 					continue;
 				}
@@ -1763,7 +1811,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 							out.add(m == null || m.isEmpty() ? "walkEmpty" : "notReached");
 							continue;
 						}
-						int v = W65816FarCall.flow(ins).isCall() ? st.dbr : transfer(ins, st).dbr;
+						int v = wayInDbr(g, ins, st);
 						if (resolve(v, seedOf(fe)) != UNKNOWN) {
 							continue;   // a known way in: cannot be what blocks the seed
 						}
