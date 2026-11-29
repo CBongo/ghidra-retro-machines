@@ -717,15 +717,73 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		assertRef(0x8008, 0x1e3d, RefType.WRITE);
 	}
 
-	/** A pointer to the entry that no dispatch resolved is an unknown way in. */
+	private void ref(long from, long to, RefType t) throws Exception {
+		inTx(program, "ref", () -> program.getReferenceManager().addMemoryReference(
+			addr(from), addr(to), t, SourceType.ANALYSIS, 0));
+	}
+
+	/** grm-9nxj.62: pointer-shaped data bytes are not a confirmed way in, and not a veto. */
 	@Test
-	public void dataReferenceToEntryLeavesItUnknown() throws Exception {
+	public void dataReferenceToEntryDoesNotBlockKnownCallers() throws Exception {
 		lay("0x8200", "85 3d 60", "S");
 		lay("0x8000", SET_600_CALL_8200, "C");
-		inTx(program, "pointer", () -> program.getReferenceManager().addMemoryReference(
-			addr(0x8800), addr(0x8200), RefType.DATA, SourceType.ANALYSIS, 0));
+		ref(0x8800, 0x8200, RefType.DATA);
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8200));
+	}
+
+	/** A data reference alone is no way in: the entry has none, so stays unseeded. */
+	@Test
+	public void dataReferenceAloneDoesNotSeed() throws Exception {
+		lay("0x8200", "85 3d 60", "S");
+		ref(0x8800, 0x8200, RefType.DATA);
 		analyzeAll();
 		assertNull(dpAt(0x8200));
+	}
+
+	/** An instruction's own read of the entry's bytes is no veto either. */
+	@Test
+	public void loadOfEntryBytesDoesNotBlockSeeding() throws Exception {
+		lay("0x8200", "85 3d 60", "S");
+		lay("0x8000", SET_600_CALL_8200, "C");
+		lay("0x8400", "af 00 82 00 60", "R");   // LDA $008200
+		ref(0x8400, 0x8200, RefType.READ);
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8200));
+	}
+
+	/** A computed flow reference (a resolved dispatch) is a way in, alongside a data pointer. */
+	@Test
+	public void computedFlowReferenceStillCounts() throws Exception {
+		lay("0x8200", "85 3d 60", "S");
+		lay("0x8000", SET_600_CALL_8200, "C");
+		ref(0x8800, 0x8200, RefType.DATA);
+		ref(0x8005, 0x8200, RefType.COMPUTED_JUMP);
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8200));
+	}
+
+	/** A pushed code address (PEA) no RTS-trick analyzer confirmed still vetoes. */
+	@Test
+	public void unconfirmedPeaOfEntryStillBlocksSeeding() throws Exception {
+		lay("0x8200", "85 3d 60", "S");
+		lay("0x8000", SET_600_CALL_8200, "C");
+		lay("0x8400", "f4 00 82 60", "P");   // PEA $8200 ; RTS
+		ref(0x8400, 0x8200, RefType.DATA);
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+	}
+
+	/** The same PEA backed by a computed jump (the RTS trick resolved) counts as a way in. */
+	@Test
+	public void confirmedPeaOfEntryDoesNotBlockSeeding() throws Exception {
+		lay("0x8200", "85 3d 60", "S");
+		lay("0x8000", SET_600_CALL_8200, "C");
+		lay("0x8400", "f4 00 82 60", "P");
+		ref(0x8400, 0x8200, RefType.DATA);
+		ref(0x8403, 0x8200, RefType.COMPUTED_JUMP);
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8200));
 	}
 
 	/** An external entry point (a vector target) is never seeded. */

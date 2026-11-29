@@ -104,10 +104,10 @@ import ghidra.util.task.TaskMonitor;
  * program, since an entry's DP depends on callers outside the analyzed set.
  *
  * <p><b>Limits.</b> A function reached only from somewhere unknown -- an unresolved computed jump,
- * a vector, a pointer table no dispatch resolved -- keeps an unknown entry, and a vector target
- * or pointer-table entry never seeds; a routine that really is entered with several DPs is
- * seeded wrongly if only one of them is known (hence the bookmark); a {@code PHD} whose {@code PLD} is in another
- * function is not paired; transfers ({@code TAX}, {@code TXA}...) and arithmetic forget the
+ * a vector -- keeps an unknown entry, and a vector target never seeds; a pointer table no
+ * dispatch resolved is not a confirmed way in and is ignored; a routine that really is entered
+ * with several DPs is seeded wrongly if only one of them is known (hence the bookmark); a
+ * {@code PHD} whose {@code PLD} is in another function is not paired; transfers ({@code TAX}, {@code TXA}...) and arithmetic forget the
  * constant; calls forget A/X/Y; a callee is assumed to preserve DP unless its body visibly
  * changes it. Stamps from an earlier run are not cleared where DP later becomes unknown.
  *
@@ -723,8 +723,10 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		 * carries a known DP and every known one carries d (owner ruling 2026-11-03: a routine
 		 * entered with arbitrary DPs is judged unlikely; {@link #seeds} records how many were
 		 * ignored, for a warning). Known ways in that disagree make the entry a CONFLICT, which is
-		 * sticky. An external entry point, and a data reference to the entry (a pointer or vector)
-		 * unless a computed jump also resolved to it, still leave it UNKNOWN.
+		 * sticky. An external entry point, and a PEA/PER of the entry's address unless a computed
+		 * jump (the RTS/RTL trick) also resolved to it, leave it UNKNOWN; any other non-flow
+		 * reference (a pointer-shaped data item, an instruction's load/store of the entry's
+		 * bytes) is neither a way in nor a veto (grm-9nxj.62).
 		 *
 		 * <p>A seeded function's ways out are judged in one walk per entry DP it has seen, and
 		 * carry the union (grm-9nxj.38). A CONFLICT entry's own walk runs with UNKNOWN, so reading
@@ -830,7 +832,9 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			for (Reference r : program.getReferenceManager().getReferencesTo(entry)) {
 				RefType t = r.getReferenceType();
 				if (!t.isFlow()) {
-					data = true;
+					// Only a pushed code address (PEA/PER) vetoes; other data refs are not a
+					// confirmed flow use of the entry (grm-9nxj.62).
+					data |= W65816FarCall.isUnconfirmedPush(program, r);
 				}
 				else {
 					computed |= t.isComputed();

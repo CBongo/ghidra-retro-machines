@@ -82,7 +82,8 @@ import ghidra.util.task.TaskMonitor;
  * ways in are ignored; disagreeing ways in leave it unknown. RESET is entered with DBR = 0 (the
  * hardware reset state); the other vectors (NMI, IRQ, ...) are entered with whatever the
  * interrupted code had, so are never seeded from the vector. A function reached from somewhere
- * unknowable (another external entry, a pointer) is left unseeded.
+ * unknowable (another external entry, or a PEA/PER of its address that no RTS/RTL-trick dispatch
+ * confirmed) is left unseeded; a pointer-shaped data item is not a confirmed way in and is ignored.
  *
  * <p><b>Summaries, thunks, dispatches</b> mirror the DP analyzer: a jump or branch into ANOTHER
  * function's entry is a tail exit judged by that function's summary (so a {@code JMP} thunk
@@ -324,7 +325,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			}
 			List<Address> src = en.entrySources(g, en.isReset(entry));
 			if (src == null) {
-				out.add("unknowable (external entry or data refs only)");
+				out.add("unknowable (external entry or unconfirmed PEA/PER only)");
 				return out;
 			}
 			for (Address s : src) {
@@ -1381,13 +1382,10 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			for (Reference r : program.getReferenceManager().getReferencesTo(entry)) {
 				RefType t = r.getReferenceType();
 				if (!t.isFlow()) {
-					// An instruction's own load/store of the entry's bytes (LDA >$c10000,X) reads
-					// memory; it cannot transfer control, so it is no way in. A pointer (DATA from
-					// data bytes or PEA) still is.
-					if (!((t.isRead() || t.isWrite()) &&
-						program.getListing().getInstructionAt(r.getFromAddress()) != null)) {
-						data = true;
-					}
+					// Only a pushed code address (PEA/PER) vetoes; a load/store of the entry's
+					// bytes or a pointer-shaped data item is not a confirmed flow use of it
+					// (grm-9nxj.62).
+					data |= W65816FarCall.isUnconfirmedPush(program, r);
 				}
 				else {
 					computed |= t.isComputed();

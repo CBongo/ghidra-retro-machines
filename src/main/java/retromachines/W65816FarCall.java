@@ -21,8 +21,10 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.FlowOverride;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.FlowType;
 import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.Reference;
 
 /**
  * The hand-made 65816 far call whose jump {@link W65816FarCallContinuationAnalyzer} has turned
@@ -101,6 +103,23 @@ final class W65816FarCall {
 			return null;   // the jump ends on a bank boundary
 		}
 		return new Shape(far ? 3 : 2, fall);
+	}
+
+	/**
+	 * Whether the non-flow reference {@code r} to a function entry still blocks the entry seed
+	 * solvers (grm-9nxj.62): only an instruction's own {@code PEA}/{@code PER} does. A pushed code
+	 * address is strong evidence of an RTS/RTL-trick way in; when the trick analyzers confirmed it,
+	 * a computed flow reference into the entry exists too and the entry is counted through that. A
+	 * pointer-shaped run of data bytes, or an instruction's load/store of the entry's bytes, is
+	 * not a confirmed use of the address as a flow target, so it is neither a way in nor a veto.
+	 */
+	static boolean isUnconfirmedPush(Program program, Reference r) {
+		Instruction from = program.getListing().getInstructionAt(r.getFromAddress());
+		if (from == null) {
+			return false;
+		}
+		String m = from.getMnemonicString();
+		return m.equalsIgnoreCase("PEA") || m.equalsIgnoreCase("PER");
 	}
 
 	/** Whether {@code ins} is a far-call jump the continuation analyzer turned into a call. */

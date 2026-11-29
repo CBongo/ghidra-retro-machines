@@ -258,14 +258,58 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
 	}
 
+	private void ref(long from, long to, RefType t) throws Exception {
+		inTx(program, "ref", () -> program.getReferenceManager().addMemoryReference(
+			addr(from), addr(to), t, SourceType.ANALYSIS, 0));
+	}
+
+	/** grm-9nxj.62: pointer-shaped data bytes are not a confirmed way in, and not a veto. */
 	@Test
-	public void aPointerToTheEntryStillBlocksSeeding() throws Exception {
+	public void aDataPointerToTheEntryDoesNotBlockSeeding() throws Exception {
 		lay("0x8200", LDA_1234 + " 60", "H");
 		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");
-		inTx(program, "ptr ref", () -> program.getReferenceManager().addMemoryReference(
-			addr(0x8f00), addr(0x8200), RefType.DATA, SourceType.ANALYSIS, 0));
+		ref(0x8f00, 0x8200, RefType.DATA);
+		analyze();
+		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
+	}
+
+	@Test
+	public void aDataPointerAloneDoesNotSeed() throws Exception {
+		lay("0x8200", LDA_1234 + " 60", "H");
+		ref(0x8f00, 0x8200, RefType.DATA);
 		analyze();
 		assertNull(dbrAt(0x8200));
+	}
+
+	@Test
+	public void aComputedFlowReferenceStillCounts() throws Exception {
+		lay("0x8200", LDA_1234 + " 60", "H");
+		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");
+		ref(0x8f00, 0x8200, RefType.DATA);
+		ref(0x8005, 0x8200, RefType.COMPUTED_JUMP);
+		analyze();
+		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
+	}
+
+	@Test
+	public void anUnconfirmedPeaOfTheEntryStillBlocksSeeding() throws Exception {
+		lay("0x8200", LDA_1234 + " 60", "H");
+		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");
+		lay("0x8400", "f4 00 82 60", "P");   // PEA $8200 ; RTS
+		ref(0x8400, 0x8200, RefType.DATA);
+		analyze();
+		assertNull(dbrAt(0x8200));
+	}
+
+	@Test
+	public void aPeaOfTheEntryBackedByAComputedJumpDoesNotBlockSeeding() throws Exception {
+		lay("0x8200", LDA_1234 + " 60", "H");
+		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");
+		lay("0x8400", "f4 00 82 60", "P");
+		ref(0x8400, 0x8200, RefType.DATA);
+		ref(0x8403, 0x8200, RefType.COMPUTED_JUMP);
+		analyze();
+		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
 	}
 
 	@Test
