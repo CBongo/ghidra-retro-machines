@@ -16,7 +16,10 @@ It writes docs/drafts/<bead>.md (gitignored -- a throwaway copy, regenerate it a
 the title, a blank line, then the body, and puts that same text on the clipboard: paste it into
 the GitHub body field, then cut the first line into the title field.
 
-Usage: python -I tools/upstream-draft.py <bead-id>
+--audit lists every bead holding a draft block that docs/human-research-todo.md never names
+(agents run it after writing or refreshing a draft; see AGENTS.md, "Upstream drafts").
+
+Usage: python -I tools/upstream-draft.py <bead-id> | --audit
 """
 import json
 import os
@@ -24,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 BLOCK = re.compile(
@@ -77,7 +81,37 @@ def set_clipboard(path):
     return "NOT copied: no clipboard tool found (open the file instead)"
 
 
+def audit():
+    """grm-hf5h.36 follow-up: every bead holding a draft block must be named somewhere in
+    docs/human-research-todo.md (a "To post" row, a posted-item row, or an Answered row), so a
+    draft never sits on a bead the owner has no pointer to. Prints the beads that are not."""
+    repo = Path(__file__).resolve().parent.parent
+    todo = (repo / "docs" / "human-research-todo.md").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        dump = Path(tmp) / "beads.jsonl"
+        subprocess.run(["bd", "export", "-o", str(dump)], capture_output=True, check=True)
+        lines = dump.read_text(encoding="utf-8").splitlines()
+    missing = []
+    for line in lines:
+        issue = json.loads(line)
+        if issue.get("_type") != "issue":
+            continue
+        texts = [issue.get(f) or "" for f in ("description", "design", "notes")]
+        texts += [c.get("text") or "" for c in issue.get("comments") or []]
+        if not any(BLOCK.search(t.replace("\r\n", "\n")) for t in texts):
+            continue
+        bead = issue["id"]
+        if not re.search(r"`?" + re.escape(bead) + r"(?![\w.])", todo):
+            missing.append(f"{bead} [{issue.get('status')}] {issue.get('title', '')[:90]}")
+    for m in missing:
+        print("NOT IN docs/human-research-todo.md: " + m)
+    print(f"audit: {len(missing)} drafted bead(s) with no row in the human TODO")
+    return 1 if missing else 0
+
+
 def main(argv):
+    if len(argv) == 2 and argv[1] == "--audit":
+        return audit()
     if len(argv) != 2 or argv[1].startswith("-"):
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2

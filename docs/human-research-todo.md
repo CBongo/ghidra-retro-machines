@@ -177,6 +177,22 @@ the first line into the title field. It also writes `docs/drafts/<bead>.md` (git
 throwaway copy). The bead stays the master copy: edit drafts there (see `AGENTS.md`, "Upstream
 drafts").
 
+### 5a. Drafted, waiting for you to post
+
+Every bead holding a `---8<---` draft that is not yet on GitHub has a row here. Agents add the row
+in the same session that writes the draft (see `AGENTS.md`, "Upstream drafts"), and
+`python -I tools/upstream-draft.py --audit` lists any drafted bead this file never names. **Once you
+post it**, an agent moves the row to the "Current state" table below with its link (or, if you
+decide not to post, retires it to `## Answered` with the reason).
+
+| bead | draft (title) | kind | notes |
+|---|---|---|---|
+| `grm-q83o` | SharedReturnAnalysisCmd treats a computed jump as an unconditional jump to … | ghidra issue | Bead closed (our fix replaced the stock scan, d0abf46); the draft is the CORRECTED block of 2026-11-28, which supersedes the earlier one, and it is the last block so the tool picks it |
+| `grm-9nxj.41.4` | Show offset references as base+offset in instruction operand markup | ghidra PR | Ready 2026-11-25. Branch `grm-9nxj.41.4-offset-ref-markup` is committed in your `ghidra-pr9656` clone (`800562a95f` on `upstream/master` `50b78476df`) and **not pushed**: `git -C <that clone> push fork grm-9nxj.41.4-offset-ref-markup`, then open the PR with the draft |
+| `grm-1tpb` | Decompiler: StackSolver commits a hardcoded extrapop guess of 4 for calls … | ghidra issue | Bead open; the draft offers fixes (a)-(c) for upstream to choose from |
+| `grm-hf5h.6` | Decompiler: opCollapseIndirectsForCopy sizes the leading SUBPIECE with bytesAfter instead of bytesBefore (Hunk B) | ghidra issue | Stands alone; ready. Re-posted 2026-11-28 as the bead's last block, so the tool returns it |
+| `grm-hf5h.38` | Follow-up to #9655: exempting spacebase from constructWrappingAddress exposes "Overlapping input varnodes" … (Hunk A) | ghidra issue | **Not yet postable: wait for a maintainer's answer on #9655's direction.** Split off `grm-hf5h.6` 2026-11-28 so each bead holds one draft |
+
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
 re-checked 2026-10-10; `#10001` and `#10027`-`#10030` rows checked 2026-10-25, `#10027` again 2026-10-26 and retired 2026-10-27; `#10087` and `#9656` re-checked 2026-11-03 (both replies posted). `ghidra-snes#6` and `#10085`/`#10086` re-checked 2026-11-07. `#10216`-`#10218` (the three switch-label PRs) added 2026-11-14. `#9655` third-direction comment posted 2026-11-14. `#10223` (`grm-hf5h.4`) and the `grm-hf5h.13` draft added 2026-11-15; the latter opened as `#10225` 2026-11-16. `#10224` (third-party superset of `#10087`) noted 2026-11-16; `#10224`, `#10087` and `#9656` re-checked 2026-11-22; your CMOS (zp) reply on `#10224` posted 2026-11-23 (`grm-0xl1`). Re-check before acting on it, and before re-deriving anything a row covers.
 

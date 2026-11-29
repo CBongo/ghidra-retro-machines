@@ -239,6 +239,15 @@ claims against the current target before calling a draft ready. The owner runs
 `python -I tools/upstream-draft.py <bead>`, which writes `docs/drafts/<bead>.md` (a throwaway
 copy) and puts the title, a blank line, then the body on the clipboard.
 
+**Writing or refreshing a draft is not done until the owner's TODO points at it.** In the same
+session, add (or update) the bead's row in `docs/human-research-todo.md` section 5a, "Drafted,
+waiting for you to post": bead, draft title, issue or PR, and anything the owner must do first
+(push a branch, wait on another item). Then run `python -I tools/upstream-draft.py --audit`, which
+lists every drafted bead the TODO never names and must report 0. One draft per bead: the tool
+posts the LAST block, so a second, independent draft goes on its own bead. When the owner says an
+item is posted, move its row to the "Current state" table with the link; if they decline it,
+retire it to `## Answered` with the reason.
+
 ## Machine-specific paths belong in local settings, never in a committed file
 
 This is a public repository. Future contributors will not have your directory layout, so **no
