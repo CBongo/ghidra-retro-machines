@@ -685,8 +685,10 @@ grm_decompiler_build_name() {
 			echo "candidate 14 + grm-hf5h.31 trialNorm scans a bounded index's whole range + grm-hf5h.21 INT_MULT by a power of two steps like a left shift (candidate 16) -- NOT for install: apply-hf5h31.py regresses w_ff3 c21b02 (grm-hf5h.34)" ;;
 		74876d66ce5472b13429e03f6a912c62b3adca56239fd66c1a8f886ca0c98c80)
 			echo "candidate 14 + grm-hf5h.21 INT_MULT by a power of two steps like a left shift (candidate 17)" ;;
+		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)
+			echo "candidate 17 + grm-w2rm override labels every slot of a table that fills its index's range (candidate 18)" ;;
 		63bd561fcc61d442bfd09ec47d200c142c2d0e5847e52c78989b5d98f83f9291)
-			echo "candidate 17 + grm-w2rm override labels every slot of a table that fills its index's range, no default (candidate 18)" ;;
+			echo "candidate 18 first version, default case suppressed (superseded by d5cc24b3: owner prefers the default, grm-w2rm)" ;;
 		588ec6c9c2a3fbebd7e1eaef6e8161b06b38fb815635ecb97c67b6de49f99496)
 			echo "12.2 patched, MinGW rebuild of ff1834fc's source (grm-gipk.25 control arm)" ;;
 		72a0ff7ed2032d3bc69703bf79db8d617197e00ea53519f4c3815d54c10662f0)
