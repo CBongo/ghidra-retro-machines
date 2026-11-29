@@ -524,4 +524,81 @@ public class IndexedDataRange65816Test extends AbstractProgramTest {
 		assertEquals(0, counts.proven);
 		assertNull(primaryOffsetRef("0x8002"));
 	}
+
+	// ---- grm-9nxj.41.8: PcodeShapes.loadDestination reads a 16-bit memory load
+
+	/** LDX/LDY/LDA abs with X or M = 0 are two byte LOADs ORed into the whole 2-byte register. */
+	@Test
+	public void loadDestinationReadsSixteenBitMemoryLoads() throws Exception {
+		x16();
+		ctx("ctx_MF", 0x8000, 0xffff, 0);
+		put("0x8000", "ae 9f 00"); // LDX $009f
+		put("0x8003", "ac 9f 00"); // LDY $009f
+		put("0x8006", "ad 9f 00"); // LDA $009f (M = 0)
+		put("0x8009", "b9 00 90"); // LDA $9000,Y
+		var lang = program.getLanguage();
+		assertEquals(lang.getRegister("X"), PcodeShapes.loadDestination(instructionAt("0x8000")));
+		assertEquals(lang.getRegister("Y"), PcodeShapes.loadDestination(instructionAt("0x8003")));
+		assertEquals(lang.getRegister("C"), PcodeShapes.loadDestination(instructionAt("0x8006")));
+		assertEquals(lang.getRegister("C"), PcodeShapes.loadDestination(instructionAt("0x8009")));
+	}
+
+	/** Not a pure memory load: computed, constant, copied or pulled values do not qualify. */
+	@Test
+	public void loadDestinationDeclinesWhatIsNotAPureSixteenBitLoad() throws Exception {
+		x16();
+		ctx("ctx_MF", 0x8000, 0xffff, 0);
+		put("0x8000", "0d 9f 00"); // ORA $009f (A | word)
+		put("0x8003", "6d 9f 00"); // ADC $009f
+		put("0x8006", "fa"); // PLX (stack LOADs)
+		put("0x8007", "a9 34 12"); // LDA #$1234
+		put("0x800a", "aa"); // TAX
+		put("0x800b", "2d 9f 00"); // AND $009f
+		for (String a : new String[] { "0x8000", "0x8003", "0x8006", "0x8007", "0x800a", "0x800b" }) {
+			assertNull(a, PcodeShapes.loadDestination(instructionAt(a)));
+		}
+	}
+
+	/** The 8-bit loads are unchanged: X = 1 LDX writes XLow only. */
+	@Test
+	public void loadDestinationEightBitLoadUnchanged() throws Exception {
+		put("0x8000", "ae 9f 00"); // LDX $009f (X = 1)
+		assertEquals(program.getLanguage().getRegister("XLow"),
+			PcodeShapes.loadDestination(instructionAt("0x8000")));
+	}
+
+	/** LDY $009f / BEQ out / L: LDA $9000,Y / DEY / BNE L: the nonzero init now comes from p-code. */
+	@Test
+	public void sixteenBitLdyGuardProvenNonzeroInitReanchors() throws Exception {
+		x16();
+		put("0x8000", "ac 9f 00"); // LDY $009f
+		put("0x8003", "f0 06"); // BEQ out
+		put("0x8005", "b9 00 90"); // L: LDA $9000,Y
+		put("0x8008", "88"); // DEY
+		put("0x8009", "d0 fa"); // BNE L
+		put("0x800b", "60");
+		run();
+		assertEquals(1, counts.byLoopLo);
+		OffsetReference ref = primaryOffsetRef("0x8005");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+	}
+
+	/** LDA #$0100 (M = 0) / TAX (X = 0) copies all of C: the countdown reads 1..$100. */
+	@Test
+	public void sixteenBitImmediateAccumulatorTaxInitActs() throws Exception {
+		x16();
+		ctx("ctx_MF", 0x8000, 0xffff, 0);
+		put("0x8000", "a9 00 01"); // LDA #$0100
+		put("0x8003", "aa"); // TAX
+		put("0x8004", "bd 00 90"); // L: LDA $9000,X
+		put("0x8007", "ca"); // DEX
+		put("0x8008", "d0 fa"); // BNE L
+		put("0x800a", "60");
+		run();
+		assertEquals(1, counts.byLoop);
+		Data arr = arrayAt(0x9001);
+		assertNotNull(arr);
+		assertEquals(256, arr.getLength());
+	}
 }

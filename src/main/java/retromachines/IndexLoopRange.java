@@ -949,17 +949,25 @@ final class IndexLoopRange {
 				return k;
 			}
 			Character src = transferSource(p, r);
+			// 16-bit index: TAX/TAY copy the whole C, so only a constant written to all of C (an M = 0
+			// LDA #imm16) is the index; an M = 1 LDA writes just A and leaves the hidden byte (declined)
+			Register accSrc = reg('A');
+			if (src == null && bits == 16 && regs.accWide() != null &&
+				regs.accWide().equals(PcodeShapes.copySource(p, reg(r)))) {
+				src = 'A';
+				accSrc = regs.accWide();
+			}
 			if (src != null && src == 'A') {
 				Instruction q = soleFallPredecessor(p);
 				for (int j = 0; j < 6 && q != null; j++) {
 					if (!IndexWidth.matches(q, bits)) {
 						return null;
 					}
-					Long a = PcodeShapes.constantInto(q, reg('A'));
+					Long a = PcodeShapes.constantInto(q, accSrc);
 					if (a != null) {
 						return a;
 					}
-					if (writes(q, 'A') || q.getFlowType().isCall()) {
+					if (PcodeShapes.writesRegister(q, accSrc) || q.getFlowType().isCall()) {
 						return null;
 					}
 					q = soleFallPredecessor(q);
@@ -1040,13 +1048,7 @@ final class IndexLoopRange {
 			!PcodeShapes.writesRegister(load, nf)) {
 			return false;
 		}
-		// a 16-bit memory load is two byte LOADs ORed together, which loadDestination does not read
-		// as one load: LDX/LDY (X = 0) writes only its register, with N and Z of the loaded word
-		boolean wideLoad = bits == 16 &&
-			("LDX".equalsIgnoreCase(load.getMnemonicString()) ||
-				"LDY".equalsIgnoreCase(load.getMnemonicString()));
-		if (!wideLoad && PcodeShapes.loadDestination(load) == null &&
-			PcodeShapes.copySource(load, rr) == null) {
+		if (PcodeShapes.loadDestination(load) == null && PcodeShapes.copySource(load, rr) == null) {
 			return false; // not a plain load/transfer: the flags may not describe the value
 		}
 		final int mask = (1 << bits) - 1;

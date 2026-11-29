@@ -162,6 +162,12 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int declinedDisagree;
 		int declinedBlock;
 		int declinedRef;
+		/** grm-9nxj.41.9: why {@link #declinedRef} declined: no ref / several / not primary DATA / user / low 16 bits differ. */
+		int refNone;
+		int refMulti;
+		int refNotData;
+		int refUser;
+		int refBank;
 		int declinedStride;
 		int declinedWidth;
 		int declinedWidthMixed;
@@ -174,7 +180,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
 				byLoop + ", loopLo " + byLoopLo + ") refsMoved=" + refsMoved + " arrays=" + arraysCreated +
 				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + " ref=" +
-				declinedRef + " stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
+				declinedRef + "[none=" + refNone + " multi=" + refMulti + " notData=" + refNotData + " user=" + refUser + " bank=" + refBank + "] stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
 				"] arraysSkipped[covered=" + arraysSkippedCovered + " overlap=" + arraysSkippedOverlap +
 				" cap=" + arraysSkippedCap + "]";
 		}
@@ -270,6 +276,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			if (ref != null) {
 				ref = null; // several memory references on the operand: not the simple shape
 				counts.declinedRef++;
+				counts.refMulti++;
 				return null;
 			}
 			ref = r;
@@ -279,6 +286,18 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			(ref.getToAddress().getOffset() & 0xffff) != base[0]) {
 			if (!(ref instanceof OffsetReference)) {
 				counts.declinedRef++;
+				if (ref == null) {
+					counts.refNone++;
+				}
+				else if (!ref.isPrimary() || !ref.getReferenceType().isData()) {
+					counts.refNotData++;
+				}
+				else if (ref.getSource() == SourceType.USER_DEFINED) {
+					counts.refUser++;
+				}
+				else {
+					counts.refBank++;
+				}
 			}
 			return null;
 		}

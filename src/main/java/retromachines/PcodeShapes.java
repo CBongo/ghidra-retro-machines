@@ -169,7 +169,8 @@ final class PcodeShapes {
 	 * (zp),Y}, SPC700 {@code MOV A,dp}), or null. "Memory" is a {@code LOAD}, a ram-space varnode
 	 * read directly (fixed address), or the 6510 port registers. Stack pulls are
 	 * {@link #pulledRegister}. Arithmetic with a memory operand ({@code ADC abs}) is not a load: the
-	 * value is computed, not copied.
+	 * value is computed, not copied. The 65816's 16-bit load (two byte {@code LOAD}s combined as
+	 * {@code lo | hi << 8}, grm-9nxj.41.8) counts; its destination is the whole 2-byte register.
 	 */
 	static Register loadDestination(Instruction instr) {
 		Walk w = new Walk(instr);
@@ -183,7 +184,7 @@ final class PcodeShapes {
 			Val v = w.eval(j);
 			boolean fromMemory = (v.kind == Val.OPAQUE && !v.partial &&
 				w.ops[v.op].getOpcode() == PcodeOp.LOAD && !w.stackAccess[v.op]) ||
-				(v.kind == Val.LIVE && w.isMemoryLike(v.vn));
+				(v.kind == Val.LIVE && w.isMemoryLike(v.vn)) || w.isWordLoad(v);
 			if (fromMemory) {
 				return w.registerFor(out);
 			}
@@ -965,6 +966,48 @@ final class PcodeShapes {
 				default:
 					return Val.opaque(j, op.getOutput(), false);
 			}
+		}
+
+		/**
+		 * Whether {@code v} is a 16-bit word assembled from two non-stack byte {@code LOAD}s, the
+		 * 65816's 16-bit {@code LDA}/{@code LDX}/{@code LDY} from memory (X or M = 0):
+		 * {@code zext(LOAD lo) | (zext(LOAD hi) << 8)} in a 2-byte result, in either operand order.
+		 * Exactly that shape and nothing else: an {@code ORA} (a register operand), an {@code ADC}
+		 * (an add) and a stack pull (stack LOADs) all fail it.
+		 */
+		boolean isWordLoad(Val v) {
+			if (v.kind != Val.OPAQUE || v.partial || v.op < 0) {
+				return false;
+			}
+			PcodeOp or = ops[v.op];
+			if (or.getOpcode() != PcodeOp.INT_OR || or.getOutput().getSize() != 2) {
+				return false;
+			}
+			for (int i = 0; i < 2; i++) {
+				if (isByteLoad(v.op, or.getInput(i)) && isByteLoadHigh(v.op, or.getInput(1 - i))) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** A one-byte non-stack {@code LOAD}'s value, zero-extended, as read by op {@code idx}. */
+		private boolean isByteLoad(int idx, Varnode vn) {
+			Val v = trace(idx, vn);
+			return v.kind == Val.OPAQUE && !v.partial && v.op >= 0 &&
+				ops[v.op].getOpcode() == PcodeOp.LOAD && !stackAccess[v.op] &&
+				ops[v.op].getOutput().getSize() == 1;
+		}
+
+		/** A byte {@code LOAD} shifted left by exactly 8 (the high half of the word). */
+		private boolean isByteLoadHigh(int idx, Varnode vn) {
+			Val v = trace(idx, vn);
+			if (v.kind != Val.OPAQUE || v.partial || v.op < 0) {
+				return false;
+			}
+			PcodeOp sh = ops[v.op];
+			return sh.getOpcode() == PcodeOp.INT_LEFT && sh.getOutput().getSize() == 2 &&
+				isConst(sh.getInput(1), 8) && isByteLoad(v.op, sh.getInput(0));
 		}
 
 		boolean isCopyLike(PcodeOp op) {
