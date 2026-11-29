@@ -118,6 +118,8 @@ final class IndexLoopRange {
 	private final Map<Address, Summ> summCache = new HashMap<>();
 	private int tokenCounter = 1;
 	private boolean callRelied;
+	/** Index width of the site being proved: 8, or 16 on the 65816 with X = 0 (grm-9nxj.41.7). */
+	private int bits = 8;
 
 	private IndexLoopRange(Program program) {
 		this.program = program;
@@ -136,7 +138,7 @@ final class IndexLoopRange {
 	// ---------------------------------------------------------------- helpers
 
 	private Register reg(char c) {
-		return c == 'A' ? regs.acc() : c == 'X' ? regs.xIndex() : regs.yIndex();
+		return c == 'A' ? regs.acc() : regs.indexOfWidth(c, bits);
 	}
 
 	private V fresh() {
@@ -640,14 +642,16 @@ final class IndexLoopRange {
 		if (prev == null || !prev.equals(closing)) {
 			return unk("bodyScan");
 		}
-		if (!IndexWidth.is8(rd)) {
-			return unk("width16");
+		bits = IndexWidth.bits(rd);
+		if (bits == 0) {
+			return unk("widthUnknown");
 		}
 		for (Instruction bi : body) {
-			if (!IndexWidth.is8(bi)) {
-				return unk("width16");
+			if (!IndexWidth.matches(bi, bits)) {
+				return unk("widthMixed");
 			}
 		}
+		final int mask = (1 << bits) - 1;
 		int n = body.size();
 		Map<Address, Integer> idxOf = new HashMap<>();
 		for (int k = 0; k < n; k++) {
@@ -825,20 +829,24 @@ final class IndexLoopRange {
 			return unk(pfx + "weak.lockstep"); // the other counter pins it: not proved here
 		}
 		Long init = initValue(head, r);
+		if (init != null) {
+			init = init & mask;
+		}
 		if (init == null) {
 			// grm-9nxj.41.5: a DEX/DEY + BNE countdown from a nonzero init still reads index 1
 			// last, whatever the init: the lowest index (never the top) is proven
 			if (flagReg && cb.equals("BNE") && de == -1 && !multi &&
 				initNonZero(head, r, idxOf.keySet())) {
 				long lo = 1L + d1;
-				if (lo >= 1 && lo <= 255) {
+				if (lo >= 1 && lo <= mask) {
 					return new Outcome(null, pfx + "weak.init", (int) lo);
 				}
 			}
 			return unk(pfx + "weak.init"); // lower bound only
 		}
 		int sk = Math.abs(de);
-		long[] tr = testedRange(cb, flagReg, cmpImm, mm, de, sk, init);
+		long[] tr = testedRange(cb, flagReg, cmpImm, mm == null ? null : Long.valueOf(mm & mask), de, sk,
+			init, bits);
 		if (tr == null) {
 			return unk(pfx + "closeBranch." + cb);
 		}
@@ -847,7 +855,7 @@ final class IndexLoopRange {
 		}
 		long rlo = tr[0] + d1;
 		long rhi = tr[1] + d1;
-		if (rhi < rlo || rlo < 0 || rhi > 255) {
+		if (rhi < rlo || rlo < 0 || rhi > mask) {
 			return unk(pfx + "emptyRange");
 		}
 		if (multi) {
@@ -876,7 +884,8 @@ final class IndexLoopRange {
 	 * test whose arithmetic does not close (wraps). The init is known.
 	 */
 	private static long[] testedRange(String cb, boolean flagReg, boolean cmpImm, Long m, int dT,
-			int k, long init) {
+			int k, long init, int bits) {
+		final long mod = 1L << bits; // the register wraps mod 2^bits
 		if (flagReg) {
 			if (dT < 0 && cb.equals("BNE")) {
 				if (init < k || init % k != 0) {
@@ -885,16 +894,17 @@ final class IndexLoopRange {
 				return new long[] { k, init };
 			}
 			if (dT < 0 && cb.equals("BPL")) {
-				if (init < 0) {
+				// 16 bit: only a sign-clear init is modelled (an 8-bit one keeps its older reading)
+				if (init < 0 || (bits > 8 && init >= mod / 2)) {
 					return new long[] { 0 };
 				}
 				return new long[] { init % k, init };
 			}
 			if (dT > 0 && cb.equals("BNE")) {
-				if ((256 - init) % k != 0) {
+				if ((mod - init) % k != 0) {
 					return new long[] { 0 };
 				}
-				return new long[] { init, 256 - k };
+				return new long[] { init, mod - k };
 			}
 			return null;
 		}
@@ -931,7 +941,7 @@ final class IndexLoopRange {
 	private Long initValue(Instruction head, char r) {
 		Instruction p = fallingInto(head);
 		for (int n = 0; n < 12 && p != null; n++) {
-			if (!IndexWidth.is8(p)) {
+			if (!IndexWidth.matches(p, bits)) {
 				return null;
 			}
 			Long k = PcodeShapes.constantInto(p, reg(r));
@@ -942,7 +952,7 @@ final class IndexLoopRange {
 			if (src != null && src == 'A') {
 				Instruction q = soleFallPredecessor(p);
 				for (int j = 0; j < 6 && q != null; j++) {
-					if (!IndexWidth.is8(q)) {
+					if (!IndexWidth.matches(q, bits)) {
 						return null;
 					}
 					Long a = PcodeShapes.constantInto(q, reg('A'));
@@ -1016,7 +1026,7 @@ final class IndexLoopRange {
 			else {
 				return false; // a join (or no known way in)
 			}
-			if (!IndexWidth.is8(pred) || pred.getFlowType().isCall() ||
+			if (!IndexWidth.matches(pred, bits) || pred.getFlowType().isCall() ||
 				pred.getFlowType().isTerminal()) {
 				return false;
 			}
@@ -1030,18 +1040,25 @@ final class IndexLoopRange {
 			!PcodeShapes.writesRegister(load, nf)) {
 			return false;
 		}
-		if (PcodeShapes.loadDestination(load) == null &&
+		// a 16-bit memory load is two byte LOADs ORed together, which loadDestination does not read
+		// as one load: LDX/LDY (X = 0) writes only its register, with N and Z of the loaded word
+		boolean wideLoad = bits == 16 &&
+			("LDX".equalsIgnoreCase(load.getMnemonicString()) ||
+				"LDY".equalsIgnoreCase(load.getMnemonicString()));
+		if (!wideLoad && PcodeShapes.loadDestination(load) == null &&
 			PcodeShapes.copySource(load, rr) == null) {
 			return false; // not a plain load/transfer: the flags may not describe the value
 		}
+		final int mask = (1 << bits) - 1;
+		final int half = 1 << (bits - 1); // the sign bit of the register the load wrote
 		int lo = 0;
-		int hi = 255;
+		int hi = mask;
 		if (regChar(PcodeShapes.copySource(load, rr)) == 'A') {
 			Instruction before = soleFallPredecessor(load);
-			if (before != null && IndexWidth.is8(before) &&
+			if (before != null && IndexWidth.matches(before, bits) &&
 				"AND".equalsIgnoreCase(before.getMnemonicString()) &&
 				MosOperands.isImmediateOperand(before) && writes(before, 'A')) {
-				hi = (int) (operandBase(before) & 0xff);
+				hi = (int) (operandBase(before) & mask);
 			}
 		}
 		boolean flagsFromLoad = true;
@@ -1060,10 +1077,10 @@ final class IndexLoopRange {
 				}
 				else if (fb != null && fb.kind() == CpuRegs.FlagKind.NEGATIVE) {
 					if (fb.takenWhenSet() == st.taken()) {
-						lo = Math.max(lo, 0x80);
+						lo = Math.max(lo, half);
 					}
 					else {
-						hi = Math.min(hi, 0x7f);
+						hi = Math.min(hi, half - 1);
 					}
 				}
 			}

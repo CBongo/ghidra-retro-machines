@@ -180,6 +180,14 @@ final class CpuRegs {
 		return yLow != null ? yLow : y;
 	}
 
+	/**
+	 * The index register {@code c} ({@code 'X'} or {@code 'Y'}) a proof of {@code bits} (8 or 16)
+	 * bits tracks: the 65816's 16-bit {@code X}/{@code Y} for 16, else {@link #xIndex}/{@link #yIndex}.
+	 */
+	Register indexOfWidth(char c, int bits) {
+		return c == 'X' ? (bits == 16 ? x : xIndex()) : (bits == 16 ? y : yIndex());
+	}
+
 	/** The 65816's 8-bit low half of X, or null. */
 	Register xLow() {
 		return xLow;

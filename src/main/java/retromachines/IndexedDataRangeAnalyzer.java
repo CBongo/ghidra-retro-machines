@@ -89,12 +89,21 @@ import ghidra.util.task.TaskMonitor;
  * {@code AND #imm} before a {@code TAX}); a join, a call, a rewrite of the flags or an interval that
  * still holds 0 declines. Same code path on the 6502 family and the 65816.
  *
- * <p><b>Scope</b>: the 6502 family (6502, 6510, undocumented variants) and the 65816, 8-bit index
- * only. The proofs model an index register as one byte, which is exact on the 65816 only where
- * the X flag is set ({@code ctx_XF = 1}, the registers are {@code XLow}/{@code YLow}): the read
- * AND every instruction a proof relies on (guard path, loop body, init chain) must be decoded with
- * X = 1 ({@link IndexWidth}); a 16-bit-index read is declined and counted
- * ({@code declined[width=N]}), left for a width-generalised proof. The base is the operand's
+ * <p><b>Scope</b>: the 6502 family (6502, 6510, undocumented variants), always 8-bit, and the
+ * 65816 at either index width (grm-9nxj.41.7). The proofs model an index register of {@code w}
+ * bits with wrap mod {@code 2^w}: {@code w = 8} where the X flag is set ({@code ctx_XF = 1}, the
+ * registers are {@code XLow}/{@code YLow}), {@code w = 16} where it is clear (the registers are
+ * {@code X}/{@code Y}, immediates are two bytes, {@code INX}/{@code DEX} wrap mod 65536, a sign
+ * test reads bit 15). The read AND every instruction a proof relies on (guard path, loop body, init
+ * chain) must be decoded with ONE index width ({@link IndexWidth#matches}); a mix is declined and
+ * counted ({@code declined[widthMixed=N]}), and a read whose X flag is unknown
+ * ({@code declined[width=N]}) claims nothing. 65816 traps handled: {@code TAX}/{@code TAY} with
+ * X = 0 copy the whole {@code C}, so an 8-bit accumulator guard, mask or constant (M = 1) does not
+ * bound a 16-bit index (the copy source is {@code C}, not {@code A}, and the proofs decline);
+ * {@code TXA} with M = 1 copies one byte; an {@code abs,X} read can cross from {@code DBR:$FFFF}
+ * into the next bank, which the "start and last in one initialized ROM block" check bounds on the
+ * 24-bit address; and a sized array is capped at {@link #MAX_ARRAY_BYTES} bytes
+ * ({@code arraysSkipped[cap=N]}). The base is the operand's
  * existing data reference ({@link W65816DataBankAnalyzer}'s, whose low 16 bits must equal the
  * operand), which this analyzer's {@code LOW_PRIORITY} runs after. The SPC700 has different
  * mnemonics and operand shapes.
@@ -107,12 +116,15 @@ import ghidra.util.task.TaskMonitor;
  */
 public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
+	/** The longest byte table this analyzer lays (grm-9nxj.41.7: a 16-bit range can span a bank). */
+	static final int MAX_ARRAY_BYTES = 4096;
+
 	private static final String NAME = "Retro Indexed Data Range";
 	private static final String DESCRIPTION =
 		"Proves the live index range of an abs,X / abs,Y data read (a CMP/BCC guard or a counted " +
-			"loop; 6502 family and 65816 8-bit index), anchors the operand's reference on the " +
+			"loop; 6502 family and 65816, 8- or 16-bit index), anchors the operand's reference on the " +
 			"table start (table-N) and sizes the byte table; a countdown from a guard-proven " +
-			"nonzero init only re-anchors (grm-9nxj.41.3, grm-9nxj.41.5).";
+			"nonzero init only re-anchors (grm-9nxj.41.3, grm-9nxj.41.5, grm-9nxj.41.7).";
 
 	public IndexedDataRangeAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -152,7 +164,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int declinedRef;
 		int declinedStride;
 		int declinedWidth;
+		int declinedWidthMixed;
 		int arraysSkippedCovered;
+		int arraysSkippedCap;
 		int arraysSkippedOverlap;
 
 		@Override
@@ -160,8 +174,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
 				byLoop + ", loopLo " + byLoopLo + ") refsMoved=" + refsMoved + " arrays=" + arraysCreated +
 				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + " ref=" +
-				declinedRef + " stride=" + declinedStride + " width=" + declinedWidth + "] arraysSkipped[covered=" +
-				arraysSkippedCovered + " overlap=" + arraysSkippedOverlap + "]";
+				declinedRef + " stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
+				"] arraysSkipped[covered=" + arraysSkippedCovered + " overlap=" + arraysSkippedOverlap +
+				" cap=" + arraysSkippedCap + "]";
 		}
 	}
 
@@ -238,11 +253,14 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		counts.sites++;
-		// grm-9nxj.41.5: the proofs are 8-bit; on the 65816 only an X = 1 read is modelled exactly
-		if (!IndexWidth.is8(instr)) {
+		// grm-9nxj.41.7: the proofs run at the read's own index width (8, or 16 on the 65816 with
+		// X = 0); a read whose X flag is unknown claims nothing
+		final int bits = IndexWidth.bits(instr);
+		if (bits == 0) {
 			counts.declinedWidth++;
 			return null;
 		}
+		final int mask = (1 << bits) - 1;
 		// the operand's one memory reference: it is what we re-anchor, and where B really is
 		Reference ref = null;
 		for (Reference r : instr.getReferencesFrom()) {
@@ -266,8 +284,8 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		}
 		// G: a guard that bounds BOTH ends
 		int[] g = null;
-		IndexGuardRecovery.LoadGuard guard = IndexGuardRecovery.guardedIndexedLoad(program, instr);
-		if (guard != null && guard.base() == base[0] && guard.range().hi() < 255 &&
+		IndexGuardRecovery.LoadGuard guard = IndexGuardRecovery.guardedIndexedLoad(program, instr, true);
+		if (guard != null && guard.base() == base[0] && guard.range().hi() < mask &&
 			guard.range().lo() <= guard.range().hi()) {
 			g = new int[] { guard.range().lo(), guard.range().hi(), guard.range().step() };
 		}
@@ -278,6 +296,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			l = new int[] { loop.proof().lo(), loop.proof().hi(), loop.proof().step() };
 		}
 		if (g == null && l == null) {
+			if ("widthMixed".equals(loop.declined())) {
+				counts.declinedWidthMixed++;
+			}
 			// grm-9nxj.41.5: only the lowest index is proven (countdown from a locally guarded
 			// nonzero init): re-anchor the reference, never size
 			Integer loOnly = loop.loOnly();
@@ -414,6 +435,10 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		for (Address[] sp : spans) {
 			long len = sp[1].subtract(sp[0]) + 1;
 			if (len < 2) {
+				continue;
+			}
+			if (len > MAX_ARRAY_BYTES) {
+				counts.arraysSkippedCap++; // a 16-bit range can be huge: never lay a table that long
 				continue;
 			}
 			Data covering = listing.getDefinedDataContaining(sp[0]);

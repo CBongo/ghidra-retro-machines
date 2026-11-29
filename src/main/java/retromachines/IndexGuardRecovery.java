@@ -97,7 +97,7 @@ final class IndexGuardRecovery {
 			return null;
 		}
 		List<String> notes = new ArrayList<>();
-		IndexGuard.Range r = walk(program, sw, index, new ArrayList<>(), true, notes);
+		IndexGuard.Range r = walk(program, sw, index, new ArrayList<>(), true, notes, 8);
 		int[] span = IndexGuard.slotSpan(r, entryBytes);
 		if (span == null) {
 			return null;
@@ -142,6 +142,21 @@ final class IndexGuardRecovery {
 	 * no guard bounds it.
 	 */
 	static LoadGuard guardedIndexedLoad(Program program, Instruction instr) {
+		return guardedIndexedLoad(program, instr, false);
+	}
+
+	/**
+	 * {@link #guardedIndexedLoad(Program, Instruction)} that, with {@code allow16}, also accepts a
+	 * 65816 read decoded with X = 0 and proves its 16-bit index range (grm-9nxj.41.7): every
+	 * instruction on the guard path must then be decoded with 16-bit index registers too. The range
+	 * is in units of the register's own width ({@code 0..0xffff}); the callers that never
+	 * considered a 16-bit range keep {@code allow16 = false}.
+	 */
+	static LoadGuard guardedIndexedLoad(Program program, Instruction instr, boolean allow16) {
+		int w = IndexWidth.bits(instr);
+		if (w == 0 || (w == 16 && !allow16)) {
+			return null;
+		}
 		Register index = null;
 		Long base = null;
 		int indexes = 0;
@@ -163,12 +178,13 @@ final class IndexGuardRecovery {
 		if (letter == 0 && (indexes != 1 || scalars != 1)) {
 			return null; // e.g. MOV X,!abs+Y: which register indexes is not the simple shape
 		}
-		// grm-9nxj.41.5: on the 65816 the 8-bit index is XLow/YLow (walk() gates every instruction on X = 1)
+		// grm-9nxj.41.5/.7: on the 65816 the index is XLow/YLow (X = 1) or X/Y (X = 0); walk() gates
+		// every instruction on the same width
 		CpuRegs regs = CpuRegs.of(program.getLanguage());
 		boolean isX = letter != 0 ? letter == 'X' : index.getName().equals("X");
-		Register tracked = isX ? regs.xIndex() : regs.yIndex();
+		Register tracked = regs.indexOfWidth(isX ? 'X' : 'Y', w);
 		List<String> notes = new ArrayList<>();
-		IndexGuard.Range r = walk(program, instr, tracked, new ArrayList<>(), true, notes);
+		IndexGuard.Range r = walk(program, instr, tracked, new ArrayList<>(), true, notes, w);
 		return r == null ? null : new LoadGuard(base, tracked, r, String.join("; ", notes));
 	}
 
@@ -223,13 +239,13 @@ final class IndexGuardRecovery {
 	 * collects the modelled maps met so far, last first. Null on any failure.
 	 */
 	private static IndexGuard.Range walk(Program program, Instruction from, Register reg0,
-			List<IndexGuard.Op> opsBackward, boolean allowEntry, List<String> notes) {
+			List<IndexGuard.Op> opsBackward, boolean allowEntry, List<String> notes, int w) {
 		Listing listing = program.getListing();
 		Register reg = reg0;
 		Instruction cur = from;
 		for (int step = 0; step < MAX_RUN; step++) {
-			if (!IndexWidth.is8(cur)) {
-				return null; // a 16-bit-index instruction on the path: the 8-bit model is not exact
+			if (!IndexWidth.matches(cur, w)) {
+				return null; // another index width on the path: the w-bit model is not exact
 			}
 			List<Reference> incoming = new ArrayList<>();
 			for (Reference ref : program.getReferenceManager()
@@ -243,7 +259,7 @@ final class IndexGuardRecovery {
 					program.getSymbolTable().isExternalEntryPoint(cur.getMinAddress())) {
 					return null; // also entered from elsewhere, or a second routine boundary
 				}
-				return fromCallers(program, incoming, reg, opsBackward, notes);
+				return fromCallers(program, incoming, reg, opsBackward, notes, w);
 			}
 			Address fallFrom = cur.getFallFrom();
 			Instruction prev = fallFrom == null ? null : listing.getInstructionAt(fallFrom);
@@ -251,13 +267,13 @@ final class IndexGuardRecovery {
 				return null;
 			}
 			if (prev.getFlowType().isConditional() && prev.getFlowType().isJump()) {
-				return guardBefore(program, prev, reg, opsBackward, notes);
+				return guardBefore(program, prev, reg, opsBackward, notes, w);
 			}
 			if (prev.getFlowType().isCall() || prev.getFlowType().isJump() ||
 				prev.getFlowType().isTerminal()) {
 				return null; // a call clobbers the register; a jump does not fall through
 			}
-			reg = effectOf(program, prev, reg, opsBackward);
+			reg = effectOf(program, prev, reg, opsBackward, w);
 			if (reg == null) {
 				return null;
 			}
@@ -268,7 +284,7 @@ final class IndexGuardRecovery {
 
 	/** The routine entry {@code incoming} lead to: join the guarded range of every caller. */
 	private static IndexGuard.Range fromCallers(Program program, List<Reference> incoming,
-			Register reg, List<IndexGuard.Op> opsBackward, List<String> notes) {
+			Register reg, List<IndexGuard.Op> opsBackward, List<String> notes, int w) {
 		IndexGuard.Range joined = null;
 		for (Reference ref : incoming) {
 			var type = ref.getReferenceType();
@@ -282,7 +298,7 @@ final class IndexGuardRecovery {
 			}
 			notes.add("caller " + caller.getMinAddress());
 			IndexGuard.Range r =
-				walk(program, caller, reg, new ArrayList<>(opsBackward), false, notes);
+				walk(program, caller, reg, new ArrayList<>(opsBackward), false, notes, w);
 			if (r == null) {
 				return null;
 			}
@@ -297,7 +313,7 @@ final class IndexGuardRecovery {
 	 * {@code opsBackward}, or null.
 	 */
 	private static IndexGuard.Range guardBefore(Program program, Instruction branch, Register reg,
-			List<IndexGuard.Op> opsBackward, List<String> notes) {
+			List<IndexGuard.Op> opsBackward, List<String> notes, int w) {
 		// grm-gipk.18: the CMP may be followed by a short chain of BEQ/BNE/BCC/BCS, each entered
 		// only by falling through from the one before; the tracked path fell out of all of them.
 		List<IndexGuard.Branch> chain = new ArrayList<>();
@@ -305,7 +321,7 @@ final class IndexGuardRecovery {
 		Instruction cmp = null;
 		while (cmp == null) {
 			IndexGuard.Branch kind = branchKind(cur);
-			if (kind == null || chain.size() >= IndexGuard.MAX_CHAIN || cur.getFallFrom() == null) {
+			if (kind == null || !IndexWidth.matches(cur, w) || chain.size() >= IndexGuard.MAX_CHAIN || cur.getFallFrom() == null) {
 				return null;
 			}
 			for (Reference ref : program.getReferenceManager()
@@ -326,18 +342,18 @@ final class IndexGuardRecovery {
 				cmp = before;
 			}
 		}
-		if (!IndexWidth.is8(cmp)) {
+		if (!IndexWidth.matches(cmp, w)) {
 			return null;
 		}
 		Register cmpReg = compareRegister(cmp);
-		Integer imm = cmpReg == null ? null : compareImmediate(cmp, cmpReg);
+		Integer imm = cmpReg == null ? null : compareImmediate(cmp, cmpReg, w);
 		if (cmpReg == null || imm == null || !sameRegister(cmpReg, reg)) {
 			return null;
 		}
-		IndexGuard.Range g = IndexGuard.fallThrough(chain, imm);
+		IndexGuard.Range g = IndexGuard.fallThrough(chain, imm, w);
 		List<IndexGuard.Op> ops = new ArrayList<>(opsBackward);
 		java.util.Collections.reverse(ops); // program order
-		IndexGuard.Range out = g == null ? null : IndexGuard.apply(g, ops);
+		IndexGuard.Range out = g == null ? null : IndexGuard.apply(g, ops, w);
 		if (out != null) {
 			String mnem = branch.getMnemonicString().toUpperCase(Locale.ROOT);
 			notes.add(cmp.getMinAddress() + " " + cmp + ", " + branch.getMinAddress() + " " + mnem +
@@ -367,9 +383,14 @@ final class IndexGuardRecovery {
 	 * way that is not modelled.
 	 */
 	private static Register effectOf(Program program, Instruction prev, Register reg,
-			List<IndexGuard.Op> opsBackward) {
+			List<IndexGuard.Op> opsBackward, int w) {
 		Register src = PcodeShapes.copySource(prev, reg);
 		if (src != null && !(CpuRegs.of(program.getLanguage()).spViews().contains(src))) {
+			// 65816: a copy from a register of another width (TAX with X = 0 and M = 1 copies the
+			// whole C, hidden high byte included) carries a value the w-bit range does not describe
+			if (IndexWidth.is65816(program.getLanguage()) && src.getMinimumByteSize() * 8 != w) {
+				return null;
+			}
 			return src; // reg was just copied from src: track src instead
 		}
 		Register acc = CpuRegs.of(program.getLanguage()).acc();
@@ -400,16 +421,20 @@ final class IndexGuardRecovery {
 		CpuRegs regs = CpuRegs.of(cmp.getProgram().getLanguage());
 		for (char c : new char[] { 'A', 'X', 'Y' }) {
 			if (MosOperands.comparesRegister(cmp, c)) {
-				return c == 'A' ? regs.acc() : c == 'X' ? regs.xIndex() : regs.yIndex();
+				if (c == 'A') { // the 65816 with M = 0 compares the 16-bit C
+					return IndexWidth.wideAccumulator(cmp) && regs.accWide() != null ? regs.accWide()
+							: regs.acc();
+				}
+				return regs.indexOfWidth(c, IndexWidth.bits(cmp));
 			}
 		}
 		return null;
 	}
 
 	/** The immediate {@code reg} is compared with ({@code #n} operand), else null. */
-	private static Integer compareImmediate(Instruction cmp, Register reg) {
+	private static Integer compareImmediate(Instruction cmp, Register reg, int w) {
 		Long c = PcodeShapes.compareImmediate(cmp, reg);
-		return c == null ? null : (int) (c & 0xff);
+		return c == null ? null : (int) (c & ((1L << w) - 1)); // a 2-byte immediate is read whole
 	}
 
 	// ------------------------------------------------------------------------------------------

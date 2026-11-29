@@ -36,9 +36,10 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 /**
- * grm-9nxj.41.5: {@link IndexedDataRangeAnalyzer} on the 65816 (8-bit index sites only) and the
+ * grm-9nxj.41.5/.7: {@link IndexedDataRangeAnalyzer} on the 65816 (8- and 16-bit index sites) and the
  * lowest-index-only re-anchor of a countdown whose nonzero init is proven by local path guards.
- * Code at $8000 (ROM), tables at $9000, E=0 M=1 X=1 unless a test says otherwise.
+ * Code at $8000 (ROM), tables at $9000, E=0 M=1 X=1 unless a test says otherwise (X = 0 is the
+ * 16-bit index).
  */
 public class IndexedDataRange65816Test extends AbstractProgramTest {
 
@@ -135,23 +136,6 @@ public class IndexedDataRange65816Test extends AbstractProgramTest {
 		put("0x8005", "ca"); // DEX
 		put("0x8006", "d0 fa"); // BNE L
 		put("0x8008", "60"); // RTS
-	}
-
-	/** The same loop with the X flag clear (16-bit index): declined and counted, nothing done. */
-	@Test
-	public void sixteenBitIndexIsDeclined() throws Exception {
-		ctx("ctx_XF", 0x8000, 0xffff, 0);
-		put("0x8000", "a2 04 00"); // LDX #4 (16 bit)
-		put("0x8003", "dd 00 90"); // L: CMP $9000,X
-		put("0x8006", "ca"); // DEX
-		put("0x8007", "d0 fa"); // BNE L
-		put("0x8009", "60");
-		run();
-		assertEquals(1, counts.sites);
-		assertEquals(1, counts.declinedWidth);
-		assertEquals(0, counts.proven);
-		assertNull(arrayAt(0x9001));
-		assertNull(primaryOffsetRef("0x8003"));
 	}
 
 	/** One instruction of the loop body decoded with X = 0 poisons the proof, though the read is X = 1. */
@@ -315,5 +299,229 @@ public class IndexedDataRange65816Test extends AbstractProgramTest {
 		run();
 		assertEquals(0, counts.byLoopLo);
 		assertNull(primaryOffsetRef("0x8006"));
+	}
+
+	private void x16() throws Exception {
+		ctx("ctx_XF", 0x8000, 0xffff, 0);
+	}
+
+	/** LDX #$0100 / L: LDA $9000,X / DEX / BNE L with X = 0: reads 1..$100. */
+	private void countdown16() throws Exception {
+		x16();
+		put("0x8000", "a2 00 01"); // LDX #$0100 (16 bit)
+		put("0x8003", "bd 00 90"); // L: LDA $9000,X
+		put("0x8006", "ca"); // DEX
+		put("0x8007", "d0 fa"); // BNE L
+		put("0x8009", "60");
+	}
+
+	@Test
+	public void sixteenBitCountdownLoopActs() throws Exception {
+		countdown16();
+		run();
+		assertEquals(1, counts.byLoop);
+		assertEquals(0, counts.declinedWidth);
+		OffsetReference ref = primaryOffsetRef("0x8003");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+		assertEquals(addr(0x9000), ref.getToAddress());
+		Data arr = arrayAt(0x9001);
+		assertNotNull(arr);
+		assertEquals(256, arr.getLength());
+	}
+
+	/** LDX #0 / L: LDA $9000,X / INX / CPX #$0200 / BNE L with X = 0: reads 0..$1ff. */
+	@Test
+	public void sixteenBitCountUpActs() throws Exception {
+		x16();
+		put("0x8000", "a2 00 00"); // LDX #0 (16 bit)
+		put("0x8003", "bd 00 90"); // L: LDA $9000,X
+		put("0x8006", "e8"); // INX
+		put("0x8007", "e0 00 02"); // CPX #$0200 (a 2-byte immediate)
+		put("0x800a", "d0 f7"); // BNE L
+		put("0x800c", "60");
+		run();
+		assertEquals(1, counts.byLoop);
+		Data arr = arrayAt(0x9000);
+		assertNotNull(arr);
+		assertEquals(512, arr.getLength());
+	}
+
+	/** One instruction of a 16-bit loop body decoded with X = 1 is a mixed-width decline, counted apart. */
+	@Test
+	public void mixedWidthBodyOfA16BitLoopIsDeclined() throws Exception {
+		x16();
+		ctx("ctx_XF", 0x8006, 0x8006, 1); // the DEX
+		put("0x8000", "a2 00 01"); // LDX #$0100 (16 bit)
+		put("0x8003", "bd 00 90"); // L: LDA $9000,X
+		put("0x8006", "ca"); // DEX (X = 1)
+		put("0x8007", "d0 fa"); // BNE L
+		put("0x8009", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertEquals(1, counts.declinedWidthMixed);
+		assertEquals(0, counts.declinedWidth);
+		assertNull(arrayAt(0x9001));
+		assertNull(primaryOffsetRef("0x8003"));
+	}
+
+	/** CPX #$0010 / BCS / LDA $9000,X with X = 0: a guard on the 16-bit X, 16 bytes. */
+	@Test
+	public void sixteenBitGuardActs() throws Exception {
+		x16();
+		put("0x8000", "e0 10 00"); // CPX #$0010 (2-byte immediate)
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd 00 90"); // LDA $9000,X
+		put("0x8008", "60");
+		run();
+		assertEquals(1, counts.byGuard);
+		Data arr = arrayAt(0x9000);
+		assertNotNull(arr);
+		assertEquals(16, arr.getLength());
+	}
+
+	/** A 2-byte immediate above $ff is not truncated: CPX #$0110 bounds X to 0..$10f. */
+	@Test
+	public void sixteenBitGuardImmediateIsNotMaskedTo8Bits() throws Exception {
+		x16();
+		put("0x8000", "e0 10 01"); // CPX #$0110
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd 00 90"); // LDA $9000,X
+		put("0x8008", "60");
+		run();
+		assertEquals(1, counts.byGuard);
+		Data arr = arrayAt(0x9000);
+		assertNotNull(arr);
+		assertEquals(0x110, arr.getLength());
+	}
+
+	/**
+	 * Trap 1: LDA #5 (M = 1) / TAX with X = 0 copies the whole C, hidden high byte included, so the
+	 * constant does not give X: the countdown from it is declined.
+	 */
+	@Test
+	public void tax16FromEightBitConstantIsDeclined() throws Exception {
+		x16();
+		put("0x8000", "a9 05"); // LDA #5 (M = 1)
+		put("0x8002", "aa"); // TAX (X = C)
+		put("0x8003", "bd 00 90"); // L: LDA $9000,X
+		put("0x8006", "ca"); // DEX
+		put("0x8007", "d0 fa"); // BNE L
+		put("0x8009", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertEquals(0, counts.byLoopLo);
+		assertNull(arrayAt(0x9001));
+		assertNull(primaryOffsetRef("0x8003"));
+	}
+
+	/** Trap 1 for a guard: CMP #5 (M = 1) / BCS / TAX (X = 0) bounds only the low byte of A. */
+	@Test
+	public void tax16AfterEightBitAccumulatorGuardIsDeclined() throws Exception {
+		x16();
+		put("0x8000", "c9 05"); // CMP #5 (M = 1)
+		put("0x8002", "b0 04"); // BCS $8008
+		put("0x8004", "aa"); // TAX (X = C)
+		put("0x8005", "bd 00 90"); // LDA $9000,X
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(arrayAt(0x9000));
+	}
+
+	/** The M = 0 twin of the above is exact: CMP #$0005 compares the whole C, TAX copies it. */
+	@Test
+	public void tax16AfterSixteenBitAccumulatorGuardActs() throws Exception {
+		x16();
+		ctx("ctx_MF", 0x8000, 0xffff, 0);
+		put("0x8000", "c9 05 00"); // CMP #$0005 (M = 0)
+		put("0x8003", "b0 04"); // BCS $8009
+		put("0x8005", "aa"); // TAX
+		put("0x8006", "bd 00 90"); // LDA $9000,X
+		put("0x8009", "60");
+		run();
+		assertEquals(1, counts.byGuard);
+		Data arr = arrayAt(0x9000);
+		assertNotNull(arr);
+		assertEquals(5, arr.getLength());
+	}
+
+	/** Trap 2: TXA with M = 1 copies one byte, so a guard on A is not a guard on the 16-bit X. */
+	@Test
+	public void txaOneByteGuardDoesNotBoundSixteenBitX() throws Exception {
+		x16();
+		put("0x8000", "8a"); // TXA (A = XLow)
+		put("0x8001", "c9 05"); // CMP #5
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd 00 90"); // LDA $9000,X
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(arrayAt(0x9000));
+	}
+
+	/**
+	 * Trap 3: a 16-bit read at $FFF0 + $1F runs past the end of the ROM block (into the next bank
+	 * on the hardware): the span is not in one block, so it is declined.
+	 */
+	@Test
+	public void sixteenBitReadCrossingTheBlockEndIsDeclined() throws Exception {
+		x16();
+		put("0x8000", "e0 20 00"); // CPX #$0020
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd f0 ff"); // LDA $FFF0,X
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertEquals(1, counts.declinedBlock);
+		assertNull(arrayAt(0xfff0));
+	}
+
+	/** Trap 4: a proven span longer than the array cap is counted and left undefined. */
+	@Test
+	public void hugeSixteenBitRangeIsNotSized() throws Exception {
+		x16();
+		put("0x8000", "e0 00 20"); // CPX #$2000
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd 00 90"); // LDA $9000,X
+		put("0x8008", "60");
+		run();
+		assertEquals(1, counts.byGuard);
+		assertEquals(1, counts.arraysSkippedCap);
+		assertEquals(0, counts.arraysCreated);
+		assertNull(arrayAt(0x9000));
+	}
+
+	/** LDX $009f / BEQ out / L: LDA $9000,X / DEX / BNE L with X = 0: lowest index 1, no array. */
+	@Test
+	public void sixteenBitGuardProvenNonzeroInitReanchorsWithoutAnArray() throws Exception {
+		x16();
+		put("0x8000", "ae 9f 00"); // LDX $009f (16 bit, absolute)
+		put("0x8003", "f0 06"); // BEQ out
+		put("0x8005", "bd 00 90"); // L: LDA $9000,X
+		put("0x8008", "ca"); // DEX
+		put("0x8009", "d0 fa"); // BNE L
+		put("0x800b", "60"); // out
+		run();
+		assertEquals(1, counts.byLoopLo);
+		assertEquals(1, counts.refsMoved);
+		OffsetReference ref = primaryOffsetRef("0x8005");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+		assertNull("never sized", arrayAt(0x9001));
+	}
+
+	/** Without the BEQ a 16-bit init may be 0: declined. */
+	@Test
+	public void sixteenBitUnguardedInitIsDeclined() throws Exception {
+		x16();
+		put("0x8000", "a6 9f"); // LDX $9f (16 bit)
+		put("0x8002", "bd 00 90"); // L: LDA $9000,X
+		put("0x8005", "ca"); // DEX
+		put("0x8006", "d0 fa"); // BNE L
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(primaryOffsetRef("0x8002"));
 	}
 }

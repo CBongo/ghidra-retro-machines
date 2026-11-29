@@ -119,4 +119,22 @@ public class IndexGuardTest {
 		assertNull(IndexGuard.fallThrough(List.of(IndexGuard.Branch.BEQ, IndexGuard.Branch.BEQ,
 			IndexGuard.Branch.BEQ, IndexGuard.Branch.BCC), 0x10));
 	}
+
+	/** grm-9nxj.41.7: the same arithmetic over a 16-bit register. */
+	@Test
+	public void sixteenBitGuardsAndShifts() {
+		assertEquals(new Range(0x110, 0xffff, 1),
+			IndexGuard.fallThrough(List.of(IndexGuard.Branch.BCC), 0x110, 16));
+		assertEquals(new Range(0, 0x10f, 1),
+			IndexGuard.fallThrough(List.of(IndexGuard.Branch.BCS), 0x110, 16));
+		assertNull(IndexGuard.fallThrough(List.of(IndexGuard.Branch.BCC), 0x10000, 16));
+		// the 8-bit entry point still refuses an immediate above $ff
+		assertNull(IndexGuard.fallThrough(List.of(IndexGuard.Branch.BCC), 0x110, 8));
+		assertEquals(new Range(0, 0x1fe, 2),
+			IndexGuard.apply(new Range(0, 0xff, 1), IndexGuard.Op.ASL1, 16));
+		// 2x of $8000.. wraps mod 65536 only when the whole range is at or above half
+		assertEquals(new Range(0, 0x1e, 2),
+			IndexGuard.apply(new Range(0x8000, 0x800f, 1), IndexGuard.Op.ASL1, 16));
+		assertNull(IndexGuard.apply(new Range(0x7ff0, 0x800f, 1), IndexGuard.Op.ASL1, 16));
+	}
 }

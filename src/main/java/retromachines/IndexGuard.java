@@ -25,8 +25,9 @@ import java.util.List;
  * the numbers mean. CMP, BCC and BCS are the same instructions on 6502, 65816 and SPC700 (carry
  * set when {@code reg >= imm}, unsigned), so one core serves them all.
  *
- * <p>A {@link Range} is the set {@code lo, lo+step, ..., hi} of 8-bit values. Only the maps that
- * keep a range contiguous (modulo 256) are modelled, and everything else yields {@code null}:
+ * <p>A {@link Range} is the set {@code lo, lo+step, ..., hi} of 8-bit values (16-bit with the
+ * {@code bits} overloads, grm-9nxj.41.7: the 65816 with X = 0). Only the maps that
+ * keep a range contiguous (modulo 2^bits) are modelled, and everything else yields {@code null}:
  * a caller must treat that as "no guard", never as a guess.
  */
 final class IndexGuard {
@@ -77,7 +78,7 @@ final class IndexGuard {
 	/** {@code lo, lo+step, ..., hi}: {@code step >= 1}, {@code (hi - lo) % step == 0}. */
 	record Range(int lo, int hi, int step) {
 		Range {
-			if (lo < 0 || hi > 255 || lo > hi || step < 1 || (hi - lo) % step != 0) {
+			if (lo < 0 || hi > 0xffff || lo > hi || step < 1 || (hi - lo) % step != 0) {
 				throw new IllegalArgumentException("bad range " + lo + ".." + hi + "/" + step);
 			}
 		}
@@ -105,14 +106,24 @@ final class IndexGuard {
 	 * survivors are one non-empty plain run (so no wrap, no holes).
 	 */
 	static Range fallThrough(List<Branch> chain, int imm) {
-		if (imm < 0 || imm > 255 || chain.isEmpty() || chain.size() > MAX_CHAIN ||
+		return fallThrough(chain, imm, 8);
+	}
+
+	/**
+	 * {@link #fallThrough(List, int)} for a register of {@code bits} (8 or 16) bits: the 65816's
+	 * 16-bit index registers (grm-9nxj.41.7). Enumerates all {@code 2^bits} values (65536 at most,
+	 * a few comparisons each); null unless the survivors are one non-empty plain run.
+	 */
+	static Range fallThrough(List<Branch> chain, int imm, int bits) {
+		int mask = (1 << bits) - 1;
+		if (imm < 0 || imm > mask || chain.isEmpty() || chain.size() > MAX_CHAIN ||
 			chain.stream().noneMatch(Branch::isCarry)) {
 			return null;
 		}
 		int lo = -1;
 		int hi = -1;
 		int count = 0;
-		for (int v = 0; v < 256; v++) {
+		for (int v = 0; v <= mask; v++) {
 			final int reg = v;
 			if (chain.stream().allMatch(b -> b.notTaken(reg, imm))) {
 				if (lo < 0) {
@@ -127,14 +138,20 @@ final class IndexGuard {
 
 	/** The image of {@code r} under one {@code op}, or null when it is not a contiguous range. */
 	static Range apply(Range r, Op op) {
+		return apply(r, op, 8);
+	}
+
+	/** {@link #apply(Range, Op)} for a register of {@code bits} (8 or 16) bits; wraps mod {@code 2^bits}. */
+	static Range apply(Range r, Op op, int bits) {
+		int mod = 1 << bits;
 		switch (op) {
 			case ASL1:
-				// 2x stays in one 256-block only if the whole range is below 128 or at/above 128
-				if (r.hi() * 2 <= 255) {
+				// 2x stays in one 2^bits-block only if the whole range is below half or at/above half
+				if (r.hi() * 2 < mod) {
 					return new Range(r.lo() * 2, r.hi() * 2, r.step() * 2);
 				}
-				if (r.lo() * 2 >= 256) {
-					return new Range(r.lo() * 2 - 256, r.hi() * 2 - 256, r.step() * 2);
+				if (r.lo() * 2 >= mod) {
+					return new Range(r.lo() * 2 - mod, r.hi() * 2 - mod, r.step() * 2);
 				}
 				return null;
 			case LSR1:
@@ -152,12 +169,17 @@ final class IndexGuard {
 
 	/** {@link #apply(Range, Op)} for each of {@code ops} in program order; null if any declines. */
 	static Range apply(Range r, List<Op> ops) {
+		return apply(r, ops, 8);
+	}
+
+	/** {@link #apply(Range, List)} for a register of {@code bits} bits. */
+	static Range apply(Range r, List<Op> ops, int bits) {
 		Range cur = r;
 		for (Op op : ops) {
 			if (cur == null) {
 				return null;
 			}
-			cur = apply(cur, op);
+			cur = apply(cur, op, bits);
 		}
 		return cur;
 	}
