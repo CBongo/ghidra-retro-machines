@@ -169,8 +169,12 @@ re-applied to `Ghidra_12.2_build` and rebuilt, plus a fourth hunk (owner ruling,
 12.2's GP-6945 caps a decompile at 4 bad-data flows, and stock switch analysis then abandons
 functions that flow into unresolved bank windows -- real code lost on tmnt/ff1/cv3/contra. No
 program or tool option reaches that cap, so the local build sets `max_baddata` unlimited
-(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-11-19 the installed build is candidate 17
-(`74876d66…`, `grm-hf5h.21`)**, verified by `realrom-test.sh check all` 78/78 on the installed
+(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-11-28 the installed build is candidate 19
+(`0b4453f1…`, `grm-hf5h.36`)**, verified by `realrom-test.sh check all` 78/78 on the installed
+binary: candidate 17 plus candidate 18 (`grm-w2rm`: an override labels every slot of a table that
+fills its index's range, so duplicate targets read `case 0: case 4:`) plus `grm-hf5h.36` (the
+switch default case prints last). Neither moves a golden. Before that the installed build was
+candidate 17 (`74876d66…`, `grm-hf5h.21`, installed 2026-11-19), verified by `realrom-test.sh check all` 78/78 on the installed
 binary: candidate 14 plus `apply-hf5h21.py`, which treats an `INT_MULT` by a power of two like
 the left shift `RuleShift2Mult` rewrote it from, so the shifted-index label step still fires
 when the doubled index feeds an address add (cv3 `e137` and six more sites move from offset to
@@ -200,7 +204,7 @@ hunks plus the switch-label work `grm-gipk.25`, `grm-hf5h.1`/`.2`, wrap-aware he
 `trialLoadNorm`, index labels for switches on a loaded value (`grm-hf5h.4`, ghidra#10223). The
 goldens were blessed on candidate 8 and candidate 9 moves none of them (`check all` 78/78).
 The owner keeps the earlier builds beside it (`decompile.exe.stock-12.2`, `.gp6936-nocap` =
-ff1834fc, `.gipk25` = candidate 1, `.hf5h9` = candidate 7, `.hf5h4` = candidate 8, `.hf5h13` = candidate 9, `.hf5h15` = candidate 10; candidates 12-13 were never installed); `build/decompiler-candidates/` has the source diffs. Every runner prints `== decompiler: … ==`
+ff1834fc, `.gipk25` = candidate 1, `.hf5h9` = candidate 7, `.hf5h4` = candidate 8, `.hf5h13` = candidate 9, `.hf5h15` = candidate 10, `.hf5h20` = candidate 14, `.hf5h21` = candidate 17, `.hf5h36` = candidate 19; candidates 12-13, 15-16 and 18 were never installed on their own); `build/decompiler-candidates/` has the source diffs. Every runner prints `== decompiler: … ==`
 naming the build by sha256 (`grm_decompiler_build_name` in `tools/banktest/lib/common.sh`), and the
 `REALROM STALENESS` stamp records it, so **a `megaman`/`wizwarr` failure whose banner says `12.1.x
 stock` is the missing patch, not a regression**. The candidate cache keys on the same hash, so a
