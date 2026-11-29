@@ -53,7 +53,7 @@
     ]
   },
   "enabledPlugins": {
-    "grm-jdtls@grm-local": true,
+    "grm-jdtls@grm-local": false,
     "jdtls-lsp@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
