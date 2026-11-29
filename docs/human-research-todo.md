@@ -181,14 +181,16 @@ drafts").
 
 Every bead holding a `---8<---` draft that is not yet on GitHub has a row here, except a draft that waits on an item already posted: that one is named in the posted item's row in the "Current state" table below. Agents add the row
 in the same session that writes the draft (see `AGENTS.md`, "Upstream drafts"), and
-`python -I tools/upstream-draft.py --audit` lists any drafted bead this file never names. **Once you
-post it**, an agent moves the row to the "Current state" table below with its link (or, if you
+`python -I tools/upstream-draft.py --audit` lists any drafted bead this file never names. A **PR** row counts as ready only if it gives the
+push command (or the clone, branch and remote to push) and an agent has verified that the branch
+is committed, holds only the PR's commit(s) on a fresh upstream base, and targets your fork.
+**Once you post it**, an agent moves the row to the "Current state" table below with its link (or, if you
 decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
 | `grm-q83o` | SharedReturnAnalysisCmd treats a computed jump as an unconditional jump to … | ghidra issue | Bead closed (our fix replaced the stock scan, d0abf46); the draft is the CORRECTED block of 2026-11-28, which supersedes the earlier one, and it is the last block so the tool picks it |
-| `grm-9nxj.41.4` | Show offset references as base+offset in instruction operand markup | ghidra PR | Ready 2026-11-25. Branch `grm-9nxj.41.4-offset-ref-markup` is committed in your `ghidra-pr9656` clone (`800562a95f` on `upstream/master` `50b78476df`) and **not pushed**: `git -C <that clone> push fork grm-9nxj.41.4-offset-ref-markup`, then open the PR with the draft |
+| `grm-9nxj.41.4` | Show offset references as base+offset in instruction operand markup | ghidra PR | Ready 2026-11-25. Push: `git -C <your ghidra-pr9656 clone> push fork grm-9nxj.41.4-offset-ref-markup` (`fork` = your GitHub fork), then open the PR against `NationalSecurityAgency/ghidra` `master` with the draft. Verified 2026-11-28: one commit, `66e5ab5ba4`, on freshly fetched `upstream/master` `da1389b1a8` (re-based from `800562a95f` on `50b78476df`; none of the 23 intervening upstream commits touch its 2 files, so its tests, run at the old base, still apply); not yet on the fork |
 | `grm-1tpb` | Decompiler: StackSolver commits a hardcoded extrapop guess of 4 for calls … | ghidra issue | Bead open; the draft offers fixes (a)-(c) for upstream to choose from |
 | `grm-hf5h.6` | Decompiler: opCollapseIndirectsForCopy sizes the leading SUBPIECE with bytesAfter instead of bytesBefore (Hunk B) | ghidra issue | Stands alone; ready. Re-posted 2026-11-28 as the bead's last block, so the tool returns it |
 
