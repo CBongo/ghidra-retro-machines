@@ -37,7 +37,10 @@
 // analyzer= is a best guess from the EOL comment, the override namespace and the instruction;
 // "?" when none applies. Per-program summary: "SLC-SUM <lang> <program> sites=<n> kind.<k>=<n> ...".
 // Env: GRM_SLC_MAX=<n> caps functions decompiled (default unlimited); GRM_SLC_TIMEOUT=<s> per
-// function (default 60).
+// function (default 60). GRM_SLC_CHASH=1 appends chash=<hash of the function's printed C> to each
+// line, so slc-summary.py can list switch functions whose text changed at all (case order
+// included) between two decompiler builds (grm-hf5h.36). GRM_SLC_CDIR=<dir> also writes each
+// decompiled function's C to <dir>/<program>/<function>@<entry>.c, for diffing that text.
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
@@ -58,6 +61,10 @@ import ghidra.program.model.symbol.Namespace;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.program.model.symbol.SymbolTable;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -77,6 +84,8 @@ public class SwitchLabelCensus extends GhidraScript {
 	private final Map<String, Integer> kindCounts = new TreeMap<>();
 	private final Map<Address, Boolean> engineCache = new HashMap<>();
 	private int sites;
+	/** grm-hf5h.36: hash of the current function's printed C, when GRM_SLC_CHASH=1. */
+	private String cHash;
 	private String lang;
 	private String prog;
 
@@ -142,6 +151,7 @@ public class SwitchLabelCensus extends GhidraScript {
 				}
 				Function f = e.getKey();
 				Set<Address> ovSites = overrides.getOrDefault(f, Set.of());
+				cHash = null;
 				DecompileResults res = ifc.decompileFunction(f, timeout, monitor);
 				if (!res.decompileCompleted()) {
 					String msg = String.valueOf(res.getErrorMessage()).trim().replace('\n', ' ');
@@ -153,6 +163,10 @@ public class SwitchLabelCensus extends GhidraScript {
 				}
 				HighFunction hf = res.getHighFunction();
 				String c = res.getDecompiledFunction().getC();
+				if ("1".equals(System.getenv("GRM_SLC_CHASH"))) {
+					cHash = Integer.toHexString(c.hashCode());
+				}
+				writeC(f, c);
 				Set<Address> seen = new LinkedHashSet<>();
 				for (JumpTable jt : hf.getJumpTables()) {
 					Address a = jt.getSwitchAddress();
@@ -192,6 +206,23 @@ public class SwitchLabelCensus extends GhidraScript {
 			sb.append(" kind.").append(k.getKey()).append('=').append(k.getValue());
 		}
 		println(sb.toString());
+	}
+
+	/** grm-hf5h.36: GRM_SLC_CDIR=<dir> writes the function's C to <dir>/<program>/<fn>@<entry>.c. */
+	private void writeC(Function f, String c) {
+		String dir = System.getenv("GRM_SLC_CDIR");
+		if (dir == null || dir.isEmpty()) {
+			return;
+		}
+		Path out = Path.of(dir, prog, f.getName() + "@" + f.getEntryPoint().toString().replace(':', '_') +
+			".c");
+		try {
+			Files.createDirectories(out.getParent());
+			Files.writeString(out, c, StandardCharsets.UTF_8);
+		}
+		catch (IOException e) {
+			println("SLC-WARN cannot write " + out + ": " + e.getMessage());
+		}
 	}
 
 	private void classify(Function f, Address site, boolean override, JumpTable jt) {
@@ -285,7 +316,7 @@ public class SwitchLabelCensus extends GhidraScript {
 			Long.toHexString(site.getOffset()) + " fn=" + (f == null ? "-" : f.getName()) +
 			" override=" + (override ? "y" : "n") + " analyzer=" + analyzer + " cases=" + cases +
 			" labels=" + labels + " kind=" + kind + " min=" + min + " max=" + max +
-			" default=" + (def ? "y" : "n") + tail);
+			" default=" + (def ? "y" : "n") + tail + (cHash == null ? "" : " chash=" + cHash));
 	}
 
 	private void emitNoBranchind(Instruction in, Function f) {

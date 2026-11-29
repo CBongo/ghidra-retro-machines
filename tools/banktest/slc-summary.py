@@ -80,8 +80,17 @@ def main():
                 print("%s %s fn=%s analyzer=%s kind=%s: cases/labels/default %s -> %s" %
                       (k[0], k[1], k[2], a[k]["analyzer"], a[k]["kind"], "/".join(map(str, fa)),
                        "/".join(map(str, fb))))
-        print("changed=%d  relabelled=%d  only-baseline=%d  only-candidate=%d" %
-              (n, m, len(set(a) - set(b)), len(set(b) - set(a))))
+        # grm-hf5h.36: with GRM_SLC_CHASH=1 on both runs, any change to a switch function's printed
+        # C (case order included), one line per function.
+        print("== printed C CHANGED (needs GRM_SLC_CHASH=1 on both runs) ==")
+        t = set()
+        for k in sorted(set(a) & set(b)):
+            ha, hb = a[k].get("chash"), b[k].get("chash")
+            if ha and hb and ha != hb and (k[0], k[2]) not in t:
+                t.add((k[0], k[2]))
+                print("%s fn=%s (site %s)" % (k[0], k[2], k[1]))
+        print("changed=%d  relabelled=%d  c-changed-functions=%d  only-baseline=%d  "
+              "only-candidate=%d" % (n, m, len(t), len(set(a) - set(b)), len(set(b) - set(a))))
         for k in sorted(set(a) ^ set(b)):
             print("only-%s %s %s fn=%s" % ("base" if k in a else "cand", k[0], k[1], k[2]))
 

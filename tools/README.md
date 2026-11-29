@@ -17,6 +17,7 @@ hardcoded.
 | Which references land in a different bank than the locally proven one | `banktest/BankContextProbe.java` |
 | Which computed jumps have no recovered table, and what are the targets | `banktest/JumpTableProbe.java`, `DispatchTargetProbe.java` |
 | Switch-label kinds and counts across a run; diff two decompiler builds | `banktest/SwitchLabelCensus.java`, then `banktest/slc-summary.py` |
+| Did a decompiler change alter switch functions' printed C, and only by reordering? | `SwitchLabelCensus.java` with `GRM_SLC_CHASH=1 GRM_SLC_CDIR=<dir>` per build, then `banktest/slc-cdiff.py <dirA> <dirB> --normalize` |
 | Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/IndexBackChainProbe.java`) |
 | Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
 | Which functions got an inferred signature, per row | `banktest/ParamReturnCommitCount.java` |
@@ -101,6 +102,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
   `InstructionCensus`, `ProgramInfoDump`, `DeterminismProbe`, `RtsTrickProbe`,
   `ParamReturnCensusProbe`.
 - Summarizers for probe output: `banktest/slc-summary.py` (SwitchLabelCensus),
+  `banktest/slc-cdiff.py` (SwitchLabelCensus C dumps, two builds),
   `banktest/rtsp-summary.py` (RtsTrickProbe sweep), `recon/param_return_census.py`
   (ParamReturnCensusProbe).
 
