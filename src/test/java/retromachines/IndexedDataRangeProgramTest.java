@@ -15,6 +15,7 @@
  */
 package retromachines;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -170,9 +171,12 @@ public class IndexedDataRangeProgramTest extends AbstractProgramTest {
 			program.getListing().getInstructionAt(addr(0x9003)));
 	}
 
-	/** The guard says 0..2, the loop says 1..4: both prove, they differ, the site is declined. */
+	/**
+	 * The guard says 0..2, the loop says 1..4: both prove and differ, and the read takes only what
+	 * both allow, 1..2 (X runs 4,3,2,1 and reads only below 3). Until grm-9nxj.41.10 this declined.
+	 */
 	@Test
-	public void conflictingGuardAndLoopDeclines() throws Exception {
+	public void differingGuardAndLoopUseTheIntersection() throws Exception {
 		put("0x8000", "a2 04"); // LDX #4
 		put("0x8002", "e0 03"); // L: CPX #3
 		put("0x8004", "b0 03"); // BCS $8009
@@ -181,10 +185,13 @@ public class IndexedDataRangeProgramTest extends AbstractProgramTest {
 		put("0x800a", "d0 f6"); // BNE L
 		put("0x800c", "60");
 		run();
-		assertEquals(1, counts.declinedDisagree);
-		assertEquals(0, counts.proven);
+		assertEquals(0, counts.declinedDisagree);
+		assertEquals(1, counts.byBoth);
+		assertNotNull("lo == 1: re-anchored", primaryOffsetRef("0x8006"));
+		Data arr = arrayAt(0x9001);
+		assertNotNull("array over 1..2", arr);
+		assertEquals(2, arr.getLength());
 		assertNull(arrayAt(0x9000));
-		assertNull(primaryOffsetRef("0x8006"));
 	}
 
 	/** A callee that writes X breaks the proof: nothing is done. */
@@ -350,5 +357,33 @@ public class IndexedDataRangeProgramTest extends AbstractProgramTest {
 		run();
 		assertEquals(0, counts.proven);
 		assertNull(primaryOffsetRef("0x8004"));
+	}
+
+	/**
+	 * grm-9nxj.41.10: two sound proofs that differ are intersected. w_ff2 00ca01's shape: the loop
+	 * gives 0..12 step 4, a local CPY #8 guard gives [0,7] step 1, so only {0, 4} is read.
+	 */
+	@Test
+	public void differingGuardAndLoopProofsIntersect() {
+		assertArrayEquals(new int[] { 0, 4, 4 },
+			IndexedDataRangeAnalyzer.intersect(new int[] { 0, 7, 1 }, new int[] { 0, 12, 4 }));
+		// order-independent, and the low end snaps up onto the step-4 lattice
+		assertArrayEquals(new int[] { 5, 9, 4 },
+			IndexedDataRangeAnalyzer.intersect(new int[] { 1, 12, 4 }, new int[] { 3, 9, 1 }));
+		// a single surviving index is step 1
+		assertArrayEquals(new int[] { 8, 8, 1 },
+			IndexedDataRangeAnalyzer.intersect(new int[] { 0, 8, 4 }, new int[] { 5, 10, 1 }));
+		// equal steps in phase combine
+		assertArrayEquals(new int[] { 2, 6, 2 },
+			IndexedDataRangeAnalyzer.intersect(new int[] { 0, 6, 2 }, new int[] { 2, 10, 2 }));
+	}
+
+	/** Intersections that are empty or do not form one lattice still decline. */
+	@Test
+	public void incompatibleProofsDoNotIntersect() {
+		assertNull(IndexedDataRangeAnalyzer.intersect(new int[] { 0, 3, 1 }, new int[] { 4, 9, 1 }));
+		assertNull(IndexedDataRangeAnalyzer.intersect(new int[] { 1, 3, 4 }, new int[] { 2, 3, 1 }));
+		assertNull(IndexedDataRangeAnalyzer.intersect(new int[] { 0, 8, 2 }, new int[] { 1, 9, 2 }));
+		assertNull(IndexedDataRangeAnalyzer.intersect(new int[] { 0, 12, 2 }, new int[] { 0, 12, 3 }));
 	}
 }

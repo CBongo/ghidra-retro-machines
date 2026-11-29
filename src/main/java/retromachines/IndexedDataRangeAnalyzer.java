@@ -157,6 +157,8 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int byGuard;
 		int byLoop;
 		int byLoopLo;
+		/** grm-9nxj.41.10: G and L differed and their intersection was used. */
+		int byBoth;
 		int refsMoved;
 		int arraysCreated;
 		int declinedDisagree;
@@ -178,7 +180,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		@Override
 		public String toString() {
 			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
-				byLoop + ", loopLo " + byLoopLo + ") refsMoved=" + refsMoved + " arrays=" + arraysCreated +
+				byLoop + ", loopLo " + byLoopLo + ", both " + byBoth + ") refsMoved="+ refsMoved + " arrays=" + arraysCreated +
 				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + " ref=" +
 				declinedRef + "[none=" + refNone + " multi=" + refMulti + " notData=" + refNotData + " user=" + refUser + " bank=" + refBank + "] stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
 				"] arraysSkipped[covered=" + arraysSkippedCovered + " overlap=" + arraysSkippedOverlap +
@@ -330,11 +332,18 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			counts.declinedDisagree++;
 			return null;
 		}
-		if (g != null && l != null && !java.util.Arrays.equals(g, l)) {
-			counts.declinedDisagree++;
-			return null;
-		}
 		int[] r = g != null ? g : l;
+		boolean both = false;
+		if (g != null && l != null && !java.util.Arrays.equals(g, l)) {
+			// grm-9nxj.41.10: G and L are each sound supersets of the indices read, so the read
+			// takes only indices both allow; decline only when the lattices cannot be combined
+			r = intersect(g, l);
+			if (r == null) {
+				counts.declinedDisagree++;
+				return null;
+			}
+			both = true;
+		}
 		if (r[2] != 1 && r[2] != 2) {
 			counts.declinedStride++;
 			return null;
@@ -358,7 +367,11 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		}
 		counts.proven++;
 		String evidence;
-		if (g != null) {
+		if (both) {
+			counts.byBoth++;
+			evidence = "guard+loop";
+		}
+		else if (g != null) {
 			counts.byGuard++;
 			evidence = "guard";
 		}
@@ -367,6 +380,36 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			evidence = "loop";
 		}
 		return new Proven(instr, ref, r[0], r[2], start, last, evidence, false);
+	}
+
+	/**
+	 * The indices two sound range proofs {@code {lo, hi, step}} both allow, as one range, or null
+	 * when it is empty or the two lattices do not combine into one (both steps above 1 and
+	 * unequal, or equal steps out of phase). A single surviving index gets step 1.
+	 */
+	static int[] intersect(int[] a, int[] b) {
+		final int step;
+		final int phase;
+		if (a[2] == 1) {
+			step = b[2];
+			phase = b[0];
+		}
+		else if (b[2] == 1 || (a[2] == b[2] && Math.floorMod(a[0] - b[0], a[2]) == 0)) {
+			step = a[2];
+			phase = a[0];
+		}
+		else {
+			return null;
+		}
+		// phase is one of the two lows, so it is <= the larger low
+		int lo = Math.max(a[0], b[0]);
+		int hi = Math.min(a[1], b[1]);
+		lo = phase + Math.ceilDiv(lo - phase, step) * step;
+		if (hi < lo) {
+			return null;
+		}
+		hi = phase + Math.floorDiv(hi - phase, step) * step;
+		return new int[] { lo, hi, lo == hi ? 1 : step };
 	}
 
 	/** The lowest-index-only proof: the table start {@code B+lo} must lie in one ROM block. */
