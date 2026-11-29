@@ -68,7 +68,9 @@ public class SiteStateProbe extends GhidraScript {
 			println("SSP " + a + " override=" + cases);
 			for (Reference r : currentProgram.getReferenceManager().getReferencesFrom(a)) {
 				println("SSP " + a + " ref " + r.getToAddress() + " " + r.getReferenceType() + " " +
-					r.getSource() + " primary=" + r.isPrimary());
+					r.getSource() + " primary=" + r.isPrimary() +
+					(r instanceof ghidra.program.model.symbol.OffsetReference o
+							? " offsetBase=" + o.getBaseAddress() + " offset=" + o.getOffset() : ""));
 			}
 			// What reached this site (grm-0pen): incoming references, and whether the instruction
 			// just before it falls through into it -- the two ways flow disassembles an address.

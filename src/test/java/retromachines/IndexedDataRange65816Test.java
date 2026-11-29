@@ -1,0 +1,319 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.math.BigInteger;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.lang.Register;
+import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.symbol.OffsetReference;
+import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
+import ghidra.util.task.TaskMonitor;
+
+/**
+ * grm-9nxj.41.5: {@link IndexedDataRangeAnalyzer} on the 65816 (8-bit index sites only) and the
+ * lowest-index-only re-anchor of a countdown whose nonzero init is proven by local path guards.
+ * Code at $8000 (ROM), tables at $9000, E=0 M=1 X=1 unless a test says otherwise.
+ */
+public class IndexedDataRange65816Test extends AbstractProgramTest {
+
+	private IndexedDataRangeAnalyzer.Counts counts;
+
+	@Before
+	public void setUp() throws Exception {
+		builder = newBuilder("Test", "65816:LE:24:retro");
+		var prg = builder.createMemory("PRG", "0x8000", 0x8000);
+		program = builder.getProgram();
+		setWritable(prg, false);
+		inTx(program, "rom executable", () -> prg.setExecute(true));
+		ctx("ctx_EF", 0x8000, 0xffff, 0);
+		ctx("ctx_MF", 0x8000, 0xffff, 1);
+		ctx("ctx_XF", 0x8000, 0xffff, 1);
+	}
+
+	private void ctx(String name, long from, long to, int v) throws Exception {
+		Register r = program.getLanguage().getRegister(name);
+		inTx(program, "set " + name, () -> program.getProgramContext()
+				.setValue(r, addr(from), addr(to), BigInteger.valueOf(v)));
+	}
+
+	/** Stand-in for the DBR reference analyzer: a READ reference per abs,X/abs,Y operand. */
+	private void addOperandReferences() {
+		inTx(program, "refs", () -> {
+			for (Instruction i : program.getListing().getInstructions(true)) {
+				if (i.getLength() != 3 || i.getNumOperands() != 1 || i.getFlowType().isJump() ||
+					i.getFlowType().isCall() || i.getReferencesFrom().length > 0) {
+					continue;
+				}
+				boolean idx = IndexWidth.indexLetter(i) != 0;
+				long base = -1;
+				for (Object o : i.getOpObjects(0)) {
+					idx |= o instanceof Register;
+					if (o instanceof ghidra.program.model.scalar.Scalar sc) {
+						base = sc.getUnsignedValue();
+					}
+				}
+				if (idx && base >= 0) {
+					program.getReferenceManager().addMemoryReference(i.getMinAddress(),
+						addr(base), RefType.READ, SourceType.ANALYSIS, 0);
+				}
+			}
+		});
+	}
+
+	private void run() throws Exception {
+		addOperandReferences();
+		inTx(program, "analyze", () -> {
+			counts = IndexedDataRangeAnalyzer.analyze(program,
+				new AddressSet(addr(0x8000), addr(0xffff)), TaskMonitor.DUMMY);
+		});
+	}
+
+	private OffsetReference primaryOffsetRef(String at) {
+		for (Reference r : instructionAt(at).getReferencesFrom()) {
+			if (r.isMemoryReference() && r.isPrimary() && r.getOperandIndex() == 0) {
+				return r instanceof OffsetReference o ? o : null;
+			}
+		}
+		return null;
+	}
+
+	private Data arrayAt(long a) {
+		Data d = program.getListing().getDefinedDataAt(addr(a));
+		return d != null && d.getNumComponents() > 0 ? d : null;
+	}
+
+	@Test
+	public void analyzerRunsOn65816() throws Exception {
+		assertTrue(new IndexedDataRangeAnalyzer().canAnalyze(program));
+	}
+
+	/** The 6502 smb shape on the 65816 with X = 1: LDX #4 / L: CMP $9000,X / DEX / BNE L. */
+	@Test
+	public void eightBitCountdownLoopActs() throws Exception {
+		countdown();
+		run();
+		assertEquals(1, counts.byLoop);
+		assertEquals(1, counts.refsMoved);
+		OffsetReference ref = primaryOffsetRef("0x8002");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+		assertEquals(addr(0x9000), ref.getToAddress());
+		Data arr = arrayAt(0x9001);
+		assertNotNull(arr);
+		assertEquals(4, arr.getLength());
+	}
+
+	private void countdown() throws Exception {
+		put("0x8000", "a2 04"); // LDX #4
+		put("0x8002", "dd 00 90"); // L: CMP $9000,X
+		put("0x8005", "ca"); // DEX
+		put("0x8006", "d0 fa"); // BNE L
+		put("0x8008", "60"); // RTS
+	}
+
+	/** The same loop with the X flag clear (16-bit index): declined and counted, nothing done. */
+	@Test
+	public void sixteenBitIndexIsDeclined() throws Exception {
+		ctx("ctx_XF", 0x8000, 0xffff, 0);
+		put("0x8000", "a2 04 00"); // LDX #4 (16 bit)
+		put("0x8003", "dd 00 90"); // L: CMP $9000,X
+		put("0x8006", "ca"); // DEX
+		put("0x8007", "d0 fa"); // BNE L
+		put("0x8009", "60");
+		run();
+		assertEquals(1, counts.sites);
+		assertEquals(1, counts.declinedWidth);
+		assertEquals(0, counts.proven);
+		assertNull(arrayAt(0x9001));
+		assertNull(primaryOffsetRef("0x8003"));
+	}
+
+	/** One instruction of the loop body decoded with X = 0 poisons the proof, though the read is X = 1. */
+	@Test
+	public void mixedWidthInTheLoopBodyIsDeclined() throws Exception {
+		ctx("ctx_XF", 0x8005, 0x8005, 0); // the DEX
+		countdown();
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(arrayAt(0x9001));
+		assertNull(primaryOffsetRef("0x8002"));
+	}
+
+	/** CPX #4 / BCS / LDA $9000,X: the guard walk matches XLow, and the table is 4 bytes. */
+	@Test
+	public void guardProvenReadActs() throws Exception {
+		put("0x8000", "e0 04"); // CPX #4
+		put("0x8002", "b0 03"); // BCS $8007
+		put("0x8004", "bd 00 90"); // LDA $9000,X
+		put("0x8007", "60"); // RTS
+		run();
+		assertEquals(1, counts.byGuard);
+		Data arr = arrayAt(0x9000);
+		assertNotNull(arr);
+		assertEquals(4, arr.getLength());
+	}
+
+	/** An X = 0 compare in front of the read is not the 8-bit guard: declined. */
+	@Test
+	public void sixteenBitGuardIsDeclined() throws Exception {
+		ctx("ctx_XF", 0x8000, 0x8003, 0);
+		put("0x8000", "e0 04 00"); // CPX #4 (16 bit)
+		put("0x8003", "b0 03"); // BCS $8008
+		put("0x8005", "bd 00 90"); // LDA $9000,X  (X = 1 here)
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.byGuard);
+		assertEquals(0, counts.proven);
+		assertNull(arrayAt(0x9000));
+	}
+
+	/**
+	 * w_fzero 0084f6: LDX $9f / BEQ out / BMI out / LDY #$80 / L: LDA $9000,X / DEX / BNE L. The
+	 * guards give init in [1,$7f]; the loop's lowest index is 1 whatever the init, so the
+	 * reference moves to $9001, and no array is created (the top is unknown).
+	 */
+	@Test
+	public void guardProvenNonzeroInitReanchorsWithoutAnArray() throws Exception {
+		beqBmiCountdown();
+		run();
+		assertEquals(1, counts.byLoopLo);
+		assertEquals(0, counts.byLoop);
+		assertEquals(1, counts.refsMoved);
+		OffsetReference ref = primaryOffsetRef("0x8008");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+		assertEquals("to stays the operand", addr(0x9000), ref.getToAddress());
+		assertNull("never sized", arrayAt(0x9001));
+		assertEquals(0, counts.arraysCreated);
+	}
+
+	private void beqBmiCountdown() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "f0 0a"); // BEQ out
+		put("0x8004", "30 08"); // BMI out
+		put("0x8006", "a0 80"); // LDY #$80  (rewrites N/Z: the branches above are not Y's)
+		put("0x8008", "bd 00 90"); // L: LDA $9000,X
+		put("0x800b", "ca"); // DEX
+		put("0x800c", "d0 fa"); // BNE L
+		put("0x800e", "60"); // out: RTS
+	}
+
+	/** BEQ alone proves nonzero (the sign is unconstrained): still lo = 1. */
+	@Test
+	public void beqAloneAlsoReanchors() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "f0 08"); // BEQ out
+		put("0x8004", "bd 00 90"); // L: LDA $9000,X
+		put("0x8007", "ca"); // DEX
+		put("0x8008", "d0 fa"); // BNE L
+		put("0x800a", "60"); // out
+		run();
+		assertEquals(1, counts.byLoopLo);
+		assertNotNull(primaryOffsetRef("0x8004"));
+	}
+
+	/** w_fzero 00853b: AND #$7f / TAX leaves X in [0,$7f]; 0 is reachable, so nothing moves. */
+	@Test
+	public void maskedInitWithZeroReachableIsDeclined() throws Exception {
+		put("0x8000", "a5 9f"); // LDA $9f
+		put("0x8002", "29 7f"); // AND #$7f
+		put("0x8004", "aa"); // TAX
+		put("0x8005", "bd 00 90"); // L: LDA $9000,X
+		put("0x8008", "ca"); // DEX
+		put("0x8009", "d0 fa"); // BNE L
+		put("0x800b", "60");
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertEquals(0, counts.proven);
+		assertEquals(0, counts.refsMoved);
+		assertNull(primaryOffsetRef("0x8005"));
+	}
+
+	/** The same mask followed by BEQ excludes 0: re-anchored. */
+	@Test
+	public void maskedInitWithBeqIsNonzero() throws Exception {
+		put("0x8000", "a5 9f"); // LDA $9f
+		put("0x8002", "29 7f"); // AND #$7f
+		put("0x8004", "aa"); // TAX
+		put("0x8005", "f0 06"); // BEQ out
+		put("0x8007", "bd 00 90"); // L: LDA $9000,X
+		put("0x800a", "ca"); // DEX
+		put("0x800b", "d0 fa"); // BNE L
+		put("0x800d", "60"); // out
+		run();
+		assertEquals(1, counts.byLoopLo);
+		assertNotNull(primaryOffsetRef("0x8007"));
+	}
+
+	/** A join between the load and the loop (another branch into the BEQ) declines. */
+	@Test
+	public void joinOnThePathDeclines() throws Exception {
+		put("0x8000", "d0 02"); // BNE $8004
+		put("0x8002", "a6 9f"); // LDX $9f
+		put("0x8004", "f0 06"); // BEQ out   (entered from both)
+		put("0x8006", "bd 00 90"); // L: LDA $9000,X
+		put("0x8009", "ca"); // DEX
+		put("0x800a", "d0 fa"); // BNE L
+		put("0x800c", "60"); // out
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertNull(primaryOffsetRef("0x8006"));
+	}
+
+	/** A call between the load and the loop may write X: declined. */
+	@Test
+	public void callOnThePathDeclines() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "f0 0b"); // BEQ out
+		put("0x8004", "20 00 81"); // JSR $8100
+		put("0x8007", "bd 00 90"); // L: LDA $9000,X
+		put("0x800a", "ca"); // DEX
+		put("0x800b", "d0 fa"); // BNE L
+		put("0x800d", "60"); // out
+		put("0x8100", "60");
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertNull(primaryOffsetRef("0x8007"));
+	}
+
+	/** A branch on flags some later instruction rewrote says nothing about X. */
+	@Test
+	public void branchOnRewrittenFlagsDeclines() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "a0 80"); // LDY #$80   (flags now describe Y)
+		put("0x8004", "f0 08"); // BEQ out
+		put("0x8006", "bd 00 90"); // L: LDA $9000,X
+		put("0x8009", "ca"); // DEX
+		put("0x800a", "d0 fa"); // BNE L
+		put("0x800c", "60"); // out
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertNull(primaryOffsetRef("0x8006"));
+	}
+}

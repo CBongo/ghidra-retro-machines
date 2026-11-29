@@ -167,6 +167,19 @@ final class CpuRegs {
 		return y;
 	}
 
+	/**
+	 * The register an 8-bit index operation reads and writes: the 65816's {@code XLow} (with the X
+	 * flag set every X instruction touches only it), else {@code X}.
+	 */
+	Register xIndex() {
+		return xLow != null ? xLow : x;
+	}
+
+	/** Like {@link #xIndex} for Y. */
+	Register yIndex() {
+		return yLow != null ? yLow : y;
+	}
+
 	/** The 65816's 8-bit low half of X, or null. */
 	Register xLow() {
 		return xLow;

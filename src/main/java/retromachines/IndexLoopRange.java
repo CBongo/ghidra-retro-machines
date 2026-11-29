@@ -63,8 +63,17 @@ final class IndexLoopRange {
 	/** The values the index register takes at the read, {@code lo..hi} in steps of {@code step}. */
 	record Proof(int lo, int hi, int step, boolean viaCall) {}
 
-	/** A proof, or why there is none ({@code declined}; both null: the read is in no loop). */
-	record Outcome(Proof proof, String declined) {}
+	/**
+	 * A proof, or why there is none ({@code declined}; both null: the read is in no loop).
+	 * {@code loOnly} (never together with a proof): the read is in a DEX/DEY + BNE countdown whose
+	 * init is not an immediate but is proven nonzero by the local path guards, so its LOWEST index
+	 * is exactly {@code loOnly}; the top is unknown (grm-9nxj.41.5).
+	 */
+	record Outcome(Proof proof, String declined, Integer loOnly) {
+		Outcome(Proof proof, String declined) {
+			this(proof, declined, null);
+		}
+	}
 
 	private static final int MAX_SCAN = 64;
 	private static final int MAX_STEP = 8;
@@ -127,7 +136,7 @@ final class IndexLoopRange {
 	// ---------------------------------------------------------------- helpers
 
 	private Register reg(char c) {
-		return c == 'A' ? regs.acc() : c == 'X' ? regs.x() : regs.y();
+		return c == 'A' ? regs.acc() : c == 'X' ? regs.xIndex() : regs.yIndex();
 	}
 
 	private V fresh() {
@@ -176,9 +185,11 @@ final class IndexLoopRange {
 	}
 
 	private static boolean hasIndexReg(Instruction i) {
-		for (Object o : i.getOpObjects(0)) {
-			if (o instanceof Register) {
-				return true;
+		for (int op = 0; op < i.getNumOperands(); op++) { // the 65816 puts ",X" in its own operand
+			for (Object o : i.getOpObjects(op)) {
+				if (o instanceof Register) {
+					return true;
+				}
 			}
 		}
 		return false;
@@ -199,7 +210,8 @@ final class IndexLoopRange {
 
 	/** The fixed zero-page/absolute cell {@code i} names, or null (immediate, indexed, indirect). */
 	private static Long plainCell(Instruction i) {
-		if (isIndirect(i) || hasIndexReg(i) || i.getLength() < 2 || i.getNumOperands() == 0 ||
+		// the 65816's direct-page and absolute operands depend on DP/DBR (a cell is not an address)
+		if (IndexWidth.is65816(i.getProgram().getLanguage()) || isIndirect(i) || hasIndexReg(i) || i.getLength() < 2 || i.getNumOperands() == 0 ||
 			MosOperands.isImmediateOperand(i)) {
 			return null;
 		}
@@ -209,7 +221,7 @@ final class IndexLoopRange {
 
 	/** Forgets the cells an indexed/indirect store may reach. */
 	private static void clearRange(LS s, Instruction i) {
-		if (isIndirect(i)) {
+		if (IndexWidth.is65816(i.getProgram().getLanguage()) || isIndirect(i)) {
 			s.cells.clear();
 			return;
 		}
@@ -221,6 +233,27 @@ final class IndexLoopRange {
 		long lo = i.getLength() == 2 ? 0 : b;
 		long hi = i.getLength() == 2 ? 255 : b + 255;
 		s.cells.keySet().removeIf(k -> k >= lo && k <= hi);
+	}
+
+	/** The A/X/Y register whose value {@code i} stores to non-stack memory, else null. */
+	private Character storeRegister(Instruction i) {
+		char c = regChar(PcodeShapes.storeSource(i));
+		return c == 0 ? null : Character.valueOf(c);
+	}
+
+	/** The other of A/X/Y that {@code r} is plainly copied from by a register transfer, else null. */
+	private Character transferSource(Instruction i, char r) {
+		Register src = PcodeShapes.copySource(i, reg(r));
+		char c = regChar(src);
+		return c == 0 || c == r ? null : Character.valueOf(c);
+	}
+
+	/** A CMP/CPX/CPY of {@code c}: reads it, sets carry, keeps only flags. */
+	private boolean comparesRegister(Instruction i, char c) {
+		Register r = reg(c);
+		return r != null && PcodeShapes.readsRegister(i, r) &&
+			PcodeShapes.writesRegister(i, regs.carry().reg()) && !PcodeShapes.writesRegister(i, r) &&
+			!PcodeShapes.writesMemory(i);
 	}
 
 	private boolean writes(Instruction i, char c) {
@@ -410,7 +443,7 @@ final class IndexLoopRange {
 		// memory: a plain register store records the register's value in its cell, any other
 		// write (read-modify-write, STZ) leaves the cell untracked, a computed one clears a range
 		if (PcodeShapes.writesMemory(i)) {
-			Character st = MosOperands.storeRegister(i);
+			Character st = storeRegister(i);
 			if (cell != null) {
 				if (st != null) {
 					s.cells.put(cell, st == 'A' ? a0 : st == 'X' ? x0 : y0);
@@ -607,6 +640,14 @@ final class IndexLoopRange {
 		if (prev == null || !prev.equals(closing)) {
 			return unk("bodyScan");
 		}
+		if (!IndexWidth.is8(rd)) {
+			return unk("width16");
+		}
+		for (Instruction bi : body) {
+			if (!IndexWidth.is8(bi)) {
+				return unk("width16");
+			}
+		}
 		int n = body.size();
 		Map<Address, Integer> idxOf = new HashMap<>();
 		for (int k = 0; k < n; k++) {
@@ -768,7 +809,7 @@ final class IndexLoopRange {
 				flagReg = true;
 				tested = c;
 			}
-			else if (MosOperands.comparesRegister(pi, c)) {
+			else if (comparesRegister(pi, c)) {
 				mm = PcodeShapes.compareImmediate(pi, reg(c));
 				if (mm == null) {
 					return unk(pfx + "weak.memoryLimit"); // CPX zp: lower bound only
@@ -785,6 +826,15 @@ final class IndexLoopRange {
 		}
 		Long init = initValue(head, r);
 		if (init == null) {
+			// grm-9nxj.41.5: a DEX/DEY + BNE countdown from a nonzero init still reads index 1
+			// last, whatever the init: the lowest index (never the top) is proven
+			if (flagReg && cb.equals("BNE") && de == -1 && !multi &&
+				initNonZero(head, r, idxOf.keySet())) {
+				long lo = 1L + d1;
+				if (lo >= 1 && lo <= 255) {
+					return new Outcome(null, pfx + "weak.init", (int) lo);
+				}
+			}
 			return unk(pfx + "weak.init"); // lower bound only
 		}
 		int sk = Math.abs(de);
@@ -881,30 +931,146 @@ final class IndexLoopRange {
 	private Long initValue(Instruction head, char r) {
 		Instruction p = fallingInto(head);
 		for (int n = 0; n < 12 && p != null; n++) {
-			Long k = MosOperands.constantLoadedInto(p, r);
+			if (!IndexWidth.is8(p)) {
+				return null;
+			}
+			Long k = PcodeShapes.constantInto(p, reg(r));
 			if (k != null) {
 				return k;
 			}
-			Character src = MosOperands.transferSource(p, r);
+			Character src = transferSource(p, r);
 			if (src != null && src == 'A') {
 				Instruction q = soleFallPredecessor(p);
 				for (int j = 0; j < 6 && q != null; j++) {
-					Long a = MosOperands.constantLoadedInto(q, 'A');
+					if (!IndexWidth.is8(q)) {
+						return null;
+					}
+					Long a = PcodeShapes.constantInto(q, reg('A'));
 					if (a != null) {
 						return a;
 					}
-					if (MosOperands.modifiesRegister(q, 'A') || q.getFlowType().isCall()) {
+					if (writes(q, 'A') || q.getFlowType().isCall()) {
 						return null;
 					}
 					q = soleFallPredecessor(q);
 				}
 				return null;
 			}
-			if (MosOperands.modifiesRegister(p, r) || p.getFlowType().isCall()) {
+			if (writes(p, r) || p.getFlowType().isCall()) {
 				return null;
 			}
 			p = soleFallPredecessor(p);
 		}
 		return null;
+	}
+
+	/** One instruction of the path into the loop head and whether the path left it by its taken edge. */
+	private record PathStep(Instruction instr, boolean taken) {}
+
+	/**
+	 * grm-9nxj.41.5: whether register {@code r} is provably NONZERO on entry to the loop head,
+	 * from LOCAL path guards alone. Walks back from {@code head} along the one path into it (each
+	 * instruction entered only by the fall-through of the one before, or by exactly one conditional
+	 * branch's taken edge when nothing falls in; the loop's own back edges, whose sources are
+	 * {@code bodyAddrs}, do not count) to the instruction that loads {@code r} ({@code LDX cell},
+	 * {@code TAX}): any join, call or run past the walk limit declines. From that load the value
+	 * is an unknown byte {@code [0,255]}, narrowed by every conditional branch on the Z/N flags
+	 * the load set (no flag write in between): {@code BEQ} not taken / {@code BNE} taken = nonzero,
+	 * {@code BMI} not taken / {@code BPL} taken = below $80, the reverse = $80 and up. A load by
+	 * {@code TAX} straight after {@code AND #imm} is also at most {@code imm}. The init is proven
+	 * nonzero when the interval then excludes 0. An interval that still holds 0 (a masked value
+	 * such as {@code AND #$7f / TAX} with no {@code BEQ} after) declines.
+	 */
+	private boolean initNonZero(Instruction head, char r, Set<Address> bodyAddrs) {
+		Register rr = reg(r);
+		Register zf = regs.zero() == null ? null : regs.zero().reg();
+		Register nf = regs.negative() == null ? null : regs.negative().reg();
+		if (rr == null || zf == null || nf == null) {
+			return false;
+		}
+		List<PathStep> back = new ArrayList<>();
+		Instruction cur = head;
+		Instruction load = null;
+		for (int n = 0; n < 24 && load == null; n++) {
+			Instruction fall = fallingInto(cur);
+			List<Reference> others = new ArrayList<>();
+			for (Reference f : otherFlowsInto(cur)) {
+				if (!(cur.equals(head) && bodyAddrs.contains(f.getFromAddress()))) {
+					others.add(f);
+				}
+			}
+			Instruction pred;
+			boolean taken;
+			if (fall != null && others.isEmpty()) {
+				pred = fall;
+				taken = false;
+			}
+			else if (fall == null && others.size() == 1) {
+				pred = listing.getInstructionAt(others.get(0).getFromAddress());
+				taken = true;
+				if (pred == null || !condBranch(pred) || pred.getFlows().length != 1 ||
+					!pred.getFlows()[0].equals(cur.getMinAddress())) {
+					return false;
+				}
+			}
+			else {
+				return false; // a join (or no known way in)
+			}
+			if (!IndexWidth.is8(pred) || pred.getFlowType().isCall() ||
+				pred.getFlowType().isTerminal()) {
+				return false;
+			}
+			back.add(new PathStep(pred, taken));
+			if (writes(pred, r)) {
+				load = pred;
+			}
+			cur = pred;
+		}
+		if (load == null || !PcodeShapes.writesRegister(load, zf) ||
+			!PcodeShapes.writesRegister(load, nf)) {
+			return false;
+		}
+		if (PcodeShapes.loadDestination(load) == null &&
+			PcodeShapes.copySource(load, rr) == null) {
+			return false; // not a plain load/transfer: the flags may not describe the value
+		}
+		int lo = 0;
+		int hi = 255;
+		if (regChar(PcodeShapes.copySource(load, rr)) == 'A') {
+			Instruction before = soleFallPredecessor(load);
+			if (before != null && IndexWidth.is8(before) &&
+				"AND".equalsIgnoreCase(before.getMnemonicString()) &&
+				MosOperands.isImmediateOperand(before) && writes(before, 'A')) {
+				hi = (int) (operandBase(before) & 0xff);
+			}
+		}
+		boolean flagsFromLoad = true;
+		for (int k = back.size() - 2; k >= 0; k--) {
+			PathStep st = back.get(k);
+			Instruction i = st.instr();
+			if (condBranch(i)) {
+				PcodeShapes.FlagBranch fb = flagsFromLoad ? PcodeShapes.branchOnFlag(i) : null;
+				if (fb != null && fb.kind() == CpuRegs.FlagKind.ZERO) {
+					if (fb.takenWhenSet() == st.taken()) {
+						hi = 0; // zero on this edge
+					}
+					else {
+						lo = Math.max(lo, 1);
+					}
+				}
+				else if (fb != null && fb.kind() == CpuRegs.FlagKind.NEGATIVE) {
+					if (fb.takenWhenSet() == st.taken()) {
+						lo = Math.max(lo, 0x80);
+					}
+					else {
+						hi = Math.min(hi, 0x7f);
+					}
+				}
+			}
+			else if (PcodeShapes.writesRegister(i, zf) || PcodeShapes.writesRegister(i, nf)) {
+				flagsFromLoad = false;
+			}
+		}
+		return lo >= 1 && lo <= hi;
 	}
 }

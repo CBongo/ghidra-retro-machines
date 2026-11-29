@@ -159,12 +159,17 @@ final class IndexGuardRecovery {
 				}
 			}
 		}
-		if (indexes != 1 || scalars != 1) {
+		char letter = indexes == 0 && scalars == 1 ? IndexWidth.indexLetter(instr) : 0;
+		if (letter == 0 && (indexes != 1 || scalars != 1)) {
 			return null; // e.g. MOV X,!abs+Y: which register indexes is not the simple shape
 		}
+		// grm-9nxj.41.5: on the 65816 the 8-bit index is XLow/YLow (walk() gates every instruction on X = 1)
+		CpuRegs regs = CpuRegs.of(program.getLanguage());
+		boolean isX = letter != 0 ? letter == 'X' : index.getName().equals("X");
+		Register tracked = isX ? regs.xIndex() : regs.yIndex();
 		List<String> notes = new ArrayList<>();
-		IndexGuard.Range r = walk(program, instr, index, new ArrayList<>(), true, notes);
-		return r == null ? null : new LoadGuard(base, index, r, String.join("; ", notes));
+		IndexGuard.Range r = walk(program, instr, tracked, new ArrayList<>(), true, notes);
+		return r == null ? null : new LoadGuard(base, tracked, r, String.join("; ", notes));
 	}
 
 	/**
@@ -223,6 +228,9 @@ final class IndexGuardRecovery {
 		Register reg = reg0;
 		Instruction cur = from;
 		for (int step = 0; step < MAX_RUN; step++) {
+			if (!IndexWidth.is8(cur)) {
+				return null; // a 16-bit-index instruction on the path: the 8-bit model is not exact
+			}
 			List<Reference> incoming = new ArrayList<>();
 			for (Reference ref : program.getReferenceManager()
 					.getReferencesTo(cur.getMinAddress())) {
@@ -318,6 +326,9 @@ final class IndexGuardRecovery {
 				cmp = before;
 			}
 		}
+		if (!IndexWidth.is8(cmp)) {
+			return null;
+		}
 		Register cmpReg = compareRegister(cmp);
 		Integer imm = cmpReg == null ? null : compareImmediate(cmp, cmpReg);
 		if (cmpReg == null || imm == null || !sameRegister(cmpReg, reg)) {
@@ -389,7 +400,7 @@ final class IndexGuardRecovery {
 		CpuRegs regs = CpuRegs.of(cmp.getProgram().getLanguage());
 		for (char c : new char[] { 'A', 'X', 'Y' }) {
 			if (MosOperands.comparesRegister(cmp, c)) {
-				return c == 'A' ? regs.acc() : c == 'X' ? regs.x() : regs.y();
+				return c == 'A' ? regs.acc() : c == 'X' ? regs.xIndex() : regs.yIndex();
 			}
 		}
 		return null;

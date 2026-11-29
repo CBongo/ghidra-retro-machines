@@ -298,4 +298,57 @@ public class IndexedDataRangeProgramTest extends AbstractProgramTest {
 		assertEquals(0, counts.arraysCreated);
 		assertEquals(4, arrayAt(0x9001).getLength());
 	}
+
+	/**
+	 * grm-9nxj.41.5: {@code LDX $9f / BEQ out / BMI out / L: LDA $9000,X / DEX / BNE L}. The init is
+	 * a memory cell, not an immediate, but the local guards prove it in [1,$7f]: the loop's lowest
+	 * index is 1, so the reference re-anchors on $9001, and no table is sized (the top is unknown).
+	 */
+	@Test
+	public void guardProvenNonzeroInitReanchorsWithoutAnArray() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "f0 07"); // BEQ out
+		put("0x8004", "30 05"); // BMI out
+		put("0x8006", "bd 00 90"); // L: LDA $9000,X
+		put("0x8009", "ca"); // DEX
+		put("0x800a", "d0 fa"); // BNE L
+		put("0x800c", "60"); // out: RTS
+		run();
+		assertEquals(1, counts.byLoopLo);
+		assertEquals(0, counts.byLoop);
+		assertEquals(1, counts.refsMoved);
+		OffsetReference ref = primaryOffsetRef("0x8006");
+		assertNotNull(ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+		assertEquals(addr(0x9000), ref.getToAddress());
+		assertNull(arrayAt(0x9001));
+		assertEquals(0, counts.arraysCreated);
+	}
+
+	/** Without a guard the memory-cell init proves nothing: untouched, as before grm-9nxj.41.5. */
+	@Test
+	public void unguardedMemoryInitIsUntouched() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "bd 00 90"); // L: LDA $9000,X
+		put("0x8005", "ca"); // DEX
+		put("0x8006", "d0 fa"); // BNE L
+		put("0x8008", "60");
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(primaryOffsetRef("0x8002"));
+	}
+
+	/** BMI not taken alone says X < $80 but not nonzero: declined. */
+	@Test
+	public void signGuardAloneDoesNotExcludeZero() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "30 05"); // BMI out
+		put("0x8004", "bd 00 90"); // L: LDA $9000,X
+		put("0x8007", "ca"); // DEX
+		put("0x8008", "d0 fa"); // BNE L
+		put("0x800a", "60"); // out
+		run();
+		assertEquals(0, counts.proven);
+		assertNull(primaryOffsetRef("0x8004"));
+	}
 }

@@ -79,10 +79,25 @@ import ghidra.util.task.TaskMonitor;
  * A doubled index ({@code ASL A / TAX}, register step 2) keeps the reference move but is never
  * sized: it reads every other byte of a word table, whose extent a byte count would misstate.
  *
- * <p><b>Scope</b>: the 6502 family (6502, 6510, undocumented variants). The 65816 is not covered:
- * its {@code abs,X} has no static data bank and a 16-bit index width, so the base only becomes
- * known through {@link W65816DataBankAnalyzer}'s reference and the width analysis; the guard and
- * loop proofs here are 8-bit. The SPC700 has different mnemonics and operand shapes.
+ * <p><b>Lowest index only (grm-9nxj.41.5, owner ruling 2026-11-29)</b>: a {@code DEX/DEY + BNE}
+ * countdown whose init is NOT an immediate cannot give the top of the range, but when the init is
+ * nonzero its LOWEST index is exactly 1 (the last pass reads 1 before the branch exits on 0). That
+ * is accepted as evidence ({@code loopLo}) for the reference re-anchor ONLY (offset reference on
+ * {@code B+lo}); it NEVER sizes an array. The init must be proven nonzero by LOCAL path guards
+ * ({@link IndexLoopRange}: the unique path from the instruction that loads the register to the loop
+ * head, narrowed by {@code BEQ}/{@code BNE}/{@code BMI}/{@code BPL} on that load's flags and by an
+ * {@code AND #imm} before a {@code TAX}); a join, a call, a rewrite of the flags or an interval that
+ * still holds 0 declines. Same code path on the 6502 family and the 65816.
+ *
+ * <p><b>Scope</b>: the 6502 family (6502, 6510, undocumented variants) and the 65816, 8-bit index
+ * only. The proofs model an index register as one byte, which is exact on the 65816 only where
+ * the X flag is set ({@code ctx_XF = 1}, the registers are {@code XLow}/{@code YLow}): the read
+ * AND every instruction a proof relies on (guard path, loop body, init chain) must be decoded with
+ * X = 1 ({@link IndexWidth}); a 16-bit-index read is declined and counted
+ * ({@code declined[width=N]}), left for a width-generalised proof. The base is the operand's
+ * existing data reference ({@link W65816DataBankAnalyzer}'s, whose low 16 bits must equal the
+ * operand), which this analyzer's {@code LOW_PRIORITY} runs after. The SPC700 has different
+ * mnemonics and operand shapes.
  *
  * <p><b>Priority</b>: {@code LOW_PRIORITY}, after every disassembly- and reference-producing
  * analyzer. This analyzer only ever adds data over bytes that are still undefined, so running
@@ -95,8 +110,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 	private static final String NAME = "Retro Indexed Data Range";
 	private static final String DESCRIPTION =
 		"Proves the live index range of an abs,X / abs,Y data read (a CMP/BCC guard or a counted " +
-			"loop), anchors the operand's reference on the table start (table-N) and sizes the " +
-			"byte table (grm-9nxj.41.3).";
+			"loop; 6502 family and 65816 8-bit index), anchors the operand's reference on the " +
+			"table start (table-N) and sizes the byte table; a countdown from a guard-proven " +
+			"nonzero init only re-anchors (grm-9nxj.41.3, grm-9nxj.41.5).";
 
 	public IndexedDataRangeAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -107,6 +123,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
+		if (IndexWidth.is65816(program.getLanguage())) {
+			return true; // not is8BitPcode: the 65816's default space is 24-bit
+		}
 		if (!AnalyzerGates.is8BitPcode(program)) {
 			return false;
 		}
@@ -117,7 +136,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
 	/** One proven read: the span {@code [start, last]} it can reach and how it was proven. */
 	record Proven(Instruction instr, Reference ref, int lo, int step, Address start, Address last,
-			String evidence) {}
+			String evidence, boolean lowerOnly) {}
 
 	/** What happened to the sites of one run, for the log line (and tests). */
 	static final class Counts {
@@ -125,21 +144,23 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int proven;
 		int byGuard;
 		int byLoop;
+		int byLoopLo;
 		int refsMoved;
 		int arraysCreated;
 		int declinedDisagree;
 		int declinedBlock;
 		int declinedRef;
 		int declinedStride;
+		int declinedWidth;
 		int arraysSkippedCovered;
 		int arraysSkippedOverlap;
 
 		@Override
 		public String toString() {
 			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
-				byLoop + ") refsMoved=" + refsMoved + " arrays=" + arraysCreated +
+				byLoop + ", loopLo " + byLoopLo + ") refsMoved=" + refsMoved + " arrays=" + arraysCreated +
 				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + " ref=" +
-				declinedRef + " stride=" + declinedStride + "] arraysSkipped[covered=" +
+				declinedRef + " stride=" + declinedStride + " width=" + declinedWidth + "] arraysSkipped[covered=" +
 				arraysSkippedCovered + " overlap=" + arraysSkippedOverlap + "]";
 		}
 	}
@@ -179,21 +200,31 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
 	/** The {@code abs,X}/{@code abs,Y} read shape: one X/Y register, one scalar, 3 bytes. */
 	private static Register indexRegister(Instruction instr, long[] baseOut) {
-		if (instr.getLength() != 3 || !instr.getFlowType().isFallthrough() ||
-			instr.getNumOperands() != 1) {
+		if (instr.getLength() != 3 || !instr.getFlowType().isFallthrough()) {
 			return null;
 		}
 		Register index = null;
 		int indexes = 0;
 		int scalars = 0;
-		for (Object o : instr.getOpObjects(0)) {
-			if (o instanceof Register r && (r.getName().equals("X") || r.getName().equals("Y"))) {
-				index = r;
-				indexes++;
+		// the 6502 puts base and index in one operand, the 65816 in two ("$9000" and "X")
+		for (int op = 0; op < instr.getNumOperands(); op++) {
+			for (Object o : instr.getOpObjects(op)) {
+				if (o instanceof Register r &&
+					(r.getName().equals("X") || r.getName().equals("Y"))) {
+					index = r;
+					indexes++;
+				}
+				else if (o instanceof Scalar sc) {
+					baseOut[0] = sc.getUnsignedValue();
+					scalars++;
+				}
 			}
-			else if (o instanceof Scalar sc) {
-				baseOut[0] = sc.getUnsignedValue();
-				scalars++;
+		}
+		if (indexes == 0 && scalars == 1) {
+			char letter = IndexWidth.indexLetter(instr);
+			if (letter != 0) {
+				CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+				return letter == 'X' ? regs.xIndex() : regs.yIndex();
 			}
 		}
 		return indexes == 1 && scalars == 1 ? index : null;
@@ -207,6 +238,11 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		counts.sites++;
+		// grm-9nxj.41.5: the proofs are 8-bit; on the 65816 only an X = 1 read is modelled exactly
+		if (!IndexWidth.is8(instr)) {
+			counts.declinedWidth++;
+			return null;
+		}
 		// the operand's one memory reference: it is what we re-anchor, and where B really is
 		Reference ref = null;
 		for (Reference r : instr.getReferencesFrom()) {
@@ -242,6 +278,16 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			l = new int[] { loop.proof().lo(), loop.proof().hi(), loop.proof().step() };
 		}
 		if (g == null && l == null) {
+			// grm-9nxj.41.5: only the lowest index is proven (countdown from a locally guarded
+			// nonzero init): re-anchor the reference, never size
+			Integer loOnly = loop.loOnly();
+			if (loOnly == null) {
+				return null;
+			}
+			return lowOnly(instr, ref, loOnly, counts);
+		}
+		if (g != null && loop.loOnly() != null && g[0] != loop.loOnly()) {
+			counts.declinedDisagree++;
 			return null;
 		}
 		if (g != null && l != null && !java.util.Arrays.equals(g, l)) {
@@ -280,7 +326,28 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			counts.byLoop++;
 			evidence = "loop";
 		}
-		return new Proven(instr, ref, r[0], r[2], start, last, evidence);
+		return new Proven(instr, ref, r[0], r[2], start, last, evidence, false);
+	}
+
+	/** The lowest-index-only proof: the table start {@code B+lo} must lie in one ROM block. */
+	private static Proven lowOnly(Instruction instr, Reference ref, int lo, Counts counts) {
+		Program program = instr.getProgram();
+		Address start;
+		try {
+			start = ref.getToAddress().addNoWrap(lo);
+		}
+		catch (ghidra.program.model.address.AddressOverflowException e) {
+			counts.declinedBlock++;
+			return null;
+		}
+		MemoryBlock block = program.getMemory().getBlock(start);
+		if (block == null || !block.isInitialized() || block.isVolatile() || block.isWrite()) {
+			counts.declinedBlock++;
+			return null;
+		}
+		counts.proven++;
+		counts.byLoopLo++;
+		return new Proven(instr, ref, lo, 1, start, start, "loopLo", true);
 	}
 
 	// ------------------------------------------------------------------ actions
@@ -306,7 +373,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 	private static void sizeArrays(Program program, List<Proven> proven, Counts counts) {
 		List<Address[]> spans = new ArrayList<>();
 		for (Proven p : proven) {
-			if (p.step() != 1) {
+			if (p.step() != 1 || p.lowerOnly()) {
 				continue;
 			}
 			Address s = p.start();
