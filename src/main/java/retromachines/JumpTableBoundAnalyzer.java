@@ -66,6 +66,7 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.program.model.symbol.SymbolTable;
+import ghidra.util.Msg;
 import ghidra.util.UndefinedFunction;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.exception.InvalidInputException;
@@ -219,8 +220,44 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	static void configureDecompiler(Program program, DecompInterface ifc) {
 		new SwitchAnalysisDecompileConfigurer(program).configure(ifc);
 		DecompileOptions opts = ifc.getOptions();
-		opts.setMaxBadData(Integer.MAX_VALUE);
+		opts.setMaxBadData(MAX_BAD_DATA);
 		ifc.setOptions(opts);
+	}
+
+	/**
+	 * DIAGNOSTIC ONLY (grm-949h.10): {@code GRM_JT_MAX_BADDATA=N} caps our decompiles at N
+	 * bad-data sites instead of none, to measure what a finite cap would lose and save. Unset
+	 * (every normal run) means unlimited. realrom-test.sh keys its candidate cache on the variable
+	 * so a capped run's dump can never be served to a bless.
+	 */
+	private static final String MAX_BAD_DATA_ENV = "GRM_JT_MAX_BADDATA";
+	static final int MAX_BAD_DATA = readMaxBadData();
+
+	private static int readMaxBadData() {
+		String v = System.getenv(MAX_BAD_DATA_ENV);
+		if (v == null || v.isBlank()) {
+			return Integer.MAX_VALUE;
+		}
+		try {
+			int n = Integer.parseInt(v.strip());
+			Msg.info(JumpTableBoundAnalyzer.class,
+				MAX_BAD_DATA_ENV + "=" + n + ": DIAGNOSTIC bad-data cap on our decompiles");
+			return n;
+		}
+		catch (NumberFormatException e) {
+			Msg.warn(JumpTableBoundAnalyzer.class, "ignoring unparsable " + MAX_BAD_DATA_ENV +
+				"=" + v);
+			return Integer.MAX_VALUE;
+		}
+	}
+
+	/** Under the diagnostic cap, logs a decompile that the cap abandoned (grm-949h.10). */
+	static void noteCapped(DecompileResults results, Function function) {
+		if (MAX_BAD_DATA != Integer.MAX_VALUE &&
+			BadDataCapSwitchRecoveryAnalyzer.hitBadDataCap(results)) {
+			Msg.info(JumpTableBoundAnalyzer.class, "GRM_JT_MAX_BADDATA " + MAX_BAD_DATA +
+				" abandoned " + function.getProgram().getName() + " " + function.getEntryPoint());
+		}
 	}
 
 	public JumpTableBoundAnalyzer() {
@@ -492,6 +529,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 					@Override
 					public Map.Entry<Function, JumpTable[]> process(DecompileResults results,
 							TaskMonitor m) {
+						noteCapped(results, results.getFunction());
 						HighFunction hf = results.decompileCompleted()
 								? results.getHighFunction()
 								: null;
@@ -538,6 +576,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				monitor.checkCancelled();
 				DecompileResults results =
 					ifc.decompileFunction(function, DECOMPILE_TIMEOUT_SECS, monitor);
+				noteCapped(results, function);
 				HighFunction hf = results.decompileCompleted() ? results.getHighFunction() : null;
 				if (hf != null) {
 					out.put(function, hf.getJumpTables());

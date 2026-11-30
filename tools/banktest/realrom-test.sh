@@ -1231,6 +1231,11 @@ realrom_cache_key() {
 		# and unpinned dumps have differed before (grm-nems, grm-kon2), so a GRM_THREAD_PIN=1
 		# diagnostic run must never serve its dump to a normal `bless`.
 		printf 'threadpin:%s\n' "${GRM_THREAD_PIN:-0}"
+		# The diagnostic bad-data cap on our own decompiles (JumpTableBoundAnalyzer, grm-949h.10)
+		# changes what analysis finds; emitted only when set, so a normal run keeps its old key.
+		if [ -n "${GRM_JT_MAX_BADDATA:-}" ]; then
+			printf 'jtmaxbaddata:%s\n' "$GRM_JT_MAX_BADDATA"
+		fi
 		# Diagnostic knobs the dump script reads itself (GRM_DP_WRITER_SITES, GRM_DP_ENTRY_SITES,
 		# ...) add lines to the dump, so a diagnostic run's dump must never serve a normal
 		# `bless` (grm-9nxj.38). Found by reading the script's own getenv calls, so a new knob is
