@@ -179,6 +179,16 @@ Blocked on judgment, not effort.
       (fig-Forth, a custom one) and whether it kept its dictionary headers. An agent can
       survey the ACS rows for NEXT/DOCOL statically either way.
 
+- [ ] **Bound our own decompiles' bad-data walk?** (`grm-949h.10` P3, from `grm-949h.9`). Our
+      switch decompiles run with `max_baddata` unlimited, so on deadly_towers they follow 18,638
+      flows into non-existing memory, undecodable bytes and uninitialized blocks per import
+      (`8030` alone ~180 per decompile, ~18s each). A finite cap for our decompiles (say 64 or
+      256), or stopping at a flow into a non-existing block, would cut most of the slowest row's
+      decompile time, but could lose a switch the uncapped walk finds (why the cap of 4 was lifted:
+      tmnt/ff1/cv3/contra lost real code). Allow an agent to measure a cap no row needs, or keep
+      the walk unbounded? `grm-949h.3` (the relocator, 62.6s over `check all`) waits on this: its
+      re-bound passes are slow for the same reason.
+
 ---
 
 ## 5. Upstream (needs your GitHub identity)
