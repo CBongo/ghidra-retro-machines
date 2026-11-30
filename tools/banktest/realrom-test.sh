@@ -1236,6 +1236,10 @@ realrom_cache_key() {
 		if [ -n "${GRM_JT_MAX_BADDATA:-}" ]; then
 			printf 'jtmaxbaddata:%s\n' "$GRM_JT_MAX_BADDATA"
 		fi
+		# Its flow diagnostic (grm-949h.11) only logs, but turns the syntax tree on; keyed anyway.
+		if [ -n "${GRM_JT_FLOWDIAG:-}" ]; then
+			printf 'jtflowdiag:%s\n' "$GRM_JT_FLOWDIAG"
+		fi
 		# Diagnostic knobs the dump script reads itself (GRM_DP_WRITER_SITES, GRM_DP_ENTRY_SITES,
 		# ...) add lines to the dump, so a diagnostic run's dump must never serve a normal
 		# `bless` (grm-9nxj.38). Found by reading the script's own getenv calls, so a new knob is

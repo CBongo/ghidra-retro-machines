@@ -122,6 +122,9 @@ Detail and worked examples: `recon/README.md`.
 - `indexed_data_range_census.py` - census of `IndexedDataRangeProbe` output: which evidence
   (guard / loop / family) proves an indexed data read's range (`grm-9nxj.41.1`).
 - `w65816_stack_wrap_census.py` - 65816 vector cases that wrap the 16-bit S in native mode.
+- `nodata_cut_safety.py` - from a `GRM_JT_FLOWDIAG=1` real-ROM run's log: would cutting each
+  decompiler jump table at its first no-data target lose a case Jump Table Bound keeps
+  (`grm-949h.11`).
 
 ## Decoders and vector harnesses
 

@@ -222,6 +222,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		DecompileOptions opts = ifc.getOptions();
 		opts.setMaxBadData(MAX_BAD_DATA);
 		ifc.setOptions(opts);
+		BadFlowDiagnostic.configure(ifc);
 	}
 
 	/**
@@ -530,6 +531,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 					public Map.Entry<Function, JumpTable[]> process(DecompileResults results,
 							TaskMonitor m) {
 						noteCapped(results, results.getFunction());
+						BadFlowDiagnostic.note(results);
 						HighFunction hf = results.decompileCompleted()
 								? results.getHighFunction()
 								: null;
@@ -577,6 +579,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				DecompileResults results =
 					ifc.decompileFunction(function, DECOMPILE_TIMEOUT_SECS, monitor);
 				noteCapped(results, function);
+				BadFlowDiagnostic.note(results);
 				HighFunction hf = results.decompileCompleted() ? results.getHighFunction() : null;
 				if (hf != null) {
 					out.put(function, hf.getJumpTables());
@@ -1230,6 +1233,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		// analysis order (grm-kon2: dragonpower a546 carried this text 3 or 4 times), hence the
 		// text itself as the idempotence marker. Recorded for the exporter (grm-hb6.18).
 		AnalyzerCommentRecord.append(program, switchAddr, CommentType.EOL, text, text);
+		if (BadFlowDiagnostic.ENABLED) {
+			Msg.info(BadFlowDiagnostic.class, "JTBOUND " + program.getName() + " " + switchAddr +
+				" " + text);
+		}
 		return true;
 	}
 
