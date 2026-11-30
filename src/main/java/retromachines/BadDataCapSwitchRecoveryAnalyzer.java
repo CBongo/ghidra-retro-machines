@@ -67,7 +67,9 @@ import ghidra.util.task.TaskMonitor;
  * DecompilerSwitchAnalysisCmd}, which lays down the references, {@code switchD_}/{@code caseD_}
  * labels and disassembly an uncapped decompiler would have got. On an uncapped decompile.exe the
  * stock-configured decompile never hits the cap, so nothing is written: the reference machine's
- * results are unchanged by construction.
+ * results are unchanged by construction. Those probe decompiles are then skipped altogether
+ * ({@link BadDataCapProbe}, grm-949h.9): a canary decompile asks the decompiler once whether it
+ * enforces the cap, and only a proven "no" skips them.
  *
  * <p>Reacting to what the stock analyzer actually abandoned, rather than predicting it from
  * {@link JumpTableBoundAnalyzer}'s earlier decompile, is deliberate: the stock analyzer decompiles
@@ -137,6 +139,11 @@ public class BadDataCapSwitchRecoveryAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		if (functions.isEmpty()) {
+			return true;
+		}
+		// grm-949h.9: on a decompiler without the cap every probe below completes and nothing is
+		// written, so skip them; a canary decompile, once per language, tells which kind this is.
+		if (!BadDataCapProbe.mayHitCap(program, monitor)) {
 			return true;
 		}
 
