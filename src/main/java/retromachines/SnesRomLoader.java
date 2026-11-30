@@ -359,6 +359,7 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		applyDescriptor(program, space, log);
 		createVectors(program, space, header, map, log);
 		disablePointerCodeCreation(program, log);
+		disablePointerDataCreation(program, log);
 		disableStockNoReturnDiscovery(program, log);
 		RetroAnalysisDefaults.apply(program, log, NAME);
 
@@ -391,6 +392,33 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		}
 		log.appendMsg(NAME + ": " + String.join(" and ", POINTER_CODE_OPTIONS) + " off for this " +
 			"program (pointer-named code decodes in emulation mode; see grm-9nxj.5.9)");
+	}
+
+	/** The stock analysis options that type the bytes at a referenced address as a pointer. */
+	static final List<String> POINTER_DATA_OPTIONS = List.of(
+		"Reference.References to Pointers", "Data Reference.References to Pointers");
+
+	/**
+	 * Turns off "References to Pointers" in Ghidra's two operand-reference analyzers, for this
+	 * program only (bead grm-9nxj.63). At every referenced address they read the default pointer
+	 * size, 3 bytes on the 65816, and create a pointer when the value lands in memory; nothing
+	 * asks whether the code reads the target as a pointer. SNES tables are mostly 16-bit, so this
+	 * splices neighbouring words into 24-bit addresses (w_ct ccf7c0 {@code 00 00 c0} becomes a
+	 * pointer to c00000), and each new pointer's target is checked again, so the noise chains.
+	 * The Data Reference copy does most of it: headless re-analysis hands it the whole program,
+	 * and it runs after the 65816 Data Bank analyzer has added its operand references. Measured
+	 * on the snes-analysis rows: with both off, only the loader's 10 vector pointers remain (w_ct
+	 * 196 -> 10, w_ff3 157 -> 10, w_ff2 54 -> 10, w_fzero 25 -> 10, w_smw 15 -> 10), and the 146
+	 * Data Reference made on w_ct were all noise (92 aimed at undefined bytes, 67 chained). Set as
+	 * a program option so a user can turn it back on.
+	 */
+	private static void disablePointerDataCreation(Program program, MessageLog log) {
+		Options options = program.getOptions(Program.ANALYSIS_PROPERTIES);
+		for (String name : POINTER_DATA_OPTIONS) {
+			options.setBoolean(name, false);
+		}
+		log.appendMsg(NAME + ": " + String.join(" and ", POINTER_DATA_OPTIONS) + " off for this " +
+			"program (3-byte reads splice 16-bit tables into bogus pointers; see grm-9nxj.63)");
 	}
 
 	/** Ghidra's heuristic no-return analyzer, by its enable-option name. */
