@@ -33,11 +33,13 @@ import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.OffsetReference;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.util.Msg;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -163,6 +165,15 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int arraysCreated;
 		int declinedDisagree;
 		int declinedBlock;
+		/** grm-9nxj.41.9 diagnostics: why declinedBlock declined, and refNone split by DBR stamped (NES: unknown). */
+		int blkOverflow;
+		int blkNoBlock;
+		int blkCross;
+		int blkUninit;
+		int blkVolatile;
+		int blkWrite;
+		int noneDbrKnown;
+		int noneDbrUnknown;
 		int declinedRef;
 		/** grm-9nxj.41.9: why {@link #declinedRef} declined: no ref / several / not primary DATA / user / low 16 bits differ. */
 		int refNone;
@@ -181,8 +192,8 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		public String toString() {
 			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
 				byLoop + ", loopLo " + byLoopLo + ", both " + byBoth + ") refsMoved="+ refsMoved + " arrays=" + arraysCreated +
-				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + " ref=" +
-				declinedRef + "[none=" + refNone + " multi=" + refMulti + " notData=" + refNotData + " user=" + refUser + " bank=" + refBank + "] stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
+				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + "[overflow=" + blkOverflow + " noBlock=" + blkNoBlock + " cross=" + blkCross + " uninit=" + blkUninit + " volatile=" + blkVolatile + " write=" + blkWrite + "] ref=" +
+				declinedRef + "[none=" + refNone + "(dbrKnown=" + noneDbrKnown + " dbrUnknown=" + noneDbrUnknown + ") multi=" + refMulti + " notData=" + refNotData + " user=" + refUser + " bank=" + refBank + "] stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
 				"] arraysSkipped[covered=" + arraysSkippedCovered + " overlap=" + arraysSkippedOverlap +
 				" cap=" + arraysSkippedCap + "]";
 		}
@@ -253,6 +264,40 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		return indexes == 1 && scalars == 1 ? index : null;
 	}
 
+	/** Diagnostic only (grm-9nxj.41.9): is a DBR value stamped at the instruction? False without a DBR register. */
+	private static boolean dbrKnownAt(Program program, Instruction instr) {
+		Register dbr = program.getRegister("DBR");
+		if (dbr == null) {
+			return false;
+		}
+		RegisterValue rv = program.getProgramContext().getRegisterValue(dbr, instr.getMinAddress());
+		return rv != null && rv.hasValue();
+	}
+
+	private static final boolean LOG_SITES = "1".equals(System.getenv("GRM_IDR_SITES"));
+
+	/** Diagnostic only: one line per declined site when GRM_IDR_SITES=1. */
+	private static void site(Instruction instr, String bucket, Reference ref, MemoryBlock b1,
+			MemoryBlock b2, int[] range) {
+		if (!LOG_SITES) {
+			return;
+		}
+		Program program = instr.getProgram();
+		Register dbr = program.getRegister("DBR");
+		RegisterValue rv = dbr == null ? null
+				: program.getProgramContext().getRegisterValue(dbr, instr.getMinAddress());
+		Msg.info(IndexedDataRangeAnalyzer.class, "IDRSITE " + instr.getMinAddress() + " " + bucket + " | " + instr + " | ref=" +
+			(ref == null ? "-" : ref.getToAddress().toString()) + " dbr=" +
+			(rv != null && rv.hasValue() ? Long.toHexString(rv.getUnsignedValue().longValue()) : "?") +
+			" b1=" + blockDesc(b1) + " b2=" + blockDesc(b2) + " range=" +
+			(range == null ? "-" : "[" + range[0] + "," + range[1] + "/" + range[2] + "]"));
+	}
+
+	private static String blockDesc(MemoryBlock b) {
+		return b == null ? "-" : b.getName() + (b.isWrite() ? "W" : "") + (b.isInitialized() ? "" : "U") +
+			(b.isVolatile() ? "V" : "");
+	}
+
 	private static Proven prove(Program program, Instruction instr, Counts counts) {
 		long[] base = new long[1];
 		Register index = indexRegister(instr, base);
@@ -290,6 +335,14 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 				counts.declinedRef++;
 				if (ref == null) {
 					counts.refNone++;
+					boolean dbrKnown = dbrKnownAt(program, instr);
+					if (dbrKnown) {
+						counts.noneDbrKnown++;
+					}
+					else {
+						counts.noneDbrUnknown++;
+					}
+					site(instr, "none/" + (dbrKnown ? "dbrKnown" : "dbrUnknown"), null, null, null, null);
 				}
 				else if (!ref.isPrimary() || !ref.getReferenceType().isData()) {
 					counts.refNotData++;
@@ -299,6 +352,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 				}
 				else {
 					counts.refBank++;
+					site(instr, "bank", ref, null, null, null);
 				}
 			}
 			return null;
@@ -357,12 +411,37 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		}
 		catch (ghidra.program.model.address.AddressOverflowException e) {
 			counts.declinedBlock++;
+			counts.blkOverflow++;
+			site(instr, "block/overflow", ref, null, null, r);
 			return null;
 		}
 		MemoryBlock block = program.getMemory().getBlock(start);
-		if (block == null || !block.equals(program.getMemory().getBlock(last)) || !block.isInitialized() ||
+		MemoryBlock lastBlock = program.getMemory().getBlock(last);
+		if (block == null || !block.equals(lastBlock) || !block.isInitialized() ||
 			block.isVolatile() || block.isWrite()) {
 			counts.declinedBlock++;
+			String why;
+			if (block == null) {
+				counts.blkNoBlock++;
+				why = "noBlock";
+			}
+			else if (!block.equals(lastBlock)) {
+				counts.blkCross++;
+				why = "cross";
+			}
+			else if (!block.isInitialized()) {
+				counts.blkUninit++;
+				why = "uninit";
+			}
+			else if (block.isVolatile()) {
+				counts.blkVolatile++;
+				why = "volatile";
+			}
+			else {
+				counts.blkWrite++;
+				why = "write";
+			}
+			site(instr, "block/" + why, ref, block, lastBlock, r);
 			return null;
 		}
 		counts.proven++;
@@ -421,11 +500,31 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		}
 		catch (ghidra.program.model.address.AddressOverflowException e) {
 			counts.declinedBlock++;
+			counts.blkOverflow++;
+			site(instr, "block/overflowLo", ref, null, null, new int[] { lo, lo, 1 });
 			return null;
 		}
 		MemoryBlock block = program.getMemory().getBlock(start);
 		if (block == null || !block.isInitialized() || block.isVolatile() || block.isWrite()) {
 			counts.declinedBlock++;
+			String why;
+			if (block == null) {
+				counts.blkNoBlock++;
+				why = "noBlock";
+			}
+			else if (!block.isInitialized()) {
+				counts.blkUninit++;
+				why = "uninit";
+			}
+			else if (block.isVolatile()) {
+				counts.blkVolatile++;
+				why = "volatile";
+			}
+			else {
+				counts.blkWrite++;
+				why = "write";
+			}
+			site(instr, "block/" + why + "Lo", ref, block, null, new int[] { lo, lo, 1 });
 			return null;
 		}
 		counts.proven++;
