@@ -781,4 +781,31 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 				e.getMessage());
 		}
 	}
+
+	/**
+	 * Folds a data address in a mirrored system bank onto the bank this loader materializes
+	 * (grm-9nxj.41.9): hardware shows the system area {@code $0000-$7FFF} of every bank in
+	 * {@code $00-$3F} and {@code $80-$BF}, but {@link #SYSTEM_MIRROR_BANKS} only creates it in
+	 * {@code $00} and {@code $80}. So a reference an analyzer would place at {@code $01-$3F:off}
+	 * (resp. {@code $81-$BF}) with {@code off < $8000} that is not in memory goes to
+	 * {@code $00:off} (resp. {@code $80:off}) when that is. Anything else, including any
+	 * non-SNES program, comes back unchanged.
+	 *
+	 * @param program the program the address belongs to
+	 * @param to the address an analyzer wants to reference
+	 * @return {@code to}, or its folded mirror in bank $00/$80
+	 */
+	static Address foldSystemMirror(Program program, Address to) {
+		if (to == null || !NAME.equals(program.getExecutableFormat()) ||
+			program.getMemory().contains(to)) {
+			return to;
+		}
+		long a = to.getOffset();
+		long bank = (a >> 16) & 0xff;
+		if ((a & 0xffff) >= 0x8000 || bank == 0 || bank == 0x80 || (bank & 0x7f) > 0x3f) {
+			return to;
+		}
+		Address folded = to.getAddressSpace().getAddress(a & 0x80ffffL);
+		return program.getMemory().contains(folded) ? folded : to;
+	}
 }

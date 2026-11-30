@@ -2081,6 +2081,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			}
 			Address to = program.getAddressFactory().getDefaultAddressSpace()
 					.getAddress(((long) dbr << 16) | off);
+			to = SnesRomLoader.foldSystemMirror(program, to);
 			if (!program.getMemory().contains(to)) {
 				return false;
 			}

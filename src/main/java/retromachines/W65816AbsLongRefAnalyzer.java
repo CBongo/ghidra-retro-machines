@@ -81,6 +81,7 @@ public class W65816AbsLongRefAnalyzer extends AbstractAnalyzer {
 			long target = (in.getByte(1) & 0xffL) | (in.getByte(2) & 0xffL) << 8 |
 				(in.getByte(3) & 0xffL) << 16;
 			Address to = program.getAddressFactory().getDefaultAddressSpace().getAddress(target);
+			to = SnesRomLoader.foldSystemMirror(program, to);
 			if (!program.getMemory().contains(to)) {
 				return false;
 			}

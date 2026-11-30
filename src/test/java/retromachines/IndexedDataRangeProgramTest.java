@@ -284,15 +284,20 @@ public class IndexedDataRangeProgramTest extends AbstractProgramTest {
 		assertEquals(16, program.getListing().getDefinedDataAt(addr(0x9000)).getLength());
 	}
 
-	/** Table bytes in writable memory are not ROM data: no action. */
+	/**
+	 * Table bytes in writable memory are not ROM data: no array, no data. grm-9nxj.41.9: the
+	 * proven range still re-anchors the reference (counted as provenRam, not proven).
+	 */
 	@Test
-	public void writableBlockIsDeclined() throws Exception {
+	public void writableBlockIsNeverTyped() throws Exception {
 		setWritable(program.getMemory().getBlock(addr(0x8000)), true);
 		countdown();
 		run();
-		assertEquals(1, counts.declinedBlock);
+		assertEquals(0, counts.declinedBlock);
+		assertEquals(0, counts.proven);
+		assertEquals(1, counts.provenRam);
 		assertFalse(counts.arraysCreated > 0);
-		assertNull(primaryOffsetRef("0x8002"));
+		assertNotNull(primaryOffsetRef("0x8002"));
 	}
 
 	/** A second run changes nothing: the reference is already anchored, the array exists. */

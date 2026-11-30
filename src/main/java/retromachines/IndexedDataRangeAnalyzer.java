@@ -150,12 +150,14 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
 	/** One proven read: the span {@code [start, last]} it can reach and how it was proven. */
 	record Proven(Instruction instr, Reference ref, int lo, int step, Address start, Address last,
-			String evidence, boolean lowerOnly) {}
+			String evidence, boolean lowerOnly, boolean ram) {}
 
 	/** What happened to the sites of one run, for the log line (and tests). */
 	static final class Counts {
 		int sites;
 		int proven;
+		/** grm-9nxj.41.9: ranges proven inside uninitialized/writable RAM: re-anchored only, never typed. */
+		int provenRam;
 		int byGuard;
 		int byLoop;
 		int byLoopLo;
@@ -169,9 +171,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		int blkOverflow;
 		int blkNoBlock;
 		int blkCross;
-		int blkUninit;
 		int blkVolatile;
-		int blkWrite;
 		int noneDbrKnown;
 		int noneDbrUnknown;
 		int declinedRef;
@@ -190,9 +190,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 
 		@Override
 		public String toString() {
-			return "sites=" + sites + " proven=" + proven + " (guard " + byGuard + ", loop " +
+			return "sites=" + sites + " proven=" + proven + " provenRam=" + provenRam + " (guard " + byGuard + ", loop " +
 				byLoop + ", loopLo " + byLoopLo + ", both " + byBoth + ") refsMoved="+ refsMoved + " arrays=" + arraysCreated +
-				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + "[overflow=" + blkOverflow + " noBlock=" + blkNoBlock + " cross=" + blkCross + " uninit=" + blkUninit + " volatile=" + blkVolatile + " write=" + blkWrite + "] ref=" +
+				" declined[disagree=" + declinedDisagree + " block=" + declinedBlock + "[overflow=" + blkOverflow + " noBlock=" + blkNoBlock + " cross=" + blkCross + " volatile=" + blkVolatile + "] ref=" +
 				declinedRef + "[none=" + refNone + "(dbrKnown=" + noneDbrKnown + " dbrUnknown=" + noneDbrUnknown + ") multi=" + refMulti + " notData=" + refNotData + " user=" + refUser + " bank=" + refBank + "] stride=" + declinedStride + " width=" + declinedWidth + " widthMixed=" + declinedWidthMixed +
 				"] arraysSkipped[covered=" + arraysSkippedCovered + " overlap=" + arraysSkippedOverlap +
 				" cap=" + arraysSkippedCap + "]";
@@ -417,8 +417,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		}
 		MemoryBlock block = program.getMemory().getBlock(start);
 		MemoryBlock lastBlock = program.getMemory().getBlock(last);
-		if (block == null || !block.equals(lastBlock) || !block.isInitialized() ||
-			block.isVolatile() || block.isWrite()) {
+		if (block == null || !block.equals(lastBlock) || block.isVolatile()) {
 			counts.declinedBlock++;
 			String why;
 			if (block == null) {
@@ -429,20 +428,18 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 				counts.blkCross++;
 				why = "cross";
 			}
-			else if (!block.isInitialized()) {
-				counts.blkUninit++;
-				why = "uninit";
-			}
-			else if (block.isVolatile()) {
+			else {
 				counts.blkVolatile++;
 				why = "volatile";
 			}
-			else {
-				counts.blkWrite++;
-				why = "write";
-			}
 			site(instr, "block/" + why, ref, block, lastBlock, r);
 			return null;
+		}
+		if (isRam(block)) {
+			// grm-9nxj.41.9: a per-slot RAM array. The range is real, so the reference may
+			// be re-anchored, but RAM is never typed, sized or labelled
+			counts.provenRam++;
+			return new Proven(instr, ref, r[0], r[2], start, last, "ram", false, true);
 		}
 		counts.proven++;
 		String evidence;
@@ -458,7 +455,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			counts.byLoop++;
 			evidence = "loop";
 		}
-		return new Proven(instr, ref, r[0], r[2], start, last, evidence, false);
+		return new Proven(instr, ref, r[0], r[2], start, last, evidence, false, false);
 	}
 
 	/**
@@ -491,6 +488,11 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 		return new int[] { lo, hi, lo == hi ? 1 : step };
 	}
 
+	/** Uninitialized or writable memory (not volatile, checked by the caller): a RAM array. */
+	private static boolean isRam(MemoryBlock block) {
+		return !block.isInitialized() || block.isWrite();
+	}
+
 	/** The lowest-index-only proof: the table start {@code B+lo} must lie in one ROM block. */
 	private static Proven lowOnly(Instruction instr, Reference ref, int lo, Counts counts) {
 		Program program = instr.getProgram();
@@ -505,31 +507,27 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		MemoryBlock block = program.getMemory().getBlock(start);
-		if (block == null || !block.isInitialized() || block.isVolatile() || block.isWrite()) {
+		if (block == null || block.isVolatile()) {
 			counts.declinedBlock++;
 			String why;
 			if (block == null) {
 				counts.blkNoBlock++;
 				why = "noBlock";
 			}
-			else if (!block.isInitialized()) {
-				counts.blkUninit++;
-				why = "uninit";
-			}
-			else if (block.isVolatile()) {
+			else {
 				counts.blkVolatile++;
 				why = "volatile";
-			}
-			else {
-				counts.blkWrite++;
-				why = "write";
 			}
 			site(instr, "block/" + why + "Lo", ref, block, null, new int[] { lo, lo, 1 });
 			return null;
 		}
+		if (isRam(block)) {
+			counts.provenRam++;
+			return new Proven(instr, ref, lo, 1, start, start, "ram", true, true);
+		}
 		counts.proven++;
 		counts.byLoopLo++;
-		return new Proven(instr, ref, lo, 1, start, start, "loopLo", true);
+		return new Proven(instr, ref, lo, 1, start, start, "loopLo", true, false);
 	}
 
 	// ------------------------------------------------------------------ actions
@@ -555,7 +553,7 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 	private static void sizeArrays(Program program, List<Proven> proven, Counts counts) {
 		List<Address[]> spans = new ArrayList<>();
 		for (Proven p : proven) {
-			if (p.step() != 1 || p.lowerOnly()) {
+			if (p.step() != 1 || p.lowerOnly() || p.ram()) {
 				continue;
 			}
 			Address s = p.start();

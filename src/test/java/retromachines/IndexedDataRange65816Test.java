@@ -130,6 +130,47 @@ public class IndexedDataRange65816Test extends AbstractProgramTest {
 		assertEquals(4, arr.getLength());
 	}
 
+	private void ramCountdown(String table) throws Exception {
+		put("0x8000", "a2 04"); // LDX #4
+		put("0x8002", "dd " + table); // L: CMP table,X
+		put("0x8005", "ca"); // DEX
+		put("0x8006", "d0 fa"); // BNE L
+		put("0x8008", "60"); // RTS
+	}
+
+	/** grm-9nxj.41.9: a proven range in writable RAM re-anchors the reference, defines no data. */
+	@Test
+	public void writableRamRangeReanchorsWithoutTyping() throws Exception {
+		makeWritable(builder.createMemory("RAM", "0x2000", 0x1000));
+		ramCountdown("00 20");
+		run();
+		assertEquals(1, counts.provenRam);
+		assertEquals(0, counts.proven);
+		assertEquals(0, counts.byLoop);
+		assertEquals(1, counts.refsMoved);
+		assertEquals(0, counts.arraysCreated);
+		OffsetReference ref = primaryOffsetRef("0x8002");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x2001), ref.getBaseAddress());
+		assertEquals(addr(0x2000), ref.getToAddress());
+		assertNull("never sized", arrayAt(0x2001));
+		assertNull(program.getListing().getDefinedDataAt(addr(0x2001)));
+	}
+
+	/** A volatile (IO) block still declines, and counts as a block decline. */
+	@Test
+	public void volatileBlockStillDeclines() throws Exception {
+		var io = builder.createMemory("IO", "0x3000", 0x1000);
+		inTx(program, "volatile", () -> io.setVolatile(true));
+		ramCountdown("00 30");
+		run();
+		assertEquals(0, counts.provenRam);
+		assertEquals(0, counts.proven);
+		assertEquals(1, counts.declinedBlock);
+		assertEquals(1, counts.blkVolatile);
+		assertNull(primaryOffsetRef("0x8002"));
+	}
+
 	private void countdown() throws Exception {
 		put("0x8000", "a2 04"); // LDX #4
 		put("0x8002", "dd 00 90"); // L: CMP $9000,X

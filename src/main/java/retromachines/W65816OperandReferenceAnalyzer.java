@@ -255,7 +255,7 @@ public class W65816OperandReferenceAnalyzer extends AbstractAnalyzer {
 		catch (MemoryAccessException e) {
 			return null;
 		}
-		Address a = space.getAddress(to);
+		Address a = SnesRomLoader.foldSystemMirror(program, space.getAddress(to));
 		return program.getMemory().contains(a) ? a : null;
 	}
 
