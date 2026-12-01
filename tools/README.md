@@ -155,7 +155,8 @@ Detail: `ghidra-mcp/README.md`.
 
 - `build.sh` - MinGW `decompile.exe` build (git bash). `apply75ey.py` - base patch set.
   `apply-hf5h11.py`, `apply-hf5h11-c13.py`, `apply-hf5h20.py`, `apply-hf5h21.py` - stacked
-  candidate patches. `apply-hf5h31.py` and `apply-9nxj44.py` - experimental, not installed.
+  candidate patches. `apply-hf5h31.py`, `apply-9nxj44.py` and `apply-949h11.py` - experimental, not
+  installed.
 - `debugxml-replay.py`, `debugxml-dispatch.py`, `trialnorm-census-replay.py`,
   `sinc-adcsbc-binary-only.py`, `heritage_trace.py` - decomp_dbg replay and diagnostics.
 - `wsl-datatests.sh` (WSL only) - decompiler datatests; `memwatch.ps1` - memory watchdog for

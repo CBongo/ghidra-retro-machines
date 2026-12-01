@@ -1,0 +1,143 @@
+"""PROTOTYPE, NOT INSTALLED (grm-949h.11): regresses 15 realrom rows -- see RESULT below.
+Candidate 20: stacked on candidate 19 (tools/decompiler/apply75ey.py, then
+apply-hf5h11.py, apply-hf5h11-c13.py, apply-hf5h20.py, apply-hf5h21.py, apply-w2rm.py,
+apply-hf5h36.py). Touches only flow.hh / flow.cc.
+
+PROBLEM. In a 16-bit space an unbounded switch is read to its index's full range (128 or 256
+entries) and FlowInfo follows every entry. Bogus entries land on real code elsewhere, reach other
+functions' switches, which over-read again: one decompile of megaman dc21 grows to 116k p-code ops
+and 355 bad-data sites, every one reachable only through a switch edge (BadFlowDiagnostic, measured
+over realrom check all). JumpBasic::sanityCheck already cuts a table at the first target with no
+loadable data, but only past a 0xffff distance, which a 16-bit space never reaches -- and cutting the
+TABLE would starve Jump Table Bound, which repairs 8 corpus tables (cross-bank, even-cases-only,
+leading trim, keyed search) from exactly the entries such a cut drops.
+
+FIX. Keep every table entry and its block edge, but stop WALKING into them from the first entry
+whose target has no loadable data: such an entry, and every later one, is deferred; after ordinary
+flow (including every other table's followed entries) is exhausted, a deferred target nobody else
+reached becomes an artificial bad-data halt (the existing BadDataError path) instead of being
+decoded. Only for tables that are not overrides, in spaces of at most 2-byte addresses. The table
+Java receives is unchanged, so do Jump Table Bound's inputs.
+
+RESULT (2026-11-30, shadow install, realrom check all). deadly_towers 142s -> 22s (Jump Table Bound
+56.7 -> 10.9, relocator 16.4 -> 2.1, stock Decompiler Switch Analysis 65 -> 5.4), but 15 rows move
+(cv3 db3 dbz2 deadly_towers dodge dragonpower lwings megaman megaman3 rcproam rcransom smb3 tmnt
+ultimaav wizwarr), nearly all LOSING Jump Table Bound's laid tables (dragonpower 14 -> 8 word
+arrays, megaman 12 -> 6, lwings 3 -> 1). A rebuilt candidate 19 control passes 78/78, so the patch
+is the cause, and gating the prune to our own decompiles only (max_baddata == 0x7fffffff, i.e.
+JumpTableBoundAnalyzer's explicit setting) moves the SAME 15 rows: Jump Table Bound discovers real
+switches through the very walk this prunes (lwings: dc9e/dcaf is never decompiled at all).
+
+Build: the candidate 19 tree is build/decompiler-candidates/grm-hf5h20-full-vs-12.2.diff applied
+(patch -p2, tree converted to LF) plus apply-hf5h21.py, apply-w2rm.py, apply-hf5h36.py; back-date
+*.y/*.l so make does not want bison.
+
+usage: python -I tools/decompiler/apply-949h11.py <decompile cpp dir>
+"""
+import os
+import sys
+
+cpp = sys.argv[1]
+
+
+def sub(name, old, new):
+    p = os.path.join(cpp, name)
+    with open(p, 'rb') as f:
+        s = f.read().decode('latin-1')
+    nl = '\r\n' if '\r\n' in s else '\n'
+    old = old.replace('\n', nl)
+    new = new.replace('\n', nl)
+    if s.count(old) != 1:
+        sys.exit('anchor not unique/found in %s: %r' % (name, old[:60]))
+    s = s.replace(old, new)
+    with open(p, 'wb') as f:
+        f.write(s.encode('latin-1'))
+
+
+sub('flow.hh',
+    "  vector<Address> addrlist;\t\t///< Addresses to which there is flow\n",
+    "  vector<Address> addrlist;\t\t///< Addresses to which there is flow\n"
+    "  set<Address> prunedTargets;\t\t///< Jump-table targets past a no-data entry: halt, do not decode\n"
+    "  vector<pair<PcodeOp *,Address> > deferredTargets;\t///< Pruned targets awaiting the end of flow\n"
+    "  void queueTableTargets(JumpTable *jt);\t///< Follow a table's entries, deferring past a no-data one\n"
+    "  void haltDeferredTargets(void);\t///< Halt every deferred target ordinary flow never reached\n")
+
+sub('flow.cc',
+    "\tint4 num = jt->numEntries();\n"
+    "\tfor(int4 i=0;i<num;++i)\n"
+    "\t  newAddress(jt->getIndirectOp(),jt->getAddressByIndex(i));\n"
+    "\twhile(!addrlist.empty())\t// Try to fill in as much more as possible\n"
+    "\t  fallthru();\n"
+    "      }\n"
+    "    }\n",
+    "\tqueueTableTargets(jt);\n"
+    "\twhile(!addrlist.empty())\t// Try to fill in as much more as possible\n"
+    "\t  fallthru();\n"
+    "      }\n"
+    "    }\n"
+    "    haltDeferredTargets();\n")
+
+sub('flow.cc',
+    "  try {\n"
+    "    step = glb->translate->oneInstruction(emitter,curaddr); // Generate ops for instruction\n"
+    "  }\n",
+    "  try {\n"
+    "    if (!prunedTargets.empty() && prunedTargets.find(curaddr) != prunedTargets.end())\n"
+    "      throw BadDataError(\"Jump table entry past its first target without data\");\n"
+    "    step = glb->translate->oneInstruction(emitter,curaddr); // Generate ops for instruction\n"
+    "  }\n")
+
+sub('flow.cc',
+    "void FlowInfo::newAddress(PcodeOp *from,const Address &to)\n",
+    "/// Each entry is followed like any flow target until the first one whose target has no loadable\n"
+    "/// data, in a space of at most 2-byte addresses, for a table that is not an override.  That entry\n"
+    "/// and every later one are deferred to haltDeferredTargets(): an over-read table's bogus entries\n"
+    "/// otherwise walk into other functions' code and their switches (grm-949h.11).  Every entry\n"
+    "/// still gets its block edge, and the table itself is unchanged.\n"
+    "/// \\param jt is the recovered table\n"
+    "void FlowInfo::queueTableTargets(JumpTable *jt)\n"
+    "\n"
+    "{\n"
+    "  int4 num = jt->numEntries();\n"
+    "  bool prune = false;\n"
+    "  for(int4 i=0;i<num;++i) {\n"
+    "    Address addr = jt->getAddressByIndex(i);\n"
+    "    if (!prune && !jt->isOverride() && addr.getSpace()->getAddrSize() <= 2) {\n"
+    "      uint1 buffer[1];\n"
+    "      try {\n"
+    "\tglb->loader->loadFill(buffer,1,addr);\n"
+    "      } catch(DataUnavailError &err) {\n"
+    "\tprune = true;\n"
+    "      }\n"
+    "    }\n"
+    "    if (!prune) {\n"
+    "      newAddress(jt->getIndirectOp(),addr);\n"
+    "      continue;\n"
+    "    }\n"
+    "    if (seenInstruction(addr))\n"
+    "      newAddress(jt->getIndirectOp(),addr);\t// Already decoded: just mark the block start\n"
+    "    else\n"
+    "      deferredTargets.push_back(pair<PcodeOp *,Address>(jt->getIndirectOp(),addr));\n"
+    "  }\n"
+    "}\n"
+    "\n"
+    "/// Deferred targets that ordinary flow decoded in the meantime are only linked; the rest become\n"
+    "/// artificial halts (via processInstruction's BadDataError path) without being decoded.\n"
+    "void FlowInfo::haltDeferredTargets(void)\n"
+    "\n"
+    "{\n"
+    "  if (deferredTargets.empty()) return;\n"
+    "  vector<pair<PcodeOp *,Address> > pending;\n"
+    "  pending.swap(deferredTargets);\n"
+    "  for(int4 i=0;i<pending.size();++i) {\n"
+    "    const Address &addr = pending[i].second;\n"
+    "    if (!seenInstruction(addr))\n"
+    "      prunedTargets.insert(addr);\n"
+    "    newAddress(pending[i].first,addr);\n"
+    "    while(!addrlist.empty())\n"
+    "      fallthru();\n"
+    "  }\n"
+    "}\n"
+    "\n"
+    "void FlowInfo::newAddress(PcodeOp *from,const Address &to)\n")
+print('applied grm-949h.11 (candidate 20)')
