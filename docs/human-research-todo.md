@@ -70,6 +70,19 @@ Each is minutes of work and settles something specific. Highest value per unit e
     bug to fix or an entry we cannot see statically. The other half of the bead, `c3b211`'s
     fall-through way in, was fixed on 2026-11-28.
 
+- [ ] **Install decompiler candidate 21 into the reference Ghidra 12.2 install** (`grm-hf5h.34`
+  P3). Candidate 21 = installed candidate 19 + `tools/decompiler/apply-hf5h34.py` (guarded
+  `trialNorm` rescan past the miss tolerance; touches only `jumptable.cc`). Binary:
+  `build/decompiler-candidates/decompile-12.2-grm-hf5h34.exe`, sha256 `0fe6fb73b1e5...` (full hash
+  and name in `grm_decompiler_build_name`, `tools/banktest/lib/common.sh`). Copy it over
+  `Ghidra/Features/Decompiler/os/win_x86_64/decompile.exe` in the install (keep candidate 19,
+  `0b4453f1...`, beside it as a backup), with no Ghidra running. Gated 2026-12-01 on a junction
+  shadow: `realrom-test.sh check all` 78/78, census moves exactly 2 sites (w_ff3 `c077fe`, megaman3
+  `ce5e`), both correct; WSL datatests/unit identical to candidate 19.
+  - **After installing:** tell an agent, which runs `realrom-test.sh check all` on the installed
+    binary, comments the bead, and retires this item. The w_ff2 `2c048`/`2c8b6`/`1ee23` question
+    (bead comment 2026-12-01) is separate and does not block the install.
+
 ---
 
 ## 2. Def-use passes on untraced titles
