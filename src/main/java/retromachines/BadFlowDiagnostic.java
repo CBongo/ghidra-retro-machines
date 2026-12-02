@@ -62,9 +62,19 @@ final class BadFlowDiagnostic {
 		}
 	}
 
-	/** Logs {@code results}' BADFLOW line, when enabled and the decompile completed. */
+	/** Logs {@code results}' BADFLOW line, when enabled; a decompile that did not complete logs
+	 *  a BADFLOW-FAIL line with the decompiler's message instead (grm-949h.11: candidate 20's
+	 *  failed decompiles were otherwise silent, and read as another analyzer winning a race). */
 	static void note(DecompileResults results) {
-		if (!ENABLED || results == null || !results.decompileCompleted()) {
+		if (!ENABLED || results == null) {
+			return;
+		}
+		if (!results.decompileCompleted()) {
+			Function f = results.getFunction();
+			Msg.info(BadFlowDiagnostic.class, "BADFLOW-FAIL " +
+				(f == null ? "?" : f.getProgram().getName() + " " + f.getEntryPoint()) +
+				" timedOut=" + results.isTimedOut() + " cancelled=" + results.isCancelled() +
+				" msg=" + String.valueOf(results.getErrorMessage()).replaceAll("\\s+", " ").trim());
 			return;
 		}
 		HighFunction hf = results.getHighFunction();

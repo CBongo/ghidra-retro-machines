@@ -25,8 +25,16 @@ RESULT (2026-11-30, shadow install, realrom check all). deadly_towers 142s -> 22
 ultimaav wizwarr), nearly all LOSING Jump Table Bound's laid tables (dragonpower 14 -> 8 word
 arrays, megaman 12 -> 6, lwings 3 -> 1). A rebuilt candidate 19 control passes 78/78, so the patch
 is the cause, and gating the prune to our own decompiles only (max_baddata == 0x7fffffff, i.e.
-JumpTableBoundAnalyzer's explicit setting) moves the SAME 15 rows: Jump Table Bound discovers real
-switches through the very walk this prunes (lwings: dc9e/dcaf is never decompiled at all).
+JumpTableBoundAnalyzer's explicit setting) moves the SAME 15 rows.
+
+CAUSE OF THE MOVES (round 3, 2026-12-02): this patch CRASHES the decompile of the function that
+owns the switch -- "Low-level Error: Could not find op at target address: (RAM,0x05a0)", thrown by
+FlowInfo::target() from collectEdges() for a table entry that never got a p-code op (lwings dc9e
+and ec5c, dragonpower 82ac 87a7 8eeb 9067 919d a4ba B3::97df B3::aa4b; GRM_JT_FLOWDIAG=1 now logs
+these as BADFLOW-FAIL). Jump Table Bound silently drops an incomplete decompile, and Retro Split
+Dispatch Table then claims the switch as its fallback, without word arrays or case labels. So the
+lost tables are this bug, not discovery through the pruned walk; fix the crash before judging
+the prune.
 
 Build: the candidate 19 tree is build/decompiler-candidates/grm-hf5h20-full-vs-12.2.diff applied
 (patch -p2, tree converted to LF) plus apply-hf5h21.py, apply-w2rm.py, apply-hf5h36.py; back-date
