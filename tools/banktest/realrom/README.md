@@ -399,6 +399,12 @@ already answers your question, and especially when you are running the row anywa
 for open-ended exploration, or when the next question depends on the last answer. Reusing a
 probe is not the "bespoke probe" `AGENTS.md` warns against. Writing a new one per question is.
 
+To compare a probe's output between two builds, run `ab-test.sh <SET> --only <ids> REF_A REF_B
+--probe <Name>.java` (probe env vars are inherited by both sides; the invoking tree's probe copy is
+forced onto both worktrees; add `--probe-own` when the current probe cannot compile on an older
+ref); it prints `probe-movement=YES|NO|UNKNOWN`. For two kept work dirs use
+`python -I tools/banktest/probediff.py diff --script <Name> <dirA> <dirB>`.
+
 | Probe | Answers | Input |
 |---|---|---|
 | `SiteStateProbe.java` | At each site: owning function, EOL comment, every outgoing and incoming ref with type and source, the instruction falling into it, and the head of its fall-through run with that head's incoming refs (what flow disassembled it) | `GRM_SITES=c183,PRG_ALL_B2::8573` (default space unless qualified) |

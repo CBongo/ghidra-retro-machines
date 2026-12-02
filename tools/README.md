@@ -21,6 +21,7 @@ hardcoded.
 | Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/IndexBackChainProbe.java`) |
 | Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
 | Which functions got an inferred signature, per row | `banktest/ParamReturnCommitCount.java` |
+| Diff a diagnostic probe's output between two runs (any `*Probe.java`/census, order-insensitive, per tag) | `banktest/probediff.py diff A B --script <Probe>` (dirs or files); across two builds in one go: `banktest/ab-test.sh --probe <Probe>.java` |
 | Review a real-ROM golden diff: counts vs cap slide vs real change, one verdict | `banktest/dumpdiff.py <golden\|row-id> <new.dump>` (`--commit REV <row>` for a past bless) |
 | Where did a gate's time go: per-program import/analysis/script, top analyzers | `banktest/headless-phase-times.py --since 'YYYY-MM-DD HH:MM:SS' --analyzers N` |
 | Which of OUR methods is a slow row's CPU going to (JFR profile of one import) | `banktest/jfr-hot-frames.py <rec>.jfr --callers K` (recipe in its docstring) |
@@ -60,7 +61,9 @@ Real-ROM tier detail: `banktest/realrom/README.md`; testing strategy: `docs/test
 - `jfr-hot-frames.py` - charges each JFR CPU sample to the first project frame on its stack
   (Ghidra's leaf frames say nothing about which analyzer drove them); grm-949h.1.
 - `ab-test.sh` - real-ROM A/B of two commits or toolchains, one worktree per side, dump-vs-dump
-  diff.
+  diff; `--probe <Probe.java>` also diffs a probe's output (same probe copy on every side).
+- `probediff.py` - extracts a probe's lines from headless logs and diffs two runs per key,
+  order-insensitive, per tag; grm-2a2a.7.
 - `snes-rom-sweep.sh` - run ONE postScript over the SNES collection (survey aid, no golden);
   list from `snes-sweep-list.py`.
 - `measure-overlay-scale.sh` - MMC3 overlay-scale measurement for `OverlayScaleMeasure.java`

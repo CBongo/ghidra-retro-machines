@@ -74,6 +74,29 @@
 #                         ext_identity(), and a note explains why ext_identity matching is
 #                         expected, not a bug.
 #
+# Probe output (grm-2a2a.7):
+#   --probe NAME.java      also A/B a diagnostic probe (tools/banktest/<NAME>.java, run on every
+#                         side as REALROM_EXTRA_POSTSCRIPT). Each row's probe lines are pulled out
+#                         of its headless log (probediff.py extract), diffed per adjacent pair
+#                         (probediff.py diff), and summarised as probe-movement=YES|NO|UNKNOWN on
+#                         the final AB-TEST line (the dump verdict and exit codes are unchanged).
+#                         HOLD THE INSTRUMENT CONSTANT: a probe diff must reflect the analysis, not
+#                         two versions of the probe, so the INVOKING tree's copy of the probe and of
+#                         ProbeSupport.java is copied over each created worktree's own (the --dirty
+#                         side IS the invoking tree and is left alone), with a note per side saying
+#                         whether the side's copy was absent / identical / overridden. This is the
+#                         same idea as --raise-sample patching the dump script on every side. A probe
+#                         that is absent on a ref (newer than it) therefore still runs there.
+#                         Probe env vars (GRM_SITES, GRM_DBR_FUNCS, ...) are inherited by both sides.
+#   --probe-own            do NOT force the invoking tree's probe: each side runs its OWN copy (and
+#                         must have one). Use it when the current probe references analyzer symbols
+#                         an older ref lacks, so it cannot compile there (seen on f211da4~1 with
+#                         DbrCensusProbe, grm-2a2a.7). The per-side note then says whether the two
+#                         copies differ: if they do, a probe diff may be instrument drift, not movement.
+#   --probe-key N          probediff --key: first N fields form the per-line key (default 2)
+#   --probe-ignore RE      probediff --ignore (repeatable): matches become `*` before comparing
+#   --probe-show N         probediff --show: keys detailed per row (default 20)
+#
 # Other:
 #   --romdir DIR           forwarded to realrom-test.sh (repeatable). Default: GRM_ROM_DIR.
 #   --keep-worktrees        do not remove the throwaway worktrees on exit (post-mortem).
@@ -118,6 +141,11 @@ TOOLCHAIN_VERSION=""
 KEEP_WORKTREES=0
 ROMDIRS=()
 REFS=()
+PROBE=""
+PROBE_KEY=2
+PROBE_SHOW=20
+PROBE_IGNORES=()
+PROBE_OWN=0
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -137,6 +165,15 @@ while [ $# -gt 0 ]; do
 			RAISE_SAMPLE="$2"; shift 2 ;;
 		--toolchain) [ $# -ge 2 ] || { echo "ERROR: --toolchain needs a target ghidraTargetVersion" >&2; exit 2; }
 			TOOLCHAIN_VERSION="$2"; shift 2 ;;
+		--probe) [ $# -ge 2 ] || { echo "ERROR: --probe needs a Probe.java name" >&2; exit 2; }
+				PROBE="$(basename "$2")"; shift 2 ;;
+		--probe-key) [ $# -ge 2 ] || { echo "ERROR: --probe-key needs a count" >&2; exit 2; }
+				PROBE_KEY="$2"; shift 2 ;;
+		--probe-ignore) [ $# -ge 2 ] || { echo "ERROR: --probe-ignore needs a regex" >&2; exit 2; }
+				PROBE_IGNORES+=("$2"); shift 2 ;;
+		--probe-show) [ $# -ge 2 ] || { echo "ERROR: --probe-show needs a count" >&2; exit 2; }
+				PROBE_SHOW="$2"; shift 2 ;;
+		--probe-own) PROBE_OWN=1; shift ;;
 		--romdir) [ $# -ge 2 ] || { echo "ERROR: --romdir needs a path" >&2; exit 2; }
 			ROMDIRS+=("$2"); shift 2 ;;
 		--keep-worktrees) KEEP_WORKTREES=1; shift ;;
@@ -195,6 +232,26 @@ if [ -n "$ONLY_IDS" ]; then
 		echo "  SET (nes, nes-gme, ...) too. As given, these id(s) will be filtered out by realrom-test.sh on" >&2
 		echo "  EVERY side, comparing nothing for them (grm-29a9). Proceeding anyway." >&2
 	fi
+fi
+
+# --- --probe: refuse early if the instrument does not exist in the invoking tree --------------
+if [ -n "$PROBE" ]; then
+	case "$PROBE" in *.java) ;; *) PROBE="$PROBE.java" ;; esac
+	if [ ! -f "$REPO_ROOT/tools/banktest/$PROBE" ]; then
+		echo "ERROR: --probe $PROBE: no such file $REPO_ROOT/tools/banktest/$PROBE" >&2
+		exit 2
+	fi
+	for _n in "$PROBE_KEY" "$PROBE_SHOW"; do
+		case "$_n" in ''|*[!0-9]*) echo "ERROR: --probe-key/--probe-show need non-negative integers" >&2; exit 2 ;; esac
+	done
+	if [ "$PROBE_OWN" -eq 1 ]; then
+		echo "== --probe $PROBE --probe-own: each side runs its OWN copy; a probe diff can be instrument drift if the copies differ (see the per-side notes) =="
+	else
+		echo "== --probe $PROBE: the invoking tree's copy (plus ProbeSupport.java) is forced onto every created worktree so both sides run the SAME instrument =="
+	fi
+elif [ "$PROBE_OWN" -eq 1 ]; then
+	echo "ERROR: --probe-own needs --probe" >&2
+	exit 2
 fi
 
 # --- resolve the side list -------------------------------------------------
@@ -354,6 +411,38 @@ for i in $(seq 0 $((N_SIDES - 1))); do
 		echo "   patched $rd -> SAMPLE = $RAISE_SAMPLE"
 	fi
 
+	if [ -n "$PROBE" ] && ! { [ "$DIRTY" -eq 1 ] && [ "$i" -eq 0 ]; }; then
+		for pf in "$PROBE" ProbeSupport.java; do
+			src="$REPO_ROOT/tools/banktest/$pf"
+			dst="${SIDE_ROOT[$i]}/tools/banktest/$pf"
+			if [ ! -f "$src" ]; then
+				[ "$pf" = "$PROBE" ] && exit 2
+				continue
+			fi
+			if [ "$PROBE_OWN" -eq 1 ]; then
+				if [ ! -f "$dst" ]; then
+					[ "$pf" = "$PROBE" ] && { echo "ERROR: --probe-own: $pf does not exist on ref '${SIDE_REF[$i]}'" >&2; exit 2; }
+					state="absent on this ref (--probe-own: left absent)"
+				elif cmp -s "$src" "$dst"; then
+					state="identical to the invoking tree's (own copy used)"
+				else
+					state="DIFFERS from the invoking tree's (own copy used: a probe diff may be instrument drift)"
+				fi
+				echo "   probe file $pf: $state"
+				continue
+			fi
+			if [ ! -f "$dst" ]; then
+				state="absent on this ref, copied in"
+			elif cmp -s "$src" "$dst"; then
+				state="identical"
+			else
+				state="DIFFERENT on this ref, OVERRIDDEN with the invoking tree's"
+			fi
+			cp -f "$src" "$dst"
+			echo "   probe file $pf: $state"
+		done
+	fi
+
 	# Per-side cache: NOT reliably clean even though each worktree is its own tree -- the
 	# --dirty side reuses the real repo's build/ dir, which may carry cache from an earlier
 	# run. Clearing it unconditionally matches realrom-howto's "before blessing any
@@ -386,6 +475,11 @@ ROWARGS=()
 declare -a SIDE_EXTID SIDE_INSTALL
 declare -A DUMP_HASHES   # key "$label:$id" -> space-separated list of sha256 dump hashes across repeats
 declare -A SEEN_IDS
+declare -A PROBE_HASHES  # key "$label:$id" -> distinct sha256 of the extracted probe output across repeats
+# Only when --probe is given: otherwise an inherited REALROM_EXTRA_POSTSCRIPT keeps working as before.
+[ -n "$PROBE" ] && export REALROM_EXTRA_POSTSCRIPT="$PROBE"
+
+declare -A PROBE_EMPTY   # key "$label:$id" -> 1 if any repeat's probe output was empty
 
 for i in $(seq 0 $((N_SIDES - 1))); do
 	label="${SIDE_LABEL[$i]}"
@@ -443,6 +537,21 @@ for i in $(seq 0 $((N_SIDES - 1))); do
 				esac
 			fi
 			cp -f "$dumpfile" "$AB_BASE/${label}__${id}__r${r}.dump"
+			if [ -n "$PROBE" ]; then
+				# Per-row section log (batched rows are split into <id>.log by realrom-test.sh).
+				pf_out="$AB_BASE/${label}__${id}__r${r}.probe"
+				: >"$pf_out"
+				[ -f "$rep_work/$id.log" ] && python -I "$SCRIPT_DIR/probediff.py" extract \
+					--script "$PROBE" "$rep_work/$id.log" >"$pf_out"
+				if [ ! -s "$pf_out" ]; then
+					PROBE_EMPTY["$key"]=1
+				fi
+				ph="$(sha256sum "$pf_out" | cut -d' ' -f1)"
+				case " ${PROBE_HASHES[$key]:-} " in
+					*" $ph "*) ;;
+					*) PROBE_HASHES["$key"]="${PROBE_HASHES[$key]:+${PROBE_HASHES[$key]} }$ph" ;;
+				esac
+			fi
 		done
 
 		# grm-ad9s: a side that silently failed to import EVERY row (e.g. the dotted-path
@@ -532,6 +641,8 @@ fi
 echo
 echo "== per-id dump comparison (dump-vs-dump, never vs. golden) =="
 ANY_DIFF=0
+ANY_PROBE_DIFF=0
+PROBE_UNKNOWN_IDS=()
 # Sort ids for stable output.
 mapfile -t SORTED_IDS < <(printf '%s\n' "${!SEEN_IDS[@]}" | LC_ALL=C sort)
 for id in "${SORTED_IDS[@]}"; do
@@ -552,6 +663,14 @@ for id in "${SORTED_IDS[@]}"; do
 		else
 			echo "   $label: $hashes (stable across $REPEAT repeat(s))"
 		fi
+		if [ -n "$PROBE" ]; then
+			phs="${PROBE_HASHES[$key]:-}"
+			# shellcheck disable=SC2086
+			if [ "$(set -- $phs; echo $#)" -gt 1 ]; then
+				echo "   $label: probe output NONDETERMINISTIC across $REPEAT repeat(s) -- hashes: $phs"
+			fi
+			[ -n "${PROBE_EMPTY[$key]:-}" ] && echo "   $label: probe output EMPTY in at least one repeat"
+		fi
 	done
 	# Adjacent-pair dump diff, using repeat 1's copy of each side (representative; the
 	# per-side NONDETERMINISTIC line above already flagged if repeat 1 isn't the whole story).
@@ -570,6 +689,24 @@ for id in "${SORTED_IDS[@]}"; do
 			ANY_DIFF=1
 			echo "   $li vs $lj: DIFFERS"
 			diff -u "$fi_" "$fj_" | sed -n '1,40p'
+		fi
+		if [ -n "$PROBE" ]; then
+			pi_="$AB_BASE/${li}__${id}__r1.probe"
+			pj_="$AB_BASE/${lj}__${id}__r1.probe"
+			if [ ! -f "$pi_" ] || [ ! -f "$pj_" ]; then
+				echo "   $li vs $lj: probe output missing on one side"
+				continue
+			fi
+			pargs=(--key "$PROBE_KEY" --show "$PROBE_SHOW" --allow-empty)
+			for re in ${PROBE_IGNORES[@]+"${PROBE_IGNORES[@]}"}; do pargs+=(--ignore "$re"); done
+			echo "   $li vs $lj probe ($PROBE):"
+			python -I "$SCRIPT_DIR/probediff.py" diff "${pargs[@]}" "$pi_" "$pj_" | sed 's/^/     /'
+			prc=${PIPESTATUS[0]}
+			if [ ! -s "$pi_" ] || [ ! -s "$pj_" ]; then
+				PROBE_UNKNOWN_IDS+=("$id($li/$lj)")
+			elif [ "$prc" -eq 1 ]; then
+				ANY_PROBE_DIFF=1
+			fi
 		fi
 	done
 done
@@ -638,12 +775,22 @@ if [ "$N_COMPARED" -eq 0 ]; then
 fi
 
 VERDICT="$([ "$ANY_DIFF" -eq 1 ] && echo YES || echo NO)"
+PROBE_NOTE=""
+if [ -n "$PROBE" ]; then
+	if [ "${#PROBE_UNKNOWN_IDS[@]}" -gt 0 ]; then
+		PV=UNKNOWN
+		PROBE_NOTE=" (empty probe output for: ${PROBE_UNKNOWN_IDS[*]} -- the probe failed or printed nothing; if the logs show it failed to compile on an older ref, retry with --probe-own)"
+	else
+		PV="$([ "$ANY_PROBE_DIFF" -eq 1 ] && echo YES || echo NO)"
+	fi
+	PROBE_NOTE=" probe-movement=$PV [$PROBE]$PROBE_NOTE;"
+fi
 if [ "$N_COMPARED" -lt "$N_SELECTED" ]; then
-	echo "AB-TEST: identity guard OK; movement=$VERDICT (compared $N_COMPARED of $N_SELECTED" \
+	echo "AB-TEST: identity guard OK; movement=$VERDICT;$PROBE_NOTE (compared $N_COMPARED of $N_SELECTED" \
 		"id(s); ${MISSING_IDS[*]} had no dump on $side_word)." \
 		"Full logs and dumps kept at $AB_BASE until cleanup."
 else
-	echo "AB-TEST: identity guard OK; movement=$VERDICT." \
+	echo "AB-TEST: identity guard OK; movement=$VERDICT.$PROBE_NOTE" \
 		"Full logs and dumps kept at $AB_BASE until cleanup."
 fi
 exit 0
