@@ -1240,6 +1240,10 @@ realrom_cache_key() {
 		if [ -n "${GRM_JT_FLOWDIAG:-}" ]; then
 			printf 'jtflowdiag:%s\n' "$GRM_JT_FLOWDIAG"
 		fi
+		# Its experimental pass over switches stock already resolved (grm-949h.11) lays arrays.
+		if [ -n "${GRM_JT_STOCKRESOLVED:-}" ]; then
+			printf 'jtstockresolved:%s\n' "$GRM_JT_STOCKRESOLVED"
+		fi
 		# Diagnostic knobs the dump script reads itself (GRM_DP_WRITER_SITES, GRM_DP_ENTRY_SITES,
 		# ...) add lines to the dump, so a diagnostic run's dump must never serve a normal
 		# `bless` (grm-9nxj.38). Found by reading the script's own getenv calls, so a new knob is

@@ -198,6 +198,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	private static final Map<Program, Set<Address>> DECOMPILED =
 		java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
+	/** EXPERIMENT (grm-949h.11): switch addresses any of our decompiles has returned a table for. */
+	private static final Map<Program, Set<Address>> SWITCHES_SEEN =
+		java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
 	/** The program's {@link LeadingShadow} while {@link #boundFunctions} runs, else null. */
 	private LeadingShadow shadow;
 
@@ -284,6 +288,11 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			throws CancelledException {
 		Listing listing = program.getListing();
 		List<Address> locations = findComputedJumpLocations(listing, set, monitor);
+		if (STOCK_RESOLVED && !locations.isEmpty()) {
+			// Stock resolves these in this same round, after us; look again once it has.
+			AutoAnalysisManager.getAnalysisManager(program)
+					.scheduleOneTimeAnalysis(new StockResolvedPass(this), set);
+		}
 		if (locations.isEmpty()) {
 			return true;
 		}
@@ -422,6 +431,49 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
+	/** EXPERIMENT (grm-949h.11, {@link #STOCK_RESOLVED}): after stock switch analysis, decompiles
+	 *  the owners of the switches it resolved that this analyzer never saw, and bounds them. */
+	private static final class StockResolvedPass extends AbstractAnalyzer {
+		private final JumpTableBoundAnalyzer owner;
+
+		StockResolvedPass(JumpTableBoundAnalyzer owner) {
+			super(NAME + " (stock-resolved)", "EXPERIMENT grm-949h.11", AnalyzerType.INSTRUCTION_ANALYZER);
+			this.owner = owner;
+			setPriority(AnalysisPriority.CODE_ANALYSIS.after());
+		}
+
+		@Override
+		public boolean added(Program program, AddressSetView set, TaskMonitor monitor,
+				MessageLog log) throws CancelledException {
+			List<Address> found = owner.findStockResolvedLocations(program, set, monitor);
+			if (found.isEmpty()) {
+				return true;
+			}
+			Set<Function> functions = new LinkedHashSet<>();
+			for (Address location : found) {
+				Function f = program.getFunctionManager().getFunctionContaining(location);
+				if (f == null) {
+					f = UndefinedFunction.findFunctionUsingSimpleBlockModel(program, location,
+						monitor);
+				}
+				if (f != null) {
+					functions.add(f);
+				}
+			}
+			long t0 = System.nanoTime();
+			int bounded = owner.boundFunctions(program, functions, monitor, log);
+			AnalyzerLog.info(owner, String.format("EXPERIMENT: %d stock-resolved switch(es) in %d " +
+				"function(s), bounded %d, %.1fs (%s) %s", found.size(), functions.size(), bounded,
+				(System.nanoTime() - t0) / 1e9, STOCK_RESOLVED_ENV, found));
+			if (!owner.laidArrays.isEmpty() && !owner.relayPending) {
+				owner.relayPending = true;
+				AutoAnalysisManager.getAnalysisManager(program)
+						.scheduleOneTimeAnalysis(new StockClobberRelay(owner), set);
+			}
+			return true;
+		}
+	}
+
 	/** Decompiles each of {@code functions} and bounds every jump table found; returns how many it
 	 *  bounded. The body of {@link #added}, shared with {@link JumpTableOverrideRelocatorAnalyzer},
 	 *  which calls it for a switch this analyzer could only pin by references (grm-kon2). */
@@ -464,7 +516,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 					continue; // did not complete: stock analysis fails on it too; not our concern
 				}
 				decompiled.put(function, tables);
+				Set<Address> switchesSeen =
+					SWITCHES_SEEN.computeIfAbsent(program, p -> new HashSet<>());
 				for (JumpTable table : tables) {
+					switchesSeen.add(table.getSwitchAddress());
 					for (JumpTable.LoadTable lt : table.getLoadTables()) {
 						if (lt.getNum() > 1) {
 							loadTableStarts.add(lt.getAddress());
@@ -613,6 +668,43 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			locations.add(instr.getMinAddress());
 		}
 		return locations;
+	}
+
+	/**
+	 * EXPERIMENT (grm-949h.11): {@code GRM_JT_STOCKRESOLVED=1} also decompiles the owner of each
+	 * computed jump stock already resolved, when this analyzer has never decompiled that owner,
+	 * so a count-confirmed array (grm-k50b) is laid for it deterministically rather than only
+	 * when another function's over-read decompile happens to reach the switch.
+	 */
+	private static final String STOCK_RESOLVED_ENV = "GRM_JT_STOCKRESOLVED";
+	private static final boolean STOCK_RESOLVED = System.getenv(STOCK_RESOLVED_ENV) != null &&
+		!System.getenv(STOCK_RESOLVED_ENV).isBlank();
+
+	/** Computed jumps in {@code set} that already carry a computed reference and lie in a
+	 *  non-thunk function (real or synthesized) this analyzer has not decompiled yet (see
+	 *  {@link #STOCK_RESOLVED}). */
+	private List<Address> findStockResolvedLocations(Program program, AddressSetView set,
+			TaskMonitor monitor) throws CancelledException {
+		Set<Address> seen = SWITCHES_SEEN.computeIfAbsent(program, p -> new HashSet<>());
+		List<Address> out = new ArrayList<>();
+		InstructionIterator it = program.getListing().getInstructions(set, true);
+		while (it.hasNext()) {
+			monitor.checkCancelled();
+			Instruction instr = it.next();
+			FlowType flowType = instr.getFlowType();
+			if (!flowType.isJump() || !flowType.isComputed() || !hasComputedReference(instr)) {
+				continue;
+			}
+			Function f = program.getFunctionManager().getFunctionContaining(instr.getMinAddress());
+			if (f == null) {
+				f = UndefinedFunction.findFunctionUsingSimpleBlockModel(program,
+					instr.getMinAddress(), monitor);
+			}
+			if (f != null && !f.isThunk() && !seen.contains(instr.getMinAddress())) {
+				out.add(instr.getMinAddress());
+			}
+		}
+		return out;
 	}
 
 	private boolean hasComputedReference(Instruction instr) {
