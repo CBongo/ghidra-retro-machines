@@ -1118,7 +1118,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 						e.getMessage());
 				return false;
 			}
-			retractStaleCases(this, program, function, switchAddr, reached, monitor);
+			retractStaleCases(this, program, function, switchAddr, reached, override, monitor);
 			if (guarded && !pinByReferences(program, listing, switchAddr, reached, monitor)) {
 				// grm-c9d.8.2: a guard may EXTEND the table past what stock switch analysis read,
 				// and the targets it adds have no reference or disassembly from stock. The override
@@ -2037,19 +2037,58 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	 * retracts the references it replaces the same way ({@link #pinByReferences}, grm-vrkk.11).
 	 */
 	private static int retractStaleCases(Analyzer analyzer, Program program, Function function,
-			Address switchAddr, List<Address> keptTargets, TaskMonitor monitor)
+			Address switchAddr, List<Address> keptTargets, JumpTable override, TaskMonitor monitor)
 			throws CancelledException {
 		List<Address> stale = staleCaseTargets(program, switchAddr, keptTargets, true);
 		if (stale.isEmpty()) {
 			return 0;
 		}
+		Address entry = function.getEntryPoint();
 		int cleared = retractCaseTargets(program, switchAddr, stale, keptTargets, monitor);
-		if (!function.isDeleted()) {
+		if (function.isDeleted()) {
+			function = restoreOwner(analyzer, program, entry, switchAddr, override, monitor);
+		}
+		if (function != null && !function.isDeleted()) {
 			CreateFunctionCmd.fixupFunctionBody(program, function, monitor);
 		}
 		AnalyzerLog.info(analyzer, "retracted " + stale.size() + " over-read case(s) at " + switchAddr +
 			"; cleared flow from " + cleared + " of them");
 		return stale.size();
+	}
+
+	/**
+	 * Re-creates the function owning a switch when the retraction's own flow clear deleted it, and
+	 * re-writes the override that went with its namespace; returns the new function, or null.
+	 * {@link ClearFlowAndRepairCmd}'s function repair removes any function overlapping a
+	 * subroutine block that does not start at the function's entry, which a clear splitting the
+	 * owner's over-read body can cause, and then never re-creates it (grm-949h.11, decompiler
+	 * candidate 20b: dragonpower {@code FUN_87a7}, called from {@code 85e3}, lost with its
+	 * {@code 87d0} override once the bad-data walk no longer happened to reach two of the stale
+	 * targets). Only when the entry instruction survives and no other function took it.
+	 */
+	private static Function restoreOwner(Analyzer analyzer, Program program, Address entry,
+			Address switchAddr, JumpTable override, TaskMonitor monitor) {
+		if (program.getListing().getInstructionAt(entry) == null ||
+			program.getFunctionManager().getFunctionAt(entry) != null) {
+			return null;
+		}
+		new CreateFunctionCmd(entry).applyTo(program, monitor);
+		Function restored = program.getFunctionManager().getFunctionAt(entry);
+		if (restored == null) {
+			return null;
+		}
+		String note = "";
+		if (override != null) {
+			try {
+				override.writeOverride(restored);
+			}
+			catch (InvalidInputException e) {
+				note = "; could not re-write its override: " + e.getMessage();
+			}
+		}
+		AnalyzerLog.info(analyzer, "restored function " + entry + " (owner of " + switchAddr +
+			") after the over-read retraction's flow clear removed it" + note);
+		return restored;
 	}
 
 	/** The targets of {@code switchAddr}'s {@code ANALYSIS} computed-jump references that are not
@@ -2129,6 +2168,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		AddressSet kept = new AddressSet();
 		for (Address a : keptTargets) {
 			kept.add(a);
+		}
+		if (BadFlowDiagnostic.ENABLED) {
+			Msg.info(BadFlowDiagnostic.class, "RETRACTCLEAR " + program.getName() + " " +
+				switchAddr + " starts=" + clearStarts);
 		}
 		new ClearFlowAndRepairCmd(clearStarts, kept, false, false, true).applyTo(program, monitor);
 		relayKeptCases(program, switchAddr, keptTargets);
@@ -2261,9 +2304,9 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			if (dests.isEmpty()) {
 				continue;
 			}
+			JumpTable moved = new JumpTable(switchAddr, dests, true, EquateSymbol.FORMAT_DEFAULT);
 			try {
-				new JumpTable(switchAddr, dests, true, EquateSymbol.FORMAT_DEFAULT)
-						.writeOverride(function);
+				moved.writeOverride(function);
 				HighFunction.clearNamespace(symtab, jmpSpace);
 				symtab.getNamespaceSymbol(jmpName, overrideSpace).delete();
 			}
@@ -2274,9 +2317,12 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			}
 			// grm-91jc: while the override sat under the wrong function, stock switch analysis
 			// may already have decompiled the new owner without it and laid its over-read.
-			int stale = retractStaleCases(analyzer, program, function, switchAddr, dests, monitor);
-			if (stale > 0) {
-				clearOverReadAfterRelocation(analyzer, program, function, switchAddr, dests, stale,
+			Address entry = function.getEntryPoint();
+			int stale =
+				retractStaleCases(analyzer, program, function, switchAddr, dests, moved, monitor);
+			Function owner = program.getFunctionManager().getFunctionAt(entry);
+			if (stale > 0 && owner != null) {
+				clearOverReadAfterRelocation(analyzer, program, owner, switchAddr, dests, stale,
 					monitor);
 			}
 			return true;

@@ -124,8 +124,12 @@ def cmd_extract(args):
             print("probediff: %s" % e, file=sys.stderr)
             status = 2
             continue
-        for ln in lines:
-            print(ln)
+        try:
+            for ln in lines:
+                print(ln)
+        except OSError:  # reader closed the pipe (| head); Windows reports EINVAL, not EPIPE
+            sys.stderr.close()
+            os._exit(status)
     return status
 
 
