@@ -1,4 +1,5 @@
-"""PROTOTYPE, NOT INSTALLED (grm-949h.11): regresses 15 realrom rows -- see RESULT below.
+"""PROTOTYPE, NOT INSTALLED (grm-949h.11). Now builds candidate 20b (crash fixed, round 4):
+6 realrom rows move, deadly_towers 142s -> 19s; see the bead. Candidate 20 regressed 15 rows.
 Candidate 20: stacked on candidate 19 (tools/decompiler/apply75ey.py, then
 apply-hf5h11.py, apply-hf5h11-c13.py, apply-hf5h20.py, apply-hf5h21.py, apply-w2rm.py,
 apply-hf5h36.py). Touches only flow.hh / flow.cc.
@@ -84,6 +85,23 @@ sub('flow.cc',
     "      }\n"
     "    }\n"
     "    haltDeferredTargets();\n")
+
+# Candidate 20b (round 3): a partial clone (Funcdata::truncatedFlow, recovering a LATER table)
+# clones every earlier table with all its entries, and collectEdges needs an op at each one.
+# Deferred entries have none until haltDeferredTargets runs, so candidate 20 threw "Could not find
+# op at target address" there. A 'missing' stub (fillinBranchStubs) is not enough: target() finds
+# only VISITED addresses. So the clone inherits the deferred list and halts it first thing in
+# generateBlocks, as processInstruction would (halt op plus visited record). In the main flow the
+# list is already empty by then (generateOps halted it), so nothing changes there.
+sub('flow.cc',
+    "  addrlist = op2->addrlist;\n",
+    "  addrlist = op2->addrlist;\n"
+    "  deferredTargets = op2->deferredTargets;\t// Halted in generateBlocks (a partial clone)\n")
+
+sub('flow.cc',
+    "void FlowInfo::generateBlocks(void)\n\n{\n",
+    "void FlowInfo::generateBlocks(void)\n\n{\n"
+    "  haltDeferredTargets();\t// A partial clone's inherited deferrals (grm-949h.11)\n")
 
 sub('flow.cc',
     "  try {\n"
