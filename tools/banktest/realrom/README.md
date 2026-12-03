@@ -349,6 +349,11 @@ REALROM_EXTRA_POSTSCRIPT=HelperShapeProbe.java  bash tools/banktest/realrom-test
 REALROM_EXTRA_POSTSCRIPT=BankConsumerProbe.java bash tools/banktest/realrom-test.sh check --only <id> <romdir>
 ```
 
+`REALROM_EXTRA_POSTSCRIPT` takes several scripts separated by `;`, run in order on the one
+import (`"JumpTableProbe.java;SymbolNamespaceProbe.java"`), and words after a script's name are
+its arguments, as for `REALROM_EXTRA_PRESCRIPT`. Probes are read-only, so stacking them costs
+one analysis instead of one per probe (grm-949h.11). `ab-test.sh --probe` still takes one.
+
 They divide the pipeline in three, and it is worth picking the right one rather than running
 all three: `BankReachProbe` asks whether the mechanism **write** was seen, `HelperShapeProbe`
 asks whether the **call** into a switch helper was resolvable, and `BankConsumerProbe` asks

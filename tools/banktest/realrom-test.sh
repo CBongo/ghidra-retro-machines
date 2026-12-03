@@ -1480,7 +1480,16 @@ rr_headless_args() {
 	# realrom_cache_key() above does not key REALROM_EXTRA_POSTSCRIPT (only the prescript), so a
 	# `bless` (or a re-`check`) can legitimately reuse a cached dump and never run the extra
 	# script at all.
-	[ -z "${REALROM_EXTRA_POSTSCRIPT:-}" ] || RR_ARGS+=(-postScript "$REALROM_EXTRA_POSTSCRIPT")
+	# Several scripts: separate them with ';', each run as its own -postScript in that order, e.g.
+	# "JumpTableProbe.java;SymbolNamespaceProbe.java". Within one entry, words after the script name
+	# are its arguments, as for REALROM_EXTRA_PRESCRIPT. A single name works as it always did.
+	local entry
+	local -a entries words
+	IFS=';' read -r -a entries <<< "${REALROM_EXTRA_POSTSCRIPT:-}"
+	for entry in "${entries[@]}"; do
+		read -r -a words <<< "$entry"
+		[ "${#words[@]}" -eq 0 ] || RR_ARGS+=(-postScript "${words[@]}")
+	done
 }
 
 # Carves the normalized REALROM block out of a headless log (solo log, or one program's section
