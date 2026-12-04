@@ -56,20 +56,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
-- [ ] **w_ff3: what sets DBR to $7E before FUN_c3cdea runs?** (`grm-9nxj.59` P2). You ruled DBR
-  is $7E at `c3ce1c JSR $C31206` (the handler body writes `$3649,X` / `$32c9,X` / `$35ca,X`,
-  open bus under $00). The analyzer still derives $00 there. Its static path: `c30012 JMP c3c51c`;
-  `c3c51c` does `PHB / LDA #0 / PHA / PLB` (an explicit $00); it calls `c300c0`, `c368fa`, `c3c586`,
-  `c3c576`, `JSL d4cd48`, `JSL c3a424`, `c31114`, `c3dd73`, `JSL d4cf3b` (all summarised as
-  DBR-preserving, or exiting $00), then `JSR c3c5a5`; the loop there dispatches `JSR ($C406,X)`,
-  whose slots 22/23 are `c3cdea`. No dispatch handler in that table exits with $7E. One emulator
-  breakpoint at `c3cdea` (read DB, then step back or watch the last PLB/MVN) would name the
-  instruction that sets $7E. Is it on this path (a callee we misread), or does `c3cdea` really run
-  from somewhere else, such as a callback through RAM?
-  - **Why it matters:** it decides whether the remaining 4 operands (`c31206`) are an analyzer
-    bug to fix or an entry we cannot see statically. The other half of the bead, `c3b211`'s
-    fall-through way in, was fixed on 2026-11-28.
-
 ---
 
 ## 2. Def-use passes on untraced titles
@@ -289,6 +275,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| w_ff3: what sets DBR to `$7E` before `FUN_c3cdea` runs? | **A RAM task scheduler, not anything on the `$C406` path (agent, 2026-12-04, read from the pinned ROM bytes; no emulator needed).** `c3cd97` does `LDY #$CDEA / JSR $1173`, which stores the callback into `$7E:3249,X`. The task loop `c311b0` (`PHB / LDA #$7E / PHA / PLB`) runs each slot through `c31203 JMP ($002B)` with `A` = task state × 2, and `c3cdea` (`TAX / JMP ($CDEE,X)`) is that state machine. The `$C406` slots 22/23 holding `cdea` are not a coherent way in (entered with `A`=44/46, it would fetch its target from code at `$CE1A`). Bank C3 has 87 such spawn sites and 58 callbacks. **Do not set an emulator breakpoint for this; fix it with the RAM callback-table recognizer.** | `grm-9nxj.59`, `grm-9nxj.65` |
 | Install decompiler candidate 22 (candidate 21 + the grm-949h.11 bad-flow prune) into the reference 12.2 install? | **Installed (owner, 2026-12-03); candidate 19 kept as `decompile.exe.hf5h36`.** `check all` on the installed binary moved exactly smb3, megaman, deadly_towers and dodge (tmnt's change was already blessed with Jump Table Bound's stock-resolved pass), each byte-identical to the shadow run, reviewed and blessed. deadly_towers loses two real arrays (`e73b`, `e976`), filed as `grm-q5dw`. | `grm-949h.11`, `grm-hf5h.34`, `grm-q5dw` |
 | FF3 `$C3:CE1C` (`JSR $C31206` in `FUN_c3cdea`) and `c3b211`'s `$00` way in: what is DBR there? | **`$7E`. The evidence is sufficient without a breakpoint (owner, 2026-11-27).** Eight callers enter `c31206` with `$7E`, and its `$36c9,X`-style writes (and `c3b211`'s `$35ca,Y`-style ones) would hit I/O or unmapped space under `$00`. So the analyzer's `$00` for `FUN_c3cdea` is a bug, not a correct loss. **Do not close these as correct losses: fix where the `$00` comes from** (likely the seed for an entry reached only by DATA refs or a computed call). | `grm-9nxj.58`, fix `grm-9nxj.59` |
 | FF3 `$EE:74A4` (1.20): does vehicle event command `$E1`-`$F2` ever run, and does its `JSR $0DBC` into an `RTL` routine come back? | **It never runs: nothing calls `ee74a4`, so that vehicle script command is effectively unused and probably vestigial (owner, 2026-11-22).** `$EE:0DBC` is reached instead from event command `$BF` at `$C0:B9E7`, by `JSL` to the thunk at `$EE:8ED4`, which tail-jumps into it, so its `RTL` pairs with a real `JSL`. **Do not look for the DBR at `ee74a4`, and do not model the handler's `JSR`/`RTL` mismatch as returning.** The agent's narrow rule from the item applies: a `JSR` into an `RTL`-only routine whose popped byte is not a provable `PHK` of the current bank does not fall through. | `grm-9nxj.49` |
