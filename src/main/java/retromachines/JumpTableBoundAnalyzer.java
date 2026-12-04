@@ -15,7 +15,9 @@
  */
 package retromachines;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -45,6 +47,10 @@ import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.block.CodeBlock;
+import ghidra.program.model.block.CodeBlockReference;
+import ghidra.program.model.block.CodeBlockReferenceIterator;
+import ghidra.program.model.block.SimpleBlockModel;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.listing.CommentType;
@@ -469,8 +475,33 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			}
 			long t0 = System.nanoTime();
 			int bounded = owner.boundFunctions(program, functions, monitor, log);
+			// grm-q5dw: a switch whose owner's decompile returned no table for it. With no function
+			// yet, stock's stand-in climbs back through computed-jump edges into the dispatcher that
+			// reaches this code: deadly_towers' e738/e973 sit in bank-1 routines e72a/e965 reached
+			// only through the fc15 bank-switch stub, whose decompile reads the table from the
+			// wrong bank (bank 0's bytes at 8037), so never follows them. Retry from the case
+			// routine itself: a stand-in whose walk stops at computed-jump edges.
+			Set<Address> seen = SWITCHES_SEEN.computeIfAbsent(program, p -> new HashSet<>());
+			Set<Address> tried = new HashSet<>();
+			for (Function f : functions) {
+				tried.add(f.getEntryPoint());
+			}
+			Set<Function> caseEntries = new LinkedHashSet<>();
+			for (Address location : found) {
+				if (seen.contains(location)) {
+					continue;
+				}
+				Function f = caseEntryStandIn(program, location, monitor);
+				if (f != null && tried.add(f.getEntryPoint())) {
+					caseEntries.add(f);
+				}
+			}
+			if (!caseEntries.isEmpty()) {
+				bounded += owner.boundFunctions(program, caseEntries, monitor, log);
+			}
 			AnalyzerLog.info(owner, String.format("stock-resolved pass: %d switch(es) in %d " +
-				"function(s), bounded %d, %.1fs %s", found.size(), functions.size(), bounded,
+				"function(s) + %d case-entry retr%s, bounded %d, %.1fs %s", found.size(),
+				functions.size(), caseEntries.size(), caseEntries.size() == 1 ? "y" : "ies", bounded,
 				(System.nanoTime() - t0) / 1e9, found));
 			if (!owner.laidArrays.isEmpty() && !owner.relayPending) {
 				owner.relayPending = true;
@@ -714,6 +745,50 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * grm-q5dw: a stand-in for the routine holding {@code location}, built like stock's
+	 * {@link UndefinedFunction#findFunctionUsingSimpleBlockModel} (back through non-call flow to a
+	 * block nothing else flows into) except that a computed-jump edge also stops the walk: a
+	 * dispatch case is its own routine's entry. Null when no instruction is at {@code location}.
+	 */
+	private static Function caseEntryStandIn(Program program, Address location,
+			TaskMonitor monitor) throws CancelledException {
+		if (program.getListing().getInstructionContaining(location) == null) {
+			return null;
+		}
+		SimpleBlockModel model = new SimpleBlockModel(program);
+		CodeBlock block = model.getFirstCodeBlockContaining(location, monitor);
+		if (block == null || block.isEmpty()) {
+			return null;
+		}
+		AddressSet visited = new AddressSet(block.getFirstStartAddress());
+		Deque<CodeBlock> worklist = new ArrayDeque<>();
+		worklist.add(block);
+		while (!worklist.isEmpty()) {
+			CodeBlock current = worklist.poll();
+			int sources = 0;
+			CodeBlockReferenceIterator it = current.getSources(monitor);
+			while (it.hasNext()) {
+				monitor.checkCancelled();
+				CodeBlockReference ref = it.next();
+				FlowType flow = ref.getFlowType();
+				if (flow.isCall() || flow.isIndirect() || (flow.isJump() && flow.isComputed())) {
+					continue;
+				}
+				sources++;
+				Address source = ref.getSourceAddress();
+				if (!visited.contains(source)) {
+					visited.add(source);
+					worklist.add(ref.getSourceBlock());
+				}
+			}
+			if (sources == 0) {
+				return new UndefinedFunction(program, current.getFirstStartAddress());
+			}
+		}
+		return null;
 	}
 
 	private boolean hasComputedReference(Instruction instr) {

@@ -18,7 +18,7 @@ REALROM count bankComments 186
 REALROM count warnings 1
 REALROM count notes 0
 REALROM count symbols 467
-REALROM count jumptable.wordArrays 30
+REALROM count jumptable.wordArrays 32
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment 806b bank -> 0 (bank=0) via FUN_PRG_ALL_B1__fc54
 REALROM sample.bankcomment 8074 bank -> 0 (bank=0) via FUN_PRG_ALL_B3__fc54
@@ -267,5 +267,5 @@ REALROM sample.jumptable 8e99 word[9]
 REALROM sample.jumptable 98a4 word[5]
 REALROM sample.jumptable 9c47 word[18]
 REALROM sample.jumptable 9ffb word[14]
-REALROM sample.jumptable.truncated 8 of 30
+REALROM sample.jumptable.truncated 8 of 32
 === REALROM END ===

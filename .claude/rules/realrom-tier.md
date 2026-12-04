@@ -175,7 +175,8 @@ a guarded `trialNorm` rescan) plus `apply-949h11.py` (a switch's table entries p
 no-data entry halt instead of being walked, so over-read tables no longer cascade; deadly_towers
 analysis 142s -> 19s). Build any candidate with `tools/decompiler/build-candidate.sh`. On it
 `check all` moved exactly smb3, megaman, deadly_towers and dodge, which were reviewed and blessed in
-that commit; deadly_towers loses two real arrays there (`grm-q5dw`). The owner keeps candidate 19
+that commit; deadly_towers lost two real arrays there, restored on the analyzer side by
+`grm-q5dw` (a case-entry stand-in retry). The owner keeps candidate 19
 beside it as `decompile.exe.hf5h36`. Before that, from 2026-11-28, the installed build was candidate 19
 (`0b4453f1…`, `grm-hf5h.36`), verified by `realrom-test.sh check all` 78/78 on the installed
 binary: candidate 17 plus candidate 18 (`grm-w2rm`: an override labels every slot of a table that
