@@ -75,13 +75,13 @@ REALROM block WE000 e000-ffff overlay=false
 REALROM count blocks.total 70
 REALROM count blocks.overlay 62
 REALROM count refs.intoOverlay.retargeted 106
-REALROM count refs.intoOverlay.intraOverlay 3157
-REALROM count instrs.inOverlay 14978
+REALROM count refs.intoOverlay.intraOverlay 3145
+REALROM count instrs.inOverlay 14977
 REALROM count bankComments 173
 REALROM count warnings 19
 REALROM count notes 19
 REALROM count symbols 77
-REALROM count jumptable.wordArrays 3
+REALROM count jumptable.wordArrays 2
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment 848b bank -> select=7,prg_mode=1,r6=25,r7=24 via FUN_ffbf [switch-value flow]
 REALROM sample.bankcomment 84aa bank -> select=7,prg_mode=1,r6=10,r7=11 via FUN_ffbf [switch-value flow]
@@ -281,7 +281,7 @@ REALROM sample.ref 8ac6 -> WA000_B26::b44a UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8ada -> WA000_B26::acaa UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8b14 -> WA000_B26::b44a UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8b17 -> WA000_B26::b108 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref.truncated 25 of 3263
+REALROM sample.ref.truncated 25 of 3251
 REALROM sample.warn 899a [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_ffbf, which takes NO INBOUND ARGUMENT -- its own prologue redefines the register its mechanism reads, so there is no caller value to recover. The bank is supplied inside the helper (typically from a RAM shadow) and is not resolved here.
 REALROM sample.warn 8bae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_ffc2, which takes NO INBOUND ARGUMENT -- its own prologue redefines the register its mechanism reads, so there is no caller value to recover. The bank is supplied inside the helper (typically from a RAM shadow) and is not resolved here.
 REALROM sample.warn 8cc1 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_ffc2, which takes NO INBOUND ARGUMENT -- its own prologue redefines the register its mechanism reads, so there is no caller value to recover. The bank is supplied inside the helper (typically from a RAM shadow) and is not resolved here.
@@ -347,6 +347,5 @@ REALROM sample.symbol ab7b case_28 USER_DEFINED primary=true
 REALROM sample.symbol abd4 case_30 USER_DEFINED primary=true
 REALROM sample.symbol.truncated 25 of 65
 REALROM sample.jumptable WA000_B8::a2a9 word[8]
-REALROM sample.jumptable WA000_B8::a965 word[15]
 REALROM sample.jumptable WA000_B8::b7d1 word[12]
 === REALROM END ===

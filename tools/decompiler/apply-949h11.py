@@ -1,5 +1,5 @@
 """grm-949h.11: in CANDIDATE 22 (= candidate 21 + this; built by tools/decompiler/build-candidate.sh,
-sha256 038e2175...), prepared for install 2026-12-03. On candidate 19 alone it is candidate 20b
+sha256 038e2175...), INSTALLED 2026-12-03. On candidate 19 alone it is candidate 20b
 (crash fixed, round 4): deadly_towers 142s -> 19s. With Jump Table Bound's stock-resolved pass
 (round 6, on by default) 5 realrom rows move, all judged improvements or removed bad-flow
 artifacts (smb3 megaman deadly_towers dodge tmnt); see the bead. Candidate 20 regressed 15 rows.
