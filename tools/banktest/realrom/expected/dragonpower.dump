@@ -17,8 +17,8 @@ REALROM count instrs.inOverlay 5765
 REALROM count bankComments 0
 REALROM count warnings 6
 REALROM count notes 4
-REALROM count symbols 248
-REALROM count jumptable.wordArrays 14
+REALROM count symbols 256
+REALROM count jumptable.wordArrays 15
 REALROM count jumptable.planarArrays 0
 REALROM sample.ref 8000 -> PRG_ALL_B1::80a7 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B2::8fad UNCONDITIONAL_JUMP primary=true
@@ -81,7 +81,7 @@ REALROM sample.symbol 86cd case_10 USER_DEFINED primary=true
 REALROM sample.symbol 86d1 case_15 USER_DEFINED primary=true
 REALROM sample.symbol 86d5 case_11 USER_DEFINED primary=true
 REALROM sample.symbol 86d9 case_27 USER_DEFINED primary=true
-REALROM sample.symbol.truncated 25 of 236
+REALROM sample.symbol.truncated 25 of 244
 REALROM sample.jumptable 803e word[9]
 REALROM sample.jumptable 8658 word[35]
 REALROM sample.jumptable 88f4 word[54]
@@ -90,5 +90,5 @@ REALROM sample.jumptable 9079 word[4]
 REALROM sample.jumptable 91b2 word[5]
 REALROM sample.jumptable PRG_ALL_B3::94ca word[8]
 REALROM sample.jumptable PRG_ALL_B3::97f2 word[9]
-REALROM sample.jumptable.truncated 8 of 14
+REALROM sample.jumptable.truncated 8 of 15
 === REALROM END ===

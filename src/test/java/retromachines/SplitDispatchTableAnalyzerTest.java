@@ -813,4 +813,94 @@ public class SplitDispatchTableAnalyzerTest extends AbstractBundledLanguageTest 
 		assertEquals(List.of(), computedTargets(program, FAMILY_JMP));
 		assertNull(program.getListing().getInstructionAt(addr(0x910e)));
 	}
+
+	// ---- grm-gipk.34.5: LDA (B),Y quad with a base set by two paths (drmario d3f5) ----
+
+	private static final long IND = 0x9000;
+	private static final int IND_ENTRIES = 12;
+
+	private static int bytes(String hex) {
+		return hex.isEmpty() ? 0 : hex.trim().split(" +").length;
+	}
+
+	/** The drmario shape: A=0 (aLoad) is stored to $e0 on the main path, Y=$10 on the other, both
+	 *  join at the {@code STA $ef / LDY #$91 / STY $e1} before the quad ({@code insert} sits
+	 *  between those and the first {@code LDA ($e0),Y}); 12 interleaved words at {@code $9100}
+	 *  are two tables laid end to end: 8 entries at {@code $9100} and 4 at {@code $9110}. */
+	private ProgramDB buildIndirect(String aLoad, String insert) throws Exception {
+		builder = newBuilder("Test", LANG);
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory(".text", "0x8000", 0x8000);
+		String head = "a2 00 " + aLoad + " a0 10 85 e0 bd f0 06";
+		long join = IND + bytes(head) + 2;
+		String rest = "85 ef a0 91 84 e1 a0 02 " + insert + " b1 e0 85 e2 c8 b1 e0 85 e3 6c e2 00";
+		long second = join + bytes(rest);
+		String code = head + String.format(" f0 %02x ", (int) (second - join)) + rest +
+			" bd f8 06 f0 04 84 e0 d0 " +
+			String.format("%02x", (int) ((join - (second + 9)) & 0xff)) + " 60 60";
+		builder.setBytes(String.format("0x%x", IND), code, true);
+		StringBuilder table = new StringBuilder();
+		for (int i = 0; i < IND_ENTRIES; i++) {
+			table.append(word(0x9200 + 0x10L * i)).append(' ');
+			builder.setBytes(String.format("0x%x", 0x9200 + 0x10L * i), "60", false);
+		}
+		table.append(word(0x0300));
+		builder.setBytes(String.format("0x%x", TABLE), table.toString(), false);
+		builder.setBytes(String.format("0x%x", HELPER), "60", true);
+		return builder.getProgram();
+	}
+
+
+	@Test
+	public void followsTwoBasesSetByTwoPathsAsTwoTablesEndToEnd() throws Exception {
+		ProgramDB program = buildIndirect("a9 00", "");
+		run(program);
+		Instruction jmp = null;
+		for (Instruction i : program.getListing().getInstructions(true)) {
+			if (i.getMnemonicString().equals("JMP") && IndirectJumpConstantPointer.isIndirectJumpSite(i)) {
+				jmp = i;
+			}
+		}
+		assertNotNull(jmp);
+		List<Long> expected = new ArrayList<>();
+		for (int i = 0; i < IND_ENTRIES; i++) {
+			expected.add(0x9200 + 0x10L * i);
+		}
+		assertEquals(expected, computedTargets(program, jmp.getMinAddress().getOffset()));
+		String eol = program.getListing().getComment(CommentType.EOL, jmp.getMinAddress());
+		assertNotNull(eol);
+		assertTrue(eol, eol.contains("split dispatch: 8-entry table at 9100"));
+		assertTrue(eol, eol.contains("split dispatch: 4-entry table at 9110"));
+		assertTrue(eol, eol.endsWith("(grm-gipk.34.5)"));
+	}
+
+	private void assertIndirectDeclined(ProgramDB program) {
+		for (Instruction i : program.getListing().getInstructions(true)) {
+			if (IndirectJumpConstantPointer.isIndirectJumpSite(i)) {
+				assertEquals(List.of(), computedTargets(program, i.getMinAddress().getOffset()));
+			}
+		}
+		assertNull(program.getListing().getInstructionAt(addr(0x9200)));
+	}
+
+	@Test
+	public void declinesTheBaseWhenACallSitsBetweenTheStoresAndTheLoad() throws Exception {
+		ProgramDB program = buildIndirect("a9 00", "20 00 93");
+		run(program);
+		assertIndirectDeclined(program);
+	}
+
+	@Test
+	public void declinesTheBaseWhenAnIndexedStoreSitsBetween() throws Exception {
+		ProgramDB program = buildIndirect("a9 00", "95 e0");
+		run(program);
+		assertIndirectDeclined(program);
+	}
+
+	@Test
+	public void declinesABaseLoadedFromRam() throws Exception {
+		ProgramDB program = buildIndirect("ad 00 03", "");
+		run(program);
+		assertIndirectDeclined(program);
+	}
 }

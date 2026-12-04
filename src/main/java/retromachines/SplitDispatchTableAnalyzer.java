@@ -108,6 +108,19 @@ import ghidra.util.task.TaskMonitor;
  * and {@code JMP abs}. The quad's targets are reachable along its own path, and other paths
  * merging in can only add targets of other quads, so no other-entry check is needed.
  *
+ * <p><b>The indirect-base form</b> (grm-gipk.34.5): the quad may read its table through a
+ * zero-page pointer, {@code LDA (B),Y / STA P / INY / LDA (B),Y / STA P+1} feeding the inline
+ * {@code JMP (P)} (b1 85 c8 b1 85; both loads on the same {@code B}; {@code Y} is the byte
+ * offset, so the table is interleaved at the base). The base is not in the quad: {@link
+ * CellValueSet} walks back from the first load for the constant values {@code B} and {@code B+1}
+ * can hold, and the product of the two sets (at most {@link #MAX_BASES}) are the bases, one site
+ * each. The bases are ordinary tables laid end to end (grm-2m07): every base is a boundary for
+ * every other site, its siblings included, so each table ends where the next base begins. drmario
+ * {@code d42a} has nine bases ({@code $d200 .. $d268}), per-mode subtables of 8, 8, 11, 11, 4, 4,
+ * 3, 3 and 3 entries; dragonpower {@code 9d08} has two, {@code $9d0b} with 11 entries and {@code
+ * $9d21} with 14, the second's first target being the end of the first. A base whose slice has
+ * fewer than 2 entries is declined (and logged). The same-index family does not apply to this form.
+ *
  * <p><b>Leading null slots</b> (grm-gipk.34.2): an interleaved table may begin with up to
  * {@link #MAX_LEADING_NULLS} {@code $0000} slots (dragonpower {@code a8a2}, dodge {@code 8571}),
  * an unused index. They are skipped, not stops, count toward the extent and add no target; a
@@ -305,11 +318,11 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			monitor.checkCancelled();
 			Instruction instr = it.next();
 			Site site = match(listing, instr);
-			if (site == null) {
-				site = matchQuad(listing, instr);
-			}
 			if (site != null) {
 				sites.add(site);
+			}
+			else {
+				sites.addAll(matchQuads(listing, instr));
 			}
 		}
 		if (sites.isEmpty()) {
@@ -349,6 +362,11 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			Walk walk = walkTable(program, site, tableStarts, sites);
 			List<Address> targets = walk.targets();
 			if (targets.size() < 2) {
+				if (opcode(site.quadFirst()) == 0xb1) {
+					AnalyzerLog.info(this, "declined (B),Y table at " + site.table() + " via JMP at " +
+						site.stub().getMinAddress() + ": " + targets.size() + " entr" +
+						(targets.size() == 1 ? "y" : "ies") + " (grm-gipk.34.5)");
+				}
 				continue;
 			}
 			resolvedSites++;
@@ -368,7 +386,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				(site.stride() > 2 ? " (stride " + site.stride() + " record, grm-gipk.34.6)" : "") +
 				" via JMP (" + IndirectJumpConstantPointer.pointerCell(site.stub()) +
 				") at " + site.stub().getMinAddress() +
-				(site.gapped() ? (site.viaJump() ? " (grm-gipk.34.3)" : " (grm-gipk.34.1)") : site.planar() ? " (grm-gipk.33)" :
+				(opcode(site.quadFirst()) == 0xb1 ? " (grm-gipk.34.5)" : site.gapped() ? (site.viaJump() ? " (grm-gipk.34.3)" : " (grm-gipk.34.1)") : site.planar() ? " (grm-gipk.33)" :
 					site.inline() ? " (grm-cqwn)" : " (grm-3er5)");
 			AnalyzerCommentRecord.append(program, site.call().getMinAddress(), CommentType.EOL,
 				comment, "table at " + site.table());
@@ -446,6 +464,76 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	}
 
 	/**
+	 * The {@code LDA (B),Y / STA P / INY / LDA (B),Y / STA P+1} quads ending at {@code st2}
+	 * (grm-gipk.34.5): one per value combination of the base pointer {@code B}/{@code B+1} that
+	 * {@link CellValueSet} proves, lowest base first, at most {@link #MAX_BASES}. Empty when the
+	 * shape does not match or the base is not a small constant set. {@code Y} is the byte offset,
+	 * so each base is the interleaved table {@code base / base+1}.
+	 */
+	private static List<Quad> parseIndirectQuads(Listing listing, Instruction st2) {
+		Instruction ld2 = fallingInto(listing, st2);
+		Instruction iny = fallingInto(listing, ld2);
+		Instruction st1 = fallingInto(listing, iny);
+		Instruction ld1 = fallingInto(listing, st1);
+		if (ld1 == null || opcode(ld1) != 0xb1 || opcode(ld2) != 0xb1 || opcode(iny) != 0xc8 ||
+			opcode(st1) != 0x85 || opcode(st2) != 0x85) {
+			return List.of();
+		}
+		try {
+			long b = ld1.getByte(1) & 0xff;
+			long cell = st1.getByte(1) & 0xff;
+			if (b != (ld2.getByte(1) & 0xff) || cell + 1 != (st2.getByte(1) & 0xff) || b == 0xff) {
+				return List.of();
+			}
+			Set<Integer> los = CellValueSet.valuesBefore(ld1.getProgram(), ld1, b);
+			Set<Integer> his = CellValueSet.valuesBefore(ld1.getProgram(), ld1, b + 1);
+			if (los == null || his == null || los.size() * his.size() > MAX_BASES) {
+				return List.of();
+			}
+			java.util.TreeSet<Integer> bases = new java.util.TreeSet<>();
+			for (int hi : his) {
+				for (int lo : los) {
+					bases.add(hi << 8 | lo);
+				}
+			}
+			List<Quad> quads = new ArrayList<>();
+			for (int base : bases) {
+				quads.add(new Quad(cell, base, base + 1L, ld1, ld1));
+			}
+			return quads;
+		}
+		catch (MemoryAccessException e) {
+			return List.of();
+		}
+	}
+
+	/** Most alternative table bases one {@code (B),Y} quad may resolve to (grm-gipk.34.5). */
+	static final int MAX_BASES = 16;
+
+	/**
+	 * Every inline-form site whose quad ends at {@code st2}: the {@code abs,r} quad's, or one per
+	 * base of the {@code (B),Y} quad (grm-gipk.34.5).
+	 */
+	static List<Site> matchQuads(Listing listing, Instruction st2) {
+		List<Site> out = new ArrayList<>();
+		Quad quad = parseQuad(listing, st2);
+		if (quad != null) {
+			Site site = matchQuad(listing, st2, quad);
+			if (site != null) {
+				out.add(site);
+			}
+			return out;
+		}
+		for (Quad q : parseIndirectQuads(listing, st2)) {
+			Site site = matchQuad(listing, st2, q);
+			if (site != null) {
+				out.add(site);
+			}
+		}
+		return out;
+	}
+
+	/**
 	 * The inline-form site whose quad ends at {@code st2}, or null (grm-cqwn, grm-gipk.34.1,
 	 * grm-gipk.34.3): walk FORWARD from the instruction after the second store, along fall-through
 	 * and {@code JMP abs}, at most {@link #FORWARD_LIMIT} instructions, to a {@code JMP (P)} on the
@@ -463,11 +551,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	 * its own table. A {@code JMP (P)} that already carries computed references is left alone
 	 * unless this analyzer wrote its comment there (an earlier quad or round).
 	 */
-	static Site matchQuad(Listing listing, Instruction st2) {
-		Quad quad = parseQuad(listing, st2);
-		if (quad == null) {
-			return null;
-		}
+	private static Site matchQuad(Listing listing, Instruction st2, Quad quad) {
 		long cell = quad.cell();
 		int stride = strideOf(listing, quad.first());
 		// quads walked on this path, by the cell they fill: a stub's own pointer (grm-gipk.34.6)
@@ -842,21 +926,35 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 
 	/** Whether {@code instr} is a store/RMW opcode whose target cannot be either pointer cell. */
 	private static boolean writeMissesPointer(Instruction instr, int op, long pointer) {
+		return writeMissesCells(instr, op, pointer, pointer + 1);
+	}
+
+	/** Whether {@code instr} can be placed relative to the single cell {@code cell}: it writes no
+	 *  memory (a harmless opcode, a branch, {@code JMP abs}) or a store/RMW provably elsewhere
+	 *  (grm-gipk.34.5, {@link CellValueSet}). */
+	static boolean cannotWriteCell(Instruction instr, int op, long cell) {
+		return in(op, HARMLESS_OPS) || in(op, BRANCH_OPS) || op == 0x4c ||
+			writeMissesCells(instr, op, cell, cell);
+	}
+
+	/** Whether {@code instr} is a store/RMW opcode whose target is provably outside
+	 *  {@code lo .. hi}. */
+	private static boolean writeMissesCells(Instruction instr, int op, long lo, long hi) {
 		try {
 			if (in(op, STORE_ZP)) {
 				long t = instr.getByte(1) & 0xff;
-				return t != pointer && t != pointer + 1;
+				return t < lo || t > hi;
 			}
 			if (in(op, STORE_ABS)) {
 				Long t = operand16(instr);
-				return t != null && t != pointer && t != pointer + 1;
+				return t != null && (t < lo || t > hi);
 			}
 			if (in(op, STORE_ZP_IDX)) {
-				return pointer > 0xff; // wraps within page zero: any cell there is possible
+				return lo > 0xff; // wraps within page zero: any cell there is possible
 			}
 			if (in(op, STORE_ABS_IDX)) {
 				Long base = operand16(instr);
-				return base != null && !(base <= pointer + 1 && pointer <= base + 255);
+				return base != null && !(base <= hi && lo <= base + 255);
 			}
 		}
 		catch (MemoryAccessException e) {

@@ -297,7 +297,7 @@ final class IndirectJumpConstantPointer {
 
 	/** The names (upper case) of the registers {@code instr}'s p-code writes; every register if
 	 *  the p-code cannot be obtained. */
-	private static Set<String> writtenRegisters(Program program, Instruction instr) {
+	static Set<String> writtenRegisters(Program program, Instruction instr) {
 		Set<String> written = new LinkedHashSet<>();
 		PcodeOp[] ops;
 		try {
