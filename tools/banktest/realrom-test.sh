@@ -1240,7 +1240,8 @@ realrom_cache_key() {
 		if [ -n "${GRM_JT_FLOWDIAG:-}" ]; then
 			printf 'jtflowdiag:%s\n' "$GRM_JT_FLOWDIAG"
 		fi
-		# Its experimental pass over switches stock already resolved (grm-949h.11) lays arrays.
+		# Its pass over switches stock already resolved (grm-949h.11, on by default) lays arrays;
+		# GRM_JT_STOCKRESOLVED=0 turns it off, so a set value is keyed.
 		if [ -n "${GRM_JT_STOCKRESOLVED:-}" ]; then
 			printf 'jtstockresolved:%s\n' "$GRM_JT_STOCKRESOLVED"
 		fi

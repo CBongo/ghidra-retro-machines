@@ -689,6 +689,8 @@ grm_decompiler_build_name() {
 			echo "candidate 18 + grm-hf5h.36 the switch default case prints last (candidate 19)" ;;
 		0fe6fb73b1e59eb54d3bded437a7397a6858e2fc8ab6dfbeb15a89eb65742885)
 			echo "candidate 19 + grm-hf5h.34 trialNorm rescans a guard-bounded index past the miss tolerance (candidate 21)" ;;
+		038e21758b4db59996bacafe964d5eef94098e0c5d57cc3638b503aa1d5f0dec)
+			echo "candidate 21 + grm-949h.11 a table's entries past its first no-data entry halt instead of being walked (candidate 22)" ;;
 		66abf7ff77dbd3657971eb9fe838b1941278f3654ac0401c0358862503d04b3d)
 			echo "candidate 19 + unguarded apply-hf5h31.py (grm-hf5h.34 A/B arm only, NOT for install)" ;;
 		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)

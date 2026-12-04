@@ -198,7 +198,8 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	private static final Map<Program, Set<Address>> DECOMPILED =
 		java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-	/** EXPERIMENT (grm-949h.11): switch addresses any of our decompiles has returned a table for. */
+	/** grm-949h.11: switch addresses any of our decompiles has returned a table for, per program;
+	 *  {@link StockResolvedPass} skips these. */
 	private static final Map<Program, Set<Address>> SWITCHES_SEEN =
 		java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -431,13 +432,19 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	/** EXPERIMENT (grm-949h.11, {@link #STOCK_RESOLVED}): after stock switch analysis, decompiles
-	 *  the owners of the switches it resolved that this analyzer never saw, and bounds them. */
+	/**
+	 * grm-949h.11 ({@link #STOCK_RESOLVED}): after stock switch analysis, decompiles the owners of
+	 * the switches it resolved that none of our decompiles has seen, and bounds them. Scheduled
+	 * from {@link #added} because stock resolves a switch in the same round, after this analyzer,
+	 * so the jump is never in a later round's set. Like {@link StockClobberRelay}, never
+	 * discovered as an analyzer of its own.
+	 */
 	private static final class StockResolvedPass extends AbstractAnalyzer {
 		private final JumpTableBoundAnalyzer owner;
 
 		StockResolvedPass(JumpTableBoundAnalyzer owner) {
-			super(NAME + " (stock-resolved)", "EXPERIMENT grm-949h.11", AnalyzerType.INSTRUCTION_ANALYZER);
+			super(NAME + " (stock-resolved)", "Bounds switches stock switch analysis resolved " +
+				"first (grm-949h.11).", AnalyzerType.INSTRUCTION_ANALYZER);
 			this.owner = owner;
 			setPriority(AnalysisPriority.CODE_ANALYSIS.after());
 		}
@@ -462,9 +469,9 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			}
 			long t0 = System.nanoTime();
 			int bounded = owner.boundFunctions(program, functions, monitor, log);
-			AnalyzerLog.info(owner, String.format("EXPERIMENT: %d stock-resolved switch(es) in %d " +
-				"function(s), bounded %d, %.1fs (%s) %s", found.size(), functions.size(), bounded,
-				(System.nanoTime() - t0) / 1e9, STOCK_RESOLVED_ENV, found));
+			AnalyzerLog.info(owner, String.format("stock-resolved pass: %d switch(es) in %d " +
+				"function(s), bounded %d, %.1fs %s", found.size(), functions.size(), bounded,
+				(System.nanoTime() - t0) / 1e9, found));
 			if (!owner.laidArrays.isEmpty() && !owner.relayPending) {
 				owner.relayPending = true;
 				AutoAnalysisManager.getAnalysisManager(program)
@@ -671,14 +678,16 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	}
 
 	/**
-	 * EXPERIMENT (grm-949h.11): {@code GRM_JT_STOCKRESOLVED=1} also decompiles the owner of each
-	 * computed jump stock already resolved, when this analyzer has never decompiled that owner,
-	 * so a count-confirmed array (grm-k50b) is laid for it deterministically rather than only
-	 * when another function's over-read decompile happens to reach the switch.
+	 * grm-949h.11: whether {@link StockResolvedPass} runs. It decompiles the owner of each computed
+	 * jump stock already resolved, when none of our decompiles has returned a table for that
+	 * switch, so a count-confirmed array (grm-k50b) is laid for it deterministically rather than
+	 * only when another function's over-read decompile happens to reach the switch. On by
+	 * default; {@code GRM_JT_STOCKRESOLVED=0} turns it off for an A/B (realrom-test.sh keys its
+	 * candidate cache on the variable).
 	 */
 	private static final String STOCK_RESOLVED_ENV = "GRM_JT_STOCKRESOLVED";
-	private static final boolean STOCK_RESOLVED = System.getenv(STOCK_RESOLVED_ENV) != null &&
-		!System.getenv(STOCK_RESOLVED_ENV).isBlank();
+	private static final boolean STOCK_RESOLVED = !"0".equals(
+		java.util.Objects.requireNonNullElse(System.getenv(STOCK_RESOLVED_ENV), "").strip());
 
 	/** Computed jumps in {@code set} that already carry a computed reference and lie in a
 	 *  non-thunk function (real or synthesized) this analyzer has not decompiled yet (see

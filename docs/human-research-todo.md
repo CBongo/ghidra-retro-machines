@@ -70,18 +70,25 @@ Each is minutes of work and settles something specific. Highest value per unit e
     bug to fix or an entry we cannot see statically. The other half of the bead, `c3b211`'s
     fall-through way in, was fixed on 2026-11-28.
 
-- [ ] **Install decompiler candidate 21 into the reference Ghidra 12.2 install** (`grm-hf5h.34`
-  P3). Candidate 21 = installed candidate 19 + `tools/decompiler/apply-hf5h34.py` (guarded
-  `trialNorm` rescan past the miss tolerance; touches only `jumptable.cc`). Binary:
-  `build/decompiler-candidates/decompile-12.2-grm-hf5h34.exe`, sha256 `0fe6fb73b1e5...` (full hash
-  and name in `grm_decompiler_build_name`, `tools/banktest/lib/common.sh`). Copy it over
+- [ ] **Install decompiler candidate 22 into the reference Ghidra 12.2 install** (`grm-949h.11`,
+  also delivers `grm-hf5h.34`; replaces the candidate 21 item). Candidate 22 = candidate 19 +
+  `apply-hf5h34.py` (candidate 21: guarded `trialNorm` rescan, `jumptable.cc`) +
+  `apply-949h11.py` (a table's entries past its first no-data entry halt instead of being walked,
+  `flow.hh`/`flow.cc`; deadly_towers analysis 142s -> 19s). Built by
+  `tools/decompiler/build-candidate.sh`. Binary:
+  `build/decompiler-candidates/decompile-12.2-grm-949h11-c22.exe`, sha256 `038e21758b4d...` (full
+  hash and name in `grm_decompiler_build_name`, `tools/banktest/lib/common.sh`). Copy it over
   `Ghidra/Features/Decompiler/os/win_x86_64/decompile.exe` in the install (keep candidate 19,
-  `0b4453f1...`, beside it as a backup), with no Ghidra running. Gated 2026-12-01 on a junction
-  shadow: `realrom-test.sh check all` 78/78, census moves exactly 2 sites (w_ff3 `c077fe`, megaman3
-  `ce5e`), both correct; WSL datatests/unit identical to candidate 19.
-  - **After installing:** tell an agent, which runs `realrom-test.sh check all` on the installed
-    binary, comments the bead, and retires this item. The w_ff2 `2c048`/`2c8b6`/`1ee23` question
-    (bead comment 2026-12-01) is separate and does not block the install.
+  `0b4453f1...`, beside it as `decompile.exe.hf5h36`), with no Ghidra running. Gated 2026-12-03 on
+  a junction shadow: `realrom-test.sh check all` moves exactly 5 rows, each reviewed on the bead
+  (rounds 5-6): smb3 (a phantom switch gone), megaman (`e34e` gets its 12-slot array), deadly_towers
+  (8 more switches bounded), dodge (two arrays laid only through a bad-data walk into code Ghidra
+  never disassembles), tmnt (a correct `word[4]` at `8fb0`). Its dumps are byte-identical to
+  candidate 20b's, so candidate 21's census gain and this prune do not interact.
+  - **After installing:** tell an agent. It runs `realrom-test.sh check all` on the installed
+    binary, expects exactly those 5 rows, blesses them with the round-5/6 reasons, comments
+    `grm-949h.11` and `grm-hf5h.34`, and retires this item. The w_ff2 `2c048`/`2c8b6`/`1ee23`
+    question (`grm-hf5h.34` comment 2026-12-01) is separate and does not block the install.
 
 ---
 

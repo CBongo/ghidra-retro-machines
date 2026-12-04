@@ -24,7 +24,7 @@ REALROM count bankComments 106
 REALROM count warnings 4
 REALROM count notes 11
 REALROM count symbols 178
-REALROM count jumptable.wordArrays 6
+REALROM count jumptable.wordArrays 7
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment a947 bank -> mirroring=3,prg_mode=3,prg_bank=3 via FUN_ce56 [switch-value flow]
 REALROM sample.bankcomment bf6c bank -> mirroring=3,prg_mode=3,prg_bank=2 via FUN_ce56 [switch-value flow]
@@ -199,6 +199,7 @@ REALROM sample.symbol 8733 case_28 USER_DEFINED primary=false
 REALROM sample.symbol 8733 case_5 USER_DEFINED primary=true
 REALROM sample.symbol 8733 case_66 USER_DEFINED primary=false
 REALROM sample.symbol.truncated 25 of 166
+REALROM sample.jumptable 8fb0 word[4]
 REALROM sample.jumptable 8fb8 word[6]
 REALROM sample.jumptable 8fc4 word[4]
 REALROM sample.jumptable W8000_B5::823b word[67]

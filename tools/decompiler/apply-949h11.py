@@ -1,5 +1,8 @@
-"""PROTOTYPE, NOT INSTALLED (grm-949h.11). Now builds candidate 20b (crash fixed, round 4):
-6 realrom rows move, deadly_towers 142s -> 19s; see the bead. Candidate 20 regressed 15 rows.
+"""grm-949h.11: in CANDIDATE 22 (= candidate 21 + this; built by tools/decompiler/build-candidate.sh,
+sha256 038e2175...), prepared for install 2026-12-03. On candidate 19 alone it is candidate 20b
+(crash fixed, round 4): deadly_towers 142s -> 19s. With Jump Table Bound's stock-resolved pass
+(round 6, on by default) 5 realrom rows move, all judged improvements or removed bad-flow
+artifacts (smb3 megaman deadly_towers dodge tmnt); see the bead. Candidate 20 regressed 15 rows.
 Candidate 20: stacked on candidate 19 (tools/decompiler/apply75ey.py, then
 apply-hf5h11.py, apply-hf5h11-c13.py, apply-hf5h20.py, apply-hf5h21.py, apply-w2rm.py,
 apply-hf5h36.py). Touches only flow.hh / flow.cc.
@@ -37,9 +40,8 @@ Dispatch Table then claims the switch as its fallback, without word arrays or ca
 lost tables are this bug, not discovery through the pruned walk; fix the crash before judging
 the prune.
 
-Build: the candidate 19 tree is build/decompiler-candidates/grm-hf5h20-full-vs-12.2.diff applied
-(patch -p2, tree converted to LF) plus apply-hf5h21.py, apply-w2rm.py, apply-hf5h36.py; back-date
-*.y/*.l so make does not want bison.
+Build: bash tools/decompiler/build-candidate.sh <work dir> <exe> apply-hf5h21.py apply-w2rm.py
+apply-hf5h36.py apply-hf5h34.py apply-949h11.py (candidate 22; drop apply-hf5h34.py for 20b).
 
 usage: python -I tools/decompiler/apply-949h11.py <decompile cpp dir>
 """
