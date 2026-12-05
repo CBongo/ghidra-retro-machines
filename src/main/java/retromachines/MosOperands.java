@@ -493,9 +493,9 @@ final class MosOperands {
 		return found;
 	}
 
+	/** Whether {@code instr}'s first operand is an immediate: decided from the operand objects, not the displayed text. */
 	static boolean isImmediate(Instruction instr) {
-		String rep = instr.getDefaultOperandRepresentation(0);
-		return rep != null && rep.startsWith("#");
+		return isImmediateOperand(instr);
 	}
 
 	/**
