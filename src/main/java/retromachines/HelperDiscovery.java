@@ -1259,11 +1259,6 @@ final class HelperDiscovery {
 	 */
 	private static final int MAX_STUB_STEPS = 12;
 
-	/** The instruction mnemonics {@link #constantStubLanding} steps over without touching A/X/Y
-	 *  or N/Z: stores, and the flag ops that leave Z and N alone. */
-	private static final Set<String> STUB_INERT = Set.of("STA", "STX", "STY", "NOP", "CLC", "SEC",
-		"CLI", "SEI", "CLD", "SED", "CLV");
-
 	/**
 	 * Where a constant-entry stub lands, and what A/X/Y hold when it does: a recognized mechanism
 	 * write {@code site}, with each register's value ({@code null} = the caller's, unknown).
@@ -1519,7 +1514,6 @@ final class HelperDiscovery {
 				!instr.getFlowType().isConditional())) {
 				return null;
 			}
-			String mnem = instr.getMnemonicString().toUpperCase(Locale.ROOT);
 			FlowType flow = instr.getFlowType();
 			Address next = instr.getFallThrough();
 			char loaded = MosOperands.loadedRegister(instr);
@@ -1540,8 +1534,8 @@ final class HelperDiscovery {
 				flagValue = imm;
 				pc = next;
 			}
-			else if (STUB_INERT.contains(mnem) && !flow.isJump() && !flow.isCall() &&
-				!flow.isTerminal() && next != null) {
+			else if (MosOperands.spareRegistersAndZn(instr) && !MosOperands.touchesStack(instr) &&
+				next != null) {
 				pc = next;
 			}
 			else if (flow.isJump() && flow.isUnConditional() &&

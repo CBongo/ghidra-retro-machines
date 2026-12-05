@@ -449,6 +449,50 @@ final class MosOperands {
 		return PcodeShapes.writesMemory(instr);
 	}
 
+	/**
+	 * Whether {@code instr} falls through without a flow op and writes none of A, X, Y, Z or N
+	 * (stores, flag ops that spare Z/N and pushes qualify). The p-code replacement for the
+	 * mnemonic whitelists in the Z/N walk, the stub walker and the serial-shift filler.
+	 */
+	static boolean spareRegistersAndZn(Instruction instr) {
+		if (!instr.getFlowType().isFallthrough() || PcodeShapes.hasFlowOp(instr)) {
+			return false;
+		}
+		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		for (Register r : new Register[] { regs.acc(), regs.x(), regs.y(), regs.zero().reg(),
+			regs.negative().reg() }) {
+			if (PcodeShapes.writesRegister(instr, r)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The one index/accumulator register ({@code 'A'}/{@code 'X'}/{@code 'Y'}) {@code instr}
+	 * writes while also setting both Z and N, with no memory write -- the instruction whose
+	 * result the Z/N flags describe ({@code LDA}, {@code TAX}, {@code INX}, {@code AND}, {@code ADC}...)
+	 * -- or 0 when there is not exactly one.
+	 */
+	static char znSetterRegister(Instruction instr) {
+		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		if (!PcodeShapes.writesRegister(instr, regs.zero().reg()) ||
+			!PcodeShapes.writesRegister(instr, regs.negative().reg()) ||
+			PcodeShapes.writesMemory(instr) || PcodeShapes.hasFlowOp(instr)) {
+			return 0;
+		}
+		char found = 0;
+		for (char c : new char[] { 'A', 'X', 'Y' }) {
+			if (PcodeShapes.writesRegister(instr, regOf(instr, c))) {
+				if (found != 0) {
+					return 0;
+				}
+				found = c;
+			}
+		}
+		return found;
+	}
+
 	static boolean isImmediate(Instruction instr) {
 		String rep = instr.getDefaultOperandRepresentation(0);
 		return rep != null && rep.startsWith("#");

@@ -1271,26 +1271,12 @@ final class StoredValueScanner {
 	}
 
 
-	/** Instructions that leave N and Z alone, which {@link #knownBranchOutcome} may walk back over
-	 *  to the flag setter. Deliberately short: anything not listed ends the walk. */
-	private static final Set<String> NZ_NEUTRAL = Set.of("STA", "STX", "STY", "STZ", "PHA",
-		"PHX", "PHY", "PHP", "CLC", "SEC", "CLI", "SEI", "CLD", "SED", "CLV", "NOP", "TXS");
-
-	/** Instructions that set N and Z from the register they write, keyed to that register. */
-	private static final Map<String, Character> NZ_FROM_RESULT = Map.ofEntries(
-		Map.entry("LDA", 'A'), Map.entry("LDX", 'X'), Map.entry("LDY", 'Y'),
-		Map.entry("TAX", 'X'), Map.entry("TAY", 'Y'), Map.entry("TXA", 'A'),
-		Map.entry("TYA", 'A'), Map.entry("TSX", 'X'), Map.entry("PLA", 'A'),
-		Map.entry("INX", 'X'), Map.entry("DEX", 'X'), Map.entry("INY", 'Y'),
-		Map.entry("DEY", 'Y'), Map.entry("AND", 'A'), Map.entry("ORA", 'A'),
-		Map.entry("EOR", 'A'), Map.entry("ADC", 'A'), Map.entry("SBC", 'A'));
-
 	/**
 	 * Whether conditional branch {@code branch} is provably TAKEN ({@code TRUE}), provably NOT
 	 * taken ({@code FALSE}), or either ({@code null}) -- bead grm-uurl. Modeled for {@code BEQ},
 	 * {@code BNE}, {@code BMI} and {@code BPL}, whose Z/N come from the last instruction that set
-	 * them: the walk goes back over {@link #NZ_NEUTRAL} instructions within one straight-line run
-	 * ({@link FlowEdges#isControlFlowJoin} ends it) to a setter in {@link #NZ_FROM_RESULT}, and asks
+	 * them: the walk goes back over instructions that write no A/X/Y/Z/N ({@link MosOperands#spareRegistersAndZn}) within one straight-line run
+	 * ({@link FlowEdges#isControlFlowJoin} ends it) to a setter ({@link MosOperands#znSetterRegister}), and asks
 	 * {@link #constantRegisterValue} -- state-free, as for {@link #constantIndex} -- for the
 	 * register's value right after it. Z is "that value is 0", N its bit 7 ({@code ADC}/{@code SBC}
 	 * only in binary mode -- {@link #binaryModeFlags}). Anything else, or an accumulator
@@ -1311,12 +1297,12 @@ final class StoredValueScanner {
 				return null;
 			}
 			String m = prev.getMnemonicString().toUpperCase(Locale.ROOT);
-			if (NZ_NEUTRAL.contains(m)) {
+			if (MosOperands.spareRegistersAndZn(prev)) {
 				after = prev;
 				continue;
 			}
-			Character reg = NZ_FROM_RESULT.get(m);
-			if (reg == null || !binaryModeFlags(program, prev, m)) {
+			char reg = MosOperands.znSetterRegister(prev);
+			if (reg == 0 || !binaryModeFlags(program, prev, m)) {
 				return null;
 			}
 			Integer v = constantRegisterValue(program, after, reg, Hooks.INERT, RegisterEnv.NONE,

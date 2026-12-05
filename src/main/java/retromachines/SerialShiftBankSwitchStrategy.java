@@ -26,6 +26,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import ghidra.program.model.address.Address;
+import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
@@ -1047,17 +1048,23 @@ public class SerialShiftBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 	 * irrelevant; the N/Z it sets are redefined by the DEX before the BNE).
 	 */
 	private boolean isInertFiller(Instruction instr) {
-		switch (instr.getMnemonicString().toUpperCase(Locale.ROOT)) {
-			case "NOP", "CLC", "SEC", "CLD", "SED", "CLV":
-				return true;
-			default:
-				Integer step = PcodeShapes.rmwIncrement(instr);
-				if (step == null || (step != 1 && step != -1)) {
-					return false;
-				}
-				Address target = MosOperands.plainAbsoluteTarget(instr);
-				return target != null && !inRange(target) && registerOffsetWritten(instr) == null;
+		if (!instr.getFlowType().isFallthrough() || PcodeShapes.hasFlowOp(instr) ||
+			MosOperands.touchesStack(instr) || PcodeShapes.hasComputedStore(instr) ||
+			registerOffsetWritten(instr) != null) {
+			return false;
 		}
+		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		for (Register r : new Register[] { regs.acc(), regs.x(), regs.y() }) {
+			if (PcodeShapes.writesRegister(instr, r)) {
+				return false;
+			}
+		}
+		for (Address w : PcodeShapes.memoryWrites(instr)) {
+			if (inRange(w)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** A matched counted serial-shift loop: {@code head} is the in-loop STA (also the
