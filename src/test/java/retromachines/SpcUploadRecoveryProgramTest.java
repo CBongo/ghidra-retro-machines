@@ -206,4 +206,69 @@ public class SpcUploadRecoveryProgramTest extends AbstractProgramTest {
 			assertEquals(before, PcodeUseropLibrary.SYMBOL_CACHE.size());
 		}
 	}
+
+	/** One IPL upload of two bytes to dest and a jump to entry, no trailing spin. */
+	private static String upload(int dest, int d0, int d1, int entry) {
+		return String.format(
+			"A9%02X 8D4221 A9%02X 8D4321 A901 8D4121 A9CC 8D4021" +
+				"A9%02X 8D4121 A900 8D4021 A9%02X 8D4121 A901 8D4021" +
+				"A9%02X 8D4221 A9%02X 8D4321 A900 8D4121 A904 8D4021",
+			dest & 0xFF, dest >> 8, d0, d1, entry & 0xFF, entry >> 8);
+	}
+
+	/** REP #$10, load $BBAA into X, wait for $2140/1 to read it, SEP #$10: the IPL wait. */
+	private static final String WAIT = "C210 A2AABB EC4021 D0FB E210";
+
+	@Test
+	public void returnToIplReuploadIsRecoveredToo() throws Exception {
+		put(0x8000, "80FE");
+		put(0xFFFC, "0080");
+		put(0x9000, compact(upload(0x0200, 0x11, 0x22, 0x0300) + WAIT +
+			upload(0x0400, 0x33, 0x44, 0x0500) + "80FE"));
+		StopConditions small = StopConditions.builder().instructionFuel(50_000).build();
+		SpcUploadRecovery.Result r =
+			new SpcUploadRecovery(program).recoverFrom(addr(0x9000), small, TaskMonitor.DUMMY);
+		assertTrue(r.stop().toString(), r.success());
+		assertEquals(1, r.rearms());
+		assertEquals(2, r.blocks().size());
+		assertEquals(0x0300, r.entry());
+		assertEquals(List.of(0x0300, 0x0500), r.entries());
+		assertEquals(0, r.blocks().get(0).session());
+		assertEquals(1, r.blocks().get(1).session());
+		assertEquals(0x0400, r.blocks().get(1).dest());
+		assertArrayEquals(new byte[] { 0x33, 0x44 }, r.blocks().get(1).bytes());
+		SpcProgramMaterializer.Image img = SpcProgramMaterializer.accumulate(r.blocks());
+		assertEquals(0x11, img.data()[0x200] & 0xFF);
+		assertEquals(0x44, img.data()[0x401] & 0xFF);
+	}
+
+	@Test
+	public void reuploadsAreCapped() throws Exception {
+		put(0x8000, "80FE");
+		put(0xFFFC, "0080");
+		put(0x9000, compact(WAIT + upload(0x0200, 0x11, 0x22, 0x0300) + "4C0090"));
+		StopConditions big = StopConditions.builder().instructionFuel(200_000).build();
+		SpcUploadRecovery.Result r =
+			new SpcUploadRecovery(program).recoverFrom(addr(0x9000), big, TaskMonitor.DUMMY);
+		assertTrue(r.stop().toString(), r.success());
+		assertEquals(SpcUploadRecovery.MAX_REARMS, r.rearms());
+		assertEquals(SpcUploadRecovery.MAX_REARMS + 1, r.blocks().size());
+		assertTrue(r.steps() < 200_000);
+	}
+
+	@Test
+	public void nonIplPortTrafficAfterTheJumpDoesNotRearm() throws Exception {
+		put(0x8000, "80FE");
+		put(0xFFFC, "0080");
+		// After the jump: a compare of $2140 against something other than $BBAA, then a kick and
+		// data writes that would start an upload if the model were listening.
+		put(0x9000, compact(upload(0x0200, 0x11, 0x22, 0x0300) +
+			"C210 A23412 EC4021 E210 A9CC 8D4021 A955 8D4121 A900 8D4021 80FE"));
+		StopConditions small = StopConditions.builder().instructionFuel(20_000).build();
+		SpcUploadRecovery.Result r =
+			new SpcUploadRecovery(program).recoverFrom(addr(0x9000), small, TaskMonitor.DUMMY);
+		assertTrue(r.stop().toString(), r.success());
+		assertEquals(0, r.rearms());
+		assertEquals(1, r.blocks().size());
+	}
 }

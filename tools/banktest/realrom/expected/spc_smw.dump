@@ -6,9 +6,11 @@ REALROM spc strategy RESET
 REALROM spc stop IPL_DONE
 REALROM spc entry 0500
 REALROM spc attempts 1
-REALROM spc blocks 3
+REALROM spc blocks 5
 REALROM spc block 0 dest=0500 len=0e3e issuer=0080d0 sha256=3dbb0e4a81b95785e44324a281a0ede97af45fa96428bbd759adbdccca99fc59
 REALROM spc block 1 dest=5570 len=0a6b issuer=0080d0 sha256=151f03756f3d2a7411793881220c56534d7e6035fb1a644d2b235c2ebde99abe
 REALROM spc block 2 dest=1360 len=161d issuer=0080d0 sha256=6df2ecb3a7d123bdafa314dc38f580516c5b77c83b93acdeef2cd8cf17b33d31
-REALROM spc image bytes=11974 sha256=e00e8bcce3badd82554768dab9ddb2fed4fccd8e5b841f4923799e912d8ed584
+REALROM spc block 3 dest=8000 len=0050 issuer=0080d0 sha256=413e1bc993b438d239f796eae306cf6de747e2ad14b24deb4a3a1b3ef145fd6b
+REALROM spc block 4 dest=8100 len=6f20 issuer=0080d0 sha256=b394b194c6de2a20bb945d2f3f8f1d853f332ba0cf91326f0c1b1199610eba63
+REALROM spc image bytes=40502 sha256=eb57dda62d402090ee20c37b1eb3f46dc7dc327dd2c160dc8237bfea73fa9183
 === REALROM END ===

@@ -222,8 +222,9 @@ public final class SpcProgramMaterializer {
 				continue;
 			}
 			sb.append(String.format("upload #%d: $%04X..$%04X (%d bytes, %d surviving), " +
-				"issued by 65816 $%06X%n", b.ordinal(), b.dest(), (b.dest() + b.length() - 1) & 0xFFFF,
-				b.length(), owned, b.issuerPc()));
+				"issued by 65816 $%06X%s%n", b.ordinal(), b.dest(), (b.dest() + b.length() - 1) & 0xFFFF,
+				b.length(), owned, b.issuerPc(),
+				b.session() > 0 ? ", re-upload after boot upload " + b.session() : ""));
 		}
 		return sb.toString();
 	}

@@ -69,13 +69,15 @@ public final class SpcIplModel {
 	public static final class Block {
 		private final int dest;
 		private final int ordinal;
+		private final int session;
 		private final long issuerPc;
 		private final long startStep;
 		private final ByteArrayOutputStream data = new ByteArrayOutputStream();
 
-		Block(int dest, int ordinal, long issuerPc, long startStep) {
+		Block(int dest, int ordinal, int session, long issuerPc, long startStep) {
 			this.dest = dest;
 			this.ordinal = ordinal;
+			this.session = session;
 			this.issuerPc = issuerPc;
 			this.startStep = startStep;
 		}
@@ -108,6 +110,14 @@ public final class SpcIplModel {
 			return ordinal;
 		}
 
+		/** Zero-based index of the IPL session (boot-ROM run) this block belongs to: 0 for the
+		 * first upload, 1 for the upload after the first {@link SpcIplModel#rearm}, and so on.
+		 * @return the session index
+		 */
+		public int session() {
+			return session;
+		}
+
 		/** The 65816 PC of the instruction that issued the command (the uploader site).
 		 * @return the issuing PC
 		 */
@@ -134,6 +144,8 @@ public final class SpcIplModel {
 	private final List<Block> blocks = new ArrayList<>();
 	private Block current;
 	private int entry = -1;
+	private int session;
+	private final List<Integer> entries = new ArrayList<>();
 
 	/** Creates a model in its power-on state. */
 	public SpcIplModel() {
@@ -208,11 +220,14 @@ public final class SpcIplModel {
 		if (in[1] != 0) {
 			state = State.WAIT_FIRST;
 			index = 0;
-			current = new Block(addr, blocks.size(), pc, step);
+			current = new Block(addr, blocks.size(), session, pc, step);
 			blocks.add(current);
 		}
 		else {
-			entry = addr;
+			if (entry < 0) {
+				entry = addr;
+			}
+			entries.add(addr);
 			state = State.DONE;
 		}
 	}
@@ -223,6 +238,66 @@ public final class SpcIplModel {
 		out[0] = index;
 		index = (index + 1) & 0xFF;
 		state = State.TRANSFER;
+	}
+
+	/**
+	 * Put the boot ROM back at its power-on handshake, because the 65816 has re-entered the IPL
+	 * handshake after a completed upload (bead grm-1.7.8): the SPC700 driver jumped back to the
+	 * boot ROM at {@code $FFC0}, which presents {@code $AA/$BB} again. Only valid once the
+	 * previous session finished ({@link State#DONE}); anything else is a no-op, because a boot
+	 * ROM that is mid-transfer is already listening. Blocks of earlier sessions are kept; the new
+	 * session's blocks carry the next {@link Block#session()} index.
+	 *
+	 * @return true if the model was re-armed
+	 */
+	public boolean rearm() {
+		if (state != State.DONE) {
+			return false;
+		}
+		session++;
+		state = State.WAIT_KICK;
+		out[0] = 0xAA;
+		out[1] = 0xBB;
+		out[2] = 0;
+		out[3] = 0;
+		port0Dirty = false;
+		current = null;
+		return true;
+	}
+
+	/**
+	 * Drop the blocks of a session that never reached its jump command (the run ended mid-
+	 * upload). A truncated later upload must not overwrite a complete earlier one. Session 0 is
+	 * left alone: that is the pre-existing behaviour for a first upload that did not finish.
+	 *
+	 * @return the number of blocks dropped
+	 */
+	public int discardIncompleteLaterSession() {
+		if (session == 0 || state == State.DONE) {
+			return 0;
+		}
+		int n = 0;
+		while (!blocks.isEmpty() && blocks.get(blocks.size() - 1).session() == session) {
+			blocks.remove(blocks.size() - 1);
+			n++;
+		}
+		session--;
+		state = State.DONE;
+		return n;
+	}
+
+	/** The index of the current IPL session (number of re-arms so far).
+	 * @return the zero-based session index
+	 */
+	public int session() {
+		return session;
+	}
+
+	/** The jump address of every completed session, in order.
+	 * @return an unmodifiable view
+	 */
+	public List<Integer> entries() {
+		return Collections.unmodifiableList(entries);
 	}
 
 	/** The protocol state.
@@ -239,7 +314,7 @@ public final class SpcIplModel {
 		return state == State.DONE;
 	}
 
-	/** The entry address of the jump command.
+	/** The entry address of the first jump command (see {@link #entries} for later sessions).
 	 * @return the entry address, or -1 if none was received
 	 */
 	public int entry() {

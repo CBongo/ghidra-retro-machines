@@ -2,7 +2,7 @@
 REALROM program spca_smw.sfc
 REALROM sha256 0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b
 REALROM language 65816:LE:24:retro
-REALROM spca recovery stop IPL_DONE blocks 3 entry 0500
+REALROM spca recovery stop IPL_DONE blocks 5 entry 0500
 REALROM spca instructions 1640
 REALROM spca functions 43
 REALROM spca bookmarks.error 0

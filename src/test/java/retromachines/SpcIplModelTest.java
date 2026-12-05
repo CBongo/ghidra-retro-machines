@@ -155,4 +155,60 @@ public class SpcIplModelTest {
 		assertEquals(-1, ipl.entry());
 		assertFalse(ipl.isDone());
 	}
+
+	@Test
+	public void rearmStartsASecondSessionAfterTheJump() {
+		command(0x8100, 0x0200, 1, 0xCC);
+		insn(1, 1, 0x11, 0, 0);
+		command(0x8120, 0x0300, 0, 0x03);
+		assertTrue(ipl.isDone());
+		assertTrue(ipl.rearm());
+		assertEquals(SpcIplModel.State.WAIT_KICK, ipl.state());
+		assertEquals(0xAA, ipl.portRead(0));
+		assertEquals(0xBB, ipl.portRead(1));
+		command(0x8200, 0x0400, 1, 0xCC);
+		insn(2, 1, 0x22, 0, 0);
+		command(0x8220, 0x0500, 0, 0x03);
+		assertTrue(ipl.isDone());
+		assertEquals(2, ipl.blocks().size());
+		assertEquals(0, ipl.blocks().get(0).session());
+		assertEquals(1, ipl.blocks().get(1).session());
+		assertEquals(1, ipl.blocks().get(1).ordinal());
+		assertEquals(0x0300, ipl.entry());
+		assertEquals(java.util.List.of(0x0300, 0x0500), ipl.entries());
+	}
+
+	@Test
+	public void rearmIsANoOpUnlessTheJumpWasSeen() {
+		assertFalse(ipl.rearm());
+		command(0x8100, 0x0200, 1, 0xCC);
+		assertFalse(ipl.rearm());
+		assertEquals(SpcIplModel.State.WAIT_FIRST, ipl.state());
+		assertEquals(0, ipl.session());
+	}
+
+	@Test
+	public void portWritesAfterTheJumpDoNotRestartAnUpload() {
+		command(0x8100, 0x0200, 1, 0xCC);
+		insn(1, 1, 0x11, 0, 0);
+		command(0x8120, 0x0300, 0, 0x03);
+		command(0x8200, 0x0400, 1, 0xCC);
+		insn(2, 1, 0x22, 0, 0);
+		assertEquals(1, ipl.blocks().size());
+		assertTrue(ipl.isDone());
+	}
+
+	@Test
+	public void incompleteLaterSessionIsDiscarded() {
+		command(0x8100, 0x0200, 1, 0xCC);
+		insn(1, 1, 0x11, 0, 0);
+		command(0x8120, 0x0300, 0, 0x03);
+		ipl.rearm();
+		command(0x8200, 0x0400, 1, 0xCC);
+		insn(2, 1, 0x22, 0, 0);
+		assertEquals(1, ipl.discardIncompleteLaterSession());
+		assertEquals(1, ipl.blocks().size());
+		assertTrue(ipl.isDone());
+		assertEquals(0, ipl.session());
+	}
 }

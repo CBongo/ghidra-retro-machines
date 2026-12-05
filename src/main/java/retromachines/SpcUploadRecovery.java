@@ -112,6 +112,19 @@ public class SpcUploadRecovery {
 	private static final int ENTRY_REACH = 0x100;
 	/** How far before the compare the {@code #$BBAA} immediate load may sit. */
 	private static final int LOAD_REACH = 24;
+	/**
+	 * The most return-to-IPL re-uploads one run follows (bead grm-1.7.8). A game that re-uploads
+	 * per song or per frame would otherwise run to the fuel limit; sixteen further boot-protocol
+	 * uploads is already far past the handful (song set, sample bank) the N-SPC family needs, and
+	 * the image they accumulate is bounded at 64 KiB regardless, so more only adds time.
+	 */
+	static final int MAX_REARMS = 16;
+	/**
+	 * Instructions the run keeps going after an IPL jump command, waiting for the 65816 to
+	 * re-enter the handshake. The budget restarts at every jump command, and is also bounded by
+	 * the attempt's own fuel and wall clock.
+	 */
+	static final long POST_IPL_FUEL = 1_000_000L;
 	private static final int IO_HISTOGRAM_CAP = 256;
 	private static final int USEROP_LOG_CAP = 16;
 
@@ -152,13 +165,16 @@ public class SpcUploadRecovery {
 		private final long steps;
 		private final List<SpcIplModel.Block> blocks;
 		private final int entry;
+		private final List<Integer> entries;
+		private final int rearms;
 		private final List<Attempt> attempts;
 		private final ProvenanceLog log;
 		private final Map<Integer, Integer> ioReads;
 		private final String programName;
 
 		Result(Strategy strategy, Address uploaderEntry, Stop stop, long steps,
-				List<SpcIplModel.Block> blocks, int entry, List<Attempt> attempts, ProvenanceLog log,
+				List<SpcIplModel.Block> blocks, int entry, List<Integer> entries, int rearms,
+				List<Attempt> attempts, ProvenanceLog log,
 				Map<Integer, Integer> ioReads, String programName) {
 			this.strategy = strategy;
 			this.uploaderEntry = uploaderEntry;
@@ -166,6 +182,8 @@ public class SpcUploadRecovery {
 			this.steps = steps;
 			this.blocks = blocks;
 			this.entry = entry;
+			this.entries = entries;
+			this.rearms = rearms;
 			this.attempts = attempts;
 			this.log = log;
 			this.ioReads = ioReads;
@@ -219,6 +237,22 @@ public class SpcUploadRecovery {
 		 */
 		public int entry() {
 			return entry;
+		}
+
+		/** The jump address of every completed IPL session, in order (the first is
+		 *  {@link #entry()}); more than one only when the ROM re-entered the boot handshake.
+		 * @return an unmodifiable list
+		 */
+		public List<Integer> entries() {
+			return entries;
+		}
+
+		/** How many times the 65816 re-entered the IPL handshake after a completed upload and
+		 *  the model was re-armed (bead grm-1.7.8).
+		 * @return the re-arm count
+		 */
+		public int rearms() {
+			return rearms;
 		}
 
 		/** Every attempt made, in order (for diagnostics).
@@ -549,6 +583,7 @@ public class SpcUploadRecovery {
 			strategy + " attempt: " + stop + " steps=" + s.steps + " blocks=" + s.ipl.blocks().size());
 		return new Result(strategy, uploaderEntry, stop, s.steps,
 			Collections.unmodifiableList(new ArrayList<>(s.ipl.blocks())), s.ipl.entry(),
+			List.copyOf(s.ipl.entries()), s.ipl.session(),
 			Collections.unmodifiableList(new ArrayList<>(attempts)), log,
 			Collections.unmodifiableMap(new TreeMap<>(s.ioReads)), program.getName());
 	}
@@ -560,7 +595,10 @@ public class SpcUploadRecovery {
 		final Map<Integer, Integer> ioReads = new HashMap<>();
 		final Map<String, Integer> userops = new TreeMap<>();
 		long steps;
+		/** Step at which the current IPL session completed, or -1 while one is running. */
+		long doneAt = -1;
 		long lastPc;
+		Register rC, rXr, rYr;
 		boolean nmiEnabled;
 		boolean irqEnabled;
 		boolean waiPending;
@@ -572,6 +610,9 @@ public class SpcUploadRecovery {
 		Session(ProvenanceLog log) {
 			this.log = log;
 			rS = lang.getRegister("SP");
+			rC = lang.getRegister("C");
+			rXr = lang.getRegister("X");
+			rYr = lang.getRegister("Y");
 			rCF = lang.getRegister("CF");
 			rNF = lang.getRegister("NF");
 			rVF = lang.getRegister("VF");
@@ -658,8 +699,15 @@ public class SpcUploadRecovery {
 			try {
 				while (true) {
 					if (ipl.isDone()) {
-						stop = Stop.IPL_DONE;
-						break;
+						// Past the first IPL jump the run goes on, waiting for the 65816 to
+						// re-enter the handshake (beforeExecuteInstruction re-arms the model).
+						if (doneAt < 0) {
+							doneAt = steps;
+						}
+						if (ipl.session() >= MAX_REARMS || steps - doneAt >= POST_IPL_FUEL) {
+							stop = Stop.IPL_DONE;
+							break;
+						}
 					}
 					if (monitor.isCancelled()) {
 						stop = Stop.CANCELLED;
@@ -701,11 +749,27 @@ public class SpcUploadRecovery {
 				log.add(ProvenanceLog.Kind.WARNING, safePc(t), 0, "emulation error: " + e);
 				stop = Stop.ERROR;
 			}
+			return finish(stop);
+		}
+
+		/** Final bookkeeping; a run that ends for any budget reason after a completed upload is
+		 *  still a successful recovery, and an upload cut off mid-way is dropped. */
+		private Stop finish(Stop stop) {
+			Stop result = stop;
+			if (ipl.entry() >= 0 && (stop == Stop.FUEL || stop == Stop.WALLCLOCK ||
+				stop == Stop.ERROR || stop == Stop.DECODE_FAULT)) {
+				result = Stop.IPL_DONE;
+			}
+			int dropped = ipl.discardIncompleteLaterSession();
+			if (dropped > 0) {
+				log.add(ProvenanceLog.Kind.INFO, null, 0, "dropped " + dropped +
+					" block(s) of a re-upload that did not reach its jump command (" + stop + ")");
+			}
 			for (Map.Entry<String, Integer> e : userops.entrySet()) {
 				log.add(ProvenanceLog.Kind.INFO, null, 0,
 					"unhandled userop " + e.getKey() + " x" + e.getValue());
 			}
-			return stop;
+			return result;
 		}
 
 		private Address safePc(PcodeThread<byte[]> t) {
@@ -802,6 +866,12 @@ public class SpcUploadRecovery {
 				PcodeProgram pcode) {
 			lastPc = t.getCounter().getOffset();
 			String m = ins.getMnemonicString();
+			if (ipl.isDone() && isHandshakeCompare(t, ins, m) && ipl.rearm()) {
+				doneAt = -1;
+				log.add(ProvenanceLog.Kind.INFO, t.getCounter(), 0,
+					"IPL handshake re-entered after upload " + ipl.session() +
+						": model re-armed (step " + steps + ")");
+			}
 			pendingE = pendingM = pendingX = null;
 			if (m.equals("XCE")) {
 				int cf = reg(t, rCF);
@@ -850,6 +920,43 @@ public class SpcUploadRecovery {
 				c = c.assign(rMF, BigInteger.valueOf(pendingM));
 				c = c.assign(rXF, BigInteger.valueOf(pendingX));
 				t.overrideContext(c);
+			}
+		}
+
+		/**
+		 * Whether the instruction about to run is the 65816 side waiting for the boot ROM's
+		 * {@code $BBAA} signature: a {@code CMP}/{@code CPX}/{@code CPY} of {@code $2140} whose
+		 * register currently holds {@code $BBAA}. The runtime register check replaces the static
+		 * "{@code #$BBAA} loaded just before" test of {@link #findHandshakeSites}, so it also
+		 * matches ROM mirrors and loads that sit further back.
+		 */
+		private boolean isHandshakeCompare(PcodeThread<byte[]> t, Instruction ins, String m) {
+			Register r;
+			switch (m) {
+				case "CMP":
+					r = rC;
+					break;
+				case "CPX":
+					r = rXr;
+					break;
+				case "CPY":
+					r = rYr;
+					break;
+				default:
+					return false;
+			}
+			if (r == null) {
+				return false;
+			}
+			try {
+				byte[] b = ins.getBytes();
+				boolean abs = b.length == 3 && (b[1] & 0xFF) == 0x40 && (b[2] & 0xFF) == 0x21;
+				boolean lng = b.length == 4 && (b[1] & 0xFF) == 0x40 && (b[2] & 0xFF) == 0x21 &&
+					sysBank((long) (b[3] & 0xFF) << 16);
+				return (abs || lng) && (reg(t, r) & 0xFFFF) == 0xBBAA;
+			}
+			catch (MemoryAccessException | RuntimeException e) {
+				return false;
 			}
 		}
 

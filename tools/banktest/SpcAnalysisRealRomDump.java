@@ -65,6 +65,9 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 		SpcUploadRecovery.Result r = new SpcUploadRecovery(currentProgram).recover(stop, monitor);
 		lines.add("REALROM spca recovery stop " + r.stop() + " blocks " + r.blocks().size() +
 			" entry " + (r.entry() < 0 ? "NONE" : String.format("%04x", r.entry())));
+		if (System.getenv("GRM_SPC_SURVEY") != null) {
+			survey(r, lines);
+		}
 		if (r.blocks().isEmpty()) {
 			lines.add("REALROM spca program NONE");
 			emit(lines);
@@ -84,11 +87,54 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 				spc.endTransaction(tx, true);
 			}
 			census(spc, lines);
+			listRange(spc, lines);
 		}
 		finally {
 			spc.release(this);
 		}
 		emit(lines);
+	}
+
+	/**
+	 * Diagnostic lines for the grm-1.7.8 survey, emitted only when GRM_SPC_SURVEY is set (so the
+	 * committed goldens never carry them): strategy, steps, re-arm count, per-block session and
+	 * issuer, and with GRM_SPC_SURVEY=hex each block's first 32 bytes.
+	 */
+	private void survey(SpcUploadRecovery.Result r, List<String> lines) {
+		lines.add("SURVEY strategy " + r.strategy() + " steps " + r.steps() + " rearms " +
+			r.rearms() + " entries " + r.entries());
+		for (retromachines.SpcIplModel.Block b : r.blocks()) {
+			StringBuilder sb = new StringBuilder(String.format(
+				"SURVEY block %d session %d dest %04x len %04x issuer %06x", b.ordinal(),
+				b.session(), b.dest(), b.length(), b.issuerPc()));
+			if ("hex".equals(System.getenv("GRM_SPC_SURVEY"))) {
+				byte[] d = b.bytes();
+				sb.append(" ");
+				for (int i = 0; i < d.length; i++) {
+					sb.append(String.format("%02x", d[i] & 0xFF));
+				}
+			}
+			lines.add(sb.toString());
+		}
+	}
+
+	/** GRM_SPC_LIST=lo-hi (hex): diagnostic instruction listing of that range, off by default. */
+	private void listRange(ProgramDB spc, List<String> lines) {
+		String range = System.getenv("GRM_SPC_LIST");
+		if (range == null) {
+			return;
+		}
+		String[] p = range.split("-");
+		long lo = Long.parseLong(p[0], 16);
+		long hi = Long.parseLong(p[1], 16);
+		InstructionIterator it = spc.getListing().getInstructions(true);
+		while (it.hasNext()) {
+			Instruction in = it.next();
+			long at = in.getMinAddress().getOffset();
+			if (at >= lo && at <= hi) {
+				lines.add("LIST " + in.getMinAddress() + " " + in);
+			}
+		}
 	}
 
 	private void census(ProgramDB spc, List<String> lines) {
