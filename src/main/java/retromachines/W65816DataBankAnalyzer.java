@@ -42,6 +42,7 @@ import ghidra.util.exception.NoValueException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.lang.Register;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.ContextChangeException;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
@@ -176,6 +177,14 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 		Engine en = new Engine(program);
 		en.solveSummaries(monitor);
 		en.solveSeeds(monitor);
+		for (Map.Entry<Address, String> e : en.plausibleNotes.entrySet()) {
+			program.getBookmarkManager().setBookmark(e.getKey(), BookmarkType.INFO,
+				"W65816 DBR seed", e.getValue());
+		}
+		if (!en.plausibleNotes.isEmpty()) {
+			AnalyzerLog.info(this, "DBR seed conflicts resolved by hardware plausibility: " +
+				en.plausibleNotes.size() + " (grm-2zlg)");
+		}
 		int stamped = 0;
 		int refs = 0;
 		int[] absByHow = new int[3];    // seeded, summary, local
@@ -1547,6 +1556,63 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			return true;
 		}
 
+		// -- hardware-plausibility tie-break (grm-2zlg, grm-9nxj.59) --
+
+		/** Entry -> note, for each conflict the plausibility tie-break resolved. */
+		final Map<Address, String> plausibleNotes = new LinkedHashMap<>();
+
+		/**
+		 * Breaks a ways-in CONFLICT on hardware plausibility. The function's OWN absolute data
+		 * operands, those still under the symbolic entry DBR (before any in-function DBR write),
+		 * are judged under each candidate bank by {@link SnesBusPlausibility#isOpenBus}; the
+		 * index is ignored, the operand's base is what counts. When exactly one candidate has no
+		 * open-bus operand and every other has at least one, that candidate is the seed.
+		 * Otherwise (none or several survive, or the function has no such operand) the conflict
+		 * stands. Callees' operands are not consulted.
+		 */
+		private int plausibilityTieBreak(Address g, Set<Integer> cands) {
+			plausibleNotes.remove(g);
+			Function f = program.getFunctionManager().getFunctionAt(g);
+			Map<Address, State> m = states.get(g);
+			if (f == null || m == null) {
+				return CONFLICT;
+			}
+			Map<Integer, String> bad = new LinkedHashMap<>();   // candidate -> first open-bus operand
+			Integer survivor = null;
+			int survivors = 0;
+			for (int v : cands) {
+				String hit = null;
+				for (Map.Entry<Address, State> e : m.entrySet()) {
+					Instruction ins = program.getListing().getInstructionAt(e.getKey());
+					if (ins == null || e.getValue().dbr != ENTRY || !f.getBody().contains(e.getKey())) {
+						continue;
+					}
+					int off = absOperand(ins);
+					if (off != UNKNOWN && SnesBusPlausibility.isOpenBus(program, v, off)) {
+						hit = String.format("%02x:%04x at %s", v, off, ins.getAddress());
+						break;
+					}
+				}
+				if (hit == null) {
+					survivor = v;
+					survivors++;
+				}
+				else {
+					bad.put(v, hit);
+				}
+			}
+			if (survivors != 1) {
+				return CONFLICT;
+			}
+			StringBuilder note = new StringBuilder("DBR seed $" + String.format("%02x", survivor) +
+				" chosen by hardware plausibility over");
+			for (Map.Entry<Integer, String> e : bad.entrySet()) {
+				note.append(String.format(" $%02x (open bus: %s)", e.getKey(), e.getValue()));
+			}
+			plausibleNotes.put(g, note.toString());
+			return survivor;
+		}
+
 		void solveSeeds(TaskMonitor monitor) throws CancelledException {
 			Map<Address, List<Address>> sources = new LinkedHashMap<>();
 			Map<Address, Set<Address>> deps = new HashMap<>();
@@ -1590,6 +1656,9 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 				int now = s.size() == 1 ? s.iterator().next() : mirrorMerge(g, s);
+				if (now == CONFLICT) {
+					now = plausibilityTieBreak(g, s);
+				}
 				if (was != null && was == now) {
 					continue;
 				}
@@ -1909,6 +1978,15 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			}
 			List<String> out = new ArrayList<>();
 			out.add("knownAbs=" + known + " lostAbs=" + lost);
+			int left = 0;
+			for (int sv : seeds.values()) {
+				left += sv == CONFLICT ? 1 : 0;
+			}
+			out.add("seedConflicts left=" + left + " resolvedByPlausibility=" +
+				plausibleNotes.size());
+			for (Map.Entry<Address, String> e : plausibleNotes.entrySet()) {
+				out.add("plausible " + e.getKey() + " " + e.getValue());
+			}
 			for (Map.Entry<String, Integer> c : byCause.entrySet()) {
 				out.add("cause " + c.getKey() + " " + c.getValue());
 			}

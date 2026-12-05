@@ -1,0 +1,78 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines;
+
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Program;
+
+/**
+ * Hardware-plausibility of a 24-bit SNES data address (bead grm-2zlg, its first SNES consumer):
+ * would an access there reach something, or only the open bus?
+ *
+ * <p>The question exists to break ties between candidate data banks. FF3's {@code $C3:CDEA}
+ * (grm-9nxj.59) is entered with DBR {@code $00} by {@code JSR ($C406,X)} and with {@code $7E} by a
+ * RAM callback table's {@code JMP ($2B)}, and its own operands ({@code INC $3649,X},
+ * {@code STA $32C9,X}, ...) would land in bank {@code $00}'s unmapped {@code $2200-$3FFF} hole
+ * but are ordinary WRAM under {@code $7E}.
+ *
+ * <p><b>What counts as open bus (IMPLAUSIBLE), exactly.</b> An address is open bus only when all
+ * of these hold:
+ * <ol>
+ * <li>its bank is a system bank ({@code $00-$3F} or {@code $80-$BF});</li>
+ * <li>its offset is in {@code $2200-$3FFF}: above the PPU/APU/WRAM-port registers
+ *     ({@code $2100-$21FF}, plus {@code $2180-$2183} inside them) and below the CPU/joypad
+ *     registers at {@code $4000+}, where the stock console decodes nothing;</li>
+ * <li>the program has no memory block at the address (so a loader that deliberately modelled
+ *     something there, or a user who added a block, wins).</li>
+ * </ol>
+ * Everything else is plausible: WRAM banks {@code $7E-$7F}, ROM, the registers, SRAM windows, and
+ * every address this class has no opinion on. The test is conservative on purpose, because a
+ * wrong "implausible" discards a true bank. Known limit: a cartridge with an enhancement chip
+ * (SA-1 registers at {@code $2200-$23FF}, Super FX at {@code $3000-$32FF}) does decode part of
+ * that hole; the loader does not model those chips today, so such a cartridge would be judged
+ * wrongly here. The header's chipset byte is not recorded on the program, so there is no guard
+ * for it yet.
+ *
+ * @see <a href="urn:bead:grm-2zlg">grm-2zlg</a>
+ * @see <a href="urn:bead:grm-9nxj.59">grm-9nxj.59</a>
+ */
+final class SnesBusPlausibility {
+
+	private static final int HOLE_START = 0x2200;
+	private static final int HOLE_END = 0x3FFF;
+
+	private SnesBusPlausibility() {
+	}
+
+	/**
+	 * Whether {@code bank:offset} is open bus on a SNES.
+	 *
+	 * @param program the program whose memory blocks the loader built
+	 * @param bank the data bank, 0-255
+	 * @param offset the 16-bit operand
+	 * @return true only for an address the class can positively call open bus
+	 */
+	static boolean isOpenBus(Program program, int bank, int offset) {
+		int b = bank & 0xff;
+		boolean system = b <= 0x3f || (b >= 0x80 && b <= 0xbf);
+		if (!system || offset < HOLE_START || offset > HOLE_END) {
+			return false;
+		}
+		Address a = program.getAddressFactory().getDefaultAddressSpace()
+				.getAddress(((long) b << 16) | offset);
+		return !program.getMemory().contains(a);
+	}
+}

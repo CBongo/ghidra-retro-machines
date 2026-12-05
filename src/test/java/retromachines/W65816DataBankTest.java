@@ -321,6 +321,49 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		assertNull(dbrAt(0x8200));
 	}
 
+	// ---- hardware-plausibility tie-break (grm-2zlg, grm-9nxj.59) ----
+
+	private void twoWaysIn() throws Exception {
+		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");   // DBR $7E
+		lay("0x8100", "4b ab 20 00 82 60", "C2");            // DBR $00
+	}
+
+	@Test
+	public void conflictResolvesToTheBankWhoseOperandsAreNotOpenBus() throws Exception {
+		twoWaysIn();
+		lay("0x8200", "bd c9 32 60", "H");   // LDA $32c9,X: $00:32c9 is open bus, $7E:32c9 is WRAM
+		analyze();
+		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
+		assertEquals(1, program.getBookmarkManager().getBookmarks(addr(0x8200)).length);
+	}
+
+	@Test
+	public void conflictStaysWhenBothBanksArePlausible() throws Exception {
+		twoWaysIn();
+		lay("0x8200", "ad 34 52 60", "H");   // $5234 is nothing special under either bank
+		analyze();
+		assertNull(dbrAt(0x8200));
+		assertEquals(0, program.getBookmarkManager().getBookmarks(addr(0x8200)).length);
+	}
+
+	@Test
+	public void conflictStaysWhenBothBanksAreOpenBus() throws Exception {
+		lay("0x8000", "f4 01 01 ab ab 20 00 82 60", "C1");   // DBR $01
+		lay("0x8100", "4b ab 20 00 82 60", "C2");            // DBR $00
+		lay("0x8200", "ad 00 30 60", "H");   // $3000 is in the hole under both
+		analyze();
+		assertNull(dbrAt(0x8200));
+	}
+
+	@Test
+	public void anOperandAfterAnInFunctionDbrWriteIsNotEvidence() throws Exception {
+		twoWaysIn();
+		// PEA $7e7e ; PLB ; PLB ; LDA $32c9,X : the operand's DBR is no longer the entry value.
+		lay("0x8200", "f4 7e 7e ab ab bd c9 32 60", "H");
+		analyze();
+		assertNull(dbrAt(0x8200));
+	}
+
 	@Test
 	public void bank00AndWramCallersMergeWhenTheCalleeStaysInTheMirror() throws Exception {
 		lay("0x8200", "ad 00 01 60", "H");   // LDA $0100 : same byte under DBR $00 and $7E
