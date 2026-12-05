@@ -528,7 +528,6 @@ final class SnesTrampolineScanner {
 			if (prev == null || !cur.getAddress().equals(prev.getFallThrough())) {
 				return null;
 			}
-			String m = prev.getMnemonicString();
 			if (prev.getFlowType().isCall() || prev.getFlowType().isJump() ||
 				prev.getFlowType().isTerminal()) {
 				return null;
@@ -547,9 +546,6 @@ final class SnesTrampolineScanner {
 			if (PcodeShapes.writesRegister(prev, wide)) {
 				return null; // a load of another width or form, or any other write to it
 			}
-			if (clobbers(m, reg)) {
-				return null;
-			}
 			cur = prev;
 		}
 		return null;
@@ -562,26 +558,5 @@ final class SnesTrampolineScanner {
 			}
 		}
 		return false;
-	}
-
-	private static boolean clobbers(String m, char reg) {
-		if (m.equals("MVN") || m.equals("MVP")) {
-			return true;
-		}
-		return switch (reg) {
-			case 'A' -> switch (m) {
-				case "TXA", "TYA", "TDC", "TSC", "PLA", "ADC", "SBC", "AND", "ORA", "EOR", "ASL",
-					"LSR", "ROL", "ROR", "INC", "DEC", "XBA" -> true;
-				default -> false;
-			};
-			case 'X' -> switch (m) {
-				case "TAX", "TSX", "TYX", "PLX", "INX", "DEX" -> true;
-				default -> false;
-			};
-			default -> switch (m) {
-				case "TAY", "TXY", "PLY", "INY", "DEY" -> true;
-				default -> false;
-			};
-		};
 	}
 }
