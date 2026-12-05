@@ -306,17 +306,7 @@ final class TwoLevelPointerDispatch {
 	}
 
 	private static boolean writesRegister(Instruction in, String reg) {
-		String mn = in.getMnemonicString();
-		if ("Y".equals(reg)) {
-			return switch (mn) {
-				case "LDY", "INY", "DEY", "TAY", "PLY" -> true;
-				default -> false;
-			};
-		}
-		return switch (mn) {
-			case "LDX", "INX", "DEX", "TAX", "TSX", "PLX" -> true;
-			default -> false;
-		};
+		return PcodeShapes.writesRegister(in, in.getProgram().getRegister(reg));
 	}
 
 	/** {@code AND #imm} at {@code i}: {@code imm + 1} entries (at most 128); else null. */

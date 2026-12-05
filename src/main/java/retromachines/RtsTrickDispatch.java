@@ -120,13 +120,6 @@ final class RtsTrickDispatch {
 	/** Cap on planar entries: the index register is a byte. */
 	static final int MAX_PLANAR_ENTRIES = 256;
 
-	/**
-	 * 6502 mnemonics that write an index register. Kept as the mnemonic sets (grm-jjuc W4
-	 * candidate): a p-code "writes X" would also see LAX/LAS/LXA/SBX.
-	 */
-	private static final Set<String> X_WRITERS = Set.of("INX", "DEX", "LDX", "TAX", "TSX");
-	private static final Set<String> Y_WRITERS = Set.of("INY", "DEY", "LDY", "TAY");
-
 	private RtsTrickDispatch() {
 	}
 
@@ -138,10 +131,6 @@ final class RtsTrickDispatch {
 	enum Dialect {
 		/** 6502 family: {@code LDA abs,X/Y} / {@code PHA} / {@code RTS}, which pops target - 1. */
 		MOS6502(1) {
-			@Override
-			boolean writesIndex(Instruction instr, boolean x) {
-				return (x ? X_WRITERS : Y_WRITERS).contains(instr.getMnemonicString());
-			}
 		},
 		/**
 		 * SPC700: {@code MOV A,!abs+X/Y} / {@code PUSH A} / {@code RET}, which pops the target
@@ -149,10 +138,6 @@ final class RtsTrickDispatch {
 		 * 0e10, Lemmings 1175, Secret of Mana 100e; RtsTrickProbe survey on grm-gipk.8).
 		 */
 		SPC700(0) {
-			@Override
-			boolean writesIndex(Instruction instr, boolean x) {
-				return writesRegister(instr, instr.getProgram().getRegister(x ? "X" : "Y"));
-			}
 		};
 
 		/** What the return adds to the popped word (6502 +1, SPC700 0). */
@@ -168,7 +153,9 @@ final class RtsTrickDispatch {
 		}
 
 		/** True when {@code instr} writes the X (or Y) index register. */
-		abstract boolean writesIndex(Instruction instr, boolean x);
+		boolean writesIndex(Instruction instr, boolean x) {
+			return PcodeShapes.writesRegister(instr, instr.getProgram().getRegister(x ? "X" : "Y"));
+		}
 
 		/** Stack-neutral, branch-free filler allowed between the parts. */
 		boolean isNoise(Instruction instr) {
@@ -179,12 +166,6 @@ final class RtsTrickDispatch {
 		static Dialect of(Program program) {
 			return "SPC700".equals(program.getLanguage().getProcessor().toString()) ? SPC700
 					: MOS6502;
-		}
-
-		/** Hoisted onto {@link PcodeShapes#writesRegister} (grm-jjuc W0); equivalent to the old
-		 * result-object test for all 256 SPC700 opcodes (X, Y, SP). */
-		private static boolean writesRegister(Instruction instr, Register reg) {
-			return PcodeShapes.writesRegister(instr, reg);
 		}
 	}
 
