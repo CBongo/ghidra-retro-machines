@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -268,9 +269,11 @@ public class ProvablyReturningFlagAnalyzer extends AbstractAnalyzer {
 		if (kind == null) {
 			return false;
 		}
-		String call = kind.equals("RTL") ? "JSL" : "JSR";
+		// the call must push exactly what the proven return pops: 3 bytes for RTL (JSL), 2 for RTS (JSR)
+		int pushed = kind.equals("RTL") ? -3 : -2;
+		CpuRegs regs = CpuRegs.of(program.getLanguage());
 		for (Instruction i : PopReturnHelperAnalyzer.callsTo(program, entry)) {
-			if (!call.equalsIgnoreCase(i.getMnemonicString())) {
+			if (!PcodeShapes.netStackDelta(i, regs).equals(OptionalInt.of(pushed))) {
 				return false;
 			}
 		}
