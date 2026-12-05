@@ -299,10 +299,9 @@ final class MosOperands {
 		return PcodeShapes.isReturnOp(instr) && !restoresStatus(instr) && stackDelta(instr) == 2;
 	}
 
-	/** Whether {@code instr} is {@code RTS} or {@code RTI} on the 6502 family (SPC700 {@code RET}/{@code RETI} are left out: W4 candidate). */
+	/** Whether {@code instr} is {@code RTS} or {@code RTI} on the 6502 family (SPC700 {@code RET}/{@code RETI} included). */
 	static boolean isRtsOrRti(Instruction instr) {
-		return CpuRegs.of(instr.getProgram().getLanguage()).psw() == null &&
-			(isSubroutineReturn(instr) || isInterruptReturn(instr));
+		return isSubroutineReturn(instr) || isInterruptReturn(instr);
 	}
 
 	/** Whether {@code instr} pushes, pulls or rebases the stack ({@code PHA}, {@code PLP}, {@code TXS}). */
@@ -318,11 +317,10 @@ final class MosOperands {
 
 	/**
 	 * Whether {@code instr} is the 6502 {@code RTS} (a plain 2-byte return); the SPC700 {@code RET}
-	 * is left out to keep the old mnemonic reach (W4 candidate).
+	 * qualifies too.
 	 */
 	static boolean isRts(Instruction instr) {
-		return CpuRegs.of(instr.getProgram().getLanguage()).psw() == null &&
-			isSubroutineReturn(instr);
+		return isSubroutineReturn(instr);
 	}
 
 	/** Whether {@code instr} ends in an interrupt vector jump with no operand ({@code BRK}). */
@@ -343,11 +341,10 @@ final class MosOperands {
 	 * Whether {@code instr} is a plain subroutine call ({@code JSR}; on the 65816 also {@code JSL}, but no caller reaches it there).
 	 * Control-flow kind comes from the flow types (R3: a {@code JMP} retyped to a call by
 	 * shared-return analysis has no push, so the stack effect excludes it). The SPC700 {@code CALL}
-	 * is left out to keep the old mnemonic-{@code JSR} reach (W4 candidate).
+	 * qualifies too.
 	 */
 	static boolean isJsr(Instruction instr) {
-		return instr.getFlowType().isCall() && instr.getPrototype().getFlowType(instr.getInstructionContext()).isCall() &&
-			CpuRegs.of(instr.getProgram().getLanguage()).psw() == null;
+		return instr.getFlowType().isCall() && instr.getPrototype().getFlowType(instr.getInstructionContext()).isCall();
 	}
 
 	/** Whether {@code instr} is a branch on the Z or N flag ({@code BEQ}/{@code BNE}/{@code BMI}/{@code BPL}). */

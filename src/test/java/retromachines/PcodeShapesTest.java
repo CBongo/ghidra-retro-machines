@@ -573,8 +573,9 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 		assertTrue(MosOperands.isSubroutineReturn(ins(LSPC, "6f")));
 		assertFalse(MosOperands.isSubroutineReturn(ins(LSPC, "7f")));
 		assertTrue(MosOperands.isInterruptReturn(ins(LSPC, "7f")));
-		assertFalse("the 6502-family RTS test leaves the SPC700 RET out",
+		assertTrue("the SPC700 RET is a plain subroutine return too (grm-a3l7)",
 			MosOperands.isRts(ins(LSPC, "6f")));
+		assertTrue(MosOperands.isRtsOrRti(ins(LSPC, "7f")));
 		assertTrue(MosOperands.isRts(ins(L6502, "60")));
 		assertTrue(MosOperands.isRtsOrRti(ins(L6502, "40")));
 
@@ -588,7 +589,7 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 		assertFalse(MosOperands.touchesStack(ins(L6502, "aa")));
 		assertTrue(MosOperands.isJsr(ins(L6502, "20 00 90")));
 		assertFalse(MosOperands.isJsr(ins(L6502, "4c 00 90")));
-		assertFalse(MosOperands.isJsr(ins(LSPC, "3f 00 90")));
+		assertTrue("the SPC700 CALL is a plain call too", MosOperands.isJsr(ins(LSPC, "3f 00 90")));
 		assertTrue(MosOperands.isNativeCall(ins(L6502, "20 00 90")));
 		assertFalse(MosOperands.isNativeCall(ins(L6502, "4c 00 90")));
 	}
