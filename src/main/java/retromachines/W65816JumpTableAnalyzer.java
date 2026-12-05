@@ -894,9 +894,18 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		return d;
 	}
 
-	/** Mnemonics whose result sets Z from the accumulator. */
-	private static final Set<String> SETS_Z_FROM_A = Set.of("LDA", "AND", "ORA", "EOR", "ADC",
-		"SBC", "ASL", "LSR", "ROL", "ROR", "PLA", "TXA", "TYA", "TDC", "INC", "DEC");
+	/**
+	 * Whether {@code in} sets Z from the accumulator: it writes both the accumulator and the zero
+	 * flag, and no memory (so {@code LDA}, {@code AND}, {@code TXA}, {@code PLA}, {@code ASL A},
+	 * {@code INC A} but not the memory forms of the read-modify-writes).
+	 */
+	private static boolean setsZFromA(Instruction in) {
+		CpuRegs regs = CpuRegs.of(in.getProgram().getLanguage());
+		return PcodeShapes.writesRegister(in, regs.zero().reg()) &&
+			(PcodeShapes.writesRegister(in, regs.acc()) ||
+				PcodeShapes.writesRegister(in, regs.accWide())) &&
+			!PcodeShapes.writesMemory(in) && !PcodeShapes.hasFlowOp(in);
+	}
 
 	/**
 	 * Whether the index X holds at {@code use} is known nonzero: {@code TAX} reached only by
@@ -917,12 +926,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		if (test == null || hasFlowInto(beq)) {
 			return false;
 		}
-		String mn = test.getMnemonicString().toUpperCase(Locale.ROOT);
-		String op = test.getNumOperands() > 0 ? test.getDefaultOperandRepresentation(0) : "";
-		boolean onA = !(mn.equals("ASL") || mn.equals("LSR") || mn.equals("ROL") ||
-			mn.equals("ROR") || mn.equals("INC") || mn.equals("DEC")) || op.isEmpty() ||
-			op.equals("A");
-		return SETS_Z_FROM_A.contains(mn) && onA;
+		return setsZFromA(test);
 	}
 
 	/** The instruction falling straight into {@code in}, or null. */
@@ -1102,8 +1106,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	}
 
 	private static boolean writesX(Instruction in) {
-		return Set.of("LDX", "TAX", "INX", "DEX", "PLX", "TYX", "TSX")
-				.contains(in.getMnemonicString().toUpperCase(Locale.ROOT));
+		return PcodeShapes.writesRegister(in, CpuRegs.of(in.getProgram().getLanguage()).x());
 	}
 
 	private static long operandValue(Instruction in) {
