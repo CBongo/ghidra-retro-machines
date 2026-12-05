@@ -344,6 +344,11 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 					: hinted(program) ? " (D's low byte is $00 program-wide: hinted by the " +
 						"game descriptor)" : ""));
 		int[] warned = bookmarkSeeds(program, w.seeds, monitor);
+		bookmarkPlausible(program, w.plausibleNotes, monitor);
+		if (!w.plausibleNotes.isEmpty()) {
+			AnalyzerLog.info(this, "DP seed conflicts resolved by hardware plausibility: " +
+				w.plausibleNotes.size() + " (grm-2zlg)");
+		}
 		int[] cc = assignDpPreserved(program, w, monitor);
 		if (stamped > 0 || refs > 0 || cc[0] > 0 || cc[1] > 0) {
 			AnalyzerLog.info(this, "DP stamped over " + stamped + " instructions, " + refs +
@@ -579,6 +584,19 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		return n;
 	}
 
+	/** Bookmark category for the plausibility tie-break (grm-2zlg). */
+	static final String PLAUSIBLE_CATEGORY = "W65816 DP seed";
+
+	/** INFO bookmarks for the conflicts the plausibility tie-break resolved; clears the last run's. */
+	private static void bookmarkPlausible(Program program, Map<Address, String> notes,
+			TaskMonitor monitor) throws CancelledException {
+		BookmarkManager bm = program.getBookmarkManager();
+		bm.removeBookmarks(program.getMemory(), BookmarkType.INFO, PLAUSIBLE_CATEGORY, monitor);
+		for (Map.Entry<Address, String> e : notes.entrySet()) {
+			bm.setBookmark(e.getKey(), BookmarkType.INFO, PLAUSIBLE_CATEGORY, e.getValue());
+		}
+	}
+
 	/**
 	 * Warning bookmarks at each function entry seeded while ignoring ways in with unknown DP, and
 	 * at each entry whose known ways in disagree (grm-9nxj.28). Program-wide like the solve, so
@@ -713,6 +731,70 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 
 		final Map<Function, Seed> seeds = new LinkedHashMap<>();
 
+		/** Entry -> note, for each conflict the plausibility tie-break resolved (grm-2zlg). */
+		final Map<Address, String> plausibleNotes = new LinkedHashMap<>();
+
+		/**
+		 * Breaks a ways-in CONFLICT on hardware plausibility (grm-2zlg, the DP twin of
+		 * W65816DataBankAnalyzer's tie-break). The function's OWN direct-page operands still
+		 * under the symbolic entry D (before any in-function D write) are judged under each
+		 * candidate by {@link SnesBusPlausibility#dpImplausibility}; when exactly one candidate
+		 * has none implausible, it is the seed. Otherwise the conflict stands. Callees' operands
+		 * are not consulted.
+		 */
+		private int plausibilityTieBreak(Function g, Set<Integer> cands) {
+			plausibleNotes.remove(g.getEntryPoint());
+			Map<Address, State> m =
+				walk(g, new State(ENTRY_DP, UNKNOWN, UNKNOWN, UNKNOWN, List.of()));
+			Map<Integer, String> bad = new LinkedHashMap<>();
+			Integer survivor = null;
+			int survivors = 0;
+			for (int v : cands) {
+				String hit = null;
+				for (Map.Entry<Address, State> e : m.entrySet()) {
+					Instruction ins = program.getListing().getInstructionAt(e.getKey());
+					if (ins == null || e.getValue().dp != ENTRY_DP ||
+						!g.getBody().contains(e.getKey()) || ins.getNumOperands() < 1) {
+						continue;
+					}
+					String repr = ins.getDefaultOperandRepresentation(0);
+					boolean indirect = repr.startsWith("(<") || repr.startsWith("[<");
+					if (!repr.startsWith("<") && !indirect) {
+						continue;
+					}
+					int off = scalar(ins);
+					if (off == UNKNOWN) {
+						continue;
+					}
+					boolean indexed = repr.contains(",X") || repr.contains(",Y");
+					RefType kind = indirect ? RefType.READ : W65816Shapes.memAccessKind(ins);
+					String why =
+						SnesBusPlausibility.dpImplausibility(program, v, off, kind, indexed);
+					if (why != null) {
+						hit = String.format("%s at %s (%s)", why, ins.getAddress(), ins);
+						break;
+					}
+				}
+				if (hit == null) {
+					survivor = v;
+					survivors++;
+				}
+				else {
+					bad.put(v, hit);
+				}
+			}
+			if (survivors != 1) {
+				return CONFLICT;
+			}
+			StringBuilder note = new StringBuilder(String.format(
+				"DP seed $%04X chosen by hardware plausibility over", survivor));
+			for (Map.Entry<Integer, String> e : bad.entrySet()) {
+				note.append(String.format(" $%04X (%s)", e.getKey(), e.getValue()));
+			}
+			plausibleNotes.put(g.getEntryPoint(), note.toString());
+			return survivor;
+		}
+
 		/**
 		 * Slice 2 (grm-9nxj.26), loosened by grm-9nxj.28: every function's walk, with its entry DP
 		 * seeded from its ways in -- each flow reference to its entry (call, jump, branch,
@@ -787,6 +869,9 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 				int now = s.size() == 1 ? s.iterator().next() : CONFLICT;
+				if (now == CONFLICT) {
+					now = plausibilityTieBreak(g, s);
+				}
 				entry.put(g, now);
 				Map<Integer, Map<Address, State>> walks =
 					byValue.computeIfAbsent(g, k -> new LinkedHashMap<>());

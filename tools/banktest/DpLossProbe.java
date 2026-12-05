@@ -56,7 +56,26 @@ public class DpLossProbe extends GhidraScript {
 				}
 			}
 		}
-		List<Map.Entry<Address, Integer>> top = new ArrayList<>(byCallee.entrySet());
+		// grm-2zlg: conflicts the hardware-plausibility tie-break resolved (INFO bookmarks).
+		int left = 0;
+		var wi = bi == null ? null : currentProgram.getBookmarkManager().getBookmarksIterator("Warning");
+		while (wi != null && wi.hasNext()) {
+			Bookmark b = wi.next();
+			if (b.getCategory().equals("65816 DP") && b.getComment().startsWith("DP conflict")) left++;
+		}
+		List<String> plausible = new ArrayList<>();
+		var ii = currentProgram.getBookmarkManager().getBookmarksIterator("Info");
+		while (ii.hasNext()) {
+			Bookmark b = ii.next();
+			if (b.getCategory().equals("W65816 DP seed")) {
+				Function pf = fm.getFunctionAt(b.getAddress());
+				plausible.add("DPL plausible " + b.getAddress() + " " +
+					(pf == null ? "<no function>" : pf.getName()) + " " + b.getComment());
+			}
+		}
+		println("DPL seedConflicts left=" + left + " resolvedByPlausibility=" + plausible.size());
+		plausible.forEach(this::println);
+		List<Map.Entry<Address, Integer>> top =new ArrayList<>(byCallee.entrySet());
 		top.sort((a, b) -> b.getValue() != a.getValue().intValue() ? b.getValue() - a.getValue()
 			: a.getKey().compareTo(b.getKey()));
 		for (int i = 0; i < Math.min(15, top.size()); i++) {

@@ -17,6 +17,7 @@ package retromachines;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.RefType;
 
 /**
  * Hardware-plausibility of a 24-bit SNES data address (bead grm-2zlg, its first SNES consumer):
@@ -74,5 +75,56 @@ final class SnesBusPlausibility {
 		Address a = program.getAddressFactory().getDefaultAddressSpace()
 				.getAddress(((long) b << 16) | offset);
 		return !program.getMemory().contains(a);
+	}
+
+	/**
+	 * Why a direct-page operand would be implausible with the direct page at {@code d}, or null
+	 * when nothing is wrong (grm-2zlg, the DP tie-break in {@code W65816DirectPageAnalyzer}).
+	 * A DP operand addresses bank $00 at {@code (d + dp) & 0xffff} (the 65816 wraps it). Two
+	 * rules, both narrow:
+	 * <ol>
+	 * <li>open bus per {@link #isOpenBus} at bank 0;</li>
+	 * <li>register direction (only for a non-indexed operand, whose address is exact): a READ of a
+	 *     write-only register or a WRITE to a read-only one, per the SNES register map. A
+	 *     read-modify-write counts as a read.</li>
+	 * </ol>
+	 * {@code D=$2100} with writes to {@code $21xx} (the PPU fast-page idiom) is plausible.
+	 *
+	 * @param d the candidate direct-page value
+	 * @param dp the operand's direct-page byte
+	 * @param kind the access: READ, WRITE or READ_WRITE
+	 * @param indexed whether the operand is indexed (its base only is known)
+	 */
+	static String dpImplausibility(Program program, int d, int dp, RefType kind, boolean indexed) {
+		int addr = (d + (dp & 0xff)) & 0xffff;
+		if (isOpenBus(program, 0, addr)) {
+			return String.format("open bus at $00:%04x", addr);
+		}
+		if (indexed) {
+			return null;
+		}
+		boolean reads = RefType.READ.equals(kind) || RefType.READ_WRITE.equals(kind);
+		boolean writes = RefType.WRITE.equals(kind);
+		if (reads && isWriteOnlyRegister(addr)) {
+			return String.format("read of write-only register $%04x", addr);
+		}
+		if (writes && isReadOnlyRegister(addr)) {
+			return String.format("write to read-only register $%04x", addr);
+		}
+		return null;
+	}
+
+	/**
+	 * Write-only registers (SNES register map): the PPU's {@code $2100-$2133} (INIDISP ..
+	 * SETINI) and the CPU's {@code $4200-$420D} (NMITIMEN .. MEMSEL, incl. the DMA enables).
+	 * Reading them returns open bus. {@code $2134-$213F} and {@code $4210-$421F} are read-only.
+	 */
+	static boolean isWriteOnlyRegister(int addr) {
+		return (addr >= 0x2100 && addr <= 0x2133) || (addr >= 0x4200 && addr <= 0x420d);
+	}
+
+	/** Read-only registers: PPU {@code $2134-$213F} and CPU {@code $4210-$421F}. */
+	static boolean isReadOnlyRegister(int addr) {
+		return (addr >= 0x2134 && addr <= 0x213f) || (addr >= 0x4210 && addr <= 0x421f);
 	}
 }

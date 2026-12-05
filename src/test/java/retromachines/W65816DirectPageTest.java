@@ -427,6 +427,80 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		return null;
 	}
 
+	// ---- hardware-plausibility tie-break (grm-2zlg) ----
+
+	/** Two callers into $8200, one with D=lo, one with D=hi (little-endian high bytes given). */
+	private void twoDirectPages(String loHi, String hiHi) throws Exception {
+		lay("0x8000", "a2 00 " + loHi + " da 2b 20 00 82 60", "C1");
+		lay("0x8100", "a2 00 " + hiHi + " da 2b 20 00 82 60", "C2");
+	}
+
+	private String plausibleNote(long at) {
+		for (var b : program.getBookmarkManager().getBookmarks(addr(at))) {
+			if (b.getCategory().equals(W65816DirectPageAnalyzer.PLAUSIBLE_CATEGORY)) {
+				return b.getComment();
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void dpConflictResolvesToTheCandidateWhoseOperandsAreNotOpenBus() throws Exception {
+		twoDirectPages("01", "22");
+		lay("0x8200", "a5 10 60", "H");   // LDA <$10: $2210 is open bus, $0110 is RAM
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x100), dpAt(0x8200));
+		assertNull(dpWarning(0x8200));
+		assertNotNull(plausibleNote(0x8200));
+	}
+
+	@Test
+	public void dpConflictStaysWhenBothCandidatesArePlausible() throws Exception {
+		twoDirectPages("06", "07");
+		lay("0x8200", "a5 3d 60", "H");
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+		assertNull(plausibleNote(0x8200));
+		assertNotNull(dpWarning(0x8200));
+	}
+
+	@Test
+	public void dpConflictStaysWhenBothCandidatesAreOpenBus() throws Exception {
+		twoDirectPages("22", "30");
+		lay("0x8200", "a5 10 60", "H");
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+		assertNull(plausibleNote(0x8200));
+	}
+
+	@Test
+	public void aDpOperandAfterAnInFunctionDWriteIsNotEvidence() throws Exception {
+		twoDirectPages("01", "22");
+		// LDX #$0600 ; PHX ; PLD ; LDA <$10 ; RTS : the operand's D is no longer the entry D.
+		lay("0x8200", "a2 00 06 da 2b a5 10 60", "H");
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+		assertNull(plausibleNote(0x8200));
+	}
+
+	@Test
+	public void readingAWriteOnlyRegisterRejectsThatCandidate() throws Exception {
+		twoDirectPages("01", "21");
+		lay("0x8200", "a5 05 60", "H");   // LDA <$05: $2105 (BGMODE) is write-only; $0105 is RAM
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x100), dpAt(0x8200));
+		assertNotNull(plausibleNote(0x8200));
+	}
+
+	@Test
+	public void writingPpuRegistersThroughD2100StaysPlausible() throws Exception {
+		twoDirectPages("01", "21");
+		lay("0x8200", "85 05 60", "H");   // STA <$05: the PPU fast-page idiom, a legal write
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+		assertNull(plausibleNote(0x8200));
+	}
+
 	/** A callee that sets DP to a constant and returns hands that DP back to its caller. */
 	@Test
 	public void calleeExitDpReturnsToCaller() throws Exception {
