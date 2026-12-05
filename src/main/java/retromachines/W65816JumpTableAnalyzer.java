@@ -1055,7 +1055,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * this analyzer runs before that one and resolves each dispatch once -- it falls back to
 	 * matching the LOW BYTE only.
 	 */
-	private static int pointerByte(Instruction st, long ptr, int bytes) {
+	static int pointerByte(Instruction st, long ptr, int bytes) {
 		String op = st.getDefaultOperandRepresentation(0);
 		if (op.contains(",") || op.contains("(") || op.contains("[")) {
 			return -1;
