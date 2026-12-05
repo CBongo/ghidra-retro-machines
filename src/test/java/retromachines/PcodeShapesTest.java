@@ -300,6 +300,9 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 		assertEquals("and a memory-mapped store of A", r.acc(), PcodeShapes.storeSource(sta));
 		assertEquals(1, PcodeShapes.memoryWrites(sta).size());
 		assertFalse(PcodeShapes.writesRegister(sta, r.acc()));
+		// grm-a3l7 item 16: the CPU port is I/O, not RAM cell 1, so STA $01 is no pointer-byte store
+		assertFalse(IndirectJumpConstantPointer.isDirectWriteTo(sta, 1));
+		assertTrue(IndirectJumpConstantPointer.isDirectWriteTo(ins(L6510, "85 02"), 2));
 
 		Instruction lda = ins(L6510, "a5 01");
 		assertEquals(r.acc(), PcodeShapes.loadDestination(lda));
