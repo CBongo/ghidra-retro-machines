@@ -36,6 +36,9 @@
 //                 refs to; there is no BRANCHIND to switch on (targets= counts the refs)
 // analyzer= is a best guess from the EOL comment, the override namespace and the instruction;
 // "?" when none applies. Per-program summary: "SLC-SUM <lang> <program> sites=<n> kind.<k>=<n> ...".
+// grm-hf5h.22: also one "SLCW <lang> <program> fn= entry= cases= warned=" line per switch function whose C
+// carries the "may not be properly labeled as switch case" warning, and "SLCW-SUM <lang> <program>
+// functions= cases= warned=" per program (cases= totals only the affected functions).
 // Env: GRM_SLC_MAX=<n> caps functions decompiled (default unlimited); GRM_SLC_TIMEOUT=<s> per
 // function (default 60). GRM_SLC_CHASH=1 appends chash=<hash of the function's printed C> to each
 // line, so slc-summary.py can list switch functions whose text changed at all (case order
@@ -84,6 +87,10 @@ public class SwitchLabelCensus extends GhidraScript {
 	private final Map<String, Integer> kindCounts = new TreeMap<>();
 	private final Map<Address, Boolean> engineCache = new HashMap<>();
 	private int sites;
+	/** grm-hf5h.22: functions with at least one "may not be properly labeled" case, and the case totals. */
+	private int warnFns;
+	private int warnCasesTotal;
+	private int warnCasesWarned;
 	/** grm-hf5h.36: hash of the current function's printed C, when GRM_SLC_CHASH=1. */
 	private String cHash;
 	private String lang;
@@ -167,6 +174,7 @@ public class SwitchLabelCensus extends GhidraScript {
 					cHash = Integer.toHexString(c.hashCode());
 				}
 				writeC(f, c);
+				warnLabels(f, c, hf);
 				Set<Address> seen = new LinkedHashSet<>();
 				for (JumpTable jt : hf.getJumpTables()) {
 					Address a = jt.getSwitchAddress();
@@ -206,6 +214,44 @@ public class SwitchLabelCensus extends GhidraScript {
 			sb.append(" kind.").append(k.getKey()).append('=').append(k.getValue());
 		}
 		println(sb.toString());
+		println("SLCW-SUM " + lang + " " + prog + " functions=" + warnFns + " cases=" + warnCasesTotal +
+			" warned=" + warnCasesWarned);
+	}
+
+	/** The decompiler's warning on a case block whose label values do not reach it. */
+	private static final String LABEL_WARNING =
+		"This code block may not be properly labeled as switch case";
+
+	/**
+	 * grm-hf5h.22: one SLCW line per decompiled switch function whose C carries the warning
+	 * "This code block may not be properly labeled as switch case": the tell-tale of case labels
+	 * in the wrong units (grm-hf5h.20) or a block the table does not actually reach. cases= is the
+	 * switch dests of the function (default excluded, summed over its jump tables); warned= the
+	 * number of warning comments in the printed C (one per case block).
+	 */
+	private void warnLabels(Function f, String c, HighFunction hf) {
+		int warned = 0;
+		for (int i = c.indexOf(LABEL_WARNING); i >= 0; i = c.indexOf(LABEL_WARNING, i + 1)) {
+			warned++;
+		}
+		if (warned == 0) {
+			return;
+		}
+		int total = 0;
+		for (JumpTable jt : hf.getJumpTables()) {
+			Integer[] labels = jt.getLabelValues();
+			for (int i = 0; i < jt.getCases().length; i++) {
+				if (i >= labels.length || (labels[i].longValue() & 0xffffffffL) != DEFAULT_CASE_VALUE) {
+					total++;
+				}
+			}
+		}
+		warnFns++;
+		warnCasesTotal += total;
+		warnCasesWarned += warned;
+		println("SLCW " + lang + " " + prog + " fn=" + f.getName() + " entry=" +
+			f.getEntryPoint().getAddressSpace().getName() + "::" +
+			Long.toHexString(f.getEntryPoint().getOffset()) + " cases=" + total + " warned=" + warned);
 	}
 
 	/** grm-hf5h.36: GRM_SLC_CDIR=<dir> writes the function's C to <dir>/<program>/<fn>@<entry>.c. */
