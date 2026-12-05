@@ -79,8 +79,10 @@ final class W65816FarCall {
 	 * and, for the two-byte form, the callee in it too (an {@code RTS} returns in the bank it runs in).
 	 */
 	static Shape shape(Listing listing, Instruction jmp) {
-		String mn = jmp.getMnemonicString().toUpperCase(Locale.ROOT);
-		if (!(mn.equals("JML") || mn.equals("JMP")) || jmp.getFlowType().isComputed() ||
+		// The ENCODED flow (an override may already have made the jump a call): an unconditional
+		// direct jump, which admits BRA/BRL as well as JMP/JML (grm-a3l7).
+		FlowType encoded = jmp.getPrototype().getFlowType(jmp.getInstructionContext());
+		if (!encoded.isJump() || encoded.isConditional() || encoded.isComputed() ||
 			jmp.getFlows().length != 1) {
 			return null;
 		}
