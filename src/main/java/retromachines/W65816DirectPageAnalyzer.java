@@ -1388,16 +1388,17 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				if (i == null) {
 					return false;
 				}
-				// Counts push and pull INSTRUCTIONS, not bytes (a W4 candidate: bytes).
+				// Counts stacked BYTES (grm-a3l7: a 16-bit push is two, not one).
 				if (W65816Shapes.push(i) != null) {
-					depth++;
+					depth += stackBytes(i);
 				}
 				else if (W65816Shapes.pull(i) != null) {
-					if (depth == 0) {
+					int bytes = stackBytes(i);
+					if (depth < bytes) {
 						pullsBelow = true;
 						continue;   // this path now belongs to the jumper's frame
 					}
-					depth--;
+					depth -= bytes;
 				}
 				else if (W65816Shapes.isReturn(i) || MosOperands.isInterruptReturn(i)) {
 					return false;   // returns with its own pushes balanced: a routine
@@ -1429,6 +1430,12 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			return pullsBelow;
+		}
+
+		/** The bytes a push or pull moves (its p-code stack delta; 1 when it cannot be measured). */
+		private static int stackBytes(Instruction i) {
+			return Math.max(1, Math.abs(PcodeShapes.netStackDelta(i,
+				CpuRegs.of(i.getProgram().getLanguage())).orElse(1)));
 		}
 
 		/**
