@@ -88,6 +88,31 @@ final class PcodeShapes {
 	}
 
 	/**
+	 * {@link #writesRegister}, except that a write which only clears {@code reg}'s top byte to
+	 * constant 0 does not count (65816 {@code SEP #$10} zeroes {@code XHigh}/{@code YHigh} when it
+	 * narrows the index registers; the low byte, which an 8-bit index uses, is untouched).
+	 */
+	static boolean writesRegisterBeyondHighZero(Instruction instr, Register reg) {
+		if (reg == null) {
+			return false;
+		}
+		Varnode rv = varnodeOf(reg);
+		for (PcodeOp op : ops(instr)) {
+			Varnode out = op.getOutput();
+			if (out == null || !out.isRegister() || !overlaps(out, rv)) {
+				continue;
+			}
+			boolean clearsHigh = op.getOpcode() == PcodeOp.COPY && out.getSize() == 1 &&
+				out.getOffset() == rv.getOffset() + rv.getSize() - 1 &&
+				op.getInput(0).isConstant() && op.getInput(0).getOffset() == 0;
+			if (!clearsHigh) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether {@code instr} reads a byte of {@code reg} that it has not itself written earlier in
 	 * the same instruction (i.e. depends on the register's entry value). {@code INX} reads X;
 	 * {@code LDX #imm} does not; {@code TAX} reads A and not X.

@@ -163,6 +163,31 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 			capAt("29 0f 0a eb a9 01 48 eb 48 fa 7c d9 0a", "0x800a"));
 	}
 
+	/**
+	 * grm-a3l7 item 12: what sits between TAX and the dispatch is judged by whether it writes X,
+	 * not by mnemonic. SEP #$10 only zeroes XHigh, a store and LDY leave X alone.
+	 */
+	@Test
+	public void sepBetweenTaxAndDispatchIsSkipped() throws Exception {
+		assertEquals(16, capAt("29 0f 0a aa e2 10 7c d9 0a", "0x8006"));
+	}
+
+	@Test
+	public void storeBetweenTaxAndDispatchIsSkipped() throws Exception {
+		assertEquals(16, capAt("29 0f 0a aa 8d 00 02 7c d9 0a", "0x8007"));
+	}
+
+	@Test
+	public void ldyBetweenTaxAndDispatchIsSkipped() throws Exception {
+		assertEquals(16, capAt("29 0f 0a aa a0 00 00 7c d9 0a", "0x8007"));
+	}
+
+	/** An instruction that writes X between TAX and the dispatch ends the derivation. */
+	@Test
+	public void writerOfXBetweenTaxAndDispatchStops() throws Exception {
+		assertEquals(W65816JumpTables.MAX_ENTRIES, capAt("29 0f 0a aa e8 7c d9 0a", "0x8005"));
+	}
+
 	private void setContext(String start, String end, String field, int value) throws Exception {
 		Register register = program.getLanguage().getRegister(field);
 		assertNotNull("no context field named " + field, register);

@@ -1281,10 +1281,9 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					sawTax = true;
 					continue;
 				}
-				// Anything that neither writes X nor A may sit between TAX and the dispatch.
-				if (mn.equals("REP") || mn.equals("SEP") || mn.equals("CLC") || mn.equals("SEC") ||
-					mn.equals("PHX") || mn.equals("PHY") || mn.equals("PHA") || mn.equals("PHB") ||
-					mn.equals("PHD") || mn.equals("PHP") || mn.equals("NOP")) {
+				// Anything that does not write X may sit between TAX and the dispatch.
+				if (fallsThroughPlain(cur) && !PcodeShapes.writesRegisterBeyondHighZero(cur,
+					CpuRegs.of(cur.getProgram().getLanguage()).x())) {
 					continue;
 				}
 				break;
@@ -1293,7 +1292,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				chain.add(new W65816JumpTables.IndexOp(W65816JumpTables.IndexOp.Kind.SHIFT, 1));
 				continue;
 			}
-			if (mn.equals("REP") || mn.equals("SEP") || mn.equals("CLC") || mn.equals("SEC")) {
+			// An instruction leaving A (and C) alone does not disturb the derivation.
+			CpuRegs cr = CpuRegs.of(cur.getProgram().getLanguage());
+			if (fallsThroughPlain(cur) && !PcodeShapes.writesRegister(cur, cr.acc()) &&
+				!PcodeShapes.writesRegister(cur, cr.accWide())) {
 				continue;
 			}
 			Long mask = mn.equals("AND") ? immediate(cur) : null;
@@ -1305,6 +1307,11 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		}
 		Collections.reverse(chain);
 		return Math.min(cap, W65816JumpTables.derivedCap(chain));
+	}
+
+	/** Whether {@code in} falls straight through and has no call/return/indirect-jump op. */
+	private static boolean fallsThroughPlain(Instruction in) {
+		return in.getFlowType().isFallthrough() && !PcodeShapes.hasFlowOp(in);
 	}
 
 	/** An instruction's immediate operand ({@code #k}), or null. */
