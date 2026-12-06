@@ -566,8 +566,8 @@ final class PcodeShapes {
 	 * when it is SET ({@code BEQ}/{@code BCS}/{@code BMI}/{@code BVS}: true; {@code BNE}/{@code BCC}
 	 * /{@code BPL}/{@code BVC}: false). Null when the condition is not one named flag (the 65816
 	 * {@code BRA}, {@code BRL}, {@code JMP}, or an unrecognised flag such as the interrupt flag).
-	 * The SPC700's flags are bits of {@code PSW} and are recognised through the usual
-	 * {@code (PSW >> n) & 1} shapes.
+	 * Every supported CPU, the SPC700 included (grm-c9d.10), keeps each flag in its own 0/1
+	 * register, so the flag is recognised as a plain read of that register.
 	 */
 	static FlagBranch branchOnFlag(Instruction instr) {
 		Walk w = new Walk(instr);
@@ -715,6 +715,31 @@ final class PcodeShapes {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether {@code instr} touches no memory at all: no {@code LOAD}/{@code STORE} and no input
+	 * or output in a space other than constants, registers and temporaries (so {@code ADC A,#imm}
+	 * qualifies and {@code ADC A,dp} / {@code ADC abs} do not). A fixed-address operand is a
+	 * ram-space varnode, which is how a direct-page SPC700 operand shows up.
+	 */
+	static boolean touchesNoMemory(Instruction instr) {
+		for (PcodeOp op : ops(instr)) {
+			if (op.getOpcode() == PcodeOp.LOAD || op.getOpcode() == PcodeOp.STORE) {
+				return false;
+			}
+			Varnode out = op.getOutput();
+			if (out != null && !out.isRegister() && !out.isUnique()) {
+				return false;
+			}
+			for (int i = 0; i < op.getNumInputs(); i++) {
+				Varnode in = op.getInput(i);
+				if (!in.isConstant() && !in.isRegister() && !in.isUnique()) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -1361,7 +1386,7 @@ final class PcodeShapes {
 				return null;
 			}
 			Val v = trace(idx, cond);
-			BitRef ref = bitRef(v, false);
+			BitRef ref = bitRef(v);
 			if (ref != null) {
 				return flagBranch(ref, true);
 			}
@@ -1383,7 +1408,7 @@ final class PcodeShapes {
 						return null;
 					}
 					Val av = trace(v.op, a);
-					BitRef r = bitRef(av, false);
+					BitRef r = bitRef(av);
 					if (r == null) {
 						return null;
 					}
@@ -1407,16 +1432,16 @@ final class PcodeShapes {
 
 		/**
 		 * Resolves {@code v} to "bit b of register r" through {@code (x >> c) & 1} and plain 0/1
-		 * flag registers, or null. A raw read of the SPC700 {@code PSW} counts only once masked or
-		 * shifted to a single bit.
+		 * flag registers, or null. (No CPU here packs flags into one register any more, so the shift
+		 * and mask shapes are kept only for a language that might.)
 		 */
-		private BitRef bitRef(Val v, boolean masked) {
+		private BitRef bitRef(Val v) {
 			if (v.kind == Val.LIVE) {
 				if (!v.vn.isRegister()) {
 					return null;
 				}
 				Register r = registerFor(v.vn);
-				if (r == null || (!masked && regs.psw() != null && regs.psw().equals(r))) {
+				if (r == null) {
 					return null;
 				}
 				return new BitRef(r, 0);
@@ -1433,12 +1458,12 @@ final class PcodeShapes {
 					x = m;
 					m = t;
 				}
-				return isConst(m, 1) ? bitRef(trace(v.op, x), true) : null;
+				return isConst(m, 1) ? bitRef(trace(v.op, x)) : null;
 			}
 			if (op.getOpcode() == PcodeOp.INT_RIGHT && op.getInput(1).isConstant()) {
 				int c = (int) op.getInput(1).getOffset();
 				Varnode x = op.getInput(0);
-				BitRef inner = bitRef(trace(v.op, x), masked || c == 8 * x.getSize() - 1);
+				BitRef inner = bitRef(trace(v.op, x));
 				return inner == null ? null : new BitRef(inner.reg(), inner.bit() + c);
 			}
 			return null;

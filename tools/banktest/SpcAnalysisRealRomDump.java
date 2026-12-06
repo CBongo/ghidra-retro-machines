@@ -88,6 +88,16 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 			}
 			census(spc, lines);
 			listRange(spc, lines);
+			decompileAt(spc, lines);
+			if (System.getenv("GRM_SPC_ERRORS") != null) {
+				// Diagnostic, off by default (grm-c9d.10): each Error bookmark's address and text.
+				var bi = spc.getBookmarkManager().getBookmarksIterator("Error");
+				while (bi.hasNext()) {
+					Bookmark b = bi.next();
+					lines.add("ERRORBM " + b.getAddress() + " " + b.getCategory() + ": " +
+						b.getComment());
+				}
+			}
 		}
 		finally {
 			spc.release(this);
@@ -134,6 +144,48 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 			if (at >= lo && at <= hi) {
 				lines.add("LIST " + in.getMinAddress() + " " + in);
 			}
+		}
+	}
+
+	/**
+	 * GRM_SPC_DECOMP=addr (hex): diagnostic decompile of the function containing that address,
+	 * off by default (grm-c9d.10). Prints the decompiler's error message, its recovered jump
+	 * tables, and the C text, each line prefixed DECOMP.
+	 */
+	private void decompileAt(ProgramDB spc, List<String> lines) {
+		String at = System.getenv("GRM_SPC_DECOMP");
+		if (at == null) {
+			return;
+		}
+		ghidra.program.model.address.Address a =
+			spc.getAddressFactory().getDefaultAddressSpace().getAddress(Long.parseLong(at, 16));
+		ghidra.program.model.listing.Function f = spc.getFunctionManager().getFunctionContaining(a);
+		if (f == null) {
+			lines.add("DECOMP no function contains " + a);
+			return;
+		}
+		ghidra.app.decompiler.DecompInterface di = new ghidra.app.decompiler.DecompInterface();
+		try {
+			di.toggleJumpLoads(true);
+			di.openProgram(spc);
+			ghidra.app.decompiler.DecompileResults res = di.decompileFunction(f, 60, monitor);
+			lines.add("DECOMP function " + f.getEntryPoint() + " completed " +
+				res.decompileCompleted() + " error " + res.getErrorMessage().replace('\n', '|'));
+			if (res.getHighFunction() != null) {
+				for (ghidra.program.model.pcode.JumpTable jt : res.getHighFunction()
+						.getJumpTables()) {
+					lines.add("DECOMP jumptable " + jt.getSwitchAddress() + " cases " +
+						jt.getCases().length);
+				}
+			}
+			if (res.getDecompiledFunction() != null) {
+				for (String s : res.getDecompiledFunction().getC().split("\n")) {
+					lines.add("DECOMP " + s);
+				}
+			}
+		}
+		finally {
+			di.dispose();
 		}
 	}
 

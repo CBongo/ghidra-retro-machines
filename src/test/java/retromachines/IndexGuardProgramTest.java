@@ -141,6 +141,7 @@ public class IndexGuardProgramTest extends AbstractProgramTest {
 		assertEquals(127, span.last());
 		assertTrue(span.evidence(), span.evidence().contains("caller 0ca2"));
 		assertTrue(span.evidence(), span.evidence().contains("BCC not taken"));
+		assertTrue("found through a caller", span.viaCaller());
 	}
 
 	@Test
@@ -198,9 +199,59 @@ public class IndexGuardProgramTest extends AbstractProgramTest {
 		assertNotNull(sw);
 		IndexGuardRecovery.Span span = IndexGuardRecovery.recover(program, sw, addr(0x800), 2);
 		assertNotNull(span);
+		assertFalse("in-function guard", span.viaCaller());
 		assertEquals(0, span.first());
 		assertEquals(15, span.last());
 		assertTrue(span.evidence(), span.evidence().contains("BCS not taken"));
+	}
+
+	/**
+	 * grm-c9d.10, Lufia's shape in function: {@code CMP A,#$f0 / BCC end / pin / ADC|SBC / ASL A /
+	 * MOV X,A / JMP [!$0800+X]} with the carry pin and the add as given.
+	 */
+	private IndexGuardRecovery.Span biasedSwitch(String pinAndAdd, String guard) throws Exception {
+		builder.setBytes("0xd00", guard + " " + pinAndAdd + " 1c 5d 1f 00 08 6f", true);
+		builder.disassemble("0xd00", 20, true);
+		var sw = program.getListing().getInstructionAt(addr(0xd09));
+		return sw == null ? null : IndexGuardRecovery.recover(program, sw, addr(0x800), 2);
+	}
+
+	@Test
+	public void setcSbcImmediateBiasesTheRange() throws Exception {
+		// CMP A,#$f0 / BCC +8 / SETC / SBC A,#$f0: A in 0..15, 16 slots
+		IndexGuardRecovery.Span span = biasedSwitch("80 a8 f0", "68 f0 90 08");
+		assertNotNull(span);
+		assertEquals(0, span.first());
+		assertEquals(15, span.last());
+	}
+
+	@Test
+	public void clrcAdcImmediateBiasesTheRange() throws Exception {
+		// CMP A,#8 / BCS +8 / CLRC / ADC A,#$10: A in 16..23 -> slots 16..23
+		IndexGuardRecovery.Span span = biasedSwitch("60 88 10", "68 08 b0 08");
+		assertNotNull(span);
+		assertEquals(16, span.first());
+		assertEquals(23, span.last());
+	}
+
+	@Test
+	public void sbcAfterANopDeclines() throws Exception {
+		assertNull(biasedSwitch("00 a8 f0", "68 f0 90 08")); // carry unknown
+	}
+
+	@Test
+	public void sbcAfterClrcDeclines() throws Exception {
+		assertNull(biasedSwitch("60 a8 f0", "68 f0 90 08")); // SBC needs carry set
+	}
+
+	@Test
+	public void adcAfterSetcDeclines() throws Exception {
+		assertNull(biasedSwitch("80 88 f0", "68 f0 90 08")); // ADC needs carry clear
+	}
+
+	@Test
+	public void addThatWrapsTheRangeDeclines() throws Exception {
+		assertNull(biasedSwitch("60 88 08", "68 f0 90 08")); // f0..ff + 8 straddles 256
 	}
 
 	// ---- grm-c9d.8.5: the read ends at a referenced entry -----------------------------------

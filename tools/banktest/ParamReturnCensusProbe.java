@@ -29,8 +29,7 @@
 // Limits (also in the bead notes): calls are opaque (they clobber everything for the walk);
 // the register-restored test is a heuristic (a push of the register anywhere in the function
 // counts as "saved"); 65816 direct-page cells are NOT modelled (no ZP cases there); SPC700
-// flags live as bit slices of PSW so they are lumped into one "flag" resource without
-// constant-carry detection. Run as REALROM_EXTRA_POSTSCRIPT. Read-only.
+// flags are dedicated CF/ZF/NF registers since grm-c9d.10, like the 6502. Run as REALROM_EXTRA_POSTSCRIPT. Read-only.
 //@category RetroMachines.Test
 
 import java.io.FileWriter;
@@ -217,15 +216,6 @@ public class ParamReturnCensusProbe extends GhidraScript {
 			setRange(C, cf);
 			setRange(Z, firstOf("ZF", "Z"));
 			setRange(N, firstOf("NF", "N"));
-		}
-		else {
-			Register psw = currentProgram.getRegister("PSW");
-			if (psw != null) {
-				carryConst = false;
-				setRange(C, psw);
-				lo[Z] = hi[Z] = -1;
-				lo[N] = hi[N] = -1;
-			}
 		}
 	}
 
@@ -707,10 +697,6 @@ public class ParamReturnCensusProbe extends GhidraScript {
 				samples);
 			add(cases, "n_ret_callerOnly", false, (cs.afterBranch & (1 << N)) != 0, f, cs,
 				samples);
-		}
-		else if (lo[C] >= 0) {
-			// SPC700: one lumped PSW resource, no per-flag split.
-			add(cases, "psw_branch_callerOnly", false, cBranch, f, cs, samples);
 		}
 		if (zpEnabled) {
 			add(cases, "zp_in", !ce.zpIn.isEmpty(), cs.zpSet, f, cs, samples);

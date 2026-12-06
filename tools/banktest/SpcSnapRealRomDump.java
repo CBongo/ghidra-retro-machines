@@ -126,6 +126,13 @@ public class SpcSnapRealRomDump extends GhidraScript {
 		println("REALROM count instructions " + currentProgram.getListing().getNumInstructions());
 		println("REALROM count functions " + currentProgram.getFunctionManager().getFunctionCount());
 		println("REALROM count bookmarks.error " + errors);
+		if (System.getenv("GRM_SPC_FUNCS") != null) {
+			// Diagnostic, off by default (grm-c9d.10): every function's entry, name and source.
+			for (var f : currentProgram.getFunctionManager().getFunctions(true)) {
+				println("FUNC " + f.getEntryPoint() + " " + f.getName() + " " +
+					f.getSymbol().getSource());
+			}
+		}
 		out.end();
 	}
 

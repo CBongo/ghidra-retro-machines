@@ -67,12 +67,32 @@ final class IndexGuard {
 	/** Most branches a chain between one CMP and the path analysed may hold. */
 	static final int MAX_CHAIN = 3;
 
-	/** The register-to-register maps carried along a straight run; plain copies are not listed. */
-	enum Op {
-		/** {@code ASL A}: x2, modulo 256. */
-		ASL1,
+	/** The kinds of register map {@link Op} carries. */
+	enum Kind {
+		/** {@code ASL A}: x2, modulo 2^bits. */
+		ASL,
 		/** {@code LSR A}: logical shift right by one. */
-		LSR1
+		LSR,
+		/** Add the constant {@link Op#k()}, modulo 2^bits (negative for a subtraction). */
+		ADD
+	}
+
+	/**
+	 * A register-to-register map carried along a straight run; plain copies are not listed.
+	 * {@code k} is meaningful only for {@link Kind#ADD}: {@code SEC / SBC #n} is {@code add(-n)} and
+	 * {@code CLC / ADC #n} is {@code add(n)} (the carry pinned by the instruction before, decimal
+	 * mode assumed off, grm-c9d.10).
+	 */
+	record Op(Kind kind, int k) {
+		/** {@code ASL A}: x2, modulo 2^bits. */
+		static final Op ASL1 = new Op(Kind.ASL, 0);
+		/** {@code LSR A}: logical shift right by one. */
+		static final Op LSR1 = new Op(Kind.LSR, 0);
+
+		/** {@code reg := reg + k} modulo 2^bits. */
+		static Op add(int k) {
+			return new Op(Kind.ADD, k);
+		}
 	}
 
 	/** {@code lo, lo+step, ..., hi}: {@code step >= 1}, {@code (hi - lo) % step == 0}. */
@@ -144,8 +164,16 @@ final class IndexGuard {
 	/** {@link #apply(Range, Op)} for a register of {@code bits} (8 or 16) bits; wraps mod {@code 2^bits}. */
 	static Range apply(Range r, Op op, int bits) {
 		int mod = 1 << bits;
-		switch (op) {
-			case ASL1:
+		switch (op.kind()) {
+			case ADD:
+				// the image is contiguous only if the whole range stays inside one 2^bits block
+				long lo = (long) r.lo() + op.k();
+				long hi = (long) r.hi() + op.k();
+				if (Math.floorDiv(lo, mod) != Math.floorDiv(hi, mod)) {
+					return null;
+				}
+				return new Range(Math.floorMod(lo, mod), Math.floorMod(hi, mod), r.step());
+			case ASL:
 				// 2x stays in one 2^bits-block only if the whole range is below half or at/above half
 				if (r.hi() * 2 < mod) {
 					return new Range(r.lo() * 2, r.hi() * 2, r.step() * 2);
@@ -154,7 +182,7 @@ final class IndexGuard {
 					return new Range(r.lo() * 2 - mod, r.hi() * 2 - mod, r.step() * 2);
 				}
 				return null;
-			case LSR1:
+			case LSR:
 				if (r.step() == 1) {
 					return new Range(r.lo() >> 1, r.hi() >> 1, 1);
 				}

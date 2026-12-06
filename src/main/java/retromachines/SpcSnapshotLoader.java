@@ -635,8 +635,9 @@ public class SpcSnapshotLoader extends AbstractProgramWrapperLoader {
 						"snapshot was taken, usually a driver wait loop or mid-routine, not the " +
 						"driver's start.";
 			if ((psw & 0x20) != 0) {
-				note += " The captured PSW has P set (direct page $0100); the language models " +
-					"P at run time, so direct-page operands decode relative to P=0.";
+				note += " The captured PSW has P set (direct page $0100); the language treats " +
+					"P as a register and assumes P=0 at function entry, so this function's " +
+					"direct-page operands are shown against page $0000 until a SETP.";
 			}
 			AnalyzerCommentRecord.set(program, a, CommentType.PLATE, note + chainNote);
 		}

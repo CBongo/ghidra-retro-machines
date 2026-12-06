@@ -1495,6 +1495,7 @@
 
 :BRK is op=0x0F {
 	push16(inst_next);
+	packPSW();
 	push8(PSW);
 
 	$(BF) = 1;
@@ -1519,6 +1520,7 @@
 	# current SP and must come off FIRST (confirmed against the vectors, grm-c9d.3 increment 8 --
 	# popping PC first reads PSW's bytes as part of the address and vice versa).
 	pop8(PSW);
+	unpackPSW();
 	pop16(PC);
 
 	return [PC];
@@ -1533,7 +1535,7 @@
 
 :PUSH Y is op=0x6D & Y { push8(Y); }
 
-:PUSH PSW is op=0x0D & PSW { push8(PSW); }
+:PUSH PSW is op=0x0D & PSW { packPSW(); push8(PSW); }
 
 :POP A is op=0xAE & A { pop8(A); }
 
@@ -1541,7 +1543,7 @@
 
 :POP Y is op=0xEE & Y { pop8(Y); }
 
-:POP PSW is op=0x8E & PSW { pop8(PSW); }
+:POP PSW is op=0x8E & PSW { pop8(PSW); unpackPSW(); }
 
 #======================================================#
 # Table C-18: Bit Operation Commands                   #

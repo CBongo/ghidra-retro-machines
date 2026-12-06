@@ -41,10 +41,12 @@ import ghidra.program.model.lang.Register;
  * NOTE {@code C} is the accumulator here and the carry flag is {@code CF}), {@code X}/{@code Y}
  * with low halves {@code XLow}/{@code YLow}, {@code SP} (3 bytes) with the views {@code SPLow},
  * {@code SPHigh}, {@code S16}; flags {@code CF ZF NF VF DF} (also separate 0/1 registers).</li>
- * <li><b>SPC700</b> -- {@code A X Y}, {@code SP} (2 bytes). There are NO separate flag registers: the
- * flags are bits of {@code PSW}, so {@link #carry()} etc. are {@link FlagRef}s naming {@code PSW}
- * and a bit index ({@code CF}=0, {@code ZF}=1, {@code VF}=6, {@code NF}=7). The SPC700 has no
- * decimal flag ({@code H} is half-carry) so {@link #decimal()} is {@code null}.</li>
+ * <li><b>SPC700</b> -- {@code A X Y}, {@code SP} (2 bytes), flags {@code CF ZF IF HF BF PF VF NF} as
+ * separate 1-byte 0/1 registers (grm-c9d.10; {@code PF} is the direct-page select). {@code PSW}
+ * survives only as the packed byte built at {@code PUSH PSW}/{@code BRK} and split at
+ * {@code POP PSW}/{@code RETI}; {@link #psw()} still returns it (and doubles as the "this is an
+ * SPC700" test) and {@link #isFlagStorage} counts it. The SPC700 has no decimal flag ({@code H}
+ * is half-carry) so {@link #decimal()} is {@code null}.</li>
  * </ul>
  * Instances are cached per {@link Language}.
  */
@@ -57,8 +59,7 @@ final class CpuRegs {
 
 	/**
 	 * Where a flag lives: bit {@code bit} of register {@code reg}. For a dedicated 0/1 flag
-	 * register (6502, 65816) {@code bit} is 0 and {@code reg} is that flag register; for the SPC700
-	 * {@code reg} is {@code PSW}.
+	 * register (6502, 65816, SPC700) {@code bit} is 0 and {@code reg} is that flag register.
 	 */
 	record FlagRef(FlagKind kind, Register reg, int bit) {}
 
@@ -123,10 +124,10 @@ final class CpuRegs {
 		}
 		else if (p != null && lang.getRegister("YA") != null) {
 			psw = p;
-			carry = new FlagRef(FlagKind.CARRY, p, 0);
-			zero = new FlagRef(FlagKind.ZERO, p, 1);
-			overflow = new FlagRef(FlagKind.OVERFLOW, p, 6);
-			negative = new FlagRef(FlagKind.NEGATIVE, p, 7);
+			carry = flag(FlagKind.CARRY, "CF");
+			zero = flag(FlagKind.ZERO, "ZF");
+			overflow = flag(FlagKind.OVERFLOW, "VF");
+			negative = flag(FlagKind.NEGATIVE, "NF");
 			decimal = null;
 		}
 		else {
@@ -208,7 +209,7 @@ final class CpuRegs {
 		return spViews;
 	}
 
-	/** The SPC700's {@code PSW} (flags live in its bits), or null elsewhere. */
+	/** The SPC700's packed {@code PSW} (only live at push/pop; the flags are separate registers), or null elsewhere. */
 	Register psw() {
 		return psw;
 	}
@@ -258,9 +259,9 @@ final class CpuRegs {
 				return true;
 			}
 		}
-		// the remaining status bits (6502 B/I, 65816 IF/BF) and the packed 6502 P register
+		// the remaining status bits (6502 B/I, 65816 IF/BF, SPC700 IF/BF/HF/PF) and the packed 6502 P register
 		// (on the 65816 "B" is the accumulator's high byte, not a flag)
-		for (String n : new String[] { "B", "I", "P", "IF", "BF" }) {
+		for (String n : new String[] { "B", "I", "P", "IF", "BF", "HF", "PF" }) {
 			Register o = language.getRegister(n);
 			if (o != null && o.equals(r) && !(n.equals("B") && accWide != null)) {
 				return true;

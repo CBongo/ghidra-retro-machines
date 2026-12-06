@@ -21,13 +21,13 @@ import java.util.List;
  * Describes how a single-byte packed status register decomposes into named flag bits, purely
  * for {@link VectorRunner} mismatch reporting.
  *
- * <p>SPC700's PSW has no per-flag Ghidra register -- the flags are sleigh {@code @define}
- * bitranges over one {@code PSW} register (bead grm-c9d.1/grm-c9d.2 design discussion):
- * {@code PSW[0,1]}=C, {@code [1,1]}=Z, {@code [2,1]}=I, {@code [3,1]}=H, {@code [4,1]}=B,
- * {@code [5,1]}=P, {@code [6,1]}=V, {@code [7,1]}=N. A raw byte diff ({@code "PSW 0x91 != 0x11"})
- * is nearly useless to whoever is rewriting the semantics; this decomposes both sides into named
- * bits so {@link VectorRunner} can report exactly which flag(s) differ (e.g. {@code "PSW.C 1 !=
- * 0"}), which is the actionable form.
+ * <p>SPC700's packed PSW byte (the vectors' {@code psw} field) is C=0, Z=1, I=2, H=3, B=4, P=5,
+ * V=6, N=7. Since grm-c9d.10 the language keeps those flags in eight separate registers
+ * ({@code CF ZF IF HF BF PF VF NF}), so {@code Spc700VectorHarnessSupport} uses this layout to
+ * split the vectors' byte into per-flag fields and reports mismatches as {@code "PSW.C 1 != 0"}
+ * itself. {@link #diff} (decomposing one register's raw diff) is still available to any harness
+ * whose language does keep a packed register, which is the actionable form compared with a raw
+ * byte diff ({@code "PSW 0x91 != 0x11"}).
  *
  * <p>Language-agnostic: nothing here is SPC700-specific. A caller wires up whichever
  * {@link FlagBit} list matches the register it is decomposing; a language with no packed status

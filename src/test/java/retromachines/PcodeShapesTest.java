@@ -112,8 +112,9 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 
 		CpuRegs spc = regs(ins(LSPC, "00"));
 		assertEquals("PSW", spc.psw().getName());
-		assertEquals(0, spc.carry().bit());
-		assertEquals(7, spc.negative().bit());
+		assertEquals("CF", spc.carry().reg().getName());
+		assertEquals("NF", spc.negative().reg().getName());
+		assertEquals(0, spc.negative().bit());
 		assertNull("SPC700 has no decimal flag", spc.decimal());
 		assertNull(spc.xLow());
 	}

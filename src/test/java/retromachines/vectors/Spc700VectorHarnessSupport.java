@@ -43,20 +43,63 @@ import retromachines.vectors.VectorRunner.CaseResult;
  * <p>Language id and register names: {@code SPC700:LE:16:retro} (bead grm-c9d.1's vendored
  * SPCdra decode table -- deliberately not upstream SPCdra's own {@code spc700:LE:16:default}
  * id, so both can be installed side by side; see {@code Spc700LanguageTest}), registers
- * {@code PC/A/X/Y/SP/PSW}.
+ * {@code PC/A/X/Y/SP}.
+ *
+ * <p><b>The vectors' packed {@code psw} byte</b> has no live register in the language since
+ * grm-c9d.10: the flags are eight separate 0/1 registers {@code CF ZF IF HF BF PF VF NF}, and
+ * {@code PSW} is only the packed form built/split at PUSH/POP PSW, BRK and RETI. Like the 6502
+ * and 65816 harnesses, {@link #adapt} replaces {@code psw} in both the initial and final maps
+ * with one synthetic field per flag, named {@code psw.c}, {@code psw.z}, ... so a mismatch still
+ * reads {@code "PSW.C 1 != 0"} and {@link VectorHarnessCommon#fieldNameOf} still reduces it to
+ * {@code PSW}. Comparing the final flags covers POP PSW/RETI's unpack; PUSH PSW/BRK's pack is
+ * covered by the stack-RAM comparison.
  */
 final class Spc700VectorHarnessSupport {
 
 	static final String LANGUAGE_ID = "SPC700:LE:16:retro";
 
-	/** Vector JSON field name -> guessed Ghidra register name; see class doc. */
-	private static final Map<String, String> REGISTER_NAMES = Map.of(
-		"pc", "PC",
-		"a", "A",
-		"x", "X",
-		"y", "Y",
-		"sp", "SP",
-		"psw", "PSW");
+	/** Vector JSON field name -> Ghidra register name; the {@code psw.*} entries are synthetic
+	 *  fields {@link #adapt} manufactures from {@code psw} -- see class doc. */
+	private static final Map<String, String> REGISTER_NAMES = new LinkedHashMap<>();
+	static {
+		REGISTER_NAMES.put("pc", "PC");
+		REGISTER_NAMES.put("a", "A");
+		REGISTER_NAMES.put("x", "X");
+		REGISTER_NAMES.put("y", "Y");
+		REGISTER_NAMES.put("sp", "SP");
+		for (FlagLayout.FlagBit bit : FlagLayout.SPC700_PSW.fields()) {
+			REGISTER_NAMES.put(pswField(bit), bit.name() + "F");
+		}
+	}
+
+	private static String pswField(FlagLayout.FlagBit bit) {
+		return "psw." + bit.name().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * Replaces the packed {@code psw} field of both maps with one synthetic 0/1 field per flag
+	 * (see class doc). Every other field passes through unchanged.
+	 */
+	static VectorCase adapt(VectorCase c) {
+		return new VectorCase(c.name(), adaptRegs(c.initialRegs()), c.initialRam(),
+			adaptRegs(c.finalRegs()), c.finalRam());
+	}
+
+	private static Map<String, Integer> adaptRegs(Map<String, Integer> raw) {
+		Map<String, Integer> out = new LinkedHashMap<>();
+		for (Map.Entry<String, Integer> e : raw.entrySet()) {
+			if (!e.getKey().equals("psw")) {
+				out.put(e.getKey(), e.getValue());
+			}
+		}
+		Integer psw = raw.get("psw");
+		if (psw != null) {
+			for (FlagLayout.FlagBit bit : FlagLayout.SPC700_PSW.fields()) {
+				out.put(pswField(bit), bit.valueIn(psw));
+			}
+		}
+		return out;
+	}
 
 	private Spc700VectorHarnessSupport() {
 	}
@@ -102,7 +145,7 @@ final class Spc700VectorHarnessSupport {
 
 	static VectorRunner newRunner(Language language) {
 		return new VectorRunner(language, registerMap(language), "pc",
-			Map.of("psw", FlagLayout.SPC700_PSW), VectorRunner.DEFAULT_REBUILD_INTERVAL,
+			Map.of(), VectorRunner.DEFAULT_REBUILD_INTERVAL,
 			DECODE_BOUNDARY_WINDOW_BYTES);
 	}
 
@@ -165,8 +208,8 @@ final class Spc700VectorHarnessSupport {
 		int passed = 0;
 		int decodeBoundary = 0;
 		TreeSet<String> mismatchedFields = new TreeSet<>();
-		for (VectorCase c : cases) {
-			CaseResult result = runner.run(c);
+		for (VectorCase raw : cases) {
+			CaseResult result = runner.run(adapt(raw));
 			if (result.decodeBoundary()) {
 				// A harness artifact (see VectorRunner#isDecodeBoundaryCase), not a semantic
 				// verdict -- excluded from both the numerator and denominator below, and counted

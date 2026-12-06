@@ -34,8 +34,9 @@ import ghidra.program.model.symbol.Reference;
 /**
  * grm-c9d.8.2: recovers the index range of a register-indexed jump from a {@code CMP reg,#imm} /
  * {@code BCC|BCS} guard, and reads the table slots that range reaches. The Ghidra-facing half of
- * {@link IndexGuard}; a match is by mnemonic ({@code CMP/CPX/CPY}, {@code BCC/BCS}, {@code ASL/LSR},
- * the register moves), which is the same spelling on 6502, 65C02 and SPC700, so there is one
+ * {@link IndexGuard}; the compare, the branch flag, {@code ASL/LSR}, register copies and the carry
+ * set/clear are read off the p-code, and only {@code ADC/SBC #imm} is matched by mnemonic. The
+ * spellings are the same on 6502, 65C02 and SPC700, so there is one
  * adapter and no per-CPU one. Super Mario World's SPC700 driver, whose decompiler table is wrong at
  * BOTH ends:
  * <pre>
@@ -44,6 +45,13 @@ import ghidra.program.model.symbol.Reference;
  * </pre>
  * Slots 90..127 of the table at $0EDC (so $0F90..$0FDA), where the decompiler read slots 0..92.
  *
+ * <p>Lufia's SPC700 driver biases the index before doubling it (grm-c9d.10):
+ * <pre>
+ *   214d CMP A,#$F0 / 214f BCC +3 / 2151 JMP $21A6                   ; only caller: A in f0..ff
+ *   21a6 SETC / 21a7 SBC A,#$F0 / 21a9 ASL A / 21aa MOV X,A / 21ab JMP [!$21AE+X]
+ * </pre>
+ * {@code SETC / SBC A,#$F0} is A - $F0, so A in 00..0f and the table has 16 slots at $21AE.
+ *
  * <p><b>What must hold</b> for a range to be claimed (each failure declines, never guesses):
  * <ul>
  * <li>the switch instruction itself names the index register and the table base (the
@@ -51,7 +59,11 @@ import ghidra.program.model.symbol.Reference;
  * <li>walking back from it, every instruction is entered only by falling through from the one
  * before, until either a guard or the routine's entry; each one either leaves the index register
  * alone (checked on its p-code, not by mnemonic), or is a modelled move: a register copy,
- * {@code ASL A}, {@code LSR A};
+ * {@code ASL A}, {@code LSR A}, or adding a constant: {@code SBC A,#n} entered only by falling
+ * through from an instruction that sets carry (6502 {@code SEC}, SPC700 {@code SETC}) is
+ * {@code A - n}, and {@code ADC A,#n} after a carry clear is {@code A + n}, modulo 256 and only
+ * when the range does not wrap across the modulus (8-bit register only; a 16-bit accumulator
+ * declines). Decimal mode is assumed off, as everywhere else in constant evaluation (grm-lly5);
  * <li>a guard is {@code CMP reg,#imm} immediately followed by {@code BCC}/{@code BCS}, with the
  * path being analysed reaching the next instruction only by that branch NOT being taken (the
  * branch is entered from nowhere else), and {@code reg} being the register tracked at that point;
@@ -69,8 +81,12 @@ final class IndexGuardRecovery {
 	/** Straight-line instructions walked back before giving up; the chains are a handful long. */
 	private static final int MAX_RUN = 32;
 
-	/** The slots (relative to the table base, in entries) the guard says the dispatch reaches. */
-	record Span(int first, int last, String evidence) {}
+	/**
+	 * The slots (relative to the table base, in entries) the guard says the dispatch reaches.
+	 * {@code viaCaller}: the range came from guards in a CALLER (the routine's entry was reached
+	 * and every caller walked), so a decompile of the routine on its own cannot see it (grm-c9d.10).
+	 */
+	record Span(int first, int last, String evidence, boolean viaCaller) {}
 
 	/**
 	 * The slot span the guards in front of {@code sw} allow, or null when none can be recovered.
@@ -102,8 +118,10 @@ final class IndexGuardRecovery {
 		if (span == null) {
 			return null;
 		}
+		// fromCallers records one "caller <addr>" note per caller it walked, and only it does
+		boolean viaCaller = notes.stream().anyMatch(n -> n.startsWith("caller "));
 		return new Span(span[0], span[1], String.join("; ", notes) + " -> " + index.getName() +
-			" " + r + " -> slots " + span[0] + ".." + span[1]);
+			" " + r + " -> slots " + span[0] + ".." + span[1], viaCaller);
 	}
 
 	/**
@@ -393,8 +411,14 @@ final class IndexGuardRecovery {
 			}
 			return src; // reg was just copied from src: track src instead
 		}
-		Register acc = CpuRegs.of(program.getLanguage()).acc();
+		CpuRegs cpu = CpuRegs.of(program.getLanguage());
+		Register acc = cpu.acc();
 		if (acc != null && sameRegister(acc, reg)) {
+			Integer k = carryPinnedAdd(program, prev, acc, w);
+			if (k != null) {
+				opsBackward.add(IndexGuard.Op.add(k));
+				return reg;
+			}
 			if (PcodeShapes.shiftLeftBy1(prev, reg)) {
 				opsBackward.add(IndexGuard.Op.ASL1);
 				return reg;
@@ -405,6 +429,61 @@ final class IndexGuardRecovery {
 			}
 		}
 		return writes(prev, reg) ? null : reg;
+	}
+
+	/**
+	 * grm-c9d.10: {@code k} when {@code prev} is {@code SBC #n} (k = -n) or {@code ADC #n} (k = +n)
+	 * on the 8-bit accumulator with the carry pinned by the instruction before it: that one must set
+	 * carry to 1 for SBC / clear it to 0 for ADC (read off its p-code), must not itself write the
+	 * accumulator, and {@code prev} must be entered only by falling through from it. Matched by
+	 * mnemonic (the ADC/SBC p-code differs on every CPU and branches on decimal mode); decimal mode
+	 * is assumed off. Null otherwise.
+	 */
+	private static Integer carryPinnedAdd(Program program, Instruction prev, Register acc, int w) {
+		String mnem = prev.getMnemonicString().toUpperCase(Locale.ROOT);
+		boolean sbc = mnem.equals("SBC");
+		if (w != 8 || acc.getMinimumByteSize() != 1 || (!sbc && !mnem.equals("ADC")) ||
+			IndexWidth.wideAccumulator(prev)) {
+			return null;
+		}
+		Long imm = null;
+		boolean accOperand = false;
+		for (int i = 0; i < prev.getNumOperands(); i++) {
+			for (Object o : prev.getOpObjects(i)) {
+				if (o instanceof Scalar s) {
+					if (imm != null) {
+						return null;
+					}
+					imm = s.getUnsignedValue() & 0xff;
+				}
+				else if (o instanceof Register r) {
+					accOperand |= sameRegister(r, acc);
+				}
+				else {
+					return null; // a memory or other operand: the value is not a constant
+				}
+			}
+		}
+		CpuRegs.FlagRef carry = CpuRegs.of(program.getLanguage()).carry();
+		if (imm == null || carry == null || prev.getFallFrom() == null ||
+			!PcodeShapes.touchesNoMemory(prev)) { // the scalar is an immediate, not an address
+			return null;
+		}
+		for (Reference ref : program.getReferenceManager().getReferencesTo(prev.getMinAddress())) {
+			if (!ref.getReferenceType().isFallthrough()) {
+				return null; // entered without the carry being pinned
+			}
+		}
+		Instruction pin = program.getListing().getInstructionAt(prev.getFallFrom());
+		if (pin == null || (pin.getFlowType().isFlow() && !pin.getFlowType().isFallthrough()) ||
+			PcodeShapes.writesRegister(pin, acc)) {
+			return null;
+		}
+		Long c = PcodeShapes.constantInto(pin, carry.reg());
+		if (c == null || c != (sbc ? 1 : 0) || (!accOperand && prev.getNumOperands() > 1)) {
+			return null;
+		}
+		return (int) (sbc ? -imm : imm);
 	}
 
 	/** Whether any p-code output of {@code instr} overlaps register {@code reg}. */

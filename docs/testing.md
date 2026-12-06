@@ -390,8 +390,9 @@ reasoning; the essentials:
   bank 0 every time regardless of `pbr` — wrong for nearly every case, since the corpus
   randomizes `pbr`. `withCounterAddressProvider` fixes this.
 - **`p` cannot be compared wholesale.** The language models N/V/D/I/Z/C as separate registers
-  (`NF VF DF IF ZF CF`) with no packed status register at all — unlike SPC700's single `PSW`
-  byte. `W65816VectorHarnessSupport` splits each case's `p` into synthetic
+  (`NF VF DF IF ZF CF`) with no packed status register at all — like SPC700 since grm-c9d.10 (its `PSW`
+  is only the packed push/pop form), and its harness splits `psw` the same way.
+  `W65816VectorHarnessSupport` splits each case's `p` into synthetic
   `p_n/p_v/p_d/p_i/p_z/p_c` fields that map onto those real registers before handing the case to
   `VectorRunner`. **Bits 5 (M) and 4 (X in native mode / B in emulation mode) are NEVER
   compared** — M has no program register in this language at all (only a context field, which

@@ -40,23 +40,39 @@ define register offset=0x00 size=2 [ YA _ ];
 define register offset=0x00 size=1 [ A Y X PSW ];
 define register offset=0x04 size=2 [ PC SP ];
 
-#define 	bitrange CF=PSW[0,1]
-#		bitrange ZF=PSW[1,1]
-#		bitrange IF=PSW[2,1]
-#		bitrange HF=PSW[3,1]
-#		bitrange BF=PSW[4,1]
-#		bitrange PF=PSW[5,1]
-#		bitrange VF=PSW[6,1]
-#		bitrange NF=PSW[7,1]
-#;
-@define CF "PSW[0,1]"
-@define ZF "PSW[1,1]"
-@define IF "PSW[2,1]"
-@define HF "PSW[3,1]"
-@define BF "PSW[4,1]"
-@define PF "PSW[5,1]"
-@define VF "PSW[6,1]"
-@define NF "PSW[7,1]"
+# Each PSW flag is its own 0/1 register (grm-c9d.10), the way stock Ghidra models the 6502
+# (N V B D I Z C), x86, ARM and PIC16 (whose RP bank-select bits are split out of STATUS exactly
+# as P is here). PSW is only the PACKED form: packPSW builds it where the whole byte is pushed
+# (PUSH PSW, BRK) and unpackPSW splits it where the whole byte is popped (POP PSW, RETI); nothing
+# else reads or writes PSW. Keeping the flags as bits of one PSW register made every flag write a
+# read-modify-write of PSW, so through any loop the decompiler could not prove P (bit 5) constant
+# and every direct-page address stayed ((PSW>>5)&1)<<8 | off -- which is what kept Lufia's
+# JMP [!$043D+X] (index loaded from $F6 in a poll loop) from resolving at all.
+define register offset=0x10 size=1 [ CF ZF IF HF BF PF VF NF ];
+
+@define CF "CF"
+@define ZF "ZF"
+@define IF "IF"
+@define HF "HF"
+@define BF "BF"
+@define PF "PF"
+@define VF "VF"
+@define NF "NF"
+
+macro packPSW() {
+	PSW = (NF << 7) | (VF << 6) | (PF << 5) | (BF << 4) | (HF << 3) | (IF << 2) | (ZF << 1) | CF;
+}
+
+macro unpackPSW() {
+	CF = PSW & 1;
+	ZF = (PSW >> 1) & 1;
+	IF = (PSW >> 2) & 1;
+	HF = (PSW >> 3) & 1;
+	BF = (PSW >> 4) & 1;
+	PF = (PSW >> 5) & 1;
+	VF = (PSW >> 6) & 1;
+	NF = (PSW >> 7) & 1;
+}
 
 define token opcode (8)
    op		= (0,7)

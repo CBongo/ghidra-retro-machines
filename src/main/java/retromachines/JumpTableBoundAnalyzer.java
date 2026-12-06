@@ -1569,9 +1569,13 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		int n = gt.targets().size();
-		if (gt.first() == 0 && n == slots) {
+		if (gt.first() == 0 && n == slots && !span.viaCaller()) {
 			return null; // the guard agrees with the decompiler: nothing to change
 		}
+		// grm-c9d.10: a guard found through a CALLER is applied even when it agrees. The decompile
+		// here may span the caller (a synthesized stand-in function), but once the routine is a
+		// function of its own, stock switch analysis decompiles it alone, loses the guard and
+		// over-reads (Lufia SPC700 21ab: 16 slots here, 128 later). Writing the bound makes it stick.
 		// One case per slot. An unused slot aliases the previous real target (the next one when it
 		// leads), see LeadingTrim.
 		List<Address> aliased = new ArrayList<>(gt.targets());

@@ -137,4 +137,29 @@ public class IndexGuardTest {
 			IndexGuard.apply(new Range(0x8000, 0x800f, 1), IndexGuard.Op.ASL1, 16));
 		assertNull(IndexGuard.apply(new Range(0x7ff0, 0x800f, 1), IndexGuard.Op.ASL1, 16));
 	}
+
+	/** grm-c9d.10: add a constant (SBC after SETC, ADC after CLRC) shifts the whole range. */
+	@Test
+	public void addingAConstantShiftsTheRange() {
+		// Lufia 21a6: A in f0..ff, SBC #$f0, ASL A: 16 word slots
+		Range a = IndexGuard.fallThrough(Branch.BCC, 0xf0);
+		Range x = IndexGuard.apply(a, List.of(Op.add(-0xf0), Op.ASL1));
+		assertEquals(new Range(0, 0x1e, 2), x);
+		assertArrayEquals(new int[] { 0, 15 }, IndexGuard.slotSpan(x, 2));
+		assertEquals(new Range(0x10, 0x17, 1),
+			IndexGuard.apply(new Range(0, 7, 1), Op.add(0x10)));
+		assertEquals(new Range(2, 10, 4), IndexGuard.apply(new Range(6, 14, 4), Op.add(-4)));
+		// a range that wraps wholly past 2^bits is still one run
+		assertEquals(new Range(0x10, 0x1f, 1),
+			IndexGuard.apply(new Range(0xf0, 0xff, 1), Op.add(0x20)));
+		assertEquals(new Range(0x10f0, 0x10ff, 1),
+			IndexGuard.apply(new Range(0xf0, 0xff, 1), Op.add(0x1000), 16));
+	}
+
+	@Test
+	public void addingAConstantAcrossTheWrapDeclines() {
+		assertNull(IndexGuard.apply(new Range(0xf0, 0xff, 1), Op.add(8)));
+		assertNull(IndexGuard.apply(new Range(0x00, 0x0f, 1), Op.add(-8)));
+		assertNull(IndexGuard.apply(new Range(0xfff0, 0xffff, 1), Op.add(8), 16));
+	}
 }

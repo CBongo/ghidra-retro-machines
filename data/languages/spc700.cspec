@@ -30,6 +30,10 @@
       </output>
       <unaffected>
         <register name="SP"/>
+        <!-- grm-c9d.10: P (direct-page select) survives a CALL, so a caller's CLRP still pins its
+             direct-page addresses after one. Drivers set P once at boot; a callee that changes P
+             and does not restore it is the rare case this gives up. -->
+        <register name="PF"/>
       </unaffected>
     </prototype>
   </default_proto>

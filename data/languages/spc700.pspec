@@ -4,4 +4,14 @@
 
 <processor_spec>
   <programcounter register="PC"/>
+  <context_data>
+    <!-- grm-c9d.10: assume P=0 (direct page $0000) on entry to every function, as stock PIC16
+         assumes bank RP=0 and x86 DF=0. Sound drivers CLRP once at boot and run with P=0; code
+         that SETPs is still modelled exactly inside the function that does it. Only a callee
+         reached while P=1 is shown against the wrong page. A program can override this per
+         address through its register context. -->
+    <tracked_set space="ram">
+      <set name="PF" val="0"/>
+    </tracked_set>
+  </context_data>
 </processor_spec>
