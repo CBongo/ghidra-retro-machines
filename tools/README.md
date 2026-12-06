@@ -40,6 +40,7 @@ hardcoded.
 | Can routine A reach B through direct flow (static, on a kept project) | `ghidra-mcp/closure6502.py` |
 | Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
+| Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |
 | Draft an upstream issue or PR from a bead | `upstream-draft.py <bead>` |
 
