@@ -718,6 +718,25 @@ final class PcodeShapes {
 	}
 
 	/**
+	 * Whether {@code instr} reads memory: a {@code LOAD}, or an input varnode in a space other than
+	 * constants, registers and temporaries (a fixed-address operand such as a 6502 zero-page cell).
+	 */
+	static boolean readsMemory(Instruction instr) {
+		for (PcodeOp op : ops(instr)) {
+			if (op.getOpcode() == PcodeOp.LOAD) {
+				return true;
+			}
+			for (int i = 0; i < op.getNumInputs(); i++) {
+				Varnode in = op.getInput(i);
+				if (!in.isConstant() && !in.isRegister() && !in.isUnique()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether {@code instr} touches no memory at all: no {@code LOAD}/{@code STORE} and no input
 	 * or output in a space other than constants, registers and temporaries (so {@code ADC A,#imm}
 	 * qualifies and {@code ADC A,dp} / {@code ADC abs} do not). A fixed-address operand is a

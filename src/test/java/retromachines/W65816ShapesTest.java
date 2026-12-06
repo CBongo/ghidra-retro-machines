@@ -16,6 +16,7 @@
 package retromachines;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -247,5 +248,40 @@ public class W65816ShapesTest extends AbstractBundledLanguageTest {
 		assertNotNull(where, p);
 		assertEquals(where, role, p.role());
 		assertEquals(where, bytes, p.bytes());
+	}
+
+	/**
+	 * grm-9nxj.66: a 65816 direct-page operand ({@code LDX $9f}) decodes to one scalar exactly like
+	 * {@code LDX #$9f}; {@link MosOperands#isImmediateOperand} must tell them apart by the p-code.
+	 */
+	@Test
+	public void directPageOperandIsNotImmediate() throws Exception {
+		// opcode -> immediate? (native, M=1 X=1: every immediate is one byte)
+		int[][] cases = { { 0xa2, 1 }, { 0xa6, 0 }, { 0xa9, 1 }, { 0xa5, 0 }, { 0x29, 1 },
+			{ 0x25, 0 }, { 0xc9, 1 }, { 0xc5, 0 }, { 0xe0, 1 }, { 0xe4, 0 }, { 0x85, 0 },
+			{ 0x86, 0 }, { 0xc2, 1 }, { 0xe2, 1 } };
+		for (int[] c : cases) {
+			ProgramBuilder b = newBuilder("T", "65816:LE:24:retro");
+			b.createMemory(".ram", "0x0", 0x10000);
+			b.setBytes("0x0200", String.format("%02x 9f ea ea", c[0]), false);
+			String[] n = { "ctx_EF", "ctx_MF", "ctx_XF" };
+			int[] v = { 0, 1, 1 };
+			for (int k = 0; k < 3; k++) {
+				Register r = b.getProgram().getLanguage().getRegister(n[k]);
+				int tx = b.getProgram().startTransaction("c");
+				b.getProgram().getProgramContext().setValue(r, b.addr("0x0200"), b.addr("0x02ff"),
+					BigInteger.valueOf(v[k]));
+				b.getProgram().endTransaction(tx, true);
+			}
+			b.disassemble("0x0200", 2, true);
+			Instruction ins = b.getProgram().getListing().getInstructionAt(b.addr("0x0200"));
+			assertNotNull(String.format("%02x", c[0]), ins);
+			if (c[1] == 1) {
+				assertTrue(ins.toString(), MosOperands.isImmediateOperand(ins));
+			}
+			else {
+				assertFalse(ins.toString(), MosOperands.isImmediateOperand(ins));
+			}
+		}
 	}
 }

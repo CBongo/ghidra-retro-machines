@@ -1041,17 +1041,9 @@ final class IndexLoopRange {
 		return regChar(r);
 	}
 
-	/**
-	 * Whether the instruction's operand is written {@code #imm}. {@link MosOperands#isImmediateOperand}
-	 * cannot tell: a 65816 direct-page operand is also a lone scalar.
-	 */
-	private static boolean isHashImmediate(Instruction i) {
-		return i.getNumOperands() > 0 && i.getDefaultOperandRepresentation(0).startsWith("#");
-	}
-
 	/** An {@code AND #imm}'s immediate operand, else null. */
 	private static Scalar andImmediate(Instruction i) {
-		if (!"AND".equalsIgnoreCase(i.getMnemonicString()) || !isHashImmediate(i)) {
+		if (!"AND".equalsIgnoreCase(i.getMnemonicString()) || !MosOperands.isImmediateOperand(i)) {
 			return null;
 		}
 		for (Object o : i.getOpObjects(0)) {
@@ -1099,7 +1091,7 @@ final class IndexLoopRange {
 	 * null: immediate, indexed, indirect and stack-relative operands name no fixed cell.
 	 */
 	private static Long loadCell(Instruction i) {
-		if (i.getNumOperands() == 0 || isIndirect(i) || hasIndexReg(i) || isHashImmediate(i)) {
+		if (i.getNumOperands() == 0 || isIndirect(i) || hasIndexReg(i) || MosOperands.isImmediateOperand(i)) {
 			return null;
 		}
 		Reference found = null;

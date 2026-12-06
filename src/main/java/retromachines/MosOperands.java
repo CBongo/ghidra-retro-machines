@@ -380,13 +380,19 @@ final class MosOperands {
 			!PcodeShapes.writesRegister(instr, r) && !PcodeShapes.writesMemory(instr);
 	}
 
-	/** Whether {@code instr}'s operand is an immediate ({@code #imm}): its only operand object is a scalar. */
+	/**
+	 * Whether {@code instr}'s operand is an immediate ({@code #imm}): its only operand object is a
+	 * scalar AND the instruction neither reads nor writes (non-stack) memory. The scalar test alone
+	 * also accepts a 65816 direct-page operand ({@code LDX $9f} decodes to one scalar offset from D),
+	 * so the p-code decides (grm-9nxj.66).
+	 */
 	static boolean isImmediateOperand(Instruction instr) {
 		if (instr.getNumOperands() < 1) {
 			return false;
 		}
 		Object[] objs = instr.getOpObjects(0);
-		return objs.length == 1 && objs[0] instanceof Scalar;
+		return objs.length == 1 && objs[0] instanceof Scalar && !PcodeShapes.readsMemory(instr) &&
+			!PcodeShapes.writesMemory(instr);
 	}
 
 	/** Whether {@code instr} branches on Z, taken when it is clear ({@code BNE}). */
