@@ -191,6 +191,30 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 		assertFalse(RtsTrickDispatch.jsrPushesReturnMinusOne(stockJsr.getProgram()));
 	}
 
+	/** grm-a3l7 item 12 C: the accumulator compare / AND-mask shapes the jump-table cap walks. */
+	@Test
+	public void accumulatorCompareAndMaskShapes65816() throws Exception {
+		assertEquals(Long.valueOf(0x10), PcodeShapes.compareAccumulatorWithConstant(
+			ins(L65816, "c9 10", 0, 1, 0)));
+		assertEquals("16-bit A", Long.valueOf(0x1234), PcodeShapes.compareAccumulatorWithConstant(
+			ins(L65816, "c9 34 12", 0, 0, 0)));
+		assertNull("CPX #k compares X", PcodeShapes.compareAccumulatorWithConstant(
+			ins(L65816, "e0 10 00", 0, 1, 0)));
+		assertNull("CMP abs", PcodeShapes.compareAccumulatorWithConstant(
+			ins(L65816, "cd 00 10", 0, 1, 0)));
+		assertNull("SBC #k writes A", PcodeShapes.compareAccumulatorWithConstant(
+			ins(L65816, "e9 10", 0, 1, 0)));
+
+		assertEquals(Long.valueOf(0x0f), PcodeShapes.andAccumulatorConstant(
+			ins(L65816, "29 0f", 0, 1, 0)));
+		assertEquals("16-bit A", Long.valueOf(0x0fff), PcodeShapes.andAccumulatorConstant(
+			ins(L65816, "29 ff 0f", 0, 0, 0)));
+		assertNull("AND abs", PcodeShapes.andAccumulatorConstant(
+			ins(L65816, "2d 00 10", 0, 1, 0)));
+		assertNull("ORA #k", PcodeShapes.andAccumulatorConstant(ins(L65816, "09 0f", 0, 1, 0)));
+		assertNull("EOR #k", PcodeShapes.andAccumulatorConstant(ins(L65816, "49 0f", 0, 1, 0)));
+	}
+
 	@Test
 	public void transfers6502() throws Exception {
 		Instruction tax = ins(L6502, "aa");

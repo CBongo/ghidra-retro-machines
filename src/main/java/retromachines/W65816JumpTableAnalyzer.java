@@ -1252,8 +1252,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				boolean bcc = W65816Shapes.branchesOn(prev, CpuRegs.FlagKind.CARRY, false);
 				Instruction cmp = sawTax && (bcc || bcs) &&
 					!hasFlowInto(prev) ? fallsFrom(listing, prev) : null;
-				Long k = cmp != null &&
-					cmp.getMnemonicString().equalsIgnoreCase("CMP") ? immediate(cmp) : null;
+				Long k = cmp != null ? PcodeShapes.compareAccumulatorWithConstant(cmp) : null;
 				if (k == null) {
 					break;
 				}
@@ -1298,7 +1297,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				!PcodeShapes.writesRegister(cur, cr.accWide())) {
 				continue;
 			}
-			Long mask = mn.equals("AND") ? immediate(cur) : null;
+			Long mask = PcodeShapes.andAccumulatorConstant(cur);
 			if (mask != null) {
 				chain.add(new W65816JumpTables.IndexOp(W65816JumpTables.IndexOp.Kind.MASK, mask));
 				continue;
@@ -1316,7 +1315,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 
 	/** An instruction's immediate operand ({@code #k}), or null. */
 	private static Long immediate(Instruction in) {
-		if (in.getNumOperands() != 1 || !in.getDefaultOperandRepresentation(0).startsWith("#")) {
+		if (in.getNumOperands() != 1 || !MosOperands.isImmediateOperand(in)) {
 			return null;
 		}
 		for (Object o : in.getOpObjects(0)) {

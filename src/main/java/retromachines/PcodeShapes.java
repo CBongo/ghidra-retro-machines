@@ -747,6 +747,34 @@ final class PcodeShapes {
 		return null;
 	}
 
+	/**
+	 * The constant the accumulator ({@code A}, or {@code C} when wide) is compared with ({@code CMP
+	 * #k}): it sets flags from {@code A - k} but writes neither the accumulator nor memory. Null for
+	 * a compare of another register ({@code CPX #k}), a memory operand, or an instruction that
+	 * writes the accumulator ({@code SBC #k}).
+	 */
+	static Long compareAccumulatorWithConstant(Instruction instr) {
+		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		if (writesRegister(instr, regs.acc()) || writesRegister(instr, regs.accWide()) ||
+			writesMemory(instr)) {
+			return null;
+		}
+		Long k = compareImmediate(instr, regs.acc());
+		return k != null || regs.accWide() == null ? k : compareImmediate(instr, regs.accWide());
+	}
+
+	/**
+	 * The constant {@code k} of an instruction that writes the accumulator as {@code A & k}
+	 * ({@code AND #k}), or null: {@code AND abs} ANDs with a loaded value, {@code ORA #k} is an
+	 * OR.
+	 */
+	static Long andAccumulatorConstant(Instruction instr) {
+		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		Long k = bitOpConstant(instr, regs.acc(), PcodeOp.INT_AND);
+		return k != null || regs.accWide() == null ? k
+				: bitOpConstant(instr, regs.accWide(), PcodeOp.INT_AND);
+	}
+
 	/** An absolute-indexed load: {@code dst := *[base + index]} ({@code LDA abs,X}, SPC700 {@code MOV A,!abs+X}). */
 	record IndexedLoad(Register dst, Register index, long base) {}
 
