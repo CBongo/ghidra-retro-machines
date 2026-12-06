@@ -56,6 +56,21 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
+- [ ] **w_ff2: do the aliased switch values ever reach these three dispatchers at runtime?
+  (1.22)** (`grm-hf5h.39`, closed; candidate 23c.) Each site is `SEC; SBC #k; ASL; TAX;
+  JMP (table)` with an 8-bit accumulator. Because the `ASL` drops bit 7, `A = k+i` and
+  `A = (k+i)^0x80` index the same slot, and candidate 23c labels both:
+  - `FUN_01ee12` (switch at `01ee23`, `k = $A9`, 23 slots): intended `A = $A9..$BF`, alias `$29..$3F`
+  - `FUN_02c031` (`02c048`, `k = $C0`, 40 slots): intended `$C0..$E7`, alias `$40..$67`
+  - `FUN_02c8a5` (`02c8b6`, `k = $F0`, 16 slots): intended `$F0..$FF`, alias `$70..$7F`
+
+  In an emulator, breakpoint each function's entry and log `A` over normal play (battle, menus,
+  events). Does any caller ever pass a value in the alias range? Static callers would also do: what
+  `A` values do the `JSR`/`JSL`s into these functions load?
+  - **Why it matters:** if the alias values never occur, labelling them is just noise (`case 0x29:
+    case 0xa9:`). That would argue for a rule that keeps only the window that does not wrap (here
+    the one starting at `k`). If they do occur, both labels are real and 23c stays as is.
+
 ---
 
 ## 2. Def-use passes on untraced titles
