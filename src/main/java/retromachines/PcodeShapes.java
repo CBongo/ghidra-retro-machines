@@ -249,6 +249,47 @@ final class PcodeShapes {
 	}
 
 	/**
+	 * A plain store of one value to non-stack memory: the register whose entry value is stored
+	 * (null when the stored value is a constant, 65816 {@code STZ}) and the number of bytes
+	 * written (a 16-bit 65816 {@code STA} is two byte {@code STORE}s).
+	 */
+	record PlainStore(Register source, int bytes) {}
+
+	/**
+	 * The {@link PlainStore} {@code instr} performs, or null when it has no non-stack {@code STORE}
+	 * or what it stores is neither a live register nor a constant (read-modify-write and block
+	 * moves compute their value). The source is that of the first byte stored.
+	 */
+	static PlainStore plainStore(Instruction instr) {
+		Walk w = new Walk(instr);
+		w.stackWalk();
+		Register source = null;
+		boolean first = true;
+		int bytes = 0;
+		for (int j = 0; j < w.ops.length; j++) {
+			PcodeOp op = w.ops[j];
+			if (op.getOpcode() != PcodeOp.STORE || w.stackAccess[j]) {
+				continue;
+			}
+			Val v = w.trace(j, op.getInput(2));
+			if (first) {
+				if (v.kind == Val.LIVE && v.vn.isRegister() && !w.isMemoryLike(v.vn)) {
+					source = w.registerFor(v.vn);
+					if (source == null) {
+						return null;
+					}
+				}
+				else if (v.kind != Val.CONST) {
+					return null;
+				}
+				first = false;
+			}
+			bytes += op.getInput(2).getSize();
+		}
+		return first ? null : new PlainStore(source, bytes);
+	}
+
+	/**
 	 * The fixed memory addresses {@code instr} writes (ram-space output varnodes; including
 	 * read-modify-write like {@code INC $12} and the 6510 port registers, which are returned as
 	 * their register-space address). Stack pushes and computed {@code STORE}s are not listed

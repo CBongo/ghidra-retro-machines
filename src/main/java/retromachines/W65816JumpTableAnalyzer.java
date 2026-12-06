@@ -977,7 +977,6 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		ptr &= 0xffff;
-		Register mReg = in.getProgram().getRegister("ctx_MF");
 		// Walking back: the latest store to each pointer byte, and the chain walked.
 		Instruction[] store = new Instruction[bytes];
 		List<Instruction> chain = new ArrayList<>();
@@ -991,19 +990,20 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			cur = prev;
 			chain.add(0, cur);
-			String m = cur.getMnemonicString().toUpperCase(Locale.ROOT);
-			if (!m.startsWith("ST") || m.equals("STP")) {
+			PcodeShapes.PlainStore ps = PcodeShapes.plainStore(cur);
+			if (ps == null) {
 				continue;
 			}
 			int k = pointerByte(cur, ptr, bytes);
 			if (k < 0) {
 				continue;
 			}
-			if (!m.equals("STA")) {
-				return null;   // STX/STY/STZ into the pointer: not a table load
+			CpuRegs cr = CpuRegs.of(cur.getProgram().getLanguage());
+			if (ps.source() == null || !(cr.acc().contains(ps.source()) ||
+				cr.accWide().contains(ps.source()))) {
+				return null;   // X, Y or zero stored into the pointer: not a table load
 			}
-			BigInteger mv = cur.getValue(mReg, false);
-			int width = mv != null && mv.intValue() == 0 ? 2 : 1;
+			int width = ps.bytes();
 			for (int b = k; b < k + width && b < bytes; b++) {
 				if (store[b] == null) {
 					store[b] = cur;

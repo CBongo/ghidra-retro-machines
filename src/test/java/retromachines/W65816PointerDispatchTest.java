@@ -74,6 +74,17 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 		assertEquals(0x030000L, d.targetBank());
 	}
 
+	/** grm-a3l7 item 12: STX / STY / STZ into the pointer are not a table load (by what is stored). */
+	@Test
+	public void indexRegisterOrZeroStoredIntoPointerIsNotMatched() throws Exception {
+		assertNull(dispatchAt("bd 00 81 86 3d bd 01 81 85 3e 6c 3d 00", "0x800a"));
+	}
+
+	@Test
+	public void zeroStoredIntoPointerIsNotMatched() throws Exception {
+		assertNull(dispatchAt("bd 00 81 64 3d bd 01 81 85 3e 6c 3d 00", "0x800a"));
+	}
+
 	/** INX between the two loads: they read different entries, so it is not one word table. */
 	@Test
 	public void indexChangingBetweenLoadsIsNotMatched() throws Exception {
