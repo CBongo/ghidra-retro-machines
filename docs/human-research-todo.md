@@ -200,6 +200,7 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
+| `grm-hf5h.7` | Decompiler: FuncProto::getBiggestContainedInputParam returns the inverse result when the prototype has locked parameters | ghidra issue | **Ready to post** with `python -I tools/upstream-draft.py grm-hf5h.7` (drafted 2026-12-06). Found by code reading at `Ghidra_12.2_build` `fspec.cc:4415`, still unchanged on `master`; no failing decompile (needs a type-locked callee signature). Your call: post as an issue, or ask for a one-line PR (`return (res.size != 0);`) instead |
 | `grm-hf5h.36` | Decompiler: print the switch default case last | ghidra PR | **Ready.** Push: `git -C <your ghidra-pr9656 clone> push fork grm-hf5h.36-default-case-last` (`fork` = your GitHub fork; the branch lives in that clone's worktree `../ghidra-pr-hf5h36`), then open it with `python -I tools/upstream-draft.py grm-hf5h.36`. One commit `ad4b892a88` on freshly fetched `upstream/master` `da1389b1a8`, `block.cc` +17 / `block.hh` +3. WSL `decomp_test_dbg` on the branch is identical to unpatched master (758 datatests pass, unittests 183/205, same failure lists). No test added: a datatest would be a new file. Prior art: none (no open PR/issue on case print order; `#10218` touches only `jumptable.*`) |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
