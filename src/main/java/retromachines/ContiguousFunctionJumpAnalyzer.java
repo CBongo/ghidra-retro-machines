@@ -102,7 +102,14 @@ public class ContiguousFunctionJumpAnalyzer extends AbstractAnalyzer {
 	static final String STOCK_ASSUME_CONTIGUOUS =
 		"Shared Return Calls.Assume Contiguous Functions Only";
 
-	private static final Set<String> SUPPORTED_PROCESSORS = Set.of("6502", "6510", "65816");
+	/**
+	 * Every processor a loader that calls {@link RetroAnalysisDefaults#apply} produces: that call
+	 * turns the stock scan off, so a processor missing here gets no scan at all. SPC700
+	 * ({@code SpcSnapshotLoader}) was missing until grm-c9d.12, and every .spc snapshot lost the
+	 * functions at its plain JMP targets.
+	 */
+	private static final Set<String> SUPPORTED_PROCESSORS =
+		Set.of("6502", "6510", "65816", "SPC700");
 
 	public ContiguousFunctionJumpAnalyzer() {
 		this(AnalyzerType.FUNCTION_ANALYZER);

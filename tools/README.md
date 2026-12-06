@@ -26,6 +26,7 @@ hardcoded.
 | Where did a gate's time go: per-program import/analysis/script, top analyzers | `banktest/headless-phase-times.py --since 'YYYY-MM-DD HH:MM:SS' --analyzers N` |
 | Which of OUR methods is a slow row's CPU going to (JFR profile of one import) | `banktest/jfr-hot-frames.py <rec>.jfr --callers K` (recipe in its docstring) |
 | Compare two builds, commits or toolchains on real ROMs | `banktest/ab-test.sh`; per-address diffs via `InstructionListDump`, `FunctionListDump`, `CallSiteListDump` |
+| Which commit made a real-ROM row drift from its golden | `banktest/realrom-bisect.sh GOOD BAD <row> [SET]` (`git bisect run` in a throwaway worktree; `--probe REF` first, since the decompiler is not versioned with the repo) |
 | Which analyzer created, changed or removed a code unit or function | `banktest/CodeUnitWatchProbe.java`, `FunctionWatchProbe.java` (prescripts) |
 | Does auto-analysis settle, or loop forever in the GUI (an analyzer re-queuing itself) | `banktest/ReanalysisFixpointProbe.java` (postscript; replays the GUI's event-driven re-analysis) |
 | Set a boolean or enum analyzer option for a report-only A/B (e.g. stock behaviour as the before side) | `banktest/SetAnalyzerOption.java` (prescript) |
@@ -63,6 +64,7 @@ Real-ROM tier detail: `banktest/realrom/README.md`; testing strategy: `docs/test
   (Ghidra's leaf frames say nothing about which analyzer drove them); grm-949h.1.
 - `ab-test.sh` - real-ROM A/B of two commits or toolchains, one worktree per side, dump-vs-dump
   diff; `--probe <Probe.java>` also diffs a probe's output (same probe copy on every side).
+- `realrom-bisect.sh` - `git bisect run` over one real-ROM row's pass/fail against its golden (grm-c9d.12)
 - `probediff.py` - extracts a probe's lines from headless logs and diffs two runs per key,
   order-insensitive, per tag; grm-2a2a.7.
 - `snes-rom-sweep.sh` - run ONE postScript over the SNES collection (survey aid, no golden);
