@@ -1245,7 +1245,6 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				hasFlowInto(cur)) {
 				break;
 			}
-			String pmn = prev.getMnemonicString().toUpperCase(Locale.ROOT);
 			if (prev.getFlowType().isJump()) {
 				// Only a carry guard on A, met by falling through, bounds the index.
 				boolean bcs = W65816Shapes.branchesOn(prev, CpuRegs.FlagKind.CARRY, true);
@@ -1264,7 +1263,6 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			cur = prev;
-			String mn = pmn;
 			if (!sawTax) {
 				if (W65816Shapes.copiesAccumulatorToX(cur)) {
 					sawTax = true;
