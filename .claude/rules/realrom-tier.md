@@ -169,8 +169,13 @@ re-applied to `Ghidra_12.2_build` and rebuilt, plus a fourth hunk (owner ruling,
 12.2's GP-6945 caps a decompile at 4 bad-data flows, and stock switch analysis then abandons
 functions that flow into unresolved bank windows -- real code lost on tmnt/ff1/cv3/contra. No
 program or tool option reaches that cap, so the local build sets `max_baddata` unlimited
-(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-12-03 the installed build is candidate 22
-(`038e2175…`, `grm-949h.11`)**: candidate 19 plus `apply-hf5h34.py` (candidate 21, `grm-hf5h.34`:
+(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-12-06 the installed build is candidate 23c
+(`0e5f622c…`, `grm-hf5h.35`/`grm-hf5h.39`)**: candidate 22 plus `apply-hf5h35.py` (an override's
+per-slot destination list labels its trailing repeated slots) plus `apply-hf5h39.py` (a table
+whose index starts past 0 is labelled by every window of values that reproduces its slot list,
+aliases included). `check all` on the installed binary: 78/78, no golden moved. Candidate 22 is
+kept beside it as `decompile.exe.949h11`. From 2026-12-03 the installed build was candidate 22
+(`038e2175…`, `grm-949h.11`): candidate 19 plus `apply-hf5h34.py` (candidate 21, `grm-hf5h.34`:
 a guarded `trialNorm` rescan) plus `apply-949h11.py` (a switch's table entries past its first
 no-data entry halt instead of being walked, so over-read tables no longer cascade; deadly_towers
 analysis 142s -> 19s). Build any candidate with `tools/decompiler/build-candidate.sh`. On it
@@ -212,7 +217,7 @@ hunks plus the switch-label work `grm-gipk.25`, `grm-hf5h.1`/`.2`, wrap-aware he
 `trialLoadNorm`, index labels for switches on a loaded value (`grm-hf5h.4`, ghidra#10223). The
 goldens were blessed on candidate 8 and candidate 9 moves none of them (`check all` 78/78).
 The owner keeps the earlier builds beside it (`decompile.exe.stock-12.2`, `.gp6936-nocap` =
-ff1834fc, `.gipk25` = candidate 1, `.hf5h9` = candidate 7, `.hf5h4` = candidate 8, `.hf5h13` = candidate 9, `.hf5h15` = candidate 10, `.hf5h20` = candidate 14, `.hf5h21` = candidate 17, `.hf5h36` = candidate 19; candidates 12-13, 15-16 and 18 were never installed on their own); `build/decompiler-candidates/` has the source diffs. Every runner prints `== decompiler: … ==`
+ff1834fc, `.gipk25` = candidate 1, `.hf5h9` = candidate 7, `.hf5h4` = candidate 8, `.hf5h13` = candidate 9, `.hf5h15` = candidate 10, `.hf5h20` = candidate 14, `.hf5h21` = candidate 17, `.hf5h36` = candidate 19, `.949h11` = candidate 22; candidates 12-13, 15-16 and 18 were never installed on their own); `build/decompiler-candidates/` has the source diffs. Every runner prints `== decompiler: … ==`
 naming the build by sha256 (`grm_decompiler_build_name` in `tools/banktest/lib/common.sh`), and the
 `REALROM STALENESS` stamp records it, so **a `megaman`/`wizwarr` failure whose banner says `12.1.x
 stock` is the missing patch, not a regression**. The candidate cache keys on the same hash, so a

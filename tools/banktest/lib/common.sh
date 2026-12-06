@@ -693,6 +693,10 @@ grm_decompiler_build_name() {
 			echo "candidate 21 + grm-949h.11 a table's entries past its first no-data entry halt instead of being walked (candidate 22)" ;;
 		210ef6e9ab97e83e52c34e5cd3143a9de00b940c3f565221cbb5e847b27ff96e)
 			echo "candidate 22 + grm-hf5h.35 an override's slot list labels its trailing repeated slots (candidate 23)" ;;
+		9328a4b125ee979d70eaab326ea03a735c6a16e571fa681bde2ad1f2981bd5fe)
+			echo "candidate 23 + first grm-hf5h.39 held-window search, inert (candidate 23b, superseded by 23c)" ;;
+		0e5f622c61f88843614e0e87e6db01bb06506b79c26d699a62cd61453d93363e)
+			echo "candidate 23 + grm-hf5h.39 every aliased slot window labelled (candidate 23c)" ;;
 		66abf7ff77dbd3657971eb9fe838b1941278f3654ac0401c0358862503d04b3d)
 			echo "candidate 19 + unguarded apply-hf5h31.py (grm-hf5h.34 A/B arm only, NOT for install)" ;;
 		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)

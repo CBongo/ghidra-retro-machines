@@ -283,20 +283,7 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-- [ ] **6.3 Install decompiler candidate 23c into the reference 12.2 install?** (`grm-hf5h.35`,
-  `grm-hf5h.39`, 2026-12-06.) Candidate 23c = candidate 22 + `tools/decompiler/apply-hf5h35.py`
-  (an override's per-slot destination list labels its trailing repeated slots) +
-  `apply-hf5h39.py` (a table whose index starts past 0 is labelled by every window of values
-  that reproduces the slot list, all aliases included). Binary
-  `build/decompiler-candidates/decompile-12.2-grm-hf5h39c.exe`, sha256 `0e5f622c…` (gitignored;
-  rebuild with `build-candidate.sh` per apply-hf5h39.py's header). It supersedes candidate 23
-  (`…-grm-hf5h35.exe`, `210ef6e9…`). On a shadow: `check all` 78/78; 32 NES and 19 SNES switch
-  sites gain exactly their table's slots (hf5h35), and w_ff2 1ee23/2c048/2c8b6 go from ADDRESS
-  labels to their C values, two aliases 0x80 apart per slot (hf5h39); nothing else moves. WSL
-  datatests/unittests identical to candidate 22. Suggest keeping candidate 22 beside it as
-  `decompile.exe.949h11`.
-
-*(6.2 PSScriptAnalyzer is answered; see `## Answered`.)*
+*(6.2 PSScriptAnalyzer and 6.3 decompiler candidate 23c are answered; see `## Answered`.)*
 
 ---
 
@@ -304,6 +291,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Install decompiler candidate 23c (candidate 22 + `apply-hf5h35.py` trailing repeated slots + `apply-hf5h39.py` aliased slot windows) into the reference 12.2 install? | **Installed (owner, 2026-12-06); candidate 22 kept as `decompile.exe.949h11`.** Active `decompile.exe` verified as `0e5f622c…`; `check all` on the installed binary is in the grm-c9d.12 commit. | `grm-hf5h.35`, `grm-hf5h.39` |
 | w_ff3: what sets DBR to `$7E` before `FUN_c3cdea` runs? | **A RAM task scheduler, not anything on the `$C406` path (agent, 2026-12-04, read from the pinned ROM bytes; no emulator needed).** `c3cd97` does `LDY #$CDEA / JSR $1173`, which stores the callback into `$7E:3249,X`. The task loop `c311b0` (`PHB / LDA #$7E / PHA / PLB`) runs each slot through `c31203 JMP ($002B)` with `A` = task state × 2, and `c3cdea` (`TAX / JMP ($CDEE,X)`) is that state machine. The `$C406` slots 22/23 holding `cdea` are not a coherent way in (entered with `A`=44/46, it would fetch its target from code at `$CE1A`). Bank C3 has 87 such spawn sites and 58 callbacks. **Do not set an emulator breakpoint for this; fix it with the RAM callback-table recognizer.** | `grm-9nxj.59`, `grm-9nxj.65` |
 | Install decompiler candidate 22 (candidate 21 + the grm-949h.11 bad-flow prune) into the reference 12.2 install? | **Installed (owner, 2026-12-03); candidate 19 kept as `decompile.exe.hf5h36`.** `check all` on the installed binary moved exactly smb3, megaman, deadly_towers and dodge (tmnt's change was already blessed with Jump Table Bound's stock-resolved pass), each byte-identical to the shadow run, reviewed and blessed. deadly_towers loses two real arrays (`e73b`, `e976`), filed as `grm-q5dw`. | `grm-949h.11`, `grm-hf5h.34`, `grm-q5dw` |
 | FF3 `$C3:CE1C` (`JSR $C31206` in `FUN_c3cdea`) and `c3b211`'s `$00` way in: what is DBR there? | **`$7E`. The evidence is sufficient without a breakpoint (owner, 2026-11-27).** Eight callers enter `c31206` with `$7E`, and its `$36c9,X`-style writes (and `c3b211`'s `$35ca,Y`-style ones) would hit I/O or unmapped space under `$00`. So the analyzer's `$00` for `FUN_c3cdea` is a bug, not a correct loss. **Do not close these as correct losses: fix where the `$00` comes from** (likely the seed for an entry reached only by DATA refs or a computed call). | `grm-9nxj.58`, fix `grm-9nxj.59` |
