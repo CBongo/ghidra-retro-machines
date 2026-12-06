@@ -1,0 +1,36 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/w_fzero.gmap.
+# docs/per-game-descriptors-design.md; bead grm-9nxj.41.6 (2026-12-06).
+#
+# WHY THIS FILE EXISTS. F-Zero's tower of loops at 0084e0..00855a reads a track-segment table
+# through X, counted down from $9f: loop 2 (008525 TXA / AND #$7f / TAX ... 00853b LDY $855d,X
+# ... DEX / BNE) runs only for $9f >= $80, and its init is ($9f & $7f). The local guards
+# (BEQ / BMI after LDX $9f) leave that init in [0,$7f]; it is nonzero -- so the loop's lowest
+# index is exactly 1 -- only if $9f is never $80. That is a whole-program fact about one RAM
+# cell, which no local proof reaches, so the game tier states it (owner ruling 2026-12-06: the
+# hint is keyed per CELL, and IndexLoopRange derives the site's range from it). With it the
+# reference at 00853b re-anchors on table+1.
+
+schema: 2
+
+game:
+  id: w_fzero
+  title: "F-Zero (USA)"
+  board: snes_lorom
+  identity:
+    # SNES "slice" = the image without any 512-byte copier header; this dump has none, so both
+    # digests are the whole-file digest (the w_fzero row of manifest-snes-analysis.tsv).
+    prg_sha256: "bf16c3c867c58e2ab061c70de9295b6930d63f29f81cc986f5ecae03e0ad18d2"
+    file_sha256: "bf16c3c867c58e2ab061c70de9295b6930d63f29f81cc986f5ecae03e0ad18d2"
+  provenance: "grm-9nxj.41.6, 2026-12-06: hand census of every writer of $9f (the F-Zero USA
+    image, SiteStateProbe references and W65816ConflictProbe listings)."
+
+cell_values:
+  - cell: 0x00009f
+    values: [0, 1, 2, 3, 0x81, 0x83]
+    provenance: "grm-9nxj.41.6 hand census of every writer of $9f, 2026-11-29. Constants:
+      00b121 #1, 00cf81 #2, 038399 #2, 03889e LDY #1, 038929 #$83, 038986 #$83, 0389cd #1,
+      038a52 #$81; the loop exits 008519 and 00855a STX (= 0). 038fc5 STA $9f is a function
+      entry taking A, and all four callers pass constants: 03847f A=3, 0384b7 A=2, 0384c6 A=2,
+      0384fe A=3. So the value set is {0,1,2,3,$81,$83}: $80 is never written, loop 2's init
+      ($9f & $7f) is 1 or 3, and its lowest index is 1. The high bit is a mode flag, the low
+      7 bits a 1-based entry count."

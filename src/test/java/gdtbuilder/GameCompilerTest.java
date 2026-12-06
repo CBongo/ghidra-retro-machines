@@ -126,6 +126,53 @@ public class GameCompilerTest {
 			"not a SNES board");
 	}
 
+	private static final String CELLS_OK = """
+		cell_values:
+		  - cell: 0x00009f
+		    values: [3, 1, 0x81, 0, 1]
+		    provenance: "writer census"
+		""";
+
+	@Test
+	public void compilesCellValues() throws Exception {
+		JsonObject doc = compile("cells", validYaml() + CELLS_OK);
+		var cells = doc.getAsJsonArray("cell_values");
+		assertEquals(1, cells.size());
+		JsonObject c = cells.get(0).getAsJsonObject();
+		assertEquals(0x9f, c.get("cell").getAsInt());
+		var values = c.getAsJsonArray("values");
+		assertEquals(4, values.size()); // sorted, de-duplicated
+		assertEquals(0, values.get(0).getAsInt());
+		assertEquals(1, values.get(1).getAsInt());
+		assertEquals(3, values.get(2).getAsInt());
+		assertEquals(0x81, values.get(3).getAsInt());
+		assertEquals("writer census", c.get("provenance").getAsString());
+	}
+
+	private static String cell(String body) {
+		return "cell_values:\n  - " + body + "\n";
+	}
+
+	@Test
+	public void cellValuesRejections() throws Exception {
+		String v = validYaml();
+		String p = "\n    provenance: p";
+		expectError("cvempty", v + "cell_values: []\n", "non-empty list");
+		expectError("cvmap", v + "cell_values: { cell: 1 }\n", "non-empty list");
+		expectError("cvunk", v + CELLS_OK + "    extra: 1\n", "unknown key");
+		expectError("cvnocell", v + cell("values: [1]" + p), "missing required 'cell:'");
+		expectError("cvstrcell", v + cell("cell: abc\n    values: [1]" + p), "integer");
+		expectError("cvnegcell", v + cell("cell: -1\n    values: [1]" + p), "outside");
+		expectError("cvnovals", v + cell("cell: 1" + p), "non-empty list");
+		expectError("cvemptyvals", v + cell("cell: 1\n    values: []" + p), "non-empty list");
+		expectError("cvbig", v + cell("cell: 1\n    values: [256]" + p), "outside 0..255");
+		expectError("cvneg", v + cell("cell: 1\n    values: [-1]" + p), "outside 0..255");
+		expectError("cvstr", v + cell("cell: 1\n    values: [\"a\"]" + p), "integers");
+		expectError("cvnoprov", v + cell("cell: 1\n    values: [1]"), "provenance");
+		expectError("cvdup", v + cell("cell: 1\n    values: [1]" + p) +
+			"  - cell: 1\n    values: [2]" + p + "\n", "listed twice");
+	}
+
 	@Test
 	public void emptyFixedAfterInitIsRejected() throws Exception {
 		expectError("fixedempty", validYaml().replace("initial_state: { prg_mode: 1 }",

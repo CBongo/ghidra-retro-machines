@@ -85,11 +85,15 @@ import ghidra.util.task.TaskMonitor;
  * countdown whose init is NOT an immediate cannot give the top of the range, but when the init is
  * nonzero its LOWEST index is exactly 1 (the last pass reads 1 before the branch exits on 0). That
  * is accepted as evidence ({@code loopLo}) for the reference re-anchor ONLY (offset reference on
- * {@code B+lo}); it NEVER sizes an array. The init must be proven nonzero by LOCAL path guards
- * ({@link IndexLoopRange}: the unique path from the instruction that loads the register to the loop
- * head, narrowed by {@code BEQ}/{@code BNE}/{@code BMI}/{@code BPL} on that load's flags and by an
- * {@code AND #imm} before a {@code TAX}); a join, a call, a rewrite of the flags or an interval that
- * still holds 0 declines. Same code path on the 6502 family and the 65816.
+ * {@code B+lo}); it NEVER sizes an array. The init must be proven nonzero by a forward VALUE-SET
+ * evaluation of the one path into the loop ({@link IndexLoopRange}, grm-9nxj.41.6): the register
+ * chain back to a load or immediate (through {@code TAX/TXA/TAY/TYA} copies and {@code AND #imm}),
+ * the possible values of the root pushed forward, and every {@code BEQ}/{@code BNE}/{@code BMI}/
+ * {@code BPL} on the flags of the register they describe filtering the set by the edge taken. A
+ * root load from a cell the game descriptor bounds ({@code cell_values}, a per-game hint keyed per
+ * RAM cell, {@link DescriptorHints#CELL_VALUES_PROPERTY}) starts as the hinted set (byte loads
+ * only; the hint is a claim, applied as stated), any other load as every value. A join, a call, a
+ * rewrite of the flags or a set that still holds 0 declines. Same code path on the 6502 family and the 65816.
  *
  * <p><b>Scope</b>: the 6502 family (6502, 6510, undocumented variants), always 8-bit, and the
  * 65816 at either index width (grm-9nxj.41.7). The proofs model an index register of {@code w}
@@ -125,8 +129,8 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 	private static final String DESCRIPTION =
 		"Proves the live index range of an abs,X / abs,Y data read (a CMP/BCC guard or a counted " +
 			"loop; 6502 family and 65816, 8- or 16-bit index), anchors the operand's reference on the " +
-			"table start (table-N) and sizes the byte table; a countdown from a guard-proven " +
-			"nonzero init only re-anchors (grm-9nxj.41.3, grm-9nxj.41.5, grm-9nxj.41.7).";
+			"table start (table-N) and sizes the byte table; a countdown from a value-set-proven " +
+			"nonzero init only re-anchors (grm-9nxj.41.3, grm-9nxj.41.5, grm-9nxj.41.6, grm-9nxj.41.7).";
 
 	public IndexedDataRangeAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);

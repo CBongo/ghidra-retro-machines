@@ -161,6 +161,10 @@ public class GameCompiler {
 		if (w65816 != null) {
 			gameDoc.put("w65816", w65816);
 		}
+		List<Map<String, Object>> cellValues = buildCellValues(descriptor);
+		if (cellValues != null) {
+			gameDoc.put("cell_values", cellValues);
+		}
 		List<Map<String, Object>> symbols = buildSymbols(descriptor);
 		if (symbols != null) {
 			gameDoc.put("symbols", symbols);
@@ -628,6 +632,88 @@ public class GameCompiler {
 			}
 			s.put("entries", entries);
 			out.add(s);
+		}
+		return out;
+	}
+
+	// ---- cell_values: per-RAM-cell value sets, processor-independent (bead grm-9nxj.41.6) ----
+
+	/**
+	 * {@code cell_values: [{cell, values, provenance}]} -- the claim "RAM cell {@code cell} only
+	 * ever holds a value in {@code values}", program-wide (owner ruling 2026-12-06: the hint is
+	 * keyed per cell, so a consumer derives what it needs, e.g. a loop's start value, from it).
+	 * {@code cell} is the address (an offset in the program's default address space) that a direct
+	 * load's memory reference resolves to; only byte cells are supported, so {@code values} is a
+	 * non-empty list of integers 0..255. Not tied to any processor, so unlike {@code w65816:} it
+	 * is accepted on every board. Emitted with sorted, de-duplicated values.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildCellValues(Map<String, Object> descriptor) {
+		Object obj = descriptor.get("cell_values");
+		if (obj == null) {
+			return null;
+		}
+		if (!(obj instanceof List) || ((List<Object>) obj).isEmpty()) {
+			throw new IllegalArgumentException("descriptor 'cell_values:' must be a non-empty list");
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		Set<Long> seen = new LinkedHashSet<>();
+		for (Object eo : (List<Object>) obj) {
+			if (!(eo instanceof Map)) {
+				throw new IllegalArgumentException("each 'cell_values:' item must be a mapping");
+			}
+			Map<String, Object> entry = (Map<String, Object>) eo;
+			String ctx = "cell_values item";
+			for (String key : entry.keySet()) {
+				if (!Set.of("cell", "values", "provenance").contains(key)) {
+					throw new IllegalArgumentException(
+						ctx + " has unknown key '" + key + "' (cell, values, provenance)");
+				}
+			}
+			Object cellObj = entry.get("cell");
+			if (cellObj == null) {
+				throw new IllegalArgumentException(ctx + " is missing required 'cell:'");
+			}
+			if (!(cellObj instanceof Integer) && !(cellObj instanceof Long)) {
+				throw new IllegalArgumentException(
+					ctx + ": 'cell:' must be an integer address, got: " + cellObj);
+			}
+			long cell = ((Number) cellObj).longValue();
+			if (cell < 0 || cell > 0xFFFFFFL) {
+				throw new IllegalArgumentException(
+					ctx + ": 'cell:' " + cell + " is outside 0..0xFFFFFF");
+			}
+			if (!seen.add(cell)) {
+				throw new IllegalArgumentException("cell_values: cell " + cell + " listed twice");
+			}
+			Object valuesObj = entry.get("values");
+			if (!(valuesObj instanceof List) || ((List<Object>) valuesObj).isEmpty()) {
+				throw new IllegalArgumentException(
+					ctx + " (cell " + cell + "): 'values:' must be a non-empty list");
+			}
+			java.util.TreeSet<Integer> values = new java.util.TreeSet<>();
+			for (Object vo : (List<Object>) valuesObj) {
+				if (!(vo instanceof Integer) && !(vo instanceof Long)) {
+					throw new IllegalArgumentException(ctx + " (cell " + cell +
+						"): 'values:' entries must be integers (byte cells only), got: " + vo);
+				}
+				long v = ((Number) vo).longValue();
+				if (v < 0 || v > 255) {
+					throw new IllegalArgumentException(ctx + " (cell " + cell + "): value " + v +
+						" is outside 0..255 (byte cells only)");
+				}
+				values.add((int) v);
+			}
+			Object prov = entry.get("provenance");
+			if (!(prov instanceof String) || ((String) prov).isBlank()) {
+				throw new IllegalArgumentException(
+					ctx + " (cell " + cell + ") needs a non-empty string 'provenance:'");
+			}
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("cell", cell);
+			e.put("values", new ArrayList<>(values));
+			e.put("provenance", prov);
+			out.add(e);
 		}
 		return out;
 	}

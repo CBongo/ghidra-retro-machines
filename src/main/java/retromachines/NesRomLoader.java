@@ -857,6 +857,9 @@ public class NesRomLoader extends AbstractProgramWrapperLoader {
 						program.getOptions(Program.PROGRAM_INFO).setString(kind.property, hints);
 					}
 				}
+				// grm-9nxj.41.6 cell_values: a processor-independent top-level hint
+				DescriptorHints.publishCellValues(program.getOptions(Program.PROGRAM_INFO),
+					gameDescriptor, log);
 			}
 		}
 		return gameDescriptor;

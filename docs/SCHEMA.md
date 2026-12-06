@@ -1130,6 +1130,34 @@ the key verbatim. With the key absent nothing changes. First user: `machines/gam
 (`metroid_u`; request `$24` decoding `value - 1`, applied `$23`, valueset 0-5; bank 6 is transient
 only and deliberately not in the set).
 
+### `cell_values` (bead `grm-9nxj.41.6`)
+
+A top-level, processor-independent claim that a RAM byte only ever holds values from a set,
+program-wide. Keyed per CELL (owner ruling 2026-12-06), so any analyzer that loads the cell can
+use it; the per-SITE form ("at PC = A, location B is in S") is a separate, deferred idea
+(`grm-hb6.32`).
+
+```yaml
+cell_values:
+  - cell: 0x00009f          # where a direct load's memory reference lands (default space)
+    values: [0, 1, 2, 3, 0x81, 0x83]
+    provenance: "hand census of every writer of $9f ..."
+```
+
+Validation (`GameCompiler`): a non-empty list; `cell` an integer `0..0xFFFFFF`, unique across
+entries; `values` a non-empty list of integers `0..255` (byte cells only), emitted sorted and
+de-duplicated; `provenance` a non-blank string; no other keys. Both `NesRomLoader` and
+`SnesRomLoader` publish it as the `Retro Machines.Cell Values` program-info property
+(`DescriptorHints.publishCellValues` / `parseCellValues`; provenance stays in the descriptor).
+
+It is a claim, not a checked fact: nothing cross-checks it against the cell's writers (per-game
+hints win over autodetection). Today's consumer is `IndexLoopRange`'s nonzero-init proof (the
+lo-only re-anchor of `IndexedDataRangeAnalyzer`): a byte load from a hinted cell starts the
+forward value-set evaluation at the hinted set instead of every value. First user:
+`machines/games/w_fzero.yaml` (F-Zero, `$9f` in `{0,1,2,3,$81,$83}`: the second loop at
+`00853b` runs with `X = $9f & $7f` in `{1,3}`, so its table reference moves to `$855e`, i.e.
+`table-1`). `ExportGameDescriptor.java` does not carry the key yet.
+
 ### Annotation layer and export (bead `grm-hb6.5`)
 
 A game descriptor may carry `symbols:` -- the machine-descriptor set shape (`set`, `default`,

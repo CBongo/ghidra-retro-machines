@@ -16,6 +16,7 @@
 package retromachines;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,10 +25,13 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import ghidra.program.model.address.Address;
+import ghidra.framework.options.Options;
 import ghidra.program.model.listing.Program;
+import ghidra.app.util.importer.MessageLog;
 
 /**
  * Program-info property names a loader publishes for downstream analyzers, and the codecs for
@@ -196,6 +200,15 @@ final class DescriptorHints {
 	 * program-wide. Absent otherwise. Consumed by {@link W65816DirectPageAnalyzer#lowByteZero}.
 	 */
 	static final String W65816_DP_PAGE_ALIGNED_PROPERTY = "Retro Machines.65816 DP Page Aligned";
+
+	/**
+	 * Program-info property carrying the game descriptor's top-level {@code cell_values} hint
+	 * (bead grm-9nxj.41.6): JSON {@code {"source": <descriptor path>, "cells": [{cell, values}]}},
+	 * each entry the claim "RAM cell {@code cell} only ever holds a value in {@code values}"
+	 * program-wide. Processor-independent (a byte cell per entry); written by both ROM loaders,
+	 * read by {@link #parseCellValues}. Absent when the descriptor states none.
+	 */
+	static final String CELL_VALUES_PROPERTY = "Retro Machines.Cell Values";
 
 	/**
 	 * Program-info property listing the entry points a loader knows are reached
@@ -489,6 +502,85 @@ final class DescriptorHints {
 		return BankingHintKind.PAIRED_FIELDS.readOrEmpty(program, problems,
 			(o, root) -> new PairedFields(o.get("high").getAsString(), o.get("low").getAsString(),
 				o.get("offset").getAsInt()));
+	}
+
+	// ------------------------------------------------------------------
+	// Game-descriptor per-cell value sets (bead grm-9nxj.41.6)
+	// ------------------------------------------------------------------
+
+	/**
+	 * The {@link #CELL_VALUES_PROPERTY} value for {@code gameDescriptor}, or null when it states
+	 * no {@code cell_values}.
+	 */
+	static String formatCellValues(JsonObject gameDescriptor, String source) {
+		if (gameDescriptor == null || !gameDescriptor.has("cell_values") ||
+			!gameDescriptor.get("cell_values").isJsonArray()) {
+			return null;
+		}
+		com.google.gson.JsonArray cells = new com.google.gson.JsonArray();
+		for (JsonElement el : gameDescriptor.getAsJsonArray("cell_values")) {
+			JsonObject in = el.getAsJsonObject();
+			JsonObject out = new JsonObject();
+			out.add("cell", in.get("cell"));
+			out.add("values", in.get("values").deepCopy());
+			cells.add(out);
+		}
+		JsonObject root = new JsonObject();
+		root.addProperty("source", source);
+		root.add("cells", cells);
+		return root.toString();
+	}
+
+	/** Publishes {@code cell_values} when the resolved descriptor carries it. Both ROM loaders call this. */
+	static void publishCellValues(Options info, GameDescriptorRegistry.GameDescriptor gd,
+			MessageLog log) {
+		String hints = formatCellValues(gd.doc(), gd.gmapPath());
+		if (hints != null) {
+			info.setString(CELL_VALUES_PROPERTY, hints);
+			log.appendMsg("game descriptor " + gd.gmapPath() +
+				" asserts per-cell value sets (cell_values)");
+		}
+	}
+
+	/**
+	 * The recorded per-cell value sets, cell address (offset) to the values that cell may hold, or
+	 * an empty map. A malformed property or entry is reported through {@code problems} and
+	 * contributes nothing -- a hint that cannot be read is a hint that is not applied.
+	 */
+	static Map<Long, Set<Integer>> parseCellValues(Program program, List<String> problems) {
+		return parseCellValues(programInfoString(program, CELL_VALUES_PROPERTY), problems);
+	}
+
+	/** {@link #parseCellValues(Program, List)} over the property text itself (pure; for tests). */
+	static Map<Long, Set<Integer>> parseCellValues(String spec, List<String> problems) {
+		Map<Long, Set<Integer>> out = new HashMap<>();
+		if (spec == null || spec.isBlank()) {
+			return out;
+		}
+		try {
+			JsonObject root = JsonParser.parseString(spec).getAsJsonObject();
+			for (JsonElement el : root.getAsJsonArray("cells")) {
+				JsonObject o = el.getAsJsonObject();
+				Set<Integer> values = new java.util.TreeSet<>();
+				for (JsonElement v : o.getAsJsonArray("values")) {
+					int b = v.getAsInt();
+					if (b < 0 || b > 255) {
+						throw new IllegalArgumentException("value " + b + " is not a byte");
+					}
+					values.add(b);
+				}
+				if (values.isEmpty()) {
+					throw new IllegalArgumentException("a cell with no values");
+				}
+				out.put(o.get("cell").getAsLong(), values);
+			}
+		}
+		catch (RuntimeException e) {
+			problems.add(CELL_VALUES_PROPERTY + " is malformed (" + e.getMessage() +
+				"); no cell_values hint applied");
+			return new HashMap<>();
+		}
+		return out;
 	}
 
 	// ------------------------------------------------------------------

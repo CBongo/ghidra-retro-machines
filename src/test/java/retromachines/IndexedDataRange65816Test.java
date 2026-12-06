@@ -263,6 +263,66 @@ public class IndexedDataRange65816Test extends AbstractProgramTest {
 		assertNotNull(primaryOffsetRef("0x8004"));
 	}
 
+	/**
+	 * grm-9nxj.41.6, the w_fzero 00853b shape: LDX $9f / BEQ out / BPL out / TXA / AND #$7f / TAX /
+	 * L: LDA $9000,X / DEX / BNE L. The guards leave $9f in $81..$ff, so the init is $01..$7f and
+	 * is 0 only for $80: reachable without a hint, excluded by the cell's value set.
+	 */
+	private void maskedFromCell() throws Exception {
+		put("0x8000", "a6 9f"); // LDX $9f
+		put("0x8002", "f0 0c"); // BEQ out
+		put("0x8004", "10 0a"); // BPL out
+		put("0x8006", "8a"); // TXA
+		put("0x8007", "29 7f"); // AND #$7f
+		put("0x8009", "aa"); // TAX
+		put("0x800a", "bd 00 90"); // L: LDA $9000,X
+		put("0x800d", "ca"); // DEX
+		put("0x800e", "d0 fa"); // BNE L
+		put("0x8010", "60"); // out
+	}
+
+	/** Stand-in for the DP reference analyzer: the LDX $9f's READ reference lands on $00009f. */
+	private void cellHint(String valuesJson) {
+		inTx(program, "cell ref + hint", () -> {
+			program.getReferenceManager().addMemoryReference(addr(0x8000), addr(0x9f), RefType.READ,
+				SourceType.ANALYSIS, 0);
+			if (valuesJson != null) {
+				program.getOptions(ghidra.program.model.listing.Program.PROGRAM_INFO).setString(
+					DescriptorHints.CELL_VALUES_PROPERTY,
+					"{\"source\":\"t\",\"cells\":[{\"cell\":159,\"values\":" + valuesJson + "}]}");
+			}
+		});
+	}
+
+	@Test
+	public void cellValuesHintProvesMaskedInitNonzero() throws Exception {
+		maskedFromCell();
+		cellHint("[0,1,2,3,129,131]");
+		run();
+		assertEquals(1, counts.byLoopLo);
+		OffsetReference ref = primaryOffsetRef("0x800a");
+		assertNotNull("offset reference", ref);
+		assertEquals(addr(0x9001), ref.getBaseAddress());
+	}
+
+	@Test
+	public void withoutTheHintTheMaskedInitDeclines() throws Exception {
+		maskedFromCell();
+		cellHint(null);
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertNull(primaryOffsetRef("0x800a"));
+	}
+
+	@Test
+	public void aHintHoldingTheSignBitAloneDeclines() throws Exception {
+		maskedFromCell();
+		cellHint("[0,1,128,129]"); // $80 & $7f = 0
+		run();
+		assertEquals(0, counts.byLoopLo);
+		assertNull(primaryOffsetRef("0x800a"));
+	}
+
 	/** w_fzero 00853b: AND #$7f / TAX leaves X in [0,$7f]; 0 is reachable, so nothing moves. */
 	@Test
 	public void maskedInitWithZeroReachableIsDeclined() throws Exception {

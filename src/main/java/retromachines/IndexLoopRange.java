@@ -18,6 +18,7 @@ package retromachines;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -66,8 +67,10 @@ final class IndexLoopRange {
 	/**
 	 * A proof, or why there is none ({@code declined}; both null: the read is in no loop).
 	 * {@code loOnly} (never together with a proof): the read is in a DEX/DEY + BNE countdown whose
-	 * init is not an immediate but is proven nonzero by the local path guards, so its LOWEST index
-	 * is exactly {@code loOnly}; the top is unknown (grm-9nxj.41.5).
+	 * init is not an immediate but is proven nonzero by a forward value-set evaluation of the path
+	 * into the loop (local guards, and a per-game {@code cell_values} hint on the cell it loads
+	 * from, grm-9nxj.41.6), so its LOWEST index is exactly {@code loOnly}; the top is unknown
+	 * (grm-9nxj.41.5).
 	 */
 	record Outcome(Proof proof, String declined, Integer loOnly) {
 		Outcome(Proof proof, String declined) {
@@ -120,11 +123,14 @@ final class IndexLoopRange {
 	private boolean callRelied;
 	/** Index width of the site being proved: 8, or 16 on the 65816 with X = 0 (grm-9nxj.41.7). */
 	private int bits = 8;
+	/** The descriptor's {@code cell_values} hint: cell offset to the values it may hold (grm-9nxj.41.6). */
+	private final Map<Long, Set<Integer>> cellValues;
 
 	private IndexLoopRange(Program program) {
 		this.program = program;
 		this.listing = program.getListing();
 		this.regs = CpuRegs.of(program.getLanguage());
+		this.cellValues = DescriptorHints.parseCellValues(program, new ArrayList<>());
 	}
 
 	/**
@@ -985,20 +991,221 @@ final class IndexLoopRange {
 	/** One instruction of the path into the loop head and whether the path left it by its taken edge. */
 	private record PathStep(Instruction instr, boolean taken) {}
 
+	/** The possible values of one tracked register: a subset of {@code 0..2^width-1}. */
+	private record Vals(BitSet set, int width) {}
+
+	private enum WriteKind { COPY, AND, IMM, LOAD, OTHER }
+
 	/**
-	 * grm-9nxj.41.5: whether register {@code r} is provably NONZERO on entry to the loop head,
-	 * from LOCAL path guards alone. Walks back from {@code head} along the one path into it (each
-	 * instruction entered only by the fall-through of the one before, or by exactly one conditional
-	 * branch's taken edge when nothing falls in; the loop's own back edges, whose sources are
-	 * {@code bodyAddrs}, do not count) to the instruction that loads {@code r} ({@code LDX cell},
-	 * {@code TAX}): any join, call or run past the walk limit declines. From that load the value
-	 * is an unknown byte {@code [0,255]}, narrowed by every conditional branch on the Z/N flags
-	 * the load set (no flag write in between): {@code BEQ} not taken / {@code BNE} taken = nonzero,
-	 * {@code BMI} not taken / {@code BPL} taken = below $80, the reverse = $80 and up. A load by
-	 * {@code TAX} straight after {@code AND #imm} is also at most {@code imm}. The init is proven
-	 * nonzero when the interval then excludes 0. An interval that still holds 0 (a masked value
-	 * such as {@code AND #$7f / TAX} with no {@code BEQ} after) declines.
+	 * How one instruction writes one tracked register: {@code width} bits written; for COPY the
+	 * source slot ({@code src}, 0 when it is not A/X/Y) and its width; for IMM/AND the constant.
 	 */
+	private record Eff(WriteKind kind, int width, char src, int srcWidth, long imm) {}
+
+	private static final char[] SLOTS = { 'A', 'X', 'Y' };
+
+	private static int slotIdx(char c) {
+		return c == 'A' ? 0 : c == 'X' ? 1 : 2;
+	}
+
+	private static long maskOf(int width) {
+		return (1L << width) - 1;
+	}
+
+	private static Vals fullVals(int width) {
+		BitSet b = new BitSet(1 << width);
+		b.set(0, 1 << width);
+		return new Vals(b, width);
+	}
+
+	/** The registers a slot's value may be written as: the 65816's C then A for the accumulator. */
+	private List<Register> candidates(char c) {
+		List<Register> l = new ArrayList<>();
+		if (c == 'A') {
+			if (regs.accWide() != null) {
+				l.add(regs.accWide());
+			}
+			l.add(regs.acc());
+		}
+		else {
+			l.add(reg(c));
+		}
+		return l;
+	}
+
+	/** The A/X/Y slot a register is (the 65816's C is A), else 0. */
+	private char slotChar(Register r) {
+		if (r != null && r.equals(regs.accWide())) {
+			return 'A';
+		}
+		return regChar(r);
+	}
+
+	/**
+	 * Whether the instruction's operand is written {@code #imm}. {@link MosOperands#isImmediateOperand}
+	 * cannot tell: a 65816 direct-page operand is also a lone scalar.
+	 */
+	private static boolean isHashImmediate(Instruction i) {
+		return i.getNumOperands() > 0 && i.getDefaultOperandRepresentation(0).startsWith("#");
+	}
+
+	/** An {@code AND #imm}'s immediate operand, else null. */
+	private static Scalar andImmediate(Instruction i) {
+		if (!"AND".equalsIgnoreCase(i.getMnemonicString()) || !isHashImmediate(i)) {
+			return null;
+		}
+		for (Object o : i.getOpObjects(0)) {
+			if (o instanceof Scalar sc) {
+				return sc;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * How {@code i} writes slot {@code c} (grm-9nxj.41.6), or null when it does not. Read from the
+	 * p-code: an immediate, a plain register copy (zero-extension looked through), a load from
+	 * non-stack memory, or {@code AND #imm}; any other write is OTHER (the value is unknown).
+	 */
+	private Eff effectOn(Instruction i, char c) {
+		boolean any = false;
+		for (Register d : candidates(c)) {
+			if (d == null || !PcodeShapes.writesRegister(i, d)) {
+				continue;
+			}
+			any = true;
+			int w = d.getBitLength();
+			Long k = PcodeShapes.constantInto(i, d);
+			if (k != null) {
+				return new Eff(WriteKind.IMM, w, (char) 0, 0, k);
+			}
+			Register src = PcodeShapes.copySource(i, d);
+			if (src != null) {
+				return new Eff(WriteKind.COPY, w, slotChar(src), src.getBitLength(), 0);
+			}
+			if (d.equals(PcodeShapes.loadDestination(i))) {
+				return new Eff(WriteKind.LOAD, w, (char) 0, 0, 0);
+			}
+			Scalar imm = c == 'A' ? andImmediate(i) : null;
+			if (imm != null && imm.bitLength() == w) {
+				return new Eff(WriteKind.AND, w, (char) 0, 0, imm.getUnsignedValue());
+			}
+		}
+		return any ? new Eff(WriteKind.OTHER, 0, (char) 0, 0, 0) : null;
+	}
+
+	/**
+	 * The memory cell a plain direct load names (the offset its one read reference lands on), else
+	 * null: immediate, indexed, indirect and stack-relative operands name no fixed cell.
+	 */
+	private static Long loadCell(Instruction i) {
+		if (i.getNumOperands() == 0 || isIndirect(i) || hasIndexReg(i) || isHashImmediate(i)) {
+			return null;
+		}
+		Reference found = null;
+		for (Reference ref : i.getReferencesFrom()) {
+			if (ref.isMemoryReference() && ref.getReferenceType().isRead()) {
+				if (found != null) {
+					return null;
+				}
+				found = ref;
+			}
+		}
+		return found == null ? null : Long.valueOf(found.getToAddress().getOffset());
+	}
+
+	/** The values a load of {@code width} bits yields: the cell's hinted set (byte loads), else all. */
+	private Vals loadVals(Instruction i, int width) {
+		if (width == 8 && !cellValues.isEmpty()) {
+			Long cell = loadCell(i);
+			Set<Integer> hint = cell == null ? null : cellValues.get(cell);
+			if (hint != null) {
+				BitSet b = new BitSet(256);
+				hint.forEach(b::set);
+				return new Vals(b, 8);
+			}
+		}
+		return fullVals(width);
+	}
+
+	/** {@code v}'s possible values seen through the low {@code width} bits, all of them when unknown. */
+	private static BitSet lowBits(Vals v, int width) {
+		if (v == null || v.width() < width) {
+			return fullVals(width).set();
+		}
+		BitSet out = new BitSet(1 << width);
+		long m = maskOf(width);
+		for (int x = v.set().nextSetBit(0); x >= 0; x = v.set().nextSetBit(x + 1)) {
+			out.set((int) (x & m));
+		}
+		return out;
+	}
+
+	private static Vals copyVals(Eff e, Vals src) {
+		int w = Math.min(e.width(), e.srcWidth());
+		BitSet low = src == null || e.src() == 0 ? fullVals(w).set() : lowBits(src, w);
+		return new Vals(low, e.width());
+	}
+
+	private static Vals andVals(Eff e, Vals old) {
+		long imm = e.imm() & maskOf(e.width());
+		BitSet base = lowBits(old, e.width());
+		BitSet out = new BitSet(1 << e.width());
+		for (int x = base.nextSetBit(0); x >= 0; x = base.nextSetBit(x + 1)) {
+			out.set((int) (x & imm));
+		}
+		return new Vals(out, e.width());
+	}
+
+	/** {@code v} restricted to what a Z/N flag test taking {@code flagSet} on this edge leaves. */
+	private static Vals filterByFlag(Vals v, CpuRegs.FlagKind kind, boolean flagSet) {
+		BitSet f = (BitSet) v.set().clone();
+		if (kind == CpuRegs.FlagKind.ZERO) {
+			boolean zero = f.get(0);
+			f.clear();
+			if (flagSet) {
+				f.set(0, zero);
+			}
+			else {
+				f.or(v.set());
+				f.clear(0);
+			}
+		}
+		else {
+			int signBit = v.width() - 1;
+			for (int x = f.nextSetBit(0); x >= 0; x = f.nextSetBit(x + 1)) {
+				if (((x >> signBit) & 1) != 0 != flagSet) {
+					f.clear(x);
+				}
+			}
+		}
+		return new Vals(f, v.width());
+	}
+
+	/**
+	 * grm-9nxj.41.5/.6: whether register {@code r} is provably NONZERO on entry to the loop head,
+	 * by a FORWARD VALUE-SET evaluation of the one path into it. The path is found by walking back
+	 * from {@code head} (each instruction entered only by the fall-through of the one before, or by
+	 * exactly one conditional branch's taken edge when nothing falls in; the loop's own back edges,
+	 * whose sources are {@code bodyAddrs}, do not count) until every register the value depends on
+	 * has a ROOT: a load from memory, an immediate, any other write (an unknown root), or the walk
+	 * limit (24); a register copy ({@code TAX/TXA/TAY/TYA}) extends the chain to its source and
+	 * {@code AND #imm} keeps it. A join, call, or width change ends the walk where it stands
+	 * (everything before it is unknown).
+	 *
+	 * <p>From there each of A/X/Y holds a set of possible values over {@code 0..2^w-1}. A root
+	 * load from a cell with a per-game {@code cell_values} hint (grm-9nxj.41.6, byte loads only)
+	 * starts as that set, any other load as every value, an immediate as itself; a copy copies the
+	 * set, {@code AND #imm} maps it through {@code & imm}; any other write makes the register
+	 * unknown. The Z/N flags are tracked as describing one register's value (set by a load, copy,
+	 * immediate or {@code AND}; any other flag write forgets it) and a conditional branch on them
+	 * filters that register's set by the edge taken: Z, or N = bit {@code w-1}. The init is proven
+	 * nonzero when the index register's final set is non-empty and excludes 0. This covers the
+	 * older interval rules ({@code BEQ/BNE/BMI/BPL} on the load's flags, {@code AND #imm} before
+	 * {@code TAX}) and adds chains like {@code LDX cell / BEQ / BMI / TXA / AND #$7f / TAX} when
+	 * the hint bounds the cell.
+	 */
+	@SuppressWarnings("ReferenceEquality") // identity: the very Vals object the flags describe
 	private boolean initNonZero(Instruction head, char r, Set<Address> bodyAddrs) {
 		Register rr = reg(r);
 		Register zf = regs.zero() == null ? null : regs.zero().reg();
@@ -1007,9 +1214,10 @@ final class IndexLoopRange {
 			return false;
 		}
 		List<PathStep> back = new ArrayList<>();
+		Set<Character> need = new HashSet<>();
+		need.add(r);
 		Instruction cur = head;
-		Instruction load = null;
-		for (int n = 0; n < 24 && load == null; n++) {
+		for (int n = 0; n < 24 && !need.isEmpty(); n++) {
 			Instruction fall = fallingInto(cur);
 			List<Reference> others = new ArrayList<>();
 			for (Reference f : otherFlowsInto(cur)) {
@@ -1028,68 +1236,86 @@ final class IndexLoopRange {
 				taken = true;
 				if (pred == null || !condBranch(pred) || pred.getFlows().length != 1 ||
 					!pred.getFlows()[0].equals(cur.getMinAddress())) {
-					return false;
+					break;
 				}
 			}
 			else {
-				return false; // a join (or no known way in)
+				break; // a join (or no known way in)
 			}
 			if (!IndexWidth.matches(pred, bits) || pred.getFlowType().isCall() ||
 				pred.getFlowType().isTerminal()) {
-				return false;
+				break;
 			}
 			back.add(new PathStep(pred, taken));
-			if (writes(pred, r)) {
-				load = pred;
+			for (char c : new ArrayList<>(need)) {
+				Eff e = effectOn(pred, c);
+				if (e == null || e.kind() == WriteKind.AND) {
+					continue;
+				}
+				need.remove(c);
+				if (e.kind() == WriteKind.COPY && e.src() != 0) {
+					need.add(e.src());
+				}
 			}
 			cur = pred;
 		}
-		if (load == null || !PcodeShapes.writesRegister(load, zf) ||
-			!PcodeShapes.writesRegister(load, nf)) {
-			return false;
-		}
-		if (PcodeShapes.loadDestination(load) == null && PcodeShapes.copySource(load, rr) == null) {
-			return false; // not a plain load/transfer: the flags may not describe the value
-		}
-		final int mask = (1 << bits) - 1;
-		final int half = 1 << (bits - 1); // the sign bit of the register the load wrote
-		int lo = 0;
-		int hi = mask;
-		if (regChar(PcodeShapes.copySource(load, rr)) == 'A') {
-			Instruction before = soleFallPredecessor(load);
-			if (before != null && IndexWidth.matches(before, bits) &&
-				"AND".equalsIgnoreCase(before.getMnemonicString()) &&
-				MosOperands.isImmediateOperand(before) && writes(before, 'A')) {
-				hi = (int) (operandBase(before) & mask);
-			}
-		}
-		boolean flagsFromLoad = true;
-		for (int k = back.size() - 2; k >= 0; k--) {
+
+		Vals[] slot = new Vals[3]; // null: unknown
+		char flagSlot = 0;
+		Vals flagVals = null;
+		for (int k = back.size() - 1; k >= 0; k--) {
 			PathStep st = back.get(k);
 			Instruction i = st.instr();
 			if (condBranch(i)) {
-				PcodeShapes.FlagBranch fb = flagsFromLoad ? PcodeShapes.branchOnFlag(i) : null;
-				if (fb != null && fb.kind() == CpuRegs.FlagKind.ZERO) {
-					if (fb.takenWhenSet() == st.taken()) {
-						hi = 0; // zero on this edge
-					}
-					else {
-						lo = Math.max(lo, 1);
-					}
+				PcodeShapes.FlagBranch fb = PcodeShapes.branchOnFlag(i);
+				if (fb != null && flagSlot != 0 && slot[slotIdx(flagSlot)] == flagVals &&
+					(fb.kind() == CpuRegs.FlagKind.ZERO || fb.kind() == CpuRegs.FlagKind.NEGATIVE)) {
+					Vals nv = filterByFlag(flagVals, fb.kind(), fb.takenWhenSet() == st.taken());
+					slot[slotIdx(flagSlot)] = nv;
+					flagVals = nv;
 				}
-				else if (fb != null && fb.kind() == CpuRegs.FlagKind.NEGATIVE) {
-					if (fb.takenWhenSet() == st.taken()) {
-						lo = Math.max(lo, half);
+				continue;
+			}
+			Vals[] next = slot.clone();
+			boolean other = false;
+			int modeled = 0;
+			char modeledSlot = 0;
+			for (char c : SLOTS) {
+				Eff e = effectOn(i, c);
+				if (e == null) {
+					continue;
+				}
+				Vals nv = switch (e.kind()) {
+					case OTHER -> null;
+					case IMM -> {
+						BitSet b = new BitSet(1 << e.width());
+						b.set((int) (e.imm() & maskOf(e.width())));
+						yield new Vals(b, e.width());
 					}
-					else {
-						hi = Math.min(hi, half - 1);
-					}
+					case LOAD -> loadVals(i, e.width());
+					case COPY -> copyVals(e, e.src() == 0 ? null : slot[slotIdx(e.src())]);
+					case AND -> andVals(e, slot[slotIdx(c)]);
+				};
+				next[slotIdx(c)] = nv;
+				if (e.kind() == WriteKind.OTHER) {
+					other = true;
+				}
+				else {
+					modeled++;
+					modeledSlot = c;
 				}
 			}
-			else if (PcodeShapes.writesRegister(i, zf) || PcodeShapes.writesRegister(i, nf)) {
-				flagsFromLoad = false;
+			if (PcodeShapes.writesRegister(i, zf) || PcodeShapes.writesRegister(i, nf)) {
+				flagSlot = 0;
+				flagVals = null;
+				if (!other && modeled == 1) {
+					flagSlot = modeledSlot;
+					flagVals = next[slotIdx(modeledSlot)];
+				}
 			}
+			slot = next;
 		}
-		return lo >= 1 && lo <= hi;
+		Vals fin = slot[slotIdx(r)];
+		return fin != null && fin.width() == bits && !fin.set().isEmpty() && !fin.set().get(0);
 	}
 }
