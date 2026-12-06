@@ -155,6 +155,23 @@ public class SplitDispatchTableAnalyzerTest extends AbstractBundledLanguageTest 
 		assertTrue(eol, eol.startsWith("split dispatch: 2-entry table at 9100"));
 	}
 
+	/** grm-00ma (tmnt {@code $8fb8}/{@code $8fc4}): the next table's quad feeds no {@code JMP (P)}
+	 *  this analyzer follows, so it is no site, but its base still ends the first table. */
+	@Test
+	public void stopsAtAnotherQuadsTableThatIsNotASite() throws Exception {
+		ProgramDB program = build(word(HANDLERS[0]) + " " + word(HANDLERS[1]) + " " +
+			word(HANDLERS[2]) + " " + word(HANDLERS[3]) + " " + word(0x0400), false,
+			"6c 1e 00");
+		inTx(program, "quad", () -> {
+			builder.setBytes(String.format("0x%x", CALLER2), "bd " + word(TABLE + 4) + " 85 e2 bd " +
+				word(TABLE + 5) + " 85 e3 60", true);
+		});
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1]), stubTargets(program));
+		String eol = program.getListing().getComment(CommentType.EOL, addr(CALLER + 11));
+		assertTrue(eol, eol.startsWith("split dispatch: 2-entry table at 9100"));
+	}
+
 	/** One plausible entry is not a table: decline, add nothing. */
 	@Test
 	public void declinesWithFewerThanTwoEntries() throws Exception {

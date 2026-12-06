@@ -134,7 +134,9 @@ import ghidra.util.task.TaskMonitor;
  *     entries end at {@code FUN_bbb3} itself);</li>
  * <li>starts another split-dispatch table found in the same pass -- tables laid end to end, the
  *     grm-2m07 signal (rcproam {@code bb5f} ends exactly where {@code bb89} begins); in family
- *     terms, a pointer member's extent is disjoint from every other site's table base;</li>
+ *     terms, a pointer member's extent is disjoint from every other site's table base. Since
+ *     grm-00ma any {@code LDA tbl,r / STA P / LDA tbl+1,r / STA P+1} quad's base in the block
+ *     counts, site or not (tmnt {@code $8fb8} ends at {@code 893d}'s {@code $8fc4});</li>
  * <li>points outside initialized, non-volatile memory (RAM, I/O, unmapped), or into a banked
  *     window other than the caller's own block;</li>
  * <li>points into the middle of an existing instruction;</li>
@@ -170,7 +172,10 @@ import ghidra.util.task.TaskMonitor;
  * ({@link Site#deferred}).
  * Fewer than 2 surviving entries declines the site, and so does a table outside the block the
  * caller runs from: only that block's bytes are known to be mapped when the load executes
- * (dbz_datach's far-call reads a per-bank header at {@code $8001} straight after switching). Every rule only ever STOPS the walk earlier, so
+ * (dbz_datach's far-call reads a per-bank header at {@code $8001} straight after switching), and
+ * so does one whose caller switches its own window to another bank before the load, as {@link
+ * BankContext} sees it (grm-00ma: deadly_towers' BNROM trampolines run on in the switched-in
+ * copy). Every rule only ever STOPS the walk earlier, so
  * a wrong answer is a table cut short, never one read past its end into invented targets -- the
  * failure grm-eyn spent a bead removing.
  *
@@ -332,6 +337,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		for (Site s : sites) {
 			tableStarts.addAll(s.bases());
 		}
+		addQuadBases(program, sites, tableStarts, monitor);
 		// decided up front: the first upgraded pin would otherwise make the rest look resolved
 		Set<Address> orphanStubs = new LinkedHashSet<>();
 		for (Site s : sites) {
@@ -426,6 +432,45 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		return new Site(call, stub, space.getAddress(quad.lo()), space.getAddress(quad.hi()),
 			quad.loLoad(), 0, false, null, null, quad.first(), strideOf(listing, quad.first()),
 			null);
+	}
+
+	/**
+	 * Adds to {@code tableStarts} the base of every {@code LDA lo,r / STA P / LDA hi,r / STA P+1}
+	 * quad in the blocks the sites run from, whether or not it feeds a site (grm-00ma). Any such
+	 * quad reads a pointer table there, so its base is a boundary another table cannot run over:
+	 * the grm-2m07 end-to-end rule, no longer limited to tables this analyzer follows. tmnt
+	 * {@code 8f34}'s six-entry channel table at {@code $8fb8} ends where {@code 893d}'s four-entry
+	 * table at {@code $8fc4} begins, and that quad's {@code JMP ($e2)} is not a site. Only stops a
+	 * walk earlier, so it keeps the shorten-only contract.
+	 */
+	private static void addQuadBases(Program program, List<Site> sites, Set<Address> tableStarts,
+			TaskMonitor monitor) throws CancelledException {
+		Memory memory = program.getMemory();
+		Listing listing = program.getListing();
+		Set<MemoryBlock> blocks = new LinkedHashSet<>();
+		for (Site s : sites) {
+			MemoryBlock block = memory.getBlock(s.call().getMinAddress());
+			if (block != null) {
+				blocks.add(block);
+			}
+		}
+		for (MemoryBlock block : blocks) {
+			InstructionIterator it =
+				listing.getInstructions(new AddressSet(block.getStart(), block.getEnd()), true);
+			while (it.hasNext()) {
+				monitor.checkCancelled();
+				Instruction instr = it.next();
+				Quad quad = parseQuad(listing, instr);
+				if (quad == null) {
+					continue;
+				}
+				AddressSpace space = instr.getMinAddress().getAddressSpace();
+				tableStarts.add(space.getAddress(quad.lo()));
+				if (quad.hi() != quad.lo() + 1) {
+					tableStarts.add(space.getAddress(quad.hi())); // planar: the high-byte table too
+				}
+			}
+		}
 	}
 
 	/** A recognized {@code LDA lo,r / STA P / LDA hi,r / STA P+1} quad (either load order):
@@ -1038,6 +1083,17 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		}
 		boolean planar = site.planar();
 		if (planar && !home.equals(memory.getBlock(site.hiTable()))) {
+			return targets;
+		}
+		// The same rule when the caller switches its OWN window before the load (grm-00ma):
+		// deadly_towers' BNROM trampoline (fc2a: LDX $fc5d / STX $fc5d / ASL A / TAX / LDA $8035,X
+		// ...) runs on in the switched-in bank's copy, which reads its own table, so the home
+		// copy's load never executes after a switch to another bank. When the bank state at the
+		// load maps other memory there, the site is declined; JumpTableBoundAnalyzer's cross-bank
+		// path (grm-pwuh, grm-q4ga) is the one that reads the switched-in copy.
+		BankContext bankContext = BankContext.forProgram(program);
+		if (bankContext != null && site.loLoad() != null &&
+			bankContext.resolve(site.loLoad(), site.table()) != null) {
 			return targets;
 		}
 		int first = 0;

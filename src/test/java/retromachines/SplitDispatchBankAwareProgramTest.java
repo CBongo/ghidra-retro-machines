@@ -151,4 +151,51 @@ public class SplitDispatchBankAwareProgramTest extends AbstractBundledLanguageTe
 		build("01 02 03", "ea ea ea"); // NOPs where the bank byte would be loaded
 		assertEquals(Set.of(), run());
 	}
+
+	/**
+	 * grm-00ma, deadly_towers' trampoline shape: an inline dispatch in the SWITCHED window that
+	 * first latches a bank ({@code LDX $c10n / STX $c10n}, a bus-conflict write of {@code n}),
+	 * then loads its table from that window:
+	 * <pre>
+	 *   8000: LDX $c10n / STX $c10n / LDY $12 / LDA $8100,Y / STA $00 / LDA $8101,Y / STA $01 /
+	 *         JMP ($0000)
+	 * </pre>
+	 * With {@code n} another bank, the bytes after the store are that bank's, so the home copy's
+	 * table is never read: declined. With {@code n} the home bank, the table is followed.
+	 */
+	private Set<Address> runSelfSwitchingDispatch(int bank) throws Exception {
+		build("01 02 03", "ea ea ea");
+		String latch = word(0xc100 + bank);
+		builder.setBytes("0x8000", "ae " + latch + " 8e " + latch +
+			" a4 12 b9 00 81 85 00 b9 01 81 85 01 6c 00 00", true);
+		builder.setBytes("0x8100", "00 90 00 90 00 00", false);
+		SplitDispatchTableAnalyzer analyzer = new SplitDispatchTableAnalyzer();
+		inTx(program, "analyze", () -> analyzer.added(program,
+			new AddressSet(bankAddr(0, 0x8000), bankAddr(0, 0x80ff)), TaskMonitor.DUMMY,
+			new MessageLog()));
+		Set<Address> targets = new HashSet<>();
+		for (Reference r : program.getListing()
+				.getInstructionAt(bankAddr(0, 0x8000 + 18))
+				.getReferencesFrom()) {
+			if (r.getReferenceType().isComputed()) {
+				targets.add(r.getToAddress());
+			}
+		}
+		return targets;
+	}
+
+	private static String word(long w) {
+		return String.format("%02x %02x", w & 0xff, (w >> 8) & 0xff);
+	}
+
+	@Test
+	public void declinesATableLoadedAfterSwitchingItsOwnWindowAway() throws Exception {
+		assertEquals(Set.of(), runSelfSwitchingDispatch(1));
+	}
+
+	@Test
+	public void followsATableLoadedAfterSwitchingToItsOwnBank() throws Exception {
+		Set<Address> targets = runSelfSwitchingDispatch(0);
+		assertEquals(Set.of(bankAddr(0, 0x9000)), targets);
+	}
 }
