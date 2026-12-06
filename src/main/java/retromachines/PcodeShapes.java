@@ -391,6 +391,28 @@ final class PcodeShapes {
 		return n == 0 ? null : Long.valueOf(value);
 	}
 
+	/**
+	 * The constant of an instruction's ONLY stack store when that store is one multi-byte
+	 * {@code STORE} (this repo's 6502 {@code JSR}: {@code *:2 (SP-1) = inst_next - 1}), or null
+	 * when there is not exactly one stack store, it is a single byte, or it is not a constant.
+	 */
+	static Long pushedWordConstant(Instruction instr) {
+		Walk w = new Walk(instr);
+		w.stackWalk();
+		Long value = null;
+		int n = 0;
+		for (int j = 0; j < w.ops.length; j++) {
+			if (w.ops[j].getOpcode() == PcodeOp.STORE && w.stackAccess[j]) {
+				n++;
+				if (w.ops[j].getInput(2).getSize() < 2) {
+					return null;
+				}
+				value = w.fold(j, w.ops[j].getInput(2));
+			}
+		}
+		return n == 1 ? value : null;
+	}
+
 	/** {@link #dataAccess} bit: a non-stack {@code LOAD}. */
 	static final int DATA_READ = 1;
 	/** {@link #dataAccess} bit: a non-stack {@code STORE}. */
@@ -505,6 +527,61 @@ final class PcodeShapes {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * What a return instruction adds to the popped address before jumping, as the language's
+	 * p-code models it: the constant summed onto the {@code LOAD}ed (or byte-assembled) word that
+	 * reaches the {@code RETURN} (this repo's 6502 {@code RTS}: +1, SPC700 {@code RET}: 0), or null
+	 * when the instruction has no {@code RETURN} or the target is not a loaded word plus constants.
+	 * This is the language MODEL's answer, not necessarily the hardware's: see
+	 * {@link RtsTrickDispatch#returnBias}. Not valid for the 65816 {@code RTS}: it ORs the program
+	 * bank in after its +1, and the walk stops at that {@code INT_OR} with 0 (no caller asks it;
+	 * the RTS-trick dialects are 6502 and SPC700 only).
+	 */
+	static Integer returnBias(Instruction instr) {
+		PcodeOp[] ops = ops(instr);
+		int r = -1;
+		for (int j = 0; j < ops.length; j++) {
+			if (ops[j].getOpcode() == PcodeOp.RETURN) {
+				r = j;
+			}
+		}
+		if (r < 0) {
+			return null;
+		}
+		Varnode t = ops[r].getInput(0);
+		long bias = 0;
+		for (int j = r - 1; j >= 0; j--) {
+			PcodeOp op = ops[j];
+			if (op.getOutput() == null || !op.getOutput().equals(t)) {
+				continue;
+			}
+			switch (op.getOpcode()) {
+				case PcodeOp.LOAD, PcodeOp.INT_OR, PcodeOp.PIECE:
+					// a loaded word, or one assembled from two loaded bytes (SPC700 pop16)
+					return (int) bias;
+				case PcodeOp.COPY, PcodeOp.INT_ZEXT:
+					t = op.getInput(0);
+					break;
+				case PcodeOp.INT_ADD:
+					if (op.getInput(1).isConstant()) {
+						bias += op.getInput(1).getOffset();
+						t = op.getInput(0);
+					}
+					else if (op.getInput(0).isConstant()) {
+						bias += op.getInput(0).getOffset();
+						t = op.getInput(1);
+					}
+					else {
+						return null;
+					}
+					break;
+				default:
+					return null;
+			}
+		}
+		return null;
 	}
 
 	/**

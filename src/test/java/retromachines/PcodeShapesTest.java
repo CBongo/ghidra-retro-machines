@@ -155,6 +155,42 @@ public class PcodeShapesTest extends AbstractBundledLanguageTest {
 		assertDelta(3, ins(L6502, "40"));
 	}
 
+	/** grm-a3l7 item 6: the bias each language derives, and the stock-6502 guard. */
+	@Test
+	public void returnBiasPerLanguage() throws Exception {
+		Instruction nmosRts = ins("6502:LE:16:nmos", "60");
+		assertEquals("repo nmos RTS adds 1", Integer.valueOf(1), PcodeShapes.returnBias(nmosRts));
+		assertEquals("SPC700 RET adds 0", Integer.valueOf(0),
+			PcodeShapes.returnBias(ins(LSPC, "6f")));
+		assertNull("not a return", PcodeShapes.returnBias(ins(L6502, "20 00 10")));
+
+		Instruction stockRts = ins(L6502, "60");
+		assertEquals("stock RTS p-code models the net return: no +1", Integer.valueOf(0),
+			PcodeShapes.returnBias(stockRts));
+		assertEquals("stock 6502 gets the hardware value through the guard", Integer.valueOf(1),
+			RtsTrickDispatch.returnBias(stockRts.getProgram(), RtsTrickDispatch.Dialect.MOS6502,
+				stockRts));
+		assertEquals(Integer.valueOf(1), RtsTrickDispatch.returnBias(nmosRts.getProgram(),
+			RtsTrickDispatch.Dialect.MOS6502, nmosRts));
+		Instruction spcRet = ins(LSPC, "6f");
+		assertEquals(Integer.valueOf(0), RtsTrickDispatch.returnBias(spcRet.getProgram(),
+			RtsTrickDispatch.Dialect.SPC700, spcRet));
+	}
+
+	/**
+	 * The "already fixed upstream?" predicate, on real JSRs: this repo's languages push
+	 * inst_next - 1 (grm-m9nu), stock default does not, and a program with no JSR answers false.
+	 * (A stock-id fixture whose JSR pushes ret-1 cannot be built without editing the bundled
+	 * language, so the positive case is exercised on the repo language.)
+	 */
+	@Test
+	public void jsrPushesReturnMinusOnePredicate() throws Exception {
+		Instruction nmosJsr = ins("6502:LE:16:nmos", "20 00 10");
+		assertTrue(RtsTrickDispatch.jsrPushesReturnMinusOne(nmosJsr.getProgram()));
+		Instruction stockJsr = ins(L6502, "20 00 10");
+		assertFalse(RtsTrickDispatch.jsrPushesReturnMinusOne(stockJsr.getProgram()));
+	}
+
 	@Test
 	public void transfers6502() throws Exception {
 		Instruction tax = ins(L6502, "aa");

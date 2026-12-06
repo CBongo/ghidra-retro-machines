@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.Set;
 import java.util.function.IntFunction;
 
@@ -26,6 +28,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.Memory;
@@ -169,6 +172,64 @@ final class RtsTrickDispatch {
 		}
 	}
 
+	/** Stock Ghidra's 6502 language id, the one whose JSR/RTS pair models only the net call. */
+	static final String STOCK_6502_ID = "6502:LE:16:default";
+
+	/** Languages whose JSR was found to push the fall-through address minus one. */
+	private static final ConcurrentMap<String, Boolean> JSR_PUSHES_RET_MINUS_1 =
+		new ConcurrentHashMap<>();
+
+	/**
+	 * What {@code rts} adds to the popped word, grm-a3l7 item 6. The p-code of the return says it
+	 * (this repo's 6502 {@code RTS}: +1; SPC700 {@code RET}: 0), so it is used in general. The one
+	 * exception is stock Ghidra's {@code 6502:LE:16:default}: its {@code JSR} pushes the return
+	 * address itself and its {@code RTS} adds nothing, modelling the net call and return rather
+	 * than the hardware stack contents, so the p-code answers 0 while the trick relies on the
+	 * hardware +1 ({@link Dialect#bias}). Unless the stock language has since been fixed upstream
+	 * the way this repo's languages were (grm-m9nu: JSR pushes inst_next - 1), see
+	 * {@link #jsrPushesReturnMinusOne}, in which case the p-code is trusted for stock too.
+	 */
+	static Integer returnBias(Program program, Dialect d, Instruction rts) {
+		Integer derived = PcodeShapes.returnBias(rts);
+		if (derived == null) {
+			return null;
+		}
+		if (STOCK_6502_ID.equals(program.getLanguageID().getIdAsString()) &&
+			!jsrPushesReturnMinusOne(program)) {
+			return d.bias;
+		}
+		return derived;
+	}
+
+	/**
+	 * Whether the program's language models the hardware {@code JSR} (pushes the address of its own
+	 * last byte, fall-through minus one), judged from the first real {@code JSR} in the program and
+	 * cached per language id once judged. False when there is no {@code JSR} to inspect (not
+	 * cached: a later program may have one). Exists so a stock-Ghidra fix of the 6502 JSR/RTS pair
+	 * (this repo did it in grm-m9nu) needs no code change here.
+	 */
+	static boolean jsrPushesReturnMinusOne(Program program) {
+		String id = program.getLanguageID().getIdAsString();
+		Boolean known = JSR_PUSHES_RET_MINUS_1.get(id);
+		if (known != null) {
+			return known;
+		}
+		InstructionIterator it = program.getListing().getInstructions(true);
+		while (it.hasNext()) {
+			Instruction i = it.next();
+			if (i.getFlowType().isCall() && !i.getFlowType().isComputed() &&
+				"JSR".equals(i.getMnemonicString())) {
+				Address ft = i.getFallThrough();
+				Long pushed = PcodeShapes.pushedWordConstant(i);
+				boolean r = ft != null && pushed != null &&
+					pushed == ft.getOffset() - 1;
+				JSR_PUSHES_RET_MINUS_1.put(id, r);
+				return r;
+			}
+		}
+		return false;
+	}
+
 	/** How a site's table was ended; see {@link #scan}. */
 	enum Cut {
 		ABOVE_TABLE_TARGET, GAP, INVALID_TARGET,
@@ -287,7 +348,11 @@ final class RtsTrickDispatch {
 		int mask = maskCap(program, w, load1, reg == 'X', tHi == tLo + 1);
 		// grm-gipk.18: SPC700 only (the 6502/65816 dialects have their own cap logic and were not
 		// re-gated against caller-side guards); the first load's index may be bounded by a CMP chain.
-		return new Shape(rts.getMinAddress(), tHi, tLo, d.bias, mask,
+		Integer bias = returnBias(program, d, rts);
+		if (bias == null) {
+			return null;
+		}
+		return new Shape(rts.getMinAddress(), tHi, tLo, bias, mask,
 			mask == 0 && d == Dialect.SPC700 ? w[load1].getMinAddress() : null);
 	}
 
