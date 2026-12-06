@@ -268,7 +268,16 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-*(Nothing open. The last item, 6.2 PSScriptAnalyzer, is answered; see `## Answered`.)*
+- [ ] **6.3 Install decompiler candidate 23 into the reference 12.2 install?** (`grm-hf5h.35`,
+  2026-12-06.) Candidate 23 = candidate 22 + `tools/decompiler/apply-hf5h35.py`: an override's
+  per-slot destination list now labels its trailing repeated slots. Binary
+  `build/decompiler-candidates/decompile-12.2-grm-hf5h35.exe`, sha256 `210ef6e9…` (gitignored;
+  rebuild with `build-candidate.sh` per its header). On a shadow: `check all` 78/78, 32 NES and
+  (with the committed W65816 slot list) 19 SNES switch sites gain exactly their table's slots,
+  nothing else moves; WSL datatests/unittests identical to candidate 22. With candidate 22 still
+  installed nothing changes. Suggest keeping candidate 22 beside it as `decompile.exe.949h11`.
+
+*(6.2 PSScriptAnalyzer is answered; see `## Answered`.)*
 
 ---
 

@@ -337,7 +337,61 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				dests.add(ref.getToAddress());
 			}
 		}
-		return new ArrayList<>(dests);
+		List<Address> slots = tableSlots(jmp.getProgram(), dests);
+		return slots != null ? slots : new ArrayList<>(dests);
+	}
+
+	/**
+	 * grm-hf5h.39: the destinations one per table SLOT, read back from the word array this analyzer
+	 * laid ({@link JumpTableArrays#layWords}: one DATA reference per entry), or null. The override
+	 * then carries the table's length and repeats, as JumpTableBoundAnalyzer's does on the 6502
+	 * side; a patched decompiler (grm-hf5h.35) labels every slot from it, and a stock one folds the
+	 * list into a set, as before. Null (the distinct list stands) unless exactly one laid array has
+	 * every slot referring to a destination and covers all of them.
+	 */
+	private static List<Address> tableSlots(Program program, Set<Address> dests) {
+		if (dests.isEmpty()) {
+			return null;
+		}
+		ReferenceManager refs = program.getReferenceManager();
+		Listing listing = program.getListing();
+		Set<Address> arrays = new LinkedHashSet<>();
+		for (Reference r : refs.getReferencesTo(dests.iterator().next())) {
+			if (!RefType.DATA.equals(r.getReferenceType())) {
+				continue;
+			}
+			Data d = listing.getDataContaining(r.getFromAddress());
+			if (d != null && d.isArray()) {
+				arrays.add(d.getMinAddress());
+			}
+		}
+		List<Address> found = null;
+		for (Address start : arrays) {
+			Data d = listing.getDataAt(start);
+			List<Address> slots = new ArrayList<>(d.getNumComponents());
+			for (int i = 0; i < d.getNumComponents() && slots != null; i++) {
+				Address to = null;
+				for (Reference r : refs.getReferencesFrom(d.getComponent(i).getMinAddress())) {
+					if (RefType.DATA.equals(r.getReferenceType())) {
+						to = r.getToAddress();
+					}
+				}
+				if (to == null || !dests.contains(to)) {
+					slots = null; // a placeholder or a foreign entry: not this table, slot for slot
+				}
+				else {
+					slots.add(to);
+				}
+			}
+			if (slots == null || !new LinkedHashSet<>(slots).equals(dests)) {
+				continue;
+			}
+			if (found != null && !found.equals(slots)) {
+				return null; // two tables disagree: no single slot list
+			}
+			found = slots;
+		}
+		return found;
 	}
 
 	/**
