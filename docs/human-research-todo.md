@@ -180,17 +180,6 @@ Blocked on judgment, not effort.
       (fig-Forth, a custom one) and whether it kept its dictionary headers. An agent can
       survey the ACS rows for NEXT/DOCOL statically either way.
 
-- [ ] **Adopt a bad-data cap of 512 for our own decompiles?** (`grm-949h.10` P3, measured
-      2026-11-30). One `realrom-test.sh check all` per cap with the diagnostic
-      `GRM_JT_MAX_BADDATA`: 16/64/256 lose real jump tables (22/19/4 rows differ; at 256
-      deadly_towers drops wordArrays 24 -> 17), 512 matches all 78 goldens and abandons one
-      decompile (deadly_towers `8030`), 1024 and up abandon nothing. So real switches walk
-      257..512 bad sites, just under the garbage. 512 cuts deadly_towers' Jump Table Bound
-      56.7s -> 40.8s and nothing else (not the relocator, not stock Decompiler Switch Analysis).
-      Choose: adopt 512 (~16s on one row; a future ROM whose switch needs >512 would lose it
-      silently), or keep unlimited (agent's recommendation). Table on the bead.
-      `grm-949h.3` (relocator) waits on this, but 512 would not speed it up.
-
 ---
 
 ## 5. Upstream (needs your GitHub identity)
@@ -437,3 +426,4 @@ Agents don't write into your ROM library or other personal directories.
 | ff1 bank 14 (1.6, second half): what reaches the ~160 instructions retracted with `a354`'s over-read (`a61d`, `a8d3`, `aadf`, ...)? | **The shop pointers at `a320` do: it is real shop code (owner, 2026-11-08; labels from Entroper/FF1Disassembly `bank_0E.asm`).** The table's 8 words (`a3b4 a3b4 a360 a360 a5a2 a508 a47c a47a`, agent-decoded) are the shop entry points. The extension lays them out as data instead of disassembling them, so their callees are lost too: e.g. the equipment shop `a3b4` calls `a8d3` (ShopLoop_BuySellExit) at `a3b9` and `a61d` (EquipShop_GiveItemToCharacter) at `a3f7`. **Do not treat that region as unused, and do not bring back the over-read to recover it.** Disassembling the bounded targets is agent work. | `grm-vrkk.11`; follow-up `grm-gipk.21` |
 | Three over-read NES jump tables (1.10): are dbz_saiyan `d286` = 20, tmnt `B5:823b` = 67 and dragonpower `803e` = 9 right? | **All three right (owner, 2026-11-08), so nothing reopens.** dbz_saiyan: `d2ae` is code, and 20 is `d286`'s real length. tmnt: 67 is right, entries 65/66 included. The code at `82c1` is reached from the `JMP` at `8226`, the bounds check that skips the indirect jump in the flow before the table read. dragonpower: 9 entries, and the current build recovers exactly that. **The shipped `grm-c9d.8.7` rule changes (below-table confirm, fixed-bank same-block) and `grm-c9d.8.8`'s tail cut are confirmed. Do not re-read these three tables.** | `grm-c9d.8.7`, `grm-c9d.8.8` |
 | cv3 `e681` (1.1): does the shared `LDA $22` restore give back the caller's bank on the `e725` and `e7ec` arms? | **`e7ec` does; `e725` was not observed; and the question's premise is stale (owner + agent probe, 2026-11-08).** At `e7ec`, `$21=$96`/`$22=$94` after `JSR e2e0` and both are unchanged after `JSR 9fc9`, so `e67f` restores `$94`. The owner also confirmed from the code that `9fc9` never touches `$21`/`$22`: the static "nest" was an over-approximation. `e725`'s breakpoint did not fire in the first level. A `SiteStateProbe` on today's build shows neither `e725` nor `e7ec` is disassembled, so **neither is an arm the analyzer sees**. The `e681` warning comes from another of `e67f`'s 20 visible arms (suspects: the PHA/PLA trampolines `ece6`/`ecf3`/`ed00`). Finding it is agent work, and `grm-mej.19` is no longer blocked on a human. **Do not ask for the `e725` breakpoint again.** The two routines' missing reachability is `grm-gipk.22`. | `grm-mej.19`; `grm-gipk.22` |
+| Adopt a bad-data cap of 512 for our own decompiles (4.x, measured 2026-11-30)? | **No: keep `max_baddata` unlimited for now (owner, 2026-12-06).** 16/64/256 lose real jump tables; 512 matches all 78 goldens but only saves ~16s on deadly_towers' Jump Table Bound, and a future ROM whose switch walks >512 bad sites would lose it silently. `GRM_JT_MAX_BADDATA` stays as a diagnostic knob only. **Do not re-measure caps or propose one again** without a new row that makes the garbage walk dominate gate time. `grm-949h.3` proceeds without a cap. | `grm-949h.10` |
