@@ -1,12 +1,16 @@
-"""HELD, NOT IN ANY CANDIDATE (grm-hf5h.39): stacked on apply-hf5h35.py (needs its adlist member).
+"""Candidate 23c part (grm-hf5h.39): stacked on apply-hf5h35.py (needs its adlist member).
 
-STATUS 2026-12-06: inert on the corpus. Candidate 23b (23a + this, sha256 9328a4b1...) gave the
-same switch labels as 23a on every row (ablation on the snes-analysis rows with the W65816 slot
-list live); w_ff2 2c048/2c8b6/1ee23 still print ADDRESS labels. Their override does carry the slot
-list (40/23/16 entries, no placeholders), so the exact-multiset window is not found: the likely
-cause is that the analyzer's slot numbering (start adopted at an entry offset) does not line up
-with the trial Varnode's values. Next step is a request-capture replay of one site, not another
-build.
+Build: bash tools/decompiler/build-candidate.sh <work> <exe> apply-hf5h21.py apply-w2rm.py
+apply-hf5h36.py apply-hf5h34.py apply-949h11.py apply-hf5h35.py apply-hf5h39.py
+(candidate 23c, sha256 0e5f622c...). Shadow check all 78/78; versus 23b exactly w_ff2 1ee23,
+2c048 and 2c8b6 move (ADDRESS labels -> 46/80/32 C values); WSL datatests/unit identical to c22.
+
+HISTORY. The first version required exactly ONE matching window and was inert (candidate 23b).
+A replay showed why: each site is SEC; SBC #k; ASL; TAX with an 8-bit accumulator, so the ASL
+drops bit 7 and v and v^0x80 index the same slot. The 16-bit trial Varnode (start 0, nz ffff)
+reaches the slot list twice, 0x80 apart (1ee23: 0x29..0x3f and 0xa9..0xbf), with identical
+destination sequences. Both are genuine dispatch values, so (owner, 2026-12-06) every window is
+labelled when the windows do not overlap and reach the same destinations in the same order.
 
 ROOT CAUSE. A table whose index does not start at 0 -- w_ff2 2c048 (an A/C parameter, slots
 C=0x40..0x65) and 2c8b6 (0x70..0x7a) -- makes JumpBasicOverride::trialNorm's scan from
@@ -22,9 +26,10 @@ list (adlist). So the decompiler knows the table's length and the exact multiset
 FIX. When the override lists more slots than distinct destinations and the scan has not labelled
 that many values, emulate the trial Varnode over its range (at most 1024 values from startingvalue)
 and look for a window of adlist.size() consecutive values, each reaching a destination, whose
-destinations form EXACTLY the listed multiset. Exactly one such window becomes the labels; none or
-several leave the stock result. 1ee23's slots are the 23 values 0x29..0x3f; the lone junk hit at 7
-is in no matching window.
+destinations form EXACTLY the listed multiset. All such windows become the labels when they are
+aliases (non-overlapping, same destination sequence); none, or windows that disagree, leave the
+stock result. The junk hits (1ee23 at 0x7 and 0x87, a JSR operand read past the table) are in no
+matching window.
 
 usage: python -I tools/decompiler/apply-hf5h39.py <decompile cpp dir patched through apply-hf5h35.py>
 """
@@ -80,8 +85,7 @@ edit(os.path.join(d, 'jumptable.cc'), [
      '\tseq.push_back(a);\n'
      '\thit.push_back(ok);\n'
      '      }\n'
-     '      size_t start = 0;\n'
-     '      int4 windows = 0;\n'
+     '      vector<size_t> starts;\n'
      '      for(size_t s=0;s+n<=seq.size();++s) {\n'
      '\tmap<Address,int4> got;\n'
      '\tbool good = true;\n'
@@ -92,17 +96,28 @@ edit(os.path.join(d, 'jumptable.cc'), [
      '\t  }\n'
      '\t  got[seq[j]] += 1;\n'
      '\t}\n'
-     '\tif (good && got == want) {\n'
-     '\t  start = s;\n'
-     '\t  windows += 1;\n'
-     '\t}\n'
+     '\tif (good && got == want)\n'
+     '\t  starts.push_back(s);\n'
      '      }\n'
-     '      if (windows == 1) {\n'
+     '      // Several windows are aliases of one table (an 8-bit index whose top bit is shifted\n'
+     '      // out reaches each slot from two values):  accept them only if they do not overlap and\n'
+     '      // reach the same destinations in the same order, and label every value.\n'
+     '      bool same = !starts.empty();\n'
+     '      for(size_t w=1;same && w<starts.size();++w) {\n'
+     '\tif (starts[w] < starts[w-1] + n)\n'
+     '\t  same = false;\n'
+     '\tfor(size_t j=0;same && j<n;++j)\n'
+     '\t  if (seq[starts[w]+j] != seq[starts[0]+j])\n'
+     '\t    same = false;\n'
+     '      }\n'
+     '      if (same) {\n'
      '\tvalues.clear();\n'
      '\taddrtable.clear();\n'
-     '\tfor(size_t j=start;j<start+n;++j) {\n'
-     '\t  values.push_back(startingvalue + j * step);\n'
-     '\t  addrtable.push_back(seq[j]);\n'
+     '\tfor(size_t w=0;w<starts.size();++w) {\n'
+     '\t  for(size_t j=starts[w];j<starts[w]+n;++j) {\n'
+     '\t    values.push_back(startingvalue + j * step);\n'
+     '\t    addrtable.push_back(seq[j]);\n'
+     '\t  }\n'
      '\t}\n'
      '\treturn opi;\n'
      '      }\n'

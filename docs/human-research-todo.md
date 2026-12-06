@@ -268,14 +268,18 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-- [ ] **6.3 Install decompiler candidate 23 into the reference 12.2 install?** (`grm-hf5h.35`,
-  2026-12-06.) Candidate 23 = candidate 22 + `tools/decompiler/apply-hf5h35.py`: an override's
-  per-slot destination list now labels its trailing repeated slots. Binary
-  `build/decompiler-candidates/decompile-12.2-grm-hf5h35.exe`, sha256 `210ef6e9…` (gitignored;
-  rebuild with `build-candidate.sh` per its header). On a shadow: `check all` 78/78, 32 NES and
-  (with the committed W65816 slot list) 19 SNES switch sites gain exactly their table's slots,
-  nothing else moves; WSL datatests/unittests identical to candidate 22. With candidate 22 still
-  installed nothing changes. Suggest keeping candidate 22 beside it as `decompile.exe.949h11`.
+- [ ] **6.3 Install decompiler candidate 23c into the reference 12.2 install?** (`grm-hf5h.35`,
+  `grm-hf5h.39`, 2026-12-06.) Candidate 23c = candidate 22 + `tools/decompiler/apply-hf5h35.py`
+  (an override's per-slot destination list labels its trailing repeated slots) +
+  `apply-hf5h39.py` (a table whose index starts past 0 is labelled by every window of values
+  that reproduces the slot list, all aliases included). Binary
+  `build/decompiler-candidates/decompile-12.2-grm-hf5h39c.exe`, sha256 `0e5f622c…` (gitignored;
+  rebuild with `build-candidate.sh` per apply-hf5h39.py's header). It supersedes candidate 23
+  (`…-grm-hf5h35.exe`, `210ef6e9…`). On a shadow: `check all` 78/78; 32 NES and 19 SNES switch
+  sites gain exactly their table's slots (hf5h35), and w_ff2 1ee23/2c048/2c8b6 go from ADDRESS
+  labels to their C values, two aliases 0x80 apart per slot (hf5h39); nothing else moves. WSL
+  datatests/unittests identical to candidate 22. Suggest keeping candidate 22 beside it as
+  `decompile.exe.949h11`.
 
 *(6.2 PSScriptAnalyzer is answered; see `## Answered`.)*
 
