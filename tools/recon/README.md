@@ -26,6 +26,7 @@ For a plain disassembly use `tools/banktest/dis6502.py`.
 | `w65816_stack_wrap_census.py` | grm-9nxj.44 | Counts 65816 SingleStepTests vector cases whose native-mode stack access wraps at the 16-bit S boundary (default `$GRM_W65816_VECTORS/v1`). |
 | `spc_error_clusters.py` | grm-c9d.13 | Parses an SPC realrom dump's LIST/ERRORBM lines (`GRM_SPC_ERRORS=1`) into an Error-cluster table grouped by source kind. |
 | `SpcAnalysisProbe.java` | grm-c9d.13 | Ghidra postScript: pointer-data runs, memory blocks, run-start and computed-jump references for an SPC700 program. Copy into `tools/banktest` and drop the row's `build/realrom-cache` entry before running; see its header. |
+| `SpcSeedBisect.java` | grm-c9d.13 | Ghidra postScript: re-analyzes the recovered SPC700 upload once per enabled analyzer with that one off (plus a baseline) and prints which seed addresses (`GRM_SEEDS`) still decode and the Error/instruction counts, to tell which analyzer seeds a decoded run. Same setup as `SpcAnalysisProbe.java`; output to `GRM_PROBE_OUT`. |
 | `rom6502.py` | both | Shared helpers (decode, chain-back, formatting; re-exports `parse_ines`/`cpu_of`/`find_rom` from `tools/banktest/romlib.py`); not a CLI. |
 
 Worked example (Metroid, mapper 1):
