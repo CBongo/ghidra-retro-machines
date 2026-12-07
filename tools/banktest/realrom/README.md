@@ -474,7 +474,14 @@ forced stock `Shared_Return_Calls` `Assume_Contiguous_Functions_Only` back on as
 side). Read its header for the token syntax. A prescript changes the analysis, so `bless`
 refuses to run with one set.
 
-`CodeUnitWatchProbe.java` is the other prescript. It answers **which analyzer** created or
+`ApplyHints.java` is the prescript for pre-analysis listing edits (`grm-2a2a.9`), replacing the
+throwaway prescripts earlier beads wrote one at a time. Put the edits in a small file, one
+directive per line, applied in order (`clear`, `context <range> <reg>=<value>`, `disassemble`,
+`entry`, `function [name]`, `label`; a range is `<start>..<end>`), and run
+`REALROM_EXTRA_PRESCRIPT="ApplyHints.java file:<path>"` (or set `GRM_HINTS`). Any line it cannot
+apply and confirm fails the import with the file and line. Read its header for the full syntax.
+
+`CodeUnitWatchProbe.java` is another prescript. It answers **which analyzer** created or
 cleared the code units at an address, which no postScript can see: `GRM_WATCH=<space>::<hex>,…`
 with `REALROM_EXTRA_PRESCRIPT=CodeUnitWatchProbe.java`. It wraps every analyzer and logs a
 `CUWATCH <addr> by <analyzer>: <before> -> <after>` line, covering the code units from 4 bytes

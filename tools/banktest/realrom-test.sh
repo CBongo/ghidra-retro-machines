@@ -1155,14 +1155,25 @@ grm_print_identity_banners ab row
 # analyzeHeadless resolves it for -preScript: the first word is the script (the rest are its
 # arguments, already keyed by name), found as given or under -scriptPath ($SCRIPT_DIR). Empty
 # when no prescript is set; "unresolved" when it names no file (the run itself would fail).
+# grm-2a2a.9: an argument naming a file (key:<path>, e.g. ApplyHints.java file:<hints>) and
+# GRM_HINTS add that file's CONTENT too, so editing a hint file in place is a new cache key -- the
+# path alone is already in the key, and would serve the old dump.
 prescript_content_hash() {
-	local ps="${REALROM_EXTRA_PRESCRIPT:-}" f
+	local ps="${REALROM_EXTRA_PRESCRIPT:-}" f script="" arg val
 	[ -n "$ps" ] || return 0
-	ps="${ps%% *}"
-	for f in "$ps" "$SCRIPT_DIR/$ps"; do
-		[ -f "$f" ] && { sha256sum "$f" | cut -d' ' -f1; return 0; }
+	for f in "${ps%% *}" "$SCRIPT_DIR/${ps%% *}"; do
+		[ -f "$f" ] && { script="$(sha256sum "$f" | cut -d' ' -f1)"; break; }
 	done
-	printf 'unresolved'
+	[ -n "$script" ] || { printf 'unresolved'; return 0; }
+	printf '%s' "$script"
+	# shellcheck disable=SC2086 # the prescript's arguments are space-separated tokens
+	set -- $ps
+	shift
+	for arg in "$@" "hints:${GRM_HINTS:-}"; do
+		val="${arg#*:}"
+		[ "$val" != "$arg" ] && [ -f "$val" ] && printf ':%s' "$(sha256sum "$val" | cut -d' ' -f1)"
+	done
+	return 0
 }
 
 # sha256 of the current $PLATFORM's raw platforms.tsv line (bead grm-x4y1.2), memoized per platform.
