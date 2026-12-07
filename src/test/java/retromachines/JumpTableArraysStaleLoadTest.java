@@ -27,6 +27,7 @@ import org.junit.Test;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.MutabilitySettingsDefinition;
+import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.Data;
 
@@ -89,5 +90,28 @@ public class JumpTableArraysStaleLoadTest extends AbstractProgramTest {
 		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8120)));
 		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8130)));
 		assertNull(program.getListing().getDefinedDataAt(addr(0x8140)));
+	}
+
+	/** grm-gipk.44: where the load size equals the pointer size stock lays constant POINTER units
+	 *  (SPC700 word tables); those past the kept entries go, a non-constant pointer stays. */
+	@Test
+	public void clearsStockPointerUnitsButNotUserPointers() throws Exception {
+		inTx(program, "setup", () -> {
+			for (long a = 0x8100; a < 0x8120; a += 2) {
+				Data d = program.getListing().createData(addr(a), PointerDataType.dataType);
+				MutabilitySettingsDefinition.DEF.setChoice(d, MutabilitySettingsDefinition.CONSTANT);
+			}
+			program.getListing().createData(addr(0x8120), PointerDataType.dataType); // not constant
+		});
+		AddressSet keep = new AddressSet(addr(0x8100), addr(0x8103)); // two kept entries
+		int cleared = inTxGet(program, "clear", () -> JumpTableArrays.clearStaleLoadTableData(
+			program, addr(0x8100).getAddressSpace(), List.<long[]> of(new long[] { 0x8100, 2, 17 }),
+			keep));
+		assertEquals(28, cleared); // 14 units of 2 bytes past the 2 kept ones; 0x8120 left alone
+		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8100)));
+		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8102)));
+		assertNull(program.getListing().getDefinedDataAt(addr(0x8104)));
+		assertNull(program.getListing().getDefinedDataAt(addr(0x811e)));
+		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8120)));
 	}
 }

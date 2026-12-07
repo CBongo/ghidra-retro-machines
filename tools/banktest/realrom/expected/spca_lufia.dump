@@ -3,8 +3,8 @@ REALROM program spca_lufia.sfc
 REALROM sha256 73731a5a7932965de02a9e98055dcf88b4d17b8f710a6ecfde3e36a1f248773b
 REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 1 entry 0400
-REALROM spca instructions 3138
-REALROM spca functions 32
+REALROM spca instructions 3589
+REALROM spca functions 44
 REALROM spca bookmarks.error 35
 REALROM spca computed sites=149 withTargets=7
 REALROM spca computed 043a jump JMP n=13 042c 045d 0494 049a 04a1 04a8 04b1 051d 0528 052f 0535 053b 1664

@@ -31,6 +31,7 @@ import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.CharDataType;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.MutabilitySettingsDefinition;
+import ghidra.program.model.data.Pointer;
 import ghidra.program.model.data.StructureDataType;
 import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.data.Undefined;
@@ -442,10 +443,17 @@ final class JumpTableArrays {
 		return n;
 	}
 
-	/** Stock's load-table unit: an integer (or undefined) type, marked constant. */
+	/**
+	 * Stock's load-table unit: an integer (or undefined) type, marked constant. Also a pointer,
+	 * which {@code labelLoadTable} lays instead of an integer when the load size equals the default
+	 * pointer size (2 on SPC700, grm-gipk.44: 128 over-read pointer units per Lufia table, each with
+	 * a DATA reference seeding a garbage decode). A pointer is only stock's if it is constant too,
+	 * so a pointer a user or another analyzer typed stays.
+	 */
 	private static boolean isStockLoadUnit(Data d) {
 		DataType dt = d.getDataType();
-		if (!(dt instanceof AbstractIntegerDataType) && !Undefined.isUndefined(dt)) {
+		if (!(dt instanceof AbstractIntegerDataType) && !(dt instanceof Pointer) &&
+			!Undefined.isUndefined(dt)) {
 			return false;
 		}
 		for (SettingsDefinition def : dt.getSettingsDefinitions()) {
