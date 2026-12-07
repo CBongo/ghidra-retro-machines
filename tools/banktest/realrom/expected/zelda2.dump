@@ -23,8 +23,8 @@ REALROM count instrs.inOverlay 1405
 REALROM count bankComments 14
 REALROM count warnings 2
 REALROM count notes 44
-REALROM count symbols 18
-REALROM count jumptable.wordArrays 0
+REALROM count symbols 23
+REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment 814b bank -> mirroring=3,prg_mode=3,prg_bank=0 via FUN_bf9d [switch-value flow]
 REALROM sample.bankcomment c00a bank -> mirroring=3,prg_mode=3,prg_bank=5 via FUN_ffcc [switch-value flow]
@@ -113,9 +113,15 @@ REALROM sample.note ffb1 [NesBankingAnalyzer] Bank value is this helper's ARGUME
 REALROM sample.note ffcc [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.note ffdc [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.symbol c07b NMI IMPORTED primary=true
+REALROM sample.symbol d603 case_0 USER_DEFINED primary=true
+REALROM sample.symbol d6ca case_1 USER_DEFINED primary=true
+REALROM sample.symbol d6d8 switch USER_DEFINED primary=true
+REALROM sample.symbol dcae case_2 USER_DEFINED primary=true
+REALROM sample.symbol dd6c case_3 USER_DEFINED primary=true
 REALROM sample.symbol ff70 RESET IMPORTED primary=true
 REALROM sample.symbol fff0 IRQ IMPORTED primary=true
 REALROM sample.symbol fffa NMI_VEC IMPORTED primary=true
 REALROM sample.symbol fffc RESET_VEC IMPORTED primary=true
 REALROM sample.symbol fffe IRQ_VEC IMPORTED primary=true
+REALROM sample.jumptable d5f1 word[4]
 === REALROM END ===

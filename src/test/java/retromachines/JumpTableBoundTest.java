@@ -905,6 +905,40 @@ public class JumpTableBoundTest {
 				.isBounded());
 	}
 
+	/** zelda2 d6d8 (grm-gipk.44): table d5f1 in the fixed bank holds five handlers, then an
+	 *  ascending byte table (30 50 .. b0) whose bytes read as words below the table. With the
+	 *  table's block known, the first below-table word ends the table (grm-fxtp's cut) instead of
+	 *  declining it; without one, the walk declines as before. */
+	@Test
+	public void distinctWordsCutAtTheFirstWordBelowTheTable() {
+		List<Long> words = new ArrayList<>(targets(0xd603, 0xd6ca, 0xdcae, 0xdd6c, 0xf808, 0x5030,
+			0x7060, 0x9080, 0xb0a0, 0x59ad, 0xd007, 0xad1c));
+		List<Long> cases = targets(0xd603, 0xd6ca, 0xdcae, 0xdd6c, 0xf808, 0x5030, 0x7060, 0x9080,
+			0xb0a0, 0x59ad, 0xd007, 0xad1c);
+		JumpTableBound.Block fixed = new JumpTableBound.Block(0xc000, 0xffff);
+		assertEquals(-1, JumpTableBound.distinctWordSlots(words, 0xd5f1));
+		assertEquals(5, JumpTableBound.distinctWordSlots(words, 0xd5f1, fixed));
+		assertFalse(JumpTableBound.boundByDistinctWords(words, 0xd5f1, cases).isBounded());
+		Result r = JumpTableBound.boundByDistinctWords(words, 0xd5f1, cases, fixed);
+		assertTrue(r.isBounded());
+		assertEquals(5, r.count());
+		assertEquals(0xd603, r.lowestTarget());
+		assertEquals(JumpTableBound.Rule.DISTINCT_WORDS, r.rule());
+		// A word coming back above the table in its block right after the cut: ambiguous, decline.
+		List<Long> back = new ArrayList<>(words);
+		back.set(6, 0xd700L);
+		assertEquals(-1, JumpTableBound.distinctWordSlots(back, 0xd5f1, fixed));
+		// A below-table word inside the block while word 0 is too: a real handler on the other
+		// side of the table (grm-rsxe), which this walk does not keep.
+		List<Long> ownSide = new ArrayList<>(words);
+		ownSide.set(5, 0xc123L);
+		assertEquals(-1, JumpTableBound.distinctWordSlots(ownSide, 0xd5f1, fixed));
+		// The cut needs word 0 above the table and at least two kept words.
+		List<Long> early = new ArrayList<>(words);
+		early.set(1, 0x5030L);
+		assertEquals(-1, JumpTableBound.distinctWordSlots(early, 0xd5f1, fixed));
+	}
+
 	/** megaman e34e (grm-50l5): table e41c AFTER its handlers, undoubled index, so the decompiler
 	 *  reads 98 distinct targets from 256 byte offsets. The real 12 words hold 6 distinct handlers,
 	 *  all in [e34e, e41c); word 13 is 56a5. The lowest-target walk declines; the window walk

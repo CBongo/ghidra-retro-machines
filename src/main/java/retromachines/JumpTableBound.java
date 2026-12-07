@@ -1209,7 +1209,16 @@ public final class JumpTableBound {
 	 */
 	public static Result boundByDistinctWords(List<Long> words, long tableStart,
 			List<Long> caseTargets) {
-		int slots = distinctWordSlots(words, tableStart);
+		return boundByDistinctWords(words, tableStart, caseTargets, null);
+	}
+
+	/**
+	 * {@link #boundByDistinctWords(List, long, List)} with the table's own block, which enables
+	 * the below-table cut of {@link #distinctWordSlots(List, long, Block)} (grm-gipk.44).
+	 */
+	public static Result boundByDistinctWords(List<Long> words, long tableStart,
+			List<Long> caseTargets, Block tableBlock) {
+		int slots = distinctWordSlots(words, tableStart, tableBlock);
 		if (slots < 0) {
 			return Result.decline(); // table does not precede its targets; idiom doesn't apply
 		}
@@ -1293,9 +1302,30 @@ public final class JumpTableBound {
 	/**
 	 * The number of words (slots) {@link #boundByDistinctWords} keeps: the lowest-target walk over
 	 * the table's own words, stopping where the next entry's bytes would collide with the lowest
-	 * target so far. -1 when a word does not lie above the table.
+	 * target so far. -1 when a word does not lie above the table. Equivalent to
+	 * {@code distinctWordSlots(words, tableStart, null)}.
 	 */
 	public static int distinctWordSlots(List<Long> words, long tableStart) {
+		return distinctWordSlots(words, tableStart, null);
+	}
+
+	/**
+	 * {@link #distinctWordSlots(List, long)} with grm-fxtp's below-table cut (see the class
+	 * javadoc) when {@code tableBlock} is known (grm-gipk.44). Once word 0 lies above the table,
+	 * the first word at index &gt;= 2 that lies below it ENDS the table instead of declining it,
+	 * under the same same-block and confirm guards as {@link #bound(List, List, Block)}'s cut. The
+	 * case it exists for: zelda2 {@code d6d8} reads table {@code d5f1}, five handlers {@code d603
+	 * d6ca dcae dd6c f808} followed by an unrelated ascending byte table ({@code 30 50 .. b0}) whose
+	 * bytes read as words {@code 5030 7060 ..}; with the plain walk no rule bounded it and the
+	 * stock 122-case over-read stood. As in {@link #bound}, a below-table word inside the table's
+	 * own block, when word 0 is also in it, is a real handler on the other side (grm-rsxe); this
+	 * walk does not keep such tables and still returns -1 there.
+	 *
+	 * @param tableBlock the table's own block, or {@code null} to disable the cut
+	 */
+	public static int distinctWordSlots(List<Long> words, long tableStart, Block tableBlock) {
+		boolean tableBeforeCode =
+			tableBlock != null && !words.isEmpty() && words.get(0) > tableStart;
 		long minTarget = Long.MAX_VALUE;
 		int slots = 0;
 		for (int i = 0; i < words.size(); i++) {
@@ -1304,6 +1334,13 @@ public final class JumpTableBound {
 			}
 			long target = words.get(i);
 			if (target <= tableStart) {
+				boolean ownSideHandler =
+					tableBlock != null && tableBlock.contains(target) &&
+						tableBlock.contains(words.get(0));
+				if (tableBeforeCode && i >= 2 && !ownSideHandler &&
+					boundBelowTableCut(words, tableBlock, tableStart, i, minTarget).isBounded()) {
+					return i;
+				}
 				return -1;
 			}
 			minTarget = Math.min(minTarget, target);

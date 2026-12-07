@@ -74,7 +74,14 @@ final class JumpTableArray {
 	 * encodings, or as neither, is no match.
 	 */
 	static Layout matchDistinct(List<Long> words, long tableStart, List<Long> kept) {
-		int slots = JumpTableBound.distinctWordSlots(words, tableStart);
+		return matchDistinct(words, tableStart, kept, null);
+	}
+
+	/** {@link #matchDistinct(List, long, List)} walking the extent with the table's own block, so a
+	 *  table bounded by the below-table cut (grm-gipk.44) gets the same extent its bound used. */
+	static Layout matchDistinct(List<Long> words, long tableStart, List<Long> kept,
+			JumpTableBound.Block tableBlock) {
+		int slots = JumpTableBound.distinctWordSlots(words, tableStart, tableBlock);
 		Set<Long> keptSet = new HashSet<>(kept);
 		if (slots < 2 || kept.size() < 2 || keptSet.size() != kept.size()) {
 			return null;

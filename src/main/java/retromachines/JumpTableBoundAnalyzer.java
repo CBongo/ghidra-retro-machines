@@ -1209,7 +1209,8 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				}
 				if (words != null) {
 					arrayLayout = distinct
-							? JumpTableArray.matchDistinct(words, arrayAt.getOffset(), keptOffsets)
+							? JumpTableArray.matchDistinct(words, arrayAt.getOffset(), keptOffsets,
+								tableBlock(program, arrayAt))
 							: JumpTableArray.matchOrdered(words, keptOffsets);
 				}
 				if (arrayLayout != null) {
@@ -1466,7 +1467,8 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			return;
 		}
 		long start = only.getAddress().getOffset();
-		int slots = JumpTableBound.distinctWordSlots(words, start);
+		int slots = JumpTableBound.distinctWordSlots(words, start,
+			tableBlock(program, only.getAddress()));
 		if (slots < 2) {
 			return;
 		}
@@ -1730,7 +1732,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			caseTargets.add(a.getOffset());
 		}
 		JumpTableBound.Result r = JumpTableBound.boundByDistinctWords(words,
-			found.getAddress().getOffset(), caseTargets);
+			found.getAddress().getOffset(), caseTargets, tableBlock(program, found.getAddress()));
 		if (!r.isBounded() &&
 			sameMemory(switchAddr.getAddressSpace(), found.getAddress().getAddressSpace())) {
 			// grm-50l5: the table after its code (megaman e34e / e41c).
