@@ -24,6 +24,8 @@ For a plain disassembly use `tools/banktest/dis6502.py`.
 | `offset_label_classify.py` | grm-hf5h.11 | Classifies switch sites that still print byte-offset labels by where the index comes from (stride, back-chain evidence). Inputs: a `SwitchLabelCensus` log dir and `IndexBackChainProbe` output. |
 | `param_return_census.py` | grm-etbh | Aggregates `ParamReturnCensusProbe` `.prc` files into a per-platform table of callee, caller and confirmed parameter/return evidence (`--md` for Markdown). |
 | `w65816_stack_wrap_census.py` | grm-9nxj.44 | Counts 65816 SingleStepTests vector cases whose native-mode stack access wraps at the 16-bit S boundary (default `$GRM_W65816_VECTORS/v1`). |
+| `spc_error_clusters.py` | grm-c9d.13 | Parses an SPC realrom dump's LIST/ERRORBM lines (`GRM_SPC_ERRORS=1`) into an Error-cluster table grouped by source kind. |
+| `SpcAnalysisProbe.java` | grm-c9d.13 | Ghidra postScript: pointer-data runs, memory blocks, run-start and computed-jump references for an SPC700 program. Copy into `tools/banktest` and drop the row's `build/realrom-cache` entry before running; see its header. |
 | `rom6502.py` | both | Shared helpers (decode, chain-back, formatting; re-exports `parse_ines`/`cpu_of`/`find_rom` from `tools/banktest/romlib.py`); not a CLI. |
 
 Worked example (Metroid, mapper 1):

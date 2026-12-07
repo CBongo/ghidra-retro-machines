@@ -43,6 +43,21 @@ bash tools/banktest/realrom-test.sh nominate <romdir>   # board-gap survey
 
 Each is minutes of work and settles something specific. Highest value per unit effort on this list.
 
+- [ ] **SPC700 Lufia driver (`spca_lufia`): table bounds and data regions** (`grm-c9d.13` P3).
+  The 35 Error bookmarks come from four `JMP [!tbl+X]` tables over-read as 128 pointers (index
+  unbounded), whose bogus words seed garbage decodes of data. Not CALL inline args. Yes/no each:
+  1. Are the tables exactly 16 slots -- `$043d-$045c`, `$17d7-$17f6`, `$19dd-$19fc`,
+     `$1bb6-$1be5` -- with handler code starting right after (`$045d`, `$17f7`, `$19fd`, `$1be6`)?
+  2. At `043a`, is the command byte (`$F6/$F7` handshake) guaranteed in 1-16?
+  3. Is `$0655-$1068` sequence/pattern data (word table near `$0630-$0668` pointing into it)?
+     And `$05c5-$0654` instrument/ADSR/parameter data?
+  4. Is `$1841-$18a1` handler code (`1840`: `MOV A,!$0060` / `MOV $F4,A` / `JMP $188C`), not a
+     pointer table?
+  5. Is `$1f99-$1fa0` an 8-byte data table (bit masks), not TCALL opcodes?
+  6. Does the real driver use TCALL/PCALL or RAM trampolines (`$0101`/`$013F`/`$0206`) at all?
+  - **Why it matters:** yes to 1-2 makes the fix a bound in `JumpTableBoundAnalyzer`
+    (first-handler / 16 slots), which should clear almost all 35 errors and ~140 TCALLs.
+
 - [ ] **NES `JMP (zp)` / `JMP (abs)` through a RAM vector (1.21): callback, or a table indexed in
   the callers?** (`grm-gipk.29` P3). 31 computed jumps with no recovered table jump through a RAM
   cell that code elsewhere writes. Static analysis cannot tell a callback pointer (correct as is,
