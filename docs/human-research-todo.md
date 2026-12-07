@@ -56,21 +56,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
-- [ ] **w_ff2: do the aliased switch values ever reach these three dispatchers at runtime?
-  (1.22)** (`grm-hf5h.39`, closed; candidate 23c.) Each site is `SEC; SBC #k; ASL; TAX;
-  JMP (table)` with an 8-bit accumulator. Because the `ASL` drops bit 7, `A = k+i` and
-  `A = (k+i)^0x80` index the same slot, and candidate 23c labels both:
-  - `FUN_01ee12` (switch at `01ee23`, `k = $A9`, 23 slots): intended `A = $A9..$BF`, alias `$29..$3F`
-  - `FUN_02c031` (`02c048`, `k = $C0`, 40 slots): intended `$C0..$E7`, alias `$40..$67`
-  - `FUN_02c8a5` (`02c8b6`, `k = $F0`, 16 slots): intended `$F0..$FF`, alias `$70..$7F`
-
-  In an emulator, breakpoint each function's entry and log `A` over normal play (battle, menus,
-  events). Does any caller ever pass a value in the alias range? Static callers would also do: what
-  `A` values do the `JSR`/`JSL`s into these functions load?
-  - **Why it matters:** if the alias values never occur, labelling them is just noise (`case 0x29:
-    case 0xa9:`). That would argue for a rule that keeps only the window that does not wrap (here
-    the one starting at `k`). If they do occur, both labels are real and 23c stays as is.
-
 ---
 
 ## 2. Def-use passes on untraced titles
@@ -417,3 +402,4 @@ Agents don't write into your ROM library or other personal directories.
 | Adopt a bad-data cap of 512 for our own decompiles (4.x, measured 2026-11-30)? | **No: keep `max_baddata` unlimited for now (owner, 2026-12-06).** 16/64/256 lose real jump tables; 512 matches all 78 goldens but only saves ~16s on deadly_towers' Jump Table Bound, and a future ROM whose switch walks >512 bad sites would lose it silently. `GRM_JT_MAX_BADDATA` stays as a diagnostic knob only. **Do not re-measure caps or propose one again** without a new row that makes the garbage walk dominate gate time. `grm-949h.3` proceeds without a cap. | `grm-949h.10` |
 | c64ref sourcing (4.x): committed generated YAML, or a git submodule with build-time generation? | **Committed generated YAML (owner, 2026-12-06).** `tools/gensymbols/` is run by hand when c64ref changes, and its `machines/generated/c64ref-*.yaml` output is committed; the build never needs c64ref. **Do not add a c64ref submodule or a generate-at-build Gradle task.** The same pattern is the default for `grm-hb6.6` harvested symbol sets and `grm-54p`. | `grm-p5w` |
 | Forth support (4.x): scope, and which dialect does ACS use? | **Model fig-Forth to start (owner, 2026-12-06).** Scope was settled in practice: layer 1 (a listing analyzer in this repo) shipped as `grm-arbi.1`-`.3`. Treat fig-Forth's NEXT/DOCOL/primitive set as the baseline, and record ACS deviations from it as data for that analyzer, not as a new dialect. Layer 2 (a Forth VM language, likely a separate extension) is not scheduled. | `grm-arbi` |
+| w_ff2 (1.22): do the aliased switch values (`A = (k+i)^0x80`) ever reach `FUN_01ee12`, `FUN_02c031` or `FUN_02c8a5`? | **No (owner, 2026-12-06).** All three are guarded by a `CMP`/`BCC` sequence at `02bf4f`, so they are never called with alias values. Candidate 23c's alias labels (`case 0x29: case 0xa9:`) are noise here. Follow-up: a rule that keeps only the window starting at `k`, the one that does not wrap, is `grm-hf5h.40`. **Do not breakpoint these three for alias values again.** | `grm-hf5h.39` |
