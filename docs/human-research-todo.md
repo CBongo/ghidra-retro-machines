@@ -47,10 +47,10 @@ Each is minutes of work and settles something specific. Highest value per unit e
   the callers?** (`grm-gipk.29` P3). 31 computed jumps with no recovered table jump through a RAM
   cell that code elsewhere writes. Static analysis cannot tell a callback pointer (correct as is,
   nothing to recover) from a dispatch whose table is indexed in the caller before the pointer is
-  stored. Sites: metroid_u `JMP ($e2)` in `b31b`/`b34b`/`bc36` (in several banks; set by `JSR
-  b4bd`/`bc53`); kicarus `JMP ($eb)` in three bank routines and the NMI; cv3 `e653` (+3 mirrors);
-  wizwarr `ff83` (x3), `8a40`, `d95d`, `c615`; ultimaav `e2ca`/`e2cd` (vectors `$700`/`$702`),
-  `c148`; ironsword `ffda`/`ffe3`. Even a few answers help: for each, does the value stored into
+  stored. **Still open:** cv3 `e653` (+3 mirrors); wizwarr `c615`; ultimaav `e2ca`/`e2cd`
+  (vectors `$700`/`$702`), `c148`; ironsword `ffda`/`ffe3`. *(Answered 2026-12-06, all tables,
+  not callbacks: metroid_u/kicarus sound-slot vectors and wizwarr `8a40`/`d95d` -> `grm-gipk.42`;
+  wizwarr `ff83` far-call trampoline -> `grm-gipk.43`. See the Answered table.)* Even a few answers help: for each, does the value stored into
   the vector come from a ROM table indexed by game state (then it is a dispatch to recover), or
   is it a fixed handler address set once (a callback)?
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
@@ -403,3 +403,4 @@ Agents don't write into your ROM library or other personal directories.
 | c64ref sourcing (4.x): committed generated YAML, or a git submodule with build-time generation? | **Committed generated YAML (owner, 2026-12-06).** `tools/gensymbols/` is run by hand when c64ref changes, and its `machines/generated/c64ref-*.yaml` output is committed; the build never needs c64ref. **Do not add a c64ref submodule or a generate-at-build Gradle task.** The same pattern is the default for `grm-hb6.6` harvested symbol sets and `grm-54p`. | `grm-p5w` |
 | Forth support (4.x): scope, and which dialect does ACS use? | **Model fig-Forth to start (owner, 2026-12-06).** Scope was settled in practice: layer 1 (a listing analyzer in this repo) shipped as `grm-arbi.1`-`.3`. Treat fig-Forth's NEXT/DOCOL/primitive set as the baseline, and record ACS deviations from it as data for that analyzer, not as a new dialect. Layer 2 (a Forth VM language, likely a separate extension) is not scheduled. | `grm-arbi` |
 | w_ff2 (1.22): do the aliased switch values (`A = (k+i)^0x80`) ever reach `FUN_01ee12`, `FUN_02c031` or `FUN_02c8a5`? | **No (owner, 2026-12-06).** All three are guarded by a `CMP`/`BCC` sequence at `02bf4f`, so they are never called with alias values. Candidate 23c's alias labels (`case 0x29: case 0xa9:`) are noise here. Follow-up: a rule that keeps only the window starting at `k`, the one that does not wrap, is `grm-hf5h.40`. **Do not breakpoint these three for alias values again.** | `grm-hf5h.39` |
+| RAM-vector `JMP (zp)`/`JMP (abs)` (1.21, partial): callback or table, for metroid_u, kicarus and wizwarr? | **All tables, none callbacks (owner, 2026-12-06).** metroid_u `JMP ($e2)`: CheckSFXFlag (`b4bd`) fills `$e2/$e3` from a sound-engine slot table (nmikstas/metroid-disassembly `Bank00.asm` L6044). kicarus `JMP ($eb)` appears to be the same code. wizwarr `8a40`: table `8a72`, set by `8a07`. wizwarr `d95d`: sparse split table `da87`/`daf9`, set by `d7b7`. These go to recognizer bead `grm-gipk.42`. wizwarr `ff83` is a far-call trampoline (`bc02/5/8/d`: A = bank, Y = offset into a per-bank jump table at `$8000`), which goes to `grm-gipk.43`. The remaining sites stay open in 1.21. | `grm-gipk.29` |
