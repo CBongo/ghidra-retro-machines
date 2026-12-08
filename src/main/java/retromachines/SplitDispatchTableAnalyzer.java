@@ -254,7 +254,16 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	 *  {@code stub} are the same {@code JMP (P)}. */
 	record Site(Instruction call, Instruction stub, Address table, Address hiTable,
 			Instruction loLoad, int gap, boolean viaJump, Address switchEntry,
+				Address bankTable, Instruction quadFirst, int stride, Address viaStubTable,
+				int orMask, boolean holes) {
+
+		/** A site with neither a high-byte flag mask nor hole entries: every form but grm-gipk.42.1's. */
+		Site(Instruction call, Instruction stub, Address table, Address hiTable,
+				Instruction loLoad, int gap, boolean viaJump, Address switchEntry,
 				Address bankTable, Instruction quadFirst, int stride, Address viaStubTable) {
+			this(call, stub, table, hiTable, loLoad, gap, viaJump, switchEntry, bankTable,
+				quadFirst, stride, viaStubTable, 0, false);
+		}
 
 		/** A stride-2 site with no stub-callee obligation: every form but grm-gipk.34.6's. */
 		Site(Instruction call, Instruction stub, Address table, Address hiTable,
@@ -389,6 +398,8 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				(walk.family() ? " (slots " + walk.familyLo() + ".." + walk.familyHi() +
 					", family extent grm-gipk.41.2)" : "") +
 				(site.planar() ? " (high bytes at " + site.hiTable() + ")" : "") +
+				(walk.holes() > 0 ? " (" + walk.holes() + " hole" + (walk.holes() > 1 ? "s" : "") + " skipped, grm-gipk.42.1)" : "") +
+				(site.orMask() != 0 ? " (high byte | $" + Integer.toHexString(site.orMask()) + ", grm-gipk.42.1)" : "") +
 				(site.stride() > 2 ? " (stride " + site.stride() + " record, grm-gipk.34.6)" : "") +
 				" via JMP (" + IndirectJumpConstantPointer.pointerCell(site.stub()) +
 				") at " + site.stub().getMinAddress() +
@@ -475,7 +486,12 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 
 	/** A recognized {@code LDA lo,r / STA P / LDA hi,r / STA P+1} quad (either load order):
 	 *  the pointer cell {@code P}, and the two table bases. */
-	private record Quad(long cell, long lo, long hi, Instruction loLoad, Instruction first) {}
+	private record Quad(long cell, long lo, long hi, Instruction loLoad, Instruction first,
+			boolean holes) {
+		Quad(long cell, long lo, long hi, Instruction loLoad, Instruction first) {
+			this(cell, lo, hi, loLoad, first, false);
+		}
+	}
 
 	/** The quad whose second store is {@code st2}, or null. */
 	private static Quad parseQuad(Listing listing, Instruction st2) {
@@ -506,6 +522,35 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			return t1.equals(t2) ? null : new Quad(c2, t2, t1, ld2, ld1);
 		}
 		return null;
+	}
+
+	/**
+	 * The high-byte-first quad with a hole test (grm-gipk.42.1), ending at {@code st2}:
+	 * {@code LDA hi,r / BEQ skip / STA P+1 / LDA lo,r / STA P}. A zero high byte takes the
+	 * {@code BEQ}, so that entry is never dispatched through this quad: it is a hole in a sparse
+	 * table (wizwarr {@code d7b7}), skipped by the walk instead of ending it. Only this shape
+	 * licenses that; a table whose code does not test the byte keeps the zero-entry stop.
+	 */
+	private static Quad parseHoleyQuad(Listing listing, Instruction st2) {
+		Instruction ld2 = fallingInto(listing, st2);
+		Instruction st1 = fallingInto(listing, ld2);
+		Instruction beq = fallingInto(listing, st1);
+		Instruction ld1 = fallingInto(listing, beq);
+		if (ld1 == null || opcode(beq) != 0xf0) {
+			return null;
+		}
+		int loadOp = opcode(ld1);
+		if ((loadOp != 0xb9 && loadOp != 0xbd) || opcode(ld2) != loadOp) {
+			return null;
+		}
+		Long c1 = storeCell(st1);
+		Long c2 = storeCell(st2);
+		Long t1 = operand16(ld1);
+		Long t2 = operand16(ld2);
+		if (c1 == null || c2 == null || t1 == null || t2 == null || c2 + 1 != c1 || t1.equals(t2)) {
+			return null; // the high byte must be the one loaded, tested and stored first
+		}
+		return new Quad(c2, t2, t1, ld2, ld1, true);
 	}
 
 	/**
@@ -562,6 +607,9 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	static List<Site> matchQuads(Listing listing, Instruction st2) {
 		List<Site> out = new ArrayList<>();
 		Quad quad = parseQuad(listing, st2);
+		if (quad == null) {
+			quad = parseHoleyQuad(listing, st2);
+		}
 		if (quad != null) {
 			Site site = matchQuad(listing, st2, quad);
 			if (site != null) {
@@ -607,9 +655,30 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		Address helper = null; // the FIRST JSR walked, with no X write before it (grm-gipk.36)
 		boolean xWritten = false;
 		boolean sawJsr = false;
-		for (int walked = 0; cur != null; walked++) {
+		// grm-gipk.42.1: BMI / ORA #$80 / STA P+1 right after the quad flags every entry's high
+		// byte; both arms then carry hi|$80, so the mask is applied to the table's high bytes
+		int orMask = 0;
+		Address bmiTarget = null;
+		int walked0 = 0;
+		Instruction[] flagged = flagMaskAfter(listing, st2, cur, cell);
+		if (flagged != null) {
+			Address[] flows = flagged[0].getFlows();
+			if (flows.length == 1) {
+				orMask = 0x80;
+				bmiTarget = flows[0];
+				walked0 = 3;
+				cur = FlowEdges.nextFallThrough(listing, flagged[2]);
+			}
+		}
+		// conditional branches are followed on their fall-through arm only (as for record tables),
+		// where this evidence stands: a flag mask or a hole test (grm-gipk.42.1)
+		boolean branchy = stride > 2 || orMask != 0 || quad.holes();
+		Set<Address> seen = new java.util.HashSet<>();
+		for (int walked = walked0; cur != null; walked++) {
+			seen.add(cur.getMinAddress());
 			if (IndirectJumpConstantPointer.isIndirectJumpSite(cur)) {
-				if (IndirectJumpConstantPointer.pointerCell(cur).getOffset() != cell) {
+				if (IndirectJumpConstantPointer.pointerCell(cur).getOffset() != cell ||
+					(bmiTarget != null && !seen.contains(bmiTarget))) {
 					return null;
 				}
 				if ((hasComputedReference(cur) && !isOrphanPin(cur) && !hasOwnComment(cur)) ||
@@ -623,7 +692,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				return new Site(cur, cur, space.getAddress(quad.lo()), space.getAddress(quad.hi()),
 					quad.loLoad(), walked, viaJump, helper,
 					helper == null ? null : bankTableOf(listing, quad), quad.first(), stride,
-						viaStubTable);
+						viaStubTable, orMask, quad.holes());
 			}
 			if (walked == FORWARD_LIMIT) {
 				return null;
@@ -647,17 +716,20 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				if (flows.length != 1) {
 					return null;
 				}
-				Instruction callee = stride > 2 ? listing.getInstructionAt(flows[0]) : null;
+				Instruction callee = branchy ? listing.getInstructionAt(flows[0]) : null;
 				if (callee != null && IndirectJumpConstantPointer.isIndirectJumpSite(callee)) {
 					// a call to a dispatch stub (grm-gipk.34.6): on the stub's own pointer this is
 					// the stub form; on another cell it is safe iff every target of the column that
 					// filled that cell is (decided once the extent is known, see added())
 					long stubCell = IndirectJumpConstantPointer.pointerCell(callee).getOffset();
 					if (stubCell == cell) {
+						if (bmiTarget != null && !seen.contains(bmiTarget)) {
+							return null;
+						}
 						AddressSpace space = cur.getMinAddress().getAddressSpace();
 						return new Site(cur, callee, space.getAddress(quad.lo()),
 							space.getAddress(quad.hi()), quad.loLoad(), walked, viaJump, null, null,
-							quad.first(), stride, null);
+							quad.first(), stride, null, orMask, quad.holes());
 					}
 					Quad stubQuad = filled.get(stubCell);
 					if (stubQuad == null || viaStubTable != null) {
@@ -678,7 +750,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				sawJsr = true;
 				cur = FlowEdges.nextFallThrough(listing, cur);
 			}
-			else if (stride > 2 && in(op, BRANCH_OPS)) {
+			else if (branchy && in(op, BRANCH_OPS)) {
 				// only the fall-through reaches the jump; the taken arm leaves (grm-gipk.34.6)
 				cur = FlowEdges.nextFallThrough(listing, cur);
 			}
@@ -704,6 +776,34 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The {@code BMI / ORA #$80 / STA P+1} that follows a quad whose second store wrote the HIGH
+	 * byte {@code P+1} (grm-gipk.42.1), as {@code {BMI, ORA, STA}}, or null. Flags are those of the
+	 * {@code LDA} of the high byte (a store changes none), so the taken arm is exactly the entries
+	 * whose bit 7 is already set, for which {@code ORA #$80} changes nothing: both arms agree on
+	 * {@code hi | $80}. wizwarr {@code 8a11}: the table's words carry a flag in bit 15 and the code
+	 * restores it. The walk separately requires the branch to land on its own path.
+	 */
+	private static Instruction[] flagMaskAfter(Listing listing, Instruction st2, Instruction bmi,
+			long cell) {
+		Long hiCell = storeCell(st2);
+		if (bmi == null || opcode(bmi) != 0x30 || hiCell == null || hiCell != cell + 1) {
+			return null;
+		}
+		Instruction ora = FlowEdges.nextFallThrough(listing, bmi);
+		Instruction sta = ora == null ? null : FlowEdges.nextFallThrough(listing, ora);
+		try {
+			if (opcode(ora) != 0x09 || (ora.getByte(1) & 0xff) != 0x80 || opcode(sta) != 0x85 ||
+				(sta.getByte(1) & 0xff) != cell + 1) {
+				return null;
+			}
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
+		return new Instruction[] { bmi, ora, sta };
 	}
 
 	/** Opcodes that change X: LDX (four modes), INX, DEX, TAX, TSX. */
@@ -1021,7 +1121,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	 *  columns of this site's record (grm-gipk.34.6). */
 	static Walk walkTable(Program program, Site site, Set<Address> tableStarts,
 			List<Site> sites) {
-		int[] nulls = new int[1];
+		int[] nulls = new int[2]; // leading nulls, then holes (grm-gipk.42.1)
 		// a recovered index guard states the first and last slot of a planar table (grm-gipk.33)
 		int[] stated = null;
 		if (site.planar()) {
@@ -1034,23 +1134,23 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		if (stated != null) {
 			return new Walk(
 				walkTargets(program, site, tableStarts, sites, nulls, stated[0], stated[1] + 1),
-				nulls[0]);
+				nulls[0], -1, -1, nulls[1]);
 		}
 		int[] family = site.stride() == 2 ? familyExtent(program, site, tableStarts) : null;
 		if (family != null) {
 			List<Address> targets =
 				walkTargets(program, site, tableStarts, sites, nulls, family[0], family[1] + 1);
-			return new Walk(targets, nulls[0], family[0], family[1]);
+			return new Walk(targets, nulls[0], family[0], family[1], nulls[1]);
 		}
 		List<Address> targets = walkTargets(program, site, tableStarts, sites, nulls, -1, -1);
-		return new Walk(targets, nulls[0]);
+		return new Walk(targets, nulls[0], -1, -1, nulls[1]);
 	}
 
 	/** A table walk's result: the targets, and how many leading {@code $0000} slots were skipped
 	 *  (grm-gipk.34.2), which belong to the table's extent but contribute no target. */
-	record Walk(List<Address> targets, int leadingNulls, int familyLo, int familyHi) {
+	record Walk(List<Address> targets, int leadingNulls, int familyLo, int familyHi, int holes) {
 		Walk(List<Address> targets, int leadingNulls) {
-			this(targets, leadingNulls, -1, -1);
+			this(targets, leadingNulls, -1, -1, 0);
 		}
 	
 		/** Whether the extent is the same-index family's (grm-gipk.41.2), not the stop-rule walk's. */
@@ -1163,11 +1263,22 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				break; // the table ran into code
 			}
 			int value;
+			boolean rawNull;
 			try {
-				value = (memory.getByte(lo) & 0xff) | (memory.getByte(hi) & 0xff) << 8;
+				int hiByte = memory.getByte(hi) & 0xff;
+				if (site.holes() && hiByte == 0) {
+					leadingNulls[1]++; // a hole the code tests for (grm-gipk.42.1): skipped, not a stop
+					continue;
+				}
+				int loByte = memory.getByte(lo) & 0xff;
+				rawNull = (loByte | hiByte) == 0;
+				value = loByte | (hiByte | site.orMask()) << 8;
 			}
 			catch (MemoryAccessException e) {
 				break;
+			}
+			if (site.orMask() != 0 && rawNull) {
+				break; // a null word is not a flagged handler: the mask must not turn it into one
 			}
 			if (value == 0 && !planar && stride == 2 && targets.isEmpty() &&
 				leadingNulls[0] < MAX_LEADING_NULLS) {
@@ -1446,7 +1557,9 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			try {
 				Address lo = site.table().addNoWrap(planar ? k : 2L * k);
 				Address hi = planar ? site.hiTable().addNoWrap(k) : lo.addNoWrap(1);
-				slotValue[k] = (memory.getByte(lo) & 0xff) | (memory.getByte(hi) & 0xff) << 8;
+				int hiByte = memory.getByte(hi) & 0xff;
+				slotValue[k] = site.holes() && hiByte == 0 ? 0
+						: (memory.getByte(lo) & 0xff) | (hiByte | site.orMask()) << 8;
 			}
 			catch (Exception e) {
 				break;
@@ -1464,10 +1577,10 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 				// the ordinary walk must accept every slot of the range
-				int[] nulls = new int[1];
+				int[] nulls = new int[2];
 				List<Address> targets =
 					walkTargets(program, site, tableStarts, List.of(site), nulls, lo, hi + 1);
-				if (targets.size() < 2 || targets.size() + nulls[0] != hi - lo + 1) {
+				if (targets.size() < 2 || targets.size() + nulls[0] + nulls[1] != hi - lo + 1) {
 					continue;
 				}
 				if (found != null) {

@@ -18,9 +18,9 @@ REALROM block RAM_0329_033D_0350 0350-05ff overlay=false
 REALROM block RAM_0612 0612-07ff overlay=false
 REALROM count blocks.total 14
 REALROM count blocks.overlay 3
-REALROM count refs.intoOverlay.retargeted 24
-REALROM count refs.intoOverlay.intraOverlay 915
-REALROM count instrs.inOverlay 3964
+REALROM count refs.intoOverlay.retargeted 30
+REALROM count refs.intoOverlay.intraOverlay 1197
+REALROM count instrs.inOverlay 5343
 REALROM count bankComments 62
 REALROM count warnings 7
 REALROM count notes 23
@@ -99,22 +99,22 @@ REALROM sample.ref 8006 -> PRG_ALL_B1::b50f UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8006 -> PRG_ALL_B2::ed93 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8006 -> PRG_ALL_B3::8c4f UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8009 -> PRG_ALL_B1::b5c2 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8009 -> PRG_ALL_B2::ecd4 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8009 -> PRG_ALL_B3::f9cb UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 800c -> PRG_ALL_B2::f6f0 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 800c -> PRG_ALL_B3::fa77 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 800f -> PRG_ALL_B2::f775 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 800f -> PRG_ALL_B3::d7bb UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8012 -> PRG_ALL_B2::d014 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8015 -> PRG_ALL_B3::d4e8 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8018 -> PRG_ALL_B2::ce79 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8018 -> PRG_ALL_B3::8b39 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 801b -> PRG_ALL_B2::f413 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801b -> PRG_ALL_B3::8b3c UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 801e -> PRG_ALL_B2::f3b4 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801e -> PRG_ALL_B3::8b3f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8021 -> PRG_ALL_B2::fcb0 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8021 -> PRG_ALL_B3::d282 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8027 -> PRG_ALL_B3::8b2f UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 802a -> PRG_ALL_B3::8059 UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 8041 -> PRG_ALL_B1::8054 DATA primary=true
-REALROM sample.ref.truncated 25 of 939
+REALROM sample.ref.truncated 25 of 1227
 REALROM sample.warn 0339 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ff76 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ff76 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)

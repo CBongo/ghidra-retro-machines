@@ -920,4 +920,87 @@ public class SplitDispatchTableAnalyzerTest extends AbstractBundledLanguageTest 
 		run(program);
 		assertIndirectDeclined(program);
 	}
+
+	/** grm-gipk.42.1, wizwarr {@code 8a07}: {@code BMI / ORA #$80 / STA P+1} after the quad flags
+	 *  each entry's high byte, and the dispatch is a stub called after a gap that has branches.
+	 *  {@code bmiOffset} is the BMI's displacement: 8 lands on the JSR, anything else off-path. */
+	private ProgramDB buildFlagged(int bmiOffset, String ora) throws Exception {
+		builder = newBuilder("Test", LANG);
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory(".text", "0x8000", 0x8000);
+		String code = "a8 b9 " + word(TABLE) + " 85 66 b9 " + word(TABLE + 1) + " 85 67 30 " +
+			String.format("%02x", bmiOffset) + " " + ora + " 85 67 a5 7b d0 03 20 " + word(STUB) + " 60";
+		builder.setBytes(String.format("0x%x", STUB), "6c 66 00", true);
+		builder.setBytes(String.format("0x%x", CALLER), code, true);
+		// flag bit clear, set, clear; then code ends the table
+		builder.setBytes(String.format("0x%x", TABLE), word(HANDLERS[0] & 0x7fff) + " " +
+			word(HANDLERS[1]) + " " + word(HANDLERS[2] & 0x7fff) + " ea 60", false);
+		for (long h : HANDLERS) {
+			builder.setBytes(String.format("0x%x", h), "60", false);
+		}
+		ProgramDB program = builder.getProgram();
+		inTx(program, "code", () -> {
+			new ghidra.app.cmd.disassemble.DisassembleCommand(addr(TABLE + 6), null, true)
+					.applyTo(program);
+		});
+		return program;
+	}
+
+	@Test
+	public void followsAFlagMaskedTableThroughAGappedStub() throws Exception {
+		ProgramDB program = buildFlagged(8, "09 80");
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1], HANDLERS[2]), stubTargets(program));
+		assertNotNull(program.getListing().getInstructionAt(addr(HANDLERS[0])));
+	}
+
+	@Test
+	public void declinesAFlagMaskWhoseBranchLeavesTheWalkedPath() throws Exception {
+		ProgramDB program = buildFlagged(2, "09 80");
+		run(program);
+		assertEquals(List.of(), stubTargets(program));
+	}
+
+	@Test
+	public void declinesAMaskThatIsNotTheFlagBit() throws Exception {
+		ProgramDB program = buildFlagged(8, "09 40");
+		run(program);
+		assertEquals(List.of(), stubTargets(program));
+	}
+
+	/** grm-gipk.42.1, wizwarr {@code d7b7}: {@code LDA hi,Y / BEQ skip / STA P+1 / LDA lo,Y / STA P}.
+	 *  A zero high byte is a hole the code tests for; without the {@code BEQ} it ends the walk. */
+	private ProgramDB buildHoley(boolean beq) throws Exception {
+		builder = newBuilder("Test", LANG);
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory(".text", "0x8000", 0x8000);
+		int dist = 6;
+		String code = "a4 a9 b9 " + word(TABLE + dist) + (beq ? " f0 0a" : "") + " 85 09 b9 " +
+			word(TABLE) + " 85 08 6c 08 00 60";
+		builder.setBytes(String.format("0x%x", CALLER), code, true);
+		builder.setBytes(String.format("0x%x", TABLE), "00 10 00 20 00 30", false);
+		builder.setBytes(String.format("0x%x", TABLE + dist), "92 92 00 92 00 92", false);
+		for (long h : HANDLERS) {
+			builder.setBytes(String.format("0x%x", h), "60", false);
+		}
+		return builder.getProgram();
+	}
+
+	@Test
+	public void skipsHolesOfASparseHighByteFirstPlanarTable() throws Exception {
+		ProgramDB program = buildHoley(true);
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1], HANDLERS[2], HANDLERS[3]),
+			computedTargets(program, CALLER + 14));
+		String eol = program.getListing().getComment(CommentType.EOL, addr(CALLER + 14));
+		assertNotNull(eol);
+		assertTrue(eol, eol.contains("2 holes skipped"));
+	}
+
+	@Test
+	public void aZeroHighByteWithoutAHoleTestStillEndsTheWalk() throws Exception {
+		ProgramDB program = buildHoley(false);
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1]), computedTargets(program, CALLER + 12));
+	}
 }
