@@ -39,8 +39,9 @@ N times solo (fresh, never cached, batch size 1) and reports per row the distinc
 counts and whether each matches the golden; keeps one dump per variant in the work dir to diff;
 exit 0 only if every row has exactly 1 distinct dump. `--only` is mandatory, the build is staged
 like `check` (`--no-build` honoured), and the staleness stamp is not refreshed (not a gate). Use it
-instead of hand loops; a clean streak still does not close a bistable bead
-(`bistable-golden-sticky-states`).
+instead of hand loops. A clean streak alone still does not close a bistable bead, because the
+states are sticky. A quiet period does: no flip for 30+ days across 10+ full-tier runs that include
+the row (owner ruling 2026-12-08; `bistable-golden-sticky-states` has the rule and the reasoning).
 
 **A bare `check` now runs `core`, not the curated NES set** — the owner's ruling on grm-ughg.
 `core` is a *new* always-run floor, not a renamed manifest: it is a cross-manifest subset of
