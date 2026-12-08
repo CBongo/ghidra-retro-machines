@@ -313,8 +313,10 @@ final class CrossBlockStackPairing {
 	/**
 	 * {@link #closedWorldPredecessors(Program, Listing, Address, boolean)}, optionally treating a
 	 * shared-return-call tail entry ({@link #isSharedReturnTailEntry}) as a join over its
-	 * {@code JMP} sources (bead grm-hsv.13). Only {@link #solveCrossBlock} opts in, because it is
-	 * the one consumer that walks every enumerated edge to a push and so checks each arm itself.
+	 * {@code JMP} sources (bead grm-hsv.13). {@link #solveCrossBlock} opts in, because it walks
+	 * every enumerated edge to a push and so checks each arm itself; so does the save-slot proof
+	 * ({@link SaveSlotForwarding#solveSlot}, bead grm-mej.19), which walks every edge to its slot
+	 * store the same way (cv3's {@code FUN_e67f}, the {@code LDA $22} tail of 28 trampolines).
 	 * The rule is the same closed-world one every other join uses: the world is what Ghidra has
 	 * disassembled, and a physical fall-through into the entry from a disassembled instruction is
 	 * enumerated too (so an arm discovered later joins the proof automatically). It implies

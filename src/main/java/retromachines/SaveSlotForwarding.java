@@ -132,12 +132,59 @@ final class SaveSlotForwarding {
 		final Set<Address> visited = new HashSet<>();
 		final Map<Address, SlotResult> memo = new HashMap<>();
 		final Set<Address> inProgress = new HashSet<>();
+		/** Whether this proof's load is named by {@link #TRACE_LOADS}. */
+		boolean trace;
 
 		void spend() {
 			if (--nodeBudget < 0) {
-				throw SlotAbandon.INSTANCE;
+				abandon(this, null, "node budget exhausted");
 			}
 		}
+	}
+
+	/**
+	 * Env-gated diagnostic (bead grm-mej.19): {@code GRM_SLOT_TRACE=e681,ebdb} (hex offsets of the
+	 * save-slot LOADS) prints why that load's save-slot proof, and each save-helper arm, declined,
+	 * naming the node and the guard -- so "which of 20 arms into a shared tail declines" is one run,
+	 * not a probe per arm. A crossed call whose census came back DIRTY is re-walked, uncached, to
+	 * print the instruction that made it dirty. Off (empty) by default; read-only either way.
+	 */
+	private static final Set<Long> TRACE_LOADS = parseTrace(System.getenv("GRM_SLOT_TRACE"));
+
+	private static Set<Long> parseTrace(String spec) {
+		Set<Long> out = new HashSet<>();
+		if (spec != null) {
+			for (String s : spec.split("[,\\s]+")) {
+				if (!s.isBlank()) {
+					out.add(Long.parseUnsignedLong(s.trim().replaceFirst("^(0x|\\$)", ""), 16));
+				}
+			}
+		}
+		return out;
+	}
+
+	private static boolean traced(Address load) {
+		return !TRACE_LOADS.isEmpty() && TRACE_LOADS.contains(load.getOffset());
+	}
+
+	private static void trace(String msg) {
+		System.out.println("SLOT-TRACE " + msg);
+	}
+
+	/** Abandons the whole proof, printing {@code why} at {@code at} when the proof is traced. */
+	private static void abandon(SlotSearch ctx, Address at, String why) {
+		if (ctx.trace) {
+			trace("  abandon at " + at + ": " + why);
+		}
+		throw SlotAbandon.INSTANCE;
+	}
+
+	/** {@code null} after printing why the traced arm/proof declined. */
+	private static Scan declined(boolean trace, String why) {
+		if (trace) {
+			trace("  declined: " + why);
+		}
+		return null;
 	}
 
 	/**
@@ -203,6 +250,11 @@ final class SaveSlotForwarding {
 			return null;
 		}
 		SlotProof proof = saveSlotProof(program, load, cell, hooks, env);
+		boolean trace = traced(load.getMinAddress());
+		if (trace) {
+			trace("load " + load.getMinAddress() + " cell " + cell + " env " + env.entryAddr() +
+				": store=" + proof.store() + " via=" + proof.via());
+		}
 		if (proof.store() == null) {
 			return null;
 		}
@@ -259,8 +311,9 @@ final class SaveSlotForwarding {
 	private static Scan saveHelperArms(Program program, Instruction load, Instruction store,
 			char storeReg, Address cell, SlotProof proof, int aAcc, int oAcc, int mask,
 			int innerMask, Hooks hooks, Budget budget, int depth) {
+		boolean trace = traced(load.getMinAddress());
 		if (aAcc != 0xFF || oAcc != 0x00) {
-			return null;
+			return declined(trace, "accumulators not identity");
 		}
 		Listing listing = program.getListing();
 		List<ReadBack> reads = new ArrayList<>();
@@ -269,12 +322,13 @@ final class SaveSlotForwarding {
 			Instruction call = listing.getInstructionAt(callAt);
 			Address[] flows = call == null ? null : call.getFlows();
 			if (flows == null || flows.length != 1) {
-				return null;
+				return declined(trace, "arm " + callAt + ": call has no single flow");
 			}
 			Address entry = flows[0];
 			MechanismState atCall = hooks.stateAt(callAt);
 			if (atCall == null) {
-				return null; // no state at this call -- abandon, never withdraw (ironsword)
+				// no state at this call -- abandon, never withdraw (ironsword)
+				return declined(trace, "arm " + callAt + ": no state at the call");
 			}
 			Scan arm = resolveStoredValue(program, store, storeReg, atCall, innerMask, hooks,
 				RegisterEnv.NONE, budget, depth + 1);
@@ -285,7 +339,11 @@ final class SaveSlotForwarding {
 				rb.readAt().compareTo(entry) < 0 ||
 				rb.readAt().compareTo(store.getMinAddress()) >= 0 ||
 				(!reads.isEmpty() && !rb.cell().equals(reads.get(0).cell()))) {
-				return null;
+				return declined(trace, "arm " + callAt + ": stop=" + arm.stop() + " value=" +
+					arm.value() + " readBack=" + rb + " state=" + atCall);
+			}
+			if (trace) {
+				trace("  arm " + callAt + ": RESTORED " + rb.cell() + " value=" + arm.value());
 			}
 			reads.add(rb.withSlot(new SlotCarrier(cell, store.getMinAddress(),
 				load.getMinAddress(), proof.indirectStoresAssumed(), callAt)));
@@ -316,6 +374,7 @@ final class SaveSlotForwarding {
 			return cached;
 		}
 		SlotSearch ctx = new SlotSearch();
+		ctx.trace = traced(load.getMinAddress());
 		SlotProof proof;
 		try {
 			proof = solveSlot(program, program.getListing(), env, hooks, memo, ctx, cell,
@@ -351,23 +410,37 @@ final class SaveSlotForwarding {
 		ctx.spend();
 		ctx.inProgress.add(addr);
 		if (env.stopsAt(addr)) {
-			throw SlotAbandon.INSTANCE; // the caller's memory is not modelled
+			abandon(ctx, addr, "reached the env's entry"); // the caller's memory is not modelled
 		}
 		// grm-mej.22: a JUMP in from another function is one more enumerated edge (cv3's e67f
 		// LDA $22, the shared tail of ~30 trampolines that each JMP e67f) -- the same rule, and
 		// the same per-node entry/call-reference abandons, crossBlockMatchingPush walks under.
-		List<Address> preds = closedWorldPredecessors(program, listing, addr, true);
+		// grm-mej.19: and when shared-return analysis has made that tail a FUNCTION whose every
+		// reference is a JMP re-typed as a call (cv3 FUN_e67f: 28 trampolines), its sources are
+		// still plain jumps that move no byte of RAM -- the same join solveCrossBlock walks.
+		List<Address> preds = closedWorldPredecessors(program, listing, addr, true, true);
 		if (preds == null || preds.isEmpty()) {
-			throw SlotAbandon.INSTANCE; // a function entry, a call ref, an unsound edge, a dead end
+			// a function entry, a call ref, an unsound edge, a dead end
+			if (ctx.trace) {
+				trace("  at " + addr + ": functionAt=" +
+					program.getFunctionManager().getFunctionAt(addr));
+				for (ghidra.program.model.symbol.Reference r : program.getReferenceManager()
+						.getReferencesTo(addr)) {
+					trace("    ref from " + r.getFromAddress() + " " + r.getReferenceType() +
+						" instr=" + listing.getInstructionAt(r.getFromAddress()));
+				}
+			}
+			abandon(ctx, addr, preds == null ? "no closed-world predecessors (entry/call ref/unsound)"
+					: "dead end (no predecessors)");
 		}
 		if (preds.size() > 1 && --ctx.joinBudget < 0) {
-			throw SlotAbandon.INSTANCE;
+			abandon(ctx, addr, "join budget exhausted");
 		}
 		List<SlotResult> contributions = new ArrayList<>();
 		for (Address predAddr : preds) {
 			Instruction pred = listing.getInstructionAt(predAddr);
 			if (pred == null) {
-				throw SlotAbandon.INSTANCE;
+				abandon(ctx, predAddr, "undisassembled predecessor of " + addr);
 			}
 			boolean assumed = false;
 			switch (classifySlotWrite(program, pred, cell)) {
@@ -376,7 +449,7 @@ final class SaveSlotForwarding {
 					contributions.add(new SlotResult(predAddr, Set.of(), false));
 					continue;
 				}
-				case WRITES_SLOT, UNPLACEABLE -> throw SlotAbandon.INSTANCE;
+				case WRITES_SLOT, UNPLACEABLE -> abandon(ctx, predAddr, "writes/unplaceable for slot");
 				case INDIRECT_ASSUMED -> assumed = true;
 				case NONE -> {
 				}
@@ -389,7 +462,10 @@ final class SaveSlotForwarding {
 					SaveHelperStore helper = saveHelperStore(program, listing, hooks, memo, pred,
 						cell);
 					if (helper == null) {
-						throw SlotAbandon.INSTANCE; // the callee closure may write the slot
+						if (ctx.trace) {
+							traceDirtyCensus(program, listing, pred, cell);
+						}
+						abandon(ctx, predAddr, "callee closure may write the slot, not a save helper");
 					}
 					ctx.spend(); // a terminal node, charged once (see SlotSearch)
 					contributions.add(new SlotResult(helper.store(), Set.of(predAddr),
@@ -414,16 +490,17 @@ final class SaveSlotForwarding {
 		Set<Address> via = new HashSet<>();
 		for (SlotResult c : contributions) {
 			if (!c.store().equals(store)) {
-				throw SlotAbandon.INSTANCE; // different stores on different paths
+				abandon(ctx, addr, "different stores on different paths: " + store + " vs " +
+					c.store());
 			}
 			if (c.via().isEmpty() != direct) {
-				throw SlotAbandon.INSTANCE; // the store reached both directly and through a call
+				abandon(ctx, addr, "store reached both directly and through a call");
 			}
 			anyAssumed |= c.indirectAssumed();
 			via.addAll(c.via());
 		}
 		if (via.size() > SLOT_HELPER_ARM_CAP) {
-			throw SlotAbandon.INSTANCE;
+			abandon(ctx, addr, "save-helper arm cap");
 		}
 		SlotResult combined = new SlotResult(store, via, anyAssumed);
 		ctx.memo.put(addr, combined);
@@ -472,7 +549,7 @@ final class SaveSlotForwarding {
 		if (cached != null) {
 			return cached;
 		}
-		CensusResult result = calleeClosureCensus(program, listing, entry, cell, x, y);
+		CensusResult result = calleeClosureCensus(program, listing, entry, cell, x, y, false);
 		if (memo != null) {
 			memo.censuses.put(key, result);
 		}
@@ -570,7 +647,7 @@ final class SaveSlotForwarding {
 	 * know falls back to the state-free {@link StoredValueScanner#constantIndex}/{@link StoredValueScanner#loopIndexRange}.
 	 */
 	private static CensusResult calleeClosureCensus(Program program, Listing listing,
-			Address entry, Address cell, Integer entryX, Integer entryY) {
+			Address entry, Address cell, Integer entryX, Integer entryY, boolean trace) {
 		Map<Address, IndexRegs> regs = new HashMap<>();
 		List<Address> work = new ArrayList<>();
 		regs.put(entry, new IndexRegs(entryX, entryY));
@@ -579,16 +656,16 @@ final class SaveSlotForwarding {
 		while (!work.isEmpty()) {
 			Address at = work.remove(work.size() - 1);
 			if (regs.size() > SLOT_CENSUS_INSTRUCTION_CAP) {
-				return CensusResult.DIRTY;
+				return dirty(trace, at, "census instruction cap", null);
 			}
 			Instruction instr = listing.getInstructionAt(at);
 			if (instr == null) {
-				return CensusResult.DIRTY; // undisassembled
+				return dirty(trace, at, "undisassembled", null);
 			}
 			IndexRegs in = regs.get(at);
 			switch (classifySlotWrite(program, instr, cell, in)) {
 				case STORES_SLOT, WRITES_SLOT, UNPLACEABLE -> {
-					return CensusResult.DIRTY;
+					return dirty(trace, at, "writes the slot: ", instr);
 				}
 				case INDIRECT_ASSUMED -> assumed = true;
 				case NONE -> {
@@ -597,17 +674,17 @@ final class SaveSlotForwarding {
 			// BRK (vector goes anywhere) is a computed jump and is caught by isComputed below.
 			if (PcodeShapes.isReturnOp(instr)) {
 				if (looksLikeReturnDispatch(listing, instr)) {
-					return CensusResult.DIRTY;
+					return dirty(trace, at, "return-dispatch: ", instr);
 				}
 				continue;
 			}
 			ghidra.program.model.symbol.FlowType ft = instr.getFlowType();
 			if (ft.isComputed()) {
-				return CensusResult.DIRTY;
+				return dirty(trace, at, "computed flow: ", instr);
 			}
 			Address[] flows = instr.getFlows();
 			if ((ft.isJump() || ft.isCall()) && (flows == null || flows.length == 0)) {
-				return CensusResult.DIRTY;
+				return dirty(trace, at, "unresolved jump/call: ", instr);
 			}
 			// A call enters its callee with the registers it was reached with; everything else
 			// passes on what it leaves behind.
@@ -618,7 +695,7 @@ final class SaveSlotForwarding {
 			if (Boolean.TRUE.equals(taken)) {
 				for (Address target : flows) {
 					if (entersUnknownBank(program, instr, target)) {
-						return CensusResult.DIRTY;
+						return dirty(trace, at, "enters unknown bank: ", target);
 					}
 					reach(regs, work, target, out);
 				}
@@ -630,7 +707,7 @@ final class SaveSlotForwarding {
 			if (flows != null) {
 				for (Address target : flows) {
 					if (entersUnknownBank(program, instr, target)) {
-						return CensusResult.DIRTY;
+						return dirty(trace, at, "enters unknown bank: ", target);
 					}
 					reach(regs, work, target, out);
 				}
@@ -644,6 +721,30 @@ final class SaveSlotForwarding {
 			}
 		}
 		return new CensusResult(true, assumed);
+	}
+
+	/** DIRTY, after printing where and why when {@code trace} (see {@link #TRACE_LOADS}). */
+	private static CensusResult dirty(boolean trace, Address at, String why, Object detail) {
+		if (trace) {
+			trace("    census dirty at " + at + ": " + why + (detail == null ? "" : detail));
+		}
+		return CensusResult.DIRTY;
+	}
+
+	/** Re-walks {@code call}'s census uncached with tracing on, to print why it is dirty. */
+	private static void traceDirtyCensus(Program program, Listing listing, Instruction call,
+			Address cell) {
+		Address[] flows = call.getFlows();
+		if (call.getFlowType().isComputed() || flows == null || flows.length != 1) {
+			trace("    call " + call.getMinAddress() + ": indirect or unresolved");
+			return;
+		}
+		if (entersUnknownBank(program, call, flows[0])) {
+			trace("    call " + call.getMinAddress() + ": enters unknown bank " + flows[0]);
+			return;
+		}
+		trace("    call " + call.getMinAddress() + " -> " + flows[0] + " census:");
+		calleeClosureCensus(program, listing, flows[0], cell, null, null, true);
 	}
 
 	/** Records that {@code target} is reached with {@code with}, (re)queueing it when that is new
