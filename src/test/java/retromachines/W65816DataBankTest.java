@@ -178,6 +178,21 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8006));
 	}
 
+	/**
+	 * grm-a3l7 item 9 (confirmation pin): an 8-bit {@code TAX} leaves X's high byte 0. The sleigh
+	 * writes only XL there, but XH is already 0 while X is 8 bits wide (the hardware forces it),
+	 * so the model's 0 is the true value, not an over-claim. Observed through a 16-bit
+	 * {@code TXA}: the second {@code PLB} pulls XH.
+	 */
+	@Test
+	public void eightBitTaxZeroesXHigh() throws Exception {
+		// SEP #$10 ; LDA #$7e7e ; TAX (X=8) ; TXA (M=16) ; PHA ; PLB ; PLB ; LDA $1234 ; RTS
+		lay("0x8000", "e2 10 a9 7e 7e aa 8a 48 ab ab " + LDA_1234 + " 60", "F");
+		analyze();
+		assertEquals("first PLB pulls the low byte", Integer.valueOf(0x7e), dbrAt(0x8009));
+		assertEquals("second PLB pulls XH, which is 0", Integer.valueOf(0x00), dbrAt(0x800a));
+	}
+
 	@Test
 	public void unknownPulledByteLeavesDbrUnknown() throws Exception {
 		lay("0x8000", "08 ab " + LDA_1234 + " 60", "F");   // PHP ; PLB
