@@ -316,6 +316,18 @@ Agents don't write into your ROM library or other personal directories.
 
 *(6.2 PSScriptAnalyzer and 6.3 decompiler candidate 23c are answered; see `## Answered`.)*
 
+- [ ] **6.4 Install decompiler candidate 24 into the reference 12.2 install?** (`grm-hf5h.19`,
+  2026-12-08.) Candidate 24 = candidate 23c + `tools/decompiler/apply-hf5h19.py`: a switch on a
+  shifted index whose dominating guards pin the shifted-out bits to one nonzero pattern (the carry
+  out of `ASL A` picking a second table) is labelled by the original byte, those bits OR-ed in.
+  Binary `build/decompiler-candidates/decompile-12.2-grm-hf5h19-c24.exe`, sha256 `374cf2c6…`
+  (gitignored; rebuild with `build-candidate.sh` per its header -- MinGW builds are not
+  byte-reproducible, so a rebuild has a different hash; add it to `grm_decompiler_build_name`). On a
+  shadow: `check all` 78/78, no golden moved; switch-label census changes exactly two sites, both
+  offset -> index: ff1 `W8000_B14::9069` (cases `0x80..0xcf`) and cv3 `W8000_B22::bd4c`
+  (`0x80..0xff`). WSL datatests 731 and unittests 183/204, identical to candidate 23c. Suggest
+  keeping candidate 23c beside it as `decompile.exe.hf5h39c`.
+
 ---
 
 ## Answered (kept as a record of what the method produced)

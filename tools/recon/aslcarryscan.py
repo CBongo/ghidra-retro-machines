@@ -7,7 +7,8 @@ The shape (ff1 bank 14, $9059..$9076):
 The carry out of ASL A selects a second table, so the switch index is the full 8-bit A, and
 the two tables are one 256-word table when the bases differ by exactly $100.
 
-Scan, not a flow walk: every `ASL A ; TAX|TAY ; BCC|BCS rel` is a candidate. The first
+Scan, not a flow walk: every `ASL A ; TAX|TAY ; BCC|BCS rel` is a candidate, and so is
+`ASL A ; BCC|BCS rel` with the same TAX|TAY first on both sides (cv3 W8000_B22 bd30). The first
 instruction on each side of the branch is decoded, and an `LDA abs,X|Y` with the same index
 register there gives that side's table base.
 
@@ -63,20 +64,31 @@ def dispatch_kind(prg, off):
 
 def scan(prg):
     for i in range(len(prg) - 6):
-        if prg[i] != 0x0A or prg[i + 1] not in TRANSFER or prg[i + 2] not in (0x90, 0xB0):
+        if prg[i] != 0x0A:
             continue
-        reg = TRANSFER[prg[i + 1]]
-        rel = prg[i + 3]
+        if prg[i + 1] in TRANSFER and prg[i + 2] in (0x90, 0xB0):
+            # ASL A / TAX|TAY / Bcc: the transfer comes first (ff1 9059)
+            reg, br, rel, fall = TRANSFER[prg[i + 1]], prg[i + 2], prg[i + 3], i + 4
+            pre = 0
+        elif prg[i + 1] in (0x90, 0xB0) and prg[i + 3] in TRANSFER:
+            # ASL A / Bcc / TAX|TAY on each side: the branch comes first (cv3 W8000_B22 bd30)
+            reg, br, rel, fall = TRANSFER[prg[i + 3]], prg[i + 1], prg[i + 2], i + 3
+            pre = 1
+        else:
+            continue
         rel = rel - 256 if rel >= 128 else rel
-        fall = i + 4
         taken = fall + rel
+        if pre:
+            if taken >= len(prg) or TRANSFER.get(prg[taken]) != reg:
+                continue
+            fall, taken = fall + 1, taken + 1
         # Bases can only be compared within the same 16K bank image.
         if taken // 0x4000 != i // 0x4000:
             continue
         a, b = table_at(prg, fall, reg), table_at(prg, taken, reg)
         if a is None or b is None:
             continue
-        yield (i, reg, 'BCC' if prg[i + 2] == 0x90 else 'BCS', a, b,
+        yield (i, reg, 'BCC' if br == 0x90 else 'BCS', a, b,
                dispatch_kind(prg, fall) + '/' + dispatch_kind(prg, taken))
 
 

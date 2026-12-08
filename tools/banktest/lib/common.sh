@@ -697,6 +697,8 @@ grm_decompiler_build_name() {
 			echo "candidate 23 + first grm-hf5h.39 held-window search, inert (candidate 23b, superseded by 23c)" ;;
 		0e5f622c61f88843614e0e87e6db01bb06506b79c26d699a62cd61453d93363e)
 			echo "candidate 23 + grm-hf5h.39 every aliased slot window labelled (candidate 23c)" ;;
+		374cf2c693877661a6f2ae0b38e03647069315f95daa1ca7520d0a0542555458)
+			echo "candidate 23c + grm-hf5h.19 shifted-index labels OR the high bits every reaching index has (ff1 9069: carry picks the second table) (candidate 24)" ;;
 		66abf7ff77dbd3657971eb9fe838b1941278f3654ac0401c0358862503d04b3d)
 			echo "candidate 19 + unguarded apply-hf5h31.py (grm-hf5h.34 A/B arm only, NOT for install)" ;;
 		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)
