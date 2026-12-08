@@ -117,7 +117,25 @@ final class CrossBankTable {
 	 * skipped (a table base one slot early reads a junk word first), then entries are kept up to,
 	 * but not including, the first invalid one. {@code count == 0} means nothing is kept, and the
 	 * caller must decline.
+	 *
+	 * <p>{@code headValid} admits entry 0 alone on a weaker test (grm-phnx): a table's slot 0 may
+	 * be a real target outside the switched window, such as cv3 e137's {@code $E13A}, the
+	 * dispatcher's own fixed-bank "no work" exit. It never extends the run past slot 0, so an
+	 * out-of-window word further on still ends the table.
 	 */
+	static Prefix validPrefix(List<Long> entries, java.util.function.LongPredicate valid,
+			java.util.function.LongPredicate headValid) {
+		if (!entries.isEmpty() && !valid.test(entries.get(0)) && headValid.test(entries.get(0))) {
+			int end = 1;
+			while (end < entries.size() && valid.test(entries.get(end))) {
+				end++;
+			}
+			return new Prefix(0, end);
+		}
+		return validPrefix(entries, valid);
+	}
+
+	/** {@link #validPrefix(List, java.util.function.LongPredicate, java.util.function.LongPredicate)} with no head allowance. */
 	static Prefix validPrefix(List<Long> entries, java.util.function.LongPredicate valid) {
 		int skip = !entries.isEmpty() && !valid.test(entries.get(0)) ? 1 : 0;
 		int end = skip;

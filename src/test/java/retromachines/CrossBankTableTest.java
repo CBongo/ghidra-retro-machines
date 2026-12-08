@@ -99,4 +99,25 @@ public class CrossBankTableTest {
 		assertEquals(new CrossBankTable.Prefix(0, 2),
 			CrossBankTable.validPrefix(List.of(0x8000L, 0xffffL), IN_WINDOW));
 	}
+
+	private static final java.util.function.LongPredicate W8000_BFFF = v -> v >= 0x8000 && v <= 0xbfff;
+
+	/** grm-phnx: cv3 e137 -- slot 0 is the fixed-bank exit $E13A, a real entry, not junk. */
+	@Test
+	public void headOutsideWindowIsKeptWhenAdmitted() {
+		List<Long> e137 = List.of(0xe13aL, 0xa0bcL, 0xa0efL, 0xd007L);
+		assertEquals(new CrossBankTable.Prefix(0, 3),
+			CrossBankTable.validPrefix(e137, W8000_BFFF, off -> off == 0xe13aL));
+		// Not admitted: the old one-junk-slot reading.
+		assertEquals(new CrossBankTable.Prefix(1, 2),
+			CrossBankTable.validPrefix(e137, W8000_BFFF, off -> false));
+	}
+
+	/** The head allowance covers slot 0 only: an admitted-looking word later still ends the run. */
+	@Test
+	public void headAllowanceNeverExtendsPastSlotZero() {
+		assertEquals(new CrossBankTable.Prefix(0, 2),
+			CrossBankTable.validPrefix(List.of(0x8010L, 0x8020L, 0xe13aL, 0x8030L), W8000_BFFF,
+				off -> true));
+	}
 }

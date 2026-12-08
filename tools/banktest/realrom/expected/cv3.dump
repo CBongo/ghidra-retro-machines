@@ -93,7 +93,7 @@ REALROM block WE000_B8 e000-ffff overlay=true
 REALROM block WE000_B9 e000-ffff overlay=true
 REALROM count blocks.total 89
 REALROM count blocks.overlay 77
-REALROM count refs.intoOverlay.retargeted 171
+REALROM count refs.intoOverlay.retargeted 170
 REALROM count refs.intoOverlay.intraOverlay 7429
 REALROM count instrs.inOverlay 28221
 REALROM count bankComments 195
@@ -322,7 +322,7 @@ REALROM sample.ref 8014 -> W8000_B18::826d UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8015 -> W8000_B28::8849 DATA primary=true
 REALROM sample.ref 8017 -> W8000_B18::8020 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8017 -> W8000_B4::802d CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 7600
+REALROM sample.ref.truncated 25 of 7599
 REALROM sample.warn c912 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_e2e6, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn e1b8 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_e2e6, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn e1c8 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_e2e6, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here

@@ -991,18 +991,12 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				targets.add(a.getOffset());
 			}
 			targetSpace = crossBank.table().getAddressSpace();
-			// grm-q4ga: the table may have moved to where the switched-in copy reads it, so move the
-			// decompiler's load tables with it; the extent rules below measure against them.
-			long shift = crossBank.table().getOffset() - lowestMovingTableAddr.getOffset();
-			if (shift != 0) {
-				List<JumpTableBound.LoadTableEntry> moved = new ArrayList<>(loadTables.size());
-				for (JumpTableBound.LoadTableEntry lt : loadTables) {
-					moved.add(new JumpTableBound.LoadTableEntry(lt.start() + shift, lt.entrySize(),
-						lt.num()));
-				}
-				loadTables.clear();
-				loadTables.addAll(moved);
-			}
+			// grm-q4ga / grm-phnx: describe the table by the layout it was re-read with, starting at
+			// its first kept slot and holding exactly the kept cases. The decompiler's own load
+			// tables describe ITS case count (cv3 e137: 128 for 47 kept), which no extent rule can
+			// shape, so every one of them used to decline and the over-read tail was kept.
+			loadTables.clear();
+			loadTables.addAll(crossBank.loadTables());
 			lowestMovingTableAddr = crossBank.table();
 			tableBlock = tableBlock(program, lowestMovingTableAddr);
 		}
@@ -1962,8 +1956,23 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		return words;
 	}
 
-	/** The jump table as read from the switched-in bank: its table address and case targets there. */
-	private record CrossBank(Address table, List<Address> cases, CrossBankTable.Model model) {}
+	/**
+	 * The jump table as read from the switched-in bank: the address of its first kept slot, the
+	 * case targets, and the layout it was read with.
+	 */
+	private record CrossBank(Address table, List<Address> cases, CrossBankTable.Model model) {
+
+		/** The table's load tables in that layout: one word table, or planar lo and hi bytes. */
+		List<JumpTableBound.LoadTableEntry> loadTables() {
+			long base = table.getOffset();
+			int n = cases.size();
+			if (model.stride() == 2 && model.hiOffset() == 1) {
+				return List.of(new JumpTableBound.LoadTableEntry(base, 2, n));
+			}
+			return List.of(new JumpTableBound.LoadTableEntry(base, 1, n),
+				new JumpTableBound.LoadTableEntry(base + model.hiOffset(), 1, n));
+		}
+	}
 
 	/**
 	 * grm-pwuh: when the bank state in force at the switch makes the table's load address reach a
@@ -2027,14 +2036,20 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		// Valid prefix (see CrossBankTable.validPrefix): inside the switched window and in
 		// initialized, non-volatile memory of the resolved space.
 		MemoryBlock window = memory.getBlock(resolved);
+		java.util.function.LongPredicate inWindow = off -> window != null &&
+			off >= window.getStart().getOffset() && off <= window.getEnd().getOffset();
+		// grm-phnx: slot 0 may be a real target OUTSIDE the switched window (cv3 e137's $E13A, the
+		// dispatcher's own fixed-bank exit). It is admitted only where the bank state at the switch
+		// reaches an instruction already in the listing, which a junk word essentially never hits.
+		Address head = outsideWindowInstruction(program, ctx, switchInstr,
+			entries.isEmpty() ? -1 : entries.get(0), inWindow);
 		CrossBankTable.Prefix prefix = CrossBankTable.validPrefix(entries, off -> {
-			if (window == null || off < window.getStart().getOffset() ||
-				off > window.getEnd().getOffset()) {
+			if (!inWindow.test(off)) {
 				return false;
 			}
 			MemoryBlock b = memory.getBlock(newSpace.getAddress(off));
 			return b != null && b.isInitialized() && !b.isVolatile();
-		});
+		}, off -> head != null);
 		if (prefix.count() == 0) {
 			AnalyzerLog.info(this, "cross-bank jump table at " + switchAddr + ": " + newSpace.getName() +
 				" holds no valid entries at " + resolved + "; left as the decompiler read it");
@@ -2059,9 +2074,51 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			prefix.count() + (prefix.skip() > 0 ? " (after 1 junk slot)" : ""));
 		List<Address> cases = new ArrayList<>(prefix.count());
 		for (long e : entries.subList(prefix.skip(), prefix.skip() + prefix.count())) {
-			cases.add(newSpace.getAddress(e));
+			cases.add(inWindow.test(e) || head == null ? newSpace.getAddress(e) : head);
 		}
-		return new CrossBank(resolved, cases, model);
+		// The table starts at its first KEPT slot: a skipped junk slot is not part of it.
+		return new CrossBank(resolved.add(stride * prefix.skip()), cases, model);
+	}
+
+	/**
+	 * grm-phnx: where table entry {@code off} lands when it lies outside the switched window: the
+	 * address the bank state before {@code switchInstr} resolves it to, if an instruction already
+	 * starts there; otherwise null. A negative {@code off} means "no entry".
+	 */
+	private static Address outsideWindowInstruction(Program program, BankContext ctx,
+			Instruction switchInstr, long off, java.util.function.LongPredicate inWindow) {
+		if (off < 0 || inWindow.test(off)) {
+			return null;
+		}
+		Address base;
+		try {
+			base = program.getAddressFactory().getDefaultAddressSpace().getAddress(off);
+		}
+		catch (ghidra.program.model.address.AddressOutOfBoundsException e) {
+			return null;
+		}
+		// The window the dispatch itself runs from holds the dispatch's own bank, whatever the
+		// tracked state says (cv3 e137 runs from WE000 and $E13A is in that window).
+		MemoryBlock own = program.getMemory().getBlock(switchInstr.getAddress());
+		Address at = own != null && off >= own.getStart().getOffset() &&
+			off <= own.getEnd().getOffset() ? own.getStart().getAddressSpace().getAddress(off)
+					: ctx.resolveUnder(ctx.stateBefore(switchInstr), base);
+		if (at == null) {
+			// Null is either "no tracked window" or "occupant undetermined". Only the first makes
+			// the base address the answer: take it only where no bank overlay covers the offset.
+			for (MemoryBlock ob : program.getMemory().getBlocks()) {
+				if (ob.isOverlay() && off >= ob.getStart().getOffset() &&
+					off <= ob.getEnd().getOffset()) {
+					return null;
+				}
+			}
+			at = base;
+		}
+		MemoryBlock b = program.getMemory().getBlock(at);
+		if (b == null || !b.isInitialized() || b.isVolatile()) {
+			return null;
+		}
+		return program.getListing().getInstructionAt(at) != null ? at : null;
 	}
 
 	private static CrossBankTable.Bytes bytesIn(ghidra.program.model.mem.Memory memory,
