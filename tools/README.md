@@ -125,6 +125,8 @@ Detail and worked examples: `recon/README.md`.
 - `bankdiff.py` - is a fixed-bank call target the same code in every switchable bank?
 - `inlinejtscan.py`, `twolevelscan.py`, `popretscan.py` - byte-shape scans: inline jump tables,
   two-level ZP pointer dispatch, pop-return helpers.
+- `aslcarryscan.py` - byte-shape scan for `ASL A / TAX|TAY / BCC|BCS` choosing between two tables
+  (the carry picks the table; `$100` apart = one 9-bit table), with a dispatch flag (`grm-hf5h.19`).
 - `farcall_shadow_scan.py` - byte-shape scan for a far-call entry `STA shadow / JSR helper /
   JMP (P)` whose straight-line helper reads the shadow and writes the mapper (`grm-gipk.40`).
 - `offset_label_classify.py` - classify offset-label switch sites by where the index comes from.
