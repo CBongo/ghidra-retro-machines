@@ -44,6 +44,7 @@ hardcoded.
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |
+| Which leftover git worktrees (subagent `.claude/worktrees/agent-*`) are safe to delete; delete them | `worktree-sweep.sh [--dry-run]`; `worktree-sweep.sh mark <path>` when you integrate one (AGENTS.md "Session Completion" step 5) |
 | Draft an upstream issue or PR from a bead | `upstream-draft.py <bead>` |
 
 ## Gates and runners (tools/banktest/)

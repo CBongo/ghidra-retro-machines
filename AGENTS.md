@@ -461,7 +461,11 @@ matches the condition. That way `bd ready` drops it until the condition is met. 
    git push
    git status  # MUST show "up to date with origin"
    ```
-5. **Clean up** - Clear stashes, prune remote branches
+5. **Clean up** - Clear stashes, prune remote branches, and run `bash tools/worktree-sweep.sh`.
+   It removes every worktree whose work is provably on `main` and reports the rest. When you
+   integrate a subagent's worktree, run `bash tools/worktree-sweep.sh mark <path>` right away.
+   Do not try to delete it yourself: on Windows a process that still holds the directory makes
+   the removal fail, and the sweep retries it in a later session.
 6. **Verify** - All changes committed AND pushed
 7. **Hand off** - Provide context for next session
 
