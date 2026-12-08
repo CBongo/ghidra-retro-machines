@@ -20,8 +20,8 @@ REALROM block WC000 c000-ffff overlay=false
 REALROM count blocks.total 15
 REALROM count blocks.overlay 7
 REALROM count refs.intoOverlay.retargeted 39
-REALROM count refs.intoOverlay.intraOverlay 440
-REALROM count instrs.inOverlay 1613
+REALROM count refs.intoOverlay.intraOverlay 1650
+REALROM count instrs.inOverlay 5053
 REALROM count bankComments 7
 REALROM count warnings 5
 REALROM count notes 7
@@ -60,7 +60,7 @@ REALROM sample.ref 80ba -> W8000_B1::80fa CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80bf -> W8000_B1::80c7 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80c1 -> W8000_B1::81fc UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 80c4 -> W8000_B1::80f6 UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 479
+REALROM sample.ref.truncated 25 of 1689
 REALROM sample.warn c4c5 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn c4d5 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn c4e2 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c4e8 whose bank argument could not be recovered at this call site
