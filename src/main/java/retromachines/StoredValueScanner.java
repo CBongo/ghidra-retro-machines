@@ -290,6 +290,23 @@ final class StoredValueScanner {
 		}
 
 		/**
+		 * Whether the bank state at {@code call} maps the HOME image -- the base-space bytes --
+		 * at {@code target}, a base-space address in a banked window (bead grm-mej.35). A save-slot
+		 * proof asks this for its TOP-LEVEL crossed calls only, so that a call into a window the
+		 * call site provably leaves at home (cv3's {@code ecf0 JSR 9825}, under the {@code $80}
+		 * that {@code FUN_e2e0} just wrote to {@code $5115}) can be censused instead of called
+		 * DIRTY by {@link #entersUnknownBank}. {@code false} (the default) keeps that guard.
+		 * <p>
+		 * An answer is a {@link #stateAt} consultation, with the same two obligations: the
+		 * implementation records it (fixpoint dependency, no memoizing on the in-state alone),
+		 * and the proof that relied on it is not put in {@link #saveSlotMemo}. Only
+		 * {@code HelperArgumentRecovery}'s {@code OracleHooks} answers it.
+		 */
+		default boolean baseImageRunsAt(Program program, Address call, Address target) {
+			return false;
+		}
+
+		/**
 		 * The per-run memo of {@link CrossBlockStackPairing#crossBlockMatchingPush} proofs, keyed by the {@code PLA}'s
 		 * address, or {@code null} (the default) to compute the proof fresh every time. The proof
 		 * is STATE-FREE -- it depends only on the listing and control flow, never on tracked bank

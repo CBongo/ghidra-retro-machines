@@ -134,6 +134,9 @@ final class SaveSlotForwarding {
 		final Set<Address> inProgress = new HashSet<>();
 		/** Whether this proof's load is named by {@link #TRACE_LOADS}. */
 		boolean trace;
+		/** Whether a top-level crossed call was admitted on {@link Hooks#baseImageRunsAt}: the
+		 *  proof then depends on bank state and is not memoized (bead grm-mej.35). */
+		boolean stateDependent;
 
 		void spend() {
 			if (--nodeBudget < 0) {
@@ -393,7 +396,7 @@ final class SaveSlotForwarding {
 		catch (SlotAbandon abandon) {
 			proof = SlotProof.DECLINED;
 		}
-		if (memo != null) {
+		if (memo != null && !ctx.stateDependent) {
 			memo.slotProofs.put(key, proof);
 		}
 		return proof;
@@ -462,7 +465,21 @@ final class SaveSlotForwarding {
 				}
 			}
 			if (pred.getFlowType().isCall()) {
-				CensusResult census = callCensus(program, listing, memo, pred, cell);
+				// grm-mej.35: a top-level call into a base-space banked window is censused when
+				// the state AT THE CALL maps the home image there; nested calls stay state-free.
+				boolean vouched = false;
+				Address[] callFlows = pred.getFlows();
+				if (!pred.getFlowType().isComputed() && callFlows != null &&
+					callFlows.length == 1 && entersUnknownBank(program, pred, callFlows[0]) &&
+					hooks.baseImageRunsAt(program, predAddr, callFlows[0])) {
+					vouched = true;
+					ctx.stateDependent = true;
+					if (ctx.trace) {
+						trace("  call " + predAddr + " -> " + callFlows[0] +
+							": home image under the call-site state");
+					}
+				}
+				CensusResult census = callCensus(program, listing, memo, pred, cell, vouched);
 				if (!census.clean()) {
 					// grm-mej.23: a callee that may write the slot is still a usable SOURCE when it
 					// is a save helper -- it stores the slot exactly once, last, on every path.
@@ -470,7 +487,7 @@ final class SaveSlotForwarding {
 						cell);
 					if (helper == null) {
 						if (ctx.trace) {
-							traceDirtyCensus(program, listing, pred, cell);
+							traceDirtyCensus(program, listing, pred, cell, vouched);
 						}
 						abandon(ctx, predAddr, "callee closure may write the slot, not a save helper");
 					}
@@ -521,12 +538,23 @@ final class SaveSlotForwarding {
 	 */
 	static CensusResult callCensus(Program program, Listing listing, ProofMemo memo,
 			Instruction call, Address cell) {
+		return callCensus(program, listing, memo, call, cell, false);
+	}
+
+	/**
+	 * {@link #callCensus}, where {@code entryVouched} says the caller has already established
+	 * that the target's bank is known at the call ({@link Hooks#baseImageRunsAt}, bead
+	 * grm-mej.35), so {@link StoredValueScanner#entersUnknownBank} is not asked about the call
+	 * itself. The closure census is unchanged and state-free, so its memo key stays the entry.
+	 */
+	static CensusResult callCensus(Program program, Listing listing, ProofMemo memo,
+			Instruction call, Address cell, boolean entryVouched) {
 		Address[] flows = call.getFlows();
 		if (call.getFlowType().isComputed() || flows == null || flows.length != 1) {
 			return CensusResult.DIRTY; // an indirect or unresolved call
 		}
 		Address entry = flows[0];
-		if (entersUnknownBank(program, call, entry)) {
+		if (!entryVouched && entersUnknownBank(program, call, entry)) {
 			return CensusResult.DIRTY;
 		}
 		// grm-mej.25: the index registers this call site provably passes in, the census's seed
@@ -740,13 +768,13 @@ final class SaveSlotForwarding {
 
 	/** Re-walks {@code call}'s census uncached with tracing on, to print why it is dirty. */
 	private static void traceDirtyCensus(Program program, Listing listing, Instruction call,
-			Address cell) {
+			Address cell, boolean entryVouched) {
 		Address[] flows = call.getFlows();
 		if (call.getFlowType().isComputed() || flows == null || flows.length != 1) {
 			trace("    call " + call.getMinAddress() + ": indirect or unresolved");
 			return;
 		}
-		if (entersUnknownBank(program, call, flows[0])) {
+		if (!entryVouched && entersUnknownBank(program, call, flows[0])) {
 			trace("    call " + call.getMinAddress() + ": enters unknown bank " + flows[0]);
 			return;
 		}

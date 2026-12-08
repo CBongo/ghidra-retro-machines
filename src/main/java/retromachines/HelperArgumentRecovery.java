@@ -268,6 +268,24 @@ final class HelperArgumentRecovery {
 		}
 
 		/**
+		 * The WHOLE state at {@code call} (not the helper's field-local view: the target's window
+		 * may be driven by another field), resolved at {@code target} through the program's
+		 * {@link BankContext}: true when it reaches the base-space home occupant (bead
+		 * grm-mej.35). Counts as a consultation, like {@link #stateAt}.
+		 */
+		@Override
+		public boolean baseImageRunsAt(Program program, Address call, Address target) {
+			consultations++;
+			BankState whole = oracle.stateAt(call);
+			if (whole == null) {
+				return false;
+			}
+			BankContext ctx = BankContext.forProgram(program);
+			Address reached = ctx == null ? null : ctx.resolveUnder(whole, target);
+			return reached != null && reached.getAddressSpace().equals(target.getAddressSpace());
+		}
+
+		/**
 		 * A kind query over the strategy's own mirror set, answered here -- on the engine's
 		 * call-site path only -- rather than by the strategy's hooks, so that direct-site scans
 		 * (and every probe built on them) are classified exactly as before. Does not count as a
