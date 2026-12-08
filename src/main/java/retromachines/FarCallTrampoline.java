@@ -194,7 +194,10 @@ final class FarCallTrampoline {
 		if (loWriters.size() != 1 || hiWriters.size() != 1) {
 			return out; // not write-once on both bytes: not this idiom
 		}
-		Instruction loStore = loWriters.get(0);
+		Instruction loStore = mirrorInSiteSpace(listing, loWriters.get(0), site);
+		if (loStore == null) {
+			return out;
+		}
 		Character reg = MosOperands.storeRegister(loStore);
 		if (reg == null) {
 			return out;
@@ -265,6 +268,38 @@ final class FarCallTrampoline {
 			out.placed().add(new Placement(caller, target));
 		}
 		return out;
+	}
+
+	/**
+	 * The copy of the (canonical) pointer-low store that lives in {@code site}'s own address
+	 * space. {@link Index#collapseMirrorCopies} folds AxROM's per-bank copies of the trampoline
+	 * into one writer, but each bank's {@code JMP (P)} is reached only from that bank's copy of
+	 * the entry, so its callers (wizwarr bank 2's {@code LDY #$12 / LDA #3 / JMP ff69},
+	 * grm-gipk.43) are found only by walking from the copy in the same space. A copy is used only
+	 * when it is a byte-identical instruction at the same offset; otherwise null (the site is not
+	 * this trampoline's, or its bank holds different code there).
+	 */
+	static Instruction mirrorInSiteSpace(Listing listing, Instruction canonical, Instruction site) {
+		AddressSpace space = site.getMinAddress().getAddressSpace();
+		if (canonical.getMinAddress().getAddressSpace().equals(space)) {
+			return canonical;
+		}
+		Instruction copy;
+		try {
+			copy = listing.getInstructionAt(space.getAddress(canonical.getMinAddress().getOffset()));
+		}
+		catch (ghidra.program.model.address.AddressOutOfBoundsException e) {
+			return null;
+		}
+		if (copy == null) {
+			return null;
+		}
+		try {
+			return java.util.Arrays.equals(copy.getBytes(), canonical.getBytes()) ? copy : null;
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
 	}
 
 	/** Corroboration: the destination bank's byte at {@code target} is {@code JMP abs} or {@code JSR abs}. */

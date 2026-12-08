@@ -77,7 +77,10 @@ public class FarCallTrampolineAnalyzerTest extends AbstractBundledLanguageTest {
 		 *  its own copy of the high-byte writer: mirror copies are ONE writer. */
 		MIRRORED_TRAMPOLINE,
 		/** As MIRRORED_TRAMPOLINE, but the copy's STY targets a different cell: a real second writer. */
-		DIFFERENT_COPY
+		DIFFERENT_COPY,
+		/** As MIRRORED_TRAMPOLINE, plus a caller IN BANK 2 that calls bank 2's copy (wizwarr bank 2's
+		 *  {@code LDY #$12 / LDA #3 / JMP ff69}, grm-gipk.43): bank 2's own JMP (P) is resolved. */
+		OVERLAY_CALLER
 	}
 
 	private ProgramBuilder builder;
@@ -156,7 +159,8 @@ public class FarCallTrampolineAnalyzerTest extends AbstractBundledLanguageTest {
 		}
 		// Ghidra marks a JMP to a function entry as a tail call (CALL_RETURN override), which
 		// changes its flow type to call-terminator: the stubs' JMPs must be walked regardless.
-		if (variant == Variant.MIRRORED_TRAMPOLINE || variant == Variant.DIFFERENT_COPY) {
+		if (variant == Variant.MIRRORED_TRAMPOLINE || variant == Variant.DIFFERENT_COPY ||
+			variant == Variant.OVERLAY_CALLER) {
 			String tramp = "84 1b 85 1d a5 00 48 29 18 05 1d 85 00 8d 00 80 " +
 				"20 20 f0 68 85 00 8d 00 80 60";
 			if (variant == Variant.DIFFERENT_COPY) {
@@ -165,6 +169,10 @@ public class FarCallTrampolineAnalyzerTest extends AbstractBundledLanguageTest {
 			builder.setBytes(bankAddr(2, TRAMP).toString(), tramp, true);
 			builder.setBytes(bankAddr(2, SITE).toString(), "6c 1b 00", true);
 			builder.setBytes(bankAddr(2, 0x9200).toString(), "a9 80 85 1c 60", true);
+		}
+		if (variant == Variant.OVERLAY_CALLER) {
+			// bank 2: LDY #$0c / LDA #$03 / JSR tramp / RTS -> bank 3, $800c
+			builder.setBytes(bankAddr(2, 0x9500).toString(), "a0 0c a9 03 20 00 f0 60", true);
 		}
 		inTx(program, "tail-call overrides", () -> {
 			for (long jmp : new long[] { 0x9102, 0x9115, 0x9125 }) {
@@ -197,7 +205,11 @@ public class FarCallTrampolineAnalyzerTest extends AbstractBundledLanguageTest {
 	}
 
 	private Set<Address> siteTargets() {
-		Instruction site = program.getListing().getInstructionAt(builder.addr(hex(SITE)));
+		return siteTargets(builder.addr(hex(SITE)));
+	}
+
+	private Set<Address> siteTargets(Address at) {
+		Instruction site = program.getListing().getInstructionAt(at);
 		assertNotNull(site);
 		Set<Address> targets = new HashSet<>();
 		for (Reference ref : site.getReferencesFrom()) {
@@ -239,6 +251,17 @@ public class FarCallTrampolineAnalyzerTest extends AbstractBundledLanguageTest {
 		analyze();
 		assertEquals(Set.of(bankAddr(3, 0x8009), bankAddr(1, 0x800c), bankAddr(3, 0x8006)),
 			siteTargets());
+	}
+
+	@Test
+	public void aCallerInAnOverlayResolvesThroughItsOwnBanksCopy() throws Exception {
+		build(Variant.OVERLAY_CALLER);
+		analyze();
+		assertEquals("the base copy's targets are unchanged",
+			Set.of(bankAddr(3, 0x8009), bankAddr(1, 0x800c), bankAddr(3, 0x8006)), siteTargets());
+		assertEquals("bank 2's JMP (P) gets its own caller's target",
+			Set.of(bankAddr(3, 0x800c)), siteTargets(bankAddr(2, SITE)));
+		assertTrue("slot disassembled in bank 3", isCode(bankAddr(3, 0x800c)));
 	}
 
 	@Test
