@@ -68,6 +68,22 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
+- [ ] **Equinox (SNES): is DBR really not PBR at the RTS-trick sites?** (`grm-gipk.15` item 2, P4).
+  At `81:8795`, `81:c1db`, `81:f211` and `81:94b0..81:b9d4`, the table load read as bank `$81`
+  gives words of `$0000`/`$0001`, so it is not a table there. The analyzer assumes DBR = PBR.
+  Yes/no: is DBR something other than `$81` at those loads, and if so, which bank holds the
+  tables? Only this item of the bead waits on you; the rest is agent work.
+  - **Why it matters:** "yes" makes these sites a DBR-tracking customer; "no" means they are not
+    dispatch tables and the bead drops them.
+
+- [ ] **Faceball 2000 (SNES): what is the script record format?** (`grm-gipk.17`, P4). Larger than
+  the other items here. The RTL-trick dispatches at `$02:A2CB`/`$A350`/`$A4DC` read bank:word fields
+  from VARIABLE-length records (11 bytes apart at `$AE3D`, 16 at `$AF09`, 5 at `$AE79`), and entry
+  0 is not at Y=0. Where does a record's length come from (a length byte, an opcode-dependent size),
+  and is it readable from the ROM? Only this item of the bead waits on you.
+  - **Why it matters:** a statically known length lets an agent walk the records and place every
+    target; otherwise the sites stay declined.
+
 ---
 
 ## 2. Def-use passes on untraced titles
@@ -164,6 +180,46 @@ Blocked on judgment, not effort.
       bounded, so a miss costs only the old behaviour. A false match on a real handler cuts
       nothing unless the next 2 cases also fail (`codePrefix`'s confirm rule). The bead holds
       the full analysis, plus a cheap measurement an agent can run to size the missed population.
+
+- [ ] **How should agents be stopped from polling a gate log in a loop?** (`grm-qell` P3). Twice,
+      subagents spun `until grep -q <marker> <log>; do sleep N; done` for hours on a gate that had
+      died, even though the rule was in their brief. The candidate is a PreToolUse hook on Bash that
+      flags such loops. You said there may be legitimate uses for that shape, so pick a mechanism:
+      flag only marker waits with no timeout and no failure exit, warn instead of block, require a
+      bounded wrapper (`tools/wait-for.sh` with a timeout and failure markers), or allow an
+      exemption comment. The bead lists the options. An agent can survey past sessions for
+      legitimate uses first, if that helps you decide.
+
+- [ ] **Far-call stub runs: should every stub in a recognised run become an entry?**
+      (`grm-m06g` P4). dodge's fixed bank holds a run of far-call stubs at `$FA00-$FBF1`. Some have
+      no static caller (e.g. `$FB1B` -> bank 3 `$8003` -> `JMP $A28B`, code you confirmed real
+      but never saw run). Treating every stub in a same-shape run as an entry would recover those
+      blocks, at some risk of seeding data as code if a run is misrecognised. Is recovering
+      unreached but real code worth a heuristic entry rule? Yes, no, or only behind a hint.
+
+- [ ] **SNES low RAM: canonical `7E:xxxx`, or keep the `00:`/`80:` mirror?** (`grm-9nxj.64` P4).
+      One WRAM variable's xrefs can be split across `00:`, `80:` and `7E:`, and a label on one is
+      not seen on the others. Options: (a) leave as is; (b) canonicalize every low-RAM reference
+      to `7E:xxxx` (IO stays on `00`/`80`); (c) merge xrefs onto `7E` for presentation only. Weigh
+      decompiler output, label propagation, golden churn, and what SNES docs and emulators show.
+
+- [ ] **PETSCII strings: how should control codes and no-glyph bytes render?** (`grm-g3wi` P4).
+      In BASIC text runs, control codes show as Ghidra's inline hex (`02h`) and unshifted-graphics
+      bytes with no Unicode codepoint show as U+FFFD. Both are lossless and documented in the PRE
+      comment. Options: (a) leave as is; (b) split runs at those bytes into byte data; (c) map them
+      to Private Use Area or Legacy Computing codepoints where a confirmed one exists.
+
+- [ ] **Is emulator ground truth worth tooling?** (`grm-vrkk.4` P4). Ghidra 12.2's beta timeless
+      debugging imports Tenet++ traces. If an emulator trace (Mesen / bsnes / FCEUX) could be
+      converted and imported against our banked program, a static bank claim could be checked
+      against a recorded run inside Ghidra. Is that worth building, compared with you checking a
+      breakpoint by hand? If yes, which emulator's trace format? An agent then does the
+      feasibility read (can a trace map onto overlay blocks at all).
+
+- [ ] **When do you want release builds?** (`grm-9ut` P2, status blocked; `grm-fy0`, end-user docs,
+      waits on it). You ruled 2026-08-15/16: no CI or release soon (see the Answered table). The
+      design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
+      whenever you want a first release.
 
 ---
 

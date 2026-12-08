@@ -416,6 +416,34 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
+### A bead that waits on a condition says so in bd, not only in its prose
+
+`bd ready` is where agents look for work, and it cannot read sentences like "do this only when a
+second title appears". A bead whose work waits on a condition must be filed with the mechanism that
+matches the condition. That way `bd ready` drops it until the condition is met. On 2026-12-08,
+21 of 95 ready beads carried such wording, and `grm-gipk.40` was offered as work against its own
+"do this only when" line. Pick by what the bead waits for:
+
+| Waits for | Mechanism |
+|---|---|
+| Something we will observe in evidence (a second title with the shape, a wrong bank seen) | `bd defer <id> --reason="TRIGGER: <checkable condition>. Check: <command or where to look>"` (indefinite, until `bd undefer`) |
+| An outside event to re-check from time to time (an upstream release, issue or PR) | `bd defer <id> --until=<date> --reason="TRIGGER: ..."`, a snooze that returns to `ready` on that date. If the event has not happened, snooze it again |
+| Another bead in this repo | `bd dep add <id> <blocker>`; it shows in `bd blocked` |
+| The owner: a decision, review, hand RE, an emulator check, or their identity | `bd label add <id> blocked-on-human`, **and** an item in `docs/human-research-todo.md` naming the bead |
+
+- **`blocked-on-human` beads are not agent work.** Propose work from
+  `bd ready --exclude-label blocked-on-human`. A `blocked-on-human` bead with no item in
+  `docs/human-research-todo.md` is invisible to the owner, so the label and the item go in
+  together, in the same session. When the owner answers, retire the item as that file's preamble
+  says, remove the label, and record the answer with `bd comment`. To audit: every id that
+  `bd list --label blocked-on-human --status=open,in_progress,blocked,deferred` prints must appear,
+  in backticks, above the file's `## Answered` heading. A bead where only one item waits on the
+  owner (`grm-gipk.15` item 2) gets a TODO item but no label, so its agent work stays visible.
+- **When a condition is met, release the bead in the same session**: `bd undefer`, close the
+  blocker, or remove the label. Then comment on what met it.
+- `bd list --status=deferred` is the icebox. Re-read the triggers there when a related bead
+  closes.
+
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; no JSONL export is committed (`bd export` on demand). See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 
 ## Session Completion
