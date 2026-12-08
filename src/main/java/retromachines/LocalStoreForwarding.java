@@ -297,9 +297,13 @@ final class LocalStoreForwarding {
 				// the witness that the call returned (as in the pairing walks); a callee that
 				// reaches a computed jump, an unresolved or undisassembled target, or any writer of
 				// the cell makes the census DIRTY and the walk ends exactly as before.
-				if (!SaveSlotForwarding.callCensus(program, listing, hooks.saveSlotMemo(), prev,
-					target).clean()) {
+				StoredValueScanner.CensusResult census = SaveSlotForwarding.callCensus(program,
+					listing, hooks.saveSlotMemo(), prev, target);
+				if (!census.clean()) {
 					return NO_FORWARD; // a subroutine may write anywhere
+				}
+				if (census.indirectStoresAssumed()) {
+					SaveSlotForwarding.traceLocalCrossing(useInstr, prev, target);
 				}
 				// The callee may have switched banks, so the in-state at the use no longer
 				// describes the instructions before the call. Only the oracle can say what the

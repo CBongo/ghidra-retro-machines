@@ -188,12 +188,41 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		assertDeclined(scan(site, oracle()));
 	}
 
-	/** An absolute-indexed store whose reachable window ($00C0..$01BF) covers $D3 is a writer. */
+	/** An unknown-index store whose window ($00C0..$01BF) covers $D3 but whose base is not
+	 *  within INDEXED_SLOT_REACH of it is stepped over under the named assumption (grm-mej.37). */
 	@Test
-	public void indexedStoreCoveringTheSlotDeclines() throws Exception {
-		String site = saveCallRestore("a9 05");
+	public void indexedStoreAwayFromTheSlotResolvesUnderTheNamedAssumption() throws Exception {
+		String site = saveCallRestore("a5 db"); // LDA $DB
 		put("0xc040", "9d c0 00"); // STA $00C0,X
 		put("0xc043", "60"); // RTS
+		StoredValueScanner.Scan scan = scan(site, oracle());
+		assertEquals(BankSwitchStrategy.ValueStop.RESTORED_BANK, scan.stop());
+		assertNotNull(scan.readBack().slot());
+		assertTrue("the proof relied on the named assumption and must say so",
+			scan.readBack().slot().indirectStoresAssumed());
+	}
+
+	/** cv3 e865's shape: {@code STA $F0,X} reaches $22 only by wrapping page zero -- assumed. */
+	@Test
+	public void zeroPageIndexedStoreReachingTheSlotByWrapResolves() throws Exception {
+		put("0xc000", "a5 db"); // LDA $DB
+		put("0xc002", "85 22"); // STA $22      -- the save
+		put("0xc004", "20 40 c0"); // JSR $C040
+		put("0xc007", "a5 22"); // LDA $22      -- the reload
+		put("0xc009", "8d 00 80"); // STA $8000
+		put("0xc040", "95 f0"); // STA $F0,X
+		put("0xc042", "60"); // RTS
+		StoredValueScanner.Scan scan = scan("0xc009", oracle());
+		assertEquals(BankSwitchStrategy.ValueStop.RESTORED_BANK, scan.stop());
+		assertTrue(scan.readBack().slot().indirectStoresAssumed());
+	}
+
+	/** ... but one based ON the slot (reach 0) is still a writer. */
+	@Test
+	public void indexedStoreBasedOnTheSlotDeclines() throws Exception {
+		String site = saveCallRestore("a9 05");
+		put("0xc040", "95 d3"); // STA $D3,X
+		put("0xc042", "60"); // RTS
 		assertDeclined(scan(site, oracle()));
 	}
 
@@ -347,16 +376,18 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		assertDeclined(scan(site, oracle()));
 	}
 
-	/** A loop the recognizer cannot bound (unknown seed) keeps the any-zero-page rule. */
+	/** A loop the recognizer cannot bound (unknown seed) is an unknown index: $58 is not the
+	 *  slot, so it is stepped over under the named assumption (grm-mej.37; stepping loops are not
+	 *  exempt, owner ruling). Before that it kept the any-zero-page rule. */
 	@Test
-	public void unboundedLoopIsConservative() throws Exception {
+	public void unboundedLoopResolvesUnderTheNamedAssumption() throws Exception {
 		String site = saveCallRestore("a9 05");
 		put("0xc040", "a6 20"); // LDX $20
 		put("0xc042", "95 58"); // L: STA $58,X
 		put("0xc044", "ca"); // DEX
 		put("0xc045", "10 fb"); // BPL L
 		put("0xc047", "60"); // RTS
-		assertDeclined(scan(site, oracle()));
+		assertBank(5, scan(site, oracle()).value());
 	}
 
 	// ------------------------------------------------------------------

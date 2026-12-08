@@ -572,18 +572,35 @@ final class StoredValueScanner {
 		 * forwarded. Neither a pointer nor its contents is modelled, so such a store cannot be
 		 * proved to miss the slot; counting every one as a possible writer would block nearly every
 		 * proof (game code is full of pointer copies). The assumption is BOUNDED: it covers only
-		 * the two true indirect modes, never an unplaceable store of any other shape, and never
-		 * an indexed store whose reachable window covers the slot ({@code STA base,X} reaches
-		 * {@code base..base+$FF}; a zero-page-indexed store reaches the whole zero page) -- those
-		 * are counted as writers. An indirect store that Ghidra DID resolve (a write reference to
+		 * the two true indirect modes, never an unplaceable store of any other shape; an indexed
+		 * store with an unknown index has its own, separate assumption
+		 * ({@link #FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT}). An indirect store that Ghidra DID resolve (a write reference to
 		 * the slot) is a writer too. The residual risk is a pointer genuinely aimed at the slot,
 		 * which is the same class of risk {@link StackFloor} accepts for a deep push.
 		 */
-		INDIRECT_STORES_DO_NOT_WRITE_SLOT;
+		INDIRECT_STORES_DO_NOT_WRITE_SLOT,
 
-		/** The short form the restore note quotes. */
+		/**
+		 * An INDEXED store whose index is unknown -- no constant, no counted loop -- is assumed
+		 * NOT to write the save slot unless the slot lies within
+		 * {@link StoredValueScanner#INDEXED_SLOT_REACH} bytes FORWARD of its base, with no
+		 * zero-page wrap (owner ruling, bead grm-mej.37). Same basis as the indirect assumption:
+		 * an index is almost always a table or object offset from a base chosen near what it
+		 * addresses, and counting the whole reachable window ({@code base..base+$FF}, or every
+		 * zero-page cell for {@code STA zp,X}) blocks nearly every proof. The reach starts at 0
+		 * and grows only when a real miss is observed. cv3's {@code e865 STA $f0,X} is the first
+		 * customer: the slot {@code $22} is reachable only through a wrap ({@code X=$32}).
+		 * <p>
+		 * Exempt: a store based at address 0 ({@code STA $00,X}), where the index IS the
+		 * zero-page address; it still counts as writing any zero-page slot. A loop stepping the
+		 * index around the store is NOT exempt (owner ruling): it is a writer only once
+		 * {@link StoredValueScanner#loopIndexRange} bounds it.
+		 */
+		FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT;
+
+		/** The short form the restore note quotes (one flag covers both assumptions). */
 		static final String NOTE_WORDING = "assuming no indirect store (STA ($zp),Y / " +
-			"STA ($zp,X)) writes the slot";
+			"STA ($zp,X)) and no unknown-index store based away from the slot writes it";
 	}
 
 	static final int MAX_BACKWARD_SCAN = 16;
@@ -1417,6 +1434,13 @@ final class StoredValueScanner {
 	}
 
 	/**
+	 * How far FORWARD of its base an unknown-index store is still counted as writing a save
+	 * slot ({@link SlotAssumption#FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT}, bead grm-mej.37). Owner
+	 * ruling: start at 0 (only a store based ON the slot) and grow it when a miss is observed.
+	 */
+	static final long INDEXED_SLOT_REACH = 0;
+
+	/**
 	 * How {@code instr} relates to the save slot {@code cell} (bead grm-zsxz increment Z2) -- the
 	 * per-instruction writer test both the save-slot search and the callee census use. Compared by
 	 * PHYSICAL offset, so an overlay-space operand naming the same RAM cell still matches.
@@ -1432,9 +1456,11 @@ final class StoredValueScanner {
 	 * ({@link SlotAssumption#INDIRECT_STORES_DO_NOT_WRITE_SLOT}); an indexed store whose index is
 	 * a provable constant ({@link #constantIndex}) writes exactly {@code base+idx} (mod {@code $100}
 	 * for zero-page indexed); failing that, one inside a counted loop ({@link #loopIndexRange},
-	 * grm-mej.15) writes exactly {@code base+lo..base+hi}; otherwise zero-page indexed wraps within
-	 * the zero page, so it writes a zero-page slot and nothing else; absolute indexed reaches
-	 * {@code base..base+$FF}; anything else is {@code UNPLACEABLE}.</li>
+	 * grm-mej.15) writes exactly {@code base+lo..base+hi}; otherwise (unknown index) it is a writer
+	 * only when the slot is within {@link #INDEXED_SLOT_REACH} forward of its base, and
+	 * {@code INDEXED_ASSUMED} anywhere else it could reach (zero-page indexed: any zero-page cell;
+	 * absolute indexed: {@code base..base+$FF}), {@link SlotAssumption#FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT}
+	 * (grm-mej.37); anything else is {@code UNPLACEABLE}.</li>
 	 * </ul>
 	 */
 	static SlotWrite classifySlotWrite(Program program, Instruction instr, Address cell) {
@@ -1505,16 +1531,25 @@ final class StoredValueScanner {
 					delta <= 0xFF && range.contains((int) delta);
 				return reachable ? SlotWrite.WRITES_SLOT : SlotWrite.NONE;
 			}
-			if (zeroPage) {
-				// unknown index: the effective address may be any zero-page cell
-				return cell.getOffset() < 0x100 ? SlotWrite.WRITES_SLOT : SlotWrite.NONE;
-			}
 			if (base == null) {
 				return SlotWrite.UNPLACEABLE;
 			}
-			long lo = base.getOffset();
+			// Unknown index (grm-mej.37): the store can reach base..base+$FF (every zero-page
+			// cell for zp,X). It counts as a writer only when the slot is within
+			// INDEXED_SLOT_REACH forward of the base, no wrap; anywhere else it could reach is
+			// stepped over under the named assumption, and nowhere it could reach is NONE.
 			long c = cell.getOffset();
-			return c >= lo && c <= lo + 0xFF ? SlotWrite.WRITES_SLOT : SlotWrite.NONE;
+			long delta = c - base.getOffset();
+			// Base 0 ({@code STA $00,X}, cv3's e899 pointer-add helper): the index IS the
+			// zero-page address, so a "far" base says nothing -- the old rule (owner ruling).
+			if (base.getOffset() == 0) {
+				return c <= 0xFF ? SlotWrite.WRITES_SLOT : SlotWrite.NONE;
+			}
+			if (delta >= 0 && delta <= INDEXED_SLOT_REACH) {
+				return SlotWrite.WRITES_SLOT;
+			}
+			boolean reachable = zeroPage ? c < 0x100 : delta >= 0 && delta <= 0xFF;
+			return reachable ? SlotWrite.INDEXED_ASSUMED : SlotWrite.NONE;
 		}
 		return SlotWrite.UNPLACEABLE;
 	}

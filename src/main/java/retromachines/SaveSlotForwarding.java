@@ -103,14 +103,19 @@ final class SaveSlotForwarding {
 		/** A plain {@code STA}/{@code STX}/{@code STY} to exactly the slot -- a usable source. */
 		STORES_SLOT,
 		/** Writes (or may write) the slot in a way that is not a usable source: a read-modify-
-		 *  write, an indexed store whose reachable window covers the slot, a resolved write
+		 *  write, an indexed store that provably reaches the slot or whose unknown index starts
+		 *  within {@link StoredValueScanner#INDEXED_SLOT_REACH} below it, a resolved write
 		 *  reference from anything else. */
 		WRITES_SLOT,
 		/** A memory write this proof cannot place at all. */
 		UNPLACEABLE,
 		/** A true indirect store, stepped over under
 		 *  {@link SlotAssumption#INDIRECT_STORES_DO_NOT_WRITE_SLOT}. */
-		INDIRECT_ASSUMED
+		INDIRECT_ASSUMED,
+		/** An unknown-index store whose base is not within
+		 *  {@link StoredValueScanner#INDEXED_SLOT_REACH} below the slot, stepped over under
+		 *  {@link SlotAssumption#FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT} (bead grm-mej.37). */
+		INDEXED_ASSUMED
 	}
 
 	/** One save-slot search node's resolution: the store every path from it reaches, the calls
@@ -179,6 +184,18 @@ final class SaveSlotForwarding {
 
 	private static void trace(String msg) {
 		System.out.println("SLOT-TRACE " + msg);
+	}
+
+	/**
+	 * Under {@code GRM_SLOT_TRACE=all}: a LOCAL store-forwarding walk
+	 * ({@link LocalStoreForwarding}) stepped over {@code call} for {@code cell} on a census
+	 * that relied on a named {@link StoredValueScanner.SlotAssumption} (bead grm-mej.37).
+	 */
+	static void traceLocalCrossing(Instruction from, Instruction call, Address cell) {
+		if (TRACE_ALL) {
+			trace("local-forward from " + from.getMinAddress() + " crossed call " +
+				call.getMinAddress() + " for cell " + cell + " under an assumption");
+		}
 	}
 
 	/** Abandons the whole proof, printing {@code why} at {@code at} when the proof is traced. */
@@ -460,7 +477,7 @@ final class SaveSlotForwarding {
 					continue;
 				}
 				case WRITES_SLOT, UNPLACEABLE -> abandon(ctx, predAddr, "writes/unplaceable for slot");
-				case INDIRECT_ASSUMED -> assumed = true;
+				case INDIRECT_ASSUMED, INDEXED_ASSUMED -> assumed = true;
 				case NONE -> {
 				}
 			}
@@ -702,7 +719,7 @@ final class SaveSlotForwarding {
 				case STORES_SLOT, WRITES_SLOT, UNPLACEABLE -> {
 					return dirty(trace, at, "writes the slot: ", instr);
 				}
-				case INDIRECT_ASSUMED -> assumed = true;
+				case INDIRECT_ASSUMED, INDEXED_ASSUMED -> assumed = true;
 				case NONE -> {
 				}
 			}
