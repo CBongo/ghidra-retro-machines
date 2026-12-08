@@ -132,8 +132,15 @@ public class InlineJumpTableDispatchAnalyzer extends AbstractAnalyzer {
 
 		int callSitesResolved = 0;
 		int targetsScheduled = 0;
-		for (Instruction jsr : jsrSites) {
+		for (Instruction collected : jsrSites) {
 			monitor.checkCancelled();
+			// grm-wbl7: an earlier site's ClearFlowAndRepairCmd in this same pass may have cleared
+			// this JSR (it was decoded from that site's table bytes, or flowed from them), leaving
+			// the collected object deleted. Re-fetch by address; skip it if it is gone or changed.
+			Instruction jsr = listing.getInstructionAt(collected.getMinAddress());
+			if (jsr == null || !MosOperands.isJsr(jsr)) {
+				continue;
+			}
 			Address target = singleFlowTarget(jsr);
 			if (target == null) {
 				continue;
