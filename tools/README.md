@@ -40,6 +40,7 @@ hardcoded.
 | Does the decompiler complete a function; what does it print | `banktest/DecompileSiteProbe.java`, `DecompileDump.java` |
 | Which `decompile.exe` did Ghidra actually launch | `banktest/WhichDecompiler.java` |
 | Can routine A reach B through direct flow (static, on a kept project) | `ghidra-mcp/closure6502.py` |
+| Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
 | Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
@@ -129,6 +130,8 @@ Detail and worked examples: `recon/README.md`.
   (the carry picks the table; `$100` apart = one 9-bit table), with a dispatch flag (`grm-hf5h.19`).
 - `farcall_shadow_scan.py` - byte-shape scan for a far-call entry `STA shadow / JSR helper /
   JMP (P)` whose straight-line helper reads the shadow and writes the mapper (`grm-gipk.40`).
+- `slottrace_summary.py` - per-row table of why each save-slot proof abandoned (unknown-bank call /
+  nested, other census guard, walk), from `GRM_SLOT_TRACE=all` logs (`grm-mej.36`).
 - `offset_label_classify.py` - classify offset-label switch sites by where the index comes from.
 - `param_return_census.py` - per-platform table from `ParamReturnCensusProbe` output.
 - `indexed_data_range_census.py` - census of `IndexedDataRangeProbe` output: which evidence

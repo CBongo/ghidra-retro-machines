@@ -147,9 +147,16 @@ final class SaveSlotForwarding {
 	 * save-slot LOADS) prints why that load's save-slot proof, and each save-helper arm, declined,
 	 * naming the node and the guard -- so "which of 20 arms into a shared tail declines" is one run,
 	 * not a probe per arm. A crossed call whose census came back DIRTY is re-walked, uncached, to
-	 * print the instruction that made it dirty. Off (empty) by default; read-only either way.
+	 * print the instruction that made it dirty. {@code GRM_SLOT_TRACE=all} traces every load
+	 * (grm-mej.36: count abandons by guard across a tier). Off (empty) by default; read-only
+	 * either way.
 	 */
-	private static final Set<Long> TRACE_LOADS = parseTrace(System.getenv("GRM_SLOT_TRACE"));
+	private static final String TRACE_SPEC = System.getenv("GRM_SLOT_TRACE");
+
+	private static final boolean TRACE_ALL =
+		TRACE_SPEC != null && TRACE_SPEC.trim().equalsIgnoreCase("all");
+
+	private static final Set<Long> TRACE_LOADS = TRACE_ALL ? Set.of() : parseTrace(TRACE_SPEC);
 
 	private static Set<Long> parseTrace(String spec) {
 		Set<Long> out = new HashSet<>();
@@ -164,7 +171,7 @@ final class SaveSlotForwarding {
 	}
 
 	private static boolean traced(Address load) {
-		return !TRACE_LOADS.isEmpty() && TRACE_LOADS.contains(load.getOffset());
+		return TRACE_ALL || (!TRACE_LOADS.isEmpty() && TRACE_LOADS.contains(load.getOffset()));
 	}
 
 	private static void trace(String msg) {

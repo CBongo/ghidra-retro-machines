@@ -34,6 +34,7 @@ import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import retromachines.BankStrategyRegistry.ConfiguredMechanism;
@@ -698,5 +699,122 @@ final class BankContext {
 	/** Which analyzer (if any) would claim the program: a pure gate probe for tests. */
 	static boolean isBankedImport(Program program) {
 		return forProgram(program) != null;
+	}
+
+	/**
+	 * {@link #baseImageAlwaysRuns} answers per program, per block name, valid while the
+	 * program's modification number is unchanged. The values hold no database object, so the
+	 * weak key is not pinned (see {@link #CACHE}).
+	 */
+	private static final Map<Program, FixedBlocks> FIXED_BLOCKS = new WeakHashMap<>();
+
+	private record FixedBlocks(long modification, Map<String, Boolean> byBlock) {}
+
+	/**
+	 * Whether the base-space {@code block} of a banked window always holds the bytes that run
+	 * there (bead grm-mej.36): the window is switchable on the board, but this PROGRAM never
+	 * switches it. cv3 (MMC5) is the shape: {@code $E000} is banked by {@code $5117}, which no
+	 * instruction ever writes, so the power-on bank -- the home image the loader put in base
+	 * space -- is the only one that ever runs there.
+	 * <p>
+	 * True when all of these hold:
+	 * <ul>
+	 * <li>every window covering the block is a computed or mode-planned window driven by one
+	 * state field (an occupant window declines);</li>
+	 * <li>no instruction in the program is a write some configured mechanism recognizes
+	 * ({@code computeSwitchOutcome} under an unknown state, as {@link #isLeafBankSwitchHelper}
+	 * asks) to any of those fields. A mode-planned window counts only when the loader KNEW the
+	 * layout mode ({@link #walkSeed}'s premise: such a program has only that mode's windows, so
+	 * the mode field is not a dependency); with the mode unknown it declines;</li>
+	 * <li>under the board's initial state, the block's first and last offsets resolve to the
+	 * HOME occupant ({@link #resolveUnder}), i.e. the base bytes are the power-on bank.</li>
+	 * </ul>
+	 * The write test sees what the engine sees and no more: a write from code that is not
+	 * disassembled, or one no mechanism recognizes (an indirect store to the register), is
+	 * outside the bank model here exactly as it is in {@link BankDataflowEngine}.
+	 */
+	static boolean baseImageAlwaysRuns(Program program, MemoryBlock block) {
+		if (block == null || block.isOverlay()) {
+			return false;
+		}
+		long mod = program.getModificationNumber();
+		synchronized (FIXED_BLOCKS) {
+			FixedBlocks fb = FIXED_BLOCKS.get(program);
+			if (fb == null || fb.modification() != mod) {
+				fb = new FixedBlocks(mod, new HashMap<>());
+				FIXED_BLOCKS.put(program, fb);
+			}
+			Boolean known = fb.byBlock().get(block.getName());
+			if (known != null) {
+				return known;
+			}
+			BankContext ctx = forProgram(program);
+			boolean fixed = ctx != null && ctx.baseImageAlwaysRuns(block);
+			fb.byBlock().put(block.getName(), fixed);
+			return fixed;
+		}
+	}
+
+	private boolean baseImageAlwaysRuns(MemoryBlock block) {
+		long lo = block.getStart().getOffset();
+		long hi = block.getEnd().getOffset();
+		for (BoardDescriptorModel.WindowModel w : board.windows().values()) {
+			if (w.start() <= hi && w.end() >= lo) {
+				return false;
+			}
+		}
+		Integer layoutMode = DescriptorHints.readLayoutMode(program);
+		int fields = 0;
+		for (BoardDescriptorModel.ComputedWindowModel w : board.computedWindows().values()) {
+			if (w.start() <= hi && w.end() >= lo) {
+				fields |= w.field().positionedMask();
+			}
+		}
+		boolean modePlanned = false;
+		for (BoardDescriptorModel.ModeWindowModel w : board.modeWindows()) {
+			if (w.start() <= hi && w.end() >= lo &&
+				(layoutMode == null || layoutMode == w.modeValue())) {
+				// A FIXED instance (MMC3's last bank) has no bank field: no dependency to add.
+				if (w.bankField() != null) {
+					fields |= w.bankField().positionedMask();
+				}
+				modePlanned = true;
+			}
+		}
+		if (modePlanned && layoutMode == null) {
+			// Windows of several modes overlap here, and BoardModel.parse drops the ones it
+			// cannot model (multi-field), so a dependency could be missing: decline.
+			return false;
+		}
+		fields &= board.mask();
+		if (fields == 0) {
+			return false;
+		}
+		List<ConfiguredMechanism> writers = new ArrayList<>();
+		for (ConfiguredMechanism cm : mechanisms) {
+			if ((cm.effectMask() & fields) != 0) {
+				writers.add(cm);
+			}
+		}
+		if (!writers.isEmpty()) {
+			for (Instruction instr : program.getListing().getInstructions(true)) {
+				for (ConfiguredMechanism cm : writers) {
+					if (cm.strategy().computeSwitchOutcome(program, instr,
+						MechanismState.unknown()) != null) {
+						return false;
+					}
+				}
+			}
+		}
+		// Power-on, with the loader-known layout mode (walkSeed) in place of initial_state's.
+		BankState power = new BankState(board.mask(),
+			((board.initialState() & ~walkSeed.knownMask()) | walkSeed.bits()) & board.mask());
+		return isHome(power, block.getStart()) && isHome(power, block.getEnd());
+	}
+
+	private boolean isHome(BankState state, Address offset) {
+		BankAnnotationAdapter.OffsetResolution r = BankAnnotationAdapter
+			.resolveOffsetOccupant(board, bankUniverse, state, offset.getOffset(), placementOverride);
+		return r != null && r.fullyKnown() && r.home();
 	}
 }

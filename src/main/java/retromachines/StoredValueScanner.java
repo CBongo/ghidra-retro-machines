@@ -1346,7 +1346,10 @@ final class StoredValueScanner {
 	 * grm-mej.24): an overlay holds one bank image by construction, and a flow into it is the
 	 * analysis's own claim of which bank runs -- cv3's trampolines {@code JSR} into
 	 * {@code W8000_M2_B8::b1fb}. Only base-space banked targets (a window's home bytes, cv3's
-	 * {@code $C000} window under {@code bank_5116}) entered from another block stay unknown.
+	 * {@code $C000} window under {@code bank_5116}) entered from another block stay unknown --
+	 * unless the program never switches that window, so its home image is the only one that
+	 * ever runs there ({@link BankContext#baseImageAlwaysRuns}, bead grm-mej.36: cv3's
+	 * {@code $E000} under a {@code $5117} nothing writes).
 	 */
 	static boolean entersUnknownBank(Program program, Instruction from, Address target) {
 		MemoryBlock targetBlock = program.getMemory().getBlock(target);
@@ -1357,6 +1360,9 @@ final class StoredValueScanner {
 			return false;
 		}
 		if (!SplitDispatchTableAnalyzer.isBanked(program, targetBlock)) {
+			return false;
+		}
+		if (BankContext.baseImageAlwaysRuns(program, targetBlock)) {
 			return false;
 		}
 		MemoryBlock fromBlock = program.getMemory().getBlock(from.getMinAddress());
