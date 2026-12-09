@@ -316,8 +316,15 @@ Agents don't write into your ROM library or other personal directories.
 
 *(6.2 PSScriptAnalyzer and 6.3 decompiler candidate 23c are answered; see `## Answered`.)*
 
-- [ ] **6.4 Install decompiler candidate 24 into the reference 12.2 install?** (`grm-hf5h.19`,
-  2026-12-08.) Candidate 24 = candidate 23c + `tools/decompiler/apply-hf5h19.py`: a switch on a
+- [ ] **6.4 Install decompiler candidate 25 into the reference 12.2 install?** (`grm-hf5h.19` and
+  `grm-hf5h.40`, 2026-12-08; one install closes both.) Candidate 25 = candidate 24 +
+  `tools/decompiler/apply-hf5h40.py`: of several aliased slot windows, only the one in which no
+  shift discards a set bit is labelled. Binary
+  `build/decompiler-candidates/decompile-12.2-grm-hf5h40-c25.exe`, sha256 `4b007e87…`. On a
+  shadow: `check all` 78/78, no golden moved; census vs candidate 24 changes exactly the three w_ff2
+  sites, aliases dropped: `1ee23` 46 -> 23 cases (`0xa9..0xbf`), `2c048` 80 -> 40 (`0xc0..0xe7`),
+  `2c8b6` 32 -> 16 (`0xf0..0xff`). WSL datatests 729 passing and unittests 183/204, failure lists
+  identical to candidate 23c. Candidate 24, which it contains, as first offered: Candidate 24 = candidate 23c + `tools/decompiler/apply-hf5h19.py`: a switch on a
   shifted index whose dominating guards pin the shifted-out bits to one nonzero pattern (the carry
   out of `ASL A` picking a second table) is labelled by the original byte, those bits OR-ed in.
   Binary `build/decompiler-candidates/decompile-12.2-grm-hf5h19-c24.exe`, sha256 `374cf2c6…`

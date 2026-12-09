@@ -699,6 +699,8 @@ grm_decompiler_build_name() {
 			echo "candidate 23 + grm-hf5h.39 every aliased slot window labelled (candidate 23c)" ;;
 		374cf2c693877661a6f2ae0b38e03647069315f95daa1ca7520d0a0542555458)
 			echo "candidate 23c + grm-hf5h.19 shifted-index labels OR the high bits every reaching index has (ff1 9069: carry picks the second table) (candidate 24)" ;;
+		4b007e870f222c57a4d71fb11551caf9ecf20e0d1880b13d2254c86362926533)
+			echo "candidate 24 + grm-hf5h.40 of several aliased slot windows only the one whose shift discards no set bit is labelled (w_ff2 01ee23/02c048/02c8b6) (candidate 25)" ;;
 		66abf7ff77dbd3657971eb9fe838b1941278f3654ac0401c0358862503d04b3d)
 			echo "candidate 19 + unguarded apply-hf5h31.py (grm-hf5h.34 A/B arm only, NOT for install)" ;;
 		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)
