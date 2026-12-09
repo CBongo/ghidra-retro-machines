@@ -44,6 +44,7 @@ hardcoded.
 | Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
+| Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/long_dispatch_scan.py --list <roms>` (list from `banktest/snes-sweep-list.py`) |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |
 | Which leftover git worktrees (subagent `.claude/worktrees/agent-*`) are safe to delete; delete them | `worktree-sweep.sh [--dry-run]`; `worktree-sweep.sh mark <path>` when you integrate one (AGENTS.md "Session Completion" step 5) |
 | Draft an upstream issue or PR from a bead | `upstream-draft.py <bead>` |
@@ -137,6 +138,9 @@ Detail and worked examples: `recon/README.md`.
 - `indexed_data_range_census.py` - census of `IndexedDataRangeProbe` output: which evidence
   (guard / loop / family) proves an indexed data read's range (`grm-9nxj.41.1`).
 - `w65816_stack_wrap_census.py` - 65816 vector cases that wrap the 16-bit S in native mode.
+- `long_dispatch_scan.py` - byte-shape scan of SNES images for `JML [P]` whose bank byte is
+  loaded from an indexed ROM table (3-byte long-entry jump tables) and `RTL`s built from table
+  pushes; whole 776-ROM corpus in ~75 s (`grm-9nxj.23`).
 - `nodata_cut_safety.py` - from a `GRM_JT_FLOWDIAG=1` real-ROM run's log: would cutting each
   decompiler jump table at its first no-data target lose a case Jump Table Bound keeps
   (`grm-949h.11`).
