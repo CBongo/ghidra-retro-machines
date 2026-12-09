@@ -314,26 +314,7 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-*(6.2 PSScriptAnalyzer and 6.3 decompiler candidate 23c are answered; see `## Answered`.)*
-
-- [ ] **6.4 Install decompiler candidate 25 into the reference 12.2 install?** (`grm-hf5h.19` and
-  `grm-hf5h.40`, 2026-12-08; one install closes both.) Candidate 25 = candidate 24 +
-  `tools/decompiler/apply-hf5h40.py`: of several aliased slot windows, only the one in which no
-  shift discards a set bit is labelled. Binary
-  `build/decompiler-candidates/decompile-12.2-grm-hf5h40-c25.exe`, sha256 `4b007e87…`. On a
-  shadow: `check all` 78/78, no golden moved; census vs candidate 24 changes exactly the three w_ff2
-  sites, aliases dropped: `1ee23` 46 -> 23 cases (`0xa9..0xbf`), `2c048` 80 -> 40 (`0xc0..0xe7`),
-  `2c8b6` 32 -> 16 (`0xf0..0xff`). WSL datatests 729 passing and unittests 183/204, failure lists
-  identical to candidate 23c. Candidate 24, which it contains, as first offered: Candidate 24 = candidate 23c + `tools/decompiler/apply-hf5h19.py`: a switch on a
-  shifted index whose dominating guards pin the shifted-out bits to one nonzero pattern (the carry
-  out of `ASL A` picking a second table) is labelled by the original byte, those bits OR-ed in.
-  Binary `build/decompiler-candidates/decompile-12.2-grm-hf5h19-c24.exe`, sha256 `374cf2c6…`
-  (gitignored; rebuild with `build-candidate.sh` per its header -- MinGW builds are not
-  byte-reproducible, so a rebuild has a different hash; add it to `grm_decompiler_build_name`). On a
-  shadow: `check all` 78/78, no golden moved; switch-label census changes exactly two sites, both
-  offset -> index: ff1 `W8000_B14::9069` (cases `0x80..0xcf`) and cv3 `W8000_B22::bd4c`
-  (`0x80..0xff`). WSL datatests 731 and unittests 183/204, identical to candidate 23c. Suggest
-  keeping candidate 23c beside it as `decompile.exe.hf5h39c`.
+*(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c and 6.4 candidate 25 are answered; see `## Answered`.)*
 
 ---
 
@@ -341,6 +322,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Install decompiler candidate 25 (candidate 23c + `apply-hf5h19.py` shifted-index labels with pinned high bits + `apply-hf5h40.py` only the aliased slot window whose shift discards no set bit) into the reference 12.2 install? | **Installed (owner, 2026-12-08); candidate 23c kept as `decompile.exe.hf5h39c`.** Active `decompile.exe` verified as `4b007e87…`; `realrom-test.sh check all` on the installed binary 78/78, no golden moved. | `grm-hf5h.19`, `grm-hf5h.40` |
 | Install decompiler candidate 23c (candidate 22 + `apply-hf5h35.py` trailing repeated slots + `apply-hf5h39.py` aliased slot windows) into the reference 12.2 install? | **Installed (owner, 2026-12-06); candidate 22 kept as `decompile.exe.949h11`.** Active `decompile.exe` verified as `0e5f622c…`; `check all` on the installed binary is in the grm-c9d.12 commit. | `grm-hf5h.35`, `grm-hf5h.39` |
 | w_ff3: what sets DBR to `$7E` before `FUN_c3cdea` runs? | **A RAM task scheduler, not anything on the `$C406` path (agent, 2026-12-04, read from the pinned ROM bytes; no emulator needed).** `c3cd97` does `LDY #$CDEA / JSR $1173`, which stores the callback into `$7E:3249,X`. The task loop `c311b0` (`PHB / LDA #$7E / PHA / PLB`) runs each slot through `c31203 JMP ($002B)` with `A` = task state × 2, and `c3cdea` (`TAX / JMP ($CDEE,X)`) is that state machine. The `$C406` slots 22/23 holding `cdea` are not a coherent way in (entered with `A`=44/46, it would fetch its target from code at `$CE1A`). Bank C3 has 87 such spawn sites and 58 callbacks. **Do not set an emulator breakpoint for this; fix it with the RAM callback-table recognizer.** | `grm-9nxj.59`, `grm-9nxj.65` |
 | Install decompiler candidate 22 (candidate 21 + the grm-949h.11 bad-flow prune) into the reference 12.2 install? | **Installed (owner, 2026-12-03); candidate 19 kept as `decompile.exe.hf5h36`.** `check all` on the installed binary moved exactly smb3, megaman, deadly_towers and dodge (tmnt's change was already blessed with Jump Table Bound's stock-resolved pass), each byte-identical to the shadow run, reviewed and blessed. deadly_towers loses two real arrays (`e73b`, `e976`), filed as `grm-q5dw`. | `grm-949h.11`, `grm-hf5h.34`, `grm-q5dw` |

@@ -170,8 +170,14 @@ re-applied to `Ghidra_12.2_build` and rebuilt, plus a fourth hunk (owner ruling,
 12.2's GP-6945 caps a decompile at 4 bad-data flows, and stock switch analysis then abandons
 functions that flow into unresolved bank windows -- real code lost on tmnt/ff1/cv3/contra. No
 program or tool option reaches that cap, so the local build sets `max_baddata` unlimited
-(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-12-06 the installed build is candidate 23c
-(`0e5f622c…`, `grm-hf5h.35`/`grm-hf5h.39`)**: candidate 22 plus `apply-hf5h35.py` (an override's
+(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-12-08 the installed build is candidate 25
+(`4b007e87…`, `grm-hf5h.19`/`grm-hf5h.40`)**: candidate 23c plus `apply-hf5h19.py` (a switch on a
+shifted index whose guards pin the shifted-out bits to one nonzero pattern -- the `ASL` carry
+picking a second table, ff1 `9069`, cv3 `bd4c` -- is labelled by the original byte) plus
+`apply-hf5h40.py` (of several aliased slot windows, only the one in which no shift discards a set
+bit is labelled: w_ff2 `1ee23`/`2c048`/`2c8b6`). `check all` on the installed binary: 78/78, no
+golden moved. Candidate 23c is kept beside it as `decompile.exe.hf5h39c`. From 2026-12-06 the
+installed build was candidate 23c (`0e5f622c…`, `grm-hf5h.35`/`grm-hf5h.39`): candidate 22 plus `apply-hf5h35.py` (an override's
 per-slot destination list labels its trailing repeated slots) plus `apply-hf5h39.py` (a table
 whose index starts past 0 is labelled by every window of values that reproduces its slot list,
 aliases included). `check all` on the installed binary: 78/78, no golden moved. Candidate 22 is
