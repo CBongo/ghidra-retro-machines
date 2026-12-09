@@ -18,7 +18,7 @@ REALROM count blocks.total 12
 REALROM count blocks.overlay 7
 REALROM count refs.intoOverlay.retargeted 18
 REALROM count refs.intoOverlay.intraOverlay 762
-REALROM count instrs.inOverlay 2979
+REALROM count instrs.inOverlay 2978
 REALROM count bankComments 22
 REALROM count warnings 4
 REALROM count notes 1

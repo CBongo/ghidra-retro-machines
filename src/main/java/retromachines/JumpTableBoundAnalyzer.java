@@ -2381,6 +2381,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			}
 			Instruction instr = listing.getInstructionAt(target);
 			if (instr == null || !DecidedBranchAnalyzer.deadCodeStart(program, target)) {
+				if (BadFlowDiagnostic.ENABLED) {
+					Msg.info(BadFlowDiagnostic.class, "RETRACTSKIP " + program.getName() + " " +
+						switchAddr + " " + target + " " + (instr == null ? "no-instr" : "reached"));
+				}
 				continue;
 			}
 			if (instr.getFallFrom() == null) {
@@ -2393,6 +2397,11 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		for (Address target : fallenInto) {
 			if (fallsFromCleared(listing, target, clearStarts)) {
 				clearStarts.add(target);
+			}
+			else if (BadFlowDiagnostic.ENABLED) {
+				Msg.info(BadFlowDiagnostic.class, "RETRACTSKIP " + program.getName() + " " +
+					switchAddr + " " + target + " fallen-into-kept from " +
+					listing.getInstructionAt(target).getFallFrom());
 			}
 		}
 		if (clearStarts.isEmpty()) {
@@ -2412,9 +2421,63 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			Msg.info(BadFlowDiagnostic.class, "RETRACTCLEAR " + program.getName() + " " +
 				switchAddr + " starts=" + clearStarts);
 		}
+		Map<Address, Address> orphans = overriddenFallThroughs(program, clearStarts, monitor);
 		new ClearFlowAndRepairCmd(clearStarts, kept, false, false, true).applyTo(program, monitor);
+		AddressSet orphanStarts = new AddressSet();
+		for (Map.Entry<Address, Address> e : orphans.entrySet()) {
+			if (listing.getInstructionAt(e.getKey()) == null &&
+				listing.getInstructionAt(e.getValue()) != null &&
+				!kept.contains(e.getValue()) &&
+				DecidedBranchAnalyzer.deadCodeStart(program, e.getValue())) {
+				orphanStarts.add(e.getValue());
+			}
+		}
+		if (!orphanStarts.isEmpty()) {
+			if (BadFlowDiagnostic.ENABLED) {
+				Msg.info(BadFlowDiagnostic.class, "RETRACTORPHAN " + program.getName() + " " +
+					switchAddr + " starts=" + orphanStarts);
+			}
+			new ClearFlowAndRepairCmd(orphanStarts, kept, false, false, true).applyTo(program,
+				monitor);
+		}
 		relayKeptCases(program, switchAddr, keptTargets);
 		return (int) clearStarts.getNumAddresses();
+	}
+
+	/**
+	 * Branch -> dead-successor pairs in the memory blocks of {@code clearStarts}: an instruction
+	 * whose fall-through was overridden to none ({@link BranchAlwaysPairAnalyzer}, {@link
+	 * DecidedBranchAnalyzer}) and the instruction still sitting at its default fall-through, entered
+	 * by no other fall-through. The override hides that edge from {@link ClearFlowAndRepairCmd}, so
+	 * when a retraction clears the branch, the successor -- reachable only by falling out of the
+	 * branch -- would survive as an orphan (grm-vrkk.12: contra {@code 8e4f BVS / 8e51 BVC / 8e53
+	 * RTI}, left behind when the {@code 849f} pin cleared {@code 8e11..8e51}). Collected before the
+	 * clear, since the cleared branch can no longer be asked for its length afterwards.
+	 */
+	private static Map<Address, Address> overriddenFallThroughs(Program program,
+			AddressSet clearStarts, TaskMonitor monitor) throws CancelledException {
+		Map<Address, Address> pairs = new HashMap<>();
+		Listing listing = program.getListing();
+		Set<MemoryBlock> blocks = new HashSet<>();
+		for (Address a : clearStarts.getAddresses(true)) {
+			MemoryBlock block = program.getMemory().getBlock(a);
+			if (block == null || !blocks.add(block)) {
+				continue;
+			}
+			for (Instruction instr : listing.getInstructions(
+				new AddressSet(block.getStart(), block.getEnd()), true)) {
+				monitor.checkCancelled();
+				if (!instr.isFallThroughOverridden() || instr.getFallThrough() != null) {
+					continue;
+				}
+				Address dead = instr.getDefaultFallThrough();
+				Instruction next = dead == null ? null : listing.getInstructionAt(dead);
+				if (next != null && next.getFallFrom() == null) {
+					pairs.put(instr.getMinAddress(), dead);
+				}
+			}
+		}
+		return pairs;
 	}
 
 	/** Disassembles each of {@code keptTargets} left undefined (a retraction's flow clear took it),
