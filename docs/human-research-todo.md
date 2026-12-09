@@ -172,6 +172,17 @@ Blocked on judgment, not effort.
       not a disassembly, which fits `grm-hb6.11`'s `bank_shadow`/save-slot vocabulary better than a
       full listing does and carries no code-licensing question. Rule on the two kinds separately.
 
+- [ ] **How should dead same-copy code after a whole-bank self-switch be modelled?** (`grm-bafi`
+      P4, from `grm-m52v`). On BNROM/AxROM a routine duplicated in every 32K bank switches banks
+      from inside its own copy, and the next fetch is the OTHER bank's copy. Ghidra lays the
+      fall-through down in the same copy, so that code never runs from there on hardware, and its
+      references name the copy's own bank (deadly_towers `PRG_ALL_B2::fc71/fc7c/fc92 JSR fcca`,
+      RESET `fd25`). The copies can differ: after `fd1a` switches to bank 0, bank 0's `fd25` is
+      `JSR $fe02` but B2's is `JSR $fe0c`. Pick one: (a) leave it as is; (b) retarget only where the
+      switched-in copy's bytes decode to the same instruction, and decline where they differ; (c)
+      model the fall-through into the switched-in copy (a cross-space fall-through override is
+      ruled out, because the decompiler cannot follow it). The bead has the witnesses.
+
 - [ ] **Is `JumpTableBound.looksLikeWordTable` too narrow?** (`grm-tyi3` P3, from `grm-6j5q`).
       It treats a jump-table target as non-code when its bytes read as 4 little-endian words in
       one page with rising low bytes. That misses page-crossing tables, unsorted tables, and

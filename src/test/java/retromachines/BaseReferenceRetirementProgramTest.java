@@ -510,4 +510,49 @@ public class BaseReferenceRetirementProgramTest extends AbstractBundledLanguageT
 		assertEquals(1, baseRefsTo(TARGET).size());
 		assertTrue(baseRefsTo(TARGET).get(0).isPrimary());
 	}
+
+	/**
+	 * grm-m52v: a reference from overlay-resident code into a SIBLING overlay of its own window
+	 * is another analysis's knowledge (deadly_towers' cross-bank jump-table pin: the dispatch at
+	 * {@code PRG_ALL_B2::fc51} runs after a switch to bank 3, so its targets are bank 3's). The
+	 * residence clamp says the instruction's own bank, so re-seeding it could only add an
+	 * own-bank twin of every pinned target. It is not a seed.
+	 */
+	@Test
+	public void siblingOverlayReferenceInsideTheOwnWindowIsNotReseeded() throws Exception {
+		AddressSpace b1 = program.getAddressFactory().getAddressSpace("PRG_LO_B1");
+		AddressSpace b2 = program.getAddressFactory().getAddressSpace("PRG_LO_B2");
+		Instruction jump;
+		int tx = program.startTransaction("pinned cross-bank jump");
+		try {
+			builder.setBytes("PRG_LO_B2::8020", "4c 10 80", true); // JMP $8010, resident in bank 2
+			jump = program.getListing().getInstructionAt(b2.getAddress(0x8020));
+			assertNotNull(jump);
+			// What the pin leaves: its own references replace the stock ones.
+			refMgr.removeAllReferencesFrom(jump.getMinAddress());
+			refMgr.addMemoryReference(jump.getMinAddress(), b1.getAddress(TARGET),
+				RefType.COMPUTED_JUMP, SourceType.ANALYSIS, 0);
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
+		assertTrue("the sibling reference is not a seed",
+			BankAnnotationAdapter.seeds(jump, base).isEmpty());
+
+		BankAnnotationAdapter.Retargeted result;
+		tx = program.startTransaction("retarget");
+		try {
+			result = BankAnnotationAdapter.retargetReferences(new NesBankingAnalyzer(), program,
+				refMgr, base, jump, board, Map.of("PRG_LO", Set.of(0, 1, 2, 3)), List.of(bank(2)),
+				Map.of(), TaskMonitor.DUMMY, new MessageLog(), null, null);
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
+
+		assertEquals(new BankAnnotationAdapter.Retargeted(0, 0), result);
+		Reference[] refs = jump.getReferencesFrom();
+		assertEquals("only the pin's reference", 1, refs.length);
+		assertEquals(b1.getAddress(TARGET), refs[0].getToAddress());
+	}
 }

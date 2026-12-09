@@ -12,7 +12,7 @@ REALROM block RAM 0000-07ff overlay=false
 REALROM count blocks.total 7
 REALROM count blocks.overlay 3
 REALROM count refs.intoOverlay.retargeted 30
-REALROM count refs.intoOverlay.intraOverlay 1333
+REALROM count refs.intoOverlay.intraOverlay 1332
 REALROM count instrs.inOverlay 5765
 REALROM count bankComments 0
 REALROM count warnings 6
@@ -45,7 +45,7 @@ REALROM sample.ref 8018 -> PRG_ALL_B3::9870 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801b -> PRG_ALL_B3::9854 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801e -> PRG_ALL_B3::f040 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8021 -> PRG_ALL_B3::9422 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref.truncated 25 of 1363
+REALROM sample.ref.truncated 25 of 1362
 REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)

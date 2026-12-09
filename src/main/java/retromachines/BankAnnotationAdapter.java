@@ -1957,10 +1957,22 @@ final class BankAnnotationAdapter {
 	 * per case into the space the table lives in (rcproam {@code W8000_M0_B0::8068}) -- and
 	 * re-placing them here only churned which case was primary, which the A/B for grm-bfb
 	 * caught as the one consistent movement on that row.
+	 * <p>
+	 * Nor is a reference from an overlay-resident instruction into a SIBLING overlay at an offset
+	 * inside the instruction's own block (grm-m52v). The residence clamp pins that block's window
+	 * to the instruction's own bank in every state, so re-resolving such a seed can only ever name
+	 * the instruction's own overlay: this pass never places one. It comes from an analysis that
+	 * knew better than residence -- a cross-bank jump-table pin read from the bank an in-run
+	 * switch selects (grm-pwuh: deadly_towers {@code PRG_ALL_B2::fc51 -> PRG_ALL_B3::*}). Seeding
+	 * it here added an own-bank twin of every pinned target (18 at {@code fc51}, 6 at
+	 * {@code PRG_ALL_B3::fc3c}, one of them a PPU mirror) and disassembled at them.
 	 */
 	static List<Seed> seeds(Instruction instr, AddressSpace baseSpace) {
 		Set<Seed> out = new LinkedHashSet<>();
 		List<Seed> fromOverlays = new ArrayList<>();
+		AddressSpace own = instr.getMinAddress().getAddressSpace();
+		MemoryBlock ownBlock = own.isOverlaySpace()
+				? instr.getProgram().getMemory().getBlock(instr.getMinAddress()) : null;
 		for (Reference ref : instr.getReferencesFrom()) {
 			Address to = ref.getToAddress();
 			AddressSpace space = to.getAddressSpace();
@@ -1969,13 +1981,19 @@ final class BankAnnotationAdapter {
 				out.add(seed);
 			}
 			else if (space.isOverlaySpace() && baseSpace.equals(space.getPhysicalSpace()) &&
-				!space.equals(instr.getMinAddress().getAddressSpace())) {
+				!space.equals(own) && !insideOwnBlock(ownBlock, to.getOffset())) {
 				fromOverlays.add(seed);
 			}
 		}
 		fromOverlays.sort((a, b) -> Boolean.compare(!a.refType().isWrite(), !b.refType().isWrite()));
 		out.addAll(fromOverlays);
 		return new ArrayList<>(out);
+	}
+
+	/** Whether {@code offset} lies in {@code block}'s range ({@code false} for no block). */
+	private static boolean insideOwnBlock(MemoryBlock block, long offset) {
+		return block != null && offset >= block.getStart().getOffset() &&
+			offset <= block.getEnd().getOffset();
 	}
 
 	/**
