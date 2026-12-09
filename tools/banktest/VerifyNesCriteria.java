@@ -1659,6 +1659,60 @@ public class VerifyNesCriteria extends VerifyBase {
 	// nesmmc3test2.nes criteria (function-level requires-on-entry, bead grm-6a7.2)
 	// ------------------------------------------------------------------
 
+	/**
+	 * nesbankrecdisptest.nes criteria (bead grm-gipk.45): the JMP ($0018) at $E055 dispatches
+	 * through five (bank, lo, hi) records at $E300 whose bank a helper ($E200) commits through
+	 * two select/data pairs; the sixth record's bank byte ($48) ends the walk. The JMP at $E075
+	 * is the same shape over a helper that branches, and must decline.
+	 */
+	protected void checkNesBankRecDisp() {
+		// BR1: each banked target is referenced from the JMP in the overlay its record's bank
+		// selects: bank 2 -> W8000_B2, and R7 = bank + 1 -> WA000_B3 / WA000_B5.
+		Reference r = findOverlayRef(0xE055, "W8000_B2", 0x8100);
+		criterion("BR1:W8000_B2_8100", r != null, "JMP ($0018) -> W8000_B2::8100 " + describe(r));
+		r = findOverlayRef(0xE055, "WA000_B3", 0xA200);
+		criterion("BR1:WA000_B3_a200", r != null, "JMP ($0018) -> WA000_B3::a200 " + describe(r));
+		r = findOverlayRef(0xE055, "WA000_B5", 0xA080);
+		criterion("BR1:WA000_B5_a080", r != null, "JMP ($0018) -> WA000_B5::a080 " + describe(r));
+
+		// BR2: each handler is code where it was placed; the bank 0 and fixed-range ones sit in
+		// base space (no overlay).
+		criterion("BR2:W8000_B2_8100", hasInstructionAt("W8000_B2", 0x8100),
+			"handler at W8000_B2::8100");
+		criterion("BR2:WA000_B3_a200", hasInstructionAt("WA000_B3", 0xA200),
+			"handler at WA000_B3::a200");
+		criterion("BR2:WA000_B5_a080", hasInstructionAt("WA000_B5", 0xA080),
+			"handler at WA000_B5::a080");
+		criterion("BR2:home_8100",
+			currentProgram.getListing().getInstructionAt(addr(0x8100)) != null,
+			"bank 0 handler at the home occupant $8100");
+		criterion("BR2:fixed_c100",
+			currentProgram.getListing().getInstructionAt(addr(0xC100)) != null,
+			"fixed-range handler at $C100");
+
+		// BR3: the walk ended at the $48 record; the table is data, not decoded.
+		criterion("BR3:table_not_code",
+			currentProgram.getListing().getInstructionContaining(addr(0xE300)) == null &&
+				currentProgram.getListing().getInstructionContaining(addr(0xE311)) == null,
+			"records at $E300..$E311 are not instructions");
+		criterion("BR3:overlay_refs", overlayRefCount(0xE055) == 3,
+			"exactly three overlay references from the JMP: " + overlayRefCount(0xE055));
+
+		// BR4: the negative site declines with a NOTE and places nothing.
+		boolean declinedNote = false;
+		for (ghidra.program.model.listing.Bookmark bm : currentProgram.getBookmarkManager()
+				.getBookmarks(addr(0xE075))) {
+			declinedNote |= "Banked record dispatch".equals(bm.getCategory()) &&
+				"Note".equals(bm.getTypeString());
+		}
+		criterion("BR4:declined_note", declinedNote,
+			"\"Banked record dispatch\" NOTE bookmark at the declined JMP ($E075)");
+		criterion("BR4:nothing_placed",
+			overlayRefCount(0xE075) == 0 &&
+				currentProgram.getListing().getInstructionAt(addr(0x8200)) == null,
+			"no reference from the declined JMP, and its bank-0 target $8200 stays data");
+	}
+
 	protected void checkNesMmc3test2() {
 		// G1: CallerA establishes select=6 itself before JSR $E140 (H, the bare data-write
 		// helper) -- requiresOnEntry(H) is satisfied at that call site, so no violation

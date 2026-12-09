@@ -2394,6 +2394,143 @@ def make_prg_mmc3_2():
     return bytes(prg)
 
 
+# nesbankrecdisptest.nes (bead grm-gipk.45): Astyanax's game-state dispatch, synthetic.
+# Record table, 3 bytes per record (bank, lo, hi); index premultiplied by 3.
+BANKREC_TABLE = 0xE300
+BANKREC_RECORDS = (
+    # (bank byte, target word, handler bytes at the placed target)
+    (0x00, 0x8100, "bank 0, window $8000: LDX #1 / INX / RTS"),
+    (0x02, 0x8100, "bank 2, window $8000: same offset, different bank"),
+    (0x02, 0xA200, "bank 3 (R7 = 2+1), window $A000"),
+    (0x04, 0xA080, "bank 5 (R7 = 4+1), window $A000"),
+    (0x04, 0xC100, "fixed range ($C000, bank 6): the bank byte is irrelevant"),
+)
+BANKREC_END = (0x48, 0x8100)  # a bank byte the 8-bank cart cannot have
+
+
+def make_prg_bankrec():
+    """Bank-qualified record dispatch through a bank-switch helper (bead grm-gipk.45): the
+    synthetic stand-in for Astyanax's e07f..e094 on an 8 x 8 KiB MMC3 image.
+
+    Dispatch ($E040): LDA $F2 / TAX / LDA T+1,X / STA $18 / LDA T+2,X / STA $19 /
+    LDA T,X / STA $08 / JSR Helper / JMP ($0018), with Helper ($E200) = LDY $08 / select 6 /
+    data Y / INY / select 7 / data Y / RTS (R6 = [$08], R7 = [$08] + 1, two select/data
+    pairs: no single mechanism write carries the bank). Five records over three switchable
+    bank pairs plus one fixed-range target, then a record whose bank byte ($48) the cart
+    cannot have, ending the walk. Every banked handler is reachable only through the dispatch.
+
+    NegDispatch ($E060) is the same shape over its own two-record table at $E320, whose
+    helper ($E230) has a BRANCH: the bank state after it is not straight-line knowable, so the
+    site must decline (NOTE bookmark), and its handlers stay unplaced.
+    """
+    prg = bytearray([0x00] * MMC3_PRG_SIZE)
+    _bank_markers(prg, MMC3_BANKS, MMC3_BANK_SIZE)
+    bank7_base = 7 * MMC3_BANK_SIZE
+    assert bank7_base == 0xE000
+
+    def put(cpu_addr, data):
+        off = bank7_base + (cpu_addr - 0xE000)
+        prg[off:off + len(data)] = bytes(data)
+
+    def put_bank(bank, cpu_addr, data):
+        off = bank * MMC3_BANK_SIZE + (cpu_addr & 0x1FFF)
+        prg[off:off + len(data)] = bytes(data)
+
+    asm = _Asm(prg, 0xE000, bank7_base)
+
+    # RESET ($E000): index 6 (record 2), dispatch, then the negative site, then idle.
+    asm.org(0xE000)
+    asm.lda_imm(0x06)
+    asm.sta_zp(0xF2)
+    asm.jsr(0xE040)  # Dispatch
+    asm.lda_imm(0x00)
+    asm.sta_zp(0xF3)
+    asm.jsr(0xE060)  # NegDispatch
+    asm.jmp(asm.label())  # idle loop
+    handler = asm.label()
+    asm.rti()  # NMI/IRQ handler
+
+    # Dispatch ($E040).
+    asm.org(0xE040)
+    asm.lda_zp(0xF2)
+    asm.tax()
+    asm.lda_absx(BANKREC_TABLE + 1)
+    asm.sta_zp(0x18)
+    asm.lda_absx(BANKREC_TABLE + 2)
+    asm.sta_zp(0x19)
+    asm.lda_absx(BANKREC_TABLE)
+    asm.sta_zp(0x08)
+    asm.jsr(0xE200)  # Helper
+    asm._emit([0x6C, 0x18, 0x00])  # JMP ($0018)
+
+    # NegDispatch ($E060): same shape, its own cells and table, a helper with a branch.
+    asm.org(0xE060)
+    asm.lda_zp(0xF3)
+    asm.tax()
+    asm.lda_absx(BANKREC_TABLE + 0x21)
+    asm.sta_zp(0x1A)
+    asm.lda_absx(BANKREC_TABLE + 0x22)
+    asm.sta_zp(0x1B)
+    asm.lda_absx(BANKREC_TABLE + 0x20)
+    asm.sta_zp(0x09)
+    asm.jsr(0xE230)  # BranchHelper
+    asm._emit([0x6C, 0x1A, 0x00])  # JMP ($001A)
+
+    # Helper ($E200): R6 = [$08], R7 = [$08] + 1.
+    asm.org(0xE200)
+    asm.ldy_zp(0x08)
+    asm.lda_imm(0x06)
+    asm.sta_abs(0x8000)
+    asm.sty_abs(0x8001)
+    asm._emit([0xC8])  # INY
+    asm.lda_imm(0x07)
+    asm.sta_abs(0x8000)
+    asm.sty_abs(0x8001)
+    asm.rts()
+
+    # BranchHelper ($E230): the R7 write is conditional.
+    asm.org(0xE230)
+    asm.ldy_zp(0x09)
+    asm.lda_imm(0x06)
+    asm.sta_abs(0x8000)
+    asm.sty_abs(0x8001)
+    skip = asm.fwd()
+    asm.beq(skip)
+    asm._emit([0xC8])  # INY
+    asm.lda_imm(0x07)
+    asm.sta_abs(0x8000)
+    asm.sty_abs(0x8001)
+    asm.bind(skip)
+    asm.rts()
+
+    # The records, then the walk-ending record (its bytes are plausible apart from the bank).
+    recs = bytearray()
+    for bank, word, _ in BANKREC_RECORDS:
+        recs += bytes([bank, word & 0xFF, word >> 8])
+    recs += bytes([BANKREC_END[0], BANKREC_END[1] & 0xFF, BANKREC_END[1] >> 8])
+    put(BANKREC_TABLE, recs)
+    # NegDispatch's table: two records that would place, were its helper not declined.
+    put(BANKREC_TABLE + 0x20, [0x00, 0x00, 0x82, 0x00, 0x80, 0x83])
+    put(BANKREC_TABLE + 0x30, [0x48, 0x00, 0x82])
+
+    # Handlers, each a distinct plausible routine, placed where the records say.
+    # $8100 in banks 0 and 2: LDX #n / INX / RTS with distinct n.
+    put_bank(0, 0x8100, [0xA2, 0x01, 0xE8, 0x60])
+    put_bank(2, 0x8100, [0xA2, 0x02, 0xE8, 0xE8, 0x60])
+    # $A200 under R7 = 3 (bank 3): LDY #3 / DEY / RTS.
+    put_bank(3, 0xA200, [0xA0, 0x03, 0x88, 0x60])
+    # $A080 under R7 = 5 (bank 5): LDA #5 / CLC / ADC #1 / RTS.
+    put_bank(5, 0xA080, [0xA9, 0x05, 0x18, 0x69, 0x01, 0x60])
+    # $C100: the fixed window (bank 6): LDA #$66 / TAY / RTS.
+    put_bank(6, 0xC100, [0xA9, 0x66, 0xA8, 0x60])
+    # The negative site's would-be target (record 0 there: bank 0, $8200): were it placed, it
+    # would show as a function.
+    put_bank(0, 0x8200, [0xA2, 0x0A, 0x60])
+
+    _put_vectors(put, nmi=handler, reset=0xE000, irq=handler)
+    return bytes(prg)
+
+
 class _Fwd:
     """A forward label for `_Asm` branches/jumps (see `_Asm.fwd` / `_Asm.bind`)."""
 
@@ -2549,6 +2686,9 @@ class _Asm:
 
     def stx_abs(self, addr):
         self._emit([0x8E, addr & 0xFF, (addr >> 8) & 0xFF])
+
+    def sty_abs(self, addr):
+        self._emit([0x8C, addr & 0xFF, (addr >> 8) & 0xFF])
 
     def bit_abs(self, addr):
         self._emit([0x2C, addr & 0xFF, (addr >> 8) & 0xFF])
@@ -5200,6 +5340,17 @@ def main():
     _assert_vectors(prgm3b, "nesmmc3test2", handler=0xE021, reset=0xE000)
 
     _write_rom(outdir, "nesmmc3test2.nes", prgm3b, mapper=MAPPER_MMC3)
+
+    # grm-gipk.45: bank-qualified record dispatch through a bank-switch helper.
+    prgbr = make_prg_bankrec()
+    assert len(prgbr) == MMC3_PRG_SIZE
+    assert prgbr[0xE040] == 0xA5 and prgbr[0xE041] == 0xF2 and prgbr[0xE042] == 0xAA
+    assert prgbr[0xE052] == 0x20 and prgbr[0xE055] == 0x6C  # JSR Helper; JMP (P)
+    assert prgbr[0xE200] == 0xA4 and prgbr[0xE201] == 0x08  # Helper: LDY $08
+    assert prgbr[0xE300:0xE303] == bytes([0x00, 0x00, 0x81])  # record 0
+    assert prgbr[0xE300 + 15] == 0x48  # the walk-ending record's bank byte
+    _assert_vectors(prgbr, "nesbankrecdisptest", handler=0xE00E + 3, reset=0xE000)
+    _write_rom(outdir, "nesbankrecdisptest.nes", prgbr, mapper=MAPPER_MMC3)
 
     for fname, steps in (("nesmmc3modetest", MMC3_MODE_STEPS),
                          ("nesmmc3splittest", MMC3_SPLIT_STEPS)):

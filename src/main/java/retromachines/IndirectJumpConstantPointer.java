@@ -423,6 +423,39 @@ final class IndirectJumpConstantPointer {
 	}
 
 	/**
+	 * A seedable forward constant tracker over straight-line code, for callers outside this class
+	 * (grm-gipk.45: {@link BankContext#stateAfterHelper} reads the bytes a bank-switch helper
+	 * stores). It is the same {@link #applyInstruction} walk {@link #walk} uses, so there is one
+	 * 6502 interpreter, not two. Known RAM bytes are seeded by offset into {@code space}.
+	 */
+	static final class Stepper {
+		private final WalkState st = new WalkState();
+		private final Program program;
+
+		Stepper(Program program, AddressSpace space, Map<Long, Integer> ramSeed) {
+			this.program = program;
+			for (Map.Entry<Long, Integer> e : ramSeed.entrySet()) {
+				st.ram.put(space.getAddress(e.getKey()), e.getValue() & 0xff);
+			}
+		}
+
+		/** Applies {@code instr}'s effect on A/X/Y and tracked RAM. */
+		void step(Instruction instr) {
+			applyInstruction(program, instr, st);
+		}
+
+		/** The tracked byte of register {@code reg} ('A', 'X' or 'Y'), or null when unknown. */
+		Integer register(char reg) {
+			return switch (reg) {
+				case 'A' -> st.a;
+				case 'X' -> st.x;
+				case 'Y' -> st.y;
+				default -> null;
+			};
+		}
+	}
+
+	/**
 	 * Walks forward from {@code start} until it reaches {@code siteAddr} with both pointer bytes
 	 * known (returns the resolved target address, in {@code siteAddr}'s own space), or until the
 	 * path is proven not to resolve (returns null): budget exhausted, a conditional branch, an

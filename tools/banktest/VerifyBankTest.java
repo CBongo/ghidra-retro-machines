@@ -245,6 +245,7 @@ public class VerifyBankTest extends GhidraScript {
 		dumped("nesmmc1mismatchtest", nes::checkNesMmc1Mismatch);
 		dumped("nesserialtest", nes::checkNesSerialtest);
 		dumped("nesmmc3test2", nes::checkNesMmc3test2);
+		dumped("nesbankrecdisptest", nes::checkNesBankRecDisp);
 		dumped("nesmmc3modetest", nes::checkNesMmc3Modetest);
 		dumped("nesmmc3splittest", nes::checkNesMmc3Splittest);
 		dumped("nesmmc3test", nes::checkNesMmc3test);

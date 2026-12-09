@@ -1,0 +1,64 @@
+IDENTITY prg:f15811855e1f93d18ecdc03dcf2faa1520101a4477acc72d5d8e155d2003ebe1 file:d5ff40a3d65a323a9f11b8bcfd562405c02b159a756f27859a1c639beaa0d6b6
+BLOCK APU_IO 4000-401f overlay=false
+BLOCK PPU_REGS 2000-2007 overlay=false
+BLOCK PRG_RAM 6000-7fff overlay=false
+BLOCK RAM 0000-07ff overlay=false
+BLOCK W8000 8000-9fff overlay=false
+BLOCK W8000_B1 8000-9fff overlay=true
+BLOCK W8000_B2 8000-9fff overlay=true
+BLOCK W8000_B3 8000-9fff overlay=true
+BLOCK W8000_B4 8000-9fff overlay=true
+BLOCK W8000_B5 8000-9fff overlay=true
+BLOCK W8000_B6 8000-9fff overlay=true
+BLOCK W8000_B7 8000-9fff overlay=true
+BLOCK WA000 a000-bfff overlay=false
+BLOCK WA000_B0 a000-bfff overlay=true
+BLOCK WA000_B2 a000-bfff overlay=true
+BLOCK WA000_B3 a000-bfff overlay=true
+BLOCK WA000_B4 a000-bfff overlay=true
+BLOCK WA000_B5 a000-bfff overlay=true
+BLOCK WA000_B6 a000-bfff overlay=true
+BLOCK WA000_B7 a000-bfff overlay=true
+BLOCK WC000 c000-dfff overlay=false
+BLOCK WE000 e000-ffff overlay=false
+COMMENT e052 bank -> select=7,prg_mode=0,r6=0,r7=1? via FUN_e200 [known: select.0=1,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
+COMMENT e072 bank ? via FUN_e230 [WARNING: analyzer limit]
+COMMENT e204 bank -> select=6,prg_mode=0,r6=0,r7=1 [switch-value flow]
+COMMENT e207 bank -> select=6,prg_mode=0,r6=0,r7=1? [known: select.0=0,select.1=1,select.2=1,prg_mode=0,r7.0=1,r7.1=0,r7.2=0,r7.3=0,r7.4=0,r7.5=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5] [switch-value flow]
+COMMENT e20d bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0,r7.0=1,r7.1=0,r7.2=0,r7.3=0,r7.4=0,r7.5=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5] [switch-value flow]
+COMMENT e210 bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
+COMMENT e234 bank -> select=6,prg_mode=0,r6=0,r7=1 [switch-value flow]
+COMMENT e237 bank -> select=6,prg_mode=0,r6=0,r7=1? [known: select.0=0,select.1=1,select.2=1,prg_mode=0,r7.0=1,r7.1=0,r7.2=0,r7.3=0,r7.4=0,r7.5=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5] [switch-value flow]
+COMMENT e23f bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0,r7.0=1,r7.1=0,r7.2=0,r7.3=0,r7.4=0,r7.5=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5] [switch-value flow]
+COMMENT e242 bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
+BOOKMARK Warning e052
+BOOKMARK Warning e072
+REF e055 -> W8000_B2::8100 COMPUTED_JUMP primary=false
+REF e055 -> WA000_B3::a200 COMPUTED_JUMP primary=false
+REF e055 -> WA000_B5::a080 COMPUTED_JUMP primary=false
+SYMBOL 2000 PPUCTRL IMPORTED primary=true
+SYMBOL 2001 PPUMASK IMPORTED primary=true
+SYMBOL 2002 PPUSTATUS IMPORTED primary=true
+SYMBOL 2003 OAMADDR IMPORTED primary=true
+SYMBOL 2004 OAMDATA IMPORTED primary=true
+SYMBOL 2005 PPUSCROLL IMPORTED primary=true
+SYMBOL 2006 PPUADDR IMPORTED primary=true
+SYMBOL 2007 PPUDATA IMPORTED primary=true
+SYMBOL 4014 OAMDMA IMPORTED primary=true
+SYMBOL 4015 SND_CHN IMPORTED primary=true
+SYMBOL 4016 JOY1 IMPORTED primary=true
+SYMBOL 4017 JOY2 IMPORTED primary=true
+SYMBOL 8000 bank_id_8000 ANALYSIS primary=true
+SYMBOL 8100 case_0 USER_DEFINED primary=true
+SYMBOL 8100 case_1 USER_DEFINED primary=true
+SYMBOL a000 bank_id_a000 ANALYSIS primary=true
+SYMBOL a080 case_3 USER_DEFINED primary=true
+SYMBOL a200 case_2 USER_DEFINED primary=true
+SYMBOL c100 case_4 USER_DEFINED primary=true
+SYMBOL e000 RESET IMPORTED primary=true
+SYMBOL e011 IRQ IMPORTED primary=false
+SYMBOL e011 NMI IMPORTED primary=true
+SYMBOL e055 switch USER_DEFINED primary=true
+SYMBOL fffa NMI_VEC IMPORTED primary=true
+SYMBOL fffc RESET_VEC IMPORTED primary=true
+SYMBOL fffe IRQ_VEC IMPORTED primary=true

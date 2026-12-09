@@ -123,6 +123,15 @@ final class JumpTableArrays {
 		return true;
 	}
 
+	/**
+	 * grm-gipk.45: lays {@code byte[count]} at {@code start}, constant, with the same clearing
+	 * and declines as {@link #layWords}. For a record table whose field order is code-defined
+	 * (no struct to name), so the bytes are only kept from being disassembled.
+	 */
+	static boolean layBytes(Program program, Address start, int count) {
+		return layRuns(program, List.of(new Run(start, count, 1, ByteDataType.dataType)), false);
+	}
+
 	/** The record struct's name: it carries stride and field order, so a laid table is recognizable. */
 	static String recordName(int stride, boolean bankFirst) {
 		return "rtl_record" + stride + (bankFirst ? "_bank_first" : "_word_first");

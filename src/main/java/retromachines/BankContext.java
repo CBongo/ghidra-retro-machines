@@ -650,6 +650,65 @@ final class BankContext {
 	}
 
 	/**
+	 * The bank state a routine entered at {@code entry} leaves behind, when the routine is a
+	 * straight-line run to {@code RTS} and the caller has put known bytes in RAM first
+	 * (grm-gipk.45: a helper that reads its bank from a RAM cell and commits it through SEVERAL
+	 * mechanism writes, MMC3's select-then-data pairs; Astyanax's {@code e3e7}).
+	 * <p>
+	 * Unlike {@link #switchedByEntry}, which stops at the FIRST mechanism write and knows only A/X/Y,
+	 * and {@link #stateForBankValue}, which assumes one mechanism is one field, this walks the whole
+	 * run: a forward constant tracker ({@link IndirectJumpConstantPointer.Stepper}) is seeded with
+	 * {@code ramSeed} (offset to byte, in {@code entry}'s space), and at every instruction a
+	 * configured mechanism recognizes as a bank write the stored register's tracked byte is
+	 * deposited through the strategy ({@link BankSwitchStrategy#depositHelperArgument}, which
+	 * routes by the state threaded so far) and folded into the state, in program order
+	 * ({@link BankDataflowEngine#overwrite}, the forward form of what the helper-call fold does). A
+	 * write whose register byte is unknown makes the bits it owns unknown rather than leaving them.
+	 *
+	 * @param in the board state on entry
+	 * @return the state after the {@code RTS}, or {@code null} when the run has a branch, call,
+	 *         jump or computed flow before its return, is not code, or exceeds {@link #MAX_WALK}
+	 */
+	BankState stateAfterHelper(Address entry, BankState in, Map<Long, Integer> ramSeed) {
+		Listing listing = program.getListing();
+		IndirectJumpConstantPointer.Stepper tracker = new IndirectJumpConstantPointer.Stepper(
+			program, entry.getAddressSpace(), ramSeed);
+		BankState state = in;
+		Instruction cur = listing.getInstructionAt(entry);
+		for (int n = 0; cur != null && n < MAX_WALK; n++) {
+			for (ConfiguredMechanism cm : mechanisms) {
+				if (cm.strategy().computeSwitchOutcome(program, cur,
+					MechanismState.unknown()) == null) {
+					continue;
+				}
+				Character reg = MosOperands.storeRegister(cur);
+				Integer value = reg == null ? null : tracker.register(reg);
+				PartialByte arg =
+					value == null ? PartialByte.unknown() : PartialByte.fullyKnown(value);
+				MechanismPlacement placement = cm.placement();
+				BankSwitchStrategy.HelperDeposit dep = cm.strategy().depositHelperArgument(program,
+					cur, arg, placement.toLocal(state), placement.widthMask());
+				if (dep == null) {
+					return null;
+				}
+				state = BankDataflowEngine.overwrite(state, placement.position(dep.value()),
+					placement.positionMask(dep.ownedMask()));
+			}
+			var ft = cur.getFlowType();
+			if (ft.isTerminal()) {
+				return MosOperands.isRts(cur) ? state : null;
+			}
+			if (ft.isJump() || ft.isCall() || ft.isConditional() || ft.isComputed()) {
+				return null;
+			}
+			tracker.step(cur);
+			Address next = cur.getFallThrough();
+			cur = next == null ? null : listing.getInstructionAt(next);
+		}
+		return null;
+	}
+
+	/**
 	 * The bank state in which the board's SINGLE bank field holds {@code bank}, or {@code null}
 	 * when the board has more than one mechanism or {@code bank} does not fit the field
 	 * (grm-gipk.2: a caller-set-pointer far call passes the bank NUMBER in A; see

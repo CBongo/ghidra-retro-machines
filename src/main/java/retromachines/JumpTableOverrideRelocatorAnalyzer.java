@@ -106,7 +106,9 @@ public class JumpTableOverrideRelocatorAnalyzer extends AbstractAnalyzer {
 					? W65816JumpTableAnalyzer.writeDeferredOverride(this, program, function, instr,
 						log)
 					: TwoLevelPointerDispatchAnalyzer.writeDeferredOverride(this, program,
-						function, instr, log)) {
+						function, instr, log) ||
+						BankedRecordDispatchAnalyzer.writeDeferredOverride(this, program,
+							function, instr, log)) {
 					twoLevel++;
 				}
 				else if (!function.isThunk() &&
