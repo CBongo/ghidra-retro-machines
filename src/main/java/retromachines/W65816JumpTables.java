@@ -426,7 +426,23 @@ final class W65816JumpTables {
 	 * {@code CMP #k / BCS}; {@code AT_LEAST k}: A >= k after {@code CMP #k / BCC}).
 	 */
 	record IndexOp(Kind kind, long value) {
-		enum Kind { SHIFT, MASK, BELOW, AT_LEAST }
+		/**
+		 * {@code TRIPLE} (grm-9nxj.69): {@code A := 3*A} from {@code LDA m / ASL A / [CLC] /
+		 * ADC m}, the index of a stride-3 (lo, hi, bank) table; it must be the chain's last op.
+		 */
+		enum Kind { SHIFT, MASK, BELOW, AT_LEAST, TRIPLE }
+	}
+
+	/**
+	 * Ceiling for a stride-3 (lo, hi, bank) table whose 16-bit index nothing bounds (grm-9nxj.69):
+	 * Battle Clash {@code $80:966B} has 326 entries, ended by its own lowest target. The walk's
+	 * evidence ends such a table; this only stops a runaway.
+	 */
+	static final int MAX_LONG_ENTRIES = 512;
+
+	/** The ceiling for an unbounded index over entries of {@code stride} bytes. */
+	static int ceiling(int stride) {
+		return stride == 3 ? MAX_LONG_ENTRIES : MAX_ENTRIES;
 	}
 
 	/** The widest value set {@link #derivedCap} tracks: a 16-bit accumulator. */
@@ -442,14 +458,39 @@ final class W65816JumpTables {
 	 * keeps 8-bit contiguous ranges and has no mask, and a mask is exactly what CT needs.
 	 */
 	static int derivedCap(List<IndexOp> ops) {
+		return derivedCap(ops, 2);
+	}
+
+	/**
+	 * As {@link #derivedCap(List)}, for entries of {@code stride} bytes: the largest byte index
+	 * the chain allows, over {@code stride}, plus one; {@link #ceiling} when nothing bounds it.
+	 */
+	static int derivedCap(List<IndexOp> ops, int stride) {
+		long max = derivedMaxIndex(ops);
+		return max < 0 ? ceiling(stride) : (int) Math.min(ceiling(stride), max / stride + 1);
+	}
+
+	/** The largest byte index X can hold after {@code ops}, or -1 when nothing bounds it. */
+	static long derivedMaxIndex(List<IndexOp> ops) {
 		java.util.BitSet values = new java.util.BitSet();
 		values.set(0, DOMAIN);
 		int shifts = 0;
+		boolean tripled = false;
 		for (IndexOp op : ops) {
+			if (tripled) {
+				return -1;	// nothing models an op after the tripling
+			}
 			java.util.BitSet next = new java.util.BitSet();
 			switch (op.kind()) {
 				case SHIFT -> {
 					shifts++;
+					continue;
+				}
+				case TRIPLE -> {
+					if (shifts != 0) {
+						return -1;
+					}
+					tripled = true;
 					continue;
 				}
 				case MASK -> {
@@ -463,7 +504,7 @@ final class W65816JumpTables {
 					long k = op.value() >>> shifts;
 					boolean below = op.kind() == IndexOp.Kind.BELOW;
 					if (shifts != 0 && (op.value() & ((1L << shifts) - 1)) != 0) {
-						return MAX_ENTRIES;	// guard on a shifted value off the grid: give up
+						return -1;	// guard on a shifted value off the grid: give up
 					}
 					next.or(values);
 					if (below) {
@@ -475,14 +516,21 @@ final class W65816JumpTables {
 				}
 			}
 			if (next.isEmpty()) {
-				return MAX_ENTRIES;
+				return -1;
 			}
 			values = next;
 		}
 		if (values.cardinality() == DOMAIN && shifts == 0) {
-			return MAX_ENTRIES;
+			return -1;
 		}
 		long maxIndex = ((long) values.length() - 1) << shifts;
-		return (int) Math.min(MAX_ENTRIES, maxIndex / 2 + 1);
+		if (tripled) {
+			// 3*A must stay inside 16 bits; then A < $8000 too, so ASL's carry into ADC is 0.
+			maxIndex *= 3;
+			if (maxIndex >= DOMAIN) {
+				return -1;
+			}
+		}
+		return maxIndex;
 	}
 }

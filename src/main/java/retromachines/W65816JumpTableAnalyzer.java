@@ -196,8 +196,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			long targetBank = dispatch.targetBank();
 			Map<Register, Integer> ctx = context(program, site);
 			boolean longs = dispatch.bankPerEntry();
-			int cap = longs ? longCap(indexCap(listing, dispatch.index()))
-					: indexCap(listing, dispatch.index());
+			int cap = indexCap(listing, dispatch.index(), longs ? LONG_STRIDE : 2);
 			List<Long> targets = new ArrayList<>();
 			// Several dispatches often share one table (CT $C1:B80D has four): the first defines
 			// it, the rest reuse its extent rather than finding its bytes taken.
@@ -214,6 +213,16 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					walkLongTable(program, table, cap, ctx, tableStarts, own);
 				targets.addAll(r.targets());
 				n = r.count();
+				// grm-9nxj.69: say what ended a long table, as for word tables below.
+				if (n < cap && r.endedBy() != null) {
+					Long next = longTarget(program.getMemory(), table.add((long) LONG_STRIDE * n));
+					String why = r.endedBy() == W65816JumpTables.End.IMPLAUSIBLE && next != null
+							? ": target " + table.getNewAddress(next) + " " +
+								implausibility(program, table.getNewAddress(next), ctx)
+							: "";
+					AnalyzerLog.info(this, "dispatch " + siteAddr + ": long table " + table +
+						" ended at entry " + n + " of cap " + cap + " by " + r.endedBy() + why);
+				}
 			}
 			else if (!shared) {
 				Set<Address> own = new LinkedHashSet<>();
@@ -321,7 +330,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			tables.computeIfAbsent(laid, t -> new LinkedHashSet<>()).add(siteAddr);
 			AnalyzerCommentRecord.replaceOwn(program, siteAddr, CommentType.EOL,
-				note(laid, n, unique.size(), ctx, cap) + placeholders(targets) +
+				note(laid, n, unique.size(), ctx, cap, longs ? LONG_STRIDE : 2) + placeholders(targets) +
 					(longs ? " [3-byte entries, bank per entry]" : "") +
 					(dispatch.callLike()
 							? " [return address pushed: call-like, fall-through not decoded]"
@@ -767,10 +776,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	}
 
 	private static String note(Address table, int n, int targets, Map<Register, Integer> ctx,
-			int cap) {
+			int cap, int stride) {
 		return COMMENT_PREFIX + table + ": " + n + " entr" + (n == 1 ? "y" : "ies") + ", " +
 			targets + " target(s) decoded at " + describe(ctx) +
-			(cap < W65816JumpTables.MAX_ENTRIES ? " (index reaches " + cap + ")" : "");
+			(cap < W65816JumpTables.ceiling(stride) ? " (index reaches " + cap + ")" : "");
 	}
 
 	/**
@@ -902,7 +911,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					Dispatch dp = dispatchOf(listing, in);
 					AnalyzerCommentRecord.replaceOwn(program, site, CommentType.EOL,
 						note(table, keep, kept.size(), context(program, in),
-							indexCap(listing, dp == null ? in : dp.index())) +
+							indexCap(listing, dp == null ? in : dp.index(), stride), stride) +
 							(cutAt != null ? "; shortened, another table starts at " + cutAt
 									: "; shortened, code later decoded past it"), COMMENT_PREFIX);
 				}
@@ -1386,15 +1395,6 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	}
 
 	/**
-	 * grm-9nxj.23: the entry count for a stride-3 table from {@link #indexCap}'s, which counts
-	 * two-byte entries: the same largest index value, over three bytes per entry.
-	 */
-	static int longCap(int wordCap) {
-		return wordCap >= W65816JumpTables.MAX_ENTRIES ? W65816JumpTables.MAX_ENTRIES
-				: Math.max(1, (2 * (wordCap - 1)) / LONG_STRIDE + 1);
-	}
-
-	/**
 	 * When another dispatch already laid a long-pointer table at {@code table}, its first
 	 * {@code cap} entries' targets (appended to {@code targets}) and that count; else 0.
 	 */
@@ -1451,36 +1451,63 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * into X with a zero high byte ({@link #zeroExtendingTransfer}).
 	 */
 	static int indexCap(Listing listing, Instruction site) {
+		return indexCap(listing, site, 2);
+	}
+
+	/**
+	 * As {@link #indexCap(Listing, Instruction)}, for entries of {@code stride} bytes. A stride-3
+	 * (lo, hi, bank) table's index is tripled by {@code LDA m / ASL A / [CLC] / ADC m}, read as
+	 * one {@code TRIPLE} step once the walk meets that {@code LDA m} (grm-9nxj.69). A guard may
+	 * also be met by its TAKEN branch, when the branch is the only way in (Metal Combat
+	 * {@code $01:E742}: {@code CMP #$0011 / BMI dispatch / BRA *}), and may test N as well as C:
+	 * a sign guard reads {@code CMP #k / BMI} as A < k, assuming the index is non-negative as a
+	 * signed value.
+	 */
+	static int indexCap(Listing listing, Instruction site, int stride) {
 		BigInteger xf = site.getValue(site.getProgram().getRegister("ctx_XF"), false);
-		int cap = xf != null && xf.intValue() == 1 ? 128 : W65816JumpTables.MAX_ENTRIES;
+		int cap = xf != null && xf.intValue() == 1 ? 0xff / stride + 1
+				: W65816JumpTables.ceiling(stride);
 		Instruction cur = site;
 		boolean sawTax = false;
+		// The ADC m of a tripling not yet confirmed by its LDA m; then only guards may intervene.
+		Instruction tripleAdc = null;
 		// The derivation, latest first (the walk runs backward).
 		List<W65816JumpTables.IndexOp> chain = new ArrayList<>();
 		for (int i = 0; i < 12; i++) {
 			Instruction prev = listing.getInstructionBefore(cur.getMinAddress());
+			Instruction taken = sawTax ? onlyBranchInto(listing, cur) : null;
+			if (taken != null) {
+				W65816JumpTables.IndexOp guard = guardOf(listing, taken, true);
+				if (guard == null) {
+					break;
+				}
+				chain.add(guard);
+				cur = fallsFrom(listing, taken);
+				continue;
+			}
 			if (prev == null || !cur.getMinAddress().equals(prev.getFallThrough()) ||
 				hasFlowInto(cur)) {
 				break;
 			}
 			if (prev.getFlowType().isJump()) {
-				// Only a carry guard on A, met by falling through, bounds the index.
-				boolean bcs = W65816Shapes.branchesOn(prev, CpuRegs.FlagKind.CARRY, true);
-				boolean bcc = W65816Shapes.branchesOn(prev, CpuRegs.FlagKind.CARRY, false);
-				Instruction cmp = sawTax && (bcc || bcs) &&
-					!hasFlowInto(prev) ? fallsFrom(listing, prev) : null;
-				Long k = cmp != null ? PcodeShapes.compareAccumulatorWithConstant(cmp) : null;
-				if (k == null) {
+				W65816JumpTables.IndexOp guard = sawTax && !hasFlowInto(prev)
+						? guardOf(listing, prev, false)
+						: null;
+				if (guard == null) {
 					break;
 				}
-				// BCS skips when A >= k, so falling through means A < k; BCC the reverse.
-				chain.add(new W65816JumpTables.IndexOp(bcs
-						? W65816JumpTables.IndexOp.Kind.BELOW
-						: W65816JumpTables.IndexOp.Kind.AT_LEAST, k));
-				cur = cmp;
+				chain.add(guard);
+				cur = fallsFrom(listing, prev);
 				continue;
 			}
 			cur = prev;
+			if (tripleAdc != null) {
+				// Confirmed by LDA m, which also ends the derivation; nothing else may intervene.
+				if (sameOperandLoad(cur, tripleAdc)) {
+					tripleAdc = null;
+				}
+				break;
+			}
 			if (!sawTax) {
 				if (W65816Shapes.copiesAccumulatorToX(cur)) {
 					sawTax = true;
@@ -1503,6 +1530,20 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				}
 				break;
 			}
+			if (chain.isEmpty() && cur.getMnemonicString().equalsIgnoreCase("ADC")) {
+				Instruction asl = hasFlowInto(cur) ? null : fallsFrom(listing, cur);
+				if (asl != null && asl.getMnemonicString().equalsIgnoreCase("CLC")) {
+					asl = hasFlowInto(asl) ? null : fallsFrom(listing, asl);
+				}
+				if (asl == null || !W65816Shapes.shiftsAccumulatorLeft(asl)) {
+					break;
+				}
+				// Latest in program order, so first here; void unless LDA m confirms it.
+				chain.add(new W65816JumpTables.IndexOp(W65816JumpTables.IndexOp.Kind.TRIPLE, 3));
+				tripleAdc = cur;
+				cur = asl;
+				continue;
+			}
 			if (W65816Shapes.shiftsAccumulatorLeft(cur)) {
 				chain.add(new W65816JumpTables.IndexOp(W65816JumpTables.IndexOp.Kind.SHIFT, 1));
 				continue;
@@ -1520,8 +1561,73 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			break;
 		}
+		if (tripleAdc != null) {
+			return cap;	// a tripling never confirmed: its guards bound some other value
+		}
 		Collections.reverse(chain);
-		return Math.min(cap, W65816JumpTables.derivedCap(chain));
+		return Math.min(cap, W65816JumpTables.derivedCap(chain, stride));
+	}
+
+	/**
+	 * The range guard a conditional branch on C or N makes, after the {@code CMP #k} falling into
+	 * it, as the path that reaches the dispatch sees it: by the branch {@code taken}, or by
+	 * falling through. Null when it is no such guard.
+	 */
+	private static W65816JumpTables.IndexOp guardOf(Listing listing, Instruction branch,
+			boolean taken) {
+		Instruction cmp = hasFlowInto(branch) ? null : fallsFrom(listing, branch);
+		Long k = cmp != null ? PcodeShapes.compareAccumulatorWithConstant(cmp) : null;
+		if (k == null) {
+			return null;
+		}
+		// The A >= k condition: C set (BCS taken, BCC not), or N clear (BPL taken, BMI not).
+		Boolean atLeast = null;
+		for (boolean set : new boolean[] { true, false }) {
+			if (W65816Shapes.branchesOn(branch, CpuRegs.FlagKind.CARRY, set)) {
+				atLeast = set == taken;
+			}
+			// N reads A - k as signed: A < k only for a non-negative A, and k within half the range.
+			if (k <= 0x80 && W65816Shapes.branchesOn(branch, CpuRegs.FlagKind.NEGATIVE, set)) {
+				atLeast = set != taken;
+			}
+		}
+		return atLeast == null ? null
+				: new W65816JumpTables.IndexOp(atLeast ? W65816JumpTables.IndexOp.Kind.AT_LEAST
+						: W65816JumpTables.IndexOp.Kind.BELOW, k);
+	}
+
+	/**
+	 * The conditional branch that is the only way into {@code in}: its sole flow reference, from
+	 * a branch whose own fall-through is elsewhere, with nothing falling into {@code in}. Else null.
+	 */
+	private static Instruction onlyBranchInto(Listing listing, Instruction in) {
+		Instruction prev = listing.getInstructionBefore(in.getMinAddress());
+		if (prev != null && in.getMinAddress().equals(prev.getFallThrough())) {
+			return null;
+		}
+		Instruction branch = null;
+		for (Reference r : in.getProgram().getReferenceManager()
+				.getReferencesTo(in.getMinAddress())) {
+			if (!r.getReferenceType().isFlow()) {
+				continue;
+			}
+			Instruction from = branch == null ? listing.getInstructionAt(r.getFromAddress()) : null;
+			if (from == null || !from.getFlowType().isConditional()) {
+				return null;
+			}
+			branch = from;
+		}
+		return branch;
+	}
+
+	/**
+	 * Whether {@code load} is {@code LDA m} for the {@code m} that {@code adc} adds: the same
+	 * operand text, so the same addressing mode and address.
+	 */
+	private static boolean sameOperandLoad(Instruction load, Instruction adc) {
+		return load.getMnemonicString().equalsIgnoreCase("LDA") && load.getNumOperands() == 1 &&
+			adc.getNumOperands() == 1 && !MosOperands.isImmediateOperand(load) &&
+			load.getDefaultOperandRepresentation(0).equals(adc.getDefaultOperandRepresentation(0));
 	}
 
 	/** Whether {@code in} falls straight through and has no call/return/indirect-jump op. */

@@ -37,6 +37,9 @@
 //
 // Only dispatch sites found by the analyzer's own loop (dispatchOf) are probed; the RTS-trick
 // caller of indexCap (W65816RtsTrick) is not.
+// NOT PORTED (grm-9nxj.69): the real indexCap's tripled index (LDA m / ASL A / [CLC] / ADC m) and
+// guards met by their TAKEN branch or testing N (CMP #k / BMI). The port stops at those, so a site
+// using them shows up as a selfCheckMismatch -- expected, not a drift; port them if it matters.
 //
 // Run on analysed SNES rows (the extension jar must be staged; build/ghidra-home):
 //   REALROM_EXTRA_POSTSCRIPT=IndexCapProbe.java REALROM_WORK_DIR=<dir> \

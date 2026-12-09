@@ -393,6 +393,32 @@ public class W65816JumpTablesTest {
 			W65816JumpTables.derivedCap(List.of(op(AT_LEAST, 0x20), op(BELOW, 0x10))));
 	}
 
+	private static final W65816JumpTables.IndexOp.Kind TRIPLE = W65816JumpTables.IndexOp.Kind.TRIPLE;
+
+	/** grm-9nxj.69, Metal Combat $01:E74A: A < $11, then X = 3A over 3-byte entries -- 17. */
+	@Test
+	public void derivedCapTripledUnderGuard() {
+		assertEquals(17, W65816JumpTables.derivedCap(List.of(op(BELOW, 0x11), op(TRIPLE, 3)), 3));
+	}
+
+	/** An unbounded tripled index gets the stride's ceiling; 3A past 16 bits bounds nothing. */
+	@Test
+	public void derivedCapTripledWithoutBoundIsTheCeiling() {
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES,
+			W65816JumpTables.derivedCap(List.of(op(TRIPLE, 3)), 3));
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES,
+			W65816JumpTables.derivedCap(List.of(op(BELOW, 0x6000), op(TRIPLE, 3)), 3));
+	}
+
+	/** Nothing models an op after the tripling, or a tripling of a shifted value. */
+	@Test
+	public void derivedCapTripleMustBeLastAndUnshifted() {
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES, W65816JumpTables.derivedCap(
+			List.of(op(BELOW, 0x11), op(TRIPLE, 3), op(MASK, 0x0f)), 3));
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES, W65816JumpTables.derivedCap(
+			List.of(op(BELOW, 0x11), op(SHIFT, 1), op(TRIPLE, 3)), 3));
+	}
+
 	/** A shift before the mask: ASL A / AND #$1E -- even indices up to $1E, sixteen entries. */
 	@Test
 	public void derivedCapShiftBeforeMask() {

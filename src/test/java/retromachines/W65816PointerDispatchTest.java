@@ -245,6 +245,60 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 		assertEquals(W65816JumpTables.MAX_ENTRIES, capAt("29 0f 0a aa e8 7c d9 0a", "0x8005"));
 	}
 
+	/** {@code indexCap} for {@code stride}-byte entries over 16-bit A and X code. */
+	private int wideCapAt(String bytes, String loadAt, int stride) throws Exception {
+		setContext("0x8000", "0x8fff", "ctx_MF", 0);
+		setContext("0x8000", "0x8fff", "ctx_XF", 0);
+		builder.setBytes("0x8000", bytes, false);
+		builder.disassemble("0x8000", bytes.split(" ").length, false);
+		return W65816JumpTableAnalyzer.indexCap(program.getListing(), instructionAt(loadAt), stride);
+	}
+
+	/**
+	 * grm-9nxj.69, Metal Combat $01:E742: LDA $14D6 / CMP #$0011 / BMI +2 / BRA * / ASL A /
+	 * ADC $14D6 / TAX / LDA $81E76D,X. The guard is met by its taken BMI, and the tripled index
+	 * reaches entry 16 of a stride-3 table: 17 entries.
+	 */
+	private static final String METAL_COMBAT_E742 =
+		"ad d6 14 c9 11 00 30 02 80 fe 0a 6d d6 14 aa bf 6d e7 81";
+
+	@Test
+	public void takenSignGuardBoundsTripledIndex() throws Exception {
+		assertEquals(17, wideCapAt(METAL_COMBAT_E742, "0x800f", 3));
+	}
+
+	/**
+	 * grm-9nxj.69, Battle Clash $80:9650: LDA $0C44 / ASL A / ADC $0C44 / TAX / LDA $966B,X
+	 * (no CLC). Nothing bounds the index, so a stride-3 table gets the long ceiling.
+	 */
+	@Test
+	public void unboundedTripledIndexGetsLongCeiling() throws Exception {
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES,
+			wideCapAt("ad 44 0c 0a 6d 44 0c aa bd 6b 96", "0x8008", 3));
+	}
+
+	/** A fall-through carry guard before ASL / CLC / ADC: CMP #$0005 / BCS -- five entries. */
+	@Test
+	public void carryGuardBoundsTripledIndexWithClc() throws Exception {
+		assertEquals(5,
+			wideCapAt("ad 44 0c c9 05 00 b0 09 0a 18 6d 44 0c aa bd 6b 96", "0x800e", 3));
+	}
+
+	/** ADC of another cell is no tripling: the guard bounds a different value, so no cap. */
+	@Test
+	public void adcOfAnotherCellIsNoTripling() throws Exception {
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES,
+			wideCapAt("ad 44 0c c9 05 00 b0 09 0a 18 6d 45 0c aa bd 6b 96", "0x800e", 3));
+	}
+
+	/** A branch that is one of two ways into the ASL is no guard: no cap. */
+	@Test
+	public void takenBranchWithFallThroughIntoTargetIsNoGuard() throws Exception {
+		// LDA / CMP #$11 / BMI +0 (to the next instruction, which is also the fall-through).
+		assertEquals(W65816JumpTables.MAX_LONG_ENTRIES,
+			wideCapAt("ad d6 14 c9 11 00 30 00 0a 6d d6 14 aa bf 6d e7 81", "0x800d", 3));
+	}
+
 	private void setContext(String start, String end, String field, int value) throws Exception {
 		Register register = program.getLanguage().getRegister(field);
 		assertNotNull("no context field named " + field, register);
