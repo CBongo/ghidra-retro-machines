@@ -19,7 +19,8 @@
 //   index         labels are a contiguous integer run (normally 0..n-1) = the index was recovered
 //   composite     anything else (sparse / combined labels, e.g. grm-gipk.25's (type<<4)|state)
 //   none          a computed jump with no recovered JumpTable in the decompile (msg= carries the
-//                 decompiler's warning text when it printed one) and no computed references
+//                 decompiler's warning text when it printed one) and no computed references;
+//                 msg=jump-as-call when the decompiler demoted the jump to a CALLIND (grm-hf5h.25)
 //   refs          as none, but an analyzer (SplitDispatchTable, IndirectJumpConstantPointer,
 //                 JumpTableBound, ...) already gave the jump computed references: resolved for
 //                 disassembly, only the decompiler's switch is missing (targets= counts the refs;
@@ -182,11 +183,19 @@ public class SwitchLabelCensus extends GhidraScript {
 					classify(f, a, ovSites.contains(a), jt);
 				}
 				Set<Address> bi = new LinkedHashSet<>();
+				// A CALLIND at a computed-JUMP site: the decompiler gave up on the jump and
+				// demoted it ("Treating indirect jump as call"). Detected from p-code because the
+				// warning that explains it may quote another address (grm-hf5h.25: w_ct c28203's
+				// "Could not emulate address calculation at 0xc281ff").
+				Set<Address> asCall = new LinkedHashSet<>();
 				Iterator<PcodeOpAST> ops = hf.getPcodeOps();
 				while (ops.hasNext()) {
 					PcodeOpAST op = ops.next();
 					if (op.getOpcode() == PcodeOp.BRANCHIND) {
 						bi.add(op.getSeqnum().getTarget());
+					}
+					else if (op.getOpcode() == PcodeOp.CALLIND) {
+						asCall.add(op.getSeqnum().getTarget());
 					}
 				}
 				Set<Address> rest = new LinkedHashSet<>(e.getValue());
@@ -195,11 +204,13 @@ public class SwitchLabelCensus extends GhidraScript {
 					if (seen.contains(a)) {
 						continue;
 					}
-					String warn = jumpWarning(c, a);
+					boolean demoted = asCall.contains(a) && !bi.contains(a);
+					String warn = demoted ? demotionWarning(c, a) : jumpWarning(c, a);
 					String kind = isReturn(a) ? "return"
 						: isResolvedEngine(f) ? "engine"
-						: bi.contains(a) || !warn.isEmpty() ? "none" : "unreached";
+						: bi.contains(a) || demoted || !warn.isEmpty() ? "none" : "unreached";
 					String why = bi.contains(a) ? "branchind-without-table"
+						: demoted ? "jump-as-call"
 						: warn.isEmpty() ? "not-in-decompile" : "branchind-dropped";
 					emit(a, f.getName(), f, ovSites.contains(a), guess(f, a, ovSites.contains(a)), 0, 0,
 						kind, "-", "-", false, " msg=" + why + (warn.isEmpty() ? "" : " | " + warn));
@@ -473,6 +484,25 @@ public class SwitchLabelCensus extends GhidraScript {
 			String l = line.toLowerCase();
 			if ((l.contains("jumptable") || l.contains("jump table")) && l.contains(hex)) {
 				return line.trim().replace('\n', ' ');
+			}
+		}
+		return "";
+	}
+
+	/**
+	 * The decompiler's reason for demoting the jump at {@code site} to a call: its own jump-table
+	 * warning if it names the site, else the first "Could not emulate"/"Could not recover" warning
+	 * in the function (with one demoted jump per function -- the usual case -- that is the one).
+	 */
+	private static String demotionWarning(String c, Address site) {
+		String own = jumpWarning(c, site);
+		if (!own.isEmpty()) {
+			return own;
+		}
+		for (String line : c.split("\n")) {
+			String l = line.toLowerCase();
+			if (l.contains("warning: could not emulate") || l.contains("warning: could not recover")) {
+				return line.trim();
 			}
 		}
 		return "";
