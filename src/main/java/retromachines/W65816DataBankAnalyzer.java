@@ -49,6 +49,7 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.model.pcode.Varnode;
+import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
@@ -1076,6 +1077,35 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			return v == null ? UNKNOWN : (v.signum() == 0 ? 2 : 1);
 		}
 
+		/** {@link #indexHighAfterModeChange}: the index high bytes are unchanged. */
+		private static final int KEEP = -2;
+
+		/**
+		 * The index registers' high byte after PLP/SEP/REP/XCE, or {@link #KEEP}. While X is
+		 * 8 bits wide the hardware holds XH=YH=0, so {@code SEP} with bit 4 set zeroes them and
+		 * {@code REP} with bit 4 set exposes that 0 when X was 8 bits before. Either one with
+		 * bit 4 clear leaves the X width, and so the high bytes, alone. PLP and XCE depend on
+		 * the pulled flags or the carry: unknown.
+		 */
+		private int indexHighAfterModeChange(Instruction ins, String mn) {
+			boolean sep = mn.equals("SEP");
+			if (!sep && !mn.equals("REP")) {
+				return UNKNOWN;
+			}
+			Scalar imm = ins.getScalar(0);
+			if (imm == null) {
+				return UNKNOWN;
+			}
+			if ((imm.getUnsignedValue() & 0x10) == 0) {
+				return KEEP;
+			}
+			if (sep) {
+				return 0;
+			}
+			int w = width(ins, ctxX);
+			return w == 1 ? 0 : w == 2 ? KEEP : UNKNOWN;
+		}
+
 		private static State push(State s, int b) {
 			if (s.stack.size() >= STACK_LIMIT) {
 				return s.withStack(POISONED, s.under);
@@ -1130,8 +1160,12 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			// Width and mode changes are context actions, invisible in p-code (design ruling R2).
 			if (mn.equals("PLP") || mn.equals("SEP") || mn.equals("REP") || mn.equals("XCE")) {
 				State n = mn.equals("PLP") ? (State) pull(s, 1)[2] : s;
+				int hi = indexHighAfterModeChange(ins, mn);
+				if (hi == KEEP) {
+					return n;
+				}
 				// A change of X width zeroes or exposes the index registers' high bytes.
-				return n.withX(n.xLo, UNKNOWN).withY(n.yLo, UNKNOWN);
+				return n.withX(n.xLo, hi).withY(n.yLo, hi);
 			}
 			if (W65816Shapes.isCall(ins)) {
 				return afterCall(ins, s);

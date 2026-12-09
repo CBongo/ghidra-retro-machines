@@ -232,6 +232,14 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
+- [ ] **Change-scoped real-ROM sets: rule on proposal 3** (`grm-949h` P3; its hotspot children
+      `.1`-`.4` stay agent work). The proposal is a path -> set map so a change runs only the
+      real-ROM sets it can move: 65816 analyzers and `data/languages/65816*` -> `snes` +
+      `snes-analysis` (+ `core`), NES/6502 analyzers -> `nes` (still REQUIRED, `grm-6kv`) +
+      `c64-prg`, `spc700*` -> the SPC sets. It saves the 37 NES rows (deadly_towers alone 243s)
+      on a 65816-only change, and w_ff2's 303s on an NES-only one. The full text and timings are
+      on the bead's 2026-11-26 comments. Proposals 1, 2, 4 and 5 already shipped.
+
 ---
 
 ## 5. Upstream (needs your GitHub identity)

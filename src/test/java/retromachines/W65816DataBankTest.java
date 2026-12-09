@@ -193,6 +193,29 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		assertEquals("second PLB pulls XH, which is 0", Integer.valueOf(0x00), dbrAt(0x800a));
 	}
 
+	/**
+	 * grm-a3l7.3: {@code SEP #$10} forces XH=0 on hardware, so a later {@code REP #$10} exposes
+	 * a known 0 even though X's low byte was never known.
+	 */
+	@Test
+	public void sepIndexFlagZeroesXHigh() throws Exception {
+		// SEP #$10 ; REP #$30 ; TXA ; PHA ; PLB ; PLB ; LDA $1234 ; RTS
+		lay("0x8000", "e2 10 c2 30 8a 48 ab ab " + LDA_1234 + " 60", "F");
+		analyze();
+		assertNull("first PLB pulls the unknown XL", dbrAt(0x8007));
+		assertEquals("second PLB pulls XH, forced 0", Integer.valueOf(0x00), dbrAt(0x8008));
+	}
+
+	/** grm-a3l7.3: a SEP/REP that leaves bit 4 clear does not touch the index width or XH. */
+	@Test
+	public void sepRepWithoutIndexFlagKeepXHigh() throws Exception {
+		// LDX #$7e7e ; SEP #$20 ; REP #$20 ; TXA ; PHA ; PLB ; PLB ; LDA $1234 ; RTS
+		lay("0x8000", "a2 7e 7e e2 20 c2 20 8a 48 ab ab " + LDA_1234 + " 60", "F");
+		analyze();
+		assertEquals(Integer.valueOf(0x7e), dbrAt(0x800a));
+		assertEquals("XH survives SEP/REP #$20", Integer.valueOf(0x7e), dbrAt(0x800b));
+	}
+
 	@Test
 	public void unknownPulledByteLeavesDbrUnknown() throws Exception {
 		lay("0x8000", "08 ab " + LDA_1234 + " 60", "F");   // PHP ; PLB
