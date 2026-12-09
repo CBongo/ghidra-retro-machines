@@ -136,6 +136,57 @@ public class W65816JumpTableArraysTest extends AbstractProgramTest {
 		assertWordArray(0x8104, 2);
 	}
 
+	/**
+	 * grm-9nxj.23 (Metal Combat $01:E74A shape): {@code LDA tbl,X / STA $0F / SEP / LDA tbl+2,X /
+	 * STA $11 / PHA / PLB / REP / JML [$000F]} over a table of 3-byte (lo, hi, bank) entries. Each
+	 * entry names its own bank: one DATA reference per entry into its own bank:word, a 3-byte
+	 * element (not a pointer), and a bank byte that is not ROM ends the table.
+	 */
+	@Test
+	public void aLongTableCarriesABankPerEntry() throws Exception {
+		MemoryBlock rom2 = builder.createMemory(".rom2", "0x018000", 0x1000);
+		setWritable(rom2, false);
+		inTx(program, "rom2 executable", () -> rom2.setExecute(true));
+		builder.setBytes("0x018210", "60", false);
+		// (8200, bank 0), (8210, bank 1), (8220, bank 0), then bank $55: not mapped.
+		builder.setBytes("0x8100", "00 82 00 10 82 01 20 82 00 00 00 55", false);
+		builder.setBytes("0x8000",
+			"c2 20 bf 00 81 00 85 0f e2 20 bf 02 81 00 85 11 48 ab c2 20 dc 0f 00", false);
+		builder.disassemble("0x8000", 23, false);
+		analyzeSite("0x8014");
+
+		Data d = program.getListing().getDefinedDataAt(addr(0x8100));
+		assertNotNull(d);
+		assertTrue(JumpTableArrays.isLongArray(d.getDataType()));
+		assertEquals(3, ((Array) d.getDataType()).getNumElements());
+		assertEquals(addr(0x8200), dataRefsFrom(0x8100).get(0).getToAddress());
+		assertEquals(addr(0x018210), dataRefsFrom(0x8103).get(0).getToAddress());
+		assertEquals(addr(0x8220), dataRefsFrom(0x8106).get(0).getToAddress());
+		assertEquals("no reference past the bound", 0, dataRefsFrom(0x8109).size());
+		assertSiteTargets("0x8014", 0x8200, 0x018210, 0x8220);
+		assertNotNull("target in the second bank decoded", program.getListing()
+				.getInstructionAt(addr(0x018210)));
+	}
+
+	/**
+	 * grm-9nxj.23 (Tetris Attack $00:A70B shape): overlapping 16-bit loads, a pushed return
+	 * address before the JML. The targets are recovered and become functions.
+	 */
+	@Test
+	public void aCallLikeLongTableMakesItsTargetsFunctions() throws Exception {
+		builder.setBytes("0x8100", "00 82 00 10 82 00 20 82 00 00 00 55", false);
+		builder.setBytes("0x8000", "c2 20 bd 00 81 85 00 bd 01 81 85 01 e2 20 a9 80 48 c2 20 " +
+			"a9 23 a7 48 dc 00 00", false);
+		builder.disassemble("0x8000", 27, false);
+		analyzeSite("0x8017");
+
+		Data d = program.getListing().getDefinedDataAt(addr(0x8100));
+		assertNotNull(d);
+		assertTrue(JumpTableArrays.isLongArray(d.getDataType()));
+		assertEquals(3, ((Array) d.getDataType()).getNumElements());
+		assertNotNull(program.getFunctionManager().getFunctionAt(addr(0x8200)));
+	}
+
 	private void analyzeSite(String site) throws Exception {
 		Address s = addr(site);
 		inTx(program, "analyze", () -> new W65816JumpTableAnalyzer().added(program,

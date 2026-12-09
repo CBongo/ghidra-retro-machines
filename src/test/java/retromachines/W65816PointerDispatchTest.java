@@ -16,6 +16,8 @@
 package retromachines;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -73,6 +75,50 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 		assertEquals(addr("0x8100"), d.table());
 		assertEquals(0x030000L, d.targetBank());
 	}
+
+	/**
+	 * grm-9nxj.23, Metal Combat $01:E74A: 16-bit lo/hi load, then an 8-bit bank load from T+2,X,
+	 * PHA / PLB: a table of 3-byte (lo, hi, bank) entries, each entry its own bank.
+	 */
+	@Test
+	public void bankByteLoadedFromTablePlusTwoIsALongTable() throws Exception {
+		var d = dispatchAt(A1, "0x8014");
+		assertNotNull(d);
+		assertEquals(addr("0x8100"), d.table());
+		assertEquals(3, d.stride());
+		assertTrue(d.bankPerEntry());
+		assertFalse("PHA / PLB nets no return address", d.callLike());
+		assertEquals(addr("0x8002"), d.index().getMinAddress());
+	}
+
+	/**
+	 * Tetris Attack $00:A70B: two overlapping 16-bit loads (T,X and T+1,X) fill ptr..ptr+2, and a
+	 * return address is pushed before the JML: a call through the table.
+	 */
+	@Test
+	public void overlappingSixteenBitLoadsIsALongTableCalledThrough() throws Exception {
+		var d = dispatchAt("c2 20 bd 00 81 85 00 bd 01 81 85 01 e2 20 a9 80 48 c2 20 a9 23 a7 48 " +
+			"dc 00 00", "0x8017");
+		assertNotNull(d);
+		assertEquals(addr("0x8100"), d.table());
+		assertTrue(d.bankPerEntry());
+		assertTrue("a return address is pushed", d.callLike());
+	}
+
+	/** The bank byte read from a different table than lo/hi (a RAM table, say) is not a long table. */
+	@Test
+	public void bankByteFromAnotherTableIsNotMatched() throws Exception {
+		assertNull(dispatchAt(A1.replace("bf 02 81 00", "bf 02 82 00"), "0x8014"));
+	}
+
+	/** X changes between the lo/hi load and the bank load: not one entry. */
+	@Test
+	public void indexChangingBeforeTheBankLoadIsNotMatched() throws Exception {
+		assertNull(dispatchAt(A1.replace("e2 20 bf 02", "e8 e2 20 bf 02"), "0x8015"));
+	}
+
+	private static final String A1 = "c2 20 bf 00 81 00 85 0f e2 20 bf 02 81 00 85 11 48 ab c2 20 " +
+		"dc 0f 00";
 
 	/** grm-a3l7 item 12: STX / STY / STZ into the pointer are not a table load (by what is stored). */
 	@Test

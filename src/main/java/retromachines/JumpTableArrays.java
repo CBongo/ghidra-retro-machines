@@ -85,7 +85,8 @@ final class JumpTableArrays {
 	static boolean unlay(Program program, Address start) {
 		Listing listing = program.getListing();
 		Data d = listing.getDefinedDataAt(start);
-		if (d == null || !isWordArray(d.getDataType()) || !hasAnyRef(program, start)) {
+		if (d == null || !(isWordArray(d.getDataType()) || isLongArray(d.getDataType())) ||
+			!hasAnyRef(program, start)) {
 			return false;
 		}
 		removeAnalysisDataRefs(program, new AddressSet(d.getMinAddress(), d.getMaxAddress()));
@@ -117,6 +118,47 @@ final class JumpTableArrays {
 		for (int i = 0; i < n; i++) {
 			if (targets.get(i) != null) {
 				refs.addMemoryReference(start.add(2L * i), targets.get(i), RefType.DATA,
+					SourceType.ANALYSIS, 0);
+			}
+		}
+		return true;
+	}
+
+	/** The long-entry struct's name: a 3-byte (word, bank) element (grm-9nxj.23). */
+	static final String LONG_NAME = "long_ptr3";
+
+	/**
+	 * grm-9nxj.23: the 3-byte element of a long-pointer table, a {@code word} offset then a
+	 * {@code byte} bank. A struct, not a Ghidra pointer: a pointer resolves in the pointer's own
+	 * space, and each entry names its own bank.
+	 */
+	private static StructureDataType longType() {
+		StructureDataType st = new StructureDataType(LONG_NAME, 0);
+		st.add(WordDataType.dataType, "offset", null);
+		st.add(ByteDataType.dataType, "bank", null);
+		return st;
+	}
+
+	/** Whether {@code dt} is an array of {@link #longType} elements. */
+	static boolean isLongArray(DataType dt) {
+		return dt instanceof Array a && a.getDataType().getName().equals(LONG_NAME) &&
+			a.getElementLength() == 3;
+	}
+
+	/**
+	 * grm-9nxj.23: lays {@code long_ptr3[targets.size()]} at {@code start} with one DATA reference
+	 * per entry, from the entry's first byte to its own bank:word target. Same constraints as
+	 * {@link #layWords}.
+	 */
+	static boolean layLongs(Program program, Address start, List<Address> targets) {
+		int n = targets.size();
+		if (!layRuns(program, List.of(new Run(start, n, 3, longType())), false)) {
+			return false;
+		}
+		ReferenceManager refs = program.getReferenceManager();
+		for (int i = 0; i < n; i++) {
+			if (targets.get(i) != null) {
+				refs.addMemoryReference(start.add(3L * i), targets.get(i), RefType.DATA,
 					SourceType.ANALYSIS, 0);
 			}
 		}
