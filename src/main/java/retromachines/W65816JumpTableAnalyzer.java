@@ -158,7 +158,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		// grm-gipk.16.11: the dispatch instructions (site and index load) reading each start.
 		Map<Address, Set<Address>> readers = new LinkedHashMap<>();
 		for (Instruction in : listing.getInstructions(true)) {
-			Dispatch d = in.getFlowType().isComputed() ? dispatchOf(listing, in) : null;
+			// A computed jump, or (grm-9nxj.71) a direct call into a pointer-jump thunk.
+			Dispatch d = in.getFlowType().isComputed() || in.getFlowType().isCall()
+					? dispatchOf(listing, in)
+					: null;
 			if (d != null) {
 				tableStarts.add(d.table());
 				Set<Address> r = readers.computeIfAbsent(d.table(), t -> new LinkedHashSet<>());
@@ -189,12 +192,25 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			done.add(siteAddr);
 			site = listing.getInstructionAt(siteAddr);   // an earlier site may have re-decoded it
 			Dispatch dispatch = site == null ? null : dispatchOf(listing, site);
-			if (dispatch == null || effects.emulation(site) || hasFlowTargets(site)) {
+			// grm-9nxj.71: a call through a thunk lays its references on the thunk's jump, which
+			// several callers may share, so earlier callers' targets there do not end this one.
+			if (dispatch == null || effects.emulation(site) ||
+				(dispatch.via() == null && hasFlowTargets(site))) {
 				continue;
+			}
+			Instruction jump = dispatch.jump(site);
+			Address jumpAddr = jump.getMinAddress();
+			if (dispatch.via() != null) {
+				AnalyzerLog.info(this, "dispatch " + siteAddr + ": called through the thunk jump at " +
+					jumpAddr + ", table " + dispatch.table() +
+					(dispatch.skipBank() >= 0
+							? String.format(", bank $%02X entries are placeholders",
+								dispatch.skipBank())
+							: ""));
 			}
 			Address table = dispatch.table();
 			long targetBank = dispatch.targetBank();
-			Map<Register, Integer> ctx = context(program, site);
+			Map<Register, Integer> ctx = context(program, jump);
 			boolean longs = dispatch.bankPerEntry();
 			int cap = indexCap(listing, dispatch.index(), longs ? LONG_STRIDE : 2);
 			List<Long> targets = new ArrayList<>();
@@ -210,7 +226,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				own.add(siteAddr);
 				own.add(dispatch.index().getMinAddress());
 				TableScorer.Result<Long, W65816JumpTables.End> r =
-					walkLongTable(program, table, cap, ctx, tableStarts, own);
+					walkLongTable(program, table, cap, ctx, tableStarts, own, dispatch.skipBank());
 				targets.addAll(r.targets());
 				n = r.count();
 				// grm-9nxj.69: say what ended a long table, as for word tables below.
@@ -285,7 +301,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				AnalyzerLog.info(this, "dispatch " + siteAddr + ": table " + laid + ": " + n +
 					" entries" + placeholders(targets));
 			}
-			boolean call = site.getFlowType().isCall();
+			boolean call = jump.getFlowType().isCall();
 			// grm-iv4i: one DATA reference per entry into bank:word, as on the NES side.
 			if (!shared && !longs) {
 				for (Address s : tableStarts) {
@@ -310,14 +326,14 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			for (Address t : unique) {
-				program.getReferenceManager().addMemoryReference(siteAddr, t, type,
+				program.getReferenceManager().addMemoryReference(jumpAddr, t, type,
 					SourceType.ANALYSIS, CodeUnit.MNEMONIC);
 			}
 			for (Address t : unique) {
 				monitor.checkCancelled();
 				Instruction existing = listing.getInstructionAt(t);
 				if (existing != null) {
-					warned += warnIfOtherWidth(program, effects, site, existing) ? 1 : 0;
+					warned += warnIfOtherWidth(program, effects, jump, existing) ? 1 : 0;
 				}
 				else if (stampAndDisassemble(this, program, t, ctx, monitor)) {
 					decoded++;
@@ -328,13 +344,15 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					new CreateFunctionCmd(t).applyTo(program, monitor);
 				}
 			}
-			tables.computeIfAbsent(laid, t -> new LinkedHashSet<>()).add(siteAddr);
+			tables.computeIfAbsent(laid, t -> new LinkedHashSet<>()).add(jumpAddr);
 			AnalyzerCommentRecord.replaceOwn(program, siteAddr, CommentType.EOL,
 				note(laid, n, unique.size(), ctx, cap, longs ? LONG_STRIDE : 2) + placeholders(targets) +
 					(longs ? " [3-byte entries, bank per entry]" : "") +
-					(dispatch.callLike()
-							? " [return address pushed: call-like, fall-through not decoded]"
-							: ""),
+					(dispatch.via() != null
+							? " [called through the thunk jump at " + jumpAddr + "]"
+							: dispatch.callLike()
+									? " [return address pushed: call-like, fall-through not decoded]"
+									: ""),
 				COMMENT_PREFIX);
 			// grm-hf5h.3: the switch override, now if a function already holds the jump, else the
 			// relocator writes it when one is created (see writeOverrideFor).
@@ -931,12 +949,27 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * @param table the table's first byte
 	 * @param targetBank the bank its 16-bit entries jump into (bits 16-23 only)
 	 * @param index the instruction whose X indexes the table -- where the index bound is read
+	 * @param via grm-9nxj.71: the pointer jump of a thunk the dispatch CALLS ({@code JSL thunk}
+	 *     where {@code thunk: JML [ptr]}), which carries the entry references; null when the
+	 *     dispatch site is the jump itself
+	 * @param skipBank grm-9nxj.71: the bank byte of a long entry the code's {@code CMP #k / BEQ}
+	 *     guard keeps from the dispatch (a placeholder slot), or -1
 	 */
 	record Dispatch(Address table, long targetBank, Instruction index, int stride,
-			boolean callLike) {
+			boolean callLike, Instruction via, int skipBank) {
 		/** A word table (stride 2, one bank for every entry). */
 		Dispatch(Address table, long targetBank, Instruction index) {
-			this(table, targetBank, index, 2, false);
+			this(table, targetBank, index, 2, false, null, -1);
+		}
+
+		Dispatch(Address table, long targetBank, Instruction index, int stride,
+				boolean callLike) {
+			this(table, targetBank, index, stride, callLike, null, -1);
+		}
+
+		/** The instruction the entry references go on: the thunk's jump, else the site. */
+		Instruction jump(Instruction site) {
+			return via != null ? via : site;
 		}
 
 		/**
@@ -948,7 +981,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		}
 
 		Dispatch withTable(Address t) {
-			return new Dispatch(t, targetBank, index, stride, callLike);
+			return new Dispatch(t, targetBank, index, stride, callLike, via, skipBank);
 		}
 	}
 
@@ -980,13 +1013,19 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	/** grm-9nxj.23: one long-pointer table read from {@code table}: stride 3, a bank per entry. */
 	private static TableScorer.Result<Long, W65816JumpTables.End> walkLongTable(Program program,
 			Address table, int cap, Map<Register, Integer> ctx, Set<Address> tableStarts,
-			Set<Address> own) {
+			Set<Address> own, int skipBank) {
 		List<EntryReferences.Extent> extent = extentOf(table, cap, LONG_STRIDE);
-		return W65816JumpTables.scoreRecords(table.getOffset(), LONG_STRIDE, cap,
-			i -> longTarget(program.getMemory(), table.add((long) LONG_STRIDE * i)),
+		return W65816JumpTables.trimUnused(W65816JumpTables.scoreRecords(table.getOffset(),
+			LONG_STRIDE, cap, i -> {
+				Long t = longTarget(program.getMemory(), table.add((long) LONG_STRIDE * i));
+				// grm-9nxj.71: an entry the code's guard keeps from the dispatch is a placeholder.
+				return t != null && i > 0 && skipBank >= 0 && ((t >> 16) & 0xff) == skipBank
+						? W65816JumpTables.UNUSED_ENTRY
+						: t;
+			},
 			b -> tableByteFree(program, table.getNewAddress(b), table, tableStarts),
 			t -> plausibleTarget(program, table.getNewAddress(t), ctx),
-			i -> EntryReferences.find(program, table.add((long) LONG_STRIDE * i), extent, own));
+			i -> EntryReferences.find(program, table.add((long) LONG_STRIDE * i), extent, own)));
 	}
 
 	/** The 24-bit target of the (lo, hi, bank) entry at {@code at}, or null when unreadable. */
@@ -1088,25 +1127,28 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * low byte (FF2 stores {@code $3D} and jumps through {@code ($063D)}). An abs table is taken to be in the program bank.
 	 * Anything else -- another write to a pointer byte, a source that is not an X-indexed load
 	 * (or an immediate, for the bank byte), X changing between the loads -- is not matched.
+	 * <p>
+	 * grm-9nxj.71: {@code in} may also be a direct {@code JSL}/{@code JSR} to a THUNK, a routine
+	 * that is nothing but the pointer jump (Metal Combat {@code $80:90EE JSL $809102}, where
+	 * {@code $80:9102} is {@code JML [$00]}): the stores are walked back from the call, and the
+	 * dispatch is {@link Dispatch#callLike} with the thunk's jump as {@link Dispatch#via}.
 	 */
 	static Dispatch pointerDispatch(Listing listing, Instruction in) {
 		FlowType ft = in.getFlowType();
-		if (!ft.isComputed() || ft.isCall() || in.getNumOperands() != 1) {
+		Instruction jump = in;
+		Instruction via = null;
+		if (ft.isCall() && !ft.isComputed()) {
+			via = thunkJump(listing, in);
+			if (via == null) {
+				return null;
+			}
+			jump = via;
+		}
+		int bytes = pointerBytes(jump);
+		if (bytes == 0) {
 			return null;
 		}
-		// A computed, non-call, one-operand jump: JMP (ptr) is the "(" form, JML [ptr] the "[" form.
-		String op = in.getDefaultOperandRepresentation(0);
-		int bytes;
-		if (op.startsWith("(") && !op.contains(",")) {
-			bytes = 2;
-		}
-		else if (op.startsWith("[")) {
-			bytes = 3;
-		}
-		else {
-			return null;
-		}
-		long ptr = operandValue(in);
+		long ptr = operandValue(jump);
 		if (ptr < 0) {
 			return null;
 		}
@@ -1167,8 +1209,9 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			loads.add(hi);
 		}
-		long targetBank = in.getMinAddress().getOffset() & 0xff0000L;
+		long targetBank = jump.getMinAddress().getOffset() & 0xff0000L;
 		boolean longEntries = false;
+		int skipBank = -1;
 		if (bytes == 3) {
 			if (Objects.equals(store[2], store[1])) {
 				// grm-9nxj.23: the high load is 16-bit (T+1,X): its high byte lands on ptr+2, so
@@ -1181,6 +1224,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			else {
 				Instruction bank = loadBefore(listing, store[2]);
+				if (bank == null) {
+					bank = guardedLoadBefore(listing, store[2]);
+					skipBank = bank == null ? -1 : skippedBank(listing, store[2]);
+				}
 				if (bank == null) {
 					return null;
 				}
@@ -1209,11 +1256,47 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				return null;
 			}
 		}
+		if (!longEntries) {
+			skipBank = -1;
+		}
+		if (via != null) {
+			return new Dispatch(table, targetBank, lo, longEntries ? LONG_STRIDE : 2, true, via,
+				skipBank);
+		}
 		if (longEntries) {
 			return new Dispatch(table, targetBank, lo, LONG_STRIDE,
-				pushesReturnAddress(chain));
+				pushesReturnAddress(chain), null, skipBank);
 		}
 		return new Dispatch(table, targetBank, lo);
+	}
+
+	/**
+	 * The pointer width a computed, non-call, one-operand jump reads: 2 for {@code JMP (ptr)}, 3
+	 * for {@code JML [ptr]}; else 0.
+	 */
+	private static int pointerBytes(Instruction jump) {
+		FlowType ft = jump.getFlowType();
+		if (!ft.isComputed() || ft.isCall() || jump.getNumOperands() != 1) {
+			return 0;
+		}
+		String op = jump.getDefaultOperandRepresentation(0);
+		if (op.startsWith("(") && !op.contains(",")) {
+			return 2;
+		}
+		return op.startsWith("[") ? 3 : 0;
+	}
+
+	/**
+	 * grm-9nxj.71: the pointer jump a direct call's target IS, or null: the target's first
+	 * instruction is {@code JMP (ptr)} / {@code JML [ptr]} and nothing falls into it.
+	 */
+	static Instruction thunkJump(Listing listing, Instruction call) {
+		Address[] flows = call.getFlows();
+		if (flows.length != 1) {
+			return null;
+		}
+		Instruction j = listing.getInstructionAt(flows[0]);
+		return j != null && pointerBytes(j) != 0 && fallsFrom(listing, j) == null ? j : null;
 	}
 
 	/**
@@ -1283,6 +1366,39 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		Instruction p = listing.getInstructionBefore(st.getMinAddress());
 		return p != null && st.getMinAddress().equals(p.getFallThrough()) &&
 			p.getMnemonicString().equalsIgnoreCase("LDA") ? p : null;
+	}
+
+	/**
+	 * grm-9nxj.71: the LDA before {@code st} across a sentinel guard, {@code LDA tbl+2,X / CMP #k /
+	 * BEQ|BNE / STA ptr+2} (Metal Combat {@code $80:90DA}: bank {@code $7D} marks an entry that
+	 * is not dispatched); else null.
+	 */
+	private static Instruction guardedLoadBefore(Listing listing, Instruction st) {
+		Instruction br = fallsFrom(listing, st);
+		if (br == null || !br.getFlowType().isConditional() || hasFlowInto(st)) {
+			return null;
+		}
+		Instruction cmp = fallsFrom(listing, br);
+		if (cmp == null || hasFlowInto(br) || !cmp.getMnemonicString().equalsIgnoreCase("CMP") ||
+			!cmp.getDefaultOperandRepresentation(0).startsWith("#")) {
+			return null;
+		}
+		return hasFlowInto(cmp) ? null : loadBefore(listing, cmp);
+	}
+
+	/**
+	 * grm-9nxj.71: the bank byte a {@link #guardedLoadBefore} guard steers away from the dispatch
+	 * -- {@code CMP #k / BEQ}: an entry whose bank is {@code k} is a placeholder -- or -1 (a
+	 * {@code BNE} guard, or anything else, marks nothing).
+	 */
+	private static int skippedBank(Listing listing, Instruction st) {
+		Instruction br = fallsFrom(listing, st);
+		Instruction cmp = br == null ? null : fallsFrom(listing, br);
+		if (cmp == null || !W65816Shapes.branchesOn(br, CpuRegs.FlagKind.ZERO, true)) {
+			return -1;
+		}
+		long k = operandValue(cmp);
+		return k < 0 ? -1 : (int) (k & 0xff);
 	}
 
 	private static boolean isIndexedX(Instruction ld) {

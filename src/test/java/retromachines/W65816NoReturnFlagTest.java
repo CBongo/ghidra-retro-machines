@@ -87,6 +87,28 @@ public class W65816NoReturnFlagTest extends AbstractProgramTest {
 		assertEquals(Boolean.TRUE, scan("20 00 82 80 fb")); // JSR $8200 ; BRA -5 (to entry)
 	}
 
+	/**
+	 * grm-9nxj.71, Knights of the Round {@code $83A8}: the loop's way out is a callee that drops
+	 * its own return address (PLA / PLA / RTS) and so returns from the LOOP's caller. Proves
+	 * nothing, where it used to flag the loop and cut everything after the call to it.
+	 */
+	@Test
+	public void callIntoPopReturnProvesNothing() throws Exception {
+		builder.setBytes(String.format("0x%x", HELPER), "68 68 60", true); // PLA ; PLA ; RTS
+		assertEquals("the plain scan (DP/DBR summaries) is unchanged", Boolean.TRUE,
+			scan("20 00 82 80 fb"));
+		assertNull("the flag's scan", W65816NoReturnProof.neverReturns(program, addr(BOOT), true));
+		assertTrue(W65816NoReturnProof.returnsPastCaller(program, addr(HELPER)));
+	}
+
+	/** A callee whose pulls only undo its own pushes returns to its caller as usual. */
+	@Test
+	public void balancedPushPullIsNotAPopReturn() throws Exception {
+		builder.setBytes(String.format("0x%x", HELPER), "48 68 60", true); // PHA ; PLA ; RTS
+		assertEquals(Boolean.TRUE, scan("20 00 82 80 fb"));
+		assertFalse(W65816NoReturnProof.returnsPastCaller(program, addr(HELPER)));
+	}
+
 	@Test
 	public void loopWithAnExitReturns() throws Exception {
 		assertEquals(Boolean.FALSE, scan("a5 20 d0 fc 60")); // LDA $20 ; BNE -4 ; RTS

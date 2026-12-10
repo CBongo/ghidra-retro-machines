@@ -105,6 +105,33 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 		assertTrue("a return address is pushed", d.callLike());
 	}
 
+	/**
+	 * grm-9nxj.71, Metal Combat {@code $80:90CD}: the pointer is built from a long table, the
+	 * bank byte behind a {@code CMP #$7D / BEQ} sentinel guard, then CALLED through a thunk that
+	 * is nothing but {@code JML [$00]}. The call is the dispatch; the thunk's jump carries it.
+	 */
+	private static final String THUNK =
+		"c2 30 ad 6d 02 0a 6d 6d 02 aa " +  // 8000 REP #$30 ; LDA $026D ; ASL ; ADC $026D ; TAX
+		"e2 20 bf 02 81 00 c9 7d f0 12 " +  // 800A SEP #$20 ; LDA $008102,X ; CMP #$7D ; BEQ $8026
+		"85 02 48 ab c2 20 bf 00 81 00 " +  // 8014 STA $02 ; PHA ; PLB ; REP #$20 ; LDA $008100,X
+		"85 00 22 30 80 00 6b ea 6b " +     // 801E STA $00 ; JSL $008030 ; RTL ; NOP ; RTL (8026)
+		"ea ea ea ea ea ea ea ea 6b " +     // 8027-802F (the RTL keeps 802F from falling in)
+		"dc 00 00";                         // 8030 JML [$0000]
+
+	@Test
+	public void callThroughPointerJumpThunkIsALongTable() throws Exception {
+		var d = dispatchAt(THUNK, "0x8020");
+		assertNotNull(d);
+		assertEquals(addr("0x8100"), d.table());
+		assertTrue(d.bankPerEntry());
+		assertTrue("the JSL pushed a return address", d.callLike());
+		assertEquals(addr("0x8030"), d.via().getMinAddress());
+		assertEquals("the BEQ guard's sentinel bank", 0x7d, d.skipBank());
+		assertEquals(addr("0x801a"), d.index().getMinAddress());
+		assertNull("the thunk's jump alone has no stores before it",
+			W65816JumpTableAnalyzer.pointerDispatch(program.getListing(), instructionAt("0x8030")));
+	}
+
 	/** The bank byte read from a different table than lo/hi (a RAM table, say) is not a long table. */
 	@Test
 	public void bankByteFromAnotherTableIsNotMatched() throws Exception {

@@ -196,7 +196,8 @@ public class W65816NoReturnFlagAnalyzer extends AbstractAnalyzer {
 					hasOwnBookmark(program, entry)) {
 					continue;
 				}
-				if (Boolean.TRUE.equals(W65816NoReturnProof.neverReturns(program, entry))) {
+				// grm-9nxj.71: a call into a pop-return is an exit when cutting callers.
+				if (Boolean.TRUE.equals(W65816NoReturnProof.neverReturns(program, entry, true))) {
 					found.add(entry);
 				}
 			}

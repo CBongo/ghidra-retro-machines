@@ -17,8 +17,10 @@ package retromachines;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import ghidra.program.model.address.Address;
@@ -52,7 +54,21 @@ final class W65816NoReturnProof {
 
 	/** True: no path returns; false: some path reaches a return; null: proves nothing. */
 	static Boolean neverReturns(Program program, Address a) {
+		return neverReturns(program, a, false);
+	}
+
+	/**
+	 * As {@link #neverReturns(Program, Address)}; with {@code popCallsExit}, a call into a
+	 * callee that pops its own return address ({@link #returnsPastCaller}) is a way out the scan
+	 * cannot follow, so it proves nothing (grm-9nxj.71). Only the no-return FLAG asks for this:
+	 * it cuts every caller's fall-through, so a wrong TRUE destroys code (Knights of the Round
+	 * {@code $83A8}). The direct-page and data-bank summaries keep the plain scan; they ask whether
+	 * a tail jump comes back to the jumper, and handle pop tails themselves (w_ff3 lost 1,734
+	 * known DP operands when they shared this rule).
+	 */
+	static Boolean neverReturns(Program program, Address a, boolean popCallsExit) {
 		Set<Address> seen = new HashSet<>();
+		Map<Address, Boolean> popsReturn = new HashMap<>();
 		ArrayDeque<Address> work = new ArrayDeque<>();
 		seen.add(a);
 		work.add(a);
@@ -72,6 +88,16 @@ final class W65816NoReturnProof {
 			FlowType ft = i.getFlowType();
 			List<Address> next = new ArrayList<>();
 			if (ft.isCall()) {
+				if (popCallsExit && !ft.isTerminal()) {
+					// grm-9nxj.71: a callee that pops its own return address returns from THIS
+					// routine (Knights of the Round $83A8: JSR $83C0 -> JMP ($8382,X) -> PLA / PLA
+					// / RTS), so the call is a way out the scan cannot see.
+					for (Address t : i.getFlows()) {
+						if (popsReturn.computeIfAbsent(t, c -> returnsPastCaller(program, c))) {
+							unproven = true;
+						}
+					}
+				}
 				if (ft.isTerminal()) {
 					// a tail call (CALL_RETURN override); one with no known target proves nothing
 					if (i.getFlows().length == 0) {
@@ -96,5 +122,68 @@ final class W65816NoReturnProof {
 			}
 		}
 		return unproven ? null : Boolean.TRUE;
+	}
+
+	/** Bound on the stack depth tracked by {@link #returnsPastCaller}, either way. */
+	private static final int DEPTH_BOUND = 64;
+
+	/**
+	 * grm-9nxj.71: whether some path through the routine at {@code callee} reaches
+	 * {@code RTS}/{@code RTL} having pulled more than it pushed -- it discards its caller's return
+	 * address and returns from the caller (a pop-return). Pushes and pulls are counted in bytes at
+	 * their decoded width; nested calls are taken as balanced; resolved computed jumps are
+	 * followed. Only a PROVEN pop-return answers true: a path through a stack rebase
+	 * ({@code TXS}/{@code TCS}) is dropped and a scan past the cap answers false, because the
+	 * direct-page and data-bank summaries share this proof and lose real knowledge when a mere
+	 * unknown withholds it (w_ff3 lost 1,734 known DP operands when these answered true).
+	 */
+	static boolean returnsPastCaller(Program program, Address callee) {
+		record At(Address a, int depth) {}
+		Set<At> seen = new HashSet<>();
+		ArrayDeque<At> work = new ArrayDeque<>();
+		At start = new At(callee, 0);
+		seen.add(start);
+		work.add(start);
+		while (!work.isEmpty()) {
+			if (seen.size() > MAX_SCAN) {
+				return false;
+			}
+			At at = work.poll();
+			Instruction i = program.getListing().getInstructionAt(at.a());
+			if (i == null) {
+				continue;
+			}
+			if (W65816Shapes.isReturn(i)) {
+				if (at.depth() < 0) {
+					return true;
+				}
+				continue;
+			}
+			if (W65816Shapes.rebasesStack(i)) {
+				continue;   // the depth is unknown past here: no proof either way
+			}
+			int depth = at.depth();
+			W65816Shapes.Push push = W65816Shapes.push(i);
+			W65816Shapes.Pull pull = W65816Shapes.pull(i);
+			depth += push != null ? push.bytes() : pull != null ? -pull.bytes() : 0;
+			if (Math.abs(depth) > DEPTH_BOUND) {
+				continue;   // runaway push loop: not a return path this cares about
+			}
+			FlowType ft = i.getFlowType();
+			List<Address> next = new ArrayList<>();
+			if (!ft.isCall()) {
+				next.addAll(List.of(i.getFlows()));
+			}
+			if (!ft.isTerminal() && i.getFallThrough() != null) {
+				next.add(i.getFallThrough());
+			}
+			for (Address n : next) {
+				At nx = new At(n, depth);
+				if (seen.add(nx)) {
+					work.add(nx);
+				}
+			}
+		}
+		return false;
 	}
 }
