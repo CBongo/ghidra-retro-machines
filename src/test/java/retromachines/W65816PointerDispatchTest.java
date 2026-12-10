@@ -161,6 +161,52 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 		assertNull(dispatchAt(HIGH_PAIR_FIRST.replace("bf 01 81 00", "bf 02 81 00"), "0x8012"));
 	}
 
+	/**
+	 * grm-9nxj.74, Metal Combat {@code $82:800A}: a word OFFSET table, a base added, the pointer's
+	 * low two bytes stored from Y (after two INYs) and its bank from a 16-bit immediate store to
+	 * ptr+1 -- the target is {@code $82:(base + word + 2)}.
+	 */
+	private static final String Y_OFFSET =
+		"c2 30 ad 6d 02 aa " +              // 8000 REP #$30 ; LDA $026D ; TAX
+		"bd 00 81 18 69 00 81 a8 " +        // 8006 LDA $8100,X ; CLC ; ADC #$8100 ; TAY
+		"b9 00 00 10 0d " +                 // 800E LDA $0000,Y ; BPL 8020
+		"a9 00 82 85 01 " +                 // 8013 LDA #$8200 ; STA $01
+		"c8 c8 84 00 " +                    // 8018 INY ; INY ; STY $00
+		"22 30 80 00 6b " +                 // 801C JSL $008030 ; RTL
+		"ea ea ea ea ea ea ea ea ea ea ea ea ea ea 6b " +   // 8021-802F (RTL: nothing falls into 8030)
+		"dc 00 00";                         // 8030 JML [$0000]
+
+	@Test
+	public void yPointerFromOffsetTablePlusBase() throws Exception {
+		var d = dispatchAt(Y_OFFSET, "0x801c");
+		assertNotNull(d);
+		assertEquals(addr("0x8100"), d.table());
+		assertEquals(0x820000L, d.targetBank());
+		assertEquals(0x8102, d.addend());
+		assertFalse(d.bankPerEntry());
+		assertTrue(d.callLike());
+		assertEquals(addr("0x8030"), d.via().getMinAddress());
+		assertEquals(addr("0x8006"), d.index().getMinAddress());
+	}
+
+	/** Without the CLC the carry is unknown, so the base addition is not a plain add. */
+	@Test
+	public void yPointerWithoutClcIsNotMatched() throws Exception {
+		assertNull(dispatchAt(Y_OFFSET.replace("bd 00 81 18 69", "bd 00 81 ea 69"), "0x801c"));
+	}
+
+	/** A DEY between the TAY and the STY is a write to Y other than INY. */
+	@Test
+	public void yPointerAdjustedByDeyIsNotMatched() throws Exception {
+		assertNull(dispatchAt(Y_OFFSET.replace("c8 c8 84 00", "c8 88 84 00"), "0x801c"));
+	}
+
+	/** Y copied from X (not an accumulator holding a table word plus base) is not matched. */
+	@Test
+	public void yPointerFromTxyIsNotMatched() throws Exception {
+		assertNull(dispatchAt(Y_OFFSET.replace("69 00 81 a8", "69 00 81 9b"), "0x801c"));
+	}
+
 	/** The bank byte read from a different table than lo/hi (a RAM table, say) is not a long table. */
 	@Test
 	public void bankByteFromAnotherTableIsNotMatched() throws Exception {

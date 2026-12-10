@@ -210,6 +210,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			Address table = dispatch.table();
 			long targetBank = dispatch.targetBank();
+			int addend = dispatch.addend();
 			Map<Register, Integer> ctx = context(program, jump);
 			boolean longs = dispatch.bankPerEntry();
 			int cap = indexCap(listing, dispatch.index(), longs ? LONG_STRIDE : 2);
@@ -219,7 +220,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			// Where the table was laid: its code-derived start, or one entry away (grm-gipk.16.8).
 			Address laid = adopted.getOrDefault(table, table);
 			int n = longs ? sharedLongEntries(program, laid, cap, targets)
-					: sharedTableEntries(program, laid, targetBank, cap, targets);
+					: sharedTableEntries(program, laid, targetBank, addend, cap, targets);
 			boolean shared = n > 0;
 			if (!shared && longs) {
 				Set<Address> own = new LinkedHashSet<>();
@@ -254,7 +255,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					}
 				}
 				TableScorer.Result<Long, W65816JumpTables.End> r =
-					walkTable(program, table, targetBank, cap, ctx, tableStarts, own);
+					walkTable(program, table, targetBank, addend, cap, ctx, tableStarts, own);
 				targets.addAll(r.targets());
 				n = r.count();
 				if (r.endedBy() == W65816JumpTables.End.ENTRY_REFERENCED) {
@@ -276,7 +277,8 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				others.remove(table);
 				List<TableScorer.Ranked<Integer, Long, W65816JumpTables.End>> ranked =
 					TableScorer.rank(starts, k -> k == 0 ? r
-						: walkTable(program, table.add(2L * k), targetBank, cap, ctx, others, own));
+						: walkTable(program, table.add(2L * k), targetBank, addend, cap, ctx, others,
+							own));
 				String why = TableScorer.disagreement(ranked, 0);
 				var adopt = TableScorer.adoption(ranked, 0, MIN_ADOPTED_ENTRIES);
 				if (adopt != null) {
@@ -831,11 +833,13 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			Address end = table.add((long) stride * n - 1);
 			int keep = n;
 			long targetBank = table.getOffset() & 0xff0000L;
+			int addend = 0;
 			for (Address site : t.getValue()) {
 				Instruction in = listing.getInstructionAt(site);
 				Dispatch dp = in == null ? null : dispatchOf(listing, in);
 				if (dp != null) {
 					targetBank = dp.targetBank();
+					addend = dp.addend();
 					break;
 				}
 			}
@@ -876,7 +880,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			List<Long> entries = new ArrayList<>();
 			for (int i = 0; i < keep; i++) {
 				Long e = longs ? longTarget(program.getMemory(), table.add(3L * i))
-						: laidEntry(program, table, i, targetBank);
+						: laidEntry(program, table, i, targetBank, addend);
 				if (e == null) {
 					break;
 				}
@@ -954,17 +958,24 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 *     dispatch site is the jump itself
 	 * @param skipBank grm-9nxj.71: the bank byte of a long entry the code's {@code CMP #k / BEQ}
 	 *     guard keeps from the dispatch (a placeholder slot), or -1
+	 * @param addend grm-9nxj.74: what the code adds to a word entry before it is the target's low
+	 *     16 bits (an offset table's base plus the record header it skips); 0 for a plain table
 	 */
 	record Dispatch(Address table, long targetBank, Instruction index, int stride,
-			boolean callLike, Instruction via, int skipBank) {
+			boolean callLike, Instruction via, int skipBank, int addend) {
 		/** A word table (stride 2, one bank for every entry). */
 		Dispatch(Address table, long targetBank, Instruction index) {
-			this(table, targetBank, index, 2, false, null, -1);
+			this(table, targetBank, index, 2, false, null, -1, 0);
 		}
 
 		Dispatch(Address table, long targetBank, Instruction index, int stride,
 				boolean callLike) {
-			this(table, targetBank, index, stride, callLike, null, -1);
+			this(table, targetBank, index, stride, callLike, null, -1, 0);
+		}
+
+		Dispatch(Address table, long targetBank, Instruction index, int stride,
+				boolean callLike, Instruction via, int skipBank) {
+			this(table, targetBank, index, stride, callLike, via, skipBank, 0);
 		}
 
 		/** The instruction the entry references go on: the thunk's jump, else the site. */
@@ -981,7 +992,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		}
 
 		Dispatch withTable(Address t) {
-			return new Dispatch(t, targetBank, index, stride, callLike, via, skipBank);
+			return new Dispatch(t, targetBank, index, stride, callLike, via, skipBank, addend);
 		}
 	}
 
@@ -1043,16 +1054,21 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 
 	/** One JMP/JSR (abs,X) table read from {@code table} (grm-gipk.16.6 walks alternatives too). */
 	private static TableScorer.Result<Long, W65816JumpTables.End> walkTable(Program program,
-			Address table, long targetBank, int cap, Map<Register, Integer> ctx,
+			Address table, long targetBank, int addend, int cap, Map<Register, Integer> ctx,
 			Set<Address> tableStarts, Set<Address> own) {
 		// grm-gipk.16.7: references at an entry position that are not the table's own.
 		List<EntryReferences.Extent> extent = extentOf(table, cap);
 		return W65816JumpTables.trimUnused(W65816JumpTables.score(table.getOffset(), targetBank, cap,
 			false, true,
-			i -> word(program.getMemory(), table.add(2L * i)),
+			i -> addended(word(program.getMemory(), table.add(2L * i)), addend),
 			b -> tableByteFree(program, table.getNewAddress(b), table, tableStarts),
 			t -> plausibleTarget(program, table.getNewAddress(t), ctx),
 			i -> EntryReferences.find(program, table.add(2L * i), extent, own)));
+	}
+
+	/** grm-9nxj.74: a word entry plus the dispatch's addend, mod 2^16; null stays null. */
+	private static Integer addended(Integer w, int addend) {
+		return w == null || addend == 0 ? w : (w + addend) & 0xffff;
 	}
 
 	/**
@@ -1125,6 +1141,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * $03:869C}).</li>
 	 * <li>long, two overlapping 16-bit stores, high pair first: {@code LDA tbl+1,X / STA ptr+1 /
 	 * LDA tbl,X / STA ptr / JML [ptr]} (Metal Combat {@code $8B:A2CD}, grm-9nxj.72).</li>
+	 * <li>long, the low two pointer bytes stored from Y -- an offset table plus a base, the bank a
+	 * 16-bit immediate: {@code LDA tbl,X / CLC / ADC #base / TAY / ... / LDA #bank*256 / STA
+	 * ptr+1 / INY / INY / STY ptr / JSL thunk} (Metal Combat {@code $82:800A}, grm-9nxj.74). The
+	 * target is {@code bank:(base + word + INYs)}: {@link Dispatch#addend}.</li>
 	 * </ul>
 	 * {@code JMP (abs)} reads its pointer from bank 0 and jumps within the program bank; a
 	 * direct-page store matches DP + dp exactly where DP is stamped there, and otherwise by its
@@ -1161,6 +1181,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		Instruction[] store = new Instruction[bytes];
 		List<Instruction> chain = new ArrayList<>();
 		Instruction cur = in;
+		Instruction yStore = null;
 		int found = 0;
 		for (int i = 0; i < POINTER_LOOKBACK && found < bytes; i++) {
 			Instruction prev = listing.getInstructionBefore(cur.getMinAddress());
@@ -1179,11 +1200,18 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			CpuRegs cr = CpuRegs.of(cur.getProgram().getLanguage());
-			if (ps.source() == null || !(cr.acc().contains(ps.source()) ||
-				cr.accWide().contains(ps.source()))) {
-				return null;   // X, Y or zero stored into the pointer: not a table load
-			}
 			int width = ps.bytes();
+			if (ps.source() != null && cr.y().contains(ps.source())) {
+				// grm-9nxj.74: STY ptr, a 16-bit store of the two low bytes, nothing else.
+				if (k != 0 || width != 2 || bytes != 3 || yStore != null) {
+					return null;
+				}
+				yStore = cur;
+			}
+			else if (ps.source() == null || !(cr.acc().contains(ps.source()) ||
+				cr.accWide().contains(ps.source()))) {
+				return null;   // X or zero stored into the pointer: not a table load
+			}
 			for (int b = k; b < k + width && b < bytes; b++) {
 				if (store[b] == null) {
 					store[b] = cur;
@@ -1195,7 +1223,22 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		// Each store's source is the load just before it.
-		Instruction lo = loadBefore(listing, store[0]);
+		int addend = 0;
+		Instruction lo;
+		if (yStore != null) {
+			if (!Objects.equals(store[0], yStore)) {
+				return null;
+			}
+			YOffset yo = yOffsetLoad(listing, yStore);
+			if (yo == null) {
+				return null;
+			}
+			lo = yo.load();
+			addend = yo.addend();
+		}
+		else {
+			lo = loadBefore(listing, store[0]);
+		}
 		if (lo == null || !isIndexedX(lo)) {
 			return null;
 		}
@@ -1230,6 +1273,10 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 			else {
 				Instruction bank = loadBefore(listing, store[2]);
+				if (yStore != null && (bank == null ||
+					!bank.getDefaultOperandRepresentation(0).startsWith("#"))) {
+					return null;   // the Y shape takes its bank from an immediate only
+				}
 				if (bank == null) {
 					bank = guardedLoadBefore(listing, store[2]);
 					skipBank = bank == null ? -1 : skippedBank(listing, store[2]);
@@ -1258,7 +1305,9 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					longEntries = true;
 				}
 				else if (bank.getDefaultOperandRepresentation(0).startsWith("#")) {
-					targetBank = (operandValue(bank) & 0xff) << 16;
+					// grm-9nxj.74: a 16-bit immediate stored to ptr+1 puts its HIGH byte on ptr+2.
+					targetBank = ((operandValue(bank) >> (overlapsHigh(store[2], ptr, bytes) ? 8 : 0)) &
+						0xff) << 16;
 				}
 				else {
 					return null;
@@ -1278,13 +1327,99 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		}
 		if (via != null) {
 			return new Dispatch(table, targetBank, lo, longEntries ? LONG_STRIDE : 2, true, via,
-				skipBank);
+				skipBank, addend);
 		}
 		if (longEntries) {
 			return new Dispatch(table, targetBank, lo, LONG_STRIDE,
 				pushesReturnAddress(chain), null, skipBank);
 		}
-		return new Dispatch(table, targetBank, lo);
+		return new Dispatch(table, targetBank, lo, 2, false, null, -1, addend);
+	}
+
+	/** grm-9nxj.74: the table load behind a Y pointer, and what the code added to its word. */
+	private record YOffset(Instruction load, int addend) {}
+
+	/**
+	 * grm-9nxj.74: where the Y that {@code sty} stores came from, walking straight-line code back
+	 * from {@code STY}: {@code INY}s (each adds 1; nothing else may write Y) up to the {@code TAY},
+	 * then the accumulator it copied, which must be {@code (LDA tbl,X) + #base} with the carry
+	 * cleared ({@code CLC}) -- the load, CLC and ADC in either order but with no other write to A or
+	 * the carry between them and the TAY (Metal Combat {@code $82:800A}). Null for anything else,
+	 * or a 16-bit-wide shape that is not (a non-16-bit {@code ADC #}).
+	 */
+	private static YOffset yOffsetLoad(Listing listing, Instruction sty) {
+		CpuRegs regs = CpuRegs.of(sty.getProgram().getLanguage());
+		Register acc = regs.accWide() != null ? regs.accWide() : regs.acc();
+		int addend = 0;
+		Instruction cur = sty;
+		Instruction tay = null;
+		for (int i = 0; i < POINTER_LOOKBACK && tay == null; i++) {
+			Instruction prev = fallsFrom(listing, cur);
+			if (prev == null || hasFlowInto(cur)) {
+				return null;
+			}
+			cur = prev;
+			String mn = cur.getMnemonicString().toUpperCase(Locale.ROOT);
+			if (mn.equals("INY")) {
+				addend++;
+			}
+			else if (mn.equals("TAY")) {
+				tay = cur;
+			}
+			else if (cur.getFlowType().isCall() || cur.getFlowType().isTerminal() ||
+				PcodeShapes.writesRegister(cur, regs.y())) {
+				return null;
+			}
+		}
+		if (tay == null) {
+			return null;
+		}
+		// Back from TAY: the ADC is the first write to A; then the load and CLC, in either order.
+		Instruction adc = null;
+		Instruction load = null;
+		boolean clc = false;
+		cur = tay;
+		for (int i = 0; i < POINTER_LOOKBACK && (adc == null || load == null || !clc); i++) {
+			Instruction prev = fallsFrom(listing, cur);
+			if (prev == null || hasFlowInto(cur)) {
+				return null;
+			}
+			cur = prev;
+			String mn = cur.getMnemonicString().toUpperCase(Locale.ROOT);
+			boolean writesA = PcodeShapes.writesRegister(cur, acc);
+			if (adc == null) {
+				if (writesA) {
+					if (!mn.equals("ADC") || cur.getLength() != 3 ||
+						!cur.getDefaultOperandRepresentation(0).startsWith("#")) {
+						return null;
+					}
+					adc = cur;
+				}
+			}
+			else if (mn.equals("CLC")) {
+				if (clc) {
+					return null;
+				}
+				clc = true;
+			}
+			else if (writesA) {
+				if (load != null || !mn.equals("LDA")) {
+					return null;
+				}
+				load = cur;
+			}
+			else if (PcodeShapes.writesRegister(cur, regs.carry().reg())) {
+				return null;
+			}
+			if (cur.getFlowType().isCall() || cur.getFlowType().isTerminal()) {
+				return null;
+			}
+		}
+		if (adc == null || load == null || !clc) {
+			return null;
+		}
+		long base = operandValue(adc);
+		return base < 0 ? null : new YOffset(load, (int) ((base + addend) & 0xffff));
 	}
 
 	/**
@@ -1497,7 +1632,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * entries' targets (appended to {@code targets}) and that count; else 0.
 	 */
 	private static int sharedTableEntries(Program program, Address table, long targetBank,
-			int cap, List<Long> targets) {
+			int addend, int cap, List<Long> targets) {
 		Data d = program.getListing().getDataAt(table);
 		int skip = 0;
 		if (d == null || !(d.getDataType() instanceof Array)) {
@@ -1515,7 +1650,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		}
 		int n = Math.min(cap, a.getNumElements() - skip);
 		for (int i = 0; i < n; i++) {
-			Long e = laidEntry(program, table, i, targetBank);
+			Long e = laidEntry(program, table, i, targetBank, addend);
 			if (e == null) {
 				return i;
 			}
@@ -1532,7 +1667,8 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * {@code $bank:0000} is plausible (HiROM) the walk took a zero as a target and referenced it.
 	 * Null when the word is unreadable.
 	 */
-	private static Long laidEntry(Program program, Address table, int i, long targetBank) {
+	private static Long laidEntry(Program program, Address table, int i, long targetBank,
+			int addend) {
 		Address at = table.add(2L * i);
 		Integer w = word(program.getMemory(), at);
 		if (w == null) {
@@ -1541,7 +1677,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		if (w == 0 && i > 0 && !program.getReferenceManager().hasReferencesFrom(at)) {
 			return W65816JumpTables.UNUSED_ENTRY;
 		}
-		return targetBank | w;
+		return targetBank | addended(w, addend);
 	}
 
 	/**
