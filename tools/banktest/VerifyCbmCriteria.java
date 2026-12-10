@@ -1959,6 +1959,8 @@ public class VerifyCbmCriteria extends VerifyBase {
 		println("LOWRAM_MIRROR " + describeBlock(lowRam) + " byteMapped=" + lowRamMirror);
 		println("IO ppu=" + describeBlock(ppuIo) + " volatile=" + ioVolatile +
 			" named=" + ioNamed);
+		String dma = describeSnesDmaChannels();
+		println("DMA " + dma);
 		println("ENTRY reset=" + entry);
 		println("VECTORS " + vectors);
 		println("=== BANKDUMP END ===");
@@ -1976,6 +1978,27 @@ public class VerifyCbmCriteria extends VerifyBase {
 		criterion("snes-io-volatile", ioVolatile, "PPU/APU IO volatile");
 		criterion("snes-io-named", ioNamed, "INIDISP@2100 and NMITIMEN@4200 from the descriptor");
 		criterion("snes-entry-point", entry, "reset vector target $008000 is an entry point");
+		criterion("snes-dma-channels-typed", dma.startsWith("CPU_DMA_IO typed=8/8"),
+			"eight SNES_DMA_CHANNEL structs at $4300-$4370 inside the one CPU_DMA_IO block " +
+				"(grm-9nxj.70): " + dma);
+	}
+
+	/**
+	 * The DMA channel registers (bead grm-9nxj.70): the block holding $4300 and how many of the
+	 * eight 16-byte channels carry the descriptor's SNES_DMA_CHANNEL struct. Before the fix the
+	 * loader tried to give the channels a block of their own inside CPU_DMA_IO, which Ghidra
+	 * refused, and never applied the struct.
+	 */
+	private String describeSnesDmaChannels() {
+		MemoryBlock block = currentProgram.getMemory().getBlock(addr(0x004300));
+		int typed = 0;
+		for (int ch = 0; ch < 8; ch++) {
+			Data d = currentProgram.getListing().getDefinedDataAt(addr(0x004300 + ch * 0x10));
+			if (d != null && "SNES_DMA_CHANNEL".equals(d.getDataType().getName())) {
+				typed++;
+			}
+		}
+		return (block == null ? "<none>" : block.getName()) + " typed=" + typed + "/8";
 	}
 
 	/**

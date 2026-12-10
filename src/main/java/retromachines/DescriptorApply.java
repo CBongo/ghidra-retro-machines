@@ -80,6 +80,52 @@ final class DescriptorApply {
 		}
 	}
 
+	/**
+	 * Applies a subregion's {@code type:} once per repeat: at {@code start}, then every
+	 * {@code size} bytes through {@code repeat_to} (bead grm-9nxj.70). A subregion without
+	 * {@code repeat_to} or {@code size} gets the single instance {@link #applyStructType} places.
+	 * The stride is the subregion's {@code size}, not the struct's length, because hardware
+	 * register files are often padded (a SNES DMA channel is 12 named registers in 16 bytes).
+	 *
+	 * @return the number of instances applied
+	 */
+	static int applyRepeatedStructType(Program program, AddressSpace baseSpace,
+			FileDataTypeManager gdtMgr, JsonObject sub, String source, MessageLog log) {
+		if (!sub.has("repeat_to") || !sub.has("size")) {
+			applyStructType(program, baseSpace, gdtMgr, sub, source, log);
+			return 1;
+		}
+		String typeName = sub.get("type").getAsString();
+		long start = sub.get("start").getAsLong();
+		long stride = sub.get("size").getAsLong();
+		long last = sub.get("repeat_to").getAsLong();
+		DataType archiveType = gdtMgr.getDataType(CategoryPath.ROOT, typeName);
+		if (archiveType == null) {
+			log.appendMsg("Data type '" + typeName + "' not found in " + source + " archive; skipping");
+			return 0;
+		}
+		if (stride <= 0 || archiveType.getLength() > stride) {
+			log.appendMsg("Data type '" + typeName + "' (" + archiveType.getLength() +
+				" bytes) does not fit its repeat stride " + stride + "; skipping");
+			return 0;
+		}
+		DataType resolved = program.getDataTypeManager()
+				.resolve(archiveType, DataTypeConflictHandler.DEFAULT_HANDLER);
+		int applied = 0;
+		for (long at = start; at + archiveType.getLength() - 1 <= last; at += stride) {
+			try {
+				DataUtilities.createData(program, baseSpace.getAddress(at), resolved, -1,
+					ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+				applied++;
+			}
+			catch (Exception e) {
+				log.appendMsg("Failed to apply data type '" + typeName + "' at 0x" +
+					Long.toHexString(at) + ": " + e.getMessage());
+			}
+		}
+		return applied;
+	}
+
 	// ------------------------------------------------------------------
 	// Symbols
 	// ------------------------------------------------------------------

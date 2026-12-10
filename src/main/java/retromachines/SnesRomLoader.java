@@ -47,6 +47,7 @@ import ghidra.program.model.address.AddressOverflowException;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
+import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.Pointer16DataType;
 import ghidra.program.model.listing.ContextChangeException;
 import ghidra.program.model.listing.Program;
@@ -92,6 +93,8 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 	private static final String LANGUAGE_ID = "65816:LE:24:retro";
 	private static final String COMPILER_SPEC_ID = "default";
 	private static final String MAP_PATH = "machines/snes.map";
+	/** The type archive built from the same YAML as {@link #MAP_PATH}. */
+	private static final String GDT_PATH = "machines/snes.gdt";
 
 	/** Work RAM: the flat 128 KiB at $7E-$7F, and the 8 KiB window mirrored into system banks. */
 	private static final long WRAM_START = 0x7E0000L;
@@ -650,14 +653,31 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		program.getOptions(Program.PROGRAM_INFO)
 				.setString(DescriptorHints.MAP_PATH_PROPERTY, MAP_PATH);
 
-		for (JsonElement e : map.getAsJsonArray("regions")) {
-			JsonObject region = e.getAsJsonObject();
-			if (!"io".equals(region.get("kind").getAsString())) {
-				continue;   // WRAM is created above, with its mirrors
+		// The struct types (SNES_DMA_CHANNEL) live in the companion archive built from the same
+		// YAML. Without it the IO blocks still exist; only the in-place typing is skipped.
+		FileDataTypeManager gdtMgr = null;
+		try {
+			gdtMgr = DescriptorResources.openGdt(GDT_PATH);
+		}
+		catch (IOException e) {
+			log.appendMsg(NAME + ": no data-type archive " + GDT_PATH + " (" + e.getMessage() +
+				"); IO subregions will be untyped");
+		}
+		try {
+			for (JsonElement e : map.getAsJsonArray("regions")) {
+				JsonObject region = e.getAsJsonObject();
+				if (!"io".equals(region.get("kind").getAsString())) {
+					continue;   // WRAM is created above, with its mirrors
+				}
+				DescriptorMemory.createRegionBlock(program, space, region, NAME, gdtMgr, log);
+				// The region's block already covers its subregions, so they are typed inside it
+				// rather than given blocks of their own, which would overlap (grm-9nxj.70).
+				DescriptorMemory.typeSubregionsInPlace(program, space, region, NAME, gdtMgr, log);
 			}
-			DescriptorMemory.createRegionBlock(program, space, region, NAME, null, log);
-			if (region.has("subregions")) {
-				DescriptorMemory.createIoSubregions(program, space, region, NAME, null, log);
+		}
+		finally {
+			if (gdtMgr != null) {
+				gdtMgr.close();
 			}
 		}
 

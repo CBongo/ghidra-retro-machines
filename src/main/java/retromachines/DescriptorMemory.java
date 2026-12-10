@@ -184,6 +184,33 @@ final class DescriptorMemory {
 	// IO subregions (chip register carve-up inside an io occupant/region)
 	// ------------------------------------------------------------------
 
+	/**
+	 * Types the {@code subregions[]} of a region whose own block already covers them, WITHOUT
+	 * creating a block per subregion (bead grm-9nxj.70). {@link #createIoSubregions} is for an
+	 * occupant laid out as its subregions alone (the C64 IO window); calling it after
+	 * {@link #createRegionBlock} for the same region asks Ghidra for a second block on the same
+	 * bytes, which it refuses with "Part of range ... already exists in memory" -- every SNES
+	 * import did that for {@code DMA_CHANNELS} inside {@code CPU_DMA_IO}. Here the parent block
+	 * stays whole and each typed subregion gets its struct, once per {@code repeat_to} stride.
+	 * Untyped subregions are skipped: inside one block they would carry nothing.
+	 */
+	static void typeSubregionsInPlace(Program program, AddressSpace baseSpace, JsonObject region,
+			String source, FileDataTypeManager gdtMgr, MessageLog log) {
+		if (gdtMgr == null || !region.has("subregions")) {
+			return;
+		}
+		for (JsonElement sre : region.getAsJsonArray("subregions")) {
+			JsonObject sub = sre.getAsJsonObject();
+			if (!sub.has("type")) {
+				continue;
+			}
+			int n = DescriptorApply.applyRepeatedStructType(program, baseSpace, gdtMgr, sub,
+				source, log);
+			log.appendMsg(source + ": typed subregion " + sub.get("name").getAsString() + " as " +
+				n + " x " + sub.get("type").getAsString());
+		}
+	}
+
 	static void createIoSubregions(Program program, AddressSpace baseSpace, JsonObject ioOccupant,
 			String source, FileDataTypeManager gdtMgr, MessageLog log) {
 
