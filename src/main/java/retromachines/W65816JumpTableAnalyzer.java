@@ -1019,9 +1019,11 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			LONG_STRIDE, cap, i -> {
 				Long t = longTarget(program.getMemory(), table.add((long) LONG_STRIDE * i));
 				// grm-9nxj.71: an entry the code's guard keeps from the dispatch is a placeholder.
-				return t != null && i > 0 && skipBank >= 0 && ((t >> 16) & 0xff) == skipBank
-						? W65816JumpTables.UNUSED_ENTRY
-						: t;
+				// (An if, not a ternary: UNUSED_ENTRY is a long, which would unbox a null t.)
+				if (t != null && i > 0 && skipBank >= 0 && ((t >> 16) & 0xff) == skipBank) {
+					return W65816JumpTables.UNUSED_ENTRY;
+				}
+				return t;
 			},
 			b -> tableByteFree(program, table.getNewAddress(b), table, tableStarts),
 			t -> plausibleTarget(program, table.getNewAddress(t), ctx),
@@ -1121,6 +1123,8 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * {@code $00:E0D0});</li>
 	 * <li>long: the byte pairs plus {@code LDA #bank / STA ptr+2 / JML [ptr]} (FF2 {@code
 	 * $03:869C}).</li>
+	 * <li>long, two overlapping 16-bit stores, high pair first: {@code LDA tbl+1,X / STA ptr+1 /
+	 * LDA tbl,X / STA ptr / JML [ptr]} (Metal Combat {@code $8B:A2CD}, grm-9nxj.72).</li>
 	 * </ul>
 	 * {@code JMP (abs)} reads its pointer from bank 0 and jumps within the program bank; a
 	 * direct-page store matches DP + dp exactly where DP is stamped there, and otherwise by its
@@ -1196,7 +1200,9 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		Address table = loadAddress(in, lo);
-		if (table == null) {
+		if (table == null || !romTable(in, table)) {
+			// grm-9nxj.72: a "table" in RAM (Metal Combat $81:80A8 LDX $1ACB / LDA $0001,X, a
+			// record in work RAM) has no bytes to walk.
 			return null;
 		}
 		List<Instruction> loads = new ArrayList<>(List.of(lo));
@@ -1231,7 +1237,18 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				if (bank == null) {
 					return null;
 				}
-				if (isIndexedX(bank)) {
+				if (!hiSeparate && isIndexedX(bank) && overlapsHigh(store[2], ptr, bytes)) {
+					// grm-9nxj.72: two overlapping 16-bit stores, high pair first -- LDA T+1,X /
+					// STA ptr+1 / LDA T,X / STA ptr (Metal Combat $8B:A2CD): bytes 1-2 come from
+					// T+1,X and bytes 0-1 from T,X, so the entry is (lo, hi, bank) at T.
+					Address hiTable = loadAddress(in, bank);
+					if (hiTable == null || !hiTable.equals(table.add(1))) {
+						return null;
+					}
+					loads.add(bank);
+					longEntries = true;
+				}
+				else if (isIndexedX(bank)) {
 					// grm-9nxj.23: the bank byte is T+2,X of the same table.
 					Address bankTable = loadAddress(in, bank);
 					if (bankTable == null || !bankTable.equals(table.add(2))) {
@@ -1359,6 +1376,23 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			k = (v & 0xffff) - ptr;
 		}
 		return k >= 0 && k < bytes ? (int) k : -1;
+	}
+
+	/**
+	 * grm-9nxj.72: whether {@code table} is ROM: initialized (asked of the initialized set, which
+	 * covers byte-mapped mirrors, see {@link #implausibility}) and not writable.
+	 */
+	private static boolean romTable(Instruction in, Address table) {
+		Memory memory = in.getProgram().getMemory();
+		MemoryBlock block = memory.getBlock(table);
+		return block != null && !block.isWrite() &&
+			memory.getAllInitializedAddressSet().contains(table);
+	}
+
+	/** grm-9nxj.72: whether {@code st} is a 16-bit store to pointer bytes 1 and 2. */
+	private static boolean overlapsHigh(Instruction st, long ptr, int bytes) {
+		PcodeShapes.PlainStore ps = PcodeShapes.plainStore(st);
+		return ps != null && ps.bytes() == 2 && pointerByte(st, ptr, bytes) == 1;
 	}
 
 	/** The LDA that falls straight into {@code st}, or null. */

@@ -45,6 +45,7 @@ hardcoded.
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
+| Who calls an unresolved pointer jump (`JML [dp]` thunk) and how each caller builds the pointer | `banktest/PointerThunkCallerProbe.java` (same sweep; `GRM_SITES`, `GRM_BACK`, `GRM_BODY=1`) |
 | Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/long_dispatch_scan.py --list <roms>` (list from `banktest/snes-sweep-list.py`) |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |
 | Which leftover git worktrees (subagent `.claude/worktrees/agent-*`) are safe to delete; delete them | `worktree-sweep.sh [--dry-run]`; `worktree-sweep.sh mark <path>` when you integrate one (AGENTS.md "Session Completion" step 5) |
@@ -107,7 +108,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
   `DispatchRepairProbe`.
 - 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`,
   `W65816ConflictProbe`, `W65816TableDump`, `W65816WidthDump`, `RtiTargetProbe`,
-  `FlowEndProbe` (any CPU; where decoded flow stops).
+  `FlowEndProbe` (any CPU; where decoded flow stops), `PointerThunkCallerProbe`.
 - Decompiler: `DecompileSiteProbe` (also writes debug XML), `DecompileDump`,
   `SwitchLabelCensus`, `WhichDecompiler`.
 - Listings and diffing: `InstructionListDump`, `FunctionListDump`, `CallSiteListDump`,

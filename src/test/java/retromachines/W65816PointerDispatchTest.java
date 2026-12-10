@@ -132,6 +132,35 @@ public class W65816PointerDispatchTest extends AbstractProgramTest {
 			W65816JumpTableAnalyzer.pointerDispatch(program.getListing(), instructionAt("0x8030")));
 	}
 
+	/**
+	 * grm-9nxj.72, Metal Combat {@code $8B:A2CD}: two overlapping 16-bit stores, the HIGH pair
+	 * first -- {@code LDA T+1,X / STA $01} writes bytes 1-2, {@code LDA T,X / STA $00} bytes 0-1
+	 * -- then a call through a {@code JML [$00]} thunk: a (lo, hi, bank) table at T.
+	 */
+	private static final String HIGH_PAIR_FIRST =
+		"c2 30 ad 6d 02 aa " +              // 8000 REP #$30 ; LDA $026D ; TAX
+		"bf 01 81 00 85 01 " +              // 8006 LDA $008101,X ; STA $01
+		"bf 00 81 00 85 00 " +              // 800C LDA $008100,X ; STA $00
+		"22 20 80 00 6b " +                 // 8012 JSL $008020 ; RTL
+		"ea ea ea ea ea ea ea ea 6b " +     // 8017-801F (the RTL keeps 801F from falling in)
+		"dc 00 00";                         // 8020 JML [$0000]
+
+	@Test
+	public void highPairStoredFirstIsALongTable() throws Exception {
+		var d = dispatchAt(HIGH_PAIR_FIRST, "0x8012");
+		assertNotNull(d);
+		assertEquals(addr("0x8100"), d.table());
+		assertTrue(d.bankPerEntry());
+		assertEquals(addr("0x8020"), d.via().getMinAddress());
+		assertEquals(addr("0x800c"), d.index().getMinAddress());
+	}
+
+	/** The high pair read from T+2,X does not overlap the low pair's table: not matched. */
+	@Test
+	public void highPairFromAnotherOffsetIsNotMatched() throws Exception {
+		assertNull(dispatchAt(HIGH_PAIR_FIRST.replace("bf 01 81 00", "bf 02 81 00"), "0x8012"));
+	}
+
 	/** The bank byte read from a different table than lo/hi (a RAM table, say) is not a long table. */
 	@Test
 	public void bankByteFromAnotherTableIsNotMatched() throws Exception {
