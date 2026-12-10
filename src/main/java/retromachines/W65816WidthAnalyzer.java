@@ -580,7 +580,10 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 	/**
 	 * The flags to re-stamp on the continuation after {@code call} to {@code target}: each one
 	 * the callee sets to a constant on every return, that the continuation was decoded at the
-	 * other value, and that the continuation's decode depends on.
+	 * other value, and that the continuation's decode depends on. A callee that pops its return
+	 * address (grm-9nxj.73: Knights of the Round's task yield $80:9201 files it in a task slot)
+	 * says nothing: its own return goes elsewhere, and whatever resumes the continuation later
+	 * sets the width.
 	 */
 	private static Map<Register, Integer> contStamp(Listing listing, W65816WidthEffects effects,
 			Instruction call, Address target) {
@@ -599,6 +602,9 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 		if (e.x().setsConstant() && effects.flag(after, effects.xRegister()) != e.x().exit() &&
 			k.x().needs()) {
 			stamp.put(effects.xRegister(), e.x().exit());
+		}
+		if (!stamp.isEmpty() && W65816NoReturnProof.returnsPastCaller(call.getProgram(), target)) {
+			stamp.clear();
 		}
 		return stamp;
 	}
