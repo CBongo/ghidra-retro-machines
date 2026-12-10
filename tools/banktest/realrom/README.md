@@ -71,7 +71,7 @@ safe.
 Platform groups, derived from `platforms.tsv`: **`nes`** (`nes-curated` + `nes-gme`, 37 rows —
 what the removed `--all` flag meant) and **`snes`** (`snes-cart` + `snes-spc`, 22
 rows — what the removed `--snes` flag meant). **`all`** is the driver's own union of every set on every
-platform except opt-in sets (78 rows today, including the 14 `c64-prg` rows) — the word that changed meaning in `grm-ughg`, since before it there was no
+platform except opt-in sets (79 rows today, including the 14 `c64-prg` rows) — the word that changed meaning in `grm-ughg`, since before it there was no
 bare `all` at all, only the `--all` flag meaning "both NES manifests."
 
 ```bash

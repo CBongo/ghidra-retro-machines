@@ -1,0 +1,138 @@
+=== REALROM BEGIN ===
+REALROM program w_kotr.sfc
+REALROM sha256 fb601ead645edce139b0483d3155b4e3d7ab245bf87a3a66cb88c0a617c0a526
+REALROM language 65816:LE:24:retro
+REALROM instrs 73926
+REALROM functions 2497
+REALROM ctx E0M0X0 46256
+REALROM ctx E0M1X0 27316
+REALROM ctx E0M1X1 352
+REALROM ctx E1M1X1 2
+REALROM desync BRK 1
+REALROM desync COP 0
+REALROM desync STP 0
+REALROM desync WDM 0
+REALROM ops PHP 505
+REALROM ops PLP 487
+REALROM ops REP 3342
+REALROM ops RTI 3
+REALROM ops SEP 3574
+REALROM ops XCE 1
+REALROM bookmarks.error 3
+REALROM bookmark      2 Bad Instruction: Multiple flows produced inconsistent instruction prototype at # - possibly due to inconsistent context (flow from #)
+REALROM bookmark      1 Bad Instruction: Disassembly not permitted within mapped memory block (flow from #)
+REALROM vector NATIVE_COP 00892a code=yes ctx=E0M1X1 function=true
+REALROM vector NATIVE_BRK 00892a code=yes ctx=E0M1X1 function=true
+REALROM vector NATIVE_ABORT 00892a code=yes ctx=E0M1X1 function=true
+REALROM vector NATIVE_NMI 008368 code=yes ctx=E0M1X1 function=true
+REALROM vector NATIVE_IRQ 008753 code=yes ctx=E0M1X1 function=true
+REALROM vector EMU_COP 00ffff code=no function=false
+REALROM vector EMU_ABORT 00ffff code=no function=false
+REALROM vector EMU_NMI 00ffff code=no function=false
+REALROM vector EMU_RESET 008000 code=yes ctx=E1M1X1 function=true
+REALROM vector EMU_IRQBRK 00ffff code=no function=false
+REALROM calls direct=6771 decodedTarget=6751 widthDisagree=1615 distinctTargets=324
+REALROM calls.disagree 80851a E0M0X0 -> 808544 E0M1X0
+REALROM calls.disagree 8093f3 E0M1X0 -> 80a16e E0M0X0
+REALROM calls.disagree 809444 E0M1X0 -> 81a596 E0M0X0
+REALROM calls.disagree 809451 E0M1X0 -> 82a31b E0M0X0
+REALROM calls.disagree 8094f0 E0M0X0 -> 80a167 E0M1X0
+REALROM calls.disagree 809502 E0M1X0 -> 8090a6 E0M0X0
+REALROM calls.disagree 809568 E0M1X0 -> 80985d E0M0X0
+REALROM calls.disagree 80959f E0M0X0 -> 80a167 E0M1X0
+REALROM calls.disagree 8095c8 E0M0X0 -> 80a167 E0M1X0
+REALROM calls.disagree 8095ef E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 8096b0 E0M1X0 -> 80985d E0M0X0
+REALROM calls.disagree 809742 E0M0X0 -> 82edd1 E0M1X0
+REALROM calls.disagree 809746 E0M0X0 -> 82edf7 E0M1X0
+REALROM calls.disagree 80974a E0M0X0 -> 82eabb E0M1X0
+REALROM calls.disagree 8097d1 E0M0X0 -> 82edd1 E0M1X0
+REALROM calls.disagree 8097d5 E0M0X0 -> 82edf7 E0M1X0
+REALROM calls.disagree 8097d9 E0M0X0 -> 82eabb E0M1X0
+REALROM calls.disagree 8097e0 E0M0X0 -> 82edd1 E0M1X0
+REALROM calls.disagree 8097e4 E0M0X0 -> 82edf7 E0M1X0
+REALROM calls.disagree 8097e8 E0M0X0 -> 82eabb E0M1X0
+REALROM calls.disagree 8098b6 E0M1X0 -> 818add E0M0X0
+REALROM calls.disagree 8098ba E0M1X0 -> 818b05 E0M0X0
+REALROM calls.disagree 8098cc E0M1X0 -> 82e04d E0M0X0
+REALROM calls.disagree 809916 E0M0X0 -> 8091ee E0M1X0
+REALROM calls.disagree 80992b E0M1X0 -> 82a219 E0M0X0
+REALROM calls.disagree 809988 E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 809991 E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 80999a E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 8099a3 E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 809b17 E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 809b24 E0M0X0 -> 81aa3c E0M1X0
+REALROM calls.disagree 809b8c E0M1X0 -> 81a5c0 E0M0X0
+REALROM calls.disagree 809b90 E0M1X0 -> 81a5d8 E0M0X0
+REALROM calls.disagree 809b94 E0M1X0 -> 81a5f0 E0M0X0
+REALROM calls.disagree 809b98 E0M1X0 -> 81ad97 E0M0X0
+REALROM calls.disagree 809bc7 E0M1X0 -> 81ad97 E0M0X0
+REALROM calls.disagree 809c10 E0M0X0 -> 808544 E0M1X0
+REALROM calls.disagree 809ef3 E0M1X0 -> 8090a6 E0M0X0
+REALROM calls.disagree 809f48 E0M0X0 -> 80a167 E0M1X0
+REALROM calls.disagree 809fb9 E0M0X0 -> 8091ee E0M1X0
+REALROM calls.disagree.truncated 40 of 1615
+REALROM widtheffect callees=1465 needsM=190 needsX=660
+REALROM widtheffect exitM preserves=535 sets0=375 sets1=158 mixedOrNone=397
+REALROM widtheffect exitX preserves=961 sets0=13 sets1=4 mixedOrNone=487
+REALROM widthconflict sites=6751 entry=0 entryTargets=0 return=4 returnTargets=1
+REALROM widthconflict.return 80c17e -> 809201 returns=M1 continuation=M0X0
+REALROM widthconflict.return 80d228 -> 809201 returns=M1 continuation=M0X0
+REALROM widthconflict.return 80d3be -> 809201 returns=M1 continuation=M0X0
+REALROM widthconflict.return 80d436 -> 809201 returns=M1 continuation=M0X0
+REALROM exitwidth functions=2497 returnsAtOtherWidth=369
+REALROM exitwidth 008218 entry=M1X0 exits=M0X0
+REALROM exitwidth 008235 entry=M1X0 exits=M0X0
+REALROM exitwidth 008249 entry=M1X0 exits=M0X0
+REALROM exitwidth 008267 entry=M1X0 exits=M0X0
+REALROM exitwidth 0082c7 entry=M1X0 exits=M0X0
+REALROM exitwidth 0082ee entry=M1X0 exits=M0X0
+REALROM exitwidth 008467 entry=M1X0 exits=M0X0
+REALROM exitwidth 0086db entry=M1X0 exits=M0X0
+REALROM exitwidth 008d8b entry=M1X0 exits=M1X1
+REALROM exitwidth 00910f entry=M1X0 exits=M0X0
+REALROM exitwidth 808544 entry=M1X0 exits=M0X0
+REALROM exitwidth 8090c5 entry=M0X0 exits=M1X0
+REALROM exitwidth 8091ee entry=M1X0 exits=M0X0
+REALROM exitwidth 80924a entry=M0X0 exits=M1X0
+REALROM exitwidth 80925a entry=M0X0 exits=M1X0
+REALROM exitwidth 8093dd entry=M0X0 exits=M1X0
+REALROM exitwidth 8093f7 entry=M0X0 exits=M1X0
+REALROM exitwidth 809884 entry=M0X0 exits=M1X0
+REALROM exitwidth 8098d2 entry=M0X0 exits=M1X0
+REALROM exitwidth 809a6a entry=M0X0 exits=M1X0
+REALROM exitwidth 809a78 entry=M0X0 exits=M1X0
+REALROM exitwidth 809eba entry=M0X0 exits=M1X0
+REALROM exitwidth 80a1ef entry=M0X0 exits=M1X0
+REALROM exitwidth 80a224 entry=M0X0 exits=M1X0
+REALROM exitwidth 80adb8 entry=M0X0 exits=M1X0
+REALROM exitwidth 80aeb9 entry=M0X0 exits=M1X0
+REALROM exitwidth 80b07a entry=M0X0 exits=M1X0
+REALROM exitwidth 80b11a entry=M1X0 exits=M0X0
+REALROM exitwidth 80b16e entry=M0X0 exits=M1X0
+REALROM exitwidth 80b204 entry=M1X0 exits=M0X0
+REALROM exitwidth 80b2f1 entry=M1X0 exits=M0X0
+REALROM exitwidth 80b566 entry=M1X0 exits=M0X0
+REALROM exitwidth 80bbed entry=M1X0 exits=M0X0
+REALROM exitwidth 80bcd3 entry=M0X0 exits=M1X0
+REALROM exitwidth 80c001 entry=M0X0 exits=M1X0
+REALROM exitwidth 80c0a4 entry=M0X0 exits=M1X0
+REALROM exitwidth 80c196 entry=M0X0 exits=M1X0
+REALROM exitwidth 80c305 entry=M0X0 exits=M1X0
+REALROM exitwidth 80d186 entry=M0X0 exits=M1X0
+REALROM exitwidth 80da9c entry=M0X0 exits=M1X0
+REALROM exitwidth.truncated 40 of 369
+REALROM computed BRK 0xn sites=1 withTargets=1
+REALROM computed JML [!$0x4] sites=8 withTargets=6
+REALROM computed JML [!$0xc] sites=1 withTargets=0
+REALROM computed JML [!$0xn] sites=3 withTargets=3
+REALROM computed JMP (!$0xn,X) sites=350 withTargets=350
+REALROM computed JSR (!$0xn,X) sites=259 withTargets=259
+REALROM plp sites=487 paired=464 ambiguous=11 unpaired=12 stale=0
+REALROM dp operands=5380 known=38 withRef=38 knownWithRef=38
+REALROM dp writer TCD sites=3 knownAfter=3
+REALROM dp value 0000=38
+REALROM dp entry assumedPastUnknown=1 conflict=0
+REALROM long operands=1436 withRef=1436
+=== REALROM END ===
