@@ -149,8 +149,6 @@ REALROM block ROM_7A_8000 7a8000-7affff type=Default init=true overlay=false per
 REALROM block ROM_7B_8000 7b8000-7bffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_7C_8000 7c8000-7cffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_7D_8000 7d8000-7dffff type=Default init=true overlay=false perm=r-x vol=false
-REALROM block ROM_7E_8000 7e8000-7effff type=Default init=true overlay=false perm=r-x vol=false
-REALROM block ROM_7F_8000 7f8000-7fffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_80_8000_mirror 808000-80ffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=008000-00ffff mirrorOk=true
 REALROM block ROM_81_8000_mirror 818000-81ffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=018000-01ffff mirrorOk=true
 REALROM block ROM_82_8000_mirror 828000-82ffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=028000-02ffff mirrorOk=true
@@ -277,11 +275,12 @@ REALROM block ROM_FA_8000_mirror fa8000-faffff type=Byte_Mapped init=false overl
 REALROM block ROM_FB_8000_mirror fb8000-fbffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=7b8000-7bffff mirrorOk=true
 REALROM block ROM_FC_8000_mirror fc8000-fcffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=7c8000-7cffff mirrorOk=true
 REALROM block ROM_FD_8000_mirror fd8000-fdffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=7d8000-7dffff mirrorOk=true
-REALROM block ROM_FE_8000_mirror fe8000-feffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=7e8000-7effff mirrorOk=true
-REALROM block ROM_FF_8000_mirror ff8000-ffffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=7f8000-7fffff mirrorOk=true
-REALROM count blocks.total 261
+REALROM block ROM_FE_8000 fe8000-feffff type=Default init=true overlay=false perm=r-x vol=false
+REALROM block ROM_FF_8000 ff8000-ffffff type=Default init=true overlay=false perm=r-x vol=false
+REALROM block WRAM 7e0000-7fffff type=Default init=false overlay=false perm=rw- vol=false
+REALROM count blocks.total 260
 REALROM count blocks.overlay 0
-REALROM count blocks.byteMapped 130
+REALROM count blocks.byteMapped 128
 REALROM count blocks.initialized 128
 REALROM count blocks.volatile 3
 REALROM count blocks.mirrorMismatch 0

@@ -609,7 +609,9 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 	private List<Mirror> mirrorsOf(SnesAddressMap map, long canonical, long homeSize) {
 		List<Mirror> out = new ArrayList<>();
 		if (map.mapType() == MapType.LOROM) {
-			out.add(new Mirror(canonical + 0x800000L, canonical, homeSize));
+			if (canonical < 0x800000L) {   // $FE-$FF are homes of their own (grm-9nxj.79)
+				out.add(new Mirror(canonical + 0x800000L, canonical, homeSize));
+			}
 			return out;
 		}
 		if (map.mapType() == MapType.SA1) {

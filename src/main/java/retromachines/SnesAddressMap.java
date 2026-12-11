@@ -32,7 +32,9 @@ import retromachines.SnesRomHeader.MapType;
  * <ul>
  * <li><b>LoROM</b> maps 32 KiB chunks into the upper half of every bank: {@code $8000-$FFFF} of
  *     bank {@code b} shows file offset {@code b * 0x8000 + (addr - 0x8000)}. The cartridge's
- *     A15 is not connected, which is why the lower half of each bank is not ROM.</li>
+ *     A15 is not connected, which is why the lower half of each bank is not ROM. Banks
+ *     {@code $80-$FF} repeat {@code $00-$7F}, except that work RAM takes {@code $7E-$7F}: a
+ *     4 MiB image's last 64 KiB appears only at {@code $FE-$FF} (grm-9nxj.79).</li>
  * <li><b>HiROM</b> maps the ROM linearly into banks {@code $C0-$FF}: bank {@code b} at
  *     {@code addr} shows file offset {@code (b - 0xC0) * 0x10000 + addr}. Banks
  *     {@code $00-$3F} additionally show the UPPER HALF of the corresponding HiROM bank at
@@ -226,7 +228,13 @@ public final class SnesAddressMap {
 	/** Where a ROM file offset lives in its mapping's canonical (home) view. */
 	private long romHomeAddress(long fileOffset) {
 		return switch (mapType) {
-			case LOROM -> ((fileOffset / 0x8000) << 16) | (0x8000 + (fileOffset % 0x8000));
+			case LOROM -> {
+				long bank = fileOffset / 0x8000;
+				if (bank == 0x7E || bank == 0x7F) {
+					bank += 0x80;   // $7E-$7F are work RAM; only the high half shows these bytes
+				}
+				yield (bank << 16) | (0x8000 + (fileOffset % 0x8000));
+			}
 			case HIROM -> 0xC00000L + fileOffset;
 			// The first chunk's home is the $C0-$FF linear view, as HiROM. The second chunk has
 			// NO $C0-$FF address at all -- its home is the $40-$7D view, where the address and
@@ -273,10 +281,10 @@ public final class SnesAddressMap {
 				if (offset < 0x8000) {
 					return null;
 				}
-				int romBank = bank & 0x7F;
-				if (romBank > 0x7D) {
-					return null;
+				if (bank == 0x7E || bank == 0x7F) {
+					return null;   // work RAM; $FE-$FF still show the ROM
 				}
+				int romBank = bank & 0x7F;
 				fileOffset = romBank * 0x8000L + (offset - 0x8000);
 			}
 			case HIROM -> {

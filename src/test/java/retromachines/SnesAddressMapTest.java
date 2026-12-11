@@ -34,6 +34,38 @@ public class SnesAddressMapTest {
 
 	private static final long ONE_MB = 0x100000L;
 
+	// ---------------------------------------------------------------- all mappings
+
+	/**
+	 * grm-9nxj.79: every ROM byte's home shows that byte, and never sits on work RAM. A 4 MiB
+	 * LoROM image's last 64 KiB used to land on {@code $7E-$7F}.
+	 */
+	@Test
+	public void everyHomeAddressShowsItsOwnByteAndIsNotWorkRam() {
+		Object[][] cases = { { MapType.LOROM, 4 * ONE_MB }, { MapType.HIROM, 4 * ONE_MB },
+			{ MapType.EXHIROM, 6 * ONE_MB }, { MapType.SA1, 4 * ONE_MB } };
+		for (Object[] c : cases) {
+			long size = ((Number) c[1]).longValue();
+			SnesAddressMap map = new SnesAddressMap((MapType) c[0], size);
+			for (long file = 0; file < size; file += 0x8000) {
+				long home = map.homeAddressOf(file);
+				String at = c[0] + " file " + Long.toHexString(file);
+				assertEquals(at, Long.valueOf(file), map.fileOffsetOf(home));
+				assertEquals(at, Kind.ROM, map.kindOf(home));
+			}
+		}
+	}
+
+	/** Only the high half shows a 4 MiB LoROM image's last two banks. */
+	@Test
+	public void loRomTopBanksAppearOnlyAboveWorkRam() {
+		SnesAddressMap map = new SnesAddressMap(MapType.LOROM, 4 * ONE_MB);
+		assertEquals(0xFE8000, map.homeAddressOf(0x3F0000));
+		assertEquals(Long.valueOf(0x3F8000), map.fileOffsetOf(0xFF8000));
+		assertNull(map.fileOffsetOf(0x7E8000));
+		assertEquals(Kind.WRAM, map.kindOf(0x7F8000));
+	}
+
 	// ---------------------------------------------------------------- SA-1
 
 	/**
