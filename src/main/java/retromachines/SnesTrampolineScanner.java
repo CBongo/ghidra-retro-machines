@@ -453,13 +453,13 @@ final class SnesTrampolineScanner {
 			}
 			curRun = runStart(ins);
 			Register flag = (reg == 'X' || reg == 'Y') ? xf : mf;
-			int width = widthOf(ins, flag);
+			int width = widthOf(program, ins, flag);
 			if (width == 0) {
 				mark(t, null, ins);
 				mark(t + 1, null, ins);
 				continue;
 			}
-			Long value = reg == 'Z' ? Long.valueOf(0) : constantBefore(ins, reg, width);
+			Long value = reg == 'Z' ? Long.valueOf(0) : constantBefore(program, ins, reg, width);
 			for (int i = 0; i < width; i++) {
 				mark(t + i, value == null ? null : (int) ((value >> (8 * i)) & 0xFF), ins);
 			}
@@ -470,13 +470,8 @@ final class SnesTrampolineScanner {
 	private Address runStart(Instruction ins) {
 		Instruction cur = ins;
 		for (int step = 0; step < 64; step++) {
-			if (hasNonFallthroughEntry(cur)) {
-				break;
-			}
-			Instruction prev = cur.getPrevious();
-			if (prev == null || !cur.getAddress().equals(prev.getFallThrough()) ||
-				prev.getFlowType().isCall() || prev.getFlowType().isJump() ||
-				prev.getFlowType().isTerminal()) {
+			Instruction prev = straightLineBefore(program, cur);
+			if (prev == null) {
 				break;
 			}
 			cur = prev;
@@ -502,7 +497,7 @@ final class SnesTrampolineScanner {
 	}
 
 	/** Bytes a store writes: 1 when the flag is set (8-bit), 2 when clear, 0 if unknown. */
-	private int widthOf(Instruction ins, Register flag) {
+	static int widthOf(Program program, Instruction ins, Register flag) {
 		if (flag == null) {
 			return 0;
 		}
@@ -518,18 +513,11 @@ final class SnesTrampolineScanner {
 	 * preceding {@code LDA/LDX/LDY #imm} reached through fall-through instructions only, or null
 	 * when anything else touches the register first or control flow could enter in between.
 	 */
-	private Long constantBefore(Instruction store, char reg, int width) {
+	static Long constantBefore(Program program, Instruction store, char reg, int width) {
 		Instruction cur = store;
 		for (int step = 0; step < LOOKBACK; step++) {
-			if (hasNonFallthroughEntry(cur)) {
-				return null;
-			}
-			Instruction prev = cur.getPrevious();
-			if (prev == null || !cur.getAddress().equals(prev.getFallThrough())) {
-				return null;
-			}
-			if (prev.getFlowType().isCall() || prev.getFlowType().isJump() ||
-				prev.getFlowType().isTerminal()) {
+			Instruction prev = straightLineBefore(program, cur);
+			if (prev == null) {
 				return null;
 			}
 			// The register at the store's width (the decoded p-code writes exactly that width:
@@ -551,7 +539,21 @@ final class SnesTrampolineScanner {
 		return null;
 	}
 
-	private boolean hasNonFallthroughEntry(Instruction ins) {
+	/** The instruction that alone leads to {@code cur}, by falling into it, or null. */
+	static Instruction straightLineBefore(Program program, Instruction cur) {
+		if (hasNonFallthroughEntry(program, cur)) {
+			return null;
+		}
+		Instruction prev = cur.getPrevious();
+		if (prev == null || !cur.getAddress().equals(prev.getFallThrough()) ||
+			prev.getFlowType().isCall() || prev.getFlowType().isJump() ||
+			prev.getFlowType().isTerminal()) {
+			return null;
+		}
+		return prev;
+	}
+
+	private static boolean hasNonFallthroughEntry(Program program, Instruction ins) {
 		for (Reference r : program.getReferenceManager().getReferencesTo(ins.getAddress())) {
 			if (r.getReferenceType().isFlow() && !r.getReferenceType().isFallthrough()) {
 				return true;

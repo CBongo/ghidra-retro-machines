@@ -47,6 +47,7 @@ hardcoded.
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
 | What would finding some missing code entries buy: seed them, re-analyze, compare instruction counts, then show where flow stops next | `banktest/SeedEntriesProbe.java` (`GRM_SEED_ENTRIES`, optional `GRM_SEED_CONTEXT`; same sweep; grm-9nxj.73) |
+| What the SA-1 analyzers did on a cartridge: entries seeded, functions by SA-1 tag, references into I-RAM and low work RAM | `banktest/Sa1CensusProbe.java` (through `snes-rom-sweep.sh --analysis`; grm-9nxj.80) |
 | Who calls an unresolved pointer jump (`JML [dp]` thunk) and how each caller builds the pointer | `banktest/PointerThunkCallerProbe.java` (same sweep; `GRM_SITES`, `GRM_BACK`, `GRM_BODY=1`) |
 | Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/long_dispatch_scan.py --list <roms>` (list from `banktest/snes-sweep-list.py`) |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |

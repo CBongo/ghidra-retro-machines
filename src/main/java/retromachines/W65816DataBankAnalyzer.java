@@ -1399,7 +1399,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 
 		private boolean isReset(Address entry) {
 			for (Symbol sym : program.getSymbolTable().getSymbols(entry)) {
-				if (sym.getName().equals("RESET")) {
+				if (sym.getName().equals("RESET") || sym.getName().startsWith("SA1_RESET")) {
 					return true;
 				}
 			}
@@ -2194,6 +2194,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			Address to = program.getAddressFactory().getDefaultAddressSpace()
 					.getAddress(((long) dbr << 16) | off);
 			to = SnesRomLoader.foldSystemMirror(program, to);
+			to = SnesSa1.foldIram(program, ins.getMinAddress(), to);
 			if (!program.getMemory().contains(to)) {
 				return false;
 			}

@@ -256,6 +256,7 @@ public class W65816OperandReferenceAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		Address a = SnesRomLoader.foldSystemMirror(program, space.getAddress(to));
+		a = SnesSa1.foldIram(program, ins.getMinAddress(), a);
 		return program.getMemory().contains(a) ? a : null;
 	}
 

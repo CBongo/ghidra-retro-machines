@@ -2359,6 +2359,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			}
 			Address to = program.getAddressFactory().getDefaultAddressSpace()
 					.getAddress((dp + (off & 0xff)) & 0xffff);
+			to = SnesSa1.foldIram(program, ins.getMinAddress(), to);
 			for (Reference r : ins.getReferencesFrom()) {
 				if (r.isMemoryReference() && !r.getReferenceType().isFlow() &&
 					r.getToAddress().equals(to)) {
