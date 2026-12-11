@@ -92,6 +92,53 @@ public class W65816JumpTableArraysTest extends AbstractProgramTest {
 	}
 
 	/**
+	 * grm-9nxj.78 (Knights of the Round {@code $81:8043}): the last word is really the first two
+	 * opcodes of a routine whose callers are decoded after the table is laid. The call cuts the
+	 * table there, and the routine is decoded and made a function.
+	 */
+	@Test
+	public void aLaterCallIntoTheTailCutsTheTable() throws Exception {
+		// Word 3 is $8208 (PHP / .byte $82 ..): BRL +0 lands on the RTS after it.
+		builder.setBytes("0x8208", "60", false);
+		builder.setBytes("0x8106", "08 82 00 00 60", false);
+		dispatchAt("0x8000", 0x8100);
+		assertWordArray(0x8100, 4);
+
+		builder.setBytes("0x8020", "20 06 81 60", false);   // JSR $8106
+		builder.disassemble("0x8020", 4, true);
+		analyzeNothing();
+
+		assertWordArray(0x8100, 3);
+		assertEntryRefs(0x8100, 0x8200, 0x8210, 0x8220);
+		assertSiteTargets("0x8000", 0x8200, 0x8210, 0x8220);
+		assertEquals("PHP",
+			program.getListing().getInstructionAt(addr(0x8106)).getMnemonicString());
+		assertNotNull(program.getFunctionManager().getFunctionAt(addr(0x8106)));
+	}
+
+	/** A call whose target does not decode as code (here a BRK) is not evidence: nothing is cut. */
+	@Test
+	public void aCallToImplausibleCodeDoesNotCutTheTable() throws Exception {
+		dispatchAt("0x8000", 0x8100);
+		builder.setBytes("0x8020", "20 06 81 60", false);   // JSR $8106: 30 82 00 00, BMI / BRK
+		builder.disassemble("0x8020", 4, true);
+		analyzeNothing();
+		assertWordArray(0x8100, 4);
+	}
+
+	/** Entry 0 is vouched for by the dispatch: a call there never withdraws the table. */
+	@Test
+	public void aCallToEntryZeroDoesNotCutTheTable() throws Exception {
+		builder.setBytes("0x8208", "60", false);
+		builder.setBytes("0x8100", "08 82 10 82 20 82 30 82", false);
+		dispatchAt("0x8000", 0x8100);
+		builder.setBytes("0x8020", "20 00 81 60", false);   // JSR $8100
+		builder.disassemble("0x8020", 4, true);
+		analyzeNothing();
+		assertWordArray(0x8100, 4);
+	}
+
+	/**
 	 * grm-gipk.16.11 (Timecop {@code JSR ($AF90,X)} / {@code JSR ($AF92,X)}): two dispatches over
 	 * the same words, one entry apart. The lower table runs through the upper one's start; the upper
 	 * is the same words read from one entry over, so it shares the array rather than cutting it.

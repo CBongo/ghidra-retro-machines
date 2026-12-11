@@ -812,11 +812,17 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 	 * (FF2 {@code $03:BF43}'s table {@code $03:C11C} lies inside {@code $03:BCF5}'s, bounded at
 	 * {@code $03:C104} before the second dispatch was reached): the earlier table is cut where the
 	 * later one begins, so the later one finds its bytes free (grm-9nxj.5.8).
+	 *
+	 * <p>And a call decoded later may land inside the table (Knights of the Round {@code
+	 * $81:8043}, ten entries, read an eleventh from the first two opcodes of the routine at
+	 * {@code $81:8057}): a call into table data decodes nothing and leaves no bookmark, so the
+	 * reference itself is the evidence ({@link #calledInto}, grm-9nxj.78).
 	 */
 	private void repairOverreads(Program program, Map<Address, Set<Address>> tables,
 			Set<Address> tableStarts, Map<Address, Address> adopted, TaskMonitor monitor)
 			throws CancelledException {
 		Listing listing = program.getListing();
+		W65816WidthEffects effects = new W65816WidthEffects(program);
 		var bookmarks = program.getBookmarkManager();
 		for (Map.Entry<Address, Set<Address>> t : new ArrayList<>(tables.entrySet())) {
 			monitor.checkCancelled();
@@ -867,6 +873,16 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 						keep = k;
 						cutAt = other;
 					}
+				}
+			}
+			Map<Address, Instruction> called = calledInto(program, table, end, stride, effects);
+			Address calledAt = null;
+			for (Address c : called.keySet()) {
+				int k = (int) (c.subtract(table) / stride);
+				if (k < keep) {
+					keep = k;
+					cutAt = null;
+					calledAt = c;
 				}
 			}
 			if (keep == n) {
@@ -931,16 +947,68 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 						note(table, keep, kept.size(), context(program, in),
 							indexCap(listing, dp == null ? in : dp.index(), stride), stride) +
 							(cutAt != null ? "; shortened, another table starts at " + cutAt
-									: "; shortened, code later decoded past it"), COMMENT_PREFIX);
+									: calledAt != null
+											? "; shortened, a called routine starts at " + calledAt
+											: "; shortened, code later decoded past it"),
+						COMMENT_PREFIX);
 				}
 			}
 			for (Address c : conflicts) {
 				new DisassembleCommand(c, null, true).applyTo(program, monitor);
 			}
+			for (Map.Entry<Address, Instruction> c : called.entrySet()) {
+				Address entry = c.getKey();
+				if (listing.getInstructionAt(entry) == null) {
+					stampAndDisassemble(this, program, entry, context(program, c.getValue()),
+						monitor);
+				}
+				if (listing.getInstructionAt(entry) != null &&
+					program.getFunctionManager().getFunctionAt(entry) == null) {
+					new CreateFunctionCmd(entry).applyTo(program, monitor);
+				}
+			}
 			AnalyzerLog.info(this, "table " + table + " shortened from " + n + " to " + keep +
 				" entries: " + (cutAt != null ? "another table starts at " + cutAt
-						: "code later decoded at " + conflicts));
+						: calledAt != null
+								? "a routine called from " +
+									called.get(calledAt).getMinAddress() + " starts at " + calledAt
+								: "code later decoded at " + conflicts));
 		}
+	}
+
+	/**
+	 * grm-9nxj.78: the addresses past entry 0 of the table {@code table..end} that a decoded
+	 * direct call targets, in address order, each with its lowest-addressed caller. Entry 0 is
+	 * never asked about, as in {@link EntryReferences}: the dispatch itself vouches for it. A call
+	 * counts only when its target decodes as code at the caller's width, table bytes aside, so a
+	 * call that is itself misdecoded data does not cut a good table.
+	 */
+	private static Map<Address, Instruction> calledInto(Program program, Address table,
+			Address end, int stride, W65816WidthEffects effects) {
+		Map<Address, Instruction> called = new LinkedHashMap<>();
+		Address from = table.add(stride);
+		if (from.compareTo(end) > 0) {
+			return called;
+		}
+		ReferenceManager refs = program.getReferenceManager();
+		for (Address to : refs.getReferenceDestinationIterator(new AddressSet(from, end), true)) {
+			Instruction caller = null;
+			for (Reference r : refs.getReferencesTo(to)) {
+				if (!r.getReferenceType().isCall() || r.getReferenceType().isComputed()) {
+					continue;
+				}
+				Instruction in = program.getListing().getInstructionAt(r.getFromAddress());
+				if (in != null && !effects.emulation(in) &&
+					(caller == null || in.getMinAddress().compareTo(caller.getMinAddress()) < 0)) {
+					caller = in;
+				}
+			}
+			if (caller != null &&
+				implausibility(program, to, context(program, caller), table) == null) {
+				called.put(to, caller);
+			}
+		}
+		return called;
 	}
 
 	/**
@@ -1900,6 +1968,15 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 
 	/** Why {@code t} fails {@link #plausibleTarget}, or null when it passes (for decline logs). */
 	static String implausibility(Program program, Address t, Map<Register, Integer> ctx) {
+		return implausibility(program, t, ctx, null);
+	}
+
+	/**
+	 * As above, but the data at {@code ignoring} (null: none) does not count against {@code t}:
+	 * the table whose own extent is in question (grm-9nxj.78).
+	 */
+	private static String implausibility(Program program, Address t, Map<Register, Integer> ctx,
+			Address ignoring) {
 		Memory memory = program.getMemory();
 		MemoryBlock block = memory.getBlock(t);
 		// A byte-mapped mirror reports isInitialized() false even over ROM, and LoROM FastROM code
@@ -1913,7 +1990,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			return null;
 		}
 		if (listing.getInstructionContaining(t) != null ||
-			listing.getDefinedDataContaining(t) != null) {
+			dataBlocks(listing, t, ignoring)) {
 			return "inside " + listing.getCodeUnitContaining(t);
 		}
 		PseudoDisassembler pdis = new PseudoDisassembler(program);
@@ -1927,7 +2004,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					return null;   // merged into known code
 				}
 				if (listing.getInstructionContaining(a) != null ||
-					listing.getDefinedDataContaining(a) != null) {
+					dataBlocks(listing, a, ignoring)) {
 					return "runs into " + listing.getCodeUnitContaining(a) + " at " + a;
 				}
 			}
@@ -1984,6 +2061,12 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		return null;
+	}
+
+	/** Whether defined data other than the table at {@code ignoring} holds {@code a}. */
+	private static boolean dataBlocks(Listing listing, Address a, Address ignoring) {
+		Data d = listing.getDefinedDataContaining(a);
+		return d != null && !d.getMinAddress().equals(ignoring);
 	}
 
 	/** E/M/X at the dispatch. */
