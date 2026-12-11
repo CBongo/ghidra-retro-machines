@@ -95,6 +95,18 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 	private static final String MAP_PATH = "machines/snes.map";
 	/** The type archive built from the same YAML as {@link #MAP_PATH}. */
 	private static final String GDT_PATH = "machines/snes.gdt";
+	/** The same pair for an SA-1 cartridge: the SNES plus the SA-1's registers (grm-9nxj.67). */
+	private static final String SA1_MAP_PATH = "machines/snes-sa1.map";
+	private static final String SA1_GDT_PATH = "machines/snes-sa1.gdt";
+
+	/** SA-1 I-RAM: 2 KiB at {@code $3000} of every system bank. */
+	private static final long IRAM_START = 0x3000L;
+	private static final long IRAM_SIZE = 0x800L;
+	/** SA-1 BW-RAM: linear at {@code $40:0000}, its first 8 KiB also at {@code $6000}. */
+	private static final long BWRAM_START = 0x400000L;
+	private static final long BWRAM_MAX = 0x40000L;
+	private static final long BWRAM_WINDOW = 0x6000L;
+	private static final long BWRAM_WINDOW_SIZE = 0x2000L;
 
 	/** Work RAM: the flat 128 KiB at $7E-$7F, and the 8 KiB window mirrored into system banks. */
 	private static final long WRAM_START = 0x7E0000L;
@@ -334,6 +346,8 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		info.setString(DescriptorHints.SNES_MAPPING_PROPERTY, ProgramInfoDisplay.snesMappingText(
 			header.mapType(), header.fastRom(), header.mapTypeMatchesLocation(),
 			header.headerOffset()));
+		info.setString(DescriptorHints.SNES_CHIPSET_PROPERTY,
+			SnesRomHeader.chipsetText(header.chipset()));
 		info.setString(DescriptorHints.SNES_ROM_LAYOUT_PROPERTY,
 			layout.describe() + " (" + layoutMode.label() + ")");
 		log.appendMsg(NAME + ": " + header.title() + " -- " + header.mapType() +
@@ -352,6 +366,9 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		List<RomUnit> canonicalStarts =
 			createRomBlocks(program, space, provider, map, layout, log, monitor);
 		createWorkRam(program, space, log);
+		if (header.mapType() == MapType.SA1) {
+			createSa1Ram(program, space, header.ramSizeBytes(), mirrors, log);
+		}
 		if (mirrors) {
 			createRomMirrors(program, space, map, canonicalStarts, log);
 			createSystemMirrors(program, space, log);
@@ -360,7 +377,9 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			log.appendMsg(NAME + ": mirror blocks suppressed by option; addresses in " +
 				"banks $80-$FF will not resolve");
 		}
-		applyDescriptor(program, space, log);
+		boolean sa1 = header.mapType() == MapType.SA1;
+		applyDescriptor(program, space, sa1 ? SA1_MAP_PATH : MAP_PATH,
+			sa1 ? SA1_GDT_PATH : GDT_PATH, log);
 		createVectors(program, space, header, map, log);
 		disablePointerCodeCreation(program, log);
 		disablePointerDataCreation(program, log);
@@ -481,7 +500,13 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 
 		FileBytes fileBytes = MemoryBlockUtils.createFileBytes(program, provider, monitor);
 		long cartBytes = layout.cartBytes();
-		long unit = map.mapType() == MapType.LOROM ? 0x8000L : 0x10000L;
+		if (map.mapType() == MapType.SA1 && cartBytes > SnesAddressMap.SA1_VISIBLE) {
+			log.appendMsg(NAME + ": SA-1 image is over 4 MiB; only the first 4 MiB is mapped, as " +
+				"the Super MMC's power-on defaults show it");
+			cartBytes = SnesAddressMap.SA1_VISIBLE;
+		}
+		long unit = map.mapType() == MapType.LOROM || map.mapType() == MapType.SA1 ? 0x8000L
+				: 0x10000L;
 		List<RomUnit> starts = new ArrayList<>();
 		int blocks = 0;
 		for (long logical = 0; logical < cartBytes; logical += unit) {
@@ -587,6 +612,11 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			out.add(new Mirror(canonical + 0x800000L, canonical, homeSize));
 			return out;
 		}
+		if (map.mapType() == MapType.SA1) {
+			// The linear $C0-$FF view of the same bytes; $80-$BF are homes, not mirrors.
+			out.add(new Mirror(0xC00000L + map.fileOffsetOf(canonical), canonical, homeSize));
+			return out;
+		}
 		long bank = (canonical >> 16) & 0xFF;
 		if (homeSize <= 0x8000L) {
 			return out;
@@ -608,6 +638,55 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			out.add(new Mirror(((bank - 0x40) << 16) | 0x8000L, from, size));
 		}
 		return out;
+	}
+
+	/**
+	 * An SA-1 cartridge's two RAMs (grm-9nxj.67): 2 KiB of I-RAM at {@code $3000}, and BW-RAM of
+	 * the header's declared size at {@code $40:0000} with its first 8 KiB also at {@code $6000}
+	 * (the BMAPS register's power-on block). Both appear in every system bank; like low RAM they
+	 * are materialized in {@link #SYSTEM_MIRROR_BANKS} only.
+	 */
+	private void createSa1Ram(Program program, AddressSpace space, long bwRamBytes,
+			boolean mirrors, MessageLog log) {
+		MemoryBlockUtils.createUninitializedBlock(program, false, "SA1_IRAM",
+			space.getAddress(IRAM_START), IRAM_SIZE, "SA-1 internal RAM, shared by both CPUs",
+			NAME, true, true, false, log);
+		long bwSize = Math.min(bwRamBytes, BWRAM_MAX);
+		if (bwSize > 0) {
+			MemoryBlockUtils.createUninitializedBlock(program, false, "SA1_BWRAM",
+				space.getAddress(BWRAM_START), bwSize,
+				"SA-1 BW-RAM, shared by both CPUs (battery-backed on many cartridges)", NAME, true,
+				true, false, log);
+		}
+		if (!mirrors) {
+			return;
+		}
+		for (int bank : SYSTEM_MIRROR_BANKS) {
+			long base = ((long) bank) << 16;
+			if (bank != 0) {
+				mirrorRam(program, space, String.format("SA1_IRAM_%02X", bank), base + IRAM_START,
+					IRAM_START, IRAM_SIZE, log);
+			}
+			if (bwSize > 0) {
+				mirrorRam(program, space, String.format("SA1_BWRAM_%02X", bank),
+					base + BWRAM_WINDOW, BWRAM_START, Math.min(bwSize, BWRAM_WINDOW_SIZE), log);
+			}
+		}
+	}
+
+	private static void mirrorRam(Program program, AddressSpace space, String name, long at,
+			long from, long size, MessageLog log) {
+		try {
+			MemoryBlock block = program.getMemory().createByteMappedBlock(name,
+				space.getAddress(at), space.getAddress(from), size, false);
+			block.setRead(true);
+			block.setWrite(true);
+			block.setComment("Mirror of $" + Long.toHexString(from));
+		}
+		catch (Exception e) {
+			log.appendMsg(NAME + ": could not mirror $" + Long.toHexString(from) + " at $" +
+				Long.toHexString(at) + ": " + e.getMessage());
+		}
 	}
 
 	/** Low-RAM mirrors in the banks real code uses. */
@@ -635,14 +714,15 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			"system banks mirror the same registers and are left unmapped");
 	}
 
-	/** IO regions, their typed subregions, and the register names, from machines/snes.map. */
-	private void applyDescriptor(Program program, AddressSpace space, MessageLog log) {
+	/** IO regions, their typed subregions, and the register names, from {@code mapPath}. */
+	private void applyDescriptor(Program program, AddressSpace space, String mapPath,
+			String gdtPath, MessageLog log) {
 		JsonObject map;
 		try {
-			map = DescriptorResources.loadMap(MAP_PATH);
+			map = DescriptorResources.loadMap(mapPath);
 		}
 		catch (IOException e) {
-			log.appendMsg(NAME + ": descriptor " + MAP_PATH + " unreadable (" + e.getMessage() +
+			log.appendMsg(NAME + ": descriptor " + mapPath + " unreadable (" + e.getMessage() +
 				"); IO regions and register names will be missing");
 			return;
 		}
@@ -651,16 +731,16 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		// machine from the executable format, so a program without it is a program later
 		// passes cannot interpret.
 		program.getOptions(Program.PROGRAM_INFO)
-				.setString(DescriptorHints.MAP_PATH_PROPERTY, MAP_PATH);
+				.setString(DescriptorHints.MAP_PATH_PROPERTY, mapPath);
 
 		// The struct types (SNES_DMA_CHANNEL) live in the companion archive built from the same
 		// YAML. Without it the IO blocks still exist; only the in-place typing is skipped.
 		FileDataTypeManager gdtMgr = null;
 		try {
-			gdtMgr = DescriptorResources.openGdt(GDT_PATH);
+			gdtMgr = DescriptorResources.openGdt(gdtPath);
 		}
 		catch (IOException e) {
-			log.appendMsg(NAME + ": no data-type archive " + GDT_PATH + " (" + e.getMessage() +
+			log.appendMsg(NAME + ": no data-type archive " + gdtPath + " (" + e.getMessage() +
 				"); IO subregions will be untyped");
 		}
 		try {

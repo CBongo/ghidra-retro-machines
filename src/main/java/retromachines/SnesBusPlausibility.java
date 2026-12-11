@@ -41,11 +41,10 @@ import ghidra.program.model.symbol.RefType;
  * </ol>
  * Everything else is plausible: WRAM banks {@code $7E-$7F}, ROM, the registers, SRAM windows, and
  * every address this class has no opinion on. The test is conservative on purpose, because a
- * wrong "implausible" discards a true bank. Known limit: a cartridge with an enhancement chip
- * (SA-1 registers at {@code $2200-$23FF}, Super FX at {@code $3000-$32FF}) does decode part of
- * that hole; the loader does not model those chips today, so such a cartridge would be judged
- * wrongly here. The header's chipset byte is not recorded on the program, so there is no guard
- * for it yet.
+ * wrong "implausible" discards a true bank. An enhancement chip decodes part of that hole (SA-1:
+ * registers at {@code $2200-$23FF}, I-RAM at {@code $3000-$37FF}; Super FX: {@code $3000-$34FF}),
+ * in every system bank, so those ranges are plausible when the loader recorded such a chip
+ * ({@link DescriptorHints#SNES_CHIPSET_PROPERTY}, grm-9nxj.67).
  *
  * @see <a href="urn:bead:grm-2zlg">grm-2zlg</a>
  * @see <a href="urn:bead:grm-9nxj.59">grm-9nxj.59</a>
@@ -74,7 +73,19 @@ final class SnesBusPlausibility {
 		}
 		Address a = program.getAddressFactory().getDefaultAddressSpace()
 				.getAddress(((long) b << 16) | offset);
-		return !program.getMemory().contains(a);
+		return !program.getMemory().contains(a) && !chipDecodes(program, offset);
+	}
+
+	/** Whether the cartridge's enhancement chip answers at {@code offset} of a system bank. */
+	private static boolean chipDecodes(Program program, int offset) {
+		String text = DescriptorHints.programInfoString(program, DescriptorHints.SNES_CHIPSET_PROPERTY);
+		if (text == null) {
+			return false;
+		}
+		if (text.endsWith("(SA-1)")) {
+			return offset <= 0x23ff || (offset >= 0x3000 && offset <= 0x37ff);
+		}
+		return text.endsWith("(Super FX)") && offset >= 0x3000 && offset <= 0x34ff;
 	}
 
 	/**

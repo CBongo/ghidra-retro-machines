@@ -34,6 +34,40 @@ public class SnesAddressMapTest {
 
 	private static final long ONE_MB = 0x100000L;
 
+	// ---------------------------------------------------------------- SA-1
+
+	/**
+	 * grm-9nxj.67: the Super MMC's power-on windows. {@code $80-$BF} show the third and fourth
+	 * megabytes rather than mirroring {@code $00-$3F}, and {@code $C0-$FF} is the linear view.
+	 */
+	@Test
+	public void sa1ShowsFourChunksAtPowerOn() {
+		SnesAddressMap map = new SnesAddressMap(MapType.SA1, 4 * ONE_MB);
+
+		assertEquals(Long.valueOf(0), map.fileOffsetOf(0x008000));
+		assertEquals(Long.valueOf(ONE_MB), map.fileOffsetOf(0x208000));
+		assertEquals(Long.valueOf(2 * ONE_MB), map.fileOffsetOf(0x808000));
+		assertEquals(Long.valueOf(3 * ONE_MB), map.fileOffsetOf(0xA08000));
+		assertEquals(Long.valueOf(4 * ONE_MB - 1), map.fileOffsetOf(0xBFFFFF));
+		assertEquals(Long.valueOf(0x15986C), map.fileOffsetOf(0xD5986C));
+		assertNull("the low half is not ROM", map.fileOffsetOf(0x207FFF));
+		assertNull("$40-$7D is BW-RAM territory", map.fileOffsetOf(0x408000));
+		assertEquals(Kind.IO, map.kindOf(0x002220));
+	}
+
+	@Test
+	public void sa1HomesAreTheThirtyTwoKilobyteWindows() {
+		SnesAddressMap map = new SnesAddressMap(MapType.SA1, 4 * ONE_MB);
+
+		for (long file = 0; file < 4 * ONE_MB; file += 0x8000) {
+			long home = map.homeAddressOf(file);
+			assertEquals(Long.valueOf(file), map.fileOffsetOf(home));
+			assertEquals(home, map.canonicalAddressOf(0xC00000L + file));
+		}
+		assertEquals(0x3F8000, map.homeAddressOf(0x1F8000));
+		assertEquals(0x808000, map.homeAddressOf(0x200000));
+	}
+
 	// ---------------------------------------------------------------- LoROM
 
 	/** LoROM maps 32 KiB per bank into the bank's UPPER half: bank 0's ROM starts at $008000. */

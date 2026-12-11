@@ -145,6 +145,10 @@ Not for plain cartridges — but MMC-style enhancement carts are real bank switc
   weirdness rather than new information. Sources:
   [Super Famicom Development Wiki](https://wiki.superfamicom.org/sa-1-registers),
   [jsgroth's SNES coprocessor writeup](https://jsgroth.dev/blog/posts/snes-coprocessors-part-4/).
+  **Built (grm-9nxj.67, 2026-12-10) as a static layout, not as a mechanism:** `MapType.SA1` maps
+  the power-on defaults (chunks 0-3 at `$00-$1F`, `$20-$3F`, `$80-$9F`, `$A0-$BF`, plus the linear
+  `$C0-$FF` view), so `$80-$BF` is not a mirror of `$00-$3F` there. Kirby Super Star's boot code
+  writes exactly those defaults (0, 1, 2, 3). Run-time switching is still not modelled.
 - **S-DD1 and SPC7110** map ROM through bank registers in a similar spirit.
 - **SuperFX/GSU is NOT this.** It is a second processor with its own program bank register and its
   own memory view; the right shape for it is the SPC700 one — extract to a separate `Program`

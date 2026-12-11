@@ -102,6 +102,8 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 		HIROM,
 		/** Extended HiROM wiring for images larger than 4 MiB. */
 		EXHIROM,
+		/** SA-1's Super MMC at its power-on defaults; see {@link SnesAddressMap}. */
+		SA1,
 		/** A map-mode byte this class does not model; the loader must refuse rather than guess. */
 		UNKNOWN
 	}
@@ -151,7 +153,7 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 	 */
 	public boolean mapTypeMatchesLocation() {
 		return switch (mapType) {
-			case LOROM -> headerOffset == 0x7FC0;
+			case LOROM, SA1 -> headerOffset == 0x7FC0;
 			case HIROM -> headerOffset == 0xFFC0;
 			case EXHIROM -> headerOffset == 0x40FFC0;
 			case UNKNOWN -> false;
@@ -340,8 +342,9 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 	}
 
 	private static boolean matchesLocation(byte[] file, SnesImageLayout lay, int offset) {
-		return switch (mapTypeOf(byteAt(file, lay, offset + 0x15))) {
-			case LOROM -> offset == 0x7FC0;
+		return switch (mapTypeOf(byteAt(file, lay, offset + 0x15),
+			byteAt(file, lay, offset + 0x16))) {
+			case LOROM, SA1 -> offset == 0x7FC0;
 			case HIROM -> offset == 0xFFC0;
 			case EXHIROM -> offset == 0x40FFC0;
 			case UNKNOWN -> false;
@@ -393,7 +396,7 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 			sizeBytes(byteAt(file, lay, offset + 0x17)),
 			sizeBytes(byteAt(file, lay, offset + 0x18)), read16(file, lay, offset + 0x1E),
 			read16(file, lay, offset + 0x1C), checksumValid(file, lay, offset),
-			mapTypeOf(mapMode), (mapMode & 0x10) != 0, Map.copyOf(vectors), lay);
+			mapTypeOf(mapMode, chipset), (mapMode & 0x10) != 0, Map.copyOf(vectors), lay);
 	}
 
 	/**
@@ -406,18 +409,46 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 	}
 
 	/**
-	 * Map type from the low nibble. {@code 0x2} (LoROM + S-DD1) and {@code 0x3} (SA-1) are
-	 * LoROM-shaped for layout purposes and are reported as such; the coprocessor they imply is
-	 * the {@link #chipset} byte's business, and enhancement-chip banking is out of scope until
-	 * someone builds it (grm-9nxj.6 section 4).
+	 * Map type from the map mode's low nibble. {@code 0x2} (LoROM + S-DD1) is LoROM-shaped for
+	 * layout purposes and is reported as such. {@code 0x3} is SA-1 when the chipset byte agrees
+	 * (grm-9nxj.67); without an SA-1 chipset it stays LoROM, the layout it always got.
 	 */
-	private static MapType mapTypeOf(int mapMode) {
+	private static MapType mapTypeOf(int mapMode, int chipset) {
 		return switch (mapMode & 0x0F) {
-			case 0x0, 0x2, 0x3 -> MapType.LOROM;
+			case 0x0, 0x2 -> MapType.LOROM;
+			case 0x3 -> "SA-1".equals(coprocessorOf(chipset)) ? MapType.SA1 : MapType.LOROM;
 			case 0x1 -> MapType.HIROM;
 			case 0x5 -> MapType.EXHIROM;
 			default -> MapType.UNKNOWN;
 		};
+	}
+
+	/**
+	 * The enhancement chip a chipset byte names, or null for none: a low nibble of 3 or more means
+	 * "has a coprocessor", and the high nibble says which.
+	 *
+	 * @param chipset the raw chipset byte
+	 * @return the coprocessor's name, or {@code null}
+	 */
+	static String coprocessorOf(int chipset) {
+		if ((chipset & 0x0F) < 3) {
+			return null;
+		}
+		return switch (chipset >> 4) {
+			case 0x0 -> "DSP";
+			case 0x1 -> "Super FX";
+			case 0x2 -> "OBC1";
+			case 0x3 -> "SA-1";
+			case 0x4 -> "S-DD1";
+			case 0x5 -> "S-RTC";
+			default -> "other coprocessor";
+		};
+	}
+
+	/** The chipset byte as recorded on the program, e.g. {@code "0x35 (SA-1)"}. */
+	static String chipsetText(int chipset) {
+		String chip = coprocessorOf(chipset);
+		return String.format("0x%02x", chipset) + (chip == null ? "" : " (" + chip + ")");
 	}
 
 	private static int read16(byte[] file, SnesImageLayout lay, long at) {

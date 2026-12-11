@@ -1,0 +1,102 @@
+# SNES with an SA-1 cartridge (bead grm-9nxj.67): the plain machine plus the SA-1's registers.
+# SnesRomLoader picks this descriptor when the header says SA-1. The cartridge's ROM layout (the
+# Super MMC at its power-on defaults), I-RAM and BW-RAM are placed by the loader, since their sizes
+# come from the header; see SnesAddressMap. No windows here either: run-time Super MMC switching
+# is not modelled.
+#
+# Reference: SNESdev wiki / Super Famicom Development Wiki, SA-1 registers
+# (https://wiki.superfamicom.org/sa-1-registers).
+
+schema: 2
+
+include: fragments/snes-common.yaml
+
+system:
+  id: snes_sa1
+  name: "Super Nintendo Entertainment System (SA-1 cartridge)"
+  cpu:
+    language: "65816:LE:24:retro"
+
+memory:
+  regions:
+    - name: SA1_IO
+      start: 0x002200
+      end: 0x0023FF
+      kind: io
+      comment: "SA-1 registers: control, Super MMC, DMA, arithmetic, bit processing"
+
+symbols:
+  - set: sa1-registers
+    default: on
+    region: SA1_IO
+    provenance: "SA-1 register list (Super Famicom Development Wiki); factual address/name extraction"
+    inline:
+      - { addr: 0x002200, name: CCNT, kind: label, comment: "SA-1 CPU control: reset, wait, IRQ/NMI to the SA-1, message" }
+      - { addr: 0x002201, name: SIE, kind: label, comment: "S-CPU interrupt enable" }
+      - { addr: 0x002202, name: SIC, kind: label, comment: "S-CPU interrupt clear" }
+      - { addr: 0x002203, name: CRVL, kind: label, comment: "SA-1 reset vector low" }
+      - { addr: 0x002204, name: CRVH, kind: label, comment: "SA-1 reset vector high" }
+      - { addr: 0x002205, name: CNVL, kind: label, comment: "SA-1 NMI vector low" }
+      - { addr: 0x002206, name: CNVH, kind: label, comment: "SA-1 NMI vector high" }
+      - { addr: 0x002207, name: CIVL, kind: label, comment: "SA-1 IRQ vector low" }
+      - { addr: 0x002208, name: CIVH, kind: label, comment: "SA-1 IRQ vector high" }
+      - { addr: 0x002209, name: SCNT, kind: label, comment: "S-CPU control: IRQ to the S-CPU, vector selects, message" }
+      - { addr: 0x00220A, name: CIE, kind: label, comment: "SA-1 interrupt enable" }
+      - { addr: 0x00220B, name: CIC, kind: label, comment: "SA-1 interrupt clear" }
+      - { addr: 0x00220C, name: SNVL, kind: label, comment: "S-CPU NMI vector low" }
+      - { addr: 0x00220D, name: SNVH, kind: label, comment: "S-CPU NMI vector high" }
+      - { addr: 0x00220E, name: SIVL, kind: label, comment: "S-CPU IRQ vector low" }
+      - { addr: 0x00220F, name: SIVH, kind: label, comment: "S-CPU IRQ vector high" }
+      - { addr: 0x002210, name: TMC, kind: label, comment: "H/V timer control" }
+      - { addr: 0x002211, name: CTR, kind: label, comment: "SA-1 timer restart" }
+      - { addr: 0x002212, name: HCNTL, kind: label, comment: "H-count low" }
+      - { addr: 0x002213, name: HCNTH, kind: label, comment: "H-count high" }
+      - { addr: 0x002214, name: VCNTL, kind: label, comment: "V-count low" }
+      - { addr: 0x002215, name: VCNTH, kind: label, comment: "V-count high" }
+      - { addr: 0x002220, name: CXB, kind: label, comment: "Super MMC: chunk at $00-$1F and $C0-$CF" }
+      - { addr: 0x002221, name: DXB, kind: label, comment: "Super MMC: chunk at $20-$3F and $D0-$DF" }
+      - { addr: 0x002222, name: EXB, kind: label, comment: "Super MMC: chunk at $80-$9F and $E0-$EF" }
+      - { addr: 0x002223, name: FXB, kind: label, comment: "Super MMC: chunk at $A0-$BF and $F0-$FF" }
+      - { addr: 0x002224, name: BMAPS, kind: label, comment: "S-CPU BW-RAM block at $6000-$7FFF" }
+      - { addr: 0x002225, name: BMAP, kind: label, comment: "SA-1 BW-RAM block at $6000-$7FFF" }
+      - { addr: 0x002226, name: SBWE, kind: label, comment: "S-CPU BW-RAM write enable" }
+      - { addr: 0x002227, name: CBWE, kind: label, comment: "SA-1 BW-RAM write enable" }
+      - { addr: 0x002228, name: BWPA, kind: label, comment: "BW-RAM write-protected area" }
+      - { addr: 0x002229, name: SIWP, kind: label, comment: "S-CPU I-RAM write protection" }
+      - { addr: 0x00222A, name: CIWP, kind: label, comment: "SA-1 I-RAM write protection" }
+      - { addr: 0x002230, name: DCNT, kind: label, comment: "SA-1 DMA control" }
+      - { addr: 0x002231, name: CDMA, kind: label, comment: "Character-conversion DMA parameters" }
+      - { addr: 0x002232, name: SDAL, kind: label, comment: "DMA source address low" }
+      - { addr: 0x002233, name: SDAH, kind: label, comment: "DMA source address high" }
+      - { addr: 0x002234, name: SDAB, kind: label, comment: "DMA source address bank" }
+      - { addr: 0x002235, name: DDAL, kind: label, comment: "DMA destination address low" }
+      - { addr: 0x002236, name: DDAH, kind: label, comment: "DMA destination address high" }
+      - { addr: 0x002237, name: DDAB, kind: label, comment: "DMA destination address bank" }
+      - { addr: 0x002238, name: DTCL, kind: label, comment: "DMA transfer count low" }
+      - { addr: 0x002239, name: DTCH, kind: label, comment: "DMA transfer count high" }
+      - { addr: 0x00223F, name: BBF, kind: label, comment: "BW-RAM bitmap format" }
+      - { addr: 0x002240, name: BRF, kind: label, comment: "Bitmap register file, 16 bytes" }
+      - { addr: 0x002250, name: MCNT, kind: label, comment: "Arithmetic control: multiply, divide, accumulate" }
+      - { addr: 0x002251, name: MAL, kind: label, comment: "Multiplicand or dividend low" }
+      - { addr: 0x002252, name: MAH, kind: label, comment: "Multiplicand or dividend high" }
+      - { addr: 0x002253, name: MBL, kind: label, comment: "Multiplier or divisor low" }
+      - { addr: 0x002254, name: MBH, kind: label, comment: "Multiplier or divisor high" }
+      - { addr: 0x002258, name: VBD, kind: label, comment: "Variable-length bit processing control" }
+      - { addr: 0x002259, name: VDAL, kind: label, comment: "Variable-length data address low" }
+      - { addr: 0x00225A, name: VDAH, kind: label, comment: "Variable-length data address high" }
+      - { addr: 0x00225B, name: VDAB, kind: label, comment: "Variable-length data address bank" }
+      - { addr: 0x002300, name: SFR, kind: label, comment: "S-CPU flags: SA-1 status and message (read)" }
+      - { addr: 0x002301, name: CFR, kind: label, comment: "SA-1 flags: S-CPU status and message (read)" }
+      - { addr: 0x002302, name: HCRL, kind: label, comment: "H-count low (read)" }
+      - { addr: 0x002303, name: HCRH, kind: label, comment: "H-count high (read)" }
+      - { addr: 0x002304, name: VCRL, kind: label, comment: "V-count low (read)" }
+      - { addr: 0x002305, name: VCRH, kind: label, comment: "V-count high (read)" }
+      - { addr: 0x002306, name: MR1, kind: label, comment: "Arithmetic result, bits 0-7 (read)" }
+      - { addr: 0x002307, name: MR2, kind: label, comment: "Arithmetic result, bits 8-15 (read)" }
+      - { addr: 0x002308, name: MR3, kind: label, comment: "Arithmetic result, bits 16-23 (read)" }
+      - { addr: 0x002309, name: MR4, kind: label, comment: "Arithmetic result, bits 24-31 (read)" }
+      - { addr: 0x00230A, name: MR5, kind: label, comment: "Arithmetic result, bits 32-39 (read)" }
+      - { addr: 0x00230B, name: OF, kind: label, comment: "Arithmetic overflow flag (read)" }
+      - { addr: 0x00230C, name: VDPL, kind: label, comment: "Variable-length data port low (read)" }
+      - { addr: 0x00230D, name: VDPH, kind: label, comment: "Variable-length data port high (read)" }
+      - { addr: 0x00230E, name: VC, kind: label, comment: "SA-1 version code (read)" }

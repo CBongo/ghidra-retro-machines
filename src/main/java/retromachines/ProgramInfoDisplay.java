@@ -109,6 +109,7 @@ final class ProgramInfoDisplay {
 			case LOROM -> "LoROM";
 			case HIROM -> "HiROM";
 			case EXHIROM -> "ExHiROM";
+			case SA1 -> "SA-1";
 			case UNKNOWN -> "unknown";
 		};
 		StringBuilder sb = new StringBuilder(name);

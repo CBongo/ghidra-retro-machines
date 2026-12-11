@@ -121,6 +121,26 @@ public class SnesRomHeaderTest {
 		assertEquals(4 * 1024 * 1024, header.romSizeBytes());
 	}
 
+	/** {@code Kirby Super Star}: map mode $23 with an SA-1 chipset (grm-9nxj.67). */
+	@Test
+	public void detectsSa1() {
+		SnesRomHeader header = SnesRomHeader.parse(
+			image(0x400000, 0x7FC0, "KIRBY SUPER DELUXE", 0x23, 0x35, 0x0C, false));
+		assertNotNull(header);
+		assertEquals(MapType.SA1, header.mapType());
+		assertTrue(header.mapTypeMatchesLocation());
+		assertEquals("0x35 (SA-1)", SnesRomHeader.chipsetText(header.chipset()));
+	}
+
+	/** Map mode $23 without an SA-1 chipset byte keeps the LoROM layout. */
+	@Test
+	public void mapMode23WithoutAnSa1ChipsetIsLoRom() {
+		SnesRomHeader header = SnesRomHeader.parse(
+			image(0x80000, 0x7FC0, "NOT SA1", 0x23, 0x02, 0x09, false));
+		assertNotNull(header);
+		assertEquals(MapType.LOROM, header.mapType());
+	}
+
 	@Test
 	public void detectsExHiRom() {
 		byte[] file = image(0x600000, 0x40FFC0, "EXHIROM TITLE", 0x35, 0x02, 0x0D, false);

@@ -142,6 +142,13 @@ final class DescriptorHints {
 	static final String SNES_MAPPING_PROPERTY = "SNES Mapping";
 
 	/**
+	 * The SNES header's chipset byte, recorded by {@link SnesRomLoader} as
+	 * {@link SnesRomHeader#chipsetText} gives it, e.g. {@code "0x35 (SA-1)"} (grm-9nxj.67).
+	 * {@link SnesBusPlausibility} reads the byte back.
+	 */
+	static final String SNES_CHIPSET_PROPERTY = "SNES Chipset";
+
+	/**
 	 * Display-only SNES file arrangement chosen by {@link SnesRomLoader}: the layout description
 	 * and which option mode (Auto/Off/Force) decided it.
 	 */

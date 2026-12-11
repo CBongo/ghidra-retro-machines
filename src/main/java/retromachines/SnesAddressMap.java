@@ -54,6 +54,15 @@ import retromachines.SnesRomHeader.MapType;
  * throughout, which is right below 4 MiB and, above it, produced {@code $C00000 + fileOffset}
  * addresses past the end of the 24-bit space that wrapped onto bank $00.
  *
+ * <p><b>SA-1</b> (grm-9nxj.67) maps ROM through the Super MMC, whose four registers (CXB, DXB, EXB,
+ * FXB at {@code $2220-$2223}) each pick a 1 MiB chunk. At power-on they select chunks 0-3 in order,
+ * and that is what is modelled: {@code $00-$1F}, {@code $20-$3F}, {@code $80-$9F} and
+ * {@code $A0-$BF} show chunks 0, 1, 2 and 3 as LoROM-style 32 KiB windows, and {@code $C0-$FF}
+ * shows all 4 MiB linearly. So {@code $80-$BF} is NOT a mirror of {@code $00-$3F}, unlike every
+ * other mapping here. Not modelled: a game rewriting those registers at run time, and ROM past
+ * 4 MiB, which no power-on window shows. The home view is the 32 KiB windows, where the CPU's
+ * vectors and most code run.
+ *
  * <p><b>Mirroring.</b> Banks {@code $80-$FF} mirror {@code $00-$7F} (the FastROM half), and the
  * first 8 KiB of work RAM is mirrored into {@code $0000-$1FFF} of the system banks. Mirrors are
  * reported as such by {@link #canonicalAddressOf}, which is what lets a loader materialize one
@@ -73,7 +82,7 @@ public final class SnesAddressMap {
 		ROM,
 		/** Work RAM: the full 128 KiB at {@code $7E-$7F}, or its low mirror in a system bank. */
 		WRAM,
-		/** PPU/APU ({@code $2100-$21FF}) or CPU/DMA ({@code $4200-$43FF}) registers. */
+		/** PPU/APU ({@code $2100-$21FF}), CPU/DMA ({@code $4200-$43FF}) or SA-1 registers. */
 		IO,
 		/** Nothing this class models -- open bus, SRAM, or an expansion chip's window. */
 		UNMODELLED
@@ -83,6 +92,10 @@ public final class SnesAddressMap {
 	/** ExHiROM's split point: file offsets below this are the first chunk, at or above the
 	 *  second. Also the file offset of an ExHiROM header, since $00:FFC0 reads the second. */
 	private static final long EXHIROM_CHUNK = 0x400000L;
+	/** The ROM an SA-1 cartridge's power-on Super MMC windows can show. */
+	static final long SA1_VISIBLE = 0x400000L;
+	/** SA-1 file offsets below this have their home in $00-$3F, at or above it in $80-$BF. */
+	private static final long SA1_LOW_WINDOWS = 0x200000L;
 	private static final long WRAM_START = 0x7E0000L;
 	private static final long WRAM_SIZE = 0x20000L;
 
@@ -140,6 +153,9 @@ public final class SnesAddressMap {
 				return Kind.WRAM;             // the low mirror of $7E0000
 			}
 			if ((offset >= 0x2100 && offset <= 0x21FF) || (offset >= 0x4200 && offset <= 0x43FF)) {
+				return Kind.IO;
+			}
+			if (mapType == MapType.SA1 && offset >= 0x2200 && offset <= 0x23FF) {
 				return Kind.IO;
 			}
 		}
@@ -216,6 +232,10 @@ public final class SnesAddressMap {
 			// NO $C0-$FF address at all -- its home is the $40-$7D view, where the address and
 			// the file offset are numerically equal.
 			case EXHIROM -> fileOffset < EXHIROM_CHUNK ? 0xC00000L + fileOffset : fileOffset;
+			case SA1 -> {
+				long bank = fileOffset / 0x8000 + (fileOffset < SA1_LOW_WINDOWS ? 0 : 0x40);
+				yield (bank << 16) | (0x8000 + (fileOffset % 0x8000));
+			}
 			default -> fileOffset;
 		};
 	}
@@ -292,6 +312,18 @@ public final class SnesAddressMap {
 				}
 				else if (bank >= 0x80 && bank <= 0xBF && offset >= 0x8000) {
 					fileOffset = (bank - 0x80) * BANK + offset;                  // first chunk
+				}
+				else {
+					return null;
+				}
+			}
+			case SA1 -> {
+				if (bank >= 0xC0) {
+					fileOffset = (bank - 0xC0) * BANK + offset;    // the linear view
+				}
+				else if (isSystemBank(bank) && offset >= 0x8000) {
+					int window = bank < 0x80 ? bank : bank - 0x40;
+					fileOffset = window * 0x8000L + (offset - 0x8000);
 				}
 				else {
 					return null;
