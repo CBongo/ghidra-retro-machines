@@ -232,6 +232,12 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
+- [ ] **Which Apple II programs should we test against?** (`grm-1.10.17` P3). Your Apple II image
+      folder is mostly system disks, GEOS and Oregon Trail, with no IIgs software. Name two or three
+      titles you care about (ideally one IIe/IIc and one IIgs) and say where the images are. The
+      answer also decides whether boot-sector disks (`grm-1.10.7`), .woz/.nib images (`grm-1.10.19`)
+      or ShrinkIt archives (`grm-1.10.20`) matter. "Oregon Trail is fine" is a valid answer.
+
 - [ ] **Change-scoped real-ROM sets: rule on proposal 3** (`grm-949h` P3; its hotspot children
       `.1`-`.4` stay agent work). The proposal is a path -> set map so a change runs only the
       real-ROM sets it can move: 65816 analyzers and `data/languages/65816*` -> `snes` +
