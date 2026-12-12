@@ -15,6 +15,7 @@
  */
 package retromachines;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -34,11 +35,14 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.lang.Register;
+import ghidra.app.util.PseudoDisassembler;
+import ghidra.app.util.PseudoDisassemblerContext;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.FlowOverride;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.FlowType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -180,7 +184,7 @@ public class W65816InlineJumpTableAnalyzer extends AbstractAnalyzer {
 			r = W65816JumpTables.trimUnused(W65816JumpTables.scoreRecords(table.getOffset(), 3, cap,
 				i -> W65816JumpTableAnalyzer.longTarget(program.getMemory(), table.add(3L * i)),
 				b -> bytesFree(program, table.getNewAddress(b)),
-				t -> W65816JumpTableAnalyzer.plausibleTarget(program, table.getNewAddress(t), ctx),
+				t -> plausible(program, table, table.getNewAddress(t), ctx),
 				i -> EntryReferences.find(program, table.add(3L * i), extent, ownSet)));
 		}
 		else {
@@ -188,14 +192,112 @@ public class W65816InlineJumpTableAnalyzer extends AbstractAnalyzer {
 			r = W65816JumpTables.trimUnused(W65816JumpTables.score(table.getOffset(), bank, cap, false,
 				true, i -> W65816JumpTableAnalyzer.word(program.getMemory(), table.add(2L * i)),
 				b -> bytesFree(program, table.getNewAddress(b)),
-				t -> W65816JumpTableAnalyzer.plausibleTarget(program, table.getNewAddress(t), ctx),
+				t -> plausible(program, table, table.getNewAddress(t), ctx),
 				i -> EntryReferences.find(program, table.add(2L * i), extent, ownSet)));
 		}
 		endedBy[0] = r.endedBy();
 		if (r.endedBy() == null || r.targets().size() >= cap) {
 			return null;
 		}
-		return new ArrayList<>(r.targets());
+		List<Long> targets = new ArrayList<>(r.targets());
+		if (r.endedBy() == W65816JumpTables.End.ABOVE_TABLE_TARGET) {
+			int n = trimAtHandlerRead(program, table, stride, targets, ctx);
+			targets = new ArrayList<>(targets.subList(0, n));
+		}
+		return targets;
+	}
+
+	/**
+	 * How many entries survive a handler reading the bytes between the table and its lowest target.
+	 * A table that ends only because its entries reach the lowest target can have a data table
+	 * between it and its first handler (SMW $03:C81C: four entries, then four bytes the handler at
+	 * $C828 reads with {@code LDA $C824,Y}); those bytes decode as plausible entries. The handler is
+	 * not decoded yet, so look at its straight-line start: an absolute operand inside the claimed
+	 * extent cuts the table there.
+	 */
+	private static int trimAtHandlerRead(Program program, Address table, int stride,
+			List<Long> targets, Map<Register, Integer> ctx) {
+		int n = targets.size();
+		long lowest = Long.MAX_VALUE;
+		for (long t : targets) {
+			if (t != W65816JumpTables.UNUSED_ENTRY && t > table.getOffset()) {
+				lowest = Math.min(lowest, t);
+			}
+		}
+		if (lowest == Long.MAX_VALUE) {
+			return n;
+		}
+		long lo = table.getOffset() & 0xffffL;
+		long end = lo + (long) stride * n;
+		PseudoDisassembler pdis = new PseudoDisassembler(program);
+		Address a = table.getNewAddress(lowest);
+		for (int i = 0; i < 16 && a != null; i++) {
+			PseudoDisassemblerContext pctx =
+				new PseudoDisassemblerContext(program.getProgramContext());
+			for (Map.Entry<Register, Integer> c : ctx.entrySet()) {
+				pctx.setValue(c.getKey(), a, BigInteger.valueOf(c.getValue()));
+			}
+			Instruction in;
+			try {
+				in = pdis.disassemble(a, pctx, false);
+			}
+			catch (Exception e) {
+				return n;
+			}
+			if (in == null) {
+				return n;
+			}
+			String mn = in.getMnemonicString();
+			if (mn.equals("REP") || mn.equals("SEP") || mn.equals("PLP") || mn.equals("XCE")) {
+				return n;
+			}
+			if (in.getNumOperands() > 0 &&
+				in.getDefaultOperandRepresentation(0).startsWith("!") &&
+				!in.getDefaultOperandRepresentation(0).startsWith("!>")) {
+				for (Object o : in.getOpObjects(0)) {
+					if (o instanceof Scalar sc && (sc.getUnsignedValue() & ~0xffffL) == 0) {
+						long v = sc.getUnsignedValue();
+						if (v >= lo && v < end) {
+							n = Math.min(n, (int) ((v - lo) / stride));
+						}
+					}
+				}
+			}
+			FlowType ft = in.getFlowType();
+			if (ft.isTerminal() || (ft.isJump() && !ft.isConditional()) || !in.hasFallthrough()) {
+				break;
+			}
+			a = in.getFallThrough();
+		}
+		return n;
+	}
+
+	/**
+	 * {@link W65816JumpTableAnalyzer#plausibleTarget}, except that a target inside an instruction of
+	 * the table's own mis-decode passes. That run is fall-through from the JSL and is about to be
+	 * cleared; a first entry pointing just past the table (SMW $0D:A41A, whose handler follows the
+	 * table) lands in its overhang, since the mis-decode does not stop at the table's end.
+	 */
+	private static boolean plausible(Program program, Address table, Address t,
+			Map<Register, Integer> ctx) {
+		if (W65816JumpTableAnalyzer.plausibleTarget(program, t, ctx)) {
+			return true;
+		}
+		Listing listing = program.getListing();
+		Instruction hit = listing.getInstructionContaining(t);
+		if (hit == null || hit.getMinAddress().compareTo(table) < 0) {
+			return false;
+		}
+		Instruction in = listing.getInstructionAt(table);
+		while (in != null && in.getMinAddress().compareTo(hit.getMinAddress()) < 0 &&
+			in.getMaxAddress().next() != null) {
+			Address next = in.getFallThrough();
+			if (next == null) {
+				return false;
+			}
+			in = listing.getInstructionAt(next);
+		}
+		return in != null && in.getMinAddress().equals(hit.getMinAddress());
 	}
 
 	/**

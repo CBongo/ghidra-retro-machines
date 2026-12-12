@@ -195,4 +195,18 @@ public class W65816InlineJumpTableTest extends AbstractProgramTest {
 		builder.disassemble("0x8080", 27, false);
 		assertNull(shapeAt(0x8080));
 	}
+
+	@Test
+	public void firstHandlerJustPastTheTableSurvivesTheMisdecodeOverhang() throws Exception {
+		// Entry 0 is the byte after the table (SMW $0D:A41A). The table's own mis-decode
+		// (PHP; STA ($10,X); BRL) runs one instruction past the table, so that target is "inside"
+		// an instruction until the table is cleared.
+		Address jsl = site("0x8100", 0x8000, "08 81 10 82 6b ea");
+		assertNotNull(program.getListing().getInstructionContaining(addr(0x8108)));
+		analyze(jsl);
+		Address table = addr(0x8104);
+		assertTable(table, 2, 2);
+		assertRef(table, 2, 0, 0x8108);
+		assertRef(table, 2, 1, 0x8210);
+	}
 }

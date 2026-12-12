@@ -19,8 +19,8 @@ REALROM ops REP 2253
 REALROM ops RTI 13
 REALROM ops SEP 2255
 REALROM ops XCE 4
-REALROM bookmarks.error 6
-REALROM bookmark      4 Bad Instruction: Multiple flows produced inconsistent instruction prototype at # - possibly due to inconsistent context (flow from #)
+REALROM bookmarks.error 5
+REALROM bookmark      3 Bad Instruction: Multiple flows produced inconsistent instruction prototype at # - possibly due to inconsistent context (flow from #)
 REALROM bookmark      2 Bad Instruction: Failed to disassemble at # due to conflicting instruction at # (flow from #)
 REALROM vector NATIVE_COP 00ffff code=no function=false
 REALROM vector NATIVE_BRK 00ffff code=no function=false

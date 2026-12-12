@@ -792,6 +792,7 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 		// immediates instead (measured on CT $C1:03B2). Hence every flag is written (ctx_DF too,
 		// grm-hf5h.31: a wiped D would silently drop the decimal arm of ADC/SBC). No
 		// repair pass: it would re-parse the call and flow its stale context straight back in.
+		dropStaleFlowErrors(program, forwardFlow(program.getListing(), cont));
 		new ClearFlowAndRepairCmd(cont, false, false, false).applyTo(program, monitor);
 		for (Map.Entry<Register, Integer> s : full.entrySet()) {
 			try {
@@ -805,6 +806,41 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		new DisassembleCommand(cont, null, true).applyTo(program, monitor);
+	}
+
+	/**
+	 * Removes the disassembler's Error bookmarks whose flow came from an instruction in {@code
+	 * stale}, the decode about to be cleared. A continuation decoded at the wrong width (SMW
+	 * $00:ECD6: {@code SBC #imm} three bytes long, so its next instruction lands inside the real
+	 * {@code STA}) leaves such a bookmark at an address the clear never covers, because the failed
+	 * decode created no instruction there. The re-decode reports again whatever is still wrong.
+	 */
+	private static void dropStaleFlowErrors(Program program, Set<Address> stale) {
+		if (stale.isEmpty()) {
+			return;
+		}
+		Set<String> names = new java.util.HashSet<>();
+		for (Address a : stale) {
+			names.add(a.toString());
+		}
+		var bookmarks = program.getBookmarkManager();
+		List<ghidra.program.model.listing.Bookmark> drop = new ArrayList<>();
+		var it = bookmarks.getBookmarksIterator(BookmarkType.ERROR);
+		while (it.hasNext()) {
+			var bm = it.next();
+			String c = bm.getComment();
+			int at = c == null ? -1 : c.lastIndexOf("(flow from ");
+			if (at < 0 || !c.endsWith(")")) {
+				continue;
+			}
+			String src = c.substring(at + "(flow from ".length(), c.length() - 1);
+			if (names.contains(src)) {
+				drop.add(bm);
+			}
+		}
+		for (var bm : drop) {
+			bookmarks.removeBookmark(bm);
+		}
 	}
 
 	private static String describe(Map<Register, Integer> stamp) {
