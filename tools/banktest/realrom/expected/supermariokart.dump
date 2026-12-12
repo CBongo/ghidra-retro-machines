@@ -47,8 +47,9 @@ REALROM block ROM_C4_0000 c40000-c4ffff type=Default init=true overlay=false per
 REALROM block ROM_C5_0000 c50000-c5ffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_C6_0000 c60000-c6ffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_C7_0000 c70000-c7ffff type=Default init=true overlay=false perm=r-x vol=false
+REALROM block SRAM 306000-3067ff type=Default init=false overlay=false perm=rw- vol=false
 REALROM block WRAM 7e0000-7fffff type=Default init=false overlay=false perm=rw- vol=false
-REALROM count blocks.total 30
+REALROM count blocks.total 31
 REALROM count blocks.overlay 0
 REALROM count blocks.byteMapped 18
 REALROM count blocks.initialized 8

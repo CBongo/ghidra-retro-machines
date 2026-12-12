@@ -93,6 +93,24 @@ public class SnesCartSramTest extends AbstractProgramTest {
 	}
 
 	@Test
+	public void dspBoardsKeepOrdinarySramPlacement() {
+		// grm-9nxj.84: chipset 0x05 (DSP) HiROM, as Super Mario Kart; 0x04 is DSP + ROM + RAM.
+		sram(MapType.HIROM, 0x05, 0x800);
+		assertEquals(0x800, block(0x306000).getSize());
+		assertFold(0xb06010, 0x306010);
+		sram(MapType.LOROM, 0x04, 0x2000);
+		assertEquals(0x2000, block(0x700000).getSize());
+	}
+
+	@Test
+	public void otherCoprocessorsStillGetNoBlock() {
+		sram(MapType.LOROM, 0x25, 0x2000); // OBC1
+		sram(MapType.HIROM, 0x55, 0x2000); // S-RTC
+		sram(MapType.HIROM, 0x45, 0x2000); // S-DD1
+		assertEquals(null, program.getMemory().getBlock("SRAM"));
+	}
+
+	@Test
 	public void loRomMirrorsFold() {
 		sram(MapType.LOROM, 0x02, 0x800);
 		assertFold(0x700123, 0x700123);

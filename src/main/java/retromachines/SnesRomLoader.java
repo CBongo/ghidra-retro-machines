@@ -704,6 +704,16 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			return;
 		}
 		String chip = SnesRomHeader.coprocessorOf(chipset);
+		// DSP-n boards (grm-9nxj.84): fullsnes "I/O Map" overview puts the DSP-n at 6000h-7FFFh on
+		// HiROM boards (banks $00-$1F), at $30-$3F:8000h-FFFFh on LoROM boards and at $60-$6F on
+		// 2 MB LoROM boards, while SRAM stays at HiROM 30h-3Fh,B0h-BFh:6000h-7FFFh and LoROM
+		// 70h-7Dh,F0h-FFh:0000h-7FFFh. None of those overlap, so the ordinary placement applies.
+		// Declined (no unambiguous placement in the doc): OBC1 (its SRAM is at 6000h-7FFFh in the
+		// low banks, not $70), S-RTC, Super FX, S-DD1, SPC7110, Cx4, and ExHiROM (SRAM bank not
+		// found in the documentation consulted).
+		if ("DSP".equals(chip)) {
+			chip = null;
+		}
 		if (chip != null || (mapType != MapType.LOROM && mapType != MapType.HIROM)) {
 			log.appendMsg(NAME + ": cartridge SRAM block not created for " + mapType +
 				(chip == null ? "" : " with " + chip) + " (placement not modelled)");
