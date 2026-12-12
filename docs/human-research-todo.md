@@ -213,6 +213,9 @@ Blocked on judgment, not effort.
       not seen on the others. Options: (a) leave as is; (b) canonicalize every low-RAM reference
       to `7E:xxxx` (IO stays on `00`/`80`); (c) merge xrefs onto `7E` for presentation only. Weigh
       decompiler output, label propagation, golden churn, and what SNES docs and emulators show.
+      The same question exists for ROM (from `grm-9nxj.36`): a FastROM title's long operands land
+      on the `$80+` byte-mapped mirror, a SlowROM title's on the canonical block. Say whether ROM
+      mirrors follow the rule you pick for low RAM.
 
 - [ ] **PETSCII strings: how should control codes and no-glyph bytes render?** (`grm-g3wi` P4).
       In BASIC text runs, control codes show as Ghidra's inline hex (`02h`) and unshifted-graphics

@@ -158,6 +158,21 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		assertEquals(RefType.READ, r.getReferenceType());
 	}
 
+	/** grm-9nxj.36: an I/O register target is a reference like any other, typed by access. */
+	@Test
+	public void absLongIoRegisterTargetGetsReference() throws Exception {
+		builder.createMemory("IO_00_2100", "0x2100", 0x100);
+		runLong("8f 00 21 00 af 37 21 00");   // STA $002100 (INIDISP) ; LDA $002137 (SLHV)
+		Reference w = dataRef(0x8000);
+		assertNotNull(w);
+		assertEquals(addr(0x2100), w.getToAddress());
+		assertEquals(RefType.WRITE, w.getReferenceType());
+		Reference r = dataRef(0x8004);
+		assertNotNull(r);
+		assertEquals(addr(0x2137), r.getToAddress());
+		assertEquals(RefType.READ, r.getReferenceType());
+	}
+
 	@Test
 	public void absLongOutsideMemoryGetsNoReference() throws Exception {
 		runLong("af 00 00 7f");   // LDA $7f0000: no block there

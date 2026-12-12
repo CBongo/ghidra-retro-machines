@@ -46,6 +46,7 @@ hardcoded.
 | Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
 | Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
+| Why does a 65816 absolute-long operand have no data reference (missing block, misdecode, open bus) | `banktest/LongRefMissProbe.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
 | What would finding some missing code entries buy: seed them, re-analyze, compare instruction counts, then show where flow stops next | `banktest/SeedEntriesProbe.java` (`GRM_SEED_ENTRIES`, optional `GRM_SEED_CONTEXT`; same sweep; grm-9nxj.73) |
@@ -112,7 +113,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 - Bookmarks: `ErrorBookmarkProbe` (every Error bookmark, with the flow source it names).
 - No-return: `NoReturnProbe`, `NoReturnEvidenceProbe`, `NoReturnFlagCensus`,
   `DispatchRepairProbe`.
-- 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`,
+- 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`, `LongRefMissProbe`,
   `W65816ConflictProbe`, `W65816TableDump`, `W65816WidthDump`, `RtiTargetProbe`,
   `FlowEndProbe` (any CPU; where decoded flow stops), `SeedEntriesProbe` (any CPU; instruction
   count before/after seeding given entries), `PointerThunkCallerProbe`.
