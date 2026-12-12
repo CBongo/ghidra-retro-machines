@@ -183,13 +183,6 @@ Blocked on judgment, not effort.
       model the fall-through into the switched-in copy (a cross-space fall-through override is
       ruled out, because the decompiler cannot follow it). The bead has the witnesses.
 
-- [ ] **Far-call stub runs: should every stub in a recognised run become an entry?**
-      (`grm-m06g` P4). dodge's fixed bank holds a run of far-call stubs at `$FA00-$FBF1`. Some have
-      no static caller (e.g. `$FB1B` -> bank 3 `$8003` -> `JMP $A28B`, code you confirmed real
-      but never saw run). Treating every stub in a same-shape run as an entry would recover those
-      blocks, at some risk of seeding data as code if a run is misrecognised. Is recovering
-      unreached but real code worth a heuristic entry rule? Yes, no, or only behind a hint.
-
 - [ ] **SNES low RAM: canonical `7E:xxxx`, or keep the `00:`/`80:` mirror?** (`grm-9nxj.64` P4).
       One WRAM variable's xrefs can be split across `00:`, `80:` and `7E:`, and a label on one is
       not seen on the others. Options: (a) leave as is; (b) canonicalize every low-RAM reference
@@ -324,6 +317,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Far-call stub runs: should every stub in a recognised run become an entry? | **Yes, worth doing, and generalize it (owner, 2026-12-12).** When reversing by hand, the owner would often recognize JMP tables and disassemble every entry. The goal is a recipe, or a set of them, for recognizing runs of same-shape stubs where the `JMP`/`JSR` is wrapped in support code (a bank change for far calls, save/restore around it, and so on), and treating every member of a recognized run as an entry. dodge `$FA00-$FBF1` is the first witness. | `grm-m06g` |
 | Is `JumpTableBound.looksLikeWordTable` too narrow? | **Widen it to "(A and C) or (D and C)" (owner, 2026-12-12).** A = monotonic 16-bit words with small deltas (page-crossing allowed); D = the same word test at target+1 (odd offsets); C = every word lands in initialized ROM of the target's space, required in both branches. So a match is C and (A at target, or A at target+1). Unsorted tables (B, E) are not taken; C is never enough on its own, because a lone ROM-plausibility test is too weak against handler code that touches `$8xxx`+ operands, and `codePrefix`'s trailing-run cut has no confirm rule. Re-census `check nes` before blessing. | `grm-tyi3` |
 | How should agents be stopped from polling a gate log in a loop (`until grep -q <marker> <log>; do sleep N; done`)? | **Block it, unless the loop carries an explicit timeout or catches a termination event (owner, 2026-12-12).** A PreToolUse hook rejects sleep-wait loops that have neither a bound (a `timeout N` wrapper, a deadline or attempt counter) nor an exit on the waited-for process ending or a failure marker. Bounded or termination-aware loops pass. No warn-only mode and no exemption comment. | `grm-qell` |
 | Change-scoped real-ROM sets (`grm-949h` proposal 3): may a change run only the real-ROM sets its paths can move? | **Yes, go (owner, 2026-12-12).** Implement the path -> set map as proposed on the bead's 2026-11-26 comment: 65816 analyzers and `data/languages/65816*` -> `snes` + `snes-analysis` (+ `core`); NES/6502 analyzers, `BankSwitchStrategy`, `StoredValueScanner` -> `nes` (still REQUIRED, `grm-6kv`) + `c64-prg`; `spc700*` -> the SPC sets; loaders -> their platform's set; shared core -> `all`. A full `all` stays required before push for anything shared. Implementation is agent work on the child bead. | `grm-949h` |
