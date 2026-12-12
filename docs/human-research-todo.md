@@ -192,15 +192,6 @@ Blocked on judgment, not effort.
       nothing unless the next 2 cases also fail (`codePrefix`'s confirm rule). The bead holds
       the full analysis, plus a cheap measurement an agent can run to size the missed population.
 
-- [ ] **How should agents be stopped from polling a gate log in a loop?** (`grm-qell` P3). Twice,
-      subagents spun `until grep -q <marker> <log>; do sleep N; done` for hours on a gate that had
-      died, even though the rule was in their brief. The candidate is a PreToolUse hook on Bash that
-      flags such loops. You said there may be legitimate uses for that shape, so pick a mechanism:
-      flag only marker waits with no timeout and no failure exit, warn instead of block, require a
-      bounded wrapper (`tools/wait-for.sh` with a timeout and failure markers), or allow an
-      exemption comment. The bead lists the options. An agent can survey past sessions for
-      legitimate uses first, if that helps you decide.
-
 - [ ] **Far-call stub runs: should every stub in a recognised run become an entry?**
       (`grm-m06g` P4). dodge's fixed bank holds a run of far-call stubs at `$FA00-$FBF1`. Some have
       no static caller (e.g. `$FB1B` -> bank 3 `$8003` -> `JMP $A28B`, code you confirmed real
@@ -342,6 +333,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| How should agents be stopped from polling a gate log in a loop (`until grep -q <marker> <log>; do sleep N; done`)? | **Block it, unless the loop carries an explicit timeout or catches a termination event (owner, 2026-12-12).** A PreToolUse hook rejects sleep-wait loops that have neither a bound (a `timeout N` wrapper, a deadline or attempt counter) nor an exit on the waited-for process ending or a failure marker. Bounded or termination-aware loops pass. No warn-only mode and no exemption comment. | `grm-qell` |
 | Change-scoped real-ROM sets (`grm-949h` proposal 3): may a change run only the real-ROM sets its paths can move? | **Yes, go (owner, 2026-12-12).** Implement the path -> set map as proposed on the bead's 2026-11-26 comment: 65816 analyzers and `data/languages/65816*` -> `snes` + `snes-analysis` (+ `core`); NES/6502 analyzers, `BankSwitchStrategy`, `StoredValueScanner` -> `nes` (still REQUIRED, `grm-6kv`) + `c64-prg`; `spc700*` -> the SPC sets; loaders -> their platform's set; shared core -> `all`. A full `all` stays required before push for anything shared. Implementation is agent work on the child bead. | `grm-949h` |
 | Install decompiler candidate 25 (candidate 23c + `apply-hf5h19.py` shifted-index labels with pinned high bits + `apply-hf5h40.py` only the aliased slot window whose shift discards no set bit) into the reference 12.2 install? | **Installed (owner, 2026-12-08); candidate 23c kept as `decompile.exe.hf5h39c`.** Active `decompile.exe` verified as `4b007e87…`; `realrom-test.sh check all` on the installed binary 78/78, no golden moved. | `grm-hf5h.19`, `grm-hf5h.40` |
 | Install decompiler candidate 23c (candidate 22 + `apply-hf5h35.py` trailing repeated slots + `apply-hf5h39.py` aliased slot windows) into the reference 12.2 install? | **Installed (owner, 2026-12-06); candidate 22 kept as `decompile.exe.949h11`.** Active `decompile.exe` verified as `0e5f622c…`; `check all` on the installed binary is in the grm-c9d.12 commit. | `grm-hf5h.35`, `grm-hf5h.39` |
