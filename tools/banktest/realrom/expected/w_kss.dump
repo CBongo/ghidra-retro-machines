@@ -1,0 +1,56 @@
+=== REALROM BEGIN ===
+REALROM program w_kss.sfc
+REALROM sha256 4e095fbbdec4a16b075d7140385ff68b259870ca9e3357f076dfff7f3d1c4a62
+REALROM language 65816:LE:24:retro
+REALROM instrs 10885
+REALROM functions 271
+REALROM ctx E0M0X0 9394
+REALROM ctx E0M0X1 144
+REALROM ctx E0M1X0 1280
+REALROM ctx E0M1X1 61
+REALROM ctx E1M1X1 6
+REALROM desync BRK 0
+REALROM desync COP 0
+REALROM desync STP 0
+REALROM desync WDM 0
+REALROM ops PHP 6
+REALROM ops PLP 9
+REALROM ops REP 116
+REALROM ops RTI 2
+REALROM ops SEP 107
+REALROM ops XCE 2
+REALROM bookmarks.error 5
+REALROM bookmark      5 Bad Instruction: Disassembly not permitted within mapped memory block (flow from #)
+REALROM vector NATIVE_COP 000000 code=no function=false
+REALROM vector NATIVE_BRK 005fff code=no function=false
+REALROM vector NATIVE_ABORT 000000 code=no function=false
+REALROM vector NATIVE_NMI 0081b1 code=yes ctx=E0M1X1 function=true
+REALROM vector NATIVE_IRQ 0084a2 code=yes ctx=E0M1X1 function=true
+REALROM vector EMU_COP 000000 code=no function=false
+REALROM vector EMU_ABORT 000000 code=no function=false
+REALROM vector EMU_NMI 000000 code=no function=false
+REALROM vector EMU_RESET 008004 code=yes ctx=E1M1X1 function=true
+REALROM vector EMU_IRQBRK 000000 code=no function=false
+REALROM calls direct=814 decodedTarget=810 widthDisagree=0 distinctTargets=0
+REALROM widtheffect callees=248 needsM=199 needsX=138
+REALROM widtheffect exitM preserves=156 sets0=48 sets1=0 mixedOrNone=44
+REALROM widtheffect exitX preserves=184 sets0=4 sets1=0 mixedOrNone=60
+REALROM widthconflict sites=810 entry=0 entryTargets=0 return=0 returnTargets=0
+REALROM exitwidth functions=270 returnsAtOtherWidth=0
+REALROM computed JML [!$0xa] sites=1 withTargets=0
+REALROM computed JML [!$0xn] sites=4 withTargets=1
+REALROM computed JMP (!$0xn) sites=1 withTargets=0
+REALROM computed JMP (!$0xn,X) sites=25 withTargets=25
+REALROM plp sites=9 paired=9 ambiguous=0 unpaired=0 stale=0
+REALROM dp operands=1304 known=208 withRef=259 knownWithRef=208
+REALROM dp writer PLD sites=13 knownAfter=8
+REALROM dp writer TCD sites=8 knownAfter=8
+REALROM dp value 0000=62
+REALROM dp value 0100=7
+REALROM dp value 2100=54
+REALROM dp value 3000=50
+REALROM dp value 3700=22
+REALROM dp value 4200=13
+REALROM dp entry assumedPastUnknown=7 conflict=0
+REALROM long operands=144 withRef=144
+=== REALROM END ===
