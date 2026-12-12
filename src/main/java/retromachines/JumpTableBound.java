@@ -1080,28 +1080,56 @@ public final class JumpTableBound {
 
 	/**
 	 * Whether the bytes at a kept case's target read as the start of a table of little-endian
-	 * words into one page, rather than a handler (grm-6j5q): {@link #WORD_TABLE_RUN} words sharing
-	 * one high byte, with strictly increasing low bytes. Such bytes can pseudo-decode for the
-	 * whole of {@link InlineJumpTableDispatch#decodesAsCode}'s budget -- cv3 a04f's over-read
-	 * entries 19..28 point into a table of {@code xx a1} words, which decodes as a run of
-	 * {@code ORA abs,Y} / {@code LDA (zp,X)} -- and so make the first {@link #codePrefix} cut look
-	 * ambiguous. Real code rarely repeats one byte at every other position: 6502 instructions are
-	 * 1 to 3 bytes long.
+	 * words rather than a handler (grm-6j5q, widened by grm-tyi3): {@code C && (A(0) || A(1))}.
+	 * A: {@link #WORD_TABLE_RUN} words rising strictly, each step at most {@link #WORD_TABLE_MAX_STEP}
+	 * (a page may be crossed). The same test at offset 1 catches a target that lands on the odd byte
+	 * of a word table (it reads hi lo hi lo). C: every word of the tested window is a pointer
+	 * {@code mapped} accepts, i.e. into initialized memory of the target's space; required in both
+	 * branches, so a rising run of numbers that point nowhere is left to
+	 * {@link InlineJumpTableDispatch#decodesAsCode}. Such bytes can pseudo-decode for that whole
+	 * budget -- cv3 a04f's over-read entries 19..28 point into a table of {@code xx a1} words, a run
+	 * of {@code ORA abs,Y} / {@code LDA (zp,X)} -- and make the first {@link #codePrefix} cut look
+	 * ambiguous. Falling runs do not count: assemblers lay a sorted table out rising, and admitting
+	 * both directions doubles the chance code bytes match by accident. A run whose every word has
+	 * equal low and high bytes ({@code E8 E8 ...}, INX runs) is excluded.
 	 *
-	 * @param bytes the bytes at the target; fewer than {@code 2 * WORD_TABLE_RUN} never match
+	 * @param bytes the bytes at the target; {@code 2 * WORD_TABLE_RUN + 1} lets the odd branch run
+	 * @param mapped whether a 16-bit word is a pointer into initialized memory of the target's space
 	 */
-	static boolean looksLikeWordTable(byte[] bytes) {
-		if (bytes.length < 2 * WORD_TABLE_RUN) {
+	static boolean looksLikeWordTable(byte[] bytes, java.util.function.IntPredicate mapped) {
+		return wordRun(bytes, 0, mapped) || wordRun(bytes, 1, mapped);
+	}
+
+	/** Branch A and C at one byte offset; false when {@code bytes} is too short for it. */
+	private static boolean wordRun(byte[] bytes, int off, java.util.function.IntPredicate mapped) {
+		if (bytes.length < off + 2 * WORD_TABLE_RUN) {
 			return false;
 		}
-		for (int k = 1; k < WORD_TABLE_RUN; k++) {
-			if (bytes[2 * k + 1] != bytes[1] ||
-				(bytes[2 * k] & 0xff) <= (bytes[2 * k - 2] & 0xff)) {
+		int prev = -1;
+		boolean allEqualBytes = true;
+		for (int k = 0; k < WORD_TABLE_RUN; k++) {
+			int lo = bytes[off + 2 * k] & 0xff;
+			int hi = bytes[off + 2 * k + 1] & 0xff;
+			int w = lo | hi << 8;
+			if (k > 0 && (w <= prev || w - prev > WORD_TABLE_MAX_STEP)) {
+				return false;
+			}
+			allEqualBytes &= lo == hi;
+			prev = w;
+		}
+		if (allEqualBytes) {
+			return false;
+		}
+		for (int k = 0; k < WORD_TABLE_RUN; k++) {
+			if (!mapped.test((bytes[off + 2 * k] & 0xff) | (bytes[off + 2 * k + 1] & 0xff) << 8)) {
 				return false;
 			}
 		}
 		return true;
 	}
+
+	/** Largest rise between neighbouring words of a word table (grm-tyi3; see the census there). */
+	static final int WORD_TABLE_MAX_STEP = 0x100;
 
 	/** How many words {@link #looksLikeWordTable} needs. */
 	static final int WORD_TABLE_RUN = 4;

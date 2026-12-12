@@ -1152,7 +1152,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		for (Address a : firstN) {
 			// grm-6j5q: a target into a word table can pseudo-decode; it is not code either.
 			decodes.add(InlineJumpTableDispatch.decodesAsCode(program, a, true) &&
-				!JumpTableBound.looksLikeWordTable(bytesAt(program, a, 2 * JumpTableBound.WORD_TABLE_RUN)));
+				!looksLikeWordTable(program, a));
 		}
 		// An exact search-loop set is not an extent to refine.
 		int codePrefix =
@@ -1439,8 +1439,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			keptInCode.add(inCode.get(i * step));
 			keptDecodes.add(decodes != null ? decodes.get(i)
 					: InlineJumpTableDispatch.decodesAsCode(program, a, true) &&
-						!JumpTableBound.looksLikeWordTable(
-							bytesAt(program, a, 2 * JumpTableBound.WORD_TABLE_RUN)));
+						!looksLikeWordTable(program, a));
 		}
 		shadow.add(new LeadingShadow.Table(switchAddr, kept.get(0).getAddressSpace(), offsets, view,
 			block, keptInCode, keptDecodes, step == 2, result.isBounded(),
@@ -1764,7 +1763,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		for (Address a : cases) {
 			offsets.add(a.getOffset());
 			decodes.add(InlineJumpTableDispatch.decodesAsCode(program, a, true) &&
-				!JumpTableBound.looksLikeWordTable(bytesAt(program, a, 2 * JumpTableBound.WORD_TABLE_RUN)));
+				!looksLikeWordTable(program, a));
 		}
 		// grm-0pen's cut, as the shrinking path applies it: one it would make leaves the count in doubt.
 		if (JumpTableBound.codePrefix(decodes) < cases.size()) {
@@ -2158,6 +2157,32 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		}
 		catch (ghidra.program.model.mem.MemoryAccessException |
 				ghidra.program.model.address.AddressOutOfBoundsException e) {
+			return false;
+		}
+	}
+
+	/**
+	 * grm-tyi3: {@link JumpTableBound#looksLikeWordTable} for the bytes at {@code a}. A word counts
+	 * as a pointer when it lands in an initialized, non-volatile block of {@code a}'s own space (its
+	 * overlay bank window) or of the default space (the fixed bank), the two places a banked
+	 * target can run from.
+	 */
+	private static boolean looksLikeWordTable(Program program, Address a) {
+		byte[] bytes = bytesAt(program, a, 2 * JumpTableBound.WORD_TABLE_RUN + 1);
+		var memory = program.getMemory();
+		AddressSpace own = a.getAddressSpace();
+		AddressSpace fixed = program.getAddressFactory().getDefaultAddressSpace();
+		return JumpTableBound.looksLikeWordTable(bytes, w -> mappedIn(memory, own, w) ||
+			(!own.equals(fixed) && mappedIn(memory, fixed, w)));
+	}
+
+	private static boolean mappedIn(ghidra.program.model.mem.Memory memory, AddressSpace space,
+			int offset) {
+		try {
+			MemoryBlock b = memory.getBlock(space.getAddress(offset));
+			return b != null && b.isInitialized() && !b.isVolatile();
+		}
+		catch (ghidra.program.model.address.AddressOutOfBoundsException e) {
 			return false;
 		}
 	}

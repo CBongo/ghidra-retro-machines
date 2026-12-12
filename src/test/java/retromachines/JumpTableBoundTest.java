@@ -856,21 +856,76 @@ public class JumpTableBoundTest {
 		assertEquals(3, JumpTableBound.codePrefix(List.of(true, false, true)));
 	}
 
+	/** Pointers into ROM at $8000..$FFFF only. */
+	private static final java.util.function.IntPredicate ROM = w -> w >= 0x8000;
+
 	/** grm-6j5q: cv3 a04f's over-read entries 19..28 point into a table of {@code xx a1} words. */
 	@Test
 	public void wordTableBytesAreRecognized() {
-		assertTrue(JumpTableBound.looksLikeWordTable(bytes(0x19, 0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22, 0xa1)));
-		assertTrue(JumpTableBound.looksLikeWordTable(bytes(0x11, 0xa1, 0x12, 0xa1, 0x16, 0xa1, 0x18, 0xa1, 0x00)));
+		assertTrue(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22, 0xa1), ROM));
+		assertTrue(JumpTableBound.looksLikeWordTable(
+			bytes(0x11, 0xa1, 0x12, 0xa1, 0x16, 0xa1, 0x18, 0xa1, 0x00), ROM));
 	}
 
-	/** A changing high byte, a non-increasing low byte, or too few bytes is not a word table. */
+	/** grm-tyi3: a page-crossing rising table matches. */
 	@Test
-	public void wordTableNeedsOnePageAndRisingLowBytes() {
-		assertFalse(JumpTableBound.looksLikeWordTable(bytes(0x19, 0xa1, 0x1c, 0xa2, 0x1f, 0xa1, 0x22, 0xa1)));
-		assertFalse(JumpTableBound.looksLikeWordTable(bytes(0x19, 0xa1, 0x19, 0xa1, 0x1f, 0xa1, 0x22, 0xa1)));
-		assertFalse(JumpTableBound.looksLikeWordTable(bytes(0x19, 0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22)));
-		// Real code: LDA $04e0,X / BNE $9501 / STA $00 (megaman2 948d)
-		assertFalse(JumpTableBound.looksLikeWordTable(bytes(0xbd, 0xe0, 0x04, 0xd0, 0x6f, 0x85, 0x00, 0x60)));
+	public void pageCrossingWordTableMatches() {
+		assertTrue(JumpTableBound.looksLikeWordTable(
+			bytes(0xf0, 0xa1, 0xf8, 0xa1, 0x04, 0xa2, 0x10, 0xa2), ROM));
+	}
+
+	/** grm-tyi3: a target on the odd byte of a word table reads hi lo hi lo; D finds it. */
+	@Test
+	public void oddOffsetTargetMatches() {
+		// table 19 a1 1c a1 1f a1 22 a1 25 a1, entered one byte in
+		assertTrue(JumpTableBound.looksLikeWordTable(
+			bytes(0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22, 0xa1, 0x25, 0xa1), ROM));
+	}
+
+	/** grm-tyi3: C is required in both branches: words into RAM or unmapped space do not match. */
+	@Test
+	public void wordsOutsideInitializedMemoryDoNotMatch() {
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0x01, 0x1c, 0x01, 0x1f, 0x01, 0x22, 0x01), ROM));
+		// only the last word falls outside
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22, 0x71), ROM));
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22, 0xa1, 0x25, 0xa1), w -> false));
+	}
+
+	/** A falling run, a repeated word, a jump over the step cap, or too few bytes is not a table. */
+	@Test
+	public void wordTableNeedsRisingSmallSteps() {
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x22, 0xa1, 0x1f, 0xa1, 0x1c, 0xa1, 0x19, 0xa1), ROM));
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0xa1, 0x19, 0xa1, 0x1f, 0xa1, 0x22, 0xa1), ROM));
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0xa1, 0x1c, 0xa3, 0x1f, 0xa3, 0x22, 0xa3), ROM));
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x19, 0xa1, 0x1c, 0xa1, 0x1f, 0xa1, 0x22), ROM));
+	}
+
+	/** Plausible handler code is not a word table. */
+	@Test
+	public void handlerCodeIsNotAWordTable() {
+		// LDA $04e0,X / BNE $9501 / STA $00 / RTS (megaman2 948d)
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0xbd, 0xe0, 0x04, 0xd0, 0x6f, 0x85, 0x00, 0x60, 0x00), ROM));
+		// LDA #$01 / STA $2000 / LDX #$00 / JSR $c123
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0xa9, 0x01, 0x8d, 0x00, 0x20, 0xa2, 0x00, 0x20, 0x23), ROM));
+	}
+
+	/** lo == hi runs (INX INX ..., or a rising 01 01 02 02 ...) are excluded. */
+	@Test
+	public void equalByteRunsAreNotWordTables() {
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0xe8, 0xe8, 0xe8, 0xe8, 0xe8, 0xe8, 0xe8, 0xe8, 0xe8), w -> true));
+		assertFalse(JumpTableBound.looksLikeWordTable(
+			bytes(0x81, 0x81, 0x82, 0x82, 0x83, 0x83, 0x84, 0x84, 0x85), w -> true));
 	}
 
 	private static byte[] bytes(int... values) {
