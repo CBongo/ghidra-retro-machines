@@ -241,14 +241,6 @@ Blocked on judgment, not effort.
       answer also decides whether boot-sector disks (`grm-1.10.7`), .woz/.nib images (`grm-1.10.19`)
       or ShrinkIt archives (`grm-1.10.20`) matter. "Oregon Trail is fine" is a valid answer.
 
-- [ ] **Change-scoped real-ROM sets: rule on proposal 3** (`grm-949h` P3; its hotspot children
-      `.1`-`.4` stay agent work). The proposal is a path -> set map so a change runs only the
-      real-ROM sets it can move: 65816 analyzers and `data/languages/65816*` -> `snes` +
-      `snes-analysis` (+ `core`), NES/6502 analyzers -> `nes` (still REQUIRED, `grm-6kv`) +
-      `c64-prg`, `spc700*` -> the SPC sets. It saves the 37 NES rows (deadly_towers alone 243s)
-      on a 65816-only change, and w_ff2's 303s on an NES-only one. The full text and timings are
-      on the bead's 2026-11-26 comments. Proposals 1, 2, 4 and 5 already shipped.
-
 ---
 
 ## 5. Upstream (needs your GitHub identity)
@@ -350,6 +342,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Change-scoped real-ROM sets (`grm-949h` proposal 3): may a change run only the real-ROM sets its paths can move? | **Yes, go (owner, 2026-12-12).** Implement the path -> set map as proposed on the bead's 2026-11-26 comment: 65816 analyzers and `data/languages/65816*` -> `snes` + `snes-analysis` (+ `core`); NES/6502 analyzers, `BankSwitchStrategy`, `StoredValueScanner` -> `nes` (still REQUIRED, `grm-6kv`) + `c64-prg`; `spc700*` -> the SPC sets; loaders -> their platform's set; shared core -> `all`. A full `all` stays required before push for anything shared. Implementation is agent work on the child bead. | `grm-949h` |
 | Install decompiler candidate 25 (candidate 23c + `apply-hf5h19.py` shifted-index labels with pinned high bits + `apply-hf5h40.py` only the aliased slot window whose shift discards no set bit) into the reference 12.2 install? | **Installed (owner, 2026-12-08); candidate 23c kept as `decompile.exe.hf5h39c`.** Active `decompile.exe` verified as `4b007e87…`; `realrom-test.sh check all` on the installed binary 78/78, no golden moved. | `grm-hf5h.19`, `grm-hf5h.40` |
 | Install decompiler candidate 23c (candidate 22 + `apply-hf5h35.py` trailing repeated slots + `apply-hf5h39.py` aliased slot windows) into the reference 12.2 install? | **Installed (owner, 2026-12-06); candidate 22 kept as `decompile.exe.949h11`.** Active `decompile.exe` verified as `0e5f622c…`; `check all` on the installed binary is in the grm-c9d.12 commit. | `grm-hf5h.35`, `grm-hf5h.39` |
 | w_ff3: what sets DBR to `$7E` before `FUN_c3cdea` runs? | **A RAM task scheduler, not anything on the `$C406` path (agent, 2026-12-04, read from the pinned ROM bytes; no emulator needed).** `c3cd97` does `LDY #$CDEA / JSR $1173`, which stores the callback into `$7E:3249,X`. The task loop `c311b0` (`PHB / LDA #$7E / PHA / PLB`) runs each slot through `c31203 JMP ($002B)` with `A` = task state × 2, and `c3cdea` (`TAX / JMP ($CDEE,X)`) is that state machine. The `$C406` slots 22/23 holding `cdea` are not a coherent way in (entered with `A`=44/46, it would fetch its target from code at `$CE1A`). Bank C3 has 87 such spawn sites and 58 callbacks. **Do not set an emulator breakpoint for this; fix it with the RAM callback-table recognizer.** | `grm-9nxj.59`, `grm-9nxj.65` |
