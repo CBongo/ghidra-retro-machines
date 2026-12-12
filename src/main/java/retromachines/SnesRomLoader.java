@@ -52,6 +52,7 @@ import ghidra.program.model.data.Pointer16DataType;
 import ghidra.program.model.listing.ContextChangeException;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.listing.ProgramContext;
+import ghidra.program.model.mem.Memory;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
@@ -369,6 +370,10 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		if (header.mapType() == MapType.SA1) {
 			createSa1Ram(program, space, header.ramSizeBytes(), mirrors, log);
 		}
+		else {
+			createCartSram(program, space, header.mapType(), header.chipset(),
+				header.ramSizeBytes(), log);
+		}
 		if (mirrors) {
 			createRomMirrors(program, space, map, canonicalStarts, log);
 			createSystemMirrors(program, space, log);
@@ -676,6 +681,105 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		}
 	}
 
+	/** LoROM SRAM: canonical at {@code $70:0000}, 32 KiB window per bank, banks $70-$7D. */
+	private static final long LOROM_SRAM_BASE = 0x700000L;
+	private static final long LOROM_SRAM_WINDOW = 0x8000L;
+	private static final int LOROM_SRAM_BANKS = 14;
+	/** HiROM SRAM: canonical at {@code $30:6000}, 8 KiB window per bank, banks $30-$3F. */
+	private static final long HIROM_SRAM_BASE = 0x306000L;
+	private static final long HIROM_SRAM_WINDOW = 0x2000L;
+	private static final int HIROM_SRAM_BANKS = 16;
+
+	/**
+	 * Battery-backed cartridge SRAM (grm-9nxj.83), canonical blocks only: LoROM at {@code $70:0000}
+	 * (further banks for more than 32 KiB), HiROM at {@code $30:6000} (further banks for more
+	 * than 8 KiB). Hardware mirrors (smaller SRAM repeating, LoROM $F0-$FF, HiROM $20-$2F and
+	 * $A0-$BF) are NOT materialized; {@link #foldSramMirror} folds references onto these blocks.
+	 * ExHiROM and any cartridge with an enhancement chip are left alone: their SRAM placement is
+	 * not modelled here, and a guess would reference the wrong address.
+	 */
+	static void createCartSram(Program program, AddressSpace space, MapType mapType,
+			int chipset, long size, MessageLog log) {
+		if (size <= 0) {
+			return;
+		}
+		String chip = SnesRomHeader.coprocessorOf(chipset);
+		if (chip != null || (mapType != MapType.LOROM && mapType != MapType.HIROM)) {
+			log.appendMsg(NAME + ": cartridge SRAM block not created for " + mapType +
+				(chip == null ? "" : " with " + chip) + " (placement not modelled)");
+			return;
+		}
+		boolean lo = mapType == MapType.LOROM;
+		long base = lo ? LOROM_SRAM_BASE : HIROM_SRAM_BASE;
+		long window = lo ? LOROM_SRAM_WINDOW : HIROM_SRAM_WINDOW;
+		long total = Math.min(size, window * (lo ? LOROM_SRAM_BANKS : HIROM_SRAM_BANKS));
+		String comment = "cartridge SRAM (battery-backed), " + (total / 1024) + " KiB per header";
+		for (int i = 0; i * window < total; i++) {
+			long len = Math.min(window, total - i * window);
+			MemoryBlockUtils.createUninitializedBlock(program, false,
+				i == 0 ? "SRAM" : String.format("SRAM_%02X", (int) ((base >> 16) + i)),
+				space.getAddress(base + ((long) i << 16)), len, comment, NAME, true, true, false,
+				log);
+		}
+		log.appendMsg(NAME + ": cartridge SRAM " + (total / 1024) + " KiB at $" +
+			Long.toHexString(base) + "; its hardware mirrors are not materialized and get folded " +
+			"onto it by the reference analyzers");
+	}
+
+	/**
+	 * Folds an address in a cartridge-SRAM mirror window onto the canonical SRAM block
+	 * (grm-9nxj.83). The map is recovered from the blocks themselves: {@code SRAM} at
+	 * {@code $70:0000} is LoROM (mirrors in banks $70-$7D and $F0-$FF at offsets below $8000, SRAM
+	 * repeating every total size), {@code SRAM} at {@code $30:6000} is HiROM (mirrors at
+	 * $20-$3F and $A0-$BF, offsets $6000-$7FFF). Only an address not in memory is folded.
+	 */
+	static Address foldSramMirror(Program program, Address to) {
+		if (to == null || !NAME.equals(program.getExecutableFormat()) ||
+			program.getMemory().contains(to)) {
+			return to;
+		}
+		Memory mem = program.getMemory();
+		AddressSpace space = to.getAddressSpace();
+		MemoryBlock first = mem.getBlock("SRAM");
+		if (first == null) {
+			return to;
+		}
+		long start = first.getStart().getOffset();
+		boolean lo = start == LOROM_SRAM_BASE;
+		if (!lo && start != HIROM_SRAM_BASE) {
+			return to;
+		}
+		long window = lo ? LOROM_SRAM_WINDOW : HIROM_SRAM_WINDOW;
+		long total = first.getSize();
+		for (MemoryBlock b : mem.getBlocks()) {
+			if (b.getName().startsWith("SRAM_")) {
+				total += b.getSize();
+			}
+		}
+		long a = to.getOffset();
+		long bank = (a >> 16) & 0xff;
+		long off = a & 0xffff;
+		long lin;
+		if (lo) {
+			long b7 = bank & 0x7f;
+			if (off >= LOROM_SRAM_WINDOW || b7 < 0x70 || b7 > 0x7d) {
+				return to;
+			}
+			lin = (b7 - 0x70) * LOROM_SRAM_WINDOW + off;
+		}
+		else {
+			long b3 = bank & 0x7f;
+			if (off < 0x6000 || off >= 0x8000 || b3 < 0x20 || b3 > 0x3f) {
+				return to;
+			}
+			lin = (bank & 0x0f) * HIROM_SRAM_WINDOW + (off - 0x6000);
+		}
+		lin %= total;
+		long canon = (start & ~0xffffL) + ((lin / window) << 16) + (start & 0xffff) + lin % window;
+		Address folded = space.getAddress(canon);
+		return mem.contains(folded) ? folded : to;
+	}
+
 	private static void mirrorRam(Program program, AddressSpace space, String name, long at,
 			long from, long size, MessageLog log) {
 		try {
@@ -930,6 +1034,10 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		if (to == null || !NAME.equals(program.getExecutableFormat()) ||
 			program.getMemory().contains(to)) {
 			return to;
+		}
+		Address sram = foldSramMirror(program, to);
+		if (!sram.equals(to)) {
+			return sram;
 		}
 		long a = to.getOffset();
 		long bank = (a >> 16) & 0xff;

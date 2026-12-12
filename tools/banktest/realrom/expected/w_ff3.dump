@@ -138,5 +138,5 @@ REALROM dp value 1100=34
 REALROM dp value 1300=200
 REALROM dp value 2100=175
 REALROM dp entry assumedPastUnknown=382 conflict=2
-REALROM long operands=3872 withRef=3868
+REALROM long operands=3872 withRef=3872
 === REALROM END ===
