@@ -183,15 +183,6 @@ Blocked on judgment, not effort.
       model the fall-through into the switched-in copy (a cross-space fall-through override is
       ruled out, because the decompiler cannot follow it). The bead has the witnesses.
 
-- [ ] **SNES low RAM: canonical `7E:xxxx`, or keep the `00:`/`80:` mirror?** (`grm-9nxj.64` P4).
-      One WRAM variable's xrefs can be split across `00:`, `80:` and `7E:`, and a label on one is
-      not seen on the others. Options: (a) leave as is; (b) canonicalize every low-RAM reference
-      to `7E:xxxx` (IO stays on `00`/`80`); (c) merge xrefs onto `7E` for presentation only. Weigh
-      decompiler output, label propagation, golden churn, and what SNES docs and emulators show.
-      The same question exists for ROM (from `grm-9nxj.36`): a FastROM title's long operands land
-      on the `$80+` byte-mapped mirror, a SlowROM title's on the canonical block. Say whether ROM
-      mirrors follow the rule you pick for low RAM.
-
 - [ ] **PETSCII strings: how should control codes and no-glyph bytes render?** (`grm-g3wi` P4).
       In BASIC text runs, control codes show as Ghidra's inline hex (`02h`) and unshifted-graphics
       bytes with no Unicode codepoint show as U+FFFD. Both are lossless and documented in the PRE
@@ -317,6 +308,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| SNES low RAM (and ROM mirrors): canonical address, or as written? | **Canonicalize, as a selectable option that defaults to ON (owner, 2026-12-12).** It is a loader or analyzer option. Turning it off may suit the "tricky code" posture (`grm-8v6y`). It applies to RAM and ROM, never IO. Low RAM in a system bank lands on `7E:xxxx`. For ROM, the FastROM/SlowROM split picks the canonical bank: a SlowROM-bank reference goes to a canonical SlowROM bank, and a FastROM-bank reference to a canonical FastROM bank. So a ROM table has at most two reference sets, and the split reflects the real speed difference. Presentation-only merging was not taken. | `grm-9nxj.64` |
 | Far-call stub runs: should every stub in a recognised run become an entry? | **Yes, worth doing, and generalize it (owner, 2026-12-12).** When reversing by hand, the owner would often recognize JMP tables and disassemble every entry. The goal is a recipe, or a set of them, for recognizing runs of same-shape stubs where the `JMP`/`JSR` is wrapped in support code (a bank change for far calls, save/restore around it, and so on), and treating every member of a recognized run as an entry. dodge `$FA00-$FBF1` is the first witness. | `grm-m06g` |
 | Is `JumpTableBound.looksLikeWordTable` too narrow? | **Widen it to "(A and C) or (D and C)" (owner, 2026-12-12).** A = monotonic 16-bit words with small deltas (page-crossing allowed); D = the same word test at target+1 (odd offsets); C = every word lands in initialized ROM of the target's space, required in both branches. So a match is C and (A at target, or A at target+1). Unsorted tables (B, E) are not taken; C is never enough on its own, because a lone ROM-plausibility test is too weak against handler code that touches `$8xxx`+ operands, and `codePrefix`'s trailing-run cut has no confirm rule. Re-census `check nes` before blessing. | `grm-tyi3` |
 | How should agents be stopped from polling a gate log in a loop (`until grep -q <marker> <log>; do sleep N; done`)? | **Block it, unless the loop carries an explicit timeout or catches a termination event (owner, 2026-12-12).** A PreToolUse hook rejects sleep-wait loops that have neither a bound (a `timeout N` wrapper, a deadline or attempt counter) nor an exit on the waited-for process ending or a failure marker. Bounded or termination-aware loops pass. No warn-only mode and no exemption comment. | `grm-qell` |
