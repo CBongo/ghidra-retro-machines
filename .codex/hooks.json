@@ -21,6 +21,17 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/tools/hooks/block-wait-loops.py\"; [ -f \"$f\" ] || exit 0; exec python -I \"$f\""
+          }
+        ]
+      }
     ]
   }
 }

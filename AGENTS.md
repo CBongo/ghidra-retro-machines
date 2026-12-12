@@ -190,6 +190,14 @@ after the gate's expected wall time. (Before the harness labelled these, a parke
 finished one looked identical -- grm-ft8, 2026-08-27, three spurious completions -- which is what
 the old foreground rule was working around.) Never report a gate result you did not observe.
 
+**Enforced by a hook (grm-qell).** `tools/hooks/block-wait-loops.py`, a PreToolUse hook on Bash and
+PowerShell (`.claude/settings.json`, `.codex/hooks.json`), blocks a `while`/`until`/`watch` loop that
+sleeps unless it has a bound (`timeout N`, a `$SECONDS`/`date +%s` deadline, an attempt counter such as
+`for i in $(seq 1 N)`) or catches a termination event (`kill -0`, `pgrep`, `wait`, `tasklist`, or a
+marker grep whose alternation includes `FAIL|Exception|ERROR|died`). There is no exemption comment.
+A single `sleep` and `for x in LIST` loops are never blocked. `python -I tools/hooks/block-wait-loops.py
+--self-test` runs its fixtures; it fails open on its own errors.
+
 Both gates run in **minutes, not hours** -- measured 2026-08-31 on the 33-row NES corpus, four
 consecutive `realrom-test.sh check nes` (then spelled `--all`, since removed) runs took
 6m10s–6m36s (median 7s per row), and a full `build-and-test.sh check` about 4 minutes since

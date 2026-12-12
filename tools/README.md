@@ -203,3 +203,4 @@ Detail: `ghidra-mcp/README.md`.
 - `gensymbols/gen_c64ref_symbols.py` - c64ref to symbol YAML.
 - `forth/forthhex2desc.py` - ACS Forth tables to `machines/games/acs.yaml`.
 - `upstream-draft.py <bead>` - paste-ready upstream draft from a bead.
+- `hooks/block-wait-loops.py` - PreToolUse hook (Bash/PowerShell) blocking unbounded sleep-polling wait loops (grm-qell); `--self-test` runs its fixtures.
