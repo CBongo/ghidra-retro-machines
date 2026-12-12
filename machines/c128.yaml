@@ -14,6 +14,9 @@ schema: 2
 system:
   id: c128
   name: "Commodore 128 (native-mode static CR=$00)"
+  # Programs load more code from disk and copy routines into RAM, so a flow into memory the
+  # image does not fill is a note, not an Error (grm-9nxj.82).
+  runtime_code: expected
   cpu:
     # The 8502 is 6510/6502 compatible and retains the $00/$01 zero-page I/O port.
     # The bundled 6510 language therefore accurately models this CPU-visible feature.

@@ -28,11 +28,13 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionTag;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.symbol.OffsetReference;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceManager;
@@ -52,6 +54,13 @@ import ghidra.util.task.TaskMonitor;
  * main CPU routine that calls into the ROM but was never decoded, such as code it runs from RAM.
  * Functions are tagged {@value #TAG_ONLY} or, when the other code reaches them too,
  * {@value #TAG_BOTH}; shared code keeps its work RAM references.
+ *
+ * <p>Flow is folded the same way (grm-9nxj.82): a {@code JSL $00:0026} in SA-1-only code calls
+ * code in I-RAM ({@code $3026}), copied there at run time. The disassembler followed it into the
+ * main CPU's view, where {@code $00:0026} is the byte-mapped work RAM mirror, and refused it with
+ * an Error bookmark. The flow reference moves to I-RAM, and when the code turns out to be shared
+ * it moves back. Either way it reaches memory the image does not fill, so on a machine that
+ * expects run-time code the Error becomes a {@link RuntimeCode} note naming the current target.
  */
 public class SnesSa1CodeAnalyzer extends AbstractAnalyzer {
 
@@ -108,13 +117,15 @@ public class SnesSa1CodeAnalyzer extends AbstractAnalyzer {
 		if (!only.hasSameAddresses(before)) {
 			SnesSa1.setOnlyCode(program, only);
 		}
+		boolean runtimeCode = RuntimeCode.expected(program);
 		for (Instruction in : listing.getInstructions(only, true)) {
 			monitor.checkCancelled();
-			retarget(program, in);
+			retarget(program, in, runtimeCode);
 		}
 		// Code that turned out to be shared: its references go back to work RAM.
 		for (Instruction in : listing.getInstructions(before.subtract(only), true)) {
 			W65816OperandReferenceAnalyzer.normalize(in);
+			unfoldFlows(program, in, runtimeCode);
 		}
 		for (Function f : program.getFunctionManager().getFunctions(true)) {
 			monitor.checkCancelled();
@@ -164,11 +175,14 @@ public class SnesSa1CodeAnalyzer extends AbstractAnalyzer {
 		return seen;
 	}
 
-	private static void retarget(Program program, Instruction in) {
+	private static void retarget(Program program, Instruction in, boolean runtimeCode) {
 		ReferenceManager rm = program.getReferenceManager();
 		for (Reference r : in.getReferencesFrom()) {
-			if (r.getSource() != SourceType.ANALYSIS || r.getReferenceType().isFlow() ||
-				r instanceof OffsetReference) {
+			if (r.getReferenceType().isFlow()) {
+				foldFlow(program, in, r, runtimeCode);
+				continue;
+			}
+			if (r.getSource() != SourceType.ANALYSIS || r instanceof OffsetReference) {
 				continue;
 			}
 			Address to = SnesSa1.foldIram(program, in.getMinAddress(), r.getToAddress());
@@ -183,6 +197,78 @@ public class SnesSa1CodeAnalyzer extends AbstractAnalyzer {
 				rm.setPrimary(moved, true);
 			}
 		}
+	}
+
+	/** Moves a flow reference from SA-1-only code into low memory to I-RAM. */
+	private static void foldFlow(Program program, Instruction in, Reference r,
+			boolean runtimeCode) {
+		if (r.getReferenceType().isFallthrough() || r.getSource() == SourceType.USER_DEFINED) {
+			return;
+		}
+		Address to = SnesSa1.foldIram(program, in.getMinAddress(), r.getToAddress());
+		if (to.equals(r.getToAddress())) {
+			return;
+		}
+		move(program, in, r, to);
+		if (runtimeCode) {
+			RuntimeCode.note(program, in.getMinAddress(), to);
+		}
+	}
+
+	/**
+	 * Undoes {@link #foldFlow} for code no longer SA-1-only: a flow reference into I-RAM whose
+	 * operand names the low-memory address goes back there. The note follows it; without one
+	 * the disassembler's Error is put back.
+	 */
+	private static void unfoldFlows(Program program, Instruction in, boolean runtimeCode) {
+		for (Reference r : in.getReferencesFrom()) {
+			if (!r.getReferenceType().isFlow() || r.getReferenceType().isFallthrough() ||
+				r.getSource() == SourceType.USER_DEFINED) {
+				continue;
+			}
+			Address named = operandAddress(in, r.getToAddress());
+			if (named == null || named.equals(r.getToAddress()) ||
+				!r.getToAddress().equals(SnesSa1.foldIramUnconditionally(program, named))) {
+				continue;
+			}
+			move(program, in, r, named);
+			if (runtimeCode) {
+				RuntimeCode.note(program, in.getMinAddress(), named);
+			}
+			else {
+				RuntimeCode.unnote(program, in.getMinAddress());
+				program.getBookmarkManager().setBookmark(in.getMinAddress(), BookmarkType.ERROR,
+					RuntimeCode.BAD_CATEGORY, RuntimeCode.REFUSALS.get(0) + " (flow from " +
+						in.getMinAddress() + ")");
+			}
+		}
+	}
+
+	/**
+	 * The low-memory address the instruction's operand bytes name, in the bank of {@code to}:
+	 * the 16-bit operand of a {@code JSR}/{@code JMP abs} or {@code JSL}/{@code JML long}. Read
+	 * from the bytes because {@link Instruction#getAddress(int)} answers with the operand's
+	 * primary reference, which after a fold is the I-RAM address itself.
+	 */
+	private static Address operandAddress(Instruction in, Address to) {
+		try {
+			int op = in.getByte(0) & 0xff;
+			if (op != 0x20 && op != 0x4c && op != 0x22 && op != 0x5c) {
+				return null;
+			}
+			int off = (in.getByte(1) & 0xff) | (in.getByte(2) & 0xff) << 8;
+			return to.getNewAddress((to.getOffset() & 0xff0000) | off);
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
+	}
+
+	private static void move(Program program, Instruction in, Reference r, Address to) {
+		ReferenceManager rm = program.getReferenceManager();
+		rm.delete(r);
+		rm.addMemoryReference(in.getMinAddress(), to, r.getReferenceType(), r.getSource(),
+			r.getOperandIndex());
 	}
 
 	private static void tag(Function f, String name, boolean want) {

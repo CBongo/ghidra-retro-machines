@@ -91,6 +91,18 @@ final class SnesSa1 {
 		return program.getMemory().contains(iram) ? iram : to;
 	}
 
+	/**
+	 * {@code to}'s I-RAM equivalent whatever code names it, or null when it is not SA-1 low
+	 * memory or the program has no I-RAM there (grm-9nxj.82, undoing a fold).
+	 */
+	static Address foldIramUnconditionally(Program program, Address to) {
+		if (to == null || !to.isMemoryAddress() || !isLowRam(to)) {
+			return null;
+		}
+		Address iram = to.add(IRAM_AT);
+		return program.getMemory().contains(iram) ? iram : null;
+	}
+
 	private static boolean isLowRam(Address a) {
 		long bank = a.getOffset() >> 16;
 		return (bank == 0 || bank == 0x80) && (a.getOffset() & 0xffff) < IRAM_SIZE;

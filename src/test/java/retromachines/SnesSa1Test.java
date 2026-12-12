@@ -29,6 +29,8 @@ import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.Bookmark;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.task.TaskMonitor;
@@ -51,6 +53,8 @@ public class SnesSa1Test extends AbstractProgramTest {
 			set("ctx_MF", 1);
 			set("ctx_XF", 0);
 			set("DP", 0);
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/snes-sa1.map");
 		});
 		builder.setBytes("0x9000", "a5 10 20 00 98 60", false);   // LDA $10 / JSR $9800 / RTS
 		builder.setBytes("0x9800", "a5 20 60", false); // LDA $20 / RTS
@@ -180,6 +184,68 @@ public class SnesSa1Test extends AbstractProgramTest {
 			new AddressSet(addr(0x8000), addr(0xffff)), TaskMonitor.DUMMY, new MessageLog()));
 		assertTrue(isSa1Entry(0xa000));
 		assertNotNull(program.getListing().getFunctionAt(addr(0xa000)));
+	}
+
+	@Test
+	public void sa1OnlyFlowIntoLowMemoryGoesToIramAndBack() throws Exception {
+		// grm-9nxj.82, Kirby Super Star's 008c6a: SA-1 code at $9400 does JSL $00:0026 / RTL.
+		put("0x9400", "22 26 00 00 6b");
+		boot("a2 00 94 8e 03 22 60");   // LDX #$9400 / STX $2203 / RTS
+		refuse(0x9400);
+		attribute();
+		assertEquals(addr(0x3026), flowTarget("0x9400"));
+		assertEquals(0, errorBookmarks(0x9400));
+		assertTrue(runtimeNote(0x9400).contains("003026"));
+		put("0xa000", "22 00 94 00 60");   // main CPU code that calls it too
+		builder.disassemble("0xa000", 5, false);
+		attribute();
+		assertFalse(SnesSa1.onlyCode(program).contains(addr(0x9400)));
+		assertEquals(addr(0x26), flowTarget("0x9400"));
+		// still memory the image does not fill: the note follows the target
+		assertEquals(0, errorBookmarks(0x9400));
+		assertTrue(runtimeNote(0x9400).contains("000026"));
+	}
+
+	@Test
+	public void withoutRuntimeCodeTheUnfoldRestoresTheError() throws Exception {
+		inTx(program, "suspect", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(DescriptorHints.MAP_PATH_PROPERTY, ""));
+		put("0x9400", "22 26 00 00 6b");
+		boot("a2 00 94 8e 03 22 60");
+		refuse(0x9400);
+		attribute();
+		assertEquals(addr(0x3026), flowTarget("0x9400"));
+		put("0xa000", "22 00 94 00 60");
+		builder.disassemble("0xa000", 5, false);
+		attribute();
+		assertEquals(addr(0x26), flowTarget("0x9400"));
+		assertEquals(1, errorBookmarks(0x9400));
+	}
+
+	/** Leaves the disassembler's refusal of the flow at {@code at}. */
+	private void refuse(long at) {
+		inTx(program, "bookmark", () -> program.getBookmarkManager().setBookmark(addr(at),
+			BookmarkType.ERROR, RuntimeCode.BAD_CATEGORY,
+			RuntimeCode.REFUSALS.get(0) + " (flow from " + addr(at) + ")"));
+	}
+
+	private String runtimeNote(long at) {
+		Bookmark b = program.getBookmarkManager().getBookmark(addr(at), BookmarkType.ANALYSIS,
+			RuntimeCode.CATEGORY);
+		return b == null ? "" : b.getComment();
+	}
+
+	private Address flowTarget(String at) {
+		for (Reference r : instructionAt(at).getReferencesFrom()) {
+			if (r.getReferenceType().isFlow() && !r.getReferenceType().isFallthrough()) {
+				return r.getToAddress();
+			}
+		}
+		return null;
+	}
+
+	private int errorBookmarks(long at) {
+		return program.getBookmarkManager().getBookmarks(addr(at), BookmarkType.ERROR).length;
 	}
 
 	@Test

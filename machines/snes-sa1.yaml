@@ -14,6 +14,9 @@ include: fragments/snes-common.yaml
 system:
   id: snes_sa1
   name: "Super Nintendo Entertainment System (SA-1 cartridge)"
+  # Games copy code into RAM and run it there (NMI/IRQ trampolines, routines copied to work RAM),
+  # so a flow into memory the image does not fill is a note, not an Error (grm-9nxj.82).
+  runtime_code: expected
   cpu:
     language: "65816:LE:24:retro"
 

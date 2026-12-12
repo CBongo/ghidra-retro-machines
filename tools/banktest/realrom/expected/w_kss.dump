@@ -19,8 +19,7 @@ REALROM ops REP 116
 REALROM ops RTI 2
 REALROM ops SEP 107
 REALROM ops XCE 2
-REALROM bookmarks.error 5
-REALROM bookmark      5 Bad Instruction: Disassembly not permitted within mapped memory block (flow from #)
+REALROM bookmarks.error 0
 REALROM vector NATIVE_COP 000000 code=no function=false
 REALROM vector NATIVE_BRK 005fff code=no function=false
 REALROM vector NATIVE_ABORT 000000 code=no function=false

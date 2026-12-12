@@ -408,6 +408,17 @@ public class MapCompiler {
 		if (text != null) {
 			out.put("text", normalizeValues(text));
 		}
+		// Whether the machine's software places code at run time (bead grm-9nxj.82):
+		// RuntimeCodeFlowAnalyzer turns a flow into memory the image does not fill from an
+		// Error into a note when this is 'expected'; 'suspect' (the default) keeps the Error.
+		Object runtimeCode = system.get("runtime_code");
+		if (runtimeCode != null) {
+			if (!"expected".equals(runtimeCode) && !"suspect".equals(runtimeCode)) {
+				throw new IllegalArgumentException("system.runtime_code must be 'expected' or " +
+					"'suspect', not '" + runtimeCode + "'");
+			}
+			out.put("runtime_code", runtimeCode);
+		}
 		return out;
 	}
 

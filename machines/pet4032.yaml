@@ -23,6 +23,9 @@ schema: 2
 system:
   id: pet4032
   name: "Commodore PET 4032 (32K, 40-column, 12-inch CRTC)"
+  # Programs load more code from disk and copy routines into RAM, so a flow into memory the
+  # image does not fill is a note, not an Error (grm-9nxj.82).
+  runtime_code: expected
   cpu:
     # The PET uses a plain MOS 6502.  Unlike the C64's 6510, it has no CPU-local
     # $00/$01 I/O port and no CPU-controlled memory banking.

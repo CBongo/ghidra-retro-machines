@@ -34,6 +34,9 @@ include: fragments/snes-common.yaml
 system:
   id: snes
   name: "Super Nintendo Entertainment System (LoROM/HiROM cartridge)"
+  # Games copy code into RAM and run it there (NMI/IRQ trampolines, routines copied to work RAM),
+  # so a flow into memory the image does not fill is a note, not an Error (grm-9nxj.82).
+  runtime_code: expected
   cpu:
     # The vendored 65816 (bead grm-9nxj.1). The "retro" variant id deliberately differs from
     # the upstream ghidra-snes project's 65816:LE:24:snes so both can be installed together.

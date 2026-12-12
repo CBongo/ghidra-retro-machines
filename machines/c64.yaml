@@ -9,6 +9,9 @@ schema: 2
 system:
   id: c64
   name: Commodore 64
+  # Programs load more code from disk and copy routines into RAM, so a flow into memory the
+  # image does not fill is a note, not an Error (grm-9nxj.82).
+  runtime_code: expected
   cpu:
     # Bundled with the extension (bead grm-bk6; precedent: grue74/ghidra-c64helpers). The
     # 6510 models the on-die $00/$01 I/O port as the PORTDDR/PORT registers, so bank-switch

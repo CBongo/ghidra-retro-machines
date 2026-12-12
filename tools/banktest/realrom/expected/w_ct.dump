@@ -19,11 +19,9 @@ REALROM ops REP 1893
 REALROM ops RTI 10
 REALROM ops SEP 1822
 REALROM ops XCE 3
-REALROM bookmarks.error 15
+REALROM bookmarks.error 10
 REALROM bookmark      6 Bad Instruction: Multiple flows produced inconsistent instruction prototype at # - possibly due to inconsistent context (flow from #)
 REALROM bookmark      4 Bad Instruction: Failed to disassemble at # due to conflicting instruction at # (flow from #)
-REALROM bookmark      3 Bad Instruction: Disassembly not permitted within uninitialized memory block (flow from #)
-REALROM bookmark      2 Bad Instruction: Disassembly not permitted within mapped memory block (flow from #)
 REALROM vector NATIVE_COP 00ffff code=no function=false
 REALROM vector NATIVE_BRK 00ff18 code=yes ctx=E0M1X1 function=true
 REALROM vector NATIVE_ABORT 00ffff code=no function=false

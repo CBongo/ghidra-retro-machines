@@ -97,6 +97,18 @@ otherwise interpreted as if it had been pasted into that root.
 `banking:` is optional (a bankless board like NES NROM omits it), but windows with
 enumerated `occupants:` require it — the states table is what picks an occupant.
 
+`system.runtime_code` (bead `grm-9nxj.82`) says whether the machine's software places code at
+run time: `expected` or `suspect` (the default when absent). The disassembler refuses a flow into
+memory the image does not fill (an uninitialized block, or a byte-mapped view of one) with an
+Error bookmark. Under `expected`, `RuntimeCodeFlowAnalyzer` replaces it with a `Runtime Code`
+Analysis note naming the target; under `suspect` the Error stays, as evidence against the
+disassembly. The test is "are the bytes in the image", not RAM versus ROM: a C64 program loaded
+into RAM is in the image and decodes normally. SNES, SA-1, C64, C128 and PET declare `expected`
+(interrupt trampolines and routines copied to RAM, code loaded from disk); NES boards leave it
+out, since all NES code comes from the cartridge (cf. `grm-2zlg`). This is a separate axis from the
+well-behaved/tricky analysis posture (`grm-8v6y`): SNES games are well behaved and still copy code
+into RAM.
+
 `system.board` carries container-registry keys: `ines_mappers` lists the iNES mapper
 numbers a NES board descriptor serves, letting the loader resolve header → board from
 data (`machines/nes-nrom.yaml` is the worked example; the registry is a scan of bundled

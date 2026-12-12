@@ -156,6 +156,36 @@ public class MapCompilerTest {
 			search.get("min_length").getAsInt() == 4);
 	}
 
+	/** {@code system.runtime_code} (bead grm-9nxj.82) passes through; other values are refused. */
+	@Test
+	public void systemRuntimeCode() throws Exception {
+		Path temp = tmp.getRoot().toPath();
+		String body = """
+			schema: 2
+			system:
+			  id: rc-test
+			  name: Runtime Code Test
+			  cpu: { language: '6502:LE:16:default' }
+			  runtime_code: %s
+			memory:
+			  regions:
+			    - { name: RAM, start: 0, end: 0xffff, kind: ram }
+			  windows: []
+			""";
+		Path yaml = temp.resolve("rc.yaml");
+		Path map = temp.resolve("rc.map");
+		Files.writeString(yaml, body.formatted("expected"));
+		MapCompiler.main(new String[] { yaml.toString(), map.toString() });
+		JsonObject doc = JsonParser.parseString(Files.readString(map)).getAsJsonObject();
+		assertTrue("system.runtime_code was not preserved", "expected".equals(
+			doc.getAsJsonObject("system").get("runtime_code").getAsString()));
+
+		Files.writeString(yaml, body.formatted("maybe"));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+			() -> MapCompiler.main(new String[] { yaml.toString(), map.toString() }));
+		assertTrue(e.getMessage(), e.getMessage().contains("runtime_code"));
+	}
+
 	/** grm-z15.4: MapCompiler.validateRamCoverage must reject a RAM/prg_placeable union with
 	 *  an internal gap or overlap, and must accept a {@code prg_placeable: true} io region as
 	 *  a legitimate coverage contributor (mirroring C64's P6510). The check only fires for
