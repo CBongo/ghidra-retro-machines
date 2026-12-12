@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongUnaryOperator;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
@@ -105,10 +106,74 @@ final class SnesTrampolineScanner {
 	/** One constant-or-unknown byte written to low RAM by one store, in program order. */
 	private record Rec(long t, Integer value, Address site, Address run) {}
 
+	/** The tracked RAM window: an address to its offset in the window, or -1. */
+	private final LongUnaryOperator view;
+	/** The window's size in bytes. */
+	private final long size;
+
 	private SnesTrampolineScanner(Program program, List<String> notes) {
+		this(program, notes, SnesTrampolineScanner::ramView, 0x2000);
+	}
+
+	private SnesTrampolineScanner(Program program, List<String> notes, LongUnaryOperator view,
+			long size) {
 		this.program = program;
 		this.space = program.getAddressFactory().getDefaultAddressSpace();
 		this.notes = notes;
+		this.view = view;
+		this.size = size;
+	}
+
+	/**
+	 * The ROM destinations of the {@code JML}/{@code JMP} the program builds in SA-1 I-RAM at
+	 * {@code offset} (grm-9nxj.81): an SA-1 vector below {@code $0800} points there, and the main
+	 * CPU writes the stub through its {@code $3000-$37FF} window, as Super Mario RPG does:
+	 * <pre>
+	 * LDA #$808F / STA $3009 / LDA #$5C / STA $3008 / LDA #$C0 / STA $300B   ; JML $C0:808F
+	 * </pre>
+	 * The same rules as the low-RAM trampolines apply: only constant absolute or long stores
+	 * count, and an ambiguous byte is resolved by store groups or not at all.
+	 *
+	 * @param program a SNES SA-1 program
+	 * @param offset the stub's offset in I-RAM, {@code 0-$7FF}
+	 * @param name the vector, for the notes
+	 * @param notes receives a line when no destination is found
+	 * @return the destinations, ROM or not; empty when none could be read
+	 */
+	static List<Address> iramStub(Program program, int offset, String name, List<String> notes) {
+		return stub(new SnesTrampolineScanner(program, notes, SnesTrampolineScanner::iramView,
+			0x800), offset, name, String.format("I-RAM at $%04X", 0x3000 + offset));
+	}
+
+	/**
+	 * The destinations of the {@code JML}/{@code JMP} the program builds in low RAM at
+	 * {@code offset} ({@code 0-$1FFF}), by the rules of the native-vector trampolines: for an
+	 * SA-1 replacement vector ({@code $220C}/{@code $220E}) that points there (grm-9nxj.81).
+	 */
+	static List<Address> lowRamStub(Program program, int offset, String name,
+			List<String> notes) {
+		return stub(new SnesTrampolineScanner(program, notes), offset, name,
+			String.format("low RAM at $%04X", offset));
+	}
+
+	private static List<Address> stub(SnesTrampolineScanner s, int offset, String name,
+			String where) {
+		List<Address> out = new ArrayList<>();
+		for (Cand c : s.resolveAll(name, offset)) {
+			out.add(c.dest());
+		}
+		if (out.isEmpty()) {
+			s.notes.add(name + ": no JML/JMP stub found in " + where);
+		}
+		return out;
+	}
+
+	/** The SA-1 I-RAM offset ({@code 0-$7FF}) of a main-CPU address, or -1. */
+	static long iramView(long a) {
+		int bank = (int) ((a >> 16) & 0xFF);
+		long off = a & 0xFFFF;
+		boolean sys = bank <= 0x3F || (bank >= 0x80 && bank <= 0xBF);
+		return sys && off >= 0x3000 && off < 0x3800 ? off - 0x3000 : -1;
 	}
 
 	/**
@@ -282,8 +347,11 @@ final class SnesTrampolineScanner {
 	 * Complete store groups for the trampoline at t. A group starts at a constant store of
 	 * {@code $5C}/{@code $4C} to t and takes, from the SAME straight-line run, the last constant
 	 * store to each operand byte after it, before the next store to t, within
-	 * {@value #GROUP_WINDOW} bytes. Stores of {@code $6B} (RTL: handler disabled), groups with a
-	 * non-constant operand store, and incomplete groups are logged and skipped.
+	 * {@value #GROUP_WINDOW} bytes. An operand byte with no store after it is taken from the
+	 * nearest constant store before it, back to the previous store to t: Super Mario RPG writes
+	 * the operand first ({@code STA $3009} ... {@code STA $3008}, grm-9nxj.81). Stores of
+	 * {@code $6B} (RTL: handler disabled), groups with a non-constant operand store, and
+	 * incomplete groups are logged and skipped.
 	 */
 	private List<Cand> groups(String name, long t) {
 		records();
@@ -339,6 +407,26 @@ final class SnesTrampolineScanner {
 					v[idx] = q.value();
 					have[idx] = true;
 					bad = false;
+					if (!sites.contains(q.site())) {
+						sites.add(q.site());
+					}
+				}
+				for (int k = i - 1; k >= 0; k--) {
+					Rec q = run.get(k);
+					if (q.t() == t ||
+						r.site().getOffset() - q.site().getOffset() > GROUP_WINDOW) {
+						break;
+					}
+					int idx = (int) (q.t() - t - 1);
+					if (idx >= n || have[idx]) {
+						continue;
+					}
+					if (q.value() == null) {
+						bad = true;
+						break;
+					}
+					v[idx] = q.value();
+					have[idx] = true;
 					if (!sites.contains(q.site())) {
 						sites.add(q.site());
 					}
@@ -425,7 +513,7 @@ final class SnesTrampolineScanner {
 				int bank = byteAt(ins.getAddress().add(3));
 				ea |= (long) Math.max(bank, 0) << 16;
 			}
-			long t = ramView(ea);
+			long t = view.applyAsLong(ea);
 			if (!isLong) {
 				// grm-9nxj.43: an absolute store lands in bank DBR. Use the tracked value; the old
 				// assumption (a low-RAM bank, i.e. the offset alone decides) is the fallback.
@@ -434,7 +522,7 @@ final class SnesTrampolineScanner {
 					absAssumed++;
 				}
 				else {
-					long tracked = ramView(((long) dbr << 16) | ea);
+					long tracked = view.applyAsLong(((long) dbr << 16) | ea);
 					if (tracked == t) {
 						absAgreed++;
 					}
@@ -480,7 +568,7 @@ final class SnesTrampolineScanner {
 	}
 
 	private void mark(long t, Integer value, Instruction site) {
-		if (t >= 0x2000) {
+		if (t >= size) {
 			return;
 		}
 		recs.add(new Rec(t, value, site.getAddress(), curRun));

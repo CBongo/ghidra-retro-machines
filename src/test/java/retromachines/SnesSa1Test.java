@@ -17,6 +17,7 @@ package retromachines;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigInteger;
@@ -24,6 +25,7 @@ import java.math.BigInteger;
 import org.junit.Before;
 import org.junit.Test;
 
+import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
@@ -124,6 +126,60 @@ public class SnesSa1Test extends AbstractProgramTest {
 	public void unknownValueOrRamTargetSeedsNothing() throws Exception {
 		boot("a6 10 8e 03 22 a2 00 01 8e 03 22 60");   // LDX $10 / STX ; LDX #$0100 / STX
 		assertTrue(SnesSa1.entries(program).isEmpty());
+	}
+
+	@Test
+	public void indexedDirectPageStoresSeedTheReset() throws Exception {
+		// grm-9nxj.81, Super Mario RPG's shape: LDX #$2200 / LDA #$00 / STA $03,X /
+		// LDA #$90 / STA $04,X / RTS
+		boot("a2 00 22 a9 00 95 03 a9 90 95 04 60");
+		assertTrue(isSa1Entry(0x9000));
+	}
+
+	@Test
+	public void unknownIndexSeedsNothing() throws Exception {
+		boot("a6 10 a9 00 95 03 a9 90 95 04 60");   // LDX $10: the index is not a constant
+		assertTrue(SnesSa1.entries(program).isEmpty());
+	}
+
+	@Test
+	public void iramVectorSeedsTheStubDestination() throws Exception {
+		// LDX #$0008 / STX $2205 (SA-1 NMI -> I-RAM $3008), then the stub JML $00:9000:
+		// LDA #$5C / STA $3008 / LDX #$9000 / STX $3009 / LDA #$00 / STA $300B / RTS
+		boot("a2 08 00 8e 05 22 a9 5c 8d 08 30 a2 00 90 8e 09 30 a9 00 8d 0b 30 60");
+		assertTrue(isSa1Entry(0x9000));
+		assertEquals("SA1_NMI", program.getListing().getFunctionAt(addr(0x9000)).getName());
+		assertTrue(DescriptorHints.parseAsyncEntryPoints(program).contains(addr(0x9000)));
+	}
+
+	@Test
+	public void iramStubWithItsOperandWrittenFirst() throws Exception {
+		// Super Mario RPG's order: operand, then opcode, then bank. A later run stores an
+		// unknown value to $3008 too, so only the store group can say what the stub was.
+		// LDX #$0008 / STX $2205 / LDX #$9000 / STX $3009 / LDA #$5C / STA $3008 /
+		// LDA #$00 / STA $300B / BRA +0 / LDA $10 / STA $3008 / RTS
+		boot("a2 08 00 8e 05 22 a2 00 90 8e 09 30 a9 5c 8d 08 30 a9 00 8d 0b 30 80 00 " +
+			"a5 10 8d 08 30 60");
+		assertTrue(isSa1Entry(0x9000));
+	}
+
+	@Test
+	public void mailboxHelperCallSitesSeedThePostedRoutine() throws Exception {
+		// grm-9nxj.81, Kirby's Dream Land 3's shape. SA-1 at $9400: JML [$72AC].
+		put("0x9400", "dc ac 72");
+		// helper at $9100: STA $72AC / STX $72AD / RTL  (A 8-bit, X 16-bit)
+		put("0x9100", "8d ac 72 8e ad 72 6b");
+		put("0xa000", "60");
+		// main: LDX #$9400 / STX $2203 ; LDA #$00 / LDX #$00A0 / JSL $00:9100 ; RTS
+		boot("a2 00 94 8e 03 22 a9 00 a2 a0 00 22 00 91 00 60");
+		inTx(program, "helper",
+			() -> new CreateFunctionCmd(addr(0x9100)).applyTo(program, TaskMonitor.DUMMY));
+		attribute();
+		assertTrue(SnesSa1.onlyCode(program).contains(addr(0x9400)));
+		inTx(program, "mailbox", () -> new SnesSa1MailboxAnalyzer().added(program,
+			new AddressSet(addr(0x8000), addr(0xffff)), TaskMonitor.DUMMY, new MessageLog()));
+		assertTrue(isSa1Entry(0xa000));
+		assertNotNull(program.getListing().getFunctionAt(addr(0xa000)));
 	}
 
 	@Test

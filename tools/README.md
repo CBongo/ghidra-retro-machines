@@ -37,6 +37,7 @@ hardcoded.
 | Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/blockmap.py`, needs PyYAML) |
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
+| Where is each Error bookmark, and which instruction's flow caused it | `banktest/ErrorBookmarkProbe.java` |
 | Why is a function flagged no-return | `banktest/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
 | Does the decompiler complete a function; what does it print | `banktest/DecompileSiteProbe.java`, `DecompileDump.java` |
 | Which `decompile.exe` did Ghidra actually launch | `banktest/WhichDecompiler.java` |
@@ -107,6 +108,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 - Bank analysis: `BankContextProbe`, `BankConsumerProbe`, `BankReachProbe`, `HelperShapeProbe`,
   `MapperWriteCensus`, `CopyEvidenceProbe`, `WindowCallCoverageProbe`, `BaseSpaceCensus`,
   `PlausibilityCensus`.
+- Bookmarks: `ErrorBookmarkProbe` (every Error bookmark, with the flow source it names).
 - No-return: `NoReturnProbe`, `NoReturnEvidenceProbe`, `NoReturnFlagCensus`,
   `DispatchRepairProbe`.
 - 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`,

@@ -2,22 +2,22 @@
 REALROM program w_ff2.sfc
 REALROM sha256 414bacc05a18a6137c0de060b4094ab6d1b75105342b0bb36a42e45d945a0e4d
 REALROM language 65816:LE:24:retro
-REALROM instrs 48935
-REALROM functions 1232
-REALROM ctx E0M0X0 4346
+REALROM instrs 53499
+REALROM functions 1346
+REALROM ctx E0M0X0 4709
 REALROM ctx E0M0X1 4
-REALROM ctx E0M1X0 44547
-REALROM ctx E0M1X1 35
+REALROM ctx E0M1X0 48745
+REALROM ctx E0M1X1 38
 REALROM ctx E1M1X1 3
 REALROM desync BRK 0
 REALROM desync COP 0
 REALROM desync STP 0
 REALROM desync WDM 0
-REALROM ops PHP 16
-REALROM ops PLP 14
-REALROM ops REP 433
-REALROM ops RTI 3
-REALROM ops SEP 423
+REALROM ops PHP 17
+REALROM ops PLP 15
+REALROM ops REP 464
+REALROM ops RTI 4
+REALROM ops SEP 450
 REALROM ops XCE 1
 REALROM bookmarks.error 2
 REALROM bookmark      2 Bad Instruction: Multiple flows produced inconsistent instruction prototype at # - possibly due to inconsistent context (flow from #)
@@ -31,7 +31,7 @@ REALROM vector EMU_ABORT 00ffff code=no function=false
 REALROM vector EMU_NMI 00ffff code=no function=false
 REALROM vector EMU_RESET 008000 code=yes ctx=E1M1X1 function=true
 REALROM vector EMU_IRQBRK 00ffff code=no function=false
-REALROM calls direct=4099 decodedTarget=4099 widthDisagree=34 distinctTargets=9
+REALROM calls direct=4386 decodedTarget=4386 widthDisagree=34 distinctTargets=9
 REALROM calls.disagree 00c255 E0M1X0 -> 008000 E1M1X1
 REALROM calls.disagree 018a37 E0M0X0 -> 0181d6 E0M1X0
 REALROM calls.disagree 0196e4 E0M1X0 -> 018749 E0M0X0
@@ -66,11 +66,11 @@ REALROM calls.disagree 03df34 E0M1X0 -> 038482 E0M0X0
 REALROM calls.disagree 03e216 E0M0X0 -> 038484 E0M1X0
 REALROM calls.disagree 03e9f4 E0M0X0 -> 038485 E0M1X0
 REALROM calls.disagree 13efaa E0M1X0 -> 13f026 E0M0X0
-REALROM widtheffect callees=1205 needsM=891 needsX=809
-REALROM widtheffect exitM preserves=525 sets0=2 sets1=328 mixedOrNone=350
-REALROM widtheffect exitX preserves=980 sets0=15 sets1=0 mixedOrNone=210
-REALROM widthconflict sites=4099 entry=0 entryTargets=0 return=0 returnTargets=0
-REALROM exitwidth functions=1232 returnsAtOtherWidth=7
+REALROM widtheffect callees=1317 needsM=975 needsX=865
+REALROM widtheffect exitM preserves=598 sets0=2 sets1=345 mixedOrNone=372
+REALROM widtheffect exitX preserves=1085 sets0=15 sets1=0 mixedOrNone=217
+REALROM widthconflict sites=4386 entry=0 entryTargets=0 return=0 returnTargets=0
+REALROM exitwidth functions=1346 returnsAtOtherWidth=7
 REALROM exitwidth 0383b9 entry=M0X0 exits=M1X0
 REALROM exitwidth 04816f entry=M1X0 exits=M0X0
 REALROM exitwidth 13e512 entry=M0X0 exits=M1X0
@@ -82,17 +82,18 @@ REALROM computed JML [!$0xn] sites=8 withTargets=8
 REALROM computed JMP (!$0x0) sites=11 withTargets=10
 REALROM computed JMP (!$0x2) sites=1 withTargets=1
 REALROM computed JMP (!$0x6) sites=1 withTargets=1
-REALROM computed JMP (!$0xn) sites=3 withTargets=2
-REALROM plp sites=14 paired=14 ambiguous=0 unpaired=0 stale=0
-REALROM dp operands=8979 known=8159 withRef=8169 knownWithRef=8159
-REALROM dp writer PLD sites=47 knownAfter=37
-REALROM dp value 0000=4200
+REALROM computed JMP (!$0xe) sites=5 withTargets=5
+REALROM computed JMP (!$0xn) sites=4 withTargets=2
+REALROM plp sites=15 paired=15 ambiguous=0 unpaired=0 stale=0
+REALROM dp operands=9617 known=8803 withRef=8813 knownWithRef=8803
+REALROM dp writer PLD sites=51 knownAfter=40
+REALROM dp value 0000=4844
 REALROM dp value 0100=72
 REALROM dp value 0600=3570
 REALROM dp value 1e00=263
 REALROM dp value 2100=35
 REALROM dp value 4200=9
 REALROM dp value 4300=10
-REALROM dp entry assumedPastUnknown=44 conflict=6
-REALROM long operands=1013 withRef=1011
+REALROM dp entry assumedPastUnknown=46 conflict=8
+REALROM long operands=1112 withRef=1110
 === REALROM END ===

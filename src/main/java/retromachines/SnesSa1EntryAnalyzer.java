@@ -15,7 +15,9 @@
  */
 package retromachines;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
@@ -27,6 +29,7 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.lang.Register;
+import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
@@ -49,8 +52,16 @@ import ghidra.util.task.TaskMonitor;
  * are seeded too; a routine they reach must not be taken for SA-1-only code.
  *
  * <p>Recognized: a constant stored by one 16-bit store, or by two 8-bit stores in one straight
- * line. Anything else (a table, a computed value) is left alone. The vectors run in bank $00. The
- * SA-1's reset starts in emulation mode; the interrupts are taken as native, M and X 8-bit, the
+ * line. The store may be indexed when the index register holds a straight-line constant, and
+ * direct-page when DP is known (grm-9nxj.81, Super Mario RPG, {@code $00:8209}):
+ * <pre>
+ * LDX #$2200 / REP #$20 / LDA #$FFA0 / STA $03,X / LDA #$0008 / STA $05,X
+ * </pre>
+ * Anything else (a table, a computed value) is left alone. The vectors run in bank $00. An SA-1
+ * vector below {@code $0800} points into I-RAM, at a {@code JML} stub the main CPU writes there;
+ * the stub's destination is seeded instead ({@link SnesTrampolineScanner#iramStub}); likewise a
+ * main CPU replacement vector below {@code $2000} and its low-RAM stub. The SA-1's
+ * reset starts in emulation mode; the interrupts are taken as native, M and X 8-bit, the
  * assumption {@link SnesRomLoader} makes for the ROM's own vectors.
  */
 public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
@@ -62,6 +73,12 @@ public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
 
 	/** How far back an 8-bit store's other half may be. */
 	private static final int PAIR_LOOKBACK = 8;
+	/** SA-1 vectors below this point into I-RAM. */
+	private static final int IRAM_SIZE = 0x800;
+	/** Main CPU replacement vectors below this point into low (work) RAM. */
+	private static final int LOW_RAM_SIZE = 0x2000;
+	/** The most I-RAM stub destinations seeded per vector store. */
+	private static final int MAX_STUB_TARGETS = 16;
 
 	/** A vector register pair. */
 	private enum Vector {
@@ -145,26 +162,56 @@ public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
 		return -1;
 	}
 
-	/** The constant store {@code in} makes to a system-bank register, or null. */
+	/**
+	 * The constant store {@code in} makes to a system-bank register, or null. An indexed store
+	 * counts when its index is a straight-line constant; a direct-page one when DP is known.
+	 */
 	private static Store store(Program program, Instruction in) {
 		int register;
 		char from;
 		try {
 			int op = in.getByte(0) & 0xff;
+			char index = 0;
+			boolean dp = false;
 			switch (op) {
 				case 0x8d, 0x8f -> from = 'A';
 				case 0x9c -> from = 'Z';
 				case 0x8e -> from = 'X';
 				case 0x8c -> from = 'Y';
+				case 0x9d -> {
+					from = 'A';
+					index = 'X';
+				}
+				case 0x99 -> {
+					from = 'A';
+					index = 'Y';
+				}
+				case 0x9e -> {
+					from = 'Z';
+					index = 'X';
+				}
+				case 0x95, 0x74, 0x94 -> {
+					from = op == 0x95 ? 'A' : op == 0x74 ? 'Z' : 'Y';
+					index = 'X';
+					dp = true;
+				}
+				case 0x96 -> {
+					from = 'X';
+					index = 'Y';
+					dp = true;
+				}
 				default -> {
 					return null;
 				}
 			}
-			register = (in.getByte(1) & 0xff) | (in.getByte(2) & 0xff) << 8;
-			if (Vector.of(register) == null) {
+			int base = dp ? in.getByte(1) & 0xff
+					: (in.getByte(1) & 0xff) | (in.getByte(2) & 0xff) << 8;
+			register = index == 0 ? base : indexed(program, in, base, index, dp);
+			if (register < 0 || Vector.of(register) == null) {
 				return null;
 			}
-			int bank = op == 0x8f ? in.getByte(3) & 0xff
+			int bank = dp ? 0
+					: op == 0x8f ? in.getByte(3) & 0xff
 					: W65816TrackedDbr.at(program, in.getMinAddress());
 			if (bank != W65816TrackedDbr.UNKNOWN && (bank & 0x7f) > 0x3f) {
 				return null;
@@ -183,13 +230,82 @@ public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
 		return value == null ? null : new Store(register, width, value.intValue());
 	}
 
+	/**
+	 * The 16-bit address an indexed store writes when its index register (and, for a
+	 * direct-page store, DP) is known; -1 otherwise, or when the absolute form crosses a bank.
+	 */
+	private static int indexed(Program program, Instruction in, int base, char index,
+			boolean dp) {
+		int width = SnesTrampolineScanner.widthOf(program, in, program.getRegister("ctx_XF"));
+		Long i = width == 0 ? null
+				: SnesTrampolineScanner.constantBefore(program, in, index, width);
+		if (i == null) {
+			return -1;
+		}
+		if (!dp) {
+			int ea = base + i.intValue();
+			return ea > 0xffff ? -1 : ea;
+		}
+		int d = registerAt(program, "DP", in.getMinAddress());
+		if (d < 0) {
+			return -1;
+		}
+		// Emulation mode with DL = 0 wraps dp,X inside the direct page; otherwise bank 0 wraps.
+		if (registerAt(program, "ctx_EF", in.getMinAddress()) == 1 && (d & 0xff) == 0) {
+			return d | ((base + i.intValue()) & 0xff);
+		}
+		return (d + base + i.intValue()) & 0xffff;
+	}
+
+	/** A register's value in the program context at {@code at}, or -1 when unknown. */
+	private static int registerAt(Program program, String name, Address at) {
+		Register r = program.getRegister(name);
+		if (r == null) {
+			return -1;
+		}
+		RegisterValue v = program.getProgramContext().getRegisterValue(r, at);
+		return v != null && v.hasValue() ? v.getUnsignedValue().intValue() : -1;
+	}
+
 	private void seed(Program program, Vector v, int target, Address site, TaskMonitor monitor,
 			MessageLog log) {
-		Address entry = site.getAddressSpace().getAddress(target);
-		MemoryBlock block = program.getMemory().getBlock(entry);
-		if (block == null || !block.getName().startsWith("ROM_") || target >= 0xffe0) {
+		boolean iram = v.sa1 && target < IRAM_SIZE;
+		if (iram || (!v.sa1 && target < LOW_RAM_SIZE)) {
+			List<String> notes = new ArrayList<>();
+			List<Address> dests = iram
+					? SnesTrampolineScanner.iramStub(program, target, v.name(), notes)
+					: SnesTrampolineScanner.lowRamStub(program, target, v.name(), notes);
+			notes.forEach(n -> AnalyzerLog.info(this, n));
+			if (dests.size() > MAX_STUB_TARGETS) {
+				AnalyzerLog.info(this, String.format("%s: %d I-RAM stub destinations (more " +
+					"than %d); none seeded", v, dests.size(), MAX_STUB_TARGETS));
+				return;
+			}
+			String via = iram ? String.format(" via the I-RAM stub at $%04X", 0x3000 + target)
+					: String.format(" via the low-RAM stub at $%04X", target);
+			for (Address dest : dests) {
+				seedAt(program, v, dest, site, via, monitor, log);
+			}
+			return;
+		}
+		if (target >= 0xffe0) {
 			AnalyzerLog.info(this, String.format("%s vector $%04X set at %s is not in ROM", v,
 				target, site));
+			return;
+		}
+		seedAt(program, v, site.getAddressSpace().getAddress(target), site, "", monitor, log);
+	}
+
+	/**
+	 * Seeds {@code entry} as the handler of {@code v}; {@code via} names the I-RAM stub the
+	 * vector reaches it through, or is empty.
+	 */
+	private void seedAt(Program program, Vector v, Address entry, Address site, String via,
+			TaskMonitor monitor, MessageLog log) {
+		MemoryBlock block = program.getMemory().getBlock(entry);
+		if (block == null || !block.getName().startsWith("ROM_")) {
+			AnalyzerLog.info(this, String.format("%s handler %s set at %s%s is not in ROM", v,
+				entry, site, via));
 			return;
 		}
 		if (v.sa1 && !SnesSa1.entries(program).contains(entry)) {
@@ -198,7 +314,7 @@ public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
 		else if (program.getSymbolTable().isExternalEntryPoint(entry)) {
 			return;
 		}
-		AnalyzerLog.info(this, v + " vector -> " + entry + " (set at " + site + ")");
+		AnalyzerLog.info(this, v + " vector -> " + entry + " (set at " + site + via + ")");
 		label(program, v, entry, log);
 		program.getSymbolTable().addExternalEntryPoint(entry);
 		if (program.getListing().getInstructionAt(entry) == null) {
@@ -209,8 +325,8 @@ public class SnesSa1EntryAnalyzer extends AbstractAnalyzer {
 			new CreateFunctionCmd(entry).applyTo(program, monitor);
 		}
 		AnalyzerCommentRecord.set(program, entry, CommentType.PRE,
-			String.format("%s handler: vector register $%04X is set at %s (grm-9nxj.80)", v,
-				v.register, site));
+			String.format("%s handler: vector register $%04X is set at %s%s (grm-9nxj.80)", v,
+				v.register, site, via));
 		if (!v.reset) {
 			Set<Address> async =
 				new LinkedHashSet<>(DescriptorHints.parseAsyncEntryPoints(program));
