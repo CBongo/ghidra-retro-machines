@@ -32,6 +32,18 @@ the same word; the flags were removed in grm-x4y1.5, see below). Sets **compose*
 | `snes` | 29 | platform group: every SNES set (`snes-cart` + `snes-spc` + `snes-analysis`; the latter two are `snes-*` sub-platforms because each needs its own dump script) |
 | `all` | 80 | every set on every platform EXCEPT opt-in sets (`sets.tsv` `opt_in=yes`; today `snes-spc-analysis` and `spc-snap`) |
 
+**Change-scoped selection (bead grm-949h.12).** `realrom-test.sh check changed [--base <ref>]` is a pseudo-set: it
+diffs the merge-base of `--base` (default `origin/main`, then `main`) to the working tree, adds untracked files, and
+maps each path to sets through the ONE table `realrom/scope-map.tsv` (first matching row wins; `*` crosses `/`; `|`
+separates globs; the last row sends anything unclassified to `all`, so a new file fails toward running more). It
+composes with named sets and works for `coverage`/`ids`. `realrom-test.sh scope [--explain] [paths...]` prints the
+selection without running anything (one line, or the path behind each set with `--explain`); `scope --self-test`
+checks the map against `realrom/scope-selftest.tsv` and fails on any map row no case exercises, so add a case with
+every row. `none` (docs, tracker, JUnit-only, probes) prints `NOTHING SELECTED` and runs nothing, stamp untouched;
+runner and driver-table edits select `core`. **The scoped run suffices during development and before commit; `all`
+selections (shared code) still owe a full `check all` before push.** Never add a row to make a run cheaper; narrow a
+path only after checking what it can reach.
+
 After changing any SPC700 analyzer or `data/languages/spc700*.sinc`, run `realrom-test.sh check snes-spc-analysis`: nothing else in the real-ROM tier analyzes SPC700.
 
 **Bistability: `realrom-test.sh repeat N [SET ...] --only <ids>` (bead grm-2a2a.11).** Imports each row

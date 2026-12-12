@@ -209,6 +209,16 @@ USAGE="usage: $0 check|bless|nominate [SET ...] [--only <ids>|--except <ids>] [-
        $0 coverage [SET ...] [--only <ids>|--except <ids>] [--no-build]
        $0 --list-sets
        $0 ids [SET ...]
+       $0 check changed [--base <ref>] [--no-build] ...
+       $0 scope [--base <ref>] [--explain] [paths ...]
+       $0 scope --self-test
+
+changed (bead grm-949h.12) is a pseudo-SET for check/coverage/ids: the sets the changed paths can move,
+from realrom/scope-map.tsv (first matching row wins; unclassified paths select 'all'). Changed paths =
+merge-base of --base (default origin/main, then main) to the working tree, plus untracked files. It
+composes with named SETs. 'scope' prints the selection without running anything; --explain names the
+path behind each set. An empty selection runs nothing and says so. A full 'check all' is still required
+before push for anything the map sends to 'all'.
 
 ids (bead grm-x4y1.5) is read-only and instant: it prints the manifest id of every row the named
 SETs admit, one per line on stdout, and nothing else (no build, no ROM dirs, no staleness note).
@@ -320,6 +330,11 @@ if [ "${1:-}" = "--list-sets" ]; then
 	exit 0
 fi
 
+if [ "${1:-}" = scope ]; then
+	shift
+	exec bash "$REALROM_DIR/../realrom-scope.sh" "$@"
+fi
+
 MODE="${1:-}"
 case "$MODE" in
 	check|bless|nominate|coverage|ids|repeat) shift ;;
@@ -369,8 +384,24 @@ NO_BUILD=0
 KEEP_PROJECT=0
 REQUIRE_ALL=0
 BATCH_SIZE_ARG=""
+CHANGED=0
+CHANGED_BASE=()
 while [ $# -gt 0 ]; do
 	case "$1" in
+		# Change-scoped selection (bead grm-949h.12): resolved after parsing, into REQUESTED_SETS.
+		changed)
+			case "$MODE" in
+				check|coverage|ids) ;;
+				*) echo "ERROR: 'changed' selects sets for check/coverage/ids only, not '$MODE'." >&2; exit 2 ;;
+			esac
+			CHANGED=1
+			shift
+			;;
+		--base)
+			[ $# -ge 2 ] || { echo "ERROR: --base needs a git ref" >&2; exit 2; }
+			CHANGED_BASE=(--base "$2")
+			shift 2
+			;;
 		# The pre-grm-ughg flags were removed in grm-x4y1.5. Say what to type instead of a bare
 		# "unknown option", so a stale invocation from habit or scrollback is told its fix.
 		--gme|--all|--snes)
@@ -433,6 +464,24 @@ while [ $# -gt 0 ]; do
 			;;
 	esac
 done
+if [ "${#CHANGED_BASE[@]}" -gt 0 ] && [ "$CHANGED" = 0 ]; then
+	echo "ERROR: --base only applies with 'changed'." >&2
+	exit 2
+fi
+if [ "$CHANGED" = 1 ]; then
+	CHANGED_SETS="$(bash "$REALROM_DIR/../realrom-scope.sh" "${CHANGED_BASE[@]}")" || exit 2
+	echo "REALROM scope: changed paths select: $CHANGED_SETS" >&2
+	bash "$REALROM_DIR/../realrom-scope.sh" "${CHANGED_BASE[@]}" --explain 2>&1 | sed 's/^/  /' >&2
+	if [ "$CHANGED_SETS" = none ]; then
+		if [ "${#REQUESTED_SETS[@]}" -eq 0 ]; then
+			echo "REALROM $MODE: NOTHING SELECTED -- no changed path can move a real-ROM dump; nothing ran, staleness stamp untouched." >&2
+			exit 0
+		fi
+	else
+		# shellcheck disable=SC2206 # the scope output is a space-separated word list
+		REQUESTED_SETS+=($CHANGED_SETS)
+	fi
+fi
 if [ "$MODE" = repeat ] && [ -z "$ONLY_IDS" ]; then
 	echo "ERROR: repeat needs --only <ids>: N fresh solo imports of a whole set is a footgun," \
 		"so name the rows." >&2

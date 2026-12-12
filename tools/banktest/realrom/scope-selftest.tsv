@@ -1,0 +1,56 @@
+path	expected sets
+# Self-test cases for scope-map.tsv (realrom-test.sh scope --self-test). Every map row needs a case that
+# it, and not an earlier row, decides: the test fails on an unexercised row. Expected sets are compared
+# after normalization (sorted; `all` swallows non-opt-in sets).
+docs/testing.md	none
+CLAUDE.md	none
+.beads/config.yaml	none
+src/test/java/retromachines/W65816WidthAnalyzerTest.java	none
+tools/banktest/realrom/expected/smb.dump	all
+tools/banktest/realrom/manifest.tsv	nes-curated
+tools/banktest/realrom/manifest-gme.tsv	nes-gme
+tools/banktest/realrom/manifest-snes.tsv	snes-cart
+tools/banktest/realrom/manifest-snes-spc.tsv	snes-spc
+tools/banktest/realrom/manifest-snes-analysis.tsv	snes-analysis
+tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis
+tools/banktest/realrom/manifest-c64.tsv	c64-prg
+tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap
+tools/banktest/realrom/scope-map.tsv	core
+tools/banktest/RealRomDump.java	nes c64-prg
+tools/banktest/RealRomDumpSupport.java	all
+tools/banktest/C64RealRomDump.java	c64-prg
+tools/banktest/SnesRealRomDump.java	snes-cart
+tools/banktest/SpcUploadRealRomDump.java	snes-spc
+tools/banktest/W65816WidthDump.java	snes-analysis
+tools/banktest/SpcAnalysisRealRomDump.java	snes-spc-analysis
+tools/banktest/SpcSnapRealRomDump.java	spc-snap
+tools/banktest/VerifyDumpCriteria.java	all
+tools/banktest/realrom-test.sh	core
+tools/banktest/lib/common.sh	core
+tools/banktest/mkbanktest.py	none
+tools/decompiler/apply-hf5h40.py	none
+src/main/java/retromachines/W65816DirectPageAnalyzer.java	snes core
+data/languages/w65816.slaspec	snes core
+data/languages/658xx.sinc	snes core
+src/main/java/retromachines/SnesRomLoader.java	snes
+data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
+src/main/java/retromachines/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
+src/main/java/retromachines/NesRomLoader.java	nes
+src/main/java/retromachines/StoredValueScanner.java	nes c64-prg
+src/main/java/retromachines/RegisterWriteBankSwitchStrategy.java	nes c64-prg
+src/main/java/retromachines/MosConstantReferenceAnalyzer.java	nes c64-prg
+data/languages/6502core.sinc	nes c64-prg
+src/main/java/retromachines/C64PrgLoader.java	c64-prg
+data/languages/6510.slaspec	c64-prg
+machines/nes-mmc3.yaml	nes
+machines/snes.yaml	snes
+machines/c64.yaml	c64-prg
+src/main/java/retromachines/BankContext.java	all
+src/main/java/retromachines/JumpTableBoundAnalyzer.java	all
+src/main/java/retromachines/BadDataCapSwitchRecoveryAnalyzer.java	all
+src/main/java/retromachines/BrandNewShared.java	all
+build.gradle	all
+ghidra_scripts/ExportGameDescriptor.java	all
+machines/games/smb3.yaml	all
+# union of several paths is exercised by the CLI, not here; one opt-in kept beside `all`:
+data/languages/spc700.slaspec	snes-spc snes-spc-analysis spc-snap

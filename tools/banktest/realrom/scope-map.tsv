@@ -1,0 +1,61 @@
+pattern	sets	why
+# Change-scope map for `realrom-test.sh scope` / `check changed` (bead grm-949h.12).
+# ONE table, read by tools/banktest/realrom-scope.sh. Columns are TAB-separated.
+#   pattern  bash `case` glob matched against the repo-relative path ('*' also crosses '/'); '|' separates
+#            alternatives. FIRST matching row wins, so order is significant: specific rows above general ones.
+#   sets     space- or comma-separated set / group names from `realrom-test.sh --list-sets`, or the word
+#            `none` (the change cannot move any real-ROM dump). `all` = every non-opt-in set.
+#   why      one line, printed by --explain.
+# FAIL TOWARD RUNNING MORE: the last row is a catch-all to `all`, so a path no row classifies (a new
+# source file, a new directory) runs everything. A row may only narrow a path after someone checked what
+# the path can reach; when unsure, delete the row. Do not add a row to make a run cheaper.
+# Self-test: `realrom-test.sh scope --self-test` (cases in scope-selftest.tsv). Add a case with every row.
+#
+# --- cannot move a dump: docs, tracker, agent config, JUnit-only sources --------------------------------
+docs/*|*.md|.beads/*|.claude/*|.agents/*|.codex/*|LICENSE|NOTICE|.gitignore|.gitattributes|.gitmodules|.shellcheckrc|ruff.toml	none	documentation, tracker and agent config
+src/test/*	none	JUnit-only; ships nothing and no real-ROM row runs it
+# --- the real-ROM tier's own data ------------------------------------------------------------------------
+tools/banktest/realrom/expected/*	all	a golden is not mapped back to its row's set here; recheck everything it could belong to
+tools/banktest/realrom/manifest.tsv	nes-curated	the curated NES manifest
+tools/banktest/realrom/manifest-gme.tsv	nes-gme	the NES game-music manifest
+tools/banktest/realrom/manifest-snes.tsv	snes-cart	the SNES loader manifest
+tools/banktest/realrom/manifest-snes-spc.tsv	snes-spc	the SPC upload manifest
+tools/banktest/realrom/manifest-snes-analysis.tsv	snes-analysis	the 65816 width-census manifest
+tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis	the SPC700 analysis manifest (opt-in)
+tools/banktest/realrom/manifest-c64.tsv	c64-prg	the C64 manifest
+tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest (opt-in)
+tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
+# --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
+tools/banktest/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
+tools/banktest/RealRomDumpSupport.java	all	shared by every dump script
+tools/banktest/C64RealRomDump.java	c64-prg	the C64 dump script
+tools/banktest/SnesRealRomDump.java	snes-cart	the SNES loader dump script
+tools/banktest/SpcUploadRealRomDump.java	snes-spc	the SPC upload dump script
+tools/banktest/W65816WidthDump.java	snes-analysis	the 65816 width-census dump script
+tools/banktest/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
+tools/banktest/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
+tools/banktest/VerifyDumpCriteria.java	all	judges every row's criteria
+# --- the runners themselves: smoke them on the floor -----------------------------------------------------
+tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
+# --- other tooling and test fixtures: no real-ROM row reads them -----------------------------------------
+tools/banktest/*|tools/decompiler/*|tools/recon/*|tools/ghidra-mcp/*|tools/upstream/*|tools/forth/*|tools/spc700/*|tools/vectors/*|tools/gensymbols/*|tools/README.md|tools/upstream-draft.py|tools/worktree-sweep.sh|tools/upgrade-bd.ps1|tools/install-gui.ps1	none	probes, synthetic-fixture generators, goldens of other tiers, decompiler patch scripts (the installed decompile.exe is not rebuilt by the repo gate), recon and install helpers
+# --- 65816 / SNES -----------------------------------------------------------------------------------------
+src/main/java/retromachines/W65816*|data/languages/w65816*|data/languages/658xx*	snes core	65816 analyzers and language: every SNES row, plus the floor
+src/main/java/retromachines/Snes*	snes	SNES loader, header, SA-1 and trampoline code
+# --- SPC700 -----------------------------------------------------------------------------------------------
+data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: every set that decodes SPC700 (snes-spc-analysis and spc-snap are opt-in, named explicitly)
+src/main/java/retromachines/Spc*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
+# --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
+src/main/java/retromachines/Nes*	nes	NES loader, board registry and banking analyzer
+src/main/java/retromachines/BoardBankAnalyzer.java|src/main/java/retromachines/BoardDescriptorModel.java|src/main/java/retromachines/BoardStateFields.java|src/main/java/retromachines/*BankSwitchStrategy.java|src/main/java/retromachines/BankStrategyRegistry.java|src/main/java/retromachines/StoredValueScanner.java	nes c64-prg	bank-switch analysis (grm-6kv: `check nes` is required for these)
+src/main/java/retromachines/Mos*|src/main/java/retromachines/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg	6502-family analysis and language
+# --- C64 / CBM --------------------------------------------------------------------------------------------
+data/languages/6510*|src/main/java/retromachines/C64*|src/main/java/retromachines/C128*|src/main/java/retromachines/Pet*|src/main/java/retromachines/Cbm*|src/main/java/retromachines/D64*|src/main/java/retromachines/AbstractCbm*|src/main/java/retromachines/Forth*|src/main/java/retromachines/Basic*|src/main/java/retromachines/EaBoot*	c64-prg	C64/CBM loaders, BASIC and Forth analyzers
+# --- machine descriptors compiled into the extension ------------------------------------------------------
+machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
+machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
+machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg	C64/CBM machine and game descriptors
+# --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
+src/main/java/retromachines/BankContext.java|src/main/java/retromachines/BankState.java|src/main/java/retromachines/BankDataflowEngine.java|src/main/java/retromachines/JumpTable*|src/main/java/retromachines/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
+# --- catch-all: anything unclassified runs everything -------------------------------------------------------
+*	all	unclassified path: fail toward running more

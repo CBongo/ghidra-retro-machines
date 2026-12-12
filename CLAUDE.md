@@ -91,6 +91,8 @@ bash tools/banktest/realrom-test.sh check nes         # full NES tier, 37 rows -
 bash tools/banktest/realrom-test.sh check snes        # full SNES tier, 29 rows -- romdirs from GRM_SNES_ROM_DIR
 bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 80 rows
 bash tools/banktest/realrom-test.sh check snes-spc-analysis  # OPT-IN, 15 rows: run after changing any SPC700 analyzer or data/languages/spc700*.sinc (nothing else analyzes SPC700)
+bash tools/banktest/realrom-test.sh check changed     # sets the changed paths can move (map: realrom/scope-map.tsv); --base <ref>
+bash tools/banktest/realrom-test.sh scope --explain   # read-only: print that selection and the path behind each set
 bash tools/banktest/realrom-test.sh --list-sets       # print the table below
 bash tools/banktest/realrom-test.sh coverage [SET]    # read-only: which rows have RAN at this build (not "passed")
 ```
@@ -113,6 +115,14 @@ bead `grm-6kv` for the incident and the ruling that keeps this a required *local
 a redesigned gate (the tier cannot be a hard CI gate: it needs user-supplied, hash-pinned ROMs the
 repo cannot ship). `core` is a floor added *beneath* that requirement for changes that previously
 owed the tier nothing at all; it is not a substitute for `nes` on an analysis-behaviour change.
+
+**`check changed` (grm-949h.12) is the scoped run, and it suffices while developing and before commit**:
+it maps the changed paths to the sets they can move (65816 -> `snes`+`core`; NES/6502 analysis,
+`BankSwitchStrategy`, `StoredValueScanner` -> `nes`+`c64-prg`, which keeps the grm-6kv requirement;
+SPC700 -> its opt-in sets; docs and JUnit-only -> nothing). Shared code (`BankContext`, `JumpTable*`,
+`BadDataCap*`) and any unclassified `src/` or `data/` path map to `all`, and **a full `check all` is
+still required before push for anything the map sends to `all`**. Read the `scope --explain` output:
+a wrong row means fix `scope-map.tsv`, not run less.
 
 
 _Staleness stamps, PARTIAL runs, `GRM_ROM_DIR`, the patched decompiler, the refuse-when-unset rule: see `.claude/rules/realrom-tier.md` (loads when you touch the files it covers)._

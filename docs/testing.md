@@ -880,6 +880,14 @@ it is never a `run-banktest.sh` chunk (whose `all` would otherwise pull it in).
   manifests, measured at ~46s — added beneath the full-tier requirement below for changes that
   previously owed the tier nothing at all. It is not a substitute for `check nes` on an
   analysis-behaviour change; see "How long the gates actually take" for both numbers.
+- **`check changed` runs only the sets the changed paths can move (bead `grm-949h.12`).** The map is
+  the one table `realrom/scope-map.tsv` (first match wins; unclassified paths select `all`);
+  `realrom-test.sh scope --explain` prints the selection and the path behind each set without running
+  anything, `scope --self-test` checks the map against `realrom/scope-selftest.tsv`. It suffices
+  while developing and before commit (it keeps the `grm-6kv` rule: NES/6502 analysis selects `nes`),
+  but anything it sends to `all` (shared code: `BankContext`, `JumpTable*`, `BadDataCap*`, or any
+  unclassified `src/`/`data/` path) still needs a full `check all` before push. Docs and JUnit-only
+  changes select nothing; runner and driver-table edits select `core`.
 - **Several romdirs are normal, and a `SKIP` usually means one is missing.** Dirs are indexed at
   **depth 1 only** — a title one directory down is invisible — so a collection split across two
   places needs both named, and the curated set on the primary dev machine does. `GRM_ROM_DIR`
