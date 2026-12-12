@@ -38,6 +38,7 @@ hardcoded.
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
 | Where is each Error bookmark, and which instruction's flow caused it | `banktest/ErrorBookmarkProbe.java` |
+| Which SPC700 code writes the P flag, and is it in a called routine | `GRM_SPC_PWRITERS=1` on `realrom-test.sh check snes-spc-analysis spc-snap` (`PWRITER` lines from `RealRomDumpSupport.spcPWriters`; the rows then differ from their goldens by those lines only; grm-c9d.11) |
 | Why is a function flagged no-return | `banktest/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
 | Does the decompiler complete a function; what does it print | `banktest/DecompileSiteProbe.java`, `DecompileDump.java` |
 | Which `decompile.exe` did Ghidra actually launch | `banktest/WhichDecompiler.java` |

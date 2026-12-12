@@ -89,6 +89,9 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 			census(spc, lines);
 			listRange(spc, lines);
 			decompileAt(spc, lines);
+			if (System.getenv("GRM_SPC_PWRITERS") != null) {
+				lines.addAll(RealRomDumpSupport.spcPWriters(spc));   // grm-c9d.11
+			}
 			if (System.getenv("GRM_SPC_ERRORS") != null) {
 				// Diagnostic, off by default (grm-c9d.10): each Error bookmark's address and text.
 				var bi = spc.getBookmarkManager().getBookmarksIterator("Error");

@@ -38,7 +38,10 @@ import java.util.List;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 
@@ -159,6 +162,51 @@ public class RealRomDumpSupport {
 	}
 
 	/** Zero-padded lower-case hex offset: 4 digits on 6502, 6 on 65816. */
+	/**
+	 * Diagnostic for bead grm-c9d.11, emitted only under GRM_SPC_PWRITERS (so no golden carries
+	 * it): every SPC700 instruction that writes the P flag (SETP, CLRP, POP PSW, RETI), with
+	 * the function it is in, how many CALLs reach that function, whether the function is an
+	 * entry point, and whether it also saves PSW (PUSH PSW, a hint of a restore). One
+	 * {@code PWRITER} line each, then {@code PWRITER total <n> inCalled <n>}. A writer in a
+	 * called function is what a __p_clobbered convention would be for.
+	 */
+	public static List<String> spcPWriters(Program program) {
+		List<String> out = new ArrayList<>();
+		int total = 0;
+		int inCalled = 0;
+		for (Instruction in : program.getListing().getInstructions(true)) {
+			String text = in.toString().toUpperCase();
+			String kind = text.startsWith("SETP") ? "SETP" : text.startsWith("CLRP") ? "CLRP"
+					: text.startsWith("RETI") ? "RETI"
+					: text.startsWith("POP") && text.contains("PSW") ? "POP_PSW" : null;
+			if (kind == null) {
+				continue;
+			}
+			total++;
+			Function f = program.getFunctionManager().getFunctionContaining(in.getMinAddress());
+			int calls = 0;
+			boolean push = false;
+			boolean entry = false;
+			if (f != null) {
+				for (Reference r : program.getReferenceManager()
+						.getReferencesTo(f.getEntryPoint())) {
+					calls += r.getReferenceType().isCall() ? 1 : 0;
+				}
+				entry = program.getSymbolTable().isExternalEntryPoint(f.getEntryPoint());
+				for (Instruction b : program.getListing().getInstructions(f.getBody(), true)) {
+					String t = b.toString().toUpperCase();
+					push |= t.startsWith("PUSH") && t.contains("PSW");
+				}
+			}
+			inCalled += calls > 0 ? 1 : 0;
+			out.add(String.format("PWRITER %s %s fn=%s calls=%d entry=%b pushpsw=%b",
+				in.getMinAddress(), kind, f == null ? "-" : f.getEntryPoint(), calls, entry,
+				push));
+		}
+		out.add("PWRITER total " + total + " inCalled " + inCalled);
+		return out;
+	}
+
 	public static String fmt(Address addr, int digits) {
 		return String.format("%0" + digits + "x", addr.getOffset());
 	}
