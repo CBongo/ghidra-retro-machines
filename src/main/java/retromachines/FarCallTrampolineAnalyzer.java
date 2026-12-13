@@ -22,6 +22,7 @@ import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.framework.options.Options;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.listing.Instruction;
@@ -61,6 +62,23 @@ public class FarCallTrampolineAnalyzer extends AbstractAnalyzer {
 			"write-once pointer high byte) in the destination bank's overlay (grm-v60).";
 
 	static final String BOOKMARK_CATEGORY = "Far-call trampoline";
+
+	static final String OPT_STUB_RUNS = "Seed far-call stub runs";
+
+	private boolean seedStubRuns = true;
+
+	@Override
+	public void registerOptions(Options options, Program program) {
+		options.registerOption(OPT_STUB_RUNS, seedStubRuns, null,
+			"Recognise a run of >= 3 far-call stubs (LDA #bank / JSR bank-select / JSR slot in the " +
+				"switched window) in the fixed bank, at least one already reached, and disassemble " +
+				"every member even with no static caller (bead grm-m06g).");
+	}
+
+	@Override
+	public void optionsChanged(Options options, Program program) {
+		seedStubRuns = options.getBoolean(OPT_STUB_RUNS, seedStubRuns);
+	}
 
 	public FarCallTrampolineAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -123,7 +141,11 @@ public class FarCallTrampolineAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "placed " + placed + " far-call target(s), declined " +
 				declined + " call site(s)");
 		}
-		return placed > 0;
+		int seeded = seedStubRuns ? FarCallStubRunSeeder.seed(program, ctx, monitor) : 0;
+		if (seeded > 0) {
+			AnalyzerLog.info(this, "seeded " + seeded + " far-call stub(s) of stub runs");
+		}
+		return placed > 0 || seeded > 0;
 	}
 
 	private static boolean hasReference(Instruction site, Address target) {

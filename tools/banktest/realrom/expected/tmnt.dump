@@ -17,12 +17,12 @@ REALROM block W8000_B7 8000-bfff overlay=true
 REALROM block WC000 c000-ffff overlay=false
 REALROM count blocks.total 13
 REALROM count blocks.overlay 7
-REALROM count refs.intoOverlay.retargeted 84
+REALROM count refs.intoOverlay.retargeted 88
 REALROM count refs.intoOverlay.intraOverlay 3744
 REALROM count instrs.inOverlay 15106
-REALROM count bankComments 106
+REALROM count bankComments 110
 REALROM count warnings 4
-REALROM count notes 11
+REALROM count notes 47
 REALROM count symbols 178
 REALROM count jumptable.wordArrays 7
 REALROM count jumptable.planarArrays 0
@@ -46,6 +46,7 @@ REALROM sample.bankcomment cf35 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FU
 REALROM sample.bankcomment cf3f bank -> mirroring=0,prg_mode=3,prg_bank=5 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cf44 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cf4c bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea5 [switch-value flow]
+REALROM sample.bankcomment cf54 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment cf5f bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cf67 bank -> mirroring=0,prg_mode=3,prg_bank=5 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cf6c bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
@@ -54,12 +55,14 @@ REALROM sample.bankcomment cf86 bank -> mirroring=0,prg_mode=3,prg_bank=5 via FU
 REALROM sample.bankcomment cf94 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cf99 bank -> mirroring=3,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment cfa4 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
+REALROM sample.bankcomment cfaf bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment cfba bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cfc2 bank -> mirroring=0,prg_mode=3,prg_bank=5 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cfc7 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cfcf bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cfd7 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment cfdf bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea7 [switch-value flow]
+REALROM sample.bankcomment cfea bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment cffa bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment d002 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment d017 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_cea5 [switch-value flow]
@@ -78,6 +81,7 @@ REALROM sample.bankcomment d084 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FU
 REALROM sample.bankcomment d08f bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment d097 bank -> mirroring=0,prg_mode=3,prg_bank=6 via FUN_cea5 [switch-value flow]
 REALROM sample.bankcomment d0a2 bank -> mirroring=0,prg_mode=3,prg_bank=3 via FUN_cea5 [switch-value flow]
+REALROM sample.bankcomment d0a7 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment d0b2 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment d0bd bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
 REALROM sample.bankcomment d0c8 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_cea7 [switch-value flow]
@@ -157,7 +161,7 @@ REALROM sample.ref 803b -> W8000_B5::8212 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 803b -> W8000_B6::8047 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8041 -> W8000_B5::803b CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8043 -> W8000_B5::93f0 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref.truncated 25 of 3828
+REALROM sample.ref.truncated 25 of 3832
 REALROM sample.warn ced2 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cea7 whose bank argument could not be recovered at this call site
 REALROM sample.warn cf0d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cea7 whose bank argument could not be recovered at this call site
 REALROM sample.warn d1c9 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cea7 whose bank argument could not be recovered at this call site
@@ -170,9 +174,45 @@ REALROM sample.note ce74 [NesBankingAnalyzer] Bank value is this helper's ARGUME
 REALROM sample.note ce8f [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.note ceaa [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.note ceba [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
+REALROM sample.note cf28 [Far-call stub run] far-call stub of a run (bank $5, slot $8077, selector $cea7)
+REALROM sample.note cf33 [Far-call stub run] far-call stub of a run (bank $6, slot $bd64, selector $cea5)
+REALROM sample.note cf52 [Far-call stub run] far-call stub of a run (bank $4, slot $acbe, selector $cea7)
+REALROM sample.note cf5d [Far-call stub run] far-call stub of a run (bank $6, slot $bbc5, selector $cea5)
+REALROM sample.note cf6a [Far-call stub run] far-call stub of a run (bank $6, slot $bd29, selector $cea5)
+REALROM sample.note cf75 [Far-call stub run] far-call stub of a run (bank $5, slot $bae6, selector $cea7)
+REALROM sample.note cf82 [Far-call stub run] far-call stub of a run (bank $5, slot $8101, selector $cea5)
+REALROM sample.note cfa2 [Far-call stub run] far-call stub of a run (bank $4, slot $96f3, selector $cea7)
+REALROM sample.note cfad [Far-call stub run] far-call stub of a run (bank $4, slot $971d, selector $cea7)
+REALROM sample.note cfb8 [Far-call stub run] far-call stub of a run (bank $4, slot $aa9a, selector $cea5)
+REALROM sample.note cfdd [Far-call stub run] far-call stub of a run (bank $6, slot $8005, selector $cea7)
+REALROM sample.note cfe8 [Far-call stub run] far-call stub of a run (bank $6, slot $8001, selector $cea7)
+REALROM sample.note d032 [Far-call stub run] far-call stub of a run (bank $6, slot $a898, selector $cea5)
+REALROM sample.note d058 [Far-call stub run] far-call stub of a run (bank $5, slot $b170, selector $cea5)
 REALROM sample.note d06f [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at d067 from bank-identifying ROM byte 8000 -- a byte whose value is the bank it is read from, so the byte read is the bank live at the read, carried on the stack across the call at d06b -- the save/restore idiom. The bank after this call is whatever 8000 held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_d067 (nothing switches between its entry and the read), so it is the bank live on entry: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
+REALROM sample.note d072 [Far-call stub run] far-call stub of a run (bank $4, slot $9745, selector $cea5)
+REALROM sample.note d08d [Far-call stub run] far-call stub of a run (bank $4, slot $9745, selector $cea5)
+REALROM sample.note d0a5 [Far-call stub run] far-call stub of a run (bank $4, slot $9f35, selector $cea7)
+REALROM sample.note d0b0 [Far-call stub run] far-call stub of a run (bank $4, slot $9f35, selector $cea7)
+REALROM sample.note d0bb [Far-call stub run] far-call stub of a run (bank $4, slot $a657, selector $cea7)
+REALROM sample.note d0c6 [Far-call stub run] far-call stub of a run (bank $4, slot $a69f, selector $cea7)
+REALROM sample.note d0dc [Far-call stub run] far-call stub of a run (bank $4, slot $a983, selector $cea7)
+REALROM sample.note d0e7 [Far-call stub run] far-call stub of a run (bank $4, slot $a5f0, selector $cea7)
+REALROM sample.note d0f2 [Far-call stub run] far-call stub of a run (bank $4, slot $a6af, selector $cea7)
+REALROM sample.note d102 [Far-call stub run] far-call stub of a run (bank $6, slot $8081, selector $cea7)
+REALROM sample.note d111 [Far-call stub run] far-call stub of a run (bank $6, slot $8272, selector $cea7)
+REALROM sample.note d121 [Far-call stub run] far-call stub of a run (bank $5, slot $8381, selector $cea7)
+REALROM sample.note d141 [Far-call stub run] far-call stub of a run (bank $2, slot $b5b2, selector $cea5)
+REALROM sample.note d149 [Far-call stub run] far-call stub of a run (bank $2, slot $b5be, selector $cea5)
 REALROM sample.note d159 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at d151 from bank-identifying ROM byte 8000 -- a byte whose value is the bank it is read from, so the byte read is the bank live at the read, carried on the stack across the call at d155 -- the save/restore idiom. The bank after this call is whatever 8000 held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_d151 (nothing switches between its entry and the read), so it is the bank live on entry: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
+REALROM sample.note d15c [Far-call stub run] far-call stub of a run (bank $3, slot $a91c, selector $cea7)
 REALROM sample.note d1aa [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at d1a2 from bank-identifying ROM byte 8000 -- a byte whose value is the bank it is read from, so the byte read is the bank live at the read, carried on the stack across the call at d1a6 -- the save/restore idiom. The bank after this call is whatever 8000 held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_d1a2 (nothing switches between its entry and the read), so it is the bank live on entry: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
+REALROM sample.note d248 [Far-call stub run] far-call stub of a run (bank $6, slot $8001, selector $cea5)
+REALROM sample.note d255 [Far-call stub run] far-call stub of a run (bank $4, slot $9662, selector $cea5)
+REALROM sample.note d262 [Far-call stub run] far-call stub of a run (bank $1, slot $be7a, selector $cea5)
+REALROM sample.note d26f [Far-call stub run] far-call stub of a run (bank $1, slot $bee2, selector $cea5)
+REALROM sample.note d27c [Far-call stub run] far-call stub of a run (bank $1, slot $beb7, selector $cea5)
+REALROM sample.note d291 [Far-call stub run] far-call stub of a run (bank $2, slot $b8b7, selector $cea5)
+REALROM sample.note d2a1 [Far-call stub run] far-call stub of a run (bank $2, slot $b918, selector $cea5)
 REALROM sample.symbol 8238 switch USER_DEFINED primary=true
 REALROM sample.symbol 82d0 case_1 USER_DEFINED primary=true
 REALROM sample.symbol 82d0 case_2 USER_DEFINED primary=false
