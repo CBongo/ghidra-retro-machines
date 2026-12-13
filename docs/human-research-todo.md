@@ -201,6 +201,17 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
+- [ ] **Audition the Apple ACS MIDI output** (`grm-1.10.22` P3). Render all 30 songs for both
+      drivers from disk 1A and listen against the games (C64 is the canonical key):
+      `perl external/game-music-extraction/apple2/acs/acs2midi.pl -d speaker -o mid-speaker <disk 1A .dsk>`
+      and the same with `-d mockingboard -o mid-mockingboard`. Listen for wrong notes, rhythm
+      or tempo off (one tick = a sixteenth; the Mockingboard tick is modelled as 94 ms at the
+      default tempo), missing or stuck notes, slides, and the endless themes' loop points
+      (`-l n` repeats them). The speaker build sounds voice 0 only. Two notes with index $0C
+      (Endless Suite, Death Blow) are out of the table and skipped. Say which songs are wrong and
+      how; the Mockingboard output is raised a semitone to the C64 key (`-a` gives the as-played
+      pitch).
+
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
