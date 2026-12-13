@@ -12,6 +12,7 @@
 #   6502nmos.slaspec   -> this                                        (6502:LE:16:nmos)
 #   2a03.slaspec       -> this, NO_DECIMAL defined                    (6502:LE:16:2a03)
 #   2a03undoc.slaspec  -> this + 6510_illegal.sinc, NO_DECIMAL defined (6502:LE:16:2a03undoc)
+#   65c02.slaspec      -> this + 65c02.sinc, CMOS defined             (6502:LE:16:65c02)
 #
 # Nothing 6510-specific belongs here: the on-die I/O port and its operand routing live in
 # 6510port.sinc, and the undocumented opcodes live in the vendored 6510_illegal.sinc.
@@ -32,6 +33,10 @@
 #   - grm-m9nu: hardware JSR/RTS convention (push inst_next-1, return pulled+1), BRK pushes
 #     PC+2, PHP/BRK push B=1, JMP ($xxFF) page wrap. Stack arithmetic stays stock-linear on SP
 #     on purpose; see the note above popSR.
+#   - grm-1.10.2: CMOS (65c02.slaspec only) swaps in the 65C02 decimal-mode ADC/SBC (adcCmos/
+#     sbcCmos: N and Z valid), the BRK that clears D, and a JMP (abs) with no page-wrap bug;
+#     65c02.sinc then adds the CMOS opcodes. With CMOS undefined (every NMOS language) none of
+#     it is compiled, so the NMOS .sla files are unchanged.
 
 define endian=little;
 define alignment=1;
@@ -222,6 +227,73 @@ macro sbcNmos(op1) {
 @endif
 }
 
+@ifdef CMOS
+# 65C02 add-with-carry (bead grm-1.10.2). Binary mode is identical to adcNmos. Decimal mode is
+# Bruce Clark's 65C02 sequence: the accumulator and carry are the NMOS ones, but N and Z are
+# taken from the FINAL accumulator (valid, unlike NMOS), and V comes from the intermediate
+# signed sum as on NMOS. Validated by the `65c02-vectors` chunk, not by hand reasoning.
+macro adcCmos(op1) {
+	local operand:1 = op1;
+	local tmpC:1 = C;
+	local oldA:1 = A;
+	local sum:2;
+
+	if (D) goto <decimal>;
+
+	C = carry(A, operand);
+	A = A + operand;
+	C = C || carry(A, tmpC);
+	A = A + tmpC;
+	resultFlags(A);
+	V = ((oldA ^ A) & (operand ^ A) & 0x80) != 0;
+	goto <done>;
+
+	<decimal>
+	local al:2 = (zext(oldA) & 0x0F) + (zext(operand) & 0x0F) + zext(tmpC);
+	if (al < 0x0A) goto <units_ok>;
+	al = ((al + 0x06) & 0x0F) + 0x10;
+	<units_ok>
+	sum = (zext(oldA) & 0xF0) + (zext(operand) & 0xF0) + al;
+	local mid:1 = sum:1;
+	V = ((oldA ^ mid) & (operand ^ mid) & 0x80) != 0;
+	if (sum < 0xA0) goto <tens_ok>;
+	sum = sum + 0x60;
+	<tens_ok>
+	C = (sum >= 0x100);
+	A = sum:1;
+	resultFlags(A);
+	<done>
+}
+
+# 65C02 subtract-with-borrow (bead grm-1.10.2). V and C are the binary ones on both paths; in
+# decimal mode the accumulator is adjusted (Clark's 65C02 sequence) and N and Z are taken from
+# the adjusted result, which is what differs from NMOS.
+macro sbcCmos(op1) {
+	local operand:1 = op1;
+	local borrow:1 = !C;
+	local oldA:1 = A;
+	local result:1 = oldA - operand - borrow;
+	subtraction_flags1(oldA, operand, result);
+
+	if (D) goto <decimal>;
+	A = result;
+	goto <done>;
+
+	<decimal>
+	local al:2 = (zext(oldA) & 0x0F) - (zext(operand) & 0x0F) - zext(borrow);
+	local diff:2 = zext(oldA) - zext(operand) - zext(borrow);
+	if (diff s>= 0) goto <tens_ok>;
+	diff = diff - 0x60;
+	<tens_ok>
+	if (al s>= 0) goto <units_ok>;
+	diff = diff - 0x06;
+	<units_ok>
+	A = diff:1;
+	resultFlags(A);
+	<done>
+}
+@endif
+
 
 ################################################################
 # Pseudo Instructions
@@ -273,6 +345,8 @@ ADDR16: imm16   is imm16   	{ export *:1 imm16; }
 # grm-m9nu: JMP ($xxFF) fetches the high byte from $xx00, not $(xx+1)00 (NMOS page-wrap bug).
 # Only that pointer form gets the split read; every other pointer keeps the plain *:2 export
 # that reference analysis turns into a data reference on the pointer.
+@ifndef CMOS
+# (The 65C02 fixed this: with CMOS defined only the plain constructor below exists.)
 ADDRI:  (imm16)   is imm16 & imm16lo=0xff
 {
 	local lo:2 = imm16;
@@ -280,6 +354,7 @@ ADDRI:  (imm16)   is imm16 & imm16lo=0xff
 	local tgt:2 = (zext(*:1 hi) << 8) | zext(*:1 lo);
 	export tgt;
 }
+@endif
 ADDRI:  (imm16)   is imm16    { tmp:2 = imm16; export *:2 tmp; }
 
 
@@ -288,7 +363,11 @@ ADDRI:  (imm16)   is imm16    { tmp:2 = imm16; export *:2 tmp; }
 
 :ADC OP1     is (cc=1 & aaa=3) ... & OP1
 {
+@ifdef CMOS
+	adcCmos(OP1);
+@else
 	adcNmos(OP1);
+@endif
 }
 
 :AND OP1     is (cc=1 & aaa=1) ... & OP1
@@ -353,6 +432,10 @@ ADDRI:  (imm16)   is imm16    { tmp:2 = imm16; export *:2 tmp; }
 	B = 1;
 	pushSR();
 	I = 1;
+@ifdef CMOS
+	# The 65C02 clears D on BRK (and on IRQ/NMI, which are not modelled as instructions).
+	D = 0;
+@endif
 	local target:2 = 0xFFFE;
 	goto [*:2 target];
 }
@@ -585,7 +668,11 @@ ADDRI:  (imm16)   is imm16    { tmp:2 = imm16; export *:2 tmp; }
 
 :SBC OP1     is (cc=1 & aaa=7) ... & OP1
 {
+@ifdef CMOS
+	sbcCmos(OP1);
+@else
 	sbcNmos(OP1);
+@endif
 }
 
 :SEC     is op=0x38

@@ -79,7 +79,8 @@ spc-ipl-corpus SPC700 IPL-format upload scan of the ROMs (needs GRM_SPC700_DIS_C
 snes-rom-corpus SnesRomHeader.parse over a local SNES cartridge collection (needs GRM_SNES_ROM_DIR; opt-in, reports)
 w65816-vectors Exhaustive W65816 vector regression (needs GRM_W65816_VECTORS; opt-in, not in `all`)
 6502-vectors  Exhaustive NMOS 6502 vector regression (needs GRM_6502_VECTORS; opt-in, not in `all`)
-all           Every chunk (the default; does NOT include spc700-vectors/spc700-dis-corpus/spc-ipl-corpus/snes-rom-corpus/w65816-vectors/6502-vectors -- see their rows)
+65c02-vectors Exhaustive 65C02 (Synertek set) vector regression (needs GRM_6502_VECTORS; opt-in, not in `all`)
+all           Every chunk (the default; does NOT include spc700-vectors/spc700-dis-corpus/spc-ipl-corpus/snes-rom-corpus/w65816-vectors/6502-vectors/65c02-vectors -- see their rows)
 EOF
 }
 
@@ -182,6 +183,8 @@ has_chunk() {
 # its siblings above (GRM_6502_VECTORS names a full clone of SingleStepTests/65x02, ~5.8 GB,
 # this repo cannot ship) and is a hard gate exactly like spc700-vectors/w65816-vectors, not a
 # reporting tier.
+# 65c02-vectors (bead grm-1.10.2) is the same shape for the 65C02 language, reading the
+# synertek65c02/ set of the same GRM_6502_VECTORS clone.
 RUN_HEADLESS=0
 RUNNER_CHUNKS=()
 RUN_JUNIT=0
@@ -191,6 +194,7 @@ RUN_SPC_IPL_CORPUS=0
 RUN_SNES_ROM_CORPUS=0
 RUN_W65816_VECTORS=0
 RUN_MOS6502_VECTORS=0
+RUN_MOS65C02_VECTORS=0
 if has_chunk all; then
 	RUN_HEADLESS=1
 	RUNNER_CHUNKS=(all)
@@ -224,6 +228,9 @@ fi
 if has_chunk 6502-vectors; then
 	RUN_MOS6502_VECTORS=1
 fi
+if has_chunk 65c02-vectors; then
+	RUN_MOS65C02_VECTORS=1
+fi
 GRADLE_CHECKS=()
 [ "$RUN_JUNIT" -eq 1 ] && GRADLE_CHECKS+=(test)
 [ "$RUN_SPC700_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(spc700VectorTest)
@@ -232,6 +239,7 @@ GRADLE_CHECKS=()
 [ "$RUN_SNES_ROM_CORPUS" -eq 1 ] && GRADLE_CHECKS+=(snesRomCorpusTest)
 [ "$RUN_W65816_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(w65816VectorTest)
 [ "$RUN_MOS6502_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(mos6502VectorTest)
+[ "$RUN_MOS65C02_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(mos65c02VectorTest)
 
 if [ "$MODE" = "bless" ] && [ "$RUN_HEADLESS" -ne 1 ]; then
 	echo "FAIL: bless requires at least one headless chunk with golden output" >&2

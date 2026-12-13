@@ -92,6 +92,23 @@ final class Mos6502VectorHarnessSupport {
 	static final String LANGUAGE_ID = "6502:LE:16:undoc";
 
 	/**
+	 * What differs between the NMOS and 65C02 runs of this harness (bead grm-1.10.2): the language
+	 * id, the opcodes with no single-step oracle to compare against, the stack-effect table
+	 * behind the S-wrap exemption, and whether the N/A opcodes are undecoded by design (then each
+	 * must be PROVEN not to decode, not merely skipped). Everything else (the {@code p} split, the
+	 * hardwired {@code SH}, the JSR exemption) is shared, since the 65C02 core is the same
+	 * {@code 6502core.sinc}.
+	 */
+	record Profile(String languageId, Map<String, String> notApplicable,
+			Map<String, Integer> stackBytes, boolean notApplicableMustNotDecode) {
+	}
+
+	/** The NMOS 6502 run: {@code 6502:LE:16:undoc}, JAM opcodes N/A. */
+	static final Profile NMOS = new Profile(LANGUAGE_ID, new LinkedHashMap<>(), Map.of(
+		"00", -3, "08", -1, "20", -2, "48", -1,
+		"28", 1, "68", 1, "60", 2, "40", 3), false);
+
+	/**
 	 * Corpus field name -> Ghidra register name. The {@code p_*}/{@code sh} entries are synthetic
 	 * fields {@link #adapt} manufactures -- see the class doc.
 	 */
@@ -152,7 +169,11 @@ final class Mos6502VectorHarnessSupport {
 	/** Resolves the 6502 undocumented-opcode language via a {@link ProgramBuilder}, throwing if
 	 *  unavailable. */
 	static Language resolveLanguage() throws Exception {
-		return VectorHarnessCommon.resolveLanguage(LANGUAGE_ID);
+		return resolveLanguage(NMOS);
+	}
+
+	static Language resolveLanguage(Profile profile) throws Exception {
+		return VectorHarnessCommon.resolveLanguage(profile.languageId());
 	}
 
 	/** Builds the vector-field -> {@link Register} map for {@link #LANGUAGE_ID}. */
@@ -220,7 +241,7 @@ final class Mos6502VectorHarnessSupport {
 	 * re-run twelve times, since they are one shared constructor differing only in which {@code op}
 	 * value selects it.
 	 */
-	private static final Map<String, String> NOT_APPLICABLE_OPCODES = new LinkedHashMap<>();
+	private static final Map<String, String> NOT_APPLICABLE_OPCODES = NMOS.notApplicable();
 	static {
 		String jamReason = "JAM/KIL: unconditional 'goto inst_start' locks up the processor; " +
 			"every case throws DecodePcodeExecutionException (verified directly against 0x02) " +
@@ -245,16 +266,33 @@ final class Mos6502VectorHarnessSupport {
 	 * {@code Spc700VectorHarnessSupport#runOpcodeFile} (this corpus, unlike the 65816's, does not
 	 * partition by mode).
 	 */
-	static OpcodeBaseline runOpcodeFile(VectorRunner runner, File jsonFile) throws IOException {
+	static OpcodeBaseline runOpcodeFile(VectorRunner runner, File jsonFile) throws Exception {
+		return runOpcodeFile(NMOS, runner, jsonFile);
+	}
+
+	static OpcodeBaseline runOpcodeFile(Profile profile, VectorRunner runner, File jsonFile)
+			throws Exception {
 		String opcodeHex = jsonFile.getName().replaceFirst("\\.json$", "").toUpperCase(Locale.ROOT);
 		List<VectorCase> rawCases;
 		try (FileInputStream in = new FileInputStream(jsonFile)) {
 			rawCases = VectorParser.parse(in);
 		}
-		String mnemonic = rawCases.isEmpty() ? "-" : mnemonicOf(rawCases.get(0));
+		String mnemonic = rawCases.isEmpty() ? "-" : mnemonicOf(profile, rawCases.get(0));
 
-		String naReason = NOT_APPLICABLE_OPCODES.get(opcodeHex);
+		String naReason = profile.notApplicable().get(opcodeHex);
 		if (naReason != null) {
+			if (profile.notApplicableMustNotDecode()) {
+				// An opcode left undecoded on purpose must really be undecoded: the vectors
+				// cannot say so (their oracle executes a NOP), so check the language directly.
+				for (VectorCase raw : rawCases.subList(0, Math.min(rawCases.size(), 8))) {
+					String decoded = decodeOrNull(profile, raw);
+					if (decoded != null) {
+						throw new AssertionError("opcode " + opcodeHex + " is declared " +
+							"undecoded but " + profile.languageId() + " decodes it as '" +
+							decoded + "'");
+					}
+				}
+			}
 			return new OpcodeBaseline(opcodeHex, mnemonic, OpcodeBaseline.Status.NOT_APPLICABLE, 0,
 				rawCases.size(), List.of(naReason), 0);
 		}
@@ -264,7 +302,7 @@ final class Mos6502VectorHarnessSupport {
 		int unmodelled = 0;
 		TreeSet<String> mismatchedFields = new TreeSet<>();
 		for (VectorCase raw : rawCases) {
-			if (unmodelledReason(opcodeHex, raw) != null) {
+			if (unmodelledReason(profile, opcodeHex, raw) != null) {
 				unmodelled++;
 				continue;
 			}
@@ -318,11 +356,20 @@ final class Mos6502VectorHarnessSupport {
 	 * </ul>
 	 */
 	static String unmodelledReason(String opcodeHex, VectorCase c) {
+		return unmodelledReason(NMOS, opcodeHex, c);
+	}
+
+	static String unmodelledReason(Profile profile, String opcodeHex, VectorCase c) {
 		int pc = c.initialRegs().get("pc");
 		int s = c.initialRegs().get("s");
-		Integer stackBytes = STACK_BYTES.get(opcodeHex);
+		Integer stackBytes = profile.stackBytes().get(opcodeHex);
 		if (stackBytes != null && (stackBytes < 0 ? s < -stackBytes : s > 0xff - stackBytes)) {
 			return "stack push/pull wraps S within page 1; the language's SP arithmetic is linear";
+		}
+		if (!profile.equals(NMOS) && !opcodeHex.equals("20")) {
+			// $93/$9B/$9C/$9E/$9F are the NMOS unstable stores; on the 65C02 $9C/$9E are STZ and the
+			// rest are undecoded NOPs, so the page-cross exemption must not touch them.
+			return null;
 		}
 		switch (opcodeHex) {
 			case "20": {
@@ -347,11 +394,6 @@ final class Mos6502VectorHarnessSupport {
 				return null;
 		}
 	}
-
-	/** Bytes each stack opcode moves: negative pushes, positive pulls. */
-	private static final Map<String, Integer> STACK_BYTES = Map.of(
-		"00", -3, "08", -1, "20", -2, "48", -1,
-		"28", 1, "68", 1, "60", 2, "40", 3);
 
 	private static String pageCross(int base, int index) {
 		return (base & 0xff) + index > 0xff
@@ -418,42 +460,61 @@ final class Mos6502VectorHarnessSupport {
 
 	// Lazily built, reused across every opcode file in one test run -- see
 	// Spc700VectorHarnessSupport's identical fields for the rationale.
-	private static ProgramBuilder mnemonicBuilder;
-	private static ProgramDB mnemonicProgram;
-	// Each opcode gets its own scratch address, well clear of any previous instruction's
-	// bytes/operands -- 256 opcodes x 16 bytes is 4 KiB, trivial against the 64 KiB scratch block.
-	private static long nextMnemonicAddr = 0x0200;
+	private static final class Scratch {
+		ProgramBuilder builder;
+		ProgramDB program;
+		// Each opcode gets its own scratch address, well clear of any previous instruction's
+		// bytes/operands -- 256 opcodes x 16 bytes is 4 KiB, trivial against the 64 KiB block.
+		long nextAddr = 0x0200;
+	}
+
+	private static final Map<String, Scratch> SCRATCH = new LinkedHashMap<>();
 
 	/**
 	 * The mnemonic + full operand text for {@code c}'s own instruction encoding, or {@code "-"} if
 	 * that cannot be produced for any reason -- see
 	 * {@code Spc700VectorHarnessSupport#mnemonicOf}'s identical contract and rationale.
 	 */
-	private static synchronized String mnemonicOf(VectorCase c) {
+	private static synchronized String mnemonicOf(Profile profile, VectorCase c) {
 		try {
-			byte[] bytes = instructionBytes(c);
-			if (bytes.length == 0) {
-				return "-";
-			}
-			if (mnemonicBuilder == null) {
-				mnemonicBuilder = new ProgramBuilder("Mos6502MnemonicScratch", LANGUAGE_ID);
-				mnemonicBuilder.createMemory(".ram", "0x0", 0x10000);
-				mnemonicProgram = mnemonicBuilder.getProgram();
-			}
-			long addr = nextMnemonicAddr;
-			nextMnemonicAddr += 16;
-			if (addr + 16 > 0x10000) {
-				return "-"; // ran out of scratch space; should not happen for 256 opcodes
-			}
-			String addrStr = "0x" + Long.toHexString(addr);
-			mnemonicBuilder.setBytes(addrStr, VectorHarnessCommon.toHexString(bytes), true);
-			Instruction instr =
-				mnemonicProgram.getListing().getInstructionAt(mnemonicBuilder.addr(addrStr));
-			return instr != null ? instr.toString() : "-";
+			String text = decodeOrNull(profile, c);
+			return text != null ? text : "-";
 		}
 		catch (Exception e) {
 			return "-";
 		}
+	}
+
+	/**
+	 * Disassembles {@code c}'s own instruction bytes in a scratch program: the instruction text,
+	 * or null when the language has NO instruction there (a deliberately undecoded opcode).
+	 * Throws on any harness failure, unlike {@link #mnemonicOf}.
+	 */
+	private static synchronized String decodeOrNull(Profile profile, VectorCase c)
+			throws Exception {
+		byte[] bytes = instructionBytes(c);
+		if (bytes.length == 0) {
+			throw new IllegalStateException("case " + c.name() + " has no bytes at its pc");
+		}
+		Scratch sc = SCRATCH.get(profile.languageId());
+		if (sc == null) {
+			sc = new Scratch();
+			sc.builder = new ProgramBuilder("Mos6502MnemonicScratch", profile.languageId());
+			sc.builder.createMemory(".ram", "0x0", 0x10000);
+			sc.program = sc.builder.getProgram();
+			SCRATCH.put(profile.languageId(), sc);
+		}
+		long addr = sc.nextAddr;
+		sc.nextAddr += 16;
+		if (addr + 16 > 0x10000) {
+			sc.nextAddr = 0x0200; // ran out of scratch space; wrap, overwriting is harmless
+			addr = sc.nextAddr;
+			sc.nextAddr += 16;
+		}
+		String addrStr = "0x" + Long.toHexString(addr);
+		sc.builder.setBytes(addrStr, VectorHarnessCommon.toHexString(bytes), true);
+		Instruction instr = sc.program.getListing().getInstructionAt(sc.builder.addr(addrStr));
+		return instr != null ? instr.toString() : null;
 	}
 
 	/**

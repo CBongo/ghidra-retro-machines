@@ -201,7 +201,8 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 | `w65816-vectors` | exhaustive W65816 p-code vector regression, 10,000 cases/opcode/mode (5,120,000 total, both native and emulation mode) vs. the `unit` chunk's PARTIAL 16-opcode/32-case sample (`gradle w65816VectorTest`); needs `GRM_W65816_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below — in particular, the known-unverified `p` bits and the sample's partial opcode coverage |
 | `snes-rom-corpus` | `SnesRomHeader.parse` survey over a large local SNES cartridge collection (`gradle snesRomCorpusTest`); needs `GRM_SNES_ROM_DIR`, Assume-skips otherwise; opt-in, **not** included by `all`. A reporting tier, not a gate — the distribution it measures is per-machine and must never be pinned. See its own section below |
 | `6502-vectors` | exhaustive NMOS 6502 p-code vector regression, 10,000 cases/opcode (2,560,000 total) vs. the `unit` chunk's 32/opcode sample (`gradle mos6502VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below |
-| `all` | every chunk (the default when no chunk is given) — **except** `spc700-vectors`, `spc700-dis-corpus`, `spc-ipl-corpus`, `snes-rom-corpus`, `w65816-vectors`, and `6502-vectors`, which must be named explicitly |
+| `65c02-vectors` | exhaustive 65C02 p-code vector regression for `6502:LE:16:65c02`, 10,000 cases/opcode (2,560,000 total) against the `synertek65c02/` set of the same clone (`gradle mos65c02VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See the 65C02 section below |
+| `all` | every chunk (the default when no chunk is given) — **except** `spc700-vectors`, `spc700-dis-corpus`, `spc-ipl-corpus`, `snes-rom-corpus`, `w65816-vectors`, `6502-vectors`, and `65c02-vectors`, which must be named explicitly |
 
 **The shipped `ghidra_scripts/` front-ends are regression-tested inside these chunks, and nowhere
 else.** The GUI plugins are untestable here (see below), so a headless fixture that drives the
@@ -622,6 +623,29 @@ failed until then were fixed or narrowed as follows:
 
 Treat any new FAIL row, or a change in an existing row's ratio or unmodelled count, as a
 regression to explain. That is what the baseline is for.
+
+### 65C02 vector harness (`grm-1.10.2`)
+
+`Mos65c02VectorExhaustiveTest` runs the same harness (`Mos6502VectorHarnessSupport`, now
+parametrized by a `Profile`: language id, N/A opcodes, stack-effect table, must-not-decode flag)
+against the **`synertek65c02/v1/`** set of the same `GRM_6502_VECTORS` clone, for the bundled
+`6502:LE:16:65c02` language (`6502core.sinc` with `CMOS` defined, plus `65c02.sinc`). Why the
+Synertek set: the clone's READMEs say it "adds `P[H/L][X/Y]`, `STZ`, `TRB`, `TSB` and the `(zp)`
+addressing mode to the 6502" (the 65SC02), with no Rockwell `RMB/SMB/BBR/BBS` (`rockwell65c02/`)
+and no WDC `WAI/STP` (`wdc65c02/`) -- the opcode set of the NCR/GTE parts in the Apple IIc and
+enhanced IIe. Its decimal-mode ADC/SBC are the 65C02 ones (N and Z valid).
+
+- **78 opcodes are N/A rows by design**: the `$x3`, `$x7`, `$xB`, `$xF` columns, `$02 $22 $42 $62
+  $82 $C2 $E2`, `$44 $54 $D4 $F4` and `$5C $DC $FC`. On silicon they are NOPs (or Rockwell/WDC
+  bit ops, WAI, STP); the language gives them no constructor so disassembly stops on data. Each row
+  carries its reason, and the harness **proves** each is undecoded (it throws if the language
+  decodes any of them), because the vectors cannot say so.
+- The stack-wrap and `JSR`-overwrites-operand exemptions are the NMOS tier's (plus `PHX/PHY/PLX/
+  PLY`); the NMOS unstable-store page-cross exemption is skipped (`$9C/$9E` are `STZ` here).
+- Baseline `mos65c02-vector-baseline-exhaustive.txt`: **178 PASS, 0 FAIL, 78 N/A**, every ADC and
+  SBC row (all modes, `(zp)` included) 10000/10000 with `D` randomized. Regenerate with `gradle
+  mos65c02VectorTest -Dgrm.mos65c02.regenerateExhaustiveBaseline=true`, `GRM_6502_VECTORS` set.
+- Run it, with `6502-vectors`, after any change to `6502core.sinc` or `65c02.sinc`.
 
 ### Disassembly-text corpus differential (`grm-uy9s`)
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/language_definitions.rxg -->
+
+<language_definitions>
+
+  <!-- processor="6502", NOT "65C02": the stock 65C02:LE:16:default keeps that processor name, and
+       every analyzer in this extension that gates on the 6502 family keys on processor identity
+       ("6502"), so this id gets all of them with no per-analyzer change. -->
+  <language processor="6502"
+            endian="little"
+            size="16"
+            variant="65c02"
+            version="1.0"
+            slafile="65c02.sla"
+            processorspec="6502nmos.pspec"
+            id="6502:LE:16:65c02">
+    <description>65C02 (65SC02 opcode set: no Rockwell bit ops, no WAI/STP), corrected ADC/SBC with 65C02 decimal mode; Apple IIc / enhanced IIe</description>
+    <compiler name="default" spec="6502nmos.cspec" id="default"/>
+    <external_name tool="IDA-PRO" name="m65c02"/>
+  </language>
+
+</language_definitions>

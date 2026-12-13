@@ -825,6 +825,11 @@ test {
 	// GRM_6502_VECTORS, refuses loudly when unset. mos6502VectorTest below runs it, and only it.
 	exclude '**/vectors/Mos6502VectorExhaustiveTest.class'
 
+	// Mos65c02VectorExhaustiveTest (bead grm-1.10.2) is the 65C02 sibling of the class above and
+	// is excluded for the same reason (same GRM_6502_VECTORS clone, refuses loudly when unset).
+	// mos65c02VectorTest below runs it, and only it.
+	exclude '**/vectors/Mos65c02VectorExhaustiveTest.class'
+
 	// Spc700DisCorpusTest (bead grm-uy9s) is excluded for the same "user-supplied data this repo
 	// cannot ship" reason: it reads the project owner's game-music-extraction .dis listings via
 	// GRM_SPC700_DIS_CORPUS. Unlike the vector tier it Assume-skips rather than failing when
@@ -971,6 +976,16 @@ optInTest('mos6502VectorTest',
 	'1g', '**/vectors/Mos6502VectorExhaustiveTest.class',
 	[needsLanguages: true, languageInput: true,
 		forwardProps: ['grm.mos6502.regenerateExhaustiveBaseline']])
+
+// 65C02 (bead grm-1.10.2): the synertek65c02/ set of the same 65x02 clone, 2,560,000 cases.
+// 1g like its NMOS sibling (same case count and shape); not measured separately.
+optInTest('mos65c02VectorTest',
+	"Exhaustive 65C02 vector regression (grm-1.10.2); requires " +
+		"GRM_6502_VECTORS (refuses loudly otherwise). Not part of `test`/`unit`/`all` -- see " +
+		"build-and-test.sh's `65c02-vectors` chunk.",
+	'1g', '**/vectors/Mos65c02VectorExhaustiveTest.class',
+	[needsLanguages: true, languageInput: true,
+		forwardProps: ['grm.mos65c02.regenerateExhaustiveBaseline']])
 
 //----------------------------------------------------------------------------------
 // Bundled sleigh language build (bead grm-bk6): compile data/languages/*.slaspec -> .sla.

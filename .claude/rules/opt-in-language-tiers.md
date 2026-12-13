@@ -4,7 +4,7 @@ paths:
   - "src/test/java/**"
 ---
 
-# Opt-in language tiers: SPC700 vectors, 6502 vectors, SPC700 .dis corpus
+# Opt-in language tiers: SPC700 vectors, 6502 and 65C02 vectors, SPC700 .dis corpus
 
 <!-- Moved verbatim from CLAUDE.md (grm-yaat). Loaded only when a file matching the paths above is read. -->
 
@@ -36,6 +36,17 @@ page crossings. A new FAIL row, a changed ratio, or a changed unmodelled count i
 to explain. Since grm-yvmw the NES boards load as `6502:LE:16:2a03`
 (same `6502core.sinc`, `NO_DECIMAL` defined) and VIC-20/PET as `6502:LE:16:nmos`, so this tier's
 findings about the shared core reach them; the vectors themselves still run only the `undoc` language.
+
+**The 65C02 vector tier (`65c02-vectors` chunk, bead `grm-1.10.2`) is the same shape, for the
+bundled `6502:LE:16:65c02` language** (`6502core.sinc` with `CMOS` defined + `65c02.sinc`; the
+Apple IIc / enhanced IIe part). It reads the `synertek65c02/v1/` set of the SAME `GRM_6502_VECTORS`
+clone (the Synertek set is the 65C02 with no Rockwell RMB/SMB/BBR/BBS and no WDC WAI/STP, i.e. the
+NCR/GTE opcode set), refuses loudly when unset, is excluded from `all`, and has its own baseline
+`mos65c02-vector-baseline-exhaustive.txt`. **Run it after any change to `6502core.sinc` or
+`65c02.sinc`, together with `6502-vectors`** (the CMOS switches live inside the shared core). The
+78 opcodes deliberately left with no constructor are `N/A` rows, each with a reason, and the
+harness proves each is undecoded; the same stack-wrap and `JSR` exemptions as the NMOS tier are
+counted as `(N unmodelled)`. A new FAIL row or changed ratio is a regression to explain.
 
 **The SPC700 disassembly-text corpus differential (`spc700-dis-corpus` chunk) is a REPORTING
 tier, not a gate** — the third opt-in tier, and the one with the weakest claim on you. It needs

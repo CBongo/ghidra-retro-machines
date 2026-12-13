@@ -1,0 +1,17 @@
+# Sleigh specification for a 65C02 without the Rockwell/WDC extras (the "65SC02" opcode set: no
+# RMB/SMB/BBR/BBS, no WAI/STP), language id 6502:LE:16:65c02 (grm-1.10.2). It is what the Apple
+# IIc and the enhanced IIe carry (NCR/GTE/Synertek parts), and a deliberate replacement for stock
+# Ghidra's 65C02:LE:16:default, whose ADC drops the carry-in from the carry-out, aliases V to C
+# and ignores decimal mode.
+#
+# Built over 6502core.sinc exactly like 6502nmos/2a03/6510: CMOS switches the core's
+# decimal-mode ADC/SBC to the 65C02 flavour (adcCmos/sbcCmos), makes BRK clear D, and drops the
+# NMOS JMP ($xxFF) page-wrap; 65c02.sinc then adds the CMOS-only opcodes. The opcodes the part
+# does not implement ($x7/$xF bit ops, $CB WAI, $DB STP, and the remaining undefined slots that
+# are NOPs of one to three bytes on real silicon) have NO constructor, so disassembly stops on
+# them as it should on data. See docs/testing.md (`65c02-vectors`).
+
+@define CMOS "1"
+
+@include "6502core.sinc"
+@include "65c02.sinc"
