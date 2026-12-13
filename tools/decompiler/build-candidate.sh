@@ -25,7 +25,7 @@ diff="$PWD/build/decompiler-candidates/grm-hf5h20-full-vs-12.2.diff"
 [ -f "$diff" ] || { echo "missing $diff" >&2; exit 1; }
 rm -rf "$work"
 mkdir -p "$work"
-cp -rf "$src" "$work/cpp"
+cp -Rf "$src" "$work/cpp"
 # The tree's CRLF would defeat the diff's and the apply scripts' anchors.
 sed -i 's/\r$//' "$work"/cpp/*.cc "$work"/cpp/*.hh "$work"/cpp/*.y "$work"/cpp/*.l
 patch -s -d "$work" -p2 < "$diff"

@@ -92,7 +92,7 @@ rm -rf "$SNAP"
 	done
 proj="$(grm_dotsafe_dir mcp-project "$REPO_ROOT/build/mcp-project")/$row"
 rm -rf "$proj"; mkdir -p "$(dirname "$proj")"
-cp -rf "$kept" "$proj"
+cp -Rf "$kept" "$proj"
 
 grm_default_ghidra_install
 GHIDRA_HEADLESS="$GRM_GHIDRA_INSTALL/support/analyzeHeadless.bat"   # only so the note can find decompile

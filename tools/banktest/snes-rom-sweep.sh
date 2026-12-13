@@ -142,7 +142,7 @@ run_solo() {
 		"$GHIDRA_HEADLESS" "$(native "$proj")" headless -import "$(stage_rom "$idx")" "${ARGS[@]}" -deleteProject
 	st=$?
 	t1="$(now_ms)"
-	if [ "$st" -eq 124 ]; then status=timeout
+	if [ "$st" -eq 124 ]; then status="timeout"
 	elif [ "$st" -ne 0 ]; then status=error
 	else status="$(classify "$log")"; fi
 	record "$idx" "$status" "$((t1 - t0))"

@@ -30,7 +30,7 @@ if [ -n "$BASE" ]; then
 		fi
 	done
 else
-	cp -r "$SRC" "$DST"
+	cp -R "$SRC" "$DST"
 	find "$DST" \( -name '*.cc' -o -name '*.hh' -o -name Makefile -o -name '*.xml' -o -name '*.h' -o -name '*.y' -o -name '*.l' \) -exec sed -i 's/\r$//' {} +
 	# Committed generated parsers must look newer than their .y/.l, or make tries to regenerate them.
 	sleep 1; touch "$DST"/cpp/*.cc "$DST"/cpp/*.hh; sleep 1
