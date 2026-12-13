@@ -201,13 +201,6 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Which Apple II programs should we pin** (`grm-1.10.17` P3). You named Adventure
-      Construction Set as the primary title (2026-12-12) and added many images. The corpus survey
-      grouping them by what each exercises is a comment on the bead
-      (`tools/recon/apple2_images.py <dir>` reproduces it). Still open: pick the test set (the agent
-      suggested Dos3.3_master + Ultima IV A, Ultima V 1A, Winter Games GS, ACS 1A, Summer Games,
-      Return of Heracles .nib).
-
 - [ ] **Where should the Apple ACS music-to-MIDI tool live?** (`grm-1.10.22.1` P3). It is the
       Apple counterpart of your `acs2midi.pl`: either this repo's `tools/recon/` (beside
       `acs_apple_song.py`, which it builds on) or the game-music-extraction submodule beside
@@ -318,6 +311,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Which Apple II programs should we pin? | **Six titles (owner, 2026-12-13):** Ultima IV side A, Ultima V disk 1A, Winter Games GS (.2mg), ACS disk 1A, Rocky's Boots and Chipwits (.nib). Between them they cover a DOS 3.3 catalog, ProDOS 140K, 800K IIgs, the EA boot loader, a catalog-less DOS boot and a protected nibble image. Container and member sha256s are on the bead; the rows are built in `grm-1.10.18`. | `grm-1.10.17` |
 | Apple ACS: where is the AppleWin memory dump of the loaded game? | **In the Apple images dir (owner, 2026-12-13):** `acs_main.bin` ($0800-$95FF after load, entry `$0D04`) and `acsboot.bin` (the 5 boot sectors). The dump shows the C64 Forth kernel rebuilt for the Apple with its zero page moved (IP `$D9`, W `$DC`); 426 of the 1068 C64 names map so far. The follow-up is `grm-1.10.22`. | `grm-1.10.17` |
 | SNES low RAM (and ROM mirrors): canonical address, or as written? | **Canonicalize, as a selectable option that defaults to ON (owner, 2026-12-12).** It is a loader or analyzer option. Turning it off may suit the "tricky code" posture (`grm-8v6y`). It applies to RAM and ROM, never IO. Low RAM in a system bank lands on `7E:xxxx`. For ROM, the FastROM/SlowROM split picks the canonical bank: a SlowROM-bank reference goes to a canonical SlowROM bank, and a FastROM-bank reference to a canonical FastROM bank. So a ROM table has at most two reference sets, and the split reflects the real speed difference. Presentation-only merging was not taken. | `grm-9nxj.64` |
 | Far-call stub runs: should every stub in a recognised run become an entry? | **Yes, worth doing, and generalize it (owner, 2026-12-12).** When reversing by hand, the owner would often recognize JMP tables and disassemble every entry. The goal is a recipe, or a set of them, for recognizing runs of same-shape stubs where the `JMP`/`JSR` is wrapped in support code (a bank change for far calls, save/restore around it, and so on), and treating every member of a recognized run as an entry. dodge `$FA00-$FBF1` is the first witness. | `grm-m06g` |
