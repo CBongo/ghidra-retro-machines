@@ -1,0 +1,49 @@
+# Apple IIc (65C02). Bead grm-1.10.3; design in docs/apple2-memory-map.md sections 7-8.
+#
+# No slots, so $C100-$CFFF is a fixed internal ROM: window IIC_CX holds bank 0 (home) and
+# bank 1 (overlay). The 32 KiB ROM is two 16 KiB banks and any access to $C028 toggles between
+# them (IIc Technical Reference Manual, appendix F p. 364). A toggle sets no fixed target state,
+# so no mechanism is declared and programs do not rely on it. Bank 1 of $D000-$FFFF is not
+# modelled: the shared language-card windows carry one ROM occupant each, and include: cannot add
+# one. The slot therefore needs the 32 KiB dump; a 16 KiB IIc ROM (Apple's ROM 255) does not load.
+
+schema: 2
+
+include: fragments/apple2-common.yaml
+
+system:
+  id: apple2c
+  name: Apple IIc
+  runtime_code: expected
+  cpu:
+    # The IIc manual documents NCR's 65C02, which has no Rockwell bit instructions.
+    language: "6502:LE:16:65c02"
+
+memory:
+  windows:
+    - name: IIC_CX               # $C100-$CFFF, internal ROM only
+      start: 0xC100
+      end: 0xCFFF
+      occupants:
+        - { name: ROM_CX_B0, kind: rom }
+        - { name: ROM_CX_B1, kind: rom }
+      select:
+        - { read: ROM_CX_B0 }
+
+rom_images:
+  # Copyright-safe slot: never shipped. Offsets are within the 32 KiB two-bank dump: bank 0 is
+  # the first 16 KiB ($C000-$FFFF), bank 1 the second.
+  rom:
+    size: 0x8000
+    targets:
+      - { occupant: ROM_CX_B0, offset: 0x0100 }
+      - { occupant: ROM_D000,  offset: 0x1000 }
+      - { occupant: ROM_E000,  offset: 0x2000 }
+      - { occupant: ROM_CX_B1, offset: 0x4100 }
+
+symbols:
+  - set: apple2c-switches
+    default: on
+    provenance: "Apple IIc Technical Reference Manual, appendix F p. 364"
+    inline:
+      - { addr: 0xC028, name: ROMBANK, kind: label, comment: "ANY ACCESS: toggle between the two 16 KiB ROM banks ($C100-$FFFF)" }

@@ -213,6 +213,25 @@ compile time:
 Compiled form: `{"size": N, "targets": [{"occupant": "...", "offset": N}, ...]}`; the single form
 compiles exactly as before.
 
+**Dumps that hold the image at an offset (`accepts:`, bead `grm-1.10.3`).** A slot may add
+`accepts: [{ size: N, offset: M }]`: "a file of N bytes holds this slot's image at offset M". The
+slot's own `size` stays accepted at offset 0. Real dumps often carry the image after other bytes
+(the Apple IIe owner dumps are 20480 and 32768 bytes, with the 16 KiB image as the last 16 KiB):
+
+```yaml
+rom_images:
+  rom:
+    size: 0x4000
+    accepts: [{ size: 0x5000, offset: 0x1000 }, { size: 0x8000, offset: 0x4000 }]
+    targets: [ ... ]
+```
+
+Checked at compile time: `M >= 0`, `M + size <= N`, no repeated `N`, `N != size`, non-empty list.
+The loader adds `M` to every target's offset when the file length matches an accepted `N`; any
+other length is refused with a message naming the accepted sizes. Valid on both the single
+`occupant:` and the `targets:` form. Compiled form: `accepts` is emitted only when present, as
+`[{"size": N, "offset": M}, ...]`, so existing maps are unchanged.
+
 ## Bank state: a named field tuple
 
 `banking.state` declares the abstract bank-state tuple as an ordered list of named
@@ -419,6 +438,10 @@ exactly one of:
     row matches when `(state & mask) == match`. `when:` itself is not emitted.
   - A select window's occupant counts as known when only the bits its rows mention are
     known; a table window still needs every state bit.
+  - `banking.mechanisms` may be omitted (compiled as an empty list) only when every enumerated
+    window has `select:` rows. That declares the state fields, windows and `initial_state`
+    without anything that moves the state: the Apple IIe/IIc descriptors (`grm-1.10.3`) do this
+    until the soft-switch strategy of `grm-1.10.8` exists. Otherwise `mechanisms:` stays required.
 
 - **`maps:` (computed)** — the window shows a slice of a `physical:` space at an
   offset computed from state fields. NES mappers have state spaces far too large to

@@ -1,0 +1,16 @@
+# Apple IIe, ENHANCED (65C02). Same memory map as the unenhanced IIe (apple2e.yaml); only the CPU
+# and the ROM the user supplies differ. Bead grm-1.10.3; the 65C02 language is bundled since
+# grm-1.10.2.
+
+schema: 2
+
+include:
+  - fragments/apple2-common.yaml
+  - fragments/apple2e-slots.yaml
+
+system:
+  id: apple2e_enhanced
+  name: Apple IIe (enhanced)
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:65c02"

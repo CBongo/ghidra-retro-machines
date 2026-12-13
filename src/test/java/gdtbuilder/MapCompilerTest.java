@@ -1099,4 +1099,35 @@ public class MapCompilerTest {
 				temp.resolve("t.map").toString() }));
 		assertTrue(e.getMessage(), e.getMessage().contains("must declare image: other"));
 	}
+
+	// ---- rom_images accepts: (bead grm-1.10.3) ----
+
+	@Test
+	public void romAcceptsCompileAndOmitWhenAbsent() throws Exception {
+		JsonObject doc = compileTargets("iie", "{ size: 0x4000, accepts: ["
+			+ "{ size: 0x5000, offset: 0x1000 }, { size: 0x8000, offset: 0x4000 } ], "
+			+ "targets: [ { occupant: ROM_D000, offset: 0x1000 } ] }");
+		JsonObject slot = doc.getAsJsonObject("rom_images").getAsJsonObject("iie");
+		assertEquals("{\"size\":16384,\"targets\":[{\"occupant\":\"ROM_D000\",\"offset\":4096}],"
+			+ "\"accepts\":[{\"size\":20480,\"offset\":4096},{\"size\":32768,\"offset\":16384}]}",
+			new Gson().toJson(slot));
+		JsonObject plain = compileTargets("iie", "{ size: 0x4000, targets: "
+			+ "[ { occupant: ROM_D000, offset: 0x1000 } ] }");
+		assertTrue(!plain.getAsJsonObject("rom_images").getAsJsonObject("iie").has("accepts"));
+	}
+
+	@Test
+	public void romAcceptsErrors() throws Exception {
+		String t = ", targets: [ { occupant: ROM_D000, offset: 0 } ] }";
+		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x4000, offset: 0 } ]" + t,
+			"equals the slot size");
+		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x5000, offset: 0x1001 } ]" + t,
+			"cannot hold");
+		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x5000, offset: -1 } ]" + t,
+			"cannot hold");
+		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x5000, offset: 0 }, "
+			+ "{ size: 0x5000, offset: 0x1000 } ]" + t, "more than once");
+		expectTargetsError("{ size: 0x4000, accepts: []" + t, "non-empty");
+		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x5000 } ]" + t, "offset");
+	}
 }

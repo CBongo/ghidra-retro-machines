@@ -1,0 +1,285 @@
+# Shared CPU-visible Apple IIe / IIc platform: display-aware RAM windows, the $C000-$C0FF I/O page,
+# the language-card windows and their select rows, and the Monitor/ProDOS symbols. Machine
+# identity, CPU, the $C100-$CFFF slot/ROM arrangement and the ROM slot live in the including
+# descriptor (machines/apple2e.yaml, apple2e-enhanced.yaml, apple2c.yaml).
+#
+# Design: docs/apple2-memory-map.md (grm-1.10.1). Soft-switch hardware facts: Apple IIe Technical
+# Reference Manual (TRM) ch. 4 (bank-switched memory pp. 79-84, auxiliary memory and firmware),
+# ch. 2 ($C000-$C07F switch table), and Apple IIc Technical Reference Manual. This descriptor
+# declares state fields, windows, select rows and the reset state only; tracking the switches
+# during analysis is grm-1.10.8.
+#
+# Every banked window carries select: rows, so there is no global banking.states table. Reads and
+# writes are split per row (RAMRD vs RAMWRT, language-card write protect).
+
+schema: 2
+
+memory:
+  regions:
+    - name: IO_PAGE
+      start: 0xC000
+      end: 0xC0FF
+      kind: io
+      prg_placeable: true
+      comment: "soft switches $C000-$C07F, language card $C080-$C08F, slot device selects $C090-$C0FF; addresses mean different things on read and write (see the apple2-io labels)"
+
+  windows:
+    # Zero page and stack. ALTZP moves both, and the language card, to auxiliary memory.
+    - name: ZP
+      start: 0x0000
+      end: 0x01FF
+      occupants:
+        - { name: ZP_MAIN, kind: ram }
+        - { name: ZP_AUX,  kind: ram }
+      select:
+        - { when: { ALTZP: 0 }, read: ZP_MAIN, write: ZP_MAIN }
+        - { when: { ALTZP: 1 }, read: ZP_AUX,  write: ZP_AUX }
+
+    # $0200 input buffer ... $03FF (page-3 vectors at $03D0-$03FF live here).
+    - name: RAM_0200
+      start: 0x0200
+      end: 0x03FF
+      occupants:
+        - { name: RAM_0200_MAIN, kind: ram }
+        - { name: RAM_0200_AUX,  kind: ram }
+      select:
+        - { when: { RAMRD: 0, RAMWRT: 0 }, read: RAM_0200_MAIN, write: RAM_0200_MAIN }
+        - { when: { RAMRD: 0, RAMWRT: 1 }, read: RAM_0200_MAIN, write: RAM_0200_AUX }
+        - { when: { RAMRD: 1, RAMWRT: 0 }, read: RAM_0200_AUX,  write: RAM_0200_MAIN }
+        - { when: { RAMRD: 1, RAMWRT: 1 }, read: RAM_0200_AUX,  write: RAM_0200_AUX }
+
+    # Text page 1. With 80STORE on, PAGE2 (not RAMRD/RAMWRT) picks main or aux.
+    - name: TEXT1
+      start: 0x0400
+      end: 0x07FF
+      occupants:
+        - { name: TEXT1_MAIN, kind: ram }
+        - { name: TEXT1_AUX,  kind: ram }
+      select:
+        - { when: { STORE80: 1, PAGE2: 0 }, read: TEXT1_MAIN, write: TEXT1_MAIN }
+        - { when: { STORE80: 1, PAGE2: 1 }, read: TEXT1_AUX,  write: TEXT1_AUX }
+        - { when: { RAMRD: 0, RAMWRT: 0 },  read: TEXT1_MAIN, write: TEXT1_MAIN }
+        - { when: { RAMRD: 0, RAMWRT: 1 },  read: TEXT1_MAIN, write: TEXT1_AUX }
+        - { when: { RAMRD: 1, RAMWRT: 0 },  read: TEXT1_AUX,  write: TEXT1_MAIN }
+        - { when: { RAMRD: 1, RAMWRT: 1 },  read: TEXT1_AUX,  write: TEXT1_AUX }
+
+    # Text page 2 and the low RAM above it.
+    - name: RAM_0800
+      start: 0x0800
+      end: 0x1FFF
+      occupants:
+        - { name: RAM_0800_MAIN, kind: ram }
+        - { name: RAM_0800_AUX,  kind: ram }
+      select:
+        - { when: { RAMRD: 0, RAMWRT: 0 }, read: RAM_0800_MAIN, write: RAM_0800_MAIN }
+        - { when: { RAMRD: 0, RAMWRT: 1 }, read: RAM_0800_MAIN, write: RAM_0800_AUX }
+        - { when: { RAMRD: 1, RAMWRT: 0 }, read: RAM_0800_AUX,  write: RAM_0800_MAIN }
+        - { when: { RAMRD: 1, RAMWRT: 1 }, read: RAM_0800_AUX,  write: RAM_0800_AUX }
+
+    # Hi-res page 1. 80STORE together with HIRES lets PAGE2 pick main or aux here too.
+    - name: HIRES1
+      start: 0x2000
+      end: 0x3FFF
+      occupants:
+        - { name: HIRES1_MAIN, kind: ram }
+        - { name: HIRES1_AUX,  kind: ram }
+      select:
+        - { when: { STORE80: 1, HIRES: 1, PAGE2: 0 }, read: HIRES1_MAIN, write: HIRES1_MAIN }
+        - { when: { STORE80: 1, HIRES: 1, PAGE2: 1 }, read: HIRES1_AUX,  write: HIRES1_AUX }
+        - { when: { RAMRD: 0, RAMWRT: 0 }, read: HIRES1_MAIN, write: HIRES1_MAIN }
+        - { when: { RAMRD: 0, RAMWRT: 1 }, read: HIRES1_MAIN, write: HIRES1_AUX }
+        - { when: { RAMRD: 1, RAMWRT: 0 }, read: HIRES1_AUX,  write: HIRES1_MAIN }
+        - { when: { RAMRD: 1, RAMWRT: 1 }, read: HIRES1_AUX,  write: HIRES1_AUX }
+
+    # Hi-res page 2 and the rest of main RAM up to $BFFF (ProDOS global page at $BF00).
+    - name: RAM_4000
+      start: 0x4000
+      end: 0xBFFF
+      occupants:
+        - { name: RAM_4000_MAIN, kind: ram }
+        - { name: RAM_4000_AUX,  kind: ram }
+      select:
+        - { when: { RAMRD: 0, RAMWRT: 0 }, read: RAM_4000_MAIN, write: RAM_4000_MAIN }
+        - { when: { RAMRD: 0, RAMWRT: 1 }, read: RAM_4000_MAIN, write: RAM_4000_AUX }
+        - { when: { RAMRD: 1, RAMWRT: 0 }, read: RAM_4000_AUX,  write: RAM_4000_MAIN }
+        - { when: { RAMRD: 1, RAMWRT: 1 }, read: RAM_4000_AUX,  write: RAM_4000_AUX }
+
+    # Language card, $D000-$DFFF: ROM or one of two RAM banks, main or aux (ALTZP).
+    # LCRAM: reads see RAM; LCWRITE: writes reach RAM; LCBANK1: bank 1 (1) or bank 2 (0).
+    # Reset reads ROM and writes bank-2 RAM (TRM ch. 4 p. 81).
+    - name: LC_D000
+      start: 0xD000
+      end: 0xDFFF
+      occupants:
+        - { name: ROM_D000, kind: rom }
+        - { name: LC2_MAIN, kind: ram }
+        - { name: LC1_MAIN, kind: ram }
+        - { name: LC2_AUX,  kind: ram }
+        - { name: LC1_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_D000, write: none }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 0 }, read: ROM_D000, write: LC2_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 0 }, read: ROM_D000, write: LC1_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 1 }, read: ROM_D000, write: LC2_AUX }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 1 }, read: ROM_D000, write: LC1_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX,  write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX,  write: none }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX }
+
+    # Language card, $E000-$FFFF: ROM or RAM (one bank only), main or aux.
+    - name: LC_E000
+      start: 0xE000
+      end: 0xFFFF
+      occupants:
+        - { name: ROM_E000,  kind: rom }
+        - { name: LC_E_MAIN, kind: ram }
+        - { name: LC_E_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_E000, write: none }
+        - { when: { LCRAM: 0, ALTZP: 0 }, read: ROM_E000, write: LC_E_MAIN }
+        - { when: { LCRAM: 0, ALTZP: 1 }, read: ROM_E000, write: LC_E_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 0 }, read: LC_E_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 1 }, read: LC_E_AUX,  write: none }
+        - { when: { LCRAM: 1, ALTZP: 0 }, read: LC_E_MAIN }
+        - { when: { LCRAM: 1, ALTZP: 1 }, read: LC_E_AUX }
+
+banking:
+  # Bank-switch state, bit 0 first. The IIe/IIc switch fields of docs/apple2-memory-map.md
+  # section 2; apple2e-slots.yaml appends INTCXROM, SLOTC3ROM and INTC8ROM. No mechanism is
+  # declared: the soft-switch strategy that moves these fields is grm-1.10.8.
+  state:
+    - { name: LCRAM,   bits: 1 }
+    - { name: LCWRITE, bits: 1 }
+    - { name: LCBANK1, bits: 1 }
+    - { name: ALTZP,   bits: 1 }
+    - { name: RAMRD,   bits: 1 }
+    - { name: RAMWRT,  bits: 1 }
+    - { name: STORE80, bits: 1 }
+    - { name: PAGE2,   bits: 1 }
+    - { name: HIRES,   bits: 1 }
+  # Power-on/reset: language card reads ROM and writes bank-2 RAM; everything else off.
+  initial_state: { LCRAM: 0, LCWRITE: 1, LCBANK1: 0, ALTZP: 0, RAMRD: 0, RAMWRT: 0, STORE80: 0, PAGE2: 0, HIRES: 0 }
+
+symbols:
+  - set: apple2-io
+    default: on
+    provenance: "Apple IIe Technical Reference Manual ch. 2 and ch. 4 (soft-switch tables); IIc Technical Reference Manual"
+    inline:
+      # $C000-$C00F: read = keyboard data (IIe: the read value is unspecified below bit 7), write = switch.
+      - { addr: 0xC000, name: KBD, kind: label, comment: "READ: keyboard data, bit 7 = key strobe. WRITE: CLR80STORE (80STORE off; PAGE2 no longer selects main/aux display memory)" }
+      - { addr: 0xC001, name: SET80STORE, kind: label, comment: "WRITE: 80STORE on (PAGE2 selects main/aux for text page 1, and hi-res page 1 with HIRES). READ: keyboard data, bit 7 = key strobe" }
+      - { addr: 0xC002, name: RDMAINRAM, kind: label, comment: "WRITE: RAMRD off, reads of $0200-$BFFF from main RAM. READ: keyboard data" }
+      - { addr: 0xC003, name: RDCARDRAM, kind: label, comment: "WRITE: RAMRD on, reads of $0200-$BFFF from auxiliary RAM. READ: keyboard data" }
+      - { addr: 0xC004, name: WRMAINRAM, kind: label, comment: "WRITE: RAMWRT off, writes to $0200-$BFFF go to main RAM. READ: keyboard data" }
+      - { addr: 0xC005, name: WRCARDRAM, kind: label, comment: "WRITE: RAMWRT on, writes to $0200-$BFFF go to auxiliary RAM. READ: keyboard data" }
+      - { addr: 0xC008, name: SETSTDZP, kind: label, comment: "WRITE: ALTZP off, main zero page, stack and language card. READ: keyboard data" }
+      - { addr: 0xC009, name: SETALTZP, kind: label, comment: "WRITE: ALTZP on, auxiliary zero page, stack and language card. READ: keyboard data" }
+      - { addr: 0xC00C, name: CLR80VID, kind: label, comment: "WRITE: 40-column display. READ: keyboard data" }
+      - { addr: 0xC00D, name: SET80VID, kind: label, comment: "WRITE: 80-column display. READ: keyboard data" }
+      - { addr: 0xC00E, name: CLRALTCHAR, kind: label, comment: "WRITE: primary character set (flashing/inverse). READ: keyboard data" }
+      - { addr: 0xC00F, name: SETALTCHAR, kind: label, comment: "WRITE: alternate character set (MouseText). READ: keyboard data" }
+      # $C010-$C01F: strobe clear and status reads.
+      - { addr: 0xC010, name: KBDSTRB, kind: label, comment: "READ or WRITE: clear the keyboard strobe. READ also returns any-key-down in bit 7 (IIe)" }
+      - { addr: 0xC011, name: RDLCBNK2, kind: label, comment: "READ: bit 7 = language card bank 2 selected (LCBANK1 = 0). Writing is not a switch" }
+      - { addr: 0xC012, name: RDLCRAM, kind: label, comment: "READ: bit 7 = language card RAM read enabled (LCRAM)" }
+      - { addr: 0xC013, name: RDRAMRD, kind: label, comment: "READ: bit 7 = reads from auxiliary RAM (RAMRD)" }
+      - { addr: 0xC014, name: RDRAMWRT, kind: label, comment: "READ: bit 7 = writes go to auxiliary RAM (RAMWRT)" }
+      - { addr: 0xC016, name: RDALTZP, kind: label, comment: "READ: bit 7 = auxiliary zero page, stack and language card (ALTZP)" }
+      - { addr: 0xC018, name: RD80STORE, kind: label, comment: "READ: bit 7 = 80STORE on" }
+      - { addr: 0xC019, name: RDVBLBAR, kind: label, comment: "READ: bit 7 = NOT vertical blanking (low during VBL)" }
+      - { addr: 0xC01A, name: RDTEXT, kind: label, comment: "READ: bit 7 = text mode" }
+      - { addr: 0xC01B, name: RDMIXED, kind: label, comment: "READ: bit 7 = mixed graphics and text" }
+      - { addr: 0xC01C, name: RDPAGE2, kind: label, comment: "READ: bit 7 = display page 2 (PAGE2)" }
+      - { addr: 0xC01D, name: RDHIRES, kind: label, comment: "READ: bit 7 = hi-res graphics (HIRES)" }
+      - { addr: 0xC01E, name: RDALTCHAR, kind: label, comment: "READ: bit 7 = alternate character set" }
+      - { addr: 0xC01F, name: RD80VID, kind: label, comment: "READ: bit 7 = 80-column display" }
+      # Cassette, speaker, game-connector strobe.
+      - { addr: 0xC020, name: TAPEOUT, kind: label, comment: "READ or WRITE: toggle the cassette output" }
+      - { addr: 0xC030, name: SPKR, kind: label, comment: "READ or WRITE: toggle the speaker" }
+      - { addr: 0xC040, name: STROBE, kind: label, comment: "READ or WRITE: game-connector strobe pulse (about 1 microsecond)" }
+      # Video mode switches: any access sets, read or write.
+      - { addr: 0xC050, name: TXTCLR, kind: label, comment: "ANY ACCESS: graphics mode" }
+      - { addr: 0xC051, name: TXTSET, kind: label, comment: "ANY ACCESS: text mode" }
+      - { addr: 0xC052, name: MIXCLR, kind: label, comment: "ANY ACCESS: full-screen graphics" }
+      - { addr: 0xC053, name: MIXSET, kind: label, comment: "ANY ACCESS: mixed graphics and text" }
+      - { addr: 0xC054, name: LOWSCR, kind: label, comment: "ANY ACCESS: PAGE2 off, display page 1 (or main memory under 80STORE)" }
+      - { addr: 0xC055, name: HISCR, kind: label, comment: "ANY ACCESS: PAGE2 on, display page 2 (or auxiliary memory under 80STORE)" }
+      - { addr: 0xC056, name: LORES, kind: label, comment: "ANY ACCESS: HIRES off, lo-res graphics" }
+      - { addr: 0xC057, name: HIRES, kind: label, comment: "ANY ACCESS: HIRES on, hi-res graphics (extends 80STORE to $2000-$3FFF)" }
+      - { addr: 0xC058, name: CLRAN0, kind: label, comment: "ANY ACCESS: annunciator 0 off" }
+      - { addr: 0xC059, name: SETAN0, kind: label, comment: "ANY ACCESS: annunciator 0 on" }
+      - { addr: 0xC05A, name: CLRAN1, kind: label, comment: "ANY ACCESS: annunciator 1 off" }
+      - { addr: 0xC05B, name: SETAN1, kind: label, comment: "ANY ACCESS: annunciator 1 on" }
+      - { addr: 0xC05C, name: CLRAN2, kind: label, comment: "ANY ACCESS: annunciator 2 off" }
+      - { addr: 0xC05D, name: SETAN2, kind: label, comment: "ANY ACCESS: annunciator 2 on" }
+      - { addr: 0xC05E, name: CLRAN3, kind: label, comment: "ANY ACCESS: annunciator 3 off (enables double hi-res when IOUDIS is on)" }
+      - { addr: 0xC05F, name: SETAN3, kind: label, comment: "ANY ACCESS: annunciator 3 on (disables double hi-res when IOUDIS is on)" }
+      # Inputs. $C068-$C06F repeat $C060-$C067 on the IIe.
+      - { addr: 0xC060, name: TAPEIN, kind: label, comment: "READ: bit 7 = cassette input" }
+      - { addr: 0xC061, name: PB0, kind: label, comment: "READ: bit 7 = pushbutton 0 (Open-Apple key)" }
+      - { addr: 0xC062, name: PB1, kind: label, comment: "READ: bit 7 = pushbutton 1 (Solid-Apple key)" }
+      - { addr: 0xC063, name: PB2, kind: label, comment: "READ: bit 7 = pushbutton 2 (Shift key mod on IIe)" }
+      - { addr: 0xC064, name: PDL0, kind: label, comment: "READ: bit 7 = game paddle 0 timer" }
+      - { addr: 0xC065, name: PDL1, kind: label, comment: "READ: bit 7 = game paddle 1 timer" }
+      - { addr: 0xC066, name: PDL2, kind: label, comment: "READ: bit 7 = game paddle 2 timer" }
+      - { addr: 0xC067, name: PDL3, kind: label, comment: "READ: bit 7 = game paddle 3 timer" }
+      - { addr: 0xC068, name: TAPEIN_MIRROR, kind: label, comment: "$C068-$C06F repeat $C060-$C067" }
+      - { addr: 0xC070, name: PTRIG, kind: label, comment: "READ or WRITE: reset the paddle timers (start a paddle read)" }
+      - { addr: 0xC07E, name: IOUDIS, kind: label, comment: "WRITE: IOUDIS on (the IIe double hi-res and DHIRES switches are enabled via AN3). READ: bit 7 = IOUDIS state" }
+      - { addr: 0xC07F, name: DHIRES, kind: label, comment: "WRITE: IOUDIS off. READ: bit 7 = double hi-res enabled (AN3 off)" }
+      # Language card. Low nibble: bit 3 = bank 1 (1) or bank 2 (0); bits 1-0 = 0 read RAM,
+      # write-protect; 1 read ROM, write RAM after two reads; 2 read ROM, write-protect;
+      # 3 read RAM, write RAM after two reads. Bit 2 is not decoded: $C084-$C087 repeat $C080-$C083.
+      - { addr: 0xC080, name: LC_B2_RAM_RO, kind: label, comment: "ANY ACCESS: bank 2, read RAM, write protect (LCRAM 1, LCWRITE 0, LCBANK1 0)" }
+      - { addr: 0xC081, name: LC_B2_ROM_RAMWR, kind: label, comment: "ANY ACCESS: bank 2, read ROM; two consecutive reads enable RAM write (LCRAM 0, LCWRITE 1)" }
+      - { addr: 0xC082, name: LC_B2_ROM_ONLY, kind: label, comment: "ANY ACCESS: bank 2, read ROM, write protect (LCRAM 0, LCWRITE 0)" }
+      - { addr: 0xC083, name: LC_B2_RAM_RW, kind: label, comment: "ANY ACCESS: bank 2, read RAM; two consecutive reads enable RAM write (LCRAM 1, LCWRITE 1)" }
+      - { addr: 0xC084, name: LC_B2_RAM_RO_ALT, kind: label, comment: "repeats $C080" }
+      - { addr: 0xC085, name: LC_B2_ROM_RAMWR_ALT, kind: label, comment: "repeats $C081" }
+      - { addr: 0xC086, name: LC_B2_ROM_ONLY_ALT, kind: label, comment: "repeats $C082" }
+      - { addr: 0xC087, name: LC_B2_RAM_RW_ALT, kind: label, comment: "repeats $C083" }
+      - { addr: 0xC088, name: LC_B1_RAM_RO, kind: label, comment: "ANY ACCESS: bank 1, read RAM, write protect (LCRAM 1, LCWRITE 0, LCBANK1 1)" }
+      - { addr: 0xC089, name: LC_B1_ROM_RAMWR, kind: label, comment: "ANY ACCESS: bank 1, read ROM; two consecutive reads enable RAM write" }
+      - { addr: 0xC08A, name: LC_B1_ROM_ONLY, kind: label, comment: "ANY ACCESS: bank 1, read ROM, write protect" }
+      - { addr: 0xC08B, name: LC_B1_RAM_RW, kind: label, comment: "ANY ACCESS: bank 1, read RAM; two consecutive reads enable RAM write" }
+      - { addr: 0xC08C, name: LC_B1_RAM_RO_ALT, kind: label, comment: "repeats $C088" }
+      - { addr: 0xC08D, name: LC_B1_ROM_RAMWR_ALT, kind: label, comment: "repeats $C089" }
+      - { addr: 0xC08E, name: LC_B1_ROM_ONLY_ALT, kind: label, comment: "repeats $C08A" }
+      - { addr: 0xC08F, name: LC_B1_RAM_RW_ALT, kind: label, comment: "repeats $C08B" }
+
+  - set: apple2-vectors
+    default: on
+    provenance: "Apple IIe Technical Reference Manual, Monitor page-3 and hardware vector tables"
+    inline:
+      - { addr: 0x03F0, name: BRKV, kind: vector, comment: "Monitor BRK handler vector (page 3)" }
+      - { addr: 0x03F2, name: SOFTEV, kind: vector, comment: "reset (soft entry) vector; valid when PWREDUP = SOFTEV high byte EOR $A5" }
+      - { addr: 0x03F4, name: PWREDUP, kind: label, comment: "power-up byte: SOFTEV+1 EOR $A5 when the reset vector is valid" }
+      - { addr: 0x03F5, name: AMPERV, kind: label, comment: "JMP for the Applesoft & command" }
+      - { addr: 0x03F8, name: USRADR, kind: label, comment: "JMP for the Monitor Ctrl-Y command" }
+      - { addr: 0x03FB, name: NMI_JMP, kind: label, comment: "JMP for NMI" }
+      - { addr: 0x03FE, name: IRQLOC, kind: vector, comment: "IRQ/BRK vector (page 3)" }
+      - { addr: 0xBF00, name: MLI, kind: label, comment: "ProDOS global page: MLI entry (JMP); the page holds ProDOS system state" }
+      - { addr: 0xFFFA, name: NMI_VEC, kind: vector }
+      - { addr: 0xFFFC, name: RESET_VEC, kind: vector }
+      - { addr: 0xFFFE, name: IRQ_VEC, kind: vector }
+
+types:
+  # The Monitor's page-3 vector block $03F0-$03FF (not applied to a region: low RAM is windowed).
+  - name: APPLE2_PAGE3_VECTORS
+    kind: struct
+    fields:
+      - { offset: 0x00, name: BRKV,    size: 2, comment: "BRK handler address ($03F0)" }
+      - { offset: 0x02, name: SOFTEV,  size: 2, comment: "reset (soft entry) address" }
+      - { offset: 0x04, name: PWREDUP, size: 1, comment: "SOFTEV+1 EOR $A5 when SOFTEV is valid" }
+      - { offset: 0x05, name: AMPERV_OP,  size: 1, comment: "JMP opcode for the Applesoft & command" }
+      - { offset: 0x06, name: AMPERV,     size: 2 }
+      - { offset: 0x08, name: USRADR_OP,  size: 1, comment: "JMP opcode for the Monitor Ctrl-Y command" }
+      - { offset: 0x09, name: USRADR,     size: 2 }
+      - { offset: 0x0B, name: NMI_JMP_OP, size: 1, comment: "JMP opcode for NMI" }
+      - { offset: 0x0C, name: NMI_JMP,    size: 2 }
+      - { offset: 0x0E, name: IRQLOC,     size: 2, comment: "IRQ/BRK address" }

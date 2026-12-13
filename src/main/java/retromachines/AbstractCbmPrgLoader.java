@@ -178,15 +178,19 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 	private record RomTarget(String name, long offset) {}
 
 	private record RomSlot(String image, List<RomTarget> targets, boolean multi,
-			String optionName, String cmdArg, String prefKey, long size) {
+			String optionName, String cmdArg, String prefKey, long size,
+			Map<Long, Long> accepts) {
 		String targetNames() {
 			return String.join(", ", targets.stream().map(RomTarget::name).toList());
 		}
 	}
 
 	/** A user-supplied ROM file bound to one target block. {@code slotSize} is the size the
-	 *  file must have, or -1 for the single-occupant form, where it is the block's own size. */
-	private record RomSource(RomFile file, long offset, long slotSize) {}
+	 *  file must have, or -1 for the single-occupant form, where it is the block's own size.
+	 *  {@code accepts} maps other accepted file sizes to the offset of the slot's image within
+	 *  such a file (a slot's {@code accepts:} list); it is added to the target's own offset. */
+	private record RomSource(RomFile file, long offset, long slotSize,
+			Map<Long, Long> accepts) {}
 
 	/** One user-supplied ROM path, shared by every target of its slot so that the file is
 	 *  stored in the program once per load rather than once per target. */
@@ -221,11 +225,18 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 			else {
 				targets.add(new RomTarget(descriptor.get("occupant").getAsString(), 0));
 			}
+			Map<Long, Long> accepts = new LinkedHashMap<>();
+			if (descriptor.has("accepts")) {
+				for (JsonElement ae : descriptor.getAsJsonArray("accepts")) {
+					JsonObject a = ae.getAsJsonObject();
+					accepts.put(a.get("size").getAsLong(), a.get("offset").getAsLong());
+				}
+			}
 			result.add(new RomSlot(image, targets, multi,
 				image.toUpperCase(Locale.ROOT) + " ROM path",
 				Loader.COMMAND_LINE_ARG_PREFIX + "-" + optionStem + "Rom",
 				"retromachines." + getMachineId() + "." + optionStem + "RomPath",
-				descriptor.get("size").getAsLong()));
+				descriptor.get("size").getAsLong(), accepts));
 		}
 		return result;
 	}
@@ -507,7 +518,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 				RomFile file = new RomFile(path.trim());
 				for (RomTarget t : slot.targets()) {
 					romPaths.put(t.name(), new RomSource(file, t.offset(),
-						slot.multi() ? slot.size() : -1));
+						slot.multi() ? slot.size() : -1, slot.accepts()));
 				}
 			}
 		}
@@ -1277,10 +1288,15 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 		String path = source.file().path;
 		File file = new File(path);
 		long expected = source.slotSize() < 0 ? length : source.slotSize();
-		if (file.length() != expected || source.offset() < 0 ||
-			source.offset() + length > file.length()) {
+		// A slot's `accepts:` names other file sizes that hold the image at a base offset.
+		Long base = file.length() == expected ? Long.valueOf(0) : source.accepts().get(file.length());
+		long offset = source.offset() + (base == null ? 0 : base);
+		if (base == null || offset < 0 || offset + length > file.length()) {
 			log.appendMsg(name + ": ROM file " + path + " is " + file.length() + " bytes, expected "
-				+ expected + "; leaving " + name + " uninitialized");
+				+ expected + (source.accepts().isEmpty() ? "" : " (or " +
+					String.join(" or ", source.accepts().keySet().stream()
+						.map(String::valueOf).toList()) + ")") +
+				"; leaving " + name + " uninitialized");
 			return null;
 		}
 		try {
@@ -1294,7 +1310,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 				source.file().bytes = fileBytes;
 			}
 			return MemoryBlockUtils.createInitializedBlock(program, isOverlay, name, start,
-				fileBytes, source.offset(), length, name + " (user-supplied ROM: " + file.getName() + ")",
+				fileBytes, offset, length, name + " (user-supplied ROM: " + file.getName() + ")",
 				DescriptorMemory.STOCK_ROM_SOURCE, p.readable(), p.writable(), p.executable(),
 				log);
 		}

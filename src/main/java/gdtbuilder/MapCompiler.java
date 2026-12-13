@@ -1424,7 +1424,14 @@ public class MapCompiler {
 		List<Map<String, Object>> mechanisms =
 			(List<Map<String, Object>>) banking.get("mechanisms");
 		if (mechanisms == null || mechanisms.isEmpty()) {
-			throw new IllegalArgumentException("banking is missing 'mechanisms:' list");
+			// A descriptor whose every enumerated window carries select: rows may declare the
+			// state and the windows without a mechanism that moves the state (Apple II soft
+			// switches, grm-1.10.3, before the grm-1.10.8 strategy exists). Anything else
+			// still needs one.
+			if (selectWindows.isEmpty() || !selectWindows.containsAll(enumeratedWindows)) {
+				throw new IllegalArgumentException("banking is missing 'mechanisms:' list");
+			}
+			mechanisms = new ArrayList<>();
 		}
 		List<Map<String, Object>> mechanismsOut = new ArrayList<>();
 		for (Map<String, Object> mechanism : mechanisms) {
@@ -1879,6 +1886,7 @@ public class MapCompiler {
 			if (hasTargets) {
 				i.put("targets", buildRomTargets(img.get("targets"), size, entry.getKey(), context,
 					regions, windows));
+				buildRomAccepts(img, i, size, context);
 				out.put(entry.getKey(), i);
 				continue;
 			}
@@ -1902,6 +1910,7 @@ public class MapCompiler {
 						"' must declare image: " + entry.getKey() + " to match " + context);
 				}
 			}
+			buildRomAccepts(img, i, size, context);
 			out.put(entry.getKey(), i);
 		}
 		for (Map<String, Object> region : regions) {
@@ -1918,6 +1927,52 @@ public class MapCompiler {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * Validates and compiles an optional {@code accepts: [{size, offset}]} list on a ROM slot
+	 * (bead grm-1.10.3): "a file of {@code size} bytes holds this slot's image at
+	 * {@code offset}", in addition to the slot's own size at offset 0. Emitted only when
+	 * present, so existing compiled maps stay byte-identical.
+	 */
+	@SuppressWarnings("unchecked")
+	private static void buildRomAccepts(Map<String, Object> img, Map<String, Object> compiled,
+			int slotSize, String context) {
+		if (!img.containsKey("accepts")) {
+			return;
+		}
+		Object raw = img.get("accepts");
+		if (!(raw instanceof List) || ((List<?>) raw).isEmpty()) {
+			throw new IllegalArgumentException(context + " 'accepts:' must be a non-empty list");
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		Set<Integer> seen = new LinkedHashSet<>();
+		for (Object item : (List<Object>) raw) {
+			if (!(item instanceof Map)) {
+				throw new IllegalArgumentException(context + " accepts[] entries must be mappings");
+			}
+			Map<String, Object> a = (Map<String, Object>) item;
+			int fileSize = requireAddr(a, "size", context + " accepts[]");
+			int offset = requireAddr(a, "offset", context + " accepts[] size " + fileSize);
+			String ac = context + " accepts size " + fileSize;
+			if (fileSize == slotSize) {
+				throw new IllegalArgumentException(ac + " equals the slot size, which is " +
+					"already accepted at offset 0");
+			}
+			if (!seen.add(fileSize)) {
+				throw new IllegalArgumentException(context + " accepts size " + fileSize +
+					" more than once");
+			}
+			if (offset < 0 || (long) offset + slotSize > fileSize) {
+				throw new IllegalArgumentException(ac + " cannot hold the " + slotSize +
+					"-byte slot at offset " + offset);
+			}
+			Map<String, Object> o = new LinkedHashMap<>();
+			o.put("size", fileSize);
+			o.put("offset", offset);
+			out.add(o);
+		}
+		compiled.put("accepts", out);
 	}
 
 	/** True when a compiled slot names {@code name} as its occupant or as one of its targets. */

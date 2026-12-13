@@ -1,0 +1,90 @@
+# The Apple IIe's slot-ROM arrangement: $C100-$CFFF is either the slots' firmware or the
+# internal ROM, chosen by INTCXROM, SLOTC3ROM and INTC8ROM (docs/apple2-memory-map.md sections 2
+# and 7; Apple IIe Technical Reference Manual ch. 6 p. 142). Shared by apple2e.yaml (unenhanced)
+# and apple2e-enhanced.yaml. The IIc has no slots and does not include this file.
+#
+# The one 16 KiB ROM slot feeds the six internal-ROM blocks; $C000-$C0FF of the image is never
+# visible (the I/O page covers it) and stays unused. The owner's 20480 and 32768 byte dumps carry
+# the 16 KiB image as their last 16 KiB; `accepts` lets those load without trimming.
+
+schema: 2
+
+memory:
+  windows:
+    - name: CX_LO                # $C100-$C2FF: slots 1-2
+      start: 0xC100
+      end: 0xC2FF
+      occupants:
+        - { name: SLOTS_CX_LO, kind: rom }     # slot firmware: no image, never supplied
+        - { name: INT_CX_LO,   kind: rom }
+      select:
+        - { when: { INTCXROM: 1 }, read: INT_CX_LO }
+        - { when: { INTCXROM: 0 }, read: SLOTS_CX_LO }
+
+    - name: C3                   # $C300-$C3FF: slot 3, or the internal 80-column firmware
+      start: 0xC300
+      end: 0xC3FF
+      occupants:
+        - { name: INT_C3,  kind: rom }
+        - { name: SLOT_C3, kind: rom }
+      select:
+        - { when: { INTCXROM: 1 }, read: INT_C3 }
+        - { when: { SLOTC3ROM: 1 }, read: SLOT_C3 }
+        - { when: { SLOTC3ROM: 0 }, read: INT_C3 }
+
+    - name: CX_HI                # $C400-$C7FF: slots 4-7
+      start: 0xC400
+      end: 0xC7FF
+      occupants:
+        - { name: SLOTS_CX_HI, kind: rom }
+        - { name: INT_CX_HI,   kind: rom }
+      select:
+        - { when: { INTCXROM: 1 }, read: INT_CX_HI }
+        - { when: { INTCXROM: 0 }, read: SLOTS_CX_HI }
+
+    - name: C8                   # $C800-$CFFF: expansion ROM
+      start: 0xC800
+      end: 0xCFFF
+      occupants:
+        - { name: SLOT_C8, kind: rom }
+        - { name: INT_C8,  kind: rom }
+      select:
+        - { when: { INTCXROM: 1 }, read: INT_C8 }
+        - { when: { INTC8ROM: 1 }, read: INT_C8 }
+        - { when: { INTC8ROM: 0 }, read: SLOT_C8 }
+
+banking:
+  state:                         # appended after the fields of fragments/apple2-common.yaml
+    - { name: INTCXROM,  bits: 1 }
+    - { name: SLOTC3ROM, bits: 1 }
+    - { name: INTC8ROM,  bits: 1 }
+  initial_state: { INTCXROM: 0, SLOTC3ROM: 0, INTC8ROM: 0 }
+
+rom_images:
+  # Copyright-safe slot: never shipped. Empty slot = uninitialized blocks, symbols still applied.
+  # The two sizes in `accepts` are the owner's AppleWin-era 20 KiB and a 32 KiB dump, each
+  # holding the real image as its last 16 KiB (the rest is an emulator text-screen image).
+  rom:
+    size: 0x4000
+    accepts:
+      - { size: 0x5000, offset: 0x1000 }
+      - { size: 0x8000, offset: 0x4000 }
+    targets:
+      - { occupant: INT_CX_LO, offset: 0x0100 }
+      - { occupant: INT_C3,    offset: 0x0300 }
+      - { occupant: INT_CX_HI, offset: 0x0400 }
+      - { occupant: INT_C8,    offset: 0x0800 }
+      - { occupant: ROM_D000,  offset: 0x1000 }
+      - { occupant: ROM_E000,  offset: 0x2000 }
+
+symbols:
+  - set: apple2e-slot-switches
+    default: on
+    provenance: "Apple IIe Technical Reference Manual ch. 6 p. 142 and ch. 4"
+    inline:
+      - { addr: 0xC006, name: SETSLOTCXROM, kind: label, comment: "WRITE: INTCXROM off, $C100-$CFFF from the slots. READ: keyboard data" }
+      - { addr: 0xC007, name: SETINTCXROM, kind: label, comment: "WRITE: INTCXROM on, $C100-$CFFF from the internal ROM. READ: keyboard data" }
+      - { addr: 0xC00A, name: SETINTC3ROM, kind: label, comment: "WRITE: SLOTC3ROM off, $C300-$C3FF from the internal 80-column firmware. READ: keyboard data" }
+      - { addr: 0xC00B, name: SETSLOTC3ROM, kind: label, comment: "WRITE: SLOTC3ROM on, $C300-$C3FF from slot 3. READ: keyboard data" }
+      - { addr: 0xC015, name: RDCXROM, kind: label, comment: "READ: bit 7 = internal ROM at $C100-$CFFF (INTCXROM)" }
+      - { addr: 0xC017, name: RDC3ROM, kind: label, comment: "READ: bit 7 = slot 3 ROM at $C300-$C3FF (SLOTC3ROM)" }

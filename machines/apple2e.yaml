@@ -1,0 +1,20 @@
+# Apple IIe, UNENHANCED (NMOS 6502): the default Apple machine (owner ruling 2026-12-13,
+# docs/apple2-memory-map.md section 9). Bead grm-1.10.3. The enhanced IIe is apple2e-enhanced.yaml.
+#
+# Memory map, switches and symbols come from the shared fragments. The user supplies the ROM
+# (a 16 KiB $C000-$FFFF image, or a 20 KiB / 32 KiB dump that holds one); it is never shipped.
+
+schema: 2
+
+include:
+  - fragments/apple2-common.yaml
+  - fragments/apple2e-slots.yaml
+
+system:
+  id: apple2e
+  name: Apple IIe (unenhanced)
+  # Programs load from disk and copy code into RAM, so a flow into memory the image does not fill
+  # is a note, not an Error.
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"
