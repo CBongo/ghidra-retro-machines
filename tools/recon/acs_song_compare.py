@@ -4,11 +4,12 @@ Written for grm-1.10.22 (2026-12-13). The C64 song table is 30 little-endian poi
 the decrypted sound module (m-dec.bin, load $8009; song titles and stream format from
 acs2midi.pl). The Apple Mockingboard overlay ($7900-$82FF, loaded from disk 1A when a card is
 present) carries Endless Fantasy and Endless Suite with the same note bytes but translated commands
-and voice headers. For each song this finds where its body lands in the Apple image, then prints a
+and voice headers; the speaker overlay (no card) carries the same two songs reduced to one voice,
+so fewer bytes match. For each song this finds where its body lands in the Apple image, then prints a
 byte-level alignment so the per-command translation can be read off.
 
 usage: acs_song_compare.py <m-dec.bin> <apple-image@base> [song ...]
-  songs are numbers 0-29 (default: every song with at least 32 matched bytes).
+  songs are numbers 0-29 (default: every song with at least 8 matched 6-byte windows).
 """
 import collections
 import difflib
@@ -42,7 +43,7 @@ def main():
             i = m.find(w)
             if len(set(w)) >= 3 and i >= 0 and m.find(w, i + 1) < 0:
                 votes[b + i - (p + k)] += 1
-        if not votes or (not want and sum(votes.values()) < 32) or (want and j not in want):
+        if not votes or (not want and sum(votes.values()) < 8) or (want and j not in want):
             if not want:
                 print("%2d %-20s C64 $%04X len %4d: not in the Apple image" % (j, TITLES[j], p, ln))
             continue
