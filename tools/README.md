@@ -34,6 +34,7 @@ hardcoded.
 | Where is a pinned row's ROM image; decode its bytes | `banktest/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
 | What file system and sector order is an Apple II disk image | `recon/apple2_images.py <dir>` |
 | Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/ea_apple_sector_xor.py decrypt\|keys` |
+| Where does each C64 ACS song land in an Apple memory grab, and how do the streams differ | `recon/acs_song_compare.py <m-dec.bin> <img@base>` |
 | Map one Forth build's definitions (and a descriptor's names) onto another build of the same program | `recon/forth_xmap.py --src --dst --handlers` |
 | Where does this byte pattern occur (wildcards, captures) across the ROM corpus | `recon/romscan.py` |
 | Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/blockmap.py`, needs PyYAML) |
