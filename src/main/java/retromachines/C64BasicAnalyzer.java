@@ -133,7 +133,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	 *  chances to be recorded inconsistently.
 	 */
 	private record RunStamp(String mapPath,
-			List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices) {
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices) {
 	}
 
 	/** Descriptor-selected analyzer policy. The class/category remain C64-named for saved
@@ -282,10 +282,10 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		// key, followed by a fourth fallback that reconstructed the interval from the "PRG"
 		// memory block for Programs imported before grm-dvx -- four ways to answer one
 		// question, three of which could disagree with the slice list read just below.
-		List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices =
-			AbstractCbmPrgLoader.getLoadedSlices(program);
-		AbstractCbmPrgLoader.PrgPlacement placement =
-			AbstractCbmPrgLoader.placementOf(loadedSlices);
+		List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices =
+			AbstractDescriptorProgramLoader.getLoadedSlices(program);
+		AbstractDescriptorProgramLoader.PrgPlacement placement =
+			AbstractDescriptorProgramLoader.placementOf(loadedSlices);
 		if (placement.wrapped()) {
 			return true; // a tokenized BASIC line chain is not a wrapping address interval
 		}
@@ -467,7 +467,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	 * per-byte {@code resolvePrgAddress()} (linear slice scan + address-space name lookup)
 	 * + {@code Memory.getByte()} the walker and line-text loop used to do for every single
 	 * byte of the PRG (grm-52z) with one bulk {@link ghidra.program.model.mem.Memory#getBytes}
-	 * call per {@link AbstractCbmPrgLoader.LoadedSlice} (slices are assumed non-overlapping,
+	 * call per {@link AbstractDescriptorProgramLoader.LoadedSlice} (slices are assumed non-overlapping,
 	 * true of every producer of this metadata today) plus one per gap not covered by any
 	 * slice. The gap pass is kept general rather than tied to any one cause; the caller no
 	 * longer reaches here with an empty slice list at all, since a Program with no placed
@@ -478,13 +478,13 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	 * {@code resolvePrgAddress}'s space-resolution policy here).
 	 */
 	private static int[] buildByteCache(Program program, AddressSpace baseSpace,
-			List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices, long loadAddr, long limitAddr) {
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, long loadAddr, long limitAddr) {
 		int size = (int) (limitAddr - loadAddr);
 		int[] cache = new int[size];
 		Arrays.fill(cache, -1);
 		boolean[] covered = new boolean[size];
 
-		for (AbstractCbmPrgLoader.LoadedSlice slice : loadedSlices) {
+		for (AbstractDescriptorProgramLoader.LoadedSlice slice : loadedSlices) {
 			long overlapStart = Math.max(slice.start(), loadAddr);
 			long overlapEnd = Math.min(slice.start() + slice.length(), limitAddr);
 			if (overlapStart >= overlapEnd) {
@@ -536,8 +536,8 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	}
 
 	private static Address placedAddress(Program program, AddressSpace baseSpace,
-			List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices, long offset) {
-		Address placed = AbstractCbmPrgLoader.resolvePrgAddress(program, offset, loadedSlices);
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, long offset) {
+		Address placed = AbstractDescriptorProgramLoader.resolvePrgAddress(program, offset, loadedSlices);
 		return placed != null ? placed : baseSpace.getAddress(offset);
 	}
 
@@ -583,7 +583,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	 *  (grm-td4): text runs as PETSCII strings, tokens as 1-byte enum data, the rest as
 	 *  bytes. A trailing text run absorbs the terminator as a terminated string. */
 	private void typeText(Program program, AddressSpace baseSpace,
-			List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices, CbmBasicWalker.BasicLine line,
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, CbmBasicWalker.BasicLine line,
 			LineRender rendered, PetsciiMapper.Variant variant,
 			Map<ghidra.program.model.data.Enum, DataType> enumCache, MessageLog log) {
 		boolean shifted = variant == PetsciiMapper.Variant.SHIFTED_LOWERCASE;
@@ -637,7 +637,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	}
 
 	private void markSysEntry(Program program, TaskMonitor monitor, AddressSpace baseSpace,
-			List<AbstractCbmPrgLoader.LoadedSlice> loadedSlices, int sysTarget, int lineNumber,
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, int sysTarget, int lineNumber,
 			MessageLog log) {
 		try {
 			Address sysAddr =

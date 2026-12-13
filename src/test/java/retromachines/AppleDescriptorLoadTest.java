@@ -27,6 +27,7 @@ import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.Memory;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.task.TaskMonitor;
 
@@ -64,7 +65,11 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 
 	private ProgramDB load(String id, String language, File rom, MessageLog log)
 			throws Exception {
-		byte[] prg = { 0x01, 0x08 };
+		return load(id, language, rom, log, new byte[] { 0x01, 0x08 });
+	}
+
+	private ProgramDB load(String id, String language, File rom, MessageLog log, byte[] prg)
+			throws Exception {
 		ProgramBuilder builder = newBuilder("Test", language);
 		ProgramDB program = builder.getProgram();
 		List<Option> options = new ArrayList<>();
@@ -112,6 +117,28 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 			ghidra.program.model.listing.CommentType.PLATE, a) + "|" +
 			p.getListing().getComment(ghidra.program.model.listing.CommentType.EOL, a) + "|" +
 			p.getListing().getComment(ghidra.program.model.listing.CommentType.REPEATABLE, a);
+	}
+
+	/**
+	 * grm-1.10.4: a window with {@code select:} rows has several RAM occupants over one range, which
+	 * the placement planner used to reject as an overlap. Bytes now land in the occupant the
+	 * matching row names for write at {@code initial_state} (main RAM at reset).
+	 */
+	@Test
+	public void programBytesLandInTheWriteOccupantAtInitialState() throws Exception {
+		MessageLog log = new MessageLog();
+		// A CBM-style PRG: load address $0801, then four bytes.
+		ProgramDB program = load("apple2e", "6502:LE:16:nmos", null, log,
+			new byte[] { 0x01, 0x08, (byte) 0xA9, 0x00, 0x60, 0x00 });
+		Memory mem = program.getMemory();
+		Address a = program.getAddressFactory().getDefaultAddressSpace().getAddress(0x0801);
+		MemoryBlock b = mem.getBlock(a);
+		assertNotNull(b);
+		assertTrue(b.getName() + " is initialized", b.isInitialized());
+		assertFalse(b.getStart().getAddressSpace().isOverlaySpace());
+		assertEquals((byte) 0xA9, mem.getByte(a));
+		// The auxiliary occupant of the same window carries no program bytes.
+		assertFalse(mem.getBlock("RAM_0800_AUX").isInitialized());
 	}
 
 	@Test
