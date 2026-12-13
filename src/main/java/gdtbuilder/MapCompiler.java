@@ -226,7 +226,7 @@ public class MapCompiler {
 		if (banking != null) {
 			mapDoc.put("banking", banking);
 		}
-		mapDoc.put("rom_images", buildRomImages(descriptor, regions));
+		mapDoc.put("rom_images", buildRomImages(descriptor, regions, windows));
 		List<Map<String, Object>> symbols =
 			buildSymbols(descriptor, descriptorFile.getParentFile());
 		validateUniqueNames(symbols, "set", "symbols[] set");
@@ -1858,7 +1858,7 @@ public class MapCompiler {
 
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> buildRomImages(Map<String, Object> descriptor,
-			List<Map<String, Object>> regions) {
+			List<Map<String, Object>> regions, List<Map<String, Object>> windows) {
 		Map<String, Object> romImages = (Map<String, Object>) descriptor.get("rom_images");
 		Map<String, Object> out = new LinkedHashMap<>();
 		if (romImages == null) {
@@ -1870,6 +1870,18 @@ public class MapCompiler {
 			String context = "rom_images." + entry.getKey();
 			int size = requireAddr(img, "size", context);
 			i.put("size", size);
+			boolean hasOccupant = img.containsKey("occupant");
+			boolean hasTargets = img.containsKey("targets");
+			if (hasOccupant && hasTargets) {
+				throw new IllegalArgumentException(context +
+					" has both 'occupant:' and 'targets:'; give exactly one");
+			}
+			if (hasTargets) {
+				i.put("targets", buildRomTargets(img.get("targets"), size, entry.getKey(), context,
+					regions, windows));
+				out.put(entry.getKey(), i);
+				continue;
+			}
 			String targetName = requireString(img, "occupant", context);
 			i.put("occupant", targetName);
 			Map<String, Object> region = findRegion(regions, targetName);
@@ -1898,12 +1910,114 @@ public class MapCompiler {
 				continue;
 			}
 			Object slotObj = out.get(image.toString());
-			if (!(slotObj instanceof Map) ||
-					!region.get("name").equals(((Map<?, ?>) slotObj).get("occupant"))) {
+			if (!(slotObj instanceof Map) || !slotTargetsName((Map<?, ?>) slotObj,
+					(String) region.get("name"))) {
 				throw new IllegalArgumentException("memory region '" + region.get("name") +
 					"' references image slot '" + image +
 					"', but that slot does not target this region");
 			}
+		}
+		return out;
+	}
+
+	/** True when a compiled slot names {@code name} as its occupant or as one of its targets. */
+	private static boolean slotTargetsName(Map<?, ?> slot, String name) {
+		if (name.equals(slot.get("occupant"))) {
+			return true;
+		}
+		Object targets = slot.get("targets");
+		if (targets instanceof List) {
+			for (Object t : (List<?>) targets) {
+				if (t instanceof Map && name.equals(((Map<?, ?>) t).get("occupant"))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Validates and compiles a {@code rom_images.<slot>.targets:} list (bead grm-1.10.25): one
+	 * ROM file feeding several blocks, each from the slice {@code [offset, offset + size)} of
+	 * the file. Targets may overlap and need not cover the file. A target is a fixed
+	 * {@code kind: rom} region or an enumerated window occupant; its size is the region's, or the
+	 * window's, and must fit in the slot at its offset. Unlike the single {@code occupant:}
+	 * form, an unknown name is an error.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildRomTargets(Object raw, int slotSize,
+			String slotName, String context, List<Map<String, Object>> regions,
+			List<Map<String, Object>> windows) {
+		if (!(raw instanceof List) || ((List<?>) raw).isEmpty()) {
+			throw new IllegalArgumentException(context + " 'targets:' must be a non-empty list");
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		Set<String> seen = new LinkedHashSet<>();
+		for (Object item : (List<Object>) raw) {
+			if (!(item instanceof Map)) {
+				throw new IllegalArgumentException(context + " targets[] entries must be mappings");
+			}
+			Map<String, Object> t = (Map<String, Object>) item;
+			String name = requireString(t, "occupant", context + " targets[]");
+			String tc = context + " target '" + name + "'";
+			int offset = requireAddr(t, "offset", tc);
+			if (!seen.add(name)) {
+				throw new IllegalArgumentException(
+					context + " names target '" + name + "' more than once");
+			}
+			List<Integer> sizes = new ArrayList<>();
+			Map<String, Object> region = findRegion(regions, name);
+			if (region != null) {
+				if (!"rom".equals(region.get("kind"))) {
+					throw new IllegalArgumentException(
+						tc + " is a region whose kind is not 'rom'");
+				}
+				Object regionImage = region.get("image");
+				if (regionImage != null && !slotName.equals(regionImage.toString())) {
+					throw new IllegalArgumentException("memory region '" + name +
+						"' must declare image: " + slotName + " to match " + context);
+				}
+				sizes.add(((Number) region.get("end")).intValue() -
+					((Number) region.get("start")).intValue() + 1);
+			}
+			else {
+				for (Map<String, Object> w : windows) {
+					Object occupants = w.get("occupants");
+					if (!(occupants instanceof List)) {
+						continue;
+					}
+					for (Object o : (List<Object>) occupants) {
+						Map<String, Object> occ = (Map<String, Object>) o;
+						if (!name.equals(occ.get("name"))) {
+							continue;
+						}
+						Object occImage = occ.get("image");
+						if (occImage != null && !slotName.equals(occImage.toString())) {
+							throw new IllegalArgumentException("window occupant '" + name +
+								"' must declare image: " + slotName + " to match " + context);
+						}
+						sizes.add(((Number) w.get("end")).intValue() -
+							((Number) w.get("start")).intValue() + 1);
+					}
+				}
+				if (sizes.isEmpty()) {
+					throw new IllegalArgumentException(tc +
+						" is neither a memory region nor a window occupant");
+				}
+			}
+			if (offset < 0) {
+				throw new IllegalArgumentException(tc + " has negative offset " + offset);
+			}
+			for (int targetSize : sizes) {
+				if ((long) offset + targetSize > slotSize) {
+					throw new IllegalArgumentException(tc + " (" + targetSize + " bytes at offset " +
+						offset + ") extends past the end of the " + slotSize + "-byte slot");
+				}
+			}
+			Map<String, Object> o = new LinkedHashMap<>();
+			o.put("occupant", name);
+			o.put("offset", offset);
+			out.add(o);
 		}
 		return out;
 	}

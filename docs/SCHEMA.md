@@ -175,6 +175,44 @@ therefore still has a well-defined uninitialized block for symbols and types, wh
 supplied dump initializes that same fixed block. Window occupants continue to declare
 their own `image` exactly as before.
 
+**One file feeding several targets (`targets:`, bead `grm-1.10.25`).** A slot may give
+`targets:` instead of `occupant:` (exactly one of the two is required). Each entry names a
+fixed `kind: rom` region or an enumerated window occupant, and the byte `offset` in the user's
+file where that block's contents start. The Apple IIe's one 16 KiB `$C000-$FFFF` ROM fills six
+blocks this way:
+
+```yaml
+rom_images:
+  iie:
+    size: 0x4000
+    targets:
+      - { occupant: INT_CX_LO, offset: 0x0100 }
+      - { occupant: INT_C3,    offset: 0x0300 }
+      - { occupant: INT_CX_HI, offset: 0x0400 }
+      - { occupant: INT_C8,    offset: 0x0800 }
+      - { occupant: ROM_D000,  offset: 0x1000 }
+      - { occupant: ROM_E000,  offset: 0x2000 }
+```
+
+The loader requires the file to be exactly `size` bytes, then writes
+`file[offset .. offset + blockSize)` into each target. A block's size is the region's
+`end - start + 1`, or the size of the window that holds the occupant. Rules, all checked at
+compile time:
+
+- `offset >= 0` and `offset + blockSize <= size`. Offsets need not be sorted or cover the file,
+  and **targets may overlap**: two blocks can share bytes (an IIgs bank `$00` language-card ROM
+  is a slice of bank `$FF`).
+- A target must not repeat within a slot, and must be a known region or window occupant (the
+  single `occupant:` form still silently accepts an unknown name; `targets:` does not).
+- A region target must be `kind: rom`. Its `image:` back-link is optional, and when present
+  must name this slot; a region's back-link is satisfied by being listed in that slot's
+  `targets:`. The `size == region size` rule belongs to the single form only.
+- A window occupant's `image:` is likewise optional for a target (the slot names it
+  explicitly) and must name this slot when present.
+
+Compiled form: `{"size": N, "targets": [{"occupant": "...", "offset": N}, ...]}`; the single form
+compiles exactly as before.
+
 ## Bank state: a named field tuple
 
 `banking.state` declares the abstract bank-state tuple as an ordered list of named

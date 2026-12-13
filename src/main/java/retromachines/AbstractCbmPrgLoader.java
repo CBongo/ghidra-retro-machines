@@ -172,8 +172,32 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 	// Slots are derived from the compiled descriptor's rom_images object. Its `occupant`
 	// names the target block; despite that historical field name, a fixed region is also a
 	// valid target (PET), as is a banked-window occupant (C64).
-	private record RomSlot(String image, String target, String optionName, String cmdArg,
-			String prefKey, long size) {}
+	// A slot is either one `occupant` (offset 0, block size must equal the slot size) or a
+	// `targets` list (bead grm-1.10.25): one file feeding several blocks, each from the slice
+	// [offset, offset + block size) of the file.
+	private record RomTarget(String name, long offset) {}
+
+	private record RomSlot(String image, List<RomTarget> targets, boolean multi,
+			String optionName, String cmdArg, String prefKey, long size) {
+		String targetNames() {
+			return String.join(", ", targets.stream().map(RomTarget::name).toList());
+		}
+	}
+
+	/** A user-supplied ROM file bound to one target block. {@code slotSize} is the size the
+	 *  file must have, or -1 for the single-occupant form, where it is the block's own size. */
+	private record RomSource(RomFile file, long offset, long slotSize) {}
+
+	/** One user-supplied ROM path, shared by every target of its slot so that the file is
+	 *  stored in the program once per load rather than once per target. */
+	private static final class RomFile {
+		final String path;
+		FileBytes bytes;
+
+		RomFile(String path) {
+			this.path = path;
+		}
+	}
 
 	private List<RomSlot> romSlots() throws IOException {
 		List<RomSlot> result = new ArrayList<>();
@@ -185,7 +209,19 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 			String image = entry.getKey();
 			JsonObject descriptor = entry.getValue().getAsJsonObject();
 			String optionStem = optionStem(image);
-			result.add(new RomSlot(image, descriptor.get("occupant").getAsString(),
+			List<RomTarget> targets = new ArrayList<>();
+			boolean multi = descriptor.has("targets");
+			if (multi) {
+				for (JsonElement te : descriptor.getAsJsonArray("targets")) {
+					JsonObject t = te.getAsJsonObject();
+					targets.add(new RomTarget(t.get("occupant").getAsString(),
+						t.get("offset").getAsLong()));
+				}
+			}
+			else {
+				targets.add(new RomTarget(descriptor.get("occupant").getAsString(), 0));
+			}
+			result.add(new RomSlot(image, targets, multi,
 				image.toUpperCase(Locale.ROOT) + " ROM path",
 				Loader.COMMAND_LINE_ARG_PREFIX + "-" + optionStem + "Rom",
 				"retromachines." + getMachineId() + "." + optionStem + "RomPath",
@@ -223,7 +259,8 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 			options.add(new RomFileOption(slot.optionName(), saved, slot.cmdArg(),
 				OptionTooltip.of("Optional " + slot.size() + "-byte " +
 					slot.image().toUpperCase(Locale.ROOT) + " ROM dump; its bytes fill the " +
-					slot.target() + " block, which is otherwise left uninitialized.",
+					slot.targetNames() + (slot.targets().size() > 1 ? " blocks" : " block") +
+						", which are otherwise left uninitialized.",
 					slot.cmdArg() + " <path>")));
 			}
 		}
@@ -339,7 +376,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 		ByteProvider provider = settings.provider();
 		MessageLog log = settings.log();
 
-		Map<String, String> romPaths = readRomPaths(settings);
+		Map<String, RomSource> romPaths = readRomPaths(settings);
 
 		// --- Load the descriptor JSON ---
 		JsonObject map;
@@ -462,12 +499,16 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 	}
 
 	/** User-supplied ROM image paths (bead grm-mbm), keyed by descriptor image name. */
-	private Map<String, String> readRomPaths(ImporterSettings settings) throws IOException {
-		Map<String, String> romPaths = new HashMap<>();
+	private Map<String, RomSource> readRomPaths(ImporterSettings settings) throws IOException {
+		Map<String, RomSource> romPaths = new HashMap<>();
 		for (RomSlot slot : romSlots()) {
 			String path = OptionUtils.getOption(slot.optionName(), settings.options(), "");
 			if (path != null && !path.isBlank()) {
-				romPaths.put(slot.target(), path.trim());
+				RomFile file = new RomFile(path.trim());
+				for (RomTarget t : slot.targets()) {
+					romPaths.put(t.name(), new RomSource(file, t.offset(),
+						slot.multi() ? slot.size() : -1));
+				}
 			}
 		}
 		return romPaths;
@@ -486,7 +527,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 
 	/** Banked windows: home occupant in base space, alternates in overlay spaces. */
 	private void realizeBankedWindows(Program program, AddressSpace baseSpace, JsonObject map,
-			FileDataTypeManager gdtMgr, Map<String, String> romPaths,
+			FileDataTypeManager gdtMgr, Map<String, RomSource> romPaths,
 			Map<String, List<PrgSlice>> slicesByTarget, FileBytes prgFileBytes,
 			Map<String, AddressSpace> placementSpaces, MessageLog log) throws IOException {
 		JsonArray windows = map.has("windows") ? map.getAsJsonArray("windows") : new JsonArray();
@@ -933,7 +974,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 	}
 
 	private void createRegionBlock(Program program, AddressSpace baseSpace, JsonObject region,
-			String romPath, FileDataTypeManager gdtMgr, MessageLog log) {
+			RomSource romPath, FileDataTypeManager gdtMgr, MessageLog log) {
 		String name = region.get("name").getAsString();
 		String kind = region.get("kind").getAsString();
 		long start = region.get("start").getAsLong();
@@ -1174,7 +1215,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 
 	private MemoryBlock createWindowOccupant(Program program, AddressSpace baseSpace,
 			JsonObject occupant, JsonObject window, boolean isHome, FileDataTypeManager gdtMgr,
-			Map<String, String> romPaths, List<PrgSlice> prgSlices, FileBytes prgFileBytes,
+			Map<String, RomSource> romPaths, List<PrgSlice> prgSlices, FileBytes prgFileBytes,
 			Map<String, AddressSpace> placementSpaces, MessageLog log) {
 
 		String occupantName = occupant.get("name").getAsString();
@@ -1213,14 +1254,14 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 		// If this is a ROM occupant the user supplied a dump for, initialize it from that file
 		// (bead grm-mbm) instead of leaving it empty -- makes ROM code disassemblable and gives
 		// ROM->RAM copies (e.g. CHRGET) a real source. Any failure falls back to uninitialized.
-		if (occupant.has("image")) {
-			String path = romPaths.get(occupantName);
-			if (path != null) {
-				MemoryBlock rom = createRomBlock(program, occupantName, startAddr, length,
-					isOverlay, path, p, log);
-				if (rom != null) {
-					return rom;
-				}
+		// A `targets:` slot (slotSize >= 0) names the occupant explicitly, so it needs no
+		// `image:` back-link on the occupant.
+		RomSource source = romPaths.get(occupantName);
+		if (source != null && (occupant.has("image") || source.slotSize() >= 0)) {
+			MemoryBlock rom = createRomBlock(program, occupantName, startAddr, length,
+				isOverlay, source, p, log);
+			if (rom != null) {
+				return rom;
 			}
 		}
 
@@ -1232,18 +1273,28 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 	 *  the PRG slice FileBytes pattern. Returns null (caller falls back to an
 	 *  uninitialized block) if the file is the wrong size or cannot be read. */
 	private MemoryBlock createRomBlock(Program program, String name, Address start, long length,
-			boolean isOverlay, String path, Perms p, MessageLog log) {
+			boolean isOverlay, RomSource source, Perms p, MessageLog log) {
+		String path = source.file().path;
 		File file = new File(path);
-		if (file.length() != length) {
+		long expected = source.slotSize() < 0 ? length : source.slotSize();
+		if (file.length() != expected || source.offset() < 0 ||
+			source.offset() + length > file.length()) {
 			log.appendMsg(name + ": ROM file " + path + " is " + file.length() + " bytes, expected "
-				+ length + "; leaving " + name + " uninitialized");
+				+ expected + "; leaving " + name + " uninitialized");
 			return null;
 		}
-		try (FileByteProvider romProvider = new FileByteProvider(file, null, AccessMode.READ)) {
-			FileBytes fileBytes =
-				MemoryBlockUtils.createFileBytes(program, romProvider, TaskMonitor.DUMMY);
+		try {
+			FileBytes fileBytes = source.file().bytes;
+			if (fileBytes == null) {
+				try (FileByteProvider romProvider =
+						new FileByteProvider(file, null, AccessMode.READ)) {
+					fileBytes =
+						MemoryBlockUtils.createFileBytes(program, romProvider, TaskMonitor.DUMMY);
+				}
+				source.file().bytes = fileBytes;
+			}
 			return MemoryBlockUtils.createInitializedBlock(program, isOverlay, name, start,
-				fileBytes, 0, length, name + " (user-supplied ROM: " + file.getName() + ")",
+				fileBytes, source.offset(), length, name + " (user-supplied ROM: " + file.getName() + ")",
 				DescriptorMemory.STOCK_ROM_SOURCE, p.readable(), p.writable(), p.executable(),
 				log);
 		}

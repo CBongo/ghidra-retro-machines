@@ -1009,4 +1009,94 @@ public class MapCompilerTest {
 				+ "maps: 'LCRAM * 4096', select: [{ read: X }] }\n");
 		expectCompileError(tmp.getRoot().toPath(), "s-maps", yaml, "computed");
 	}
+
+	// ---- rom_images targets: (bead grm-1.10.25) ----
+
+	private static final String TARGETS_HEAD = """
+		schema: 2
+		system: { id: tgt, name: Targets, cpu: { language: '6502:LE:16:default' } }
+		memory:
+		  regions:
+		    - { name: RAM, start: 0, end: 0x0fff, kind: ram }
+		    - { name: ROM_D000, start: 0xd000, end: 0xdfff, kind: rom, image: %1$s }
+		    - { name: ROM_E000, start: 0xe000, end: 0xffff, kind: rom }
+		  windows:
+		    - name: CX
+		      start: 0xc100
+		      end: 0xc2ff
+		      occupants:
+		        - { name: INT_CX_LO, kind: rom }
+		        - { name: SLOT_CX, kind: rom }
+		banking:
+		  state: [{ name: SEL, bits: 1 }]
+		  mechanisms:
+		    - strategy: register-write
+		      params: { address: 0x0001, mask: 0x01 }
+		      sets: [SEL]
+		  initial_state: { SEL: 0 }
+		  states:
+		    - { SEL: 0, CX: INT_CX_LO }
+		    - { SEL: 1, CX: SLOT_CX }
+		""";
+
+	private JsonObject compileTargets(String slotName, String slotBody) throws Exception {
+		Path temp = tmp.newFolder().toPath();
+		Path yaml = temp.resolve("t.yaml");
+		Path map = temp.resolve("t.map");
+		Files.writeString(yaml, TARGETS_HEAD.formatted(slotName) +
+			"rom_images:\n  " + slotName + ": " + slotBody + "\n");
+		MapCompiler.main(new String[] { yaml.toString(), map.toString() });
+		return JsonParser.parseString(Files.readString(map)).getAsJsonObject();
+	}
+
+	private void expectTargetsError(String slotBody, String part) throws Exception {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+			() -> compileTargets("iie", slotBody));
+		assertTrue("expected error containing '" + part + "', got: " + e.getMessage(),
+			e.getMessage().contains(part));
+	}
+
+	@Test
+	public void romTargetsCompile() throws Exception {
+		// ROM_D000 (4K) at 0x1000, ROM_E000 (8K) at 0x2000 (overlaps nothing), INT_CX_LO (512)
+		// at 0x1000 too (overlap with ROM_D000 is allowed); offsets unsorted, file not covered.
+		JsonObject doc = compileTargets("iie", "{ size: 0x4000, targets: ["
+			+ "{ occupant: ROM_E000, offset: 0x2000 }, { occupant: ROM_D000, offset: 0x1000 }, "
+			+ "{ occupant: INT_CX_LO, offset: 0x1000 } ] }");
+		JsonObject slot = doc.getAsJsonObject("rom_images").getAsJsonObject("iie");
+		assertEquals("{\"size\":16384,\"targets\":[{\"occupant\":\"ROM_E000\",\"offset\":8192},"
+			+ "{\"occupant\":\"ROM_D000\",\"offset\":4096},"
+			+ "{\"occupant\":\"INT_CX_LO\",\"offset\":4096}]}", new Gson().toJson(slot));
+	}
+
+	@Test
+	public void romTargetsErrors() throws Exception {
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: ROM_E000, offset: 0x2001 } ] }",
+			"extends past the end");
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: ROM_D000, offset: -1 } ] }",
+			"negative offset");
+		expectTargetsError("{ size: 0x4000, occupant: ROM_D000, targets: "
+			+ "[ { occupant: ROM_D000, offset: 0 } ] }", "both 'occupant:' and 'targets:'");
+		expectTargetsError("{ size: 0x4000 }", "occupant");
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: ROM_D000, offset: 0 }, "
+			+ "{ occupant: ROM_D000, offset: 0x1000 } ] }", "more than once");
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: NOPE, offset: 0 } ] }",
+			"neither a memory region nor a window occupant");
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: RAM, offset: 0 } ] }",
+			"kind is not 'rom'");
+		expectTargetsError("{ size: 0x4000, targets: [ { occupant: ROM_D000 } ] }", "offset");
+	}
+
+	@Test
+	public void romTargetsBackLinkMustNameSlot() throws Exception {
+		// ROM_D000 says image: iie, but the slot that lists it is called other.
+		Path temp = tmp.newFolder().toPath();
+		Path yaml = temp.resolve("t.yaml");
+		Files.writeString(yaml, TARGETS_HEAD.formatted("iie") +
+			"rom_images:\n  other: { size: 0x4000, targets: [ { occupant: ROM_D000, offset: 0 } ] }\n");
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+			() -> MapCompiler.main(new String[] { yaml.toString(),
+				temp.resolve("t.map").toString() }));
+		assertTrue(e.getMessage(), e.getMessage().contains("must declare image: other"));
+	}
 }
