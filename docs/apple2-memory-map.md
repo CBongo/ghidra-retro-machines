@@ -22,8 +22,9 @@ tagged **[hw]**; §13 gives the sources and the pages each was checked against.
   80STORE/PAGE2/HIRES cheap to describe. The analyzer may track them later (§5).
 - **IIgs: flat regions, as the SNES.** Banks $00/$01 carry the IIe windows, so 8-bit-style code
   in those banks still resolves. Shadowing into $E0/$E1 stays a comment (§9).
-- **Machines:** `apple2e.yaml` (enhanced, 65C02), `apple2e-nmos.yaml` (unenhanced) and
-  `apple2c.yaml`, which include a shared fragment, plus `apple2gs.yaml` (§8, §10).
+- **Machines:** `apple2e.yaml` (unenhanced, NMOS 6502: the default), `apple2e-enhanced.yaml` and
+  `apple2c.yaml`, which include a shared fragment, plus `apple2gs.yaml` (§8, §10). The user picks
+  the machine at import; evidence in the file may move the default to a newer one (§9).
 - **Four schema changes, and one left as a comment** (§12), each with the bead that makes it.
 
 ## 1. Why the C64 approach applies here **[schema]**
@@ -204,8 +205,8 @@ its slot windows. Shared content goes in a fragment that holds only what every m
 | File | Includes | Adds | Language |
 |---|---|---|---|
 | `fragments/apple2-common.yaml` | — | regions, I/O $C000-$C0FF, RAM and language-card windows, their rows, symbols | — |
-| `apple2e.yaml` (enhanced) | common | `CX`/`C3`/`C8` windows, `INTCXROM`/`SLOTC3ROM`/`INTC8ROM`, 16K ROM slot | 65C02 |
-| `apple2e-nmos.yaml` (unenhanced) | common | same as enhanced, different ROM | 6502 NMOS |
+| `apple2e.yaml` (unenhanced, default) | common | `CX`/`C3`/`C8` windows, `INTCXROM`/`SLOTC3ROM`/`INTC8ROM`, 16K ROM slot | 6502 NMOS |
+| `apple2e-enhanced.yaml` | common | same as unenhanced, different ROM | 65C02 |
 | `apple2c.yaml` | common | fixed $C100-$CFFF ROM, 16K or 32K ROM slot | 65C02 |
 
 The two IIe files would duplicate the slot windows. A second fragment, `apple2e-slots.yaml`,
@@ -214,7 +215,7 @@ avoids that. The IIc's 32K ROM is two 16K banks, and any access to $C028 toggles
 express it, and programs do not use it (the same page warns cassette code away from $C028). The
 IIc models bank 0 as home and bank 1 as an overlay of the $C100-$FFFF ROM, with no mechanism.
 
-## 9. CPU language: schema change S3
+## 9. Picking the machine: schema change S3
 
 | Machine | CPU |
 |---|---|
@@ -222,19 +223,32 @@ IIc models bank 0 as home and bank 1 as an overlay of the $C100-$FFFF ROM, with 
 | enhanced IIe, IIc | 65C02; the IIc manual documents NCR's part, which has no Rockwell bit instructions |
 | IIgs | 65816 |
 
-A program file does not say which machine it was written for. 65C02 decoding is a superset of
-documented NMOS decoding, so an NMOS program decodes correctly under 65C02, except where it uses
-undocumented NMOS opcodes (some copy protection does), or where data happens to decode as one of
-the extra 65C02 opcodes.
+A program file does not say which machine it was written for, and most disk images run on any of
+them.
 
-**Decision:** for an Apple II program with no machine stated, prefer the enhanced IIe (65C02) and
-offer the NMOS IIe as a second load spec. Today a descriptor names one language and the loader
-can add only its `:undoc` sibling (`DescriptorResources.java:95-145`) **[schema]**. The change is
-a descriptor list `system.cpu.alternates: [...]`, each entry offered as a non-preferred load spec.
-That generalizes the `offerUndoc` flag, and C64 can use it the same way.
+**Ruling (owner, 2026-12-13):**
+- **Default to the unenhanced IIe** (NMOS 6502). Most programs target it.
+- **Move the default up only on evidence** that the intended machine is newer.
+- **A 3.5-inch (800K) disk defaults to the IIc, or to the IIgs when 65816 code is detected.**
+  (The IIc Plus and the IIc with UniDisk 3.5 ROM read 3.5-inch disks; a 5.25-inch IIe does not.)
+- **The user picks the machine at import**, from every Apple machine, whatever the default.
 
-Until `grm-1.10.2` bundles a 65C02 language, `apple2e.yaml` names `6502:LE:16:nmos`, as that bead
-already says. Bead: `grm-1.10.24`.
+**What counts as evidence** (each to be confirmed by the loader bead that uses it):
+- 800K image: IIc, or IIgs with any of: a ProDOS S16 ($B3) file, an OMF load file, 65816
+  instructions (REP/SEP/XCE, long addressing) in the boot code.
+- 65C02-only instructions in the boot or entry code (BRA, PHX/PLX, STZ, (zp) mode): enhanced IIe.
+- A ProDOS SYS file that checks the machine ID bytes ($FBB3/$FBC0) is not evidence: well-behaved
+  programs check for every machine.
+
+**The schema and loader change.** Today a descriptor names one language, and the loader adds only
+its `:undoc` sibling as a second load spec (`DescriptorResources.java:95-145`) **[schema]**. A
+Ghidra load spec is a (loader, language) pair, so it cannot tell the enhanced IIe from the IIc:
+both are 65C02. The picker is therefore a loader option, **Machine**, listing the Apple
+descriptors. Its default comes from the evidence above. The offered load specs are the languages
+of those machines, with the default machine's language preferred, and `validateOptions` rejects
+a machine whose CPU differs from the chosen language. Bead: `grm-1.10.24`.
+
+Until `grm-1.10.2` bundles a 65C02 language, only the NMOS IIe can be loaded with a correct CPU.
 
 ## 10. IIgs: flat regions, as the SNES
 
@@ -280,7 +294,7 @@ sizes checked per target. Bead: `grm-1.10.25`, needed by
 |---|---|---|---|
 | S1 | per-window `select:` rows with `read`/`write` occupants | §3, §4 | `grm-1.10.23` |
 | S2 | `soft-switch` strategy: address-triggered, read or write | §6 | `grm-1.10.8` |
-| S3 | `system.cpu.alternates` as extra load specs | §9 | `grm-1.10.24` |
+| S3 | Machine picker at import, default from evidence | §9 | `grm-1.10.24` |
 | S4 | ROM slot feeding several occupants at offsets | §11 | `grm-1.10.25` |
 | S5 | IIgs shadowing | §10 | none: a comment until a title needs it |
 
