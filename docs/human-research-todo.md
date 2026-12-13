@@ -201,14 +201,6 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Does the Mockingboard ACS play 11 semitones above the speaker one?** (`grm-1.10.22` P3).
-      An ear check in AppleWin. Going by the period tables, the Mockingboard driver plays note n as
-      MIDI n+23 (Endless Fantasy opens E5 F#5 G5 A5), while the speaker driver and the C64 version
-      play it as n+12 (F4 G4 G#4 A#4). If both title screens sound in the same key, the
-      Mockingboard clock assumption (1.0227 MHz, f = clock / (16 * period)) is wrong. The new
-      `apple2/acs/acs2midi.pl` follows the tables; `-t -11` puts the Mockingboard output in the
-      speaker's key.
-
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
@@ -323,6 +315,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Does the Mockingboard ACS play 11 semitones above the speaker one? | **No: a semitone BELOW it (owner's AppleWin ear check, 2026-12-13).** The speaker build ends Endless Fantasy on G#4, 415 Hz, exactly as modelled (note n = MIDI n+12). The Mockingboard opens on E4, 329 Hz, where the textbook AY rate 1022727 / (16 * period) predicts E5: it plays one octave below that formula, so note n = MIDI n+11. `apple2/acs/acs2midi.pl` now applies that octave (GME 78a1f73); why the octave exists is unexplained. | `grm-1.10.22` |
 | Where should the Apple ACS music-to-MIDI tool live? | **In the game-music-extraction submodule, at `apple2/acs/` (owner, 2026-12-13), a new directory beside `c64/acs/` and its `acs2midi.pl`.** It lands as a commit in that repo plus a submodule pointer bump here. | `grm-1.10.22.1` |
 | Which Apple II programs should we pin? | **Six titles (owner, 2026-12-13):** Ultima IV side A, Ultima V disk 1A, Winter Games GS (.2mg), ACS disk 1A, Rocky's Boots and Chipwits (.nib). Between them they cover a DOS 3.3 catalog, ProDOS 140K, 800K IIgs, the EA boot loader, a catalog-less DOS boot and a protected nibble image. Container and member sha256s are on the bead; the rows are built in `grm-1.10.18`. | `grm-1.10.17` |
 | Apple ACS: where is the AppleWin memory dump of the loaded game? | **In the Apple images dir (owner, 2026-12-13):** `acs_main.bin` ($0800-$95FF after load, entry `$0D04`) and `acsboot.bin` (the 5 boot sectors). The dump shows the C64 Forth kernel rebuilt for the Apple with its zero page moved (IP `$D9`, W `$DC`); 426 of the 1068 C64 names map so far. The follow-up is `grm-1.10.22`. | `grm-1.10.17` |
