@@ -681,22 +681,120 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		}
 	}
 
-	/** LoROM SRAM: canonical at {@code $70:0000}, 32 KiB window per bank, banks $70-$7D. */
-	private static final long LOROM_SRAM_BASE = 0x700000L;
-	private static final long LOROM_SRAM_WINDOW = 0x8000L;
-	private static final int LOROM_SRAM_BANKS = 14;
-	/** HiROM SRAM: canonical at {@code $30:6000}, 8 KiB window per bank, banks $30-$3F. */
-	private static final long HIROM_SRAM_BASE = 0x306000L;
-	private static final long HIROM_SRAM_WINDOW = 0x2000L;
-	private static final int HIROM_SRAM_BANKS = 16;
+	/**
+	 * Where a cartridge's SRAM (or, for Super FX, Game Pak RAM) sits, per board family. One record
+	 * serves both {@link #createCartSram} (the canonical blocks) and {@link #foldSramMirror} (the
+	 * hardware mirrors that get folded onto them). Evidence for every row is fullsnes
+	 * (problemkaputt.de/fullsnes.txt, read 2026-12-13); lines quoted there:
+	 * <ul>
+	 * <li>LOROM: "SHVC-1A3M-10,20,21,30 00-7D,80-FF:8000-FFFF 70-7D,F0-FF:0000-7FFF", 32K chunks in
+	 * banks 70h, 71h, etc.</li>
+	 * <li>HIROM: "SHVC-1J3M-01,11,20 ... SRAM Area 20-3f,a0-bf" at 6000-7FFF.</li>
+	 * <li>EXHIROM: "SHVC-LJ3M-01 40-7d,c0-ff 00-3f,80-bf 80-bf" (SRAM Area, at 6000-7FFF). Only that
+	 * board is listed; the S-RTC board of the other ExHiROM game (SHVC-LJ3R-01) has no SRAM entry,
+	 * so ExHiROM with a coprocessor stays unmodelled.</li>
+	 * <li>OBC1: "7FF0h-7FF7h OBC1 OBJ Controller I/O Ports (with 8K SRAM at 6000h..7FFFh)" in the
+	 * System Area (banks 00h-3Fh and 80h-BFh); "Other bytes at 6000h..7FFFh contain 8Kbyte
+	 * battery-backed SRAM". The ports live inside the SRAM window, so one 8 KiB block covers
+	 * both.</li>
+	 * <li>SUPERFX: GSU1 "70-71/F0-F1:0000-FFFF Game Pak RAM with mirrors (64Kbyte max?, usually
+	 * 32K)", GSU2 "70-71:0000-FFFF Game Pak RAM (128Kbyte max)", and both "00-3F/80-BF:6000-7FFF
+	 * Mirror of 70:0000-1FFF (ie. FIRST 8K of Game Pak RAM)". It is placed here as cartridge RAM
+	 * under the name {@code GSU_RAM} (it is work RAM the GSU uses, battery-backed only on some
+	 * boards). The MC1 chipset (0x13) maps its RAM at 60-7D instead and is not modelled.</li>
+	 * </ul>
+	 * Declined for lack of an unambiguous placement: S-DD1 ("???-??? SRAM (if any)"), SPC7110
+	 * ("6000h..7FFFh Battery-backed SRAM" with the banks only "probably" 00-3F/80-BF), S-RTC (only
+	 * the ports at 2800h-2801h are documented), Cx4 (its "SRAM 70-77:0000-7FFF" is "not installed",
+	 * and the "3K SRAM at 6000h..6BFFh" is chip-internal data RAM, not cartridge SRAM).
+	 */
+	enum SramPlacement {
+		/** Canonical $70:0000, 32 KiB window per bank, banks $70-$7D. */
+		LOROM("SRAM", 0x700000L, 0x8000L, 14),
+		/** Canonical $30:6000, 8 KiB window per bank, banks $30-$3F. */
+		HIROM("SRAM", 0x306000L, 0x2000L, 16),
+		/** Canonical $80:6000, 8 KiB window per bank, banks $80-$BF. */
+		EXHIROM("SRAM", 0x806000L, 0x2000L, 64),
+		/** Canonical $00:6000, one 8 KiB window (ports $7FF0-$7FF7 overlay it). */
+		OBC1("SRAM", 0x006000L, 0x2000L, 1),
+		/** Canonical $70:0000, 64 KiB per bank, banks $70-$71. */
+		SUPERFX("GSU_RAM", 0x700000L, 0x10000L, 2);
+
+		/** First block's name; later banks are {@code name_BB}. */
+		final String name;
+		/** Canonical start of the first block. */
+		final long base;
+		/** Bytes per bank. */
+		final long window;
+		/** Banks the canonical blocks may span. */
+		final int banks;
+
+		SramPlacement(String name, long base, long window, int banks) {
+			this.name = name;
+			this.base = base;
+			this.window = window;
+			this.banks = banks;
+		}
+
+		/** The placement for a cartridge, or null when its SRAM is not modelled. */
+		static SramPlacement of(MapType mapType, String chip, int chipset) {
+			if (chip == null || "DSP".equals(chip)) {
+				// DSP-n (grm-9nxj.84): fullsnes puts the DSP at 6000h-7FFFh on HiROM boards (banks
+				// $00-$1F), $30-$3F:8000h-FFFFh on LoROM boards, so the ordinary SRAM windows are free.
+				return switch (mapType) {
+					case LOROM -> LOROM;
+					case HIROM -> HIROM;
+					case EXHIROM -> chip == null ? EXHIROM : null;
+					default -> null;
+				};
+			}
+			if (mapType != MapType.LOROM) {
+				return null;
+			}
+			return switch (chip) {
+				case "OBC1" -> OBC1;
+				case "Super FX" -> chipset == 0x13 ? null : SUPERFX;
+				default -> null;
+			};
+		}
+
+		/**
+		 * The linear SRAM offset that the CPU address {@code bank:off} reads, or -1 when it is not in
+		 * one of this placement's windows (canonical or mirror).
+		 */
+		long linear(long bank, long off) {
+			long b7 = bank & 0x7f;
+			switch (this) {
+				case LOROM:
+					return off >= LOROM.window || b7 < 0x70 || b7 > 0x7d ? -1
+							: (b7 - 0x70) * LOROM.window + off;
+				case HIROM:
+					return off < 0x6000 || off >= 0x8000 || b7 < 0x20 || b7 > 0x3f ? -1
+							: (bank & 0x0f) * HIROM.window + (off - 0x6000);
+				case EXHIROM:
+					return off < 0x6000 || off >= 0x8000 || bank < 0x80 || bank > 0xbf ? -1
+							: (bank & 0x3f) * EXHIROM.window + (off - 0x6000);
+				case OBC1:
+					return off < 0x6000 || off >= 0x8000 || b7 > 0x3f ? -1 : off - 0x6000;
+				default: // SUPERFX
+					if (b7 == 0x70 || b7 == 0x71) {
+						return (b7 - 0x70) * SUPERFX.window + off;
+					}
+					return b7 <= 0x3f && off >= 0x6000 && off < 0x8000 ? off - 0x6000 : -1;
+			}
+		}
+
+		String blockName(int i) {
+			return i == 0 ? name : String.format("%s_%02X", name, (int) ((base >> 16) + i));
+		}
+	}
 
 	/**
-	 * Battery-backed cartridge SRAM (grm-9nxj.83), canonical blocks only: LoROM at {@code $70:0000}
-	 * (further banks for more than 32 KiB), HiROM at {@code $30:6000} (further banks for more
-	 * than 8 KiB). Hardware mirrors (smaller SRAM repeating, LoROM $F0-$FF, HiROM $20-$2F and
-	 * $A0-$BF) are NOT materialized; {@link #foldSramMirror} folds references onto these blocks.
-	 * ExHiROM and any cartridge with an enhancement chip are left alone: their SRAM placement is
-	 * not modelled here, and a guess would reference the wrong address.
+	 * Battery-backed cartridge SRAM, canonical blocks only (grm-9nxj.83, .84, .85); the families
+	 * and their evidence are documented on {@link SramPlacement}. Hardware mirrors are NOT
+	 * materialized; {@link #foldSramMirror} folds references onto these blocks. Any other
+	 * cartridge (an unmodelled enhancement chip, S-RTC, SPC7110, S-DD1, Cx4, ExHiROM with a chip) is
+	 * left alone: a guessed placement would reference the wrong address.
 	 */
 	static void createCartSram(Program program, AddressSpace space, MapType mapType,
 			int chipset, long size, MessageLog log) {
@@ -704,44 +802,32 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 			return;
 		}
 		String chip = SnesRomHeader.coprocessorOf(chipset);
-		// DSP-n boards (grm-9nxj.84): fullsnes "I/O Map" overview puts the DSP-n at 6000h-7FFFh on
-		// HiROM boards (banks $00-$1F), at $30-$3F:8000h-FFFFh on LoROM boards and at $60-$6F on
-		// 2 MB LoROM boards, while SRAM stays at HiROM 30h-3Fh,B0h-BFh:6000h-7FFFh and LoROM
-		// 70h-7Dh,F0h-FFh:0000h-7FFFh. None of those overlap, so the ordinary placement applies.
-		// Declined (no unambiguous placement in the doc): OBC1 (its SRAM is at 6000h-7FFFh in the
-		// low banks, not $70), S-RTC, Super FX, S-DD1, SPC7110, Cx4, and ExHiROM (SRAM bank not
-		// found in the documentation consulted).
-		if ("DSP".equals(chip)) {
-			chip = null;
-		}
-		if (chip != null || (mapType != MapType.LOROM && mapType != MapType.HIROM)) {
+		SramPlacement p = SramPlacement.of(mapType, chip, chipset);
+		if (p == null) {
 			log.appendMsg(NAME + ": cartridge SRAM block not created for " + mapType +
 				(chip == null ? "" : " with " + chip) + " (placement not modelled)");
 			return;
 		}
-		boolean lo = mapType == MapType.LOROM;
-		long base = lo ? LOROM_SRAM_BASE : HIROM_SRAM_BASE;
-		long window = lo ? LOROM_SRAM_WINDOW : HIROM_SRAM_WINDOW;
-		long total = Math.min(size, window * (lo ? LOROM_SRAM_BANKS : HIROM_SRAM_BANKS));
-		String comment = "cartridge SRAM (battery-backed), " + (total / 1024) + " KiB per header";
-		for (int i = 0; i * window < total; i++) {
-			long len = Math.min(window, total - i * window);
-			MemoryBlockUtils.createUninitializedBlock(program, false,
-				i == 0 ? "SRAM" : String.format("SRAM_%02X", (int) ((base >> 16) + i)),
-				space.getAddress(base + ((long) i << 16)), len, comment, NAME, true, true, false,
+		long total = Math.min(size, p.window * p.banks);
+		String kind = p == SramPlacement.SUPERFX ? "Super FX Game Pak RAM" :
+			"cartridge SRAM (battery-backed)";
+		String comment = kind + ", " + (total / 1024) + " KiB per header";
+		for (int i = 0; i * p.window < total; i++) {
+			long len = Math.min(p.window, total - i * p.window);
+			MemoryBlockUtils.createUninitializedBlock(program, false, p.blockName(i),
+				space.getAddress(p.base + ((long) i << 16)), len, comment, NAME, true, true, false,
 				log);
 		}
 		log.appendMsg(NAME + ": cartridge SRAM " + (total / 1024) + " KiB at $" +
-			Long.toHexString(base) + "; its hardware mirrors are not materialized and get folded " +
+			Long.toHexString(p.base) + "; its hardware mirrors are not materialized and get folded " +
 			"onto it by the reference analyzers");
 	}
 
 	/**
 	 * Folds an address in a cartridge-SRAM mirror window onto the canonical SRAM block
-	 * (grm-9nxj.83). The map is recovered from the blocks themselves: {@code SRAM} at
-	 * {@code $70:0000} is LoROM (mirrors in banks $70-$7D and $F0-$FF at offsets below $8000, SRAM
-	 * repeating every total size), {@code SRAM} at {@code $30:6000} is HiROM (mirrors at
-	 * $20-$3F and $A0-$BF, offsets $6000-$7FFF). Only an address not in memory is folded.
+	 * (grm-9nxj.83). The placement is recovered from the blocks themselves (first block's name and
+	 * start, see {@link SramPlacement}); mirrors repeat every total size. Only an address not in
+	 * memory is folded.
 	 */
 	static Address foldSramMirror(Program program, Address to) {
 		if (to == null || !NAME.equals(program.getExecutableFormat()) ||
@@ -750,44 +836,29 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		}
 		Memory mem = program.getMemory();
 		AddressSpace space = to.getAddressSpace();
-		MemoryBlock first = mem.getBlock("SRAM");
-		if (first == null) {
-			return to;
-		}
-		long start = first.getStart().getOffset();
-		boolean lo = start == LOROM_SRAM_BASE;
-		if (!lo && start != HIROM_SRAM_BASE) {
-			return to;
-		}
-		long window = lo ? LOROM_SRAM_WINDOW : HIROM_SRAM_WINDOW;
-		long total = first.getSize();
-		for (MemoryBlock b : mem.getBlocks()) {
-			if (b.getName().startsWith("SRAM_")) {
-				total += b.getSize();
-			}
-		}
 		long a = to.getOffset();
-		long bank = (a >> 16) & 0xff;
-		long off = a & 0xffff;
-		long lin;
-		if (lo) {
-			long b7 = bank & 0x7f;
-			if (off >= LOROM_SRAM_WINDOW || b7 < 0x70 || b7 > 0x7d) {
-				return to;
+		for (SramPlacement p : SramPlacement.values()) {
+			MemoryBlock first = mem.getBlock(p.name);
+			if (first == null || first.getStart().getOffset() != p.base) {
+				continue;
 			}
-			lin = (b7 - 0x70) * LOROM_SRAM_WINDOW + off;
-		}
-		else {
-			long b3 = bank & 0x7f;
-			if (off < 0x6000 || off >= 0x8000 || b3 < 0x20 || b3 > 0x3f) {
-				return to;
+			long total = first.getSize();
+			for (MemoryBlock b : mem.getBlocks()) {
+				if (b.getName().startsWith(p.name + "_")) {
+					total += b.getSize();
+				}
 			}
-			lin = (bank & 0x0f) * HIROM_SRAM_WINDOW + (off - 0x6000);
+			long lin = p.linear((a >> 16) & 0xff, a & 0xffff);
+			if (lin < 0) {
+				continue;
+			}
+			lin %= total;
+			long canon = (p.base & ~0xffffL) + ((lin / p.window) << 16) + (p.base & 0xffff) +
+				lin % p.window;
+			Address folded = space.getAddress(canon);
+			return mem.contains(folded) ? folded : to;
 		}
-		lin %= total;
-		long canon = (start & ~0xffffL) + ((lin / window) << 16) + (start & 0xffff) + lin % window;
-		Address folded = space.getAddress(canon);
-		return mem.contains(folded) ? folded : to;
+		return to;
 	}
 
 	private static void mirrorRam(Program program, AddressSpace space, String name, long at,

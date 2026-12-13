@@ -311,8 +311,9 @@ REALROM block ROM_FE_0000 fe0000-fe7fff type=Default init=true overlay=false per
 REALROM block ROM_FE_8000 fe8000-feffff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_FF_0000 ff0000-ff7fff type=Default init=true overlay=false perm=r-x vol=false
 REALROM block ROM_FF_8000 ff8000-ffffff type=Default init=true overlay=false perm=r-x vol=false
+REALROM block SRAM 806000-807fff type=Default init=false overlay=false perm=rw- vol=false
 REALROM block WRAM 7e0000-7fffff type=Default init=false overlay=false perm=rw- vol=false
-REALROM count blocks.total 294
+REALROM count blocks.total 295
 REALROM count blocks.overlay 0
 REALROM count blocks.byteMapped 98
 REALROM count blocks.initialized 192
