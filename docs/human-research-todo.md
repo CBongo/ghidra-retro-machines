@@ -308,6 +308,15 @@ Agents don't write into your ROM library or other personal directories.
 
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c and 6.4 candidate 25 are answered; see `## Answered`.)*
 
+- [ ] **6.5 Let the game-music-extraction submodule push without a login prompt** (`grm-1.10.22.1`).
+      `.gitmodules` gives it an HTTPS URL, and this machine has no HTTPS credentials for GitHub,
+      so `git push` in `external/game-music-extraction` fails (2026-12-13; the agent pushed to the
+      SSH URL by hand instead). Recommended, on your machine only:
+      `git config --global url."git@github.com:CBongo/".pushInsteadOf "https://github.com/CBongo/"`.
+      Pushes then go over SSH while fetches stay HTTPS, and the committed `.gitmodules` keeps the
+      HTTPS URL that anonymous clones of this public repo need. The other option, changing
+      `.gitmodules` to the SSH URL, breaks `git submodule update` for anyone without your SSH key.
+
 ---
 
 ## Answered (kept as a record of what the method produced)
