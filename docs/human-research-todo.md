@@ -201,6 +201,14 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
+- [ ] **Does the Mockingboard ACS play 11 semitones above the speaker one?** (`grm-1.10.22` P3).
+      An ear check in AppleWin. Going by the period tables, the Mockingboard driver plays note n as
+      MIDI n+23 (Endless Fantasy opens E5 F#5 G5 A5), while the speaker driver and the C64 version
+      play it as n+12 (F4 G4 G#4 A#4). If both title screens sound in the same key, the
+      Mockingboard clock assumption (1.0227 MHz, f = clock / (16 * period)) is wrong. The new
+      `apple2/acs/acs2midi.pl` follows the tables; `-t -11` puts the Mockingboard output in the
+      speaker's key.
+
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
