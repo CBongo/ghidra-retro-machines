@@ -35,6 +35,7 @@ hardcoded.
 | What file system and sector order is an Apple II disk image | `recon/apple2_images.py <dir>` |
 | Where does this byte pattern occur (wildcards, captures) across the ROM corpus | `recon/romscan.py` |
 | Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/blockmap.py`, needs PyYAML) |
+| Where are runs of same-shape stubs (JMP tables, far-call trampolines) and which members have no caller | `recon/stubrunscan.py nes --pinned [--farcall]` |
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
 | Where is each Error bookmark, and which instruction's flow caused it | `banktest/ErrorBookmarkProbe.java` |
