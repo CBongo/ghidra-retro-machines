@@ -201,11 +201,18 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Which Apple II programs should we test against?** (`grm-1.10.17` P3). Your Apple II image
-      folder is mostly system disks, GEOS and Oregon Trail, with no IIgs software. Name two or three
-      titles you care about (ideally one IIe/IIc and one IIgs) and say where the images are. The
-      answer also decides whether boot-sector disks (`grm-1.10.7`), .woz/.nib images (`grm-1.10.19`)
-      or ShrinkIt archives (`grm-1.10.20`) matter. "Oregon Trail is fine" is a valid answer.
+- [ ] **Which Apple II programs should we pin, and the ACS memory dump** (`grm-1.10.17` P3). You
+      named Adventure Construction Set as the primary title (2026-12-12) and added many images. The
+      corpus survey grouping them by what each exercises is a comment on the bead
+      (`tools/recon/apple2_images.py <dir>` reproduces it). Still open: (1) pick the test set (the
+      agent suggested Dos3.3_master + Ultima IV A, Ultima V 1A, Winter Games GS, ACS 1A, Summer Games,
+      Return of Heracles .nib); (2) the AppleWin memory dump of ACS after it boots to the main menu
+      ($0800-$BFFF, plus the language card if used): the native Forth kernel is not readable on disk,
+      so the dump is the ground truth to compare with the C64 kernel. Say where you saved it.
+
+- [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
+      in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
+      lists match. The bead lists the disks and the counts the parser found.
 
 ---
 
