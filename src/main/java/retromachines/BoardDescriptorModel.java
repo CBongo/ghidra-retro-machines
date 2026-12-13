@@ -140,6 +140,41 @@ final class BoardDescriptorModel {
 
 	record OccupantModel(String name, String kind, String onWrite) {}
 
+	/** See {@link BoardModel#occupantRow}. Static so the parser can use it before the board exists. */
+	static Map<String, String> occupantRow(Map<String, WindowModel> windows,
+			Map<Integer, Map<String, String>> table, int effective) {
+		Map<String, String> tableRow = table.get(effective);
+		boolean anySelect = false;
+		boolean anyTable = false;
+		for (WindowModel w : windows.values()) {
+			if (w.hasSelect()) {
+				anySelect = true;
+			}
+			else {
+				anyTable = true;
+			}
+		}
+		if (!anySelect) {
+			return tableRow;
+		}
+		if (anyTable && tableRow == null) {
+			return null;
+		}
+		Map<String, String> out = new LinkedHashMap<>();
+		for (WindowModel w : windows.values()) {
+			if (w.hasSelect()) {
+				SelectRows.Row r = SelectRows.resolve(w.select(), effective);
+				if (r != null) {
+					out.put(w.name(), r.read());
+				}
+			}
+			else if (tableRow != null && tableRow.containsKey(w.name())) {
+				out.put(w.name(), tableRow.get(w.name()));
+			}
+		}
+		return out;
+	}
+
 	/** An address window with an inclusive {@code [start, end]} offset range in base space. */
 	interface Bounded {
 		long start();
@@ -148,7 +183,19 @@ final class BoardDescriptorModel {
 	}
 
 	record WindowModel(String name, long start, long end,
-			Map<String, OccupantModel> occupants) implements Bounded {}
+			Map<String, OccupantModel> occupants,
+			List<SelectRows.Row> select) implements Bounded {
+
+		/** A table window: assigned by the global {@code banking.states} rows, no select rows. */
+		WindowModel(String name, long start, long end, Map<String, OccupantModel> occupants) {
+			this(name, start, end, occupants, List.of());
+		}
+
+		/** True when this window carries its own {@code select:} rows (bead grm-1.10.23). */
+		boolean hasSelect() {
+			return !select.isEmpty();
+		}
+	}
 
 	/** A computed window driven by a single state field; per-bank overlays are named
 	 *  {@code <name>_B<fieldValue>} by the loader, home bank in base space. */
@@ -286,6 +333,31 @@ final class BoardDescriptorModel {
 			this(mask, initialState, stateBitNames, fieldSpecs, windows, computedWindows,
 				occupantByWindowForState, homeOccupantByWindow, modeField, homeModeValue,
 				modeWindows, bankWrap, List.of());
+		}
+
+		/**
+		 * The occupant name per enumerated window under {@code effective}: the global
+		 * {@code banking.states} row for table windows, merged with the matching {@code select:}
+		 * row's read occupant for select windows (bead grm-1.10.23). Null when a table window has
+		 * no row for this state. A board with no select window gets the global row itself, so
+		 * it is exactly what {@code occupantByWindowForState().get(effective)} always returned.
+		 */
+		Map<String, String> occupantRow(int effective) {
+			return BoardDescriptorModel.occupantRow(windows, occupantByWindowForState, effective);
+		}
+
+		/** The select row of {@code window} matching {@code effective}, or null (table window). */
+		SelectRows.Row selectRow(WindowModel window, int effective) {
+			return SelectRows.resolve(window.select(), effective);
+		}
+
+		/**
+		 * The state bits that decide {@code window}'s occupant: the whole board mask for a table
+		 * window (its row is keyed by the whole state), only the bits its rows mention for a select
+		 * window.
+		 */
+		int decidingMask(WindowModel window) {
+			return window.hasSelect() ? SelectRows.unionMask(window.select()) : mask;
 		}
 
 		/** The {@code banking.bank_wrap} spelling of {@link BankWrap#IMAGE}. */
@@ -436,7 +508,8 @@ final class BoardDescriptorModel {
 					String onWrite = occ.has("on_write") ? occ.get("on_write").getAsString() : null;
 					occupants.put(occName, new OccupantModel(occName, kind, onWrite));
 				}
-				windowsByName.put(name, new WindowModel(name, start, end, occupants));
+				windowsByName.put(name, new WindowModel(name, start, end, occupants,
+					SelectRows.parse(window)));
 			}
 
 			WindowPlanner.LayoutPlan plan = WindowPlanner.planWindows(map, log, mapPath, liveMode);
@@ -536,7 +609,8 @@ final class BoardDescriptorModel {
 				}
 			}
 
-			Map<String, String> homeOccupantByWindow = occupantByWindowForState.get(initialState);
+			Map<String, String> homeOccupantByWindow =
+				BoardDescriptorModel.occupantRow(windowsByName, occupantByWindowForState, initialState);
 			if (!windowsByName.isEmpty() && homeOccupantByWindow == null) {
 				log.appendMsg(source, "banking.initial_state " + initialState +
 					" not found in banking.states; skipping bank-state analysis");

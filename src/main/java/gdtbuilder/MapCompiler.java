@@ -207,7 +207,7 @@ public class MapCompiler {
 		// source is normally a banked ROM occupant such as the C64's KERNAL, not a region).
 		// mapDoc's key order is unchanged -- the puts below still run regions-then-windows.
 		List<Map<String, Object>> windows =
-			buildWindows(descriptor, physicalNames, stateFields.keySet(), maxAddr);
+			buildWindows(descriptor, physicalNames, stateFields, maxAddr);
 		List<Map<String, Object>> layouts =
 			buildLayouts(descriptor, physicalNames, stateFields.keySet(), maxAddr);
 		List<Map<String, Object>> regions = buildRegions(descriptor, maxAddr);
@@ -221,8 +221,8 @@ public class MapCompiler {
 		if (layouts != null) {
 			mapDoc.put("layouts", layouts);
 		}
-		Map<String, Object> banking =
-			buildBanking(descriptor, stateFields, enumeratedWindowNames(windows));
+		Map<String, Object> banking = buildBanking(descriptor, stateFields,
+			enumeratedWindowNames(windows), selectWindowNames(windows));
 		if (banking != null) {
 			mapDoc.put("banking", banking);
 		}
@@ -729,7 +729,7 @@ public class MapCompiler {
 
 	@SuppressWarnings("unchecked")
 	private static List<Map<String, Object>> buildWindows(Map<String, Object> descriptor,
-			Set<String> physicalNames, Set<String> stateFields, long maxAddr) {
+			Set<String> physicalNames, LinkedHashMap<String, Integer> stateFields, long maxAddr) {
 		Map<String, Object> memory = (Map<String, Object>) descriptor.get("memory");
 		if (memory == null) {
 			throw new IllegalArgumentException("descriptor is missing top-level 'memory:' section");
@@ -738,12 +738,14 @@ public class MapCompiler {
 		if (windows == null) {
 			throw new IllegalArgumentException("descriptor 'memory:' is missing 'windows:' list");
 		}
-		return buildWindowList(windows, physicalNames, stateFields, "memory.windows", maxAddr);
+		return buildWindowList(windows, physicalNames, stateFields.keySet(), stateFields,
+			"memory.windows", maxAddr);
 	}
 
 	@SuppressWarnings("unchecked")
 	private static List<Map<String, Object>> buildWindowList(List<Map<String, Object>> windows,
-			Set<String> physicalNames, Set<String> stateFields, String context, long maxAddr) {
+			Set<String> physicalNames, Set<String> stateFields,
+			LinkedHashMap<String, Integer> selectFields, String context, long maxAddr) {
 		List<Map<String, Object>> out = new ArrayList<>();
 		for (Map<String, Object> window : windows) {
 			Map<String, Object> w = new LinkedHashMap<>();
@@ -770,6 +772,16 @@ public class MapCompiler {
 			List<Map<String, Object>> occupants =
 				(List<Map<String, Object>>) window.get("occupants");
 			Object maps = window.get("maps");
+			Object select = window.get("select");
+			if (select != null && occupants == null) {
+				throw new IllegalArgumentException(windowContext + " has 'select:' but no " +
+					"'occupants:'; select rows pick among enumerated occupants, so a computed " +
+					"('maps:') window cannot carry them");
+			}
+			if (select != null && selectFields == null) {
+				throw new IllegalArgumentException(windowContext + " has 'select:', which is " +
+					"not supported in memory.layouts[] windows");
+			}
 			if ((occupants == null) == (maps == null)) {
 				throw new IllegalArgumentException(windowContext +
 					" must have exactly one of 'occupants:' (enumerated) or 'maps:' (computed)");
@@ -780,6 +792,14 @@ public class MapCompiler {
 					occupantsOut.add(buildOccupant(occupant, start, end, maxAddr));
 				}
 				w.put("occupants", occupantsOut);
+				if (select != null) {
+					Set<String> occupantNames = new LinkedHashSet<>();
+					for (Map<String, Object> o : occupantsOut) {
+						occupantNames.add((String) o.get("name"));
+					}
+					w.put("select",
+						buildSelect(select, occupantNames, selectFields, windowContext));
+				}
 			}
 			else {
 				w.put("maps",
@@ -794,16 +814,152 @@ public class MapCompiler {
 		return out;
 	}
 
-	/** Names of windows carrying enumerated {@code occupants:} (the ones a
-	 * {@code banking.states} truth table must assign). */
+	/** Names of windows carrying enumerated {@code occupants:} and no {@code select:} rows (the
+	 * ones a {@code banking.states} truth table must assign). */
 	private static Set<String> enumeratedWindowNames(List<Map<String, Object>> windows) {
 		Set<String> names = new LinkedHashSet<>();
 		for (Map<String, Object> w : windows) {
-			if (w.containsKey("occupants")) {
+			if (w.containsKey("occupants") && !w.containsKey("select")) {
 				names.add((String) w.get("name"));
 			}
 		}
 		return names;
+	}
+
+	/** Names of enumerated windows that carry {@code select:} rows (bead grm-1.10.23). */
+	private static Set<String> selectWindowNames(List<Map<String, Object>> windows) {
+		Set<String> names = new LinkedHashSet<>();
+		for (Map<String, Object> w : windows) {
+			if (w.containsKey("select")) {
+				names.add((String) w.get("name"));
+			}
+		}
+		return names;
+	}
+
+	/** Most state bits one window's select rows may mention (exhaustiveness is enumerated). */
+	private static final int MAX_SELECT_BITS = 16;
+
+	/**
+	 * Compiles a window's {@code select:} rows (bead grm-1.10.23, docs/apple2-memory-map.md
+	 * section 3): each {@code when:} becomes a packed {@code mask}/{@code match} pair over the
+	 * {@code banking.state} bit layout, so evaluation is {@code (state & mask) == match}, first
+	 * row wins. Rejects unknown fields, values too wide, unknown occupants and non-exhaustive
+	 * rows (every combination of the mentioned fields must match some row).
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildSelect(Object select, Set<String> occupantNames,
+			LinkedHashMap<String, Integer> stateFields, String windowContext) {
+		String context = windowContext + " select";
+		if (!(select instanceof List) || ((List<Object>) select).isEmpty()) {
+			throw new IllegalArgumentException(context + " must be a non-empty list of rows");
+		}
+		Map<String, Integer> shiftOf = new LinkedHashMap<>();
+		int shift = 0;
+		for (Map.Entry<String, Integer> f : stateFields.entrySet()) {
+			shiftOf.put(f.getKey(), shift);
+			shift += f.getValue();
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		List<int[]> masks = new ArrayList<>(); // {mask, match}
+		Set<String> mentioned = new LinkedHashSet<>();
+		int index = 0;
+		for (Object rowObj : (List<Object>) select) {
+			String rowContext = context + "[" + index++ + "]";
+			if (!(rowObj instanceof Map)) {
+				throw new IllegalArgumentException(rowContext + " must be a map");
+			}
+			Map<String, Object> row = (Map<String, Object>) rowObj;
+			for (String key : row.keySet()) {
+				if (!key.equals("when") && !key.equals("read") && !key.equals("write")) {
+					throw new IllegalArgumentException(
+						rowContext + " has unknown key '" + key + "' (expected when/read/write)");
+				}
+			}
+			int mask = 0;
+			int match = 0;
+			Object when = row.get("when");
+			if (when != null) {
+				if (!(when instanceof Map)) {
+					throw new IllegalArgumentException(rowContext + " 'when:' must be a map");
+				}
+				for (Map.Entry<String, Object> e : ((Map<String, Object>) when).entrySet()) {
+					String field = e.getKey();
+					Integer bits = stateFields.get(field);
+					if (bits == null) {
+						throw new IllegalArgumentException(rowContext + " 'when:' names '" +
+							field + "', which is not a banking.state field");
+					}
+					int value = toInt(e.getValue());
+					if (value < 0 || value >= (1L << bits)) {
+						throw new IllegalArgumentException(rowContext + " 'when:' value " +
+							value + " does not fit state field '" + field + "' (" + bits +
+							" bits)");
+					}
+					int sh = shiftOf.get(field);
+					mask |= (int) ((1L << bits) - 1) << sh;
+					match |= value << sh;
+					mentioned.add(field);
+				}
+			}
+			String read = requireString(row, "read", rowContext);
+			if (!occupantNames.contains(read)) {
+				throw new IllegalArgumentException(rowContext + " read '" + read +
+					"' is not an occupant of " + windowContext + " " + occupantNames);
+			}
+			Map<String, Object> r = new LinkedHashMap<>();
+			r.put("mask", mask);
+			r.put("match", match);
+			r.put("read", read);
+			if (row.containsKey("write")) {
+				String write = requireString(row, "write", rowContext);
+				if (!write.equals("none") && !occupantNames.contains(write)) {
+					throw new IllegalArgumentException(rowContext + " write '" + write +
+						"' is neither 'none' nor an occupant of " + windowContext + " " +
+						occupantNames);
+				}
+				r.put("write", write);
+			}
+			out.add(r);
+			masks.add(new int[] { mask, match });
+		}
+		int totalBits = 0;
+		for (String f : mentioned) {
+			totalBits += stateFields.get(f);
+		}
+		if (totalBits > MAX_SELECT_BITS) {
+			throw new IllegalArgumentException(context + " mentions " + totalBits +
+				" state bits (" + mentioned + "); at most " + MAX_SELECT_BITS +
+				" are allowed so exhaustiveness can be checked");
+		}
+		for (long combo = 0; combo < (1L << totalBits); combo++) {
+			int state = 0;
+			int consumed = 0;
+			for (String f : mentioned) {
+				int bits = stateFields.get(f);
+				int value = (int) ((combo >> consumed) & ((1L << bits) - 1));
+				state |= value << shiftOf.get(f);
+				consumed += bits;
+			}
+			boolean covered = false;
+			for (int[] mm : masks) {
+				if ((state & mm[0]) == mm[1]) {
+					covered = true;
+					break;
+				}
+			}
+			if (!covered) {
+				StringBuilder sb = new StringBuilder();
+				for (String f : mentioned) {
+					int bits = stateFields.get(f);
+					sb.append(sb.length() == 0 ? "" : ", ").append(f).append('=')
+						.append((state >> shiftOf.get(f)) & ((1L << bits) - 1));
+				}
+				throw new IllegalArgumentException(context + " is not exhaustive: no row matches " +
+					(sb.length() == 0 ? "(any state)" : sb.toString()));
+			}
+		}
+		return out;
 	}
 
 	@SuppressWarnings("unchecked")
@@ -961,7 +1117,7 @@ public class MapCompiler {
 			if (windows == null) {
 				throw new IllegalArgumentException("memory.layouts[] entry is missing 'windows:'");
 			}
-			l.put("windows", buildWindowList(windows, physicalNames, stateFields,
+			l.put("windows", buildWindowList(windows, physicalNames, stateFields, null,
 				"memory.layouts[].windows", maxAddr));
 			out.add(l);
 		}
@@ -1211,9 +1367,14 @@ public class MapCompiler {
 
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> buildBanking(Map<String, Object> descriptor,
-			LinkedHashMap<String, Integer> stateFields, Set<String> enumeratedWindows) {
+			LinkedHashMap<String, Integer> stateFields, Set<String> enumeratedWindows,
+			Set<String> selectWindows) {
 		Map<String, Object> banking = (Map<String, Object>) descriptor.get("banking");
 		if (banking == null) {
+			if (!selectWindows.isEmpty()) {
+				throw new IllegalArgumentException("windows with 'select:' (" + selectWindows +
+					") require a 'banking:' section (state fields and initial_state)");
+			}
 			// banking is optional in schema v2 (e.g. NROM has none) — but enumerated
 			// windows are meaningless without a states table to pick occupants
 			if (!enumeratedWindows.isEmpty()) {
@@ -1314,6 +1475,11 @@ public class MapCompiler {
 				String key = entry.getKey();
 				if (stateFields.containsKey(key)) {
 					fieldValues.put(key, entry.getValue());
+				}
+				else if (selectWindows.contains(key)) {
+					throw new IllegalArgumentException("banking.states row names window '" +
+						key + "', which carries its own 'select:' rows and must not be " +
+						"assigned by the global table");
 				}
 				else if (enumeratedWindows.contains(key)) {
 					// window-name -> occupant-name mapping; pass through as-is (strings)

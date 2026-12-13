@@ -339,6 +339,49 @@ exactly one of:
 
   This is pure data and trivially cross-checkable against the c64-wiki table and VICE.
 
+  **Per-window `select:` rows** (bead `grm-1.10.23`, design in
+  [apple2-memory-map.md](apple2-memory-map.md) sections 3-4). One global table must
+  assign every enumerated window in every row, so independent switches multiply (the Apple
+  IIe has 12 switch bits, 4096 rows). An enumerated window may instead carry its own ordered
+  `select:` rows, each keyed only on the state fields that window depends on:
+
+  ```yaml
+  - name: LC_D000
+    start: 0xD000
+    end: 0xDFFF
+    occupants:
+      - { name: ROM_D000, kind: rom }
+      - { name: LC2_MAIN, kind: ram }
+      - { name: LC1_MAIN, kind: ram }
+    select:
+      - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_D000, write: none }
+      - { when: { LCRAM: 0, LCBANK1: 0 }, read: ROM_D000, write: LC2_MAIN }
+      - { when: { LCRAM: 0, LCBANK1: 1 }, read: ROM_D000, write: LC1_MAIN }
+      - { when: { LCWRITE: 0, LCBANK1: 0 }, read: LC2_MAIN, write: none }
+      - { when: { LCWRITE: 0, LCBANK1: 1 }, read: LC1_MAIN, write: none }
+      - { when: { LCBANK1: 0 }, read: LC2_MAIN }
+      - { when: { LCBANK1: 1 }, read: LC1_MAIN }
+  ```
+
+  - The **first matching row wins**. `when:` is a partial map of `banking.state` fields
+    (omitted fields match anything; `when: {}` or no `when` is a catch-all).
+  - `read:` names an occupant of this window. `write:` names one, or `none` (writes vanish,
+    the same as `on_write: none`); omitted, the write target is the read occupant's own
+    `on_write`, else the read occupant itself.
+  - A window with `select:` is **not** assigned in `banking.states` (a row naming it is an
+    error) and is not required by it. A board whose enumerated windows all have `select:`
+    needs no `states:` table; mixed boards are legal. `initial_state` is still required: a
+    select window's home occupant is the read occupant of the row matching it.
+  - `MapCompiler` checks every `when:` key is a state field and each value fits it, `read`/
+    `write` name occupants, and the rows are **exhaustive** over the fields they mention
+    (at most 16 bits; the first uncovered combination is reported as `FIELD=value` pairs).
+    `select:` is rejected on `maps:` windows and in `memory.layouts[]`.
+  - Compiled form: each row becomes `{ "mask": m, "match": v, "read": ..., "write": ... }`
+    (`write` omitted when absent) with the fields packed in `banking.state` bit order, so a
+    row matches when `(state & mask) == match`. `when:` itself is not emitted.
+  - A select window's occupant counts as known when only the bits its rows mention are
+    known; a table window still needs every state bit.
+
 - **`maps:` (computed)** — the window shows a slice of a `physical:` space at an
   offset computed from state fields. NES mappers have state spaces far too large to
   enumerate (a 6-bit bank register is 64 "states" per window); an expression replaces
@@ -581,9 +624,13 @@ ROM is mapped, only *reads* hit ROM — the 6510's write line always reaches the
 underneath. In the `$D000` window the split varies with bank state: IO mapped → reads
 *and* writes hit the chips; CHARGEN mapped → reads hit ROM, writes fall through to RAM.
 
-This is modeled as a property of the **occupant**, not the state — "writes under this
+This is modeled as a property of the **occupant** (a window's `select:` rows can override
+it per state, see "Banked windows" above and `grm-1.10.23`), not of the global state — "writes under this
 occupant go to X" is hardware truth independent of which state selected it, so the
-per-state variance falls out automatically:
+per-state variance falls out automatically. Where it does not (the Apple IIe reads
+main RAM while writing aux, or reads ROM while writing the language card, depending on
+independent switches), a select row's `write:` names the write target for that state and
+takes precedence over the read occupant's `on_write`:
 
 ```yaml
 occupants:

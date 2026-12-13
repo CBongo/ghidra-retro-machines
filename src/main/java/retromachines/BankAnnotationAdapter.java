@@ -1448,7 +1448,7 @@ final class BankAnnotationAdapter {
 		// e.g. C64 BASIC/IO/KERNAL) rather than a field tuple. Mirrors describeState's
 		// first branch.
 		boolean enumerated = !board.windows().isEmpty()
-				&& board.occupantByWindowForState().get(effective) != null;
+				&& board.occupantRow(effective) != null;
 		// On a multi-field computed board (MMC1/MMC3/Bandai FCG) the "effective" value is a
 		// PACKED state tuple, not a PRG bank index -- rendering it as a bare decimal
 		// ("bank -> 26639") is cryptic and fully redundant with the field breakdown that
@@ -1591,7 +1591,7 @@ final class BankAnnotationAdapter {
 	 */
 	private static String describeState(BoardModel board,
 			Map<String, Set<Integer>> bankUniverse, int effective) {
-		Map<String, String> stateRow = board.occupantByWindowForState().get(effective);
+		Map<String, String> stateRow = board.occupantRow(effective);
 		if (stateRow != null && !board.windows().isEmpty()) {
 			List<String> parts = new ArrayList<>();
 			for (String windowName : board.windows().keySet()) {
@@ -2143,7 +2143,7 @@ final class BankAnnotationAdapter {
 	private record WindowResolution(String readTarget, String writeTarget, String homeOccupant) {}
 
 	private static WindowResolution resolveWindowOccupant(BoardModel board,
-			Map<String, String> stateRow, WindowModel window) {
+			Map<String, String> stateRow, WindowModel window, int effective) {
 		String occupantName = stateRow.get(window.name());
 		OccupantModel occupant = occupantName == null ? null : window.occupants().get(occupantName);
 		if (occupant == null) {
@@ -2151,6 +2151,12 @@ final class BankAnnotationAdapter {
 		}
 		String homeOccupant = board.homeOccupantByWindow().get(window.name());
 		String writeTarget = occupant.onWrite() != null ? occupant.onWrite() : occupantName;
+		// grm-1.10.23: a select window's matching row may name the write target itself
+		// ("none" = writes vanish, the same string on_write: none yields); absent -> the rule above.
+		SelectRows.Row row = board.selectRow(window, effective);
+		if (row != null && row.write() != null) {
+			writeTarget = row.write();
+		}
 		return new WindowResolution(occupantName, writeTarget, homeOccupant);
 	}
 
@@ -2214,10 +2220,10 @@ final class BankAnnotationAdapter {
 			Set<BaseRefKey> keepBase, OverlayRefProvenance.Placements placed) {
 
 		int effective = board.effective(inState, board.mask());
-		Map<String, String> stateRow = board.occupantByWindowForState().get(effective);
-		// An enumerated window's occupant row is keyed by the WHOLE effective state, so the
-		// resolution is only as certain as every bit of it.
-		boolean wholeStateKnown = (inState.knownMask() & board.mask()) == board.mask();
+		Map<String, String> stateRow = board.occupantRow(effective);
+		// An enumerated table window's occupant row is keyed by the WHOLE effective state, so the
+		// resolution is only as certain as every bit of it (a select window: the bits its rows
+		// mention; see BoardModel.decidingMask).
 		// Where the instruction itself sits, for the intra-window rule (see the javadoc): a
 		// base-space instruction's reference into its OWN window is never retired.
 		boolean fromBase = instr.getMinAddress().getAddressSpace().equals(baseSpace);
@@ -2232,10 +2238,13 @@ final class BankAnnotationAdapter {
 
 			WindowModel window = findWindow(board.windows(), offset);
 			if (window != null && stateRow != null) {
-				WindowResolution wr = resolveWindowOccupant(board, stateRow, window);
+				WindowResolution wr = resolveWindowOccupant(board, stateRow, window, effective);
 				if (wr == null) {
 					continue;
 				}
+				// A select window depends only on the bits its rows mention (grm-1.10.23).
+				int decidingMask = board.decidingMask(window);
+				boolean windowKnown = (inState.knownMask() & decidingMask) == decidingMask;
 				// The home occupant already lives in base space at this offset, so any target
 				// that resolves to it needs no overlay reference.
 				String homeOccupant = wr.homeOccupant();
@@ -2263,7 +2272,7 @@ final class BankAnnotationAdapter {
 							readTarget, RefType.READ, makePrimary, primaryGiven, placed, monitor, log);
 						added += placedRead;
 					}
-					if (writeHome || readHome || !wholeStateKnown || selfWindow) {
+					if (writeHome || readHome || !windowKnown || selfWindow) {
 						keepBase.add(key);
 					}
 					else if (placedWrite > 0 && placedRead > 0) {
@@ -2278,7 +2287,7 @@ final class BankAnnotationAdapter {
 					else if (placeOverlayRef(analyzer, program, refMgr, instr, key, target, refType,
 						makePrimary, primaryGiven, placed, monitor, log) > 0) {
 						added++;
-						(wholeStateKnown && !selfWindow ? replaced : keepBase).add(key);
+						(windowKnown && !selfWindow ? replaced : keepBase).add(key);
 					}
 				}
 			}
@@ -2405,16 +2414,17 @@ final class BankAnnotationAdapter {
 			Map<String, Set<Integer>> bankUniverse, BankState state, long offset,
 			Map<String, Integer> placementOverride) {
 		int effective = board.effective(state, board.mask());
-		boolean wholeStateKnown = (state.knownMask() & board.mask()) == board.mask();
 		WindowModel window = findWindow(board.windows(), offset);
 		if (window != null) {
-			Map<String, String> stateRow = board.occupantByWindowForState().get(effective);
+			Map<String, String> stateRow = board.occupantRow(effective);
 			WindowResolution wr =
-				stateRow == null ? null : resolveWindowOccupant(board, stateRow, window);
+				stateRow == null ? null : resolveWindowOccupant(board, stateRow, window, effective);
 			if (wr == null) {
 				return null;
 			}
-			return new OffsetResolution(wr.readTarget(), wholeStateKnown,
+			int decidingMask = board.decidingMask(window);
+			return new OffsetResolution(wr.readTarget(),
+				(state.knownMask() & decidingMask) == decidingMask,
 				wr.readTarget().equals(wr.homeOccupant()));
 		}
 		ComputedWindowModel computed = findWindow(board.computedWindows(), offset);

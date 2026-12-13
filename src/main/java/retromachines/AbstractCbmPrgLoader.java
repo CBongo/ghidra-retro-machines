@@ -473,6 +473,17 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 		return romPaths;
 	}
 
+	/** True when every enumerated window carries {@code select:} rows (no states table needed). */
+	private static boolean allWindowsSelect(JsonArray windows) {
+		for (JsonElement we : windows) {
+			JsonObject w = we.getAsJsonObject();
+			if (w.has("occupants") && !w.has("select")) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Banked windows: home occupant in base space, alternates in overlay spaces. */
 	private void realizeBankedWindows(Program program, AddressSpace baseSpace, JsonObject map,
 			FileDataTypeManager gdtMgr, Map<String, String> romPaths,
@@ -484,7 +495,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 			// A fixed-map machine such as the PET has no banked-window work.
 		}
 		else if (banking == null || !banking.has("initial_state") ||
-				!banking.has("states")) {
+				(!banking.has("states") && !allWindowsSelect(windows))) {
 			// grm-z15: skipping window setup is only honest when nothing needed it. If a
 			// PRG slice targets a banked-window occupant, that occupant would never get a
 			// placement space and persistPrgPlacement would abort deep in the pipeline
@@ -502,14 +513,16 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 		else {
 			int initialState = banking.get("initial_state").getAsInt();
 			JsonObject homeState = null;
-			for (JsonElement se : banking.getAsJsonArray("states")) {
-				JsonObject state = se.getAsJsonObject();
-				if (state.get("value").getAsInt() == initialState) {
-					homeState = state;
-					break;
+			if (banking.has("states")) {
+				for (JsonElement se : banking.getAsJsonArray("states")) {
+					JsonObject state = se.getAsJsonObject();
+					if (state.get("value").getAsInt() == initialState) {
+						homeState = state;
+						break;
+					}
 				}
 			}
-			if (homeState == null) {
+			if (homeState == null && banking.has("states")) {
 				log.appendMsg("banking.initial_state " + initialState +
 					" not found in banking.states; skipping window setup");
 			}
@@ -520,6 +533,11 @@ public abstract class AbstractCbmPrgLoader extends AbstractProgramWrapperLoader 
 				String homeOccupantName = homeState != null && homeState.has(windowName)
 						? homeState.get(windowName).getAsString()
 						: null;
+				// grm-1.10.23: a select window's home is its matching row's read occupant.
+				SelectRows.Row homeRow = SelectRows.resolve(SelectRows.parse(window), initialState);
+				if (homeRow != null) {
+					homeOccupantName = homeRow.read();
+				}
 
 				List<WindowPlanner.NamedCandidate> occupantCandidates = new ArrayList<>();
 				JsonArray occupants = window.getAsJsonArray("occupants");

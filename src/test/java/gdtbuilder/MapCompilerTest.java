@@ -899,4 +899,114 @@ public class MapCompilerTest {
 
 		assertEquals(fromMain, fromCollecting);
 	}
+
+	// ---- per-window select rows (bead grm-1.10.23) ----
+
+	private static final String SELECT_OK = """
+		        - { when: { LCRAM: 0 }, read: ROM_D, write: LC_B }
+		        - { when: { LCRAM: 1, BANK1: 0 }, read: LC_A }
+		        - { when: { LCRAM: 1, BANK1: 1 }, read: LC_B, write: none }
+		""";
+
+	private static String selectYaml(String windowTail, String statesTail) {
+		return """
+			schema: 2
+			system: { id: sel, name: Sel, cpu: { language: '6502:LE:16:default' } }
+			memory:
+			  regions:
+			    - { name: RAM, start: 0, end: 0xbfff, kind: ram }
+			  windows:
+			    - name: LC_D000
+			      start: 0xd000
+			      end: 0xdfff
+			      occupants:
+			        - { name: ROM_D, kind: rom }
+			        - { name: LC_A, kind: ram }
+			        - { name: LC_B, kind: ram }
+			""" + windowTail + """
+			banking:
+			  state: [{ name: LCRAM, bits: 1 }, { name: BANK1, bits: 1 }, { name: WIDE, bits: 2 }]
+			  mechanisms:
+			    - strategy: register-write
+			      params: { address: 0xc080, mask: 0x0f }
+			      sets: [LCRAM]
+			  initial_state: { LCRAM: 0, BANK1: 0, WIDE: 0 }
+			""" + statesTail;
+	}
+
+	private static String selectBlock(String rows) {
+		return "      select:\n" + rows;
+	}
+
+	@Test
+	public void selectWindowCompilesToMaskAndMatchWithNoStatesTable() throws Exception {
+		Path temp = tmp.getRoot().toPath();
+		Path yaml = temp.resolve("sel.yaml");
+		Path map = temp.resolve("sel.map");
+		Files.writeString(yaml, selectYaml(selectBlock(SELECT_OK), ""));
+		MapCompiler.main(new String[] { yaml.toString(), map.toString() });
+		JsonObject doc = JsonParser.parseString(Files.readString(map)).getAsJsonObject();
+		var rows = doc.getAsJsonArray("windows").get(0).getAsJsonObject().getAsJsonArray("select");
+		assertEquals(3, rows.size());
+		JsonObject r0 = rows.get(0).getAsJsonObject();
+		assertEquals(1, r0.get("mask").getAsInt());
+		assertEquals(0, r0.get("match").getAsInt());
+		assertEquals("ROM_D", r0.get("read").getAsString());
+		assertEquals("LC_B", r0.get("write").getAsString());
+		JsonObject r1 = rows.get(1).getAsJsonObject();
+		assertEquals(3, r1.get("mask").getAsInt());
+		assertEquals(1, r1.get("match").getAsInt());
+		assertTrue(!r1.has("write"));
+		JsonObject r2 = rows.get(2).getAsJsonObject();
+		assertEquals(3, r2.get("match").getAsInt() & 3);
+		assertEquals(3, r2.get("match").getAsInt());
+		assertEquals("none", r2.get("write").getAsString());
+		assertTrue(!doc.getAsJsonObject("banking").has("states"));
+	}
+
+	@Test
+	public void selectRejectsUnknownField() throws Exception {
+		expectCompileError(tmp.getRoot().toPath(), "s-field", selectYaml(selectBlock(
+			"        - { when: { NOPE: 0 }, read: ROM_D }\n"), ""),
+			"'NOPE', which is not a banking.state field");
+	}
+
+	@Test
+	public void selectRejectsValueTooWide() throws Exception {
+		expectCompileError(tmp.getRoot().toPath(), "s-wide", selectYaml(selectBlock(
+			"        - { when: { LCRAM: 2 }, read: ROM_D }\n"), ""),
+			"does not fit state field 'LCRAM'");
+	}
+
+	@Test
+	public void selectRejectsUnknownOccupants() throws Exception {
+		expectCompileError(tmp.getRoot().toPath(), "s-read", selectYaml(selectBlock(
+			"        - { read: NOPE }\n"), ""), "read 'NOPE' is not an occupant");
+		expectCompileError(tmp.getRoot().toPath(), "s-write", selectYaml(selectBlock(
+			"        - { read: ROM_D, write: NOPE }\n"), ""), "write 'NOPE' is neither 'none'");
+	}
+
+	@Test
+	public void selectRejectsNonExhaustiveRowsNamingTheGap() throws Exception {
+		expectCompileError(tmp.getRoot().toPath(), "s-gap", selectYaml(selectBlock(
+			"        - { when: { LCRAM: 0 }, read: ROM_D }\n"
+				+ "        - { when: { LCRAM: 1, BANK1: 0 }, read: LC_A }\n"), ""),
+			"not exhaustive: no row matches LCRAM=1, BANK1=1");
+	}
+
+	@Test
+	public void statesRowMayNotNameASelectWindow() throws Exception {
+		expectCompileError(tmp.getRoot().toPath(), "s-states", selectYaml(
+			selectBlock(SELECT_OK),
+			"  states:\n    - { LCRAM: 0, BANK1: 0, WIDE: 0, LC_D000: ROM_D }\n"),
+			"carries its own 'select:' rows");
+	}
+
+	@Test
+	public void selectOnComputedWindowIsRejected() throws Exception {
+		String yaml = selectYaml(selectBlock(SELECT_OK), "").replace(
+			"  windows:\n", "  windows:\n    - { name: CW, start: 0xc000, end: 0xcfff, "
+				+ "maps: 'LCRAM * 4096', select: [{ read: X }] }\n");
+		expectCompileError(tmp.getRoot().toPath(), "s-maps", yaml, "computed");
+	}
 }

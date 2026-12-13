@@ -383,4 +383,74 @@ public class BoardModelParseTest {
 		assertNull(board.bankWrap());
 		assertTrue(log.toString().contains("not a recognized policy"));
 	}
+
+	// ---- per-window select rows (bead grm-1.10.23) ----
+
+	/** One select window (LCRAM bit 0, BANK1 bit 1) plus, optionally, a table window. */
+	private static String selectBoard(boolean withTable) {
+		return """
+			{
+			  "banking": {
+			    "initial_state": 0,
+			    "mechanisms": [ { "strategy": "register-write" } ],
+			    "state": [ { "name": "LCRAM", "bits": 1 }, { "name": "BANK1", "bits": 1 } ]
+			    %s
+			  },
+			  "windows": [
+			    { "name": "LC", "start": 53248, "end": 57343,
+			      "occupants": [ { "name": "ROM_D", "kind": "rom" },
+			                     { "name": "LC_A", "kind": "ram" },
+			                     { "name": "LC_B", "kind": "ram", "on_write": "LC_A" } ],
+			      "select": [
+			        { "mask": 1, "match": 0, "read": "ROM_D", "write": "LC_B" },
+			        { "mask": 3, "match": 1, "read": "LC_A" },
+			        { "mask": 3, "match": 3, "read": "LC_B", "write": "none" } ] }
+			    %s
+			  ]
+			}
+			""".formatted(
+			withTable ? ", \"states\": [ { \"value\": 0, \"T\": \"t0\" }, { \"value\": 1, \"T\": \"t1\" } ]" : "",
+			withTable ? ", { \"name\": \"T\", \"start\": 0, \"end\": 255, \"occupants\": [ { \"name\": \"t0\", \"kind\": \"ram\" }, { \"name\": \"t1\", \"kind\": \"ram\" } ] }" : "");
+	}
+
+	@Test
+	public void selectOnlyBoardParsesWithoutStatesAndResolvesRows() {
+		BoardModel board = parse(selectBoard(false), new MessageLog());
+		assertNotNull(board);
+		assertTrue(board.windows().get("LC").hasSelect());
+		assertEquals("ROM_D", board.occupantRow(0).get("LC"));
+		assertEquals("ROM_D", board.occupantRow(2).get("LC"));
+		assertEquals("LC_A", board.occupantRow(1).get("LC"));
+		assertEquals("LC_B", board.occupantRow(3).get("LC"));
+		assertEquals("ROM_D", board.homeOccupantByWindow().get("LC"));
+		assertEquals(1, board.decidingMask(board.windows().get("LC")) & 1);
+		assertEquals(3, board.decidingMask(board.windows().get("LC")));
+	}
+
+	@Test
+	public void selectRowWriteOverridesOccupantOnWrite() {
+		BoardModel board = parse(selectBoard(false), new MessageLog());
+		WindowModel lc = board.windows().get("LC");
+		// explicit write names the occupant, "none" is carried verbatim, absent stays null
+		assertEquals("LC_B", board.selectRow(lc, 0).write());
+		assertNull(board.selectRow(lc, 1).write());
+		assertEquals("none", board.selectRow(lc, 3).write());
+		// the occupant's own on_write is the fallback the adapter applies when write is absent
+		assertEquals("LC_A", lc.occupants().get("LC_B").onWrite());
+	}
+
+	@Test
+	public void mixedBoardKeepsTableRowsAndAddsSelectOccupants() {
+		BoardModel board = parse(selectBoard(true), new MessageLog());
+		assertNotNull(board);
+		assertEquals("t0", board.occupantRow(0).get("T"));
+		assertEquals("ROM_D", board.occupantRow(0).get("LC"));
+		assertEquals("t1", board.occupantRow(1).get("T"));
+		assertEquals("LC_A", board.occupantRow(1).get("LC"));
+		// a state the table has no row for: the table window cannot resolve
+		assertNull(board.occupantRow(2));
+		// table windows get exactly the global row object, as before select existed
+		assertEquals("t0", board.homeOccupantByWindow().get("T"));
+		assertEquals(0x3, board.decidingMask(board.windows().get("T")));
+	}
 }
