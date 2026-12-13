@@ -14,6 +14,11 @@ Usage:
       per image sector, the key pair that maps 12-byte C64 windows onto the image. The key is
       invisible to d2(x)[i] = x[i] ^ x[i+2], so windows are matched in that form first, then
       the key is read back from the raw bytes. A sector the C64 files do not cover prints nothing.
+  ea_apple_sector_xor.py table <memdump@base> <table-addr> <count> [<in.dsk> <outdir>]
+      list the game's load table (grm-1.10.22: in the ACS dump it is the constant at $1706, value
+      $1676, 18 entries of 8 bytes: load address, start sector N, length, a word not yet known).
+      With a disk image, extract each entry from it (decrypted) as <outdir>/eNN_<load>.bin.
+      Entry 9 is the $7900 sound stub, entry 16 the $0400 speaker player; both are on disk 1A.
 """
 import collections
 import glob
@@ -62,11 +67,29 @@ def keys(prgdir, image):
         print("T%02XS%X key=$%02X $%02X  %d/%d%s" % (sec // 16, sec % 16, k0, k1, n, tot, tag))
 
 
+def table(dump, at, count, image=None, outdir=None):
+    path, base = dump.rsplit("@", 1)
+    mem = open(path, "rb").read()
+    base = int(base, 16)
+    disk = decrypt(open(image, "rb").read()) if image else None
+    for i in range(count):
+        p = at - base + 8 * i
+        load, sec, length, extra = (mem[p + k] | mem[p + k + 1] << 8 for k in (0, 2, 4, 6))
+        print("%2d  load $%04X  sector $%03X (T%02X S%X)  length $%04X  word4 $%04X"
+              % (i, load, sec, sec // 16, sec % 16, length, extra))
+        if disk is not None:
+            chunk = disk[sec * 256:sec * 256 + length]
+            if len(chunk) == length:
+                open(os.path.join(outdir, "e%02d_%04X.bin" % (i, load)), "wb").write(chunk)
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == "decrypt":
         open(sys.argv[3], "wb").write(decrypt(open(sys.argv[2], "rb").read()))
     elif len(sys.argv) == 4 and sys.argv[1] == "keys":
         keys(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) in (5, 7) and sys.argv[1] == "table":
+        table(sys.argv[2], int(sys.argv[3], 16), int(sys.argv[4]), *sys.argv[5:])
     else:
         sys.exit(__doc__)
 
