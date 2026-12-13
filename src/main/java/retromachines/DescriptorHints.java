@@ -149,6 +149,14 @@ final class DescriptorHints {
 	static final String SNES_CHIPSET_PROPERTY = "SNES Chipset";
 
 	/**
+	 * Whether the 65816 reference analyzers canonicalize their data references ({@code "Yes"},
+	 * the default when absent) or place them as written ({@code "No"}); see
+	 * {@link SnesCanonical}. Recorded by {@link SnesRomLoader} from its
+	 * {@link SnesRomLoader#OPTION_CANONICAL_REFS} option (grm-9nxj.64).
+	 */
+	static final String SNES_CANONICAL_REFS_PROPERTY = "SNES Canonical References";
+
+	/**
 	 * Display-only SNES file arrangement chosen by {@link SnesRomLoader}: the layout description
 	 * and which option mode (Auto/Off/Force) decided it.
 	 */

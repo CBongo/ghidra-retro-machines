@@ -189,6 +189,10 @@ public class W65816OperandReferenceAnalyzer extends AbstractAnalyzer {
 				return false;
 			}
 			keep = bestOf(found, offsetOperand(ins, mode));
+			if (SnesCanonical.enabled(program)) {
+				// A reference stock propagation placed (unknown DBR/DP): same canonical rules.
+				keep = SnesCanonical.resolve(program, ins.getMinAddress(), keep);
+			}
 		}
 		RefType type = mode == Mode.DP_POINTER ? RefType.READ : W65816Shapes.memAccessKind(ins);
 		ReferenceManager rm = program.getReferenceManager();
@@ -255,8 +259,7 @@ public class W65816OperandReferenceAnalyzer extends AbstractAnalyzer {
 		catch (MemoryAccessException e) {
 			return null;
 		}
-		Address a = SnesRomLoader.foldSystemMirror(program, space.getAddress(to));
-		a = SnesSa1.foldIram(program, ins.getMinAddress(), a);
+		Address a = SnesCanonical.resolve(program, ins.getMinAddress(), space.getAddress(to));
 		return program.getMemory().contains(a) ? a : null;
 	}
 

@@ -91,6 +91,12 @@ final class SnesSa1 {
 		return program.getMemory().contains(iram) ? iram : to;
 	}
 
+	/** Whether {@code at} is an instruction only the SA-1 runs. */
+	static boolean isOnlyCode(Program program, Address at) {
+		AddressSetPropertyMap m = program.getAddressSetPropertyMap(ONLY);
+		return m != null && m.contains(at);
+	}
+
 	/**
 	 * {@code to}'s I-RAM equivalent whatever code names it, or null when it is not SA-1 low
 	 * memory or the program has no I-RAM there (grm-9nxj.82, undoing a fold).

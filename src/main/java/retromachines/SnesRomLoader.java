@@ -180,6 +180,15 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 					"(detect interleaving), Off (canonical layout only) or Force (always " +
 					"de-interleave).", LAYOUT_CMD_ARG + " Off"))
 				.build());
+		options.add(Option.newBoolean(OPTION_CANONICAL_REFS)
+				.value(Boolean.TRUE)
+				.commandLineArgument(CANONICAL_CMD_ARG)
+				.description(OptionTooltip.of("Place data references on the canonical address of " +
+					"the memory they touch: low RAM on $7E, SA-1 I-RAM/BW-RAM and cartridge SRAM " +
+					"mirrors on their canonical block, ROM on one SlowROM and one FastROM " +
+					"address per byte. I/O registers are never moved. Unchecked, references are " +
+					"placed as written.", CANONICAL_CMD_ARG + " false"))
+				.build());
 		options.add(TblTableSupport.newOption(TBL_PREF_KEY));
 		return options;
 	}
@@ -213,6 +222,17 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 	 * {@code "romLayout"} this used to be never matched anything (grm-vrkk.1).
 	 */
 	private static final String LAYOUT_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-romLayout";
+
+	/**
+	 * Whether the reference analyzers canonicalize their references (grm-9nxj.64); default on.
+	 * The rules are in {@link SnesCanonical}. grm-8v6y.1's analysis posture may flip the default
+	 * later; an explicit setting of this option always wins.
+	 */
+	public static final String OPTION_CANONICAL_REFS = "Canonicalize references";
+
+	/** Headless spelling: {@code -loader-canonicalRefs false}. */
+	private static final String CANONICAL_CMD_ARG =
+		Loader.COMMAND_LINE_ARG_PREFIX + "-canonicalRefs";
 
 	/** Loads and validates the SNES cartridge memory map. */
 	@Override
@@ -363,6 +383,10 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		AddressSpace space = program.getAddressFactory().getDefaultAddressSpace();
 		boolean mirrors = settings.options() == null ||
 			OptionUtils.getBooleanOptionValue(OPTION_MIRRORS, settings.options(), true);
+
+		boolean canonicalRefs = settings.options() == null ||
+			OptionUtils.getBooleanOptionValue(OPTION_CANONICAL_REFS, settings.options(), true);
+		info.setString(DescriptorHints.SNES_CANONICAL_REFS_PROPERTY, canonicalRefs ? "Yes" : "No");
 
 		List<RomUnit> canonicalStarts =
 			createRomBlocks(program, space, provider, map, layout, log, monitor);

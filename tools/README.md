@@ -47,6 +47,7 @@ hardcoded.
 | Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
 | Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
+| How many 65816 data and flow references land in each memory block, and what did a reference-placement change (canonicalization, grm-9nxj.64) move | `banktest/SnesRefBlockCensus.java`: `SRBC data/flow <block> <n>` lines plus totals, Error bookmarks, instruction and function counts; diff two runs. Run on a `snes-analysis` row with `REALROM_EXTRA_POSTSCRIPT=SnesRefBlockCensus.java REALROM_WORK_DIR=<dir>`; the work dir must have no dot-leading path segment (not under `.claude/`), or headless refuses the project path |
 | Why does a 65816 absolute-long operand have no data reference (missing block, misdecode, open bus) | `banktest/LongRefMissProbe.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
 | Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |

@@ -187,6 +187,11 @@ public class SnesSa1CodeAnalyzer extends AbstractAnalyzer {
 			}
 			Address to = SnesSa1.foldIram(program, in.getMinAddress(), r.getToAddress());
 			if (to.equals(r.getToAddress())) {
+				// A canonical $7E reference placed before the code was known to be SA-1-only
+				// (grm-9nxj.64); the SA-1 sees I-RAM there.
+				to = SnesCanonical.sa1Iram(program, in, r.getToAddress());
+			}
+			if (to.equals(r.getToAddress())) {
 				continue;
 			}
 			boolean primary = r.isPrimary();

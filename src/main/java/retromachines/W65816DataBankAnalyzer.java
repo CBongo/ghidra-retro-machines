@@ -2193,8 +2193,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			}
 			Address to = program.getAddressFactory().getDefaultAddressSpace()
 					.getAddress(((long) dbr << 16) | off);
-			to = SnesRomLoader.foldSystemMirror(program, to);
-			to = SnesSa1.foldIram(program, ins.getMinAddress(), to);
+			to = SnesCanonical.resolve(program, ins.getMinAddress(), to);
 			if (!program.getMemory().contains(to)) {
 				return false;
 			}
@@ -2207,7 +2206,9 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 					present = true;
 				}
 				else if (r.getSource() != SourceType.USER_DEFINED &&
-					(r.getToAddress().getOffset() & 0xffff) == off) {
+					((r.getToAddress().getOffset() & 0xffff) == off ||
+						SnesCanonical.resolve(program, ins.getMinAddress(), r.getToAddress())
+								.equals(to))) {
 					// A reference to the same offset in another bank, derived without this
 					// DBR (an assumed bank): replaced. A user's own reference is kept.
 					program.getReferenceManager().delete(r);
