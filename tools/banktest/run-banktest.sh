@@ -28,6 +28,7 @@
 #                 byte-mapped mirrors, IO typing, and the reset entry point; plus the
 #                 SPC700 .spc snapshot loader (grm-c9d.4)
 #   c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
+#   apple-fs      Apple DOS 3.3 .dsk/.po file system (Dos33FileSystem) drilled into with -recursive
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 #   nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures
@@ -386,6 +387,7 @@ if selected snes-loader; then
 	generate mkspctest.py "$WORK/spc"
 fi
 if selected c128-loader; then generate mkc128test.py "$WORK/prg"; fi
+if selected apple-fs; then generate mkdos33test.py "$WORK/apple"; fi
 if selected nes-banking; then
 	generate mknesbanktest.py "$WORK/nes"
 	generate mknescopytest.py "$WORK/nes"
@@ -1170,6 +1172,18 @@ fi
 
 if selected basic-dialects; then
 	run_one c128basic7test "$WORK/prg/c128basic7test.prg" C128PrgLoader
+fi
+
+if selected apple-fs; then
+	# grm-1.10.5: a synthetic DOS 3.3 image in each sector order, drilled into with -recursive.
+	# Proves the extension jar's Dos33FileSystem is discovered in the isolated install, detects
+	# the order from content, and exposes the B member as NAME#062000 with its header stripped.
+	# There is no Apple program loader yet (grm-1.10.4), so the stock BinaryLoader imports the
+	# member; the program is named after it ("DOS33FSTEST#062000").
+	run_one DOS33FSTEST "$WORK/apple/dos33fstest.dsk" BinaryLoader \
+		"-recursive -processor 6502:LE:16:default"
+	run_one DOS33FSTESTPO "$WORK/apple/dos33fstestpo.po" BinaryLoader \
+		"-recursive -processor 6502:LE:16:default"
 fi
 
 if selected c128-loader; then

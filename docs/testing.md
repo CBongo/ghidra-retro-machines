@@ -186,6 +186,7 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 | `c64-recovery` | C64 emulation and decrypt/recovery fixtures |
 | `basic-petscii` | C64 BASIC headless fixture |
 | `basic-dialects` | PET BASIC 4 / C128 BASIC 7 token dialects + C64 BASIC 2 regression |
+| `apple-fs` | Apple DOS 3.3 file system (`mkdos33test.py`): a synthetic one-member image in each sector order (DOS, ProDOS), drilled into with `-recursive` and imported by the stock `BinaryLoader` (no Apple loader yet, grm-1.10.4); `VerifyAppleCriteria` checks the member name `NAME#062000` and its header-stripped bytes |
 | `pet-loader` | PET 4032 descriptor, PRG placement, IO types, fixed ROM slots |
 | `snes-loader` | SNES cartridge loader: header detection (plain and copier-headered twins of the same image), static LoROM layout, byte-mapped mirrors, IO typing, reset entry point; also the `.spc` snapshot loader (`SpcSnapshotLoader`, `mkspctest.py`: three synthetic snapshots covering the DSP register block, `$F0-$FF` names, the `$FFC0` window with the IPL off/on, the header-PC entry and the `-loader-entry` override) |
 | `c128-loader` | C128 native BASIC PRG placement, fixed ROM slots, MMU IO |

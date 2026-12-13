@@ -82,6 +82,7 @@ public class VerifyBankTest extends GhidraScript {
 	private VerifyCbmCriteria cbm;
 	private VerifyDescriptorCriteria desc;
 	private VerifyNesCriteria nes;
+	private VerifyAppleCriteria apple;
 
 	/** One fixture's verification body; may throw like run() itself. */
 	private interface Check {
@@ -125,6 +126,7 @@ public class VerifyBankTest extends GhidraScript {
 		cbm = new VerifyCbmCriteria(this, verdict);
 		desc = new VerifyDescriptorCriteria(this, verdict);
 		nes = new VerifyNesCriteria(this, verdict);
+		apple = new VerifyAppleCriteria(this, verdict);
 		// Focused checks (no dump()): the emulation/PRG/copy/BASIC/SNES families.
 		focused("emurecoverytest", cbm::checkEmuRecovery);
 		focused("c000emutest", cbm::checkC000EmuRecovery);
@@ -145,6 +147,9 @@ public class VerifyBankTest extends GhidraScript {
 		focused("prgstraddletest", cbm::checkPrgStraddle);
 		focused("D64FSTEST", cbm::checkD64Member);
 		focused("EA_BOOT_IMAGE", cbm::checkEaBootImage);
+		// grm-1.10.5: Dos33FileSystem members, imported by BinaryLoader; the program is NAME#TTAAAA.
+		focused("DOS33FSTEST#062000", () -> apple.checkDos33Member("DOS33FSTEST#062000"));
+		focused("DOS33FSTESTPO#062000", () -> apple.checkDos33Member("DOS33FSTESTPO#062000"));
 		focused("prgemptytest", cbm::checkPrgEmpty);
 		focused("decryptloop", cbm::checkDecryptLoop);
 		focused("rollingdecrypt", cbm::checkRollingDecrypt);
