@@ -18,7 +18,9 @@ Usage:
       list the game's load table (grm-1.10.22: in the ACS dump it is the constant at $1706, value
       $1676, 18 entries of 8 bytes: load address, start sector N, length, a word not yet known).
       With a disk image, extract each entry from it (decrypted) as <outdir>/eNN_<load>.bin.
-      Entry 9 is the $7900 sound stub, entry 16 the $0400 speaker player; both are on disk 1A.
+      Entry 9 is the $7900 sound driver and songs, entry 16 the $0400 music interpreter, both on
+      disk 1A. The game adds v * sectors to both for its sound device (Forth word $97BD): v0
+      speaker ($1FA/$1EA, as in a fresh dump), v1 Mockingboard ($204/$1EE), v2 Cricket ($20E/$1F2).
 """
 import collections
 import glob

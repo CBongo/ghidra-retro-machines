@@ -208,6 +208,11 @@ Blocked on judgment, not effort.
       suggested Dos3.3_master + Ultima IV A, Ultima V 1A, Winter Games GS, ACS 1A, Summer Games,
       Return of Heracles .nib).
 
+- [ ] **Where should the Apple ACS music-to-MIDI tool live?** (`grm-1.10.22.1` P3). It is the
+      Apple counterpart of your `acs2midi.pl`: either this repo's `tools/recon/` (beside
+      `acs_apple_song.py`, which it builds on) or the game-music-extraction submodule beside
+      `acs2midi.pl`. The agent can start either way; this only decides where the file goes.
+
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
