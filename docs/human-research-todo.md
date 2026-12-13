@@ -201,14 +201,12 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Which Apple II programs should we pin, and the ACS memory dump** (`grm-1.10.17` P3). You
-      named Adventure Construction Set as the primary title (2026-12-12) and added many images. The
-      corpus survey grouping them by what each exercises is a comment on the bead
-      (`tools/recon/apple2_images.py <dir>` reproduces it). Still open: (1) pick the test set (the
-      agent suggested Dos3.3_master + Ultima IV A, Ultima V 1A, Winter Games GS, ACS 1A, Summer Games,
-      Return of Heracles .nib); (2) the AppleWin memory dump of ACS after it boots to the main menu
-      ($0800-$BFFF, plus the language card if used): the native Forth kernel is not readable on disk,
-      so the dump is the ground truth to compare with the C64 kernel. Say where you saved it.
+- [ ] **Which Apple II programs should we pin** (`grm-1.10.17` P3). You named Adventure
+      Construction Set as the primary title (2026-12-12) and added many images. The corpus survey
+      grouping them by what each exercises is a comment on the bead
+      (`tools/recon/apple2_images.py <dir>` reproduces it). Still open: pick the test set (the agent
+      suggested Dos3.3_master + Ultima IV A, Ultima V 1A, Winter Games GS, ACS 1A, Summer Games,
+      Return of Heracles .nib).
 
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
@@ -315,6 +313,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Apple ACS: where is the AppleWin memory dump of the loaded game? | **In the Apple images dir (owner, 2026-12-13):** `acs_main.bin` ($0800-$95FF after load, entry `$0D04`) and `acsboot.bin` (the 5 boot sectors). The dump shows the C64 Forth kernel rebuilt for the Apple with its zero page moved (IP `$D9`, W `$DC`); 426 of the 1068 C64 names map so far. The follow-up is `grm-1.10.22`. | `grm-1.10.17` |
 | SNES low RAM (and ROM mirrors): canonical address, or as written? | **Canonicalize, as a selectable option that defaults to ON (owner, 2026-12-12).** It is a loader or analyzer option. Turning it off may suit the "tricky code" posture (`grm-8v6y`). It applies to RAM and ROM, never IO. Low RAM in a system bank lands on `7E:xxxx`. For ROM, the FastROM/SlowROM split picks the canonical bank: a SlowROM-bank reference goes to a canonical SlowROM bank, and a FastROM-bank reference to a canonical FastROM bank. So a ROM table has at most two reference sets, and the split reflects the real speed difference. Presentation-only merging was not taken. | `grm-9nxj.64` |
 | Far-call stub runs: should every stub in a recognised run become an entry? | **Yes, worth doing, and generalize it (owner, 2026-12-12).** When reversing by hand, the owner would often recognize JMP tables and disassemble every entry. The goal is a recipe, or a set of them, for recognizing runs of same-shape stubs where the `JMP`/`JSR` is wrapped in support code (a bank change for far calls, save/restore around it, and so on), and treating every member of a recognized run as an entry. dodge `$FA00-$FBF1` is the first witness. | `grm-m06g` |
 | Is `JumpTableBound.looksLikeWordTable` too narrow? | **Widen it to "(A and C) or (D and C)" (owner, 2026-12-12).** A = monotonic 16-bit words with small deltas (page-crossing allowed); D = the same word test at target+1 (odd offsets); C = every word lands in initialized ROM of the target's space, required in both branches. So a match is C and (A at target, or A at target+1). Unsorted tables (B, E) are not taken; C is never enough on its own, because a lone ROM-plausibility test is too weak against handler code that touches `$8xxx`+ operands, and `codePrefix`'s trailing-run cut has no confirm rule. Re-census `check nes` before blessing. | `grm-tyi3` |
