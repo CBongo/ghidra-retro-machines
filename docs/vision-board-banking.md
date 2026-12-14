@@ -195,7 +195,8 @@ discoverable via ClassSearcher like analyzers):
 
 | Strategy | Behavior | Systems |
 |---|---|---|
-| `register-write` | Store to fixed address; value (masked) is the state | C64 $01, Spectrum $7FFD*, Apple II softswitch pokes |
+| `register-write` | Store to fixed address; value (masked) is the state | C64 $01, Spectrum $7FFD* |
+| `soft-switch` | The ADDRESS accessed (read, write or either) is the state; the value is ignored. Indexed forms are never switches | Apple II IIe/IIc language card and $C000-$C00B switches (grm-1.10.8) |
 | `memory-latch` | Store anywhere in a range; written value (or a field of it) is the state; optional bus-conflict rule (value AND ROM byte) | UxROM, AxROM, CNROM, GxROM, BNROM, GB MBC coarse regs, SMS $FFFC-$FFFF |
 | `select-data` | Two addresses: one selects a target state field, the other writes it | MMC3 ($8000/$8001), MMC5 in part, VRC parts |
 | `serial-shift` | N sequential writes deliver value bit-at-a-time; a reset condition aborts | MMC1 |
@@ -504,7 +505,7 @@ concepts. The test table:
 | GB MBC1/3/5 | — | memory-latch (banked regs in ROM ranges) | computed + fixed bank 0 | 2nd-console proof |
 | SMS Sega mapper | — | memory-latch ($FFFC-$FFFF) | computed | |
 | Spectrum 128 | — | io-port ($7FFD) | small truth table + computed RAM page | Z80 `OUT` |
-| Apple II softswitches | — | register-write (R/W-sensitive addresses) | truth table | access-*type*-triggered switches stress the access_type parameter |
+| Apple II softswitches | — | soft-switch (R/W-sensitive addresses; not register-write, which recovers a stored value) | per-window select rows | access-*type*-triggered switches stress the access parameter |
 | MSX | — | io-port (slot reg) + memory-latch (mapper) | two-level (slot, then mapper) | hardest composition test |
 | 8051 + '374 latch | port SFRs (already registers) | register-write (SFR) | computed | embedded validation |
 | Arcade Z80 latches | — | io-port / memory-latch | per-board data | long tail = pure YAML |

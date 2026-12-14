@@ -1214,6 +1214,8 @@ if selected apple-loader; then
 	run_one applebintest "$WORK/apple/applebintest#060900" AppleProgramLoader
 	run_one applesystest "$WORK/apple/applesystest#FF0000" AppleProgramLoader
 	run_one applemlitest "$WORK/apple/applemlitest#FF0000" AppleProgramLoader
+	# grm-1.10.8: soft-switch bank state; references resolve to the live language-card/aux occupant.
+	run_one applebanktest "$WORK/apple/applebanktest#FF0000" AppleProgramLoader
 	run_one applebastest "$WORK/apple/applebastest#FC0801" AppleProgramLoader
 	# The 65C02 spec: enhanced IIe, and the AppleSingle framing (cc65's output form).
 	run_one applesingletest "$WORK/apple/applesingletest.as" AppleProgramLoader \

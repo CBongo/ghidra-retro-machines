@@ -329,9 +329,9 @@ banking:
       sets: [LORAM, HIRAM, CHAREN]
 ```
 
-The strategy vocabulary (vision doc §5.2) is deliberately small: `register-write`,
+The strategy vocabulary (vision doc §5.2) is deliberately small: `register-write`, `soft-switch`,
 `memory-latch`, `select-data`, `serial-shift`, `io-port`, `mode-register`.
-`register-write`, `memory-latch`, `select-data` (bead `grm-6a7.1`), and `serial-shift`
+`register-write`, `soft-switch` (bead `grm-1.10.8`), `memory-latch`, `select-data` (bead `grm-6a7.1`), and `serial-shift`
 (bead `grm-hsv.1`) are implemented today — MMC1 and MMC3 both fold their mode bit into
 an existing mechanism's recovered byte rather than needing a standalone
 `mode-register` instance (see "Mechanisms" detail in `docs/MAP_FORMAT.md`); `io-port`
@@ -352,6 +352,22 @@ the emulators-as-oracle principle.
   makes the bank-switch idiom ordinary register dataflow. Note the language is
   system-neutral — it names the port anonymously and encodes no banking meaning; the
   descriptor supplies that.
+- **`soft-switch`** — the state comes from *which address was accessed*; the value read or
+  written is ignored (Apple IIe/IIc: `LDA $C083`, `STA $C005`). Params: `entries`, a list of
+  `{ address, access: read|write|any, sets: { FIELD: 0|1 } }`, where each `FIELD` is among the
+  mechanism's own `sets`. A configure error is raised for an unknown field, a bad `access`, a
+  value that does not fit its field, or a duplicate address and access pair. Recognized: plain
+  absolute `LDA/LDX/LDY/BIT/CMP/CPX/CPY/ADC/SBC/AND/ORA/EOR` (reads), `STA/STX/STY/STZ`
+  (writes) and `INC/DEC/ASL/LSR/ROL/ROR/TSB/TRB` (a read and a write). **Indexed forms are never
+  switches** (v1; slot code uses `X=$60`), and `JSR`/`JMP` are not accesses. Reading a write-only
+  switch (`LDA $C000` is the keyboard) is not a switch: declare it `access: write`. A single
+  access counts as enabling language-card writes (hardware wants two reads). The outcome deposits
+  exactly the fields the entry sets, always resolved, and echoes the in-state on the rest; there
+  is no value to recover, so no helper argument and no read-back. The shipped Apple descriptors
+  split the fields over two mechanisms (language card and the `$C000-$C009` switches in
+  `apple2-common.yaml`, `INTCXROM`/`SLOTC3ROM` in `apple2e-slots.yaml`) because each `sets` list
+  must be a contiguous bit run. Not tracked yet: `PAGE2`/`HIRES`, `INTC8ROM`, the IIc `$C028`
+  toggle.
 - **`memory-latch`** — a store *anywhere* in a range latches the bank; the write hits a
   mapper register, not the ROM at that address (NES discrete mappers; GB MBC and SMS
   are the same shape). Params: `start`/`end` (the latch range), `mask` and `shift`
@@ -440,8 +456,8 @@ exactly one of:
     known; a table window still needs every state bit.
   - `banking.mechanisms` may be omitted (compiled as an empty list) only when every enumerated
     window has `select:` rows. That declares the state fields, windows and `initial_state`
-    without anything that moves the state: the Apple IIe/IIc descriptors (`grm-1.10.3`) do this
-    until the soft-switch strategy of `grm-1.10.8` exists. Otherwise `mechanisms:` stays required.
+    without anything that moves the state: the Apple IIe/IIc descriptors (`grm-1.10.3`) did this
+    until the soft-switch strategy of `grm-1.10.8`, which they now declare. Otherwise `mechanisms:` stays required.
 
 - **`maps:` (computed)** — the window shows a slice of a `physical:` space at an
   offset computed from state fields. NES mappers have state spaces far too large to

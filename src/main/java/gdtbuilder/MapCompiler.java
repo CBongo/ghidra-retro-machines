@@ -1340,7 +1340,8 @@ public class MapCompiler {
 	 * {@code RegisterWriteBankSwitchStrategy}, {@code memory-latch} ->
 	 * {@code MemoryLatchBankSwitchStrategy}, {@code select-data} ->
 	 * {@code SelectDataBankSwitchStrategy}, {@code serial-shift} ->
-	 * {@code SerialShiftBankSwitchStrategy}. {@link #DEFERRED_STRATEGIES} are deliberate
+	 * {@code SerialShiftBankSwitchStrategy}, {@code soft-switch} ->
+	 * {@code SoftSwitchBankSwitchStrategy}. {@link #DEFERRED_STRATEGIES} are deliberate
 	 * schema-valid placeholders (docs/SCHEMA.md, docs/MAP_FORMAT.md) with no analyzer support
 	 * yet -- accepted here (not rejected), but flagged with a build-time note, since a
 	 * descriptor is entitled to declare a mechanism ahead of its implementation without that
@@ -1350,7 +1351,7 @@ public class MapCompiler {
 	// asserts every shipped BankSwitchStrategy.strategyName() is accounted for here, to
 	// notice drift between this set and src/main/java/retromachines.
 	static final Set<String> IMPLEMENTED_STRATEGIES =
-		Set.of("register-write", "memory-latch", "select-data", "serial-shift");
+		Set.of("register-write", "memory-latch", "select-data", "serial-shift", "soft-switch");
 
 	/** See {@link #IMPLEMENTED_STRATEGIES}. */
 	static final Set<String> DEFERRED_STRATEGIES = Set.of("io-port", "mode-register");
@@ -1431,8 +1432,8 @@ public class MapCompiler {
 		if (mechanisms == null || mechanisms.isEmpty()) {
 			// A descriptor whose every enumerated window carries select: rows may declare the
 			// state and the windows without a mechanism that moves the state (Apple II soft
-			// switches, grm-1.10.3, before the grm-1.10.8 strategy exists). Anything else
-			// still needs one.
+			// switches, grm-1.10.3, before the grm-1.10.8 strategy existed; the shipped Apple
+			// descriptors now declare soft-switch mechanisms). Anything else still needs one.
 			if (selectWindows.isEmpty() || !selectWindows.containsAll(enumeratedWindows)) {
 				throw new IllegalArgumentException("banking is missing 'mechanisms:' list");
 			}

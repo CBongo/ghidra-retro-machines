@@ -24,8 +24,9 @@ import ghidra.program.model.listing.Program;
 
 /**
  * The {@code register-write} mechanism class: the bank state changes when the CPU stores
- * to one fixed address (C64 {@code $01}; Spectrum-style latches and Apple II softswitch
- * pokes are the same shape). Params: {@code address} (the mechanism register),
+ * to one fixed address (C64 {@code $01}; Spectrum-style latches are the same shape). Apple II
+ * soft switches are NOT this shape: there the address accessed is the state and the stored
+ * value is ignored, so they use {@link SoftSwitchBankSwitchStrategy}. Params: {@code address} (the mechanism register),
  * {@code mask} (which stored bits are bank-state bits).
  * <p>
  * Value recovery is the shared backward mask-algebra scan ({@link StoredValueScanner}),

@@ -150,8 +150,7 @@ memory:
 
 banking:
   # Bank-switch state, bit 0 first. The IIe/IIc switch fields of docs/apple2-memory-map.md
-  # section 2; apple2e-slots.yaml appends INTCXROM, SLOTC3ROM and INTC8ROM. No mechanism is
-  # declared: the soft-switch strategy that moves these fields is grm-1.10.8.
+  # section 2; apple2e-slots.yaml appends INTCXROM, SLOTC3ROM and INTC8ROM.
   state:
     - { name: LCRAM,   bits: 1 }
     - { name: LCWRITE, bits: 1 }
@@ -162,6 +161,41 @@ banking:
     - { name: STORE80, bits: 1 }
     - { name: PAGE2,   bits: 1 }
     - { name: HIRES,   bits: 1 }
+  # The soft-switch mechanism (grm-1.10.8): the ACCESSED ADDRESS is the state, the value is ignored.
+  # The language card answers a read or a write of $C080-$C08F (a single access counts as enabling
+  # writes; real hardware wants two reads). $C000-$C00B switches act on WRITE only: reading $C000 is
+  # the keyboard. PAGE2/HIRES ($C054-$C057) are not tracked yet (no mechanism sets them), so they
+  # keep their reset value. Indexed accesses are never
+  # switches. sets must be one contiguous run of state bits: LCRAM..STORE80 are bits 0-6.
+  mechanisms:
+    - strategy: soft-switch
+      sets: [LCRAM, LCWRITE, LCBANK1, ALTZP, RAMRD, RAMWRT, STORE80]
+      params:
+        entries:
+        - { address: 0xC080, access: any, sets: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0 } }
+        - { address: 0xC081, access: any, sets: { LCRAM: 0, LCWRITE: 1, LCBANK1: 0 } }
+        - { address: 0xC082, access: any, sets: { LCRAM: 0, LCWRITE: 0, LCBANK1: 0 } }
+        - { address: 0xC083, access: any, sets: { LCRAM: 1, LCWRITE: 1, LCBANK1: 0 } }
+        - { address: 0xC084, access: any, sets: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0 } }
+        - { address: 0xC085, access: any, sets: { LCRAM: 0, LCWRITE: 1, LCBANK1: 0 } }
+        - { address: 0xC086, access: any, sets: { LCRAM: 0, LCWRITE: 0, LCBANK1: 0 } }
+        - { address: 0xC087, access: any, sets: { LCRAM: 1, LCWRITE: 1, LCBANK1: 0 } }
+        - { address: 0xC088, access: any, sets: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1 } }
+        - { address: 0xC089, access: any, sets: { LCRAM: 0, LCWRITE: 1, LCBANK1: 1 } }
+        - { address: 0xC08A, access: any, sets: { LCRAM: 0, LCWRITE: 0, LCBANK1: 1 } }
+        - { address: 0xC08B, access: any, sets: { LCRAM: 1, LCWRITE: 1, LCBANK1: 1 } }
+        - { address: 0xC08C, access: any, sets: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1 } }
+        - { address: 0xC08D, access: any, sets: { LCRAM: 0, LCWRITE: 1, LCBANK1: 1 } }
+        - { address: 0xC08E, access: any, sets: { LCRAM: 0, LCWRITE: 0, LCBANK1: 1 } }
+        - { address: 0xC08F, access: any, sets: { LCRAM: 1, LCWRITE: 1, LCBANK1: 1 } }
+        - { address: 0xC000, access: write, sets: { STORE80: 0 } }
+        - { address: 0xC001, access: write, sets: { STORE80: 1 } }
+        - { address: 0xC002, access: write, sets: { RAMRD: 0 } }
+        - { address: 0xC003, access: write, sets: { RAMRD: 1 } }
+        - { address: 0xC004, access: write, sets: { RAMWRT: 0 } }
+        - { address: 0xC005, access: write, sets: { RAMWRT: 1 } }
+        - { address: 0xC008, access: write, sets: { ALTZP: 0 } }
+        - { address: 0xC009, access: write, sets: { ALTZP: 1 } }
   # Power-on/reset: language card reads ROM and writes bank-2 RAM; everything else off.
   initial_state: { LCRAM: 0, LCWRITE: 1, LCBANK1: 0, ALTZP: 0, RAMRD: 0, RAMWRT: 0, STORE80: 0, PAGE2: 0, HIRES: 0 }
 

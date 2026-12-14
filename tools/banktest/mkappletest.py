@@ -9,6 +9,8 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
   - applebastest#FC0801     ProDOS BAS (Applesoft): bytes at $0801, no entry point
   - applemlitest#FF0000     ProDOS SYS at $2000 making three ProDOS MLI calls (JSR $BF00 / command / params):
                             OPEN ($C8), READ ($CA) and a command byte the MLI enum lacks ($E7) (grm-1.10.9)
+  - applebanktest#FF0000    ProDOS SYS at $2000 exercising the soft-switch bank strategy (grm-1.10.8): language card
+                            RAM bank 2 and bank 1, ROM, and a write through RAMWRT to auxiliary RAM
   - applesingletest.as      AppleSingle (what cc65 emits) holding a BIN with aux type $4000
   - appleromtest#060900     the BIN again, imported with applerom.bin supplied as the IIe ROM
   - applerom.bin            16 KiB synthetic IIe ROM, byte[i] = (i ^ (i >> 8)) & 0xFF
@@ -60,6 +62,19 @@ def mli_program():
     return code
 
 
+def banking_program():
+    """A ProDOS SYS program at $2000 whose references must resolve to the live occupant.
+
+    $2000 LDA $C083 / LDA $C083 (language card: read RAM, write RAM, bank 2); $2006 LDA $D123 and
+    $2009 STA $D124 (LC2_MAIN); $200C LDA $C082 (read ROM, write protected); $200F LDA $E000 (ROM_E000);
+    $2012 STA $C005 (RAMWRT on); $2015 STA $0300 (writes auxiliary RAM) and $2018 LDA $0300 (reads
+    main); $201B LDA $C08B (bank 1, RAM); $201E LDA $D123 (LC1_MAIN); $2021 RTS.
+    """
+    return bytes.fromhex(
+        "ad83c0" "ad83c0" "ad23d1" "8d24d1" "ad82c0" "ad00e0" "8d05c0" "8d0003" "ad0003"
+        "ad8bc0" "ad23d1" "60")
+
+
 def apple_single(prodos_type, aux, data):
     """An AppleSingle v2 file: real-name (3), ProDOS File Info (11) and data fork (1) entries."""
     name = b"SINGLE"
@@ -84,6 +99,7 @@ def main():
     bankgen.write_bytes(outdir, "applebintest#060900", program(0x08))
     bankgen.write_bytes(outdir, "applesystest#FF0000", program(0x51))
     bankgen.write_bytes(outdir, "applemlitest#FF0000", mli_program())
+    bankgen.write_bytes(outdir, "applebanktest#FF0000", banking_program())
     bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
     bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
     bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))

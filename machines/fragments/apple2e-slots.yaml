@@ -58,6 +58,17 @@ banking:
     - { name: INTCXROM,  bits: 1 }
     - { name: SLOTC3ROM, bits: 1 }
     - { name: INTC8ROM,  bits: 1 }
+  # INTCXROM and SLOTC3ROM are write-only soft switches ($C006/$C007, $C00A/$C00B). INTC8ROM
+  # (set by a $C3xx access, cleared by $CFFF) is not tracked yet.
+  mechanisms:
+    - strategy: soft-switch
+      sets: [INTCXROM, SLOTC3ROM]
+      params:
+        entries:
+          - { address: 0xC006, access: write, sets: { INTCXROM: 0 } }
+          - { address: 0xC007, access: write, sets: { INTCXROM: 1 } }
+          - { address: 0xC00A, access: write, sets: { SLOTC3ROM: 0 } }
+          - { address: 0xC00B, access: write, sets: { SLOTC3ROM: 1 } }
   initial_state: { INTCXROM: 0, SLOTC3ROM: 0, INTC8ROM: 0 }
 
 rom_images:

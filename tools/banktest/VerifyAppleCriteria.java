@@ -248,4 +248,75 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("mli-pointer-references-param-block", refs, "data reference to each list");
 		criterion("mli-param-block-marked", blocks, "first byte typed and commented");
 	}
+
+	// ------------------------------------------------------------------
+	// Soft-switch bank state (bead grm-1.10.8); fixture applebanktest from mkappletest.py.
+	// ------------------------------------------------------------------
+
+	/** The occupant space names of {@code instr}'s references that land in an overlay, with their types. */
+	private String refsOf(long at) {
+		var instr = currentProgram.getListing().getInstructionAt(addr(at));
+		if (instr == null) {
+			return "<no instruction>";
+		}
+		StringBuilder sb = new StringBuilder();
+		for (var r : instr.getReferencesFrom()) {
+			if (r.getReferenceType().isFlow()) {
+				continue;
+			}
+			sb.append(describe(r)).append(r.isPrimary() ? "" : "").append("; ");
+		}
+		return sb.toString().trim();
+	}
+
+	/** Whether the data reference of the instruction at {@code from} lands at {@code space::offset}. */
+	private boolean refTo(long from, String space, long offset, boolean write) {
+		var instr = currentProgram.getListing().getInstructionAt(addr(from));
+		if (instr == null) {
+			return false;
+		}
+		for (var r : instr.getReferencesFrom()) {
+			if (r.getReferenceType().isFlow()) {
+				continue;
+			}
+			if (r.getToAddress().getAddressSpace().getName().equals(space) &&
+				r.getToAddress().getOffset() == offset && r.getReferenceType().isWrite() == write) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The soft-switch fixture: LDA $C083 twice (language card bank 2 RAM, readable and writable),
+	 * references into $D000 resolve to LC2_MAIN; LDA $C082 puts ROM back ($E000 stays at its home
+	 * block); STA $C005 (RAMWRT) sends STA $0300 to RAM_0200_AUX while the read of $0300 stays in
+	 * main; LDA $C08B selects bank 1, so $D123 resolves to LC1_MAIN.
+	 */
+	protected void checkAppleBanking() {
+		long[] sites = { 0x2000, 0x2003, 0x2006, 0x2009, 0x200C, 0x200F, 0x2012, 0x2015, 0x2018,
+			0x201B, 0x201E };
+		println("=== BANKDUMP BEGIN ===");
+		for (long a : sites) {
+			var instr = currentProgram.getListing().getInstructionAt(addr(a));
+			println(String.format("SITE %04X %s refs=%s eol=%s", a, instr, refsOf(a), eol(a)));
+		}
+		println("=== BANKDUMP END ===");
+
+		criterion("apple-lc-bank2-read-resolves", refTo(0x2006, "LC2_MAIN", 0xD123, false),
+			refsOf(0x2006));
+		criterion("apple-lc-bank2-write-resolves", refTo(0x2009, "LC2_MAIN", 0xD124, true),
+			refsOf(0x2009));
+		criterion("apple-lc-rom-read-after-C082", refTo(0x200F, "RAM", 0xE000, false) &&
+			eol(0x200C).contains("LCRAM=0,LCWRITE=0"), refsOf(0x200F) + " / " + eol(0x200C));
+		criterion("apple-ramwrt-write-goes-aux", refTo(0x2015, "RAM_0200_AUX", 0x0300, true),
+			refsOf(0x2015));
+		criterion("apple-ramwrt-read-stays-main", refTo(0x2018, "RAM", 0x0300, false),
+			refsOf(0x2018));
+		criterion("apple-lc-bank1-read-resolves", refTo(0x201E, "LC1_MAIN", 0xD123, false) &&
+			eol(0x201B).contains("LCBANK1=1"), refsOf(0x201E));
+		criterion("apple-double-read-switch-state", eol(0x2003).contains("LCRAM=1,LCWRITE=1,LCBANK1=0"),
+			eol(0x2003));
+		criterion("apple-store-switch-state", eol(0x2012).contains("RAMWRT=1"), eol(0x2012));
+	}
 }

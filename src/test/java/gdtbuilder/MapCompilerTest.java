@@ -36,6 +36,7 @@ import retromachines.MemoryLatchBankSwitchStrategy;
 import retromachines.RegisterWriteBankSwitchStrategy;
 import retromachines.SelectDataBankSwitchStrategy;
 import retromachines.SerialShiftBankSwitchStrategy;
+import retromachines.SoftSwitchBankSwitchStrategy;
 
 /**
  * JUnit migration of {@code tools/gdtbuilder/src/main/java/gdtbuilder/MapCompilerVerify.java}
@@ -470,7 +471,8 @@ public class MapCompilerTest {
 			new RegisterWriteBankSwitchStrategy(),
 			new MemoryLatchBankSwitchStrategy(),
 			new SelectDataBankSwitchStrategy(),
-			new SerialShiftBankSwitchStrategy());
+			new SerialShiftBankSwitchStrategy(),
+			new SoftSwitchBankSwitchStrategy());
 		for (BankSwitchStrategy s : implementations) {
 			assertTrue("BankSwitchStrategy '" + s.strategyName() +
 				"' (" + s.getClass().getSimpleName() +
