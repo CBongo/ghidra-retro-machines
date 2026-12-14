@@ -84,6 +84,20 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** a statically known length lets an agent walk the records and place every
     target; otherwise the sites stay declined.
 
+- [ ] **Ultima IV (Apple II, 4am crack side A): where does `U_LT4` really load?** (`grm-1.10.35`,
+  P3). Its DOS 3.3 header says `$2800`, but its code expects `$27FD`: every internal `JSR`/`JMP`
+  target is 3 bytes past the instruction it means, and the `$2800` jump table only makes sense
+  shifted by 3 (`JMP $4009` -> our `$400C` = `JMP $41C0`). Questions:
+  1. At runtime, at what address does the first byte of `U_LT4` land, and is `$27FD` the real load
+     address?
+  2. Which code loads it: `BOOT` (`$0800`, same disk), or something else? Does that code keep part
+     of the DOS header, or load at an address of its own?
+  3. Is this unique to `U_LT4`, or does the game place its other files the same way?
+  - **Why it matters:** the real-ROM row `apple2_ultima4_ult4` decodes 3 junk instructions until the
+    image sits at the right address. After that, `grm-1.10.34`'s inline-string analyzer can reach
+    the 169 `JSR $0821` print-text call sites. The answer also decides the fix: a per-title load
+    address, or a loader rule.
+
 ---
 
 ## 2. Def-use passes on untraced titles
