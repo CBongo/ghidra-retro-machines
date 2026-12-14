@@ -1086,7 +1086,7 @@ grm_split_batch_log() {
 	awk -v list="$2" '
 		BEGIN { n = split(list, a, " "); for (i = 1; i <= n; i++) { k = index(a[i], "="); map[substr(a[i], 1, k - 1)] = substr(a[i], k + 1) } cur = ""; pre = "" }
 		/IMPORTING: file:/ && !/Loaded [0-9]+ additional/ {
-			line = $0; sub(/[ \t\r]*\(HeadlessAnalyzer\).*$/, "", line); sub(/^.*\//, "", line)
+			line = $0; sub(/[ \t\r]*\(HeadlessAnalyzer\).*$/, "", line); sub(/^.*\//, "", line); gsub(/%23/, "#", line)
 			if (line in map) { cur = map[line]; if (pre != "") { printf "%s", pre > cur; pre = "" } }
 		}
 		{ if (cur == "") pre = pre $0 "\n"; else print $0 > cur }
@@ -1161,7 +1161,7 @@ sanitize() {
 # shellcheck disable=SC2034 # read by build-and-test.sh and run-banktest.sh, which source this file
 GRM_HEADLESS_CHUNKS=(c64-banking c64-loader c64-recovery basic-petscii basic-dialects pet-loader
 	snes-loader c128-loader nes-banking petscii-strings nes-text descriptors
-	apple-fs)
+	apple-fs apple-loader)
 # shellcheck disable=SC2034 # read by build-and-test.sh and run-banktest.sh, which source this file
 GRM_OPTIN_CHUNKS=(spc700-vectors spc700-dis-corpus spc-ipl-corpus snes-rom-corpus
 	w65816-vectors 6502-vectors 65c02-vectors)

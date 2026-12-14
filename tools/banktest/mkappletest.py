@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Generate the synthetic Apple II program-loader fixtures (bead grm-1.10.4).
+
+Usage: mkappletest.py <output-dir>
+
+Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
+  - applebintest#060900     ProDOS BIN, aux type $0900: a 16-byte program, loaded at $0900
+  - applesystest#FF0000     ProDOS SYS: loads and starts at $2000 whatever its aux type says
+  - applebastest#FC0801     ProDOS BAS (Applesoft): bytes at $0801, no entry point
+  - applesingletest.as      AppleSingle (what cc65 emits) holding a BIN with aux type $4000
+  - appleromtest#060900     the BIN again, imported with applerom.bin supplied as the IIe ROM
+  - applerom.bin            16 KiB synthetic IIe ROM, byte[i] = (i ^ (i >> 8)) & 0xFF
+  - applerawtest.bin        a raw headerless image, imported with -loader-loadAddress 6000
+  - applenegtest#040000     ProDOS TXT ($04): a type the loader does not claim
+  - applenegtest.txt        plain text: nothing for the loader to go on
+  - appledsktest.dsk        a DOS 3.3 disk holding one B member APPLEDSKTEST (load $2000),
+                            drilled into through Dos33FileSystem (built by mkdos33test.py)
+
+The 16-byte program is A9 00 60 01 02 ... 0D everywhere, except that byte 8 is a per-fixture tag:
+run-banktest.sh's candidate cache keys on the fixture's bytes, so two fixtures with identical
+content would share one cached dump and the second would be blessed with the first's output.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bankgen  # noqa: E402
+import mkdos33test  # noqa: E402
+
+PROGRAM = bytes((0xA9, 0x00, 0x60)) + bytes(range(1, 14))
+
+
+def program(tag):
+    """PROGRAM with byte 8 (past the 8 bytes the checks read, before the last) set to `tag`."""
+    return PROGRAM[:8] + bytes((tag,)) + PROGRAM[9:]
+
+
+def apple_single(prodos_type, aux, data):
+    """An AppleSingle v2 file: real-name (3), ProDOS File Info (11) and data fork (1) entries."""
+    name = b"SINGLE"
+    info = (0xC3).to_bytes(2, "big") + prodos_type.to_bytes(2, "big") + aux.to_bytes(4, "big")
+    entries = 3
+    base = 26 + 12 * entries
+    layout = [(3, name), (11, info), (1, data)]
+    header = (0x00051600).to_bytes(4, "big") + (0x00020000).to_bytes(4, "big")
+    header += bytes(16) + entries.to_bytes(2, "big")
+    off = base
+    table = b""
+    body = b""
+    for ident, payload in layout:
+        table += ident.to_bytes(4, "big") + off.to_bytes(4, "big") + len(payload).to_bytes(4, "big")
+        body += payload
+        off += len(payload)
+    return header + table + body
+
+
+def main():
+    outdir = bankgen.outdir_arg(__file__)
+    bankgen.write_bytes(outdir, "applebintest#060900", program(0x08))
+    bankgen.write_bytes(outdir, "applesystest#FF0000", program(0x51))
+    bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
+    bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
+    bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))
+    bankgen.write_bytes(outdir, "applerom.bin", bytes((i ^ (i >> 8)) & 0xFF for i in range(0x4000)))
+    bankgen.write_bytes(outdir, "applerawtest.bin", program(0x44))
+    bankgen.write_bytes(outdir, "applenegtest#040000", b"HELLO, APPLE\r")
+    bankgen.write_bytes(outdir, "applenegtest.txt", b"HELLO, APPLE\r")
+    bankgen.write_bytes(outdir, "appledsktest.dsk", mkdos33test.build("APPLEDSKTEST", "do"))
+
+
+if __name__ == "__main__":
+    main()

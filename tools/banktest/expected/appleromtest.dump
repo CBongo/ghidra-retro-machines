@@ -1,0 +1,6 @@
+INT_CX_LO INT_CX_LO c100-c2ff overlay=true init=true first=01 00 last=fd
+INT_C3 INT_C3 c300-c3ff overlay=false init=true first=03 02 last=fc
+INT_CX_HI INT_CX_HI c400-c7ff overlay=true init=true first=04 05 last=f8
+INT_C8 INT_C8 c800-cfff overlay=true init=true first=08 09 last=f0
+ROM_D000 ROM_D000 d000-dfff overlay=false init=true first=10 11 last=e0
+ROM_E000 ROM_E000 e000-ffff overlay=false init=true first=20 21 last=c0

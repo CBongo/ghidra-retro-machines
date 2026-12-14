@@ -1,0 +1,42 @@
+FORMAT Apple II Program language=6502:LE:16:nmos map=machines/apple2e.map
+FILE type=$06 BIN aux=$0900
+BLOCK PRG_0900 0900-090f overlay=false init=true BYTES a9 00 60 01 02 03 04 05
+TAIL 0d
+ENTRY label=entry:true function=true externalEntry=true
+MAP ZP_MAIN 0000-01ff overlay=false init=false
+MAP RAM_0200_MAIN 0200-03ff overlay=false init=false
+MAP TEXT1_MAIN 0400-07ff overlay=false init=false
+MAP RAM_0800_MAIN_0800 0800-08ff overlay=false init=false
+MAP PRG_0900 0900-090f overlay=false init=true
+MAP RAM_0800_MAIN_0910 0910-1fff overlay=false init=false
+MAP HIRES1_MAIN 2000-3fff overlay=false init=false
+MAP RAM_4000_MAIN 4000-bfff overlay=false init=false
+MAP IO_PAGE c000-c0ff overlay=false init=false
+MAP SLOTS_CX_LO c100-c2ff overlay=false init=false
+MAP INT_C3 c300-c3ff overlay=false init=false
+MAP SLOTS_CX_HI c400-c7ff overlay=false init=false
+MAP SLOT_C8 c800-cfff overlay=false init=false
+MAP ROM_D000 d000-dfff overlay=false init=false
+MAP ROM_E000 e000-ffff overlay=false init=false
+MAP HIRES1_AUX 2000-3fff overlay=true init=false
+MAP INT_C8 c800-cfff overlay=true init=false
+MAP INT_CX_HI c400-c7ff overlay=true init=false
+MAP INT_CX_LO c100-c2ff overlay=true init=false
+MAP LC1_AUX d000-dfff overlay=true init=false
+MAP LC1_MAIN d000-dfff overlay=true init=false
+MAP LC2_AUX d000-dfff overlay=true init=false
+MAP LC2_MAIN d000-dfff overlay=true init=false
+MAP LC_E_AUX e000-ffff overlay=true init=false
+MAP LC_E_MAIN e000-ffff overlay=true init=false
+MAP RAM_0200_AUX 0200-03ff overlay=true init=false
+MAP RAM_0800_AUX 0800-1fff overlay=true init=false
+MAP RAM_4000_AUX 4000-bfff overlay=true init=false
+MAP SLOT_C3 c300-c3ff overlay=true init=false
+MAP TEXT1_AUX 0400-07ff overlay=true init=false
+MAP ZP_AUX 0000-01ff overlay=true init=false
+LABEL C000 KBD
+LABEL C010 KBDSTRB
+LABEL C030 SPKR
+LABEL C050 TXTCLR
+LABEL C054 LOWSCR
+LABEL C080 LC_B2_RAM_RO

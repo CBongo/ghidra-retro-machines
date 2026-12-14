@@ -1,0 +1,5 @@
+FORMAT Apple II Program language=6502:LE:16:nmos map=machines/apple2e.map
+FILE type=$FC BAS aux=$0801
+BLOCK PRG_0801 0801-0810 overlay=false init=true BYTES a9 00 60 01 02 03 04 05
+TAIL 0d
+ENTRY label=load_start:true function=false externalEntry=false

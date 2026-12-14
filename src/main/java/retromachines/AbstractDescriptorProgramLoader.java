@@ -312,7 +312,8 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 			if (!f.isFile()) {
 				return slot.optionName() + ": file not found: " + path;
 			}
-			if (f.length() != slot.size()) {
+			// An `accepts:` size is a larger dump that holds the image (Apple's 20/32 KiB dumps).
+			if (f.length() != slot.size() && !slot.accepts().containsKey(f.length())) {
 				return slot.optionName() + ": expected " + slot.size() + " bytes but " +
 					f.getName() + " is " + f.length() + " bytes";
 			}

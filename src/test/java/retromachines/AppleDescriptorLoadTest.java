@@ -33,7 +33,8 @@ import ghidra.util.task.TaskMonitor;
 
 /**
  * Loads the compiled Apple IIe and IIc maps (bead grm-1.10.3) through the test-only
- * {@code loadMap()} seam, since no Apple loader exists yet (grm-1.10.4): the block list, the
+ * {@code loadMap()} seam (written before AppleProgramLoader, grm-1.10.4, whose headless goldens
+ * now cover the same ground end to end): the block list, the
  * {@code $C0xx} labels, empty ROM slots, and a synthetic file proving a slot's {@code accepts:}
  * picks the image out of a larger dump. The owner's ROM files are never read.
  */

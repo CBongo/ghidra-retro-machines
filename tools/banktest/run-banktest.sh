@@ -29,6 +29,7 @@
 #                 SPC700 .spc snapshot loader (grm-c9d.4)
 #   c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
 #   apple-fs      Apple DOS 3.3 .dsk/.po file system (Dos33FileSystem) drilled into with -recursive
+#   apple-loader  Apple II program loader: BIN/SYS/BAS, AppleSingle, DOS 3.3 B, raw, ROM slot
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 #   nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures
@@ -388,6 +389,7 @@ if selected snes-loader; then
 fi
 if selected c128-loader; then generate mkc128test.py "$WORK/prg"; fi
 if selected apple-fs; then generate mkdos33test.py "$WORK/apple"; fi
+if selected apple-loader; then generate mkappletest.py "$WORK/apple"; fi
 if selected nes-banking; then
 	generate mknesbanktest.py "$WORK/nes"
 	generate mknescopytest.py "$WORK/nes"
@@ -811,15 +813,17 @@ finish_fixture() {
 # *committed* Program adds a numbered idata/<NN>/ folder holding a ~NNNNNNNN.db --
 # confirmed empirically by diffing a successful project directory against this one.
 run_reject() {
-	local name="$1" fixture="$2" loader="$3" expect_msg="$4"
+	local name="$1" fixture="$2" loader="$3" expect_msg="$4" extra="${5:-}"
 	flush_batch "run_reject:$name"
 	local proj="$WORK/proj_$name"
 	mkdir -p "$proj"
 	local log="$WORK/$name.log"
 	echo "== $name: importing $(basename "$fixture") via analyzeHeadless ($loader), expecting rejection =="
+	# shellcheck disable=SC2086 # $extra is a deliberate multi-token option list
 	"$GHIDRA_HEADLESS" "$(native "$proj")" headless \
 		-import "$(native "$fixture")" \
 		-loader "$loader" \
+		$extra \
 		</dev/null >"$log" 2>&1
 
 	if ! grep -qF "$expect_msg" "$log"; then
@@ -1178,12 +1182,39 @@ if selected apple-fs; then
 	# grm-1.10.5: a synthetic DOS 3.3 image in each sector order, drilled into with -recursive.
 	# Proves the extension jar's Dos33FileSystem is discovered in the isolated install, detects
 	# the order from content, and exposes the B member as NAME#062000 with its header stripped.
-	# There is no Apple program loader yet (grm-1.10.4), so the stock BinaryLoader imports the
-	# member; the program is named after it ("DOS33FSTEST#062000").
+	# These two stay on the stock BinaryLoader so they test the file system alone (the Apple
+	# loader's own rows are the apple-loader chunk); the program is named after the member
+	# ("DOS33FSTEST#062000").
 	run_one DOS33FSTEST "$WORK/apple/dos33fstest.dsk" BinaryLoader \
 		"-recursive -processor 6502:LE:16:default"
 	run_one DOS33FSTESTPO "$WORK/apple/dos33fstestpo.po" BinaryLoader \
 		"-recursive -processor 6502:LE:16:default"
+fi
+
+if selected apple-loader; then
+	# grm-1.10.4: AppleProgramLoader. The first row also dumps the whole IIe map: every block, the
+	# $C0xx labels and the six still-empty ROM slots (grm-1.10.3's deferred acceptance).
+	run_one applebintest "$WORK/apple/applebintest#060900" AppleProgramLoader
+	run_one applesystest "$WORK/apple/applesystest#FF0000" AppleProgramLoader
+	run_one applebastest "$WORK/apple/applebastest#FC0801" AppleProgramLoader
+	# The 65C02 spec: enhanced IIe, and the AppleSingle framing (cc65's output form).
+	run_one applesingletest "$WORK/apple/applesingletest.as" AppleProgramLoader \
+		"-processor 6502:LE:16:65c02"
+	# A raw image is never claimed: the user names the loader and the address, and may pick the IIc.
+	run_one applerawtest "$WORK/apple/applerawtest.bin" AppleProgramLoader \
+		"-processor 6502:LE:16:65c02 -loader-loadAddress 6000 -loader-machine iic"
+	# A DOS 3.3 B file pulled out of a .dsk by Dos33FileSystem, imported by the Apple loader.
+	run_one APPLEDSKTEST "$WORK/apple/appledsktest.dsk" AppleProgramLoader "-recursive"
+	# The synthetic 16 KiB IIe ROM fills all six targets (grm-1.10.25 acceptance).
+	run_one appleromtest "$WORK/apple/appleromtest#060900" AppleProgramLoader \
+		"-loader-romRom $(native "$WORK/apple/applerom.bin")"
+	# Unclaimed: an unsupported ProDOS type, and a file with no framing at all, both refused
+	# for want of a load address.
+	# (-processor is needed: a raw-file spec is never preferred, so headless will not pick a language.)
+	run_reject applenegtype "$WORK/apple/applenegtest#040000" AppleProgramLoader \
+		"is not AppleSingle" "-processor 6502:LE:16:nmos"
+	run_reject applenegtext "$WORK/apple/applenegtest.txt" AppleProgramLoader \
+		"is not AppleSingle" "-processor 6502:LE:16:nmos"
 fi
 
 if selected c128-loader; then

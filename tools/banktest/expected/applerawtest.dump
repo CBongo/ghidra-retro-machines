@@ -1,0 +1,5 @@
+FORMAT Apple II Program language=6502:LE:16:65c02 map=machines/apple2c.map
+FILE type=<none> aux=<none>
+BLOCK PRG_6000 6000-600f overlay=false init=true BYTES a9 00 60 01 02 03 04 05
+TAIL 0d
+ENTRY label=load_start:true function=false externalEntry=false

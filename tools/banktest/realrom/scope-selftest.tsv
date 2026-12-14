@@ -54,3 +54,6 @@ ghidra_scripts/ExportGameDescriptor.java	all
 machines/games/smb3.yaml	all
 # union of several paths is exercised by the CLI, not here; one opt-in kept beside `all`:
 data/languages/spc700.slaspec	snes-spc snes-spc-analysis spc-snap
+src/main/java/retromachines/AppleProgramLoader.java	none
+machines/fragments/apple2-common.yaml	none
+machines/apple2e.yaml	none

@@ -1,0 +1,428 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import com.google.gson.JsonObject;
+
+import ghidra.app.util.Option;
+import ghidra.app.util.OptionUtils;
+import ghidra.app.util.bin.ByteProvider;
+import ghidra.app.util.importer.MessageLog;
+import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loader;
+import ghidra.app.util.opinion.LoaderTier;
+import ghidra.framework.model.DomainObject;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.data.FileDataTypeManager;
+import ghidra.program.model.lang.LanguageCompilerSpecPair;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.SourceType;
+import ghidra.util.exception.CancelledException;
+
+/**
+ * Apple II program loader (bead grm-1.10.4): a ProDOS BIN, SYS or BAS file, or a DOS 3.3 B file
+ * that {@link Dos33FileSystem} exposes as the same thing, placed at its load address in the
+ * selected machine's descriptor-built memory map. Everything descriptor-driven (blocks, windows,
+ * ROM slots, symbols) is {@link AbstractDescriptorProgramLoader}'s; this class knows the file
+ * forms ({@link AppleProgramFile}) and the entry points.
+ * <p>
+ * <b>Machines.</b> The IIe (unenhanced, NMOS 6502, {@code apple2e}) is the preferred and default
+ * spec; the 65C02 spec defaults to the enhanced IIe ({@code apple2e-enhanced}). The enhanced IIe
+ * and the IIc share the 65C02 language, and a load spec is keyed on language alone, so the IIc
+ * ({@code apple2c}) is chosen with the {@code Machine} option. The evidence-based picker is
+ * grm-1.10.24.
+ * <p>
+ * <b>Where bytes land.</b> A window with several RAM occupants takes the program in the one the
+ * window's select row writes at reset (main RAM), see
+ * {@link AbstractDescriptorProgramLoader#planSlices}.
+ * <p>
+ * <b>Entry points.</b> A BIN's entry is its load address: DOS 3.3 and ProDOS {@code BRUN} both
+ * start a binary there, so it is the best single guess. A SYS file starts at $2000. A BAS file
+ * has no machine-code entry (its interpreter loop is not this program's), and a raw image has
+ * nothing to go on, so those two only get a {@code load_start} label.
+ * <p>
+ * <b>Raw binaries.</b> A file with neither an {@code #TTAAAA} name nor AppleSingle framing is
+ * never claimed ({@code .bin} is everyone's). The loader is still offered for it, as a
+ * non-preferred spec ranked below the stock binary loader, so a user can pick it from the list;
+ * it then needs the {@code Load address} option and refuses the import without one. That is the
+ * one way Ghidra's loader API offers a loader for any file without making it the default.
+ */
+public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
+
+	/** The loader name shown by Ghidra for Apple II programs. */
+	public static final String NAME = "Apple II Program";
+
+	static final String MACHINE_OPTION_NAME = "Machine";
+	static final String MACHINE_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-machine";
+	static final String LOAD_ADDRESS_OPTION_NAME = "Load address";
+	static final String LOAD_ADDRESS_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-loadAddress";
+
+	/** Program Info properties recording what the file said about itself. */
+	static final String FILE_TYPE_PROPERTY = "Retro Machines.Apple File Type";
+	static final String AUX_TYPE_PROPERTY = "Retro Machines.Apple Aux Type";
+
+	private static final String COMPILER_SPEC_ID = "default";
+	private static final String FALLBACK_LANGUAGE_ID = "6502:LE:16:nmos";
+	private static final long RAW_MAX_LENGTH = 0x10000;
+
+	/** The three machines the descriptors define. */
+	enum Machine {
+		/** The unenhanced IIe: the default. */
+		IIE("apple2e", "iie", "Apple IIe"),
+		/** The enhanced IIe (65C02). */
+		IIE_ENHANCED("apple2e-enhanced", "iie-enhanced", "Apple IIe (enhanced)"),
+		/** The IIc (65C02). */
+		IIC("apple2c", "iic", "Apple IIc");
+
+		final String id;
+		final String optionValue;
+		final String display;
+
+		Machine(String id, String optionValue, String display) {
+			this.id = id;
+			this.optionValue = optionValue;
+			this.display = display;
+		}
+
+		String mapPath() {
+			return "machines/" + id + ".map";
+		}
+	}
+
+	// The machine whose descriptor the inherited code reads, for the duration of one call. The
+	// base reaches the descriptor through getMapPath(), which takes no arguments.
+	private static final ThreadLocal<Machine> CURRENT = new ThreadLocal<>();
+
+	/** Creates the loader. */
+	public AppleProgramLoader() {
+	}
+
+	@Override
+	public String getName() {
+		return NAME;
+	}
+
+	@Override
+	protected String getMapPath() {
+		Machine m = CURRENT.get();
+		return (m == null ? Machine.IIE : m).mapPath();
+	}
+
+	@Override
+	protected String getMachineId() {
+		Machine m = CURRENT.get();
+		return (m == null ? Machine.IIE : m).id.replace('-', '_');
+	}
+
+	/** Below {@code BinaryLoader} (priority 100): a raw spec must never outrank it. */
+	@Override
+	public LoaderTier getTier() {
+		return LoaderTier.UNTARGETED_LOADER;
+	}
+
+	@Override
+	public int getTierPriority() {
+		return 200;
+	}
+
+	private static <T> T withMachine(Machine machine, Supplier<T> body) {
+		Machine saved = CURRENT.get();
+		CURRENT.set(machine);
+		try {
+			return body.get();
+		}
+		finally {
+			if (saved == null) {
+				CURRENT.remove();
+			}
+			else {
+				CURRENT.set(saved);
+			}
+		}
+	}
+
+	/** The machine a spec's language implies: 65C02 is the enhanced IIe, anything else the IIe. */
+	private static Machine machineOfSpec(LoadSpec spec) {
+		if (spec != null && spec.getLanguageCompilerSpec() != null &&
+			spec.getLanguageCompilerSpec().languageID.getIdAsString().contains(":65c02")) {
+			return Machine.IIE_ENHANCED;
+		}
+		return Machine.IIE;
+	}
+
+	/**
+	 * The machine the import uses: the {@code Machine} option when set, else the spec's.
+	 *
+	 * @return the machine, or null when the option names none
+	 */
+	private static Machine machineOf(List<Option> options, LoadSpec spec) {
+		String text = OptionUtils.getOption(MACHINE_OPTION_NAME, options, "");
+		String norm = text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
+		if (norm.isEmpty() || norm.equals("auto")) {
+			return machineOfSpec(spec);
+		}
+		for (Machine m : Machine.values()) {
+			if (norm.equals(m.optionValue) || norm.equals(m.id)) {
+				return m;
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public Collection<LoadSpec> findSupportedLoadSpecs(ByteProvider provider) throws IOException {
+		List<LoadSpec> specs = new ArrayList<>();
+		long length = provider.length();
+		boolean claimed = AppleProgramFile.parse(provider) != null;
+		if (!claimed && (length == 0 || length > RAW_MAX_LENGTH)) {
+			return specs;
+		}
+		// IIe and enhanced IIe have distinct languages; the IIc shares the enhanced IIe's.
+		for (Machine m : List.of(Machine.IIE, Machine.IIE_ENHANCED)) {
+			String language = FALLBACK_LANGUAGE_ID;
+			try {
+				language = DescriptorResources.resolveLanguageId(
+					DescriptorResources.loadMap(m.mapPath()), FALLBACK_LANGUAGE_ID);
+			}
+			catch (IOException e) {
+				// unreadable here: keep the fallback; load() reports the real error
+			}
+			specs.add(new LoadSpec(this, 0,
+				new LanguageCompilerSpecPair(language, COMPILER_SPEC_ID),
+				claimed && m == Machine.IIE));
+		}
+		return specs;
+	}
+
+	@Override
+	public List<Option> getDefaultOptions(ByteProvider provider, LoadSpec loadSpec,
+			DomainObject domainObject, boolean loadIntoProgram, boolean mirrorFsLayout) {
+		List<Option> options = withMachine(machineOfSpec(loadSpec),
+			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
+				mirrorFsLayout));
+		options.add(Option.newString(MACHINE_OPTION_NAME)
+				.value("")
+				.commandLineArgument(MACHINE_CMD_ARG)
+				.description(OptionTooltip.of("Machine descriptor to build: iie, iie-enhanced or " +
+					"iic. Empty takes it from the selected language (65C02 is the enhanced IIe).",
+					MACHINE_CMD_ARG + " iic"))
+				.build());
+		options.add(Option.newString(LOAD_ADDRESS_OPTION_NAME)
+				.value("")
+				.commandLineArgument(LOAD_ADDRESS_CMD_ARG)
+				.description(OptionTooltip.of("Hexadecimal load address ($4000, 0x4000 or 4000) " +
+					"for a raw file. Required when the file has no #TTAAAA name suffix and is " +
+					"not AppleSingle; ignored otherwise.", LOAD_ADDRESS_CMD_ARG + " 4000"))
+				.build());
+		return options;
+	}
+
+	/** One check shared by the GUI's validateOptions and load(): null when the import can go. */
+	private static String placementError(ByteProvider provider, List<Option> options,
+			LoadSpec spec) throws IOException {
+		if (machineOf(options, spec) == null) {
+			return MACHINE_OPTION_NAME + ": expected iie, iie-enhanced or iic";
+		}
+		if (AppleProgramFile.parse(provider) != null) {
+			return null;
+		}
+		String text = OptionUtils.getOption(LOAD_ADDRESS_OPTION_NAME, options, "");
+		long address = AppleProgramFile.parseAddress(text);
+		if (address < 0) {
+			return "This file has no #TTAAAA name suffix and is not AppleSingle, so it needs " +
+				LOAD_ADDRESS_OPTION_NAME + " (hex, " + LOAD_ADDRESS_CMD_ARG + " <addr>)" +
+				(text == null || text.isBlank() ? "" : "; '" + text + "' is not a hex address");
+		}
+		if (address + provider.length() > 0x10000) {
+			return "A " + provider.length() + "-byte image at $" +
+				String.format("%04X", address) + " runs past $FFFF";
+		}
+		return null;
+	}
+
+	@Override
+	public String validateOptions(ByteProvider provider, LoadSpec loadSpec, List<Option> options,
+			Program program) {
+		try {
+			String error = placementError(provider, options, loadSpec);
+			if (error != null) {
+				return error;
+			}
+		}
+		catch (IOException e) {
+			return "Failed to read " + provider.getName() + ": " + e.getMessage();
+		}
+		Machine machine = machineOf(options, loadSpec);
+		return withMachine(machine,
+			() -> super.validateOptions(provider, loadSpec, options, program));
+	}
+
+	@Override
+	protected void load(Program program, ImporterSettings settings)
+			throws CancelledException, IOException {
+		Machine machine = machineOf(settings.options(), settings.loadSpec());
+		String error = placementError(settings.provider(), settings.options(), settings.loadSpec());
+		if (error != null) {
+			throw new IOException(error);
+		}
+		Machine selected = machine;
+		IOException[] failure = new IOException[1];
+		CancelledException[] cancelled = new CancelledException[1];
+		withMachine(selected, () -> {
+			try {
+				loadWithMachine(program, settings, selected);
+			}
+			catch (IOException e) {
+				failure[0] = e;
+			}
+			catch (CancelledException e) {
+				cancelled[0] = e;
+			}
+			return null;
+		});
+		if (failure[0] != null) {
+			throw failure[0];
+		}
+		if (cancelled[0] != null) {
+			throw cancelled[0];
+		}
+	}
+
+	private void loadWithMachine(Program program, ImporterSettings settings, Machine machine)
+			throws CancelledException, IOException {
+		ByteProvider provider = settings.provider();
+		MessageLog log = settings.log();
+		Map<String, RomSource> romPaths = readRomPaths(settings);
+
+		JsonObject map;
+		try {
+			map = loadMap();
+		}
+		catch (IOException e) {
+			log.appendMsg("Failed to load " + getMapPath() + ": " + e.getMessage());
+			return;
+		}
+		RetroAnalysisDefaults.apply(program, log, getName());
+
+		String descriptorLanguage = DescriptorResources.resolveLanguageId(map, null);
+		if (descriptorLanguage != null &&
+			!descriptorLanguage.equals(program.getLanguageID().getIdAsString())) {
+			log.appendMsg(machine.display + " descriptor expects " + descriptorLanguage +
+				" but the program uses " + program.getLanguageID().getIdAsString() +
+				"; the memory map is built anyway");
+		}
+
+		FileDataTypeManager gdtMgr = null;
+		try {
+			gdtMgr = openGdt();
+		}
+		catch (IOException e) {
+			log.appendMsg("Failed to open " + getGdtPath() + ": " + e.getMessage());
+		}
+
+		try {
+			AddressSpace baseSpace = program.getAddressFactory().getDefaultAddressSpace();
+			AppleProgramFile file = AppleProgramFile.parse(provider);
+			long loadAddr;
+			long dataOffset;
+			long dataLength;
+			if (file != null) {
+				loadAddr = file.loadAddress();
+				dataOffset = file.dataOffset();
+				dataLength = file.dataLength();
+			}
+			else {
+				loadAddr = AppleProgramFile.parseAddress(
+					OptionUtils.getOption(LOAD_ADDRESS_OPTION_NAME, settings.options(), ""));
+				dataOffset = 0;
+				dataLength = provider.length();
+			}
+			if (loadAddr + dataLength > 0x10000) {
+				throw new IOException("A " + dataLength + "-byte image at $" +
+					String.format("%04X", loadAddr) + " runs past $FFFF");
+			}
+			List<SourceSpan> spans = dataLength == 0 ? List.of()
+					: List.of(new SourceSpan(loadAddr, dataLength, dataOffset));
+			List<PrgSlice> slices = planSlices(map, spans, "Apple II program");
+			List<LoadedSlice> loaded = buildImage(program, provider, map, gdtMgr, romPaths,
+				slices, dataLength != 0, log);
+			applySymbolSets(program, baseSpace, map, settings, log);
+
+			if (file != null) {
+				var info = program.getOptions(Program.PROGRAM_INFO);
+				info.setString(FILE_TYPE_PROPERTY,
+					String.format("$%02X %s", file.proDosType(), file.kind()));
+				info.setString(AUX_TYPE_PROPERTY, String.format("$%04X", file.auxType()));
+			}
+			if (dataLength == 0) {
+				log.appendMsg("zero-length Apple program: built the memory map; no bytes to place");
+			}
+			else {
+				labelEntry(program, file, loadAddr, loaded, log);
+			}
+			saveRomPreferences(settings);
+		}
+		finally {
+			if (gdtMgr != null) {
+				gdtMgr.close();
+			}
+		}
+	}
+
+	/** BIN and SYS get an {@code entry} function; BAS and raw images only a label. */
+	private void labelEntry(Program program, AppleProgramFile file,
+			long loadAddr, List<LoadedSlice> loaded, MessageLog log) {
+		boolean runs = file != null && file.kind() != AppleProgramFile.Kind.BAS;
+		try {
+			Address addr = resolvePrgAddress(program, loadAddr, loaded);
+			if (addr == null) {
+				throw new IOException("No placed slice contains load address $" +
+					Long.toHexString(loadAddr));
+			}
+			program.getSymbolTable().createLabel(addr, runs ? "entry" : "load_start",
+				SourceType.IMPORTED);
+			if (!runs) {
+				log.appendMsg("load start $" + String.format("%04X", loadAddr) +
+					(file == null ? " (raw image: no entry point is known)"
+							: " (Applesoft BASIC: no machine-code entry point)"));
+				return;
+			}
+			program.getSymbolTable().addExternalEntryPoint(addr);
+			MemoryBlock block = program.getMemory().getBlock(addr);
+			if (block != null && block.isExecute()) {
+				markAsFunction(program, "entry", addr);
+			}
+			else {
+				log.appendMsg("entry $" + String.format("%04X", loadAddr) + " is in non-executable " +
+					"block " + (block == null ? "<none>" : block.getName()) +
+					"; recorded an external entry point but did not mark a function there");
+			}
+		}
+		catch (Exception e) {
+			log.appendMsg("Failed to set entry point: " + e.getMessage());
+		}
+	}
+}

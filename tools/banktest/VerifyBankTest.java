@@ -150,6 +150,22 @@ public class VerifyBankTest extends GhidraScript {
 		// grm-1.10.5: Dos33FileSystem members, imported by BinaryLoader; the program is NAME#TTAAAA.
 		focused("DOS33FSTEST#062000", () -> apple.checkDos33Member("DOS33FSTEST#062000"));
 		focused("DOS33FSTESTPO#062000", () -> apple.checkDos33Member("DOS33FSTESTPO#062000"));
+		// grm-1.10.4: AppleProgramLoader. NMOS IIe (the default spec) unless noted.
+		String nmos = "6502:LE:16:nmos";
+		String cmos = "6502:LE:16:65c02";
+		focused("applebintest#060900", () -> apple.checkAppleProgram("applebintest#060900",
+			0x0900, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, nmos, true));
+		focused("applesystest#FF0000", () -> apple.checkAppleProgram("applesystest#FF0000",
+			0x2000, 16, "a9 00 60 01 02 03 04 05", "$FF SYS", true, nmos, false));
+		focused("applebastest#FC0801", () -> apple.checkAppleProgram("applebastest#FC0801",
+			0x0801, 16, "a9 00 60 01 02 03 04 05", "$FC BAS", false, nmos, false));
+		focused("applesingletest", () -> apple.checkAppleProgram("applesingletest.as",
+			0x4000, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, cmos, false));
+		focused("applerawtest", () -> apple.checkAppleProgram("applerawtest.bin",
+			0x6000, 16, "a9 00 60 01 02 03 04 05", null, false, cmos, false));
+		focused("appleromtest#060900", apple::checkAppleRom);
+		focused("APPLEDSKTEST#062000", () -> apple.checkAppleProgram("APPLEDSKTEST#062000",
+			0x2000, 300, "44 33 33 46 00 01 02 03", "$06 BIN", true, nmos, false));
 		focused("prgemptytest", cbm::checkPrgEmpty);
 		focused("decryptloop", cbm::checkDecryptLoop);
 		focused("rollingdecrypt", cbm::checkRollingDecrypt);

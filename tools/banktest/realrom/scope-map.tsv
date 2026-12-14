@@ -55,6 +55,8 @@ data/languages/6510*|src/main/java/retromachines/C64*|src/main/java/retromachine
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg	C64/CBM machine and game descriptors
+# --- Apple II (no real-ROM rows yet: grm-1.10.18) --------------------------------------------------------
+src/main/java/retromachines/Apple*|src/main/java/retromachines/Dos33*|machines/apple2*|machines/fragments/apple2*	none	Apple II loader, DOS 3.3 file system and descriptors: no real-ROM row imports an Apple program yet, and every row pins its own loader (platforms.tsv), so nothing here can move a dump; the apple-loader chunk and JUnit cover it. Revisit when grm-1.10.18 adds the first Apple row
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
 src/main/java/retromachines/BankContext.java|src/main/java/retromachines/BankState.java|src/main/java/retromachines/BankDataflowEngine.java|src/main/java/retromachines/JumpTable*|src/main/java/retromachines/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
 # --- catch-all: anything unclassified runs everything -------------------------------------------------------

@@ -93,6 +93,11 @@ public class LoaderOptionContractTest extends AbstractBundledLanguageTest {
 		assertContract(new PetPrgLoader());
 	}
 
+	@Test
+	public void appleOptionsHonourContract() {
+		assertContract(new AppleProgramLoader());
+	}
+
 	/** The arg was the bare "romLayout" until grm-vrkk.1, which no headless flag matched. */
 	@Test
 	public void snesLayoutArgMatchesHeadlessFlag() {
