@@ -171,6 +171,34 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		assertEquals("SETINTCXROM", labelAt(program, 0xC007));
 	}
 
+	/**
+	 * grm-1.10.10: the generated 6502bench sets. Monitor entry points are kind: entry, so COUT is
+	 * a named function even though the ROM slot is empty; the zero-page and Applesoft sets are off
+	 * by default; the hand-written page-3 and MLI names are not duplicated by the generated sets.
+	 */
+	@Test
+	public void generatedAppleSymbolSetsApplyWithAnEmptyRomSlot() throws Exception {
+		for (String id : List.of("apple2e", "apple2e-enhanced", "apple2c")) {
+			MessageLog log = new MessageLog();
+			String lang = id.equals("apple2e") ? "6502:LE:16:nmos" : "6502:LE:16:65c02";
+			ProgramDB program = load(id, lang, null, log);
+			assertEquals(id, "MON_COUT", labelAt(program, 0xFDED));
+			assertEquals(id, "MON_HOME", labelAt(program, 0xFC58));
+			Address cout = program.getAddressFactory().getDefaultAddressSpace().getAddress(0xFDED);
+			assertNotNull(id + " COUT function",
+				program.getFunctionManager().getFunctionAt(cout));
+			assertEquals(id, "P8_DEVADR01", labelAt(program, 0xBF10));
+			assertEquals(id, "MLI", labelAt(program, 0xBF00));
+			assertEquals(id, "DOS_FM", labelAt(program, 0x03D6));
+			assertEquals(id, "SPKR", labelAt(program, 0xC030));
+			// Default off: Monitor zero page ($24 MON_CH), Applesoft routines ($DD7B).
+			var space = program.getAddressFactory().getDefaultAddressSpace();
+			assertEquals(id, null, program.getSymbolTable().getPrimarySymbol(space.getAddress(0x24)));
+			assertEquals(id, null,
+				program.getSymbolTable().getPrimarySymbol(space.getAddress(0xDD7B)));
+		}
+	}
+
 	@Test
 	public void appleIIeAcceptsPicksTheTailOfALargerDump() throws Exception {
 		for (int size : new int[] { 0x4000, 0x5000, 0x8000 }) {

@@ -225,3 +225,24 @@ src/test/resources/mos6502-vectors/*.json
   and 65c02 variant directories in the same repo are out of scope for this
   bead and are not vendored.
 --------------------------------------------------------------------------------
+machines/generated/apple2-*.yaml
+
+  Apple II symbol names and comments: Monitor ROM, Applesoft, DOS 3.3 and
+  ProDOS 8 addresses.
+
+  Copyright 2018 faddenSoft
+  Licensed under the Apache License, Version 2.0
+
+  This product contains source code or data files from 6502bench.  You can
+  visit the project web page at https://6502bench.com/ or
+  https://fadden.github.io/6502bench .
+
+  Upstream: https://github.com/fadden/6502bench
+  Commit:   f43f3761fd63cef7fe2e2e71fb2b58fec0c4a73e
+  Path:     SourceGen/RuntimeData/Apple/{F8-ROM,Applesoft,DOS33,ProDOS8}.sym65
+
+  Converted to YAML by tools/gensymbols/gen_apple2_symbols.py (grm-1.10.10);
+  names and comments are kept, constants and addresses already named by
+  machines/fragments/apple2-common.yaml are dropped. Each generated file's
+  header repeats this attribution.
+--------------------------------------------------------------------------------

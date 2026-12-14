@@ -32,7 +32,7 @@ model underneath is also proposed upstream as
 | Commodore 64 | `Commodore 64 PRG` | `.prg`, also from inside `.d64` disk images (a file system is registered, so members appear in Ghidra's file system browser); early EA boot disks are recovered too | [`c64.yaml`](machines/c64.yaml) |
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
-| Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do`/`.po` 140K images are browsable and their B files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
+| Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
 | NES / Famicom | `NES ROM (iNES)` | `.nes` | one descriptor per board, below |
 | SNES / Super Famicom | `SNES ROM (LoROM/HiROM)` | `.sfc`/`.smc` (copier headers detected), LoROM, HiROM, ExHiROM, cartridge SRAM, SA-1 | [`snes.yaml`](machines/snes.yaml), [`snes-sa1.yaml`](machines/snes-sa1.yaml) |
 | SNES sound (SPC700) | `SPC700 Sound Snapshot (.spc)` | `.spc` sound-state snapshots (64K RAM, DSP registers, entry recovered from the stack chain); the SNES loader also recovers SPC700 driver uploads from the 65816 side into their own program | built from code |
@@ -55,13 +55,13 @@ Apple II is the newest platform and the gaps are known (epic `grm-1.10`; the App
 memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 
 - **Apple IIgs** (24-bit memory, OMF `S16`/`EXE` load files, Toolbox calls): not started.
-- **ProDOS disks**: the loader accepts ProDOS-typed files you extract yourself, but only the
-  DOS 3.3 file system is readable. No `.po` ProDOS volumes, 800K or `.2mg` images.
 - **Applesoft BASIC**: BAS files load, but there is no token table or detokenizer yet
   (CBM BASIC has both).
-- **Apple soft-switch bank switching** (language card, 80-column/auxiliary memory): the
-  descriptors model it, but the bank-switch analyzer does not follow it yet. Symbol sets for
-  the Monitor, Applesoft, DOS 3.3 and ProDOS are also still to come.
+- **Apple soft-switch bank switching** (language card, 80-column/auxiliary memory): plain
+  absolute accesses are followed, including through helper routines; indexed forms (`LDA $C080,X`),
+  INTC8ROM, and PAGE2/HIRES display banking are not yet. Symbol sets for the Monitor (entry
+  points on, zero page off), Applesoft (off), DOS 3.3 and ProDOS 8 (on) ship, generated from
+  6502bench SourceGen's Apache-2.0 data (`tools/gensymbols/gen_apple2_symbols.py`).
 - **Nibble disk images** (`.woz`, `.nib`) and ShrinkIt archives are deferred.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).
@@ -251,8 +251,8 @@ Open epics, in no strict order:
   descriptor and an executable (`.xex`/`.atr`) loader. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
-- **Apple II completion** (`grm-1.10`): ProDOS volumes, Applesoft detokenizing, soft-switch
-  banking and symbol sets, then the IIgs.
+- **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch
+  cases, then the IIgs.
 - **Board-level banking** (`grm-5tl`, `grm-mej`): deferred bank requests (a bank number
   written to a cell and honoured later), bank-state read-back, and shadow propagation.
 - **Reachability** (`grm-gipk`): disassembling banked code that static flow never reaches.
