@@ -81,6 +81,7 @@ tools/banktest/realrom/manifest-*.tsv
 !tools/banktest/realrom/manifest-snes-spc.tsv
 !tools/banktest/realrom/manifest-snes-analysis.tsv
 !tools/banktest/realrom/manifest-snes-spc-analysis.tsv
+!tools/banktest/realrom/manifest-apple2.tsv
 
 # Generated descriptor-source fingerprint (bead grm-5jjs) — build output, never committed
 data/descriptor-sources.sha256

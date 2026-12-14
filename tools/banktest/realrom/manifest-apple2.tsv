@@ -1,0 +1,3 @@
+id	title	sha256	mapper	board	golden	loader_opts	member	member_sha256
+apple2_ultima4_ult4	Ultima IV (4am crack).zip	990828860ca0b373b34f7672f07477ed4b15eb51844a40936ca3c65ae09172f7	-	-	apple2_ultima4_ult4.dump	-	Ultima IV (4am crack)/Ultima IV (4am crack) side A - Program.dsk::U_LT4#062800	5e4f9b270e4a4f308803d429ee245e9c91e1875b4549185e77ad4cdec83325d9
+apple2_ultima5_startup	Ultima V (4am crack).zip	f5a20bec520fe1468605c2f0f555d293ef5c03586bd243c99650816aa81a8ffe	-	-	apple2_ultima5_startup.dump	-	Ultima V (4am crack)/Ultima V (4am crack) disk 1A - Program.dsk::STARTUP#068000	22b86a1f3ba28b805bc485db9c55c3c013a89b2c17eb33f1be232ad3c8324fe4

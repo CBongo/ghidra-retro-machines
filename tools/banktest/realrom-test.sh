@@ -1822,6 +1822,16 @@ extract_member() {
 	rm -f "$out"
 	mkdir -p "$proj"
 	echo "-- $id: extracting member $member from $(basename "$container")" >&2
+	# analyzeHeadless.bat chokes on parentheses in an argument (Apple images are named
+	# "Title (4am crack).zip", and so are their members): stage the container under a safe name
+	# with its extension kept (the file-system probes key on it) and pass `(`/`)` as ~lp~/~rp~.
+	local cext cstage
+	cext="${container##*.}"
+	cstage="$mdir/${safe}.container.${cext}"
+	cp -f "$container" "$cstage"
+	container="$cstage"
+	member="${member//(/~lp~}"
+	member="${member//)/~rp~}"
 	run_headless_timed 1 "extract $id" "$log" "$(native "$proj")" \
 		"$GHIDRA_HEADLESS" "$(native "$proj")" headless \
 		-scriptPath "$(native "$SCRIPT_DIR")" \

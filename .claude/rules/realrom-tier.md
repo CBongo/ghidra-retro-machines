@@ -27,10 +27,11 @@ the same word; the flags were removed in grm-x4y1.5, see below). Sets **compose*
 | `snes-analysis` | 7 | SNES 65816 auto-analysis width census (analysis ON; `W65816WidthDump.java`: instructions by M/X/E context, desync opcodes, vector coverage, call-width disagreements; grm-9nxj.5) |
 | `snes-spc-analysis` | 15 | **OPT-IN**: SNES SPC700 auto-analysis census (the recovered upload is materialized in memory and analysed from the script, `SpcAnalysisRealRomDump.java`: instructions, functions, computed jumps with target counts, RET-trick sites and targets, Error bookmarks; cartridge imported `-noanalysis`; grm-gipk.10). In no group and not in `all`; run only by naming it. |
 | `c64-prg` | 14 | C64 `.prg` real programs (owner kept the first 10 in grm-t3n.1, three more ACS rows G/B/O added in grm-arbi.3 for the Forth layer, plus the first CONTAINER row `c64_acs_kernel` (grm-t3n.3: the decrypted Forth kernel member of ACS1.D64), data/memory-image files included as loader-placement coverage) (`C64PrgLoader`, analysis ON, `C64RealRomDump.java`); ROM dirs from `GRM_C64_ROM_DIR` (`;`-separated); does not refresh the NES staleness stamp |
+| `apple2` | 2 | Apple II real programs from 4am-crack zips (Ultima IV side A `U_LT4`, Ultima V disk 1A `STARTUP`; nested member `zip-entry::file`, grm-1.10.18) (`AppleProgramLoader`, analysis ON, `Apple2RealRomDump.java`); ROM dirs from `GRM_APPLE2_ROM_DIR` (`;`-separated); no staleness stamp |
 | `spc-snap` | 11 | **OPT-IN**: real `.spc` sound-state snapshots from the owner's corpus (`SpcSnapshotLoader`, analysis ON, `SpcSnapRealRomDump.java`: block inventory, ID666 game title, header registers, entry source, recovered stack-chain frames and their stop reason, SPC_ENTRY/SPC_RET_n/SPC_CALLEE_n seeds with decoded mnemonic, instruction/function/Error counts, whether the outermost frame sits in a loop; grm-c9d.9). ROM dirs from `GRM_SPC_SNAP_DIR` (`;`-separated, indexed at depth 1, `.spc` only). In no group and not in `all`; run only by naming it. Run it after changing `SpcSnapshotLoader` or `SpcStackChain`. |
 | `nes` | 37 | platform group: every NES set (`nes-curated` + `nes-gme`) |
 | `snes` | 29 | platform group: every SNES set (`snes-cart` + `snes-spc` + `snes-analysis`; the latter two are `snes-*` sub-platforms because each needs its own dump script) |
-| `all` | 80 | every set on every platform EXCEPT opt-in sets (`sets.tsv` `opt_in=yes`; today `snes-spc-analysis` and `spc-snap`) |
+| `all` | 82 | every set on every platform EXCEPT opt-in sets (`sets.tsv` `opt_in=yes`; today `snes-spc-analysis` and `spc-snap`) |
 
 **Change-scoped selection (bead grm-949h.12).** `realrom-test.sh check changed [--base <ref>]` is a pseudo-set: it
 diffs the merge-base of `--base` (default `origin/main`, then `main`) to the working tree, adds untracked files, and
@@ -66,7 +67,7 @@ aliases since grm-ughg). They are now ordinary unknown options: exit 2, with an 
 replacement. Type the set positionally instead: `--gme` → `nes-gme`, `--all` → `nes` (both NES
 manifests, 37 rows today — what `--all` always meant), `--snes` → `snes`; an unflagged run used to
 mean `nes-curated` and is now spelled `nes-curated`. The bare word `all` spans every platform except opt-in sets
-(80 rows; `snes-spc-analysis` must be named), because a word that didn't mean what it said is what grm-ughg was filed to fix.
+(82 rows; `snes-spc-analysis` must be named), because a word that didn't mean what it said is what grm-ughg was filed to fix.
 `ab-test.sh` takes the same positional SET names and forwards them to `realrom-test.sh`;
 `realrom-test.sh ids [SET ...]` prints a set's row ids (read-only, instant).
 

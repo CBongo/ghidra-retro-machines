@@ -8,3 +8,4 @@ snes-analysis	snes-analysis	manifest-snes-analysis.tsv	*	SNES 65816 auto-analysi
 snes-spc-analysis	snes-spc-analysis	manifest-snes-spc-analysis.tsv	*	SNES SPC700 AUTO-ANALYSIS census (materialized SPC700 program analysed in memory: instructions, functions, computed jumps, RET-trick sites; bead grm-gipk.10). OPT-IN: not in snes/all, name it explicitly	yes
 c64-prg	c64	manifest-c64.tsv	*	C64 .prg real-program rows (PROVISIONAL picks, grm-t3n.1; analysis ON, RealRomDump)	no
 spc-snap	spc-snap	manifest-spc-snap.tsv	*	SNES .spc sound-state snapshots from the owner corpus (SpcSnapshotLoader, analysis ON, stack-chain entry recovery; bead grm-c9d.9). OPT-IN: not in all, name it explicitly	yes
+apple2	apple2	manifest-apple2.tsv	*	Apple II real programs extracted from 4am-crack disk images in zip containers (nested zip -> .dsk -> file via FSRL; AppleProgramLoader, analysis ON, Apple2RealRomDump.java; bead grm-1.10.18)	no

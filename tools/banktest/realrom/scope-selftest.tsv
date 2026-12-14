@@ -36,10 +36,10 @@ src/main/java/retromachines/SnesRomLoader.java	snes
 data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
 src/main/java/retromachines/NesRomLoader.java	nes
-src/main/java/retromachines/StoredValueScanner.java	nes c64-prg
-src/main/java/retromachines/RegisterWriteBankSwitchStrategy.java	nes c64-prg
-src/main/java/retromachines/MosConstantReferenceAnalyzer.java	nes c64-prg
-data/languages/6502core.sinc	nes c64-prg
+src/main/java/retromachines/StoredValueScanner.java	nes c64-prg apple2
+src/main/java/retromachines/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2
+src/main/java/retromachines/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
+data/languages/6502core.sinc	nes c64-prg apple2
 src/main/java/retromachines/C64PrgLoader.java	c64-prg
 data/languages/6510.slaspec	c64-prg
 machines/nes-mmc3.yaml	nes
@@ -54,9 +54,12 @@ ghidra_scripts/ExportGameDescriptor.java	all
 machines/games/smb3.yaml	all
 # union of several paths is exercised by the CLI, not here; one opt-in kept beside `all`:
 data/languages/spc700.slaspec	snes-spc snes-spc-analysis spc-snap
-src/main/java/retromachines/AppleProgramLoader.java	none
-src/main/java/retromachines/data/TerminatedAppleStringDataType.java	none
-machines/fragments/apple2-common.yaml	none
-machines/apple2e.yaml	none
-src/main/java/retromachines/ProdosImage.java	none
-src/main/java/retromachines/ProdosFileSystem.java	none
+src/main/java/retromachines/AppleProgramLoader.java	apple2
+src/main/java/retromachines/data/TerminatedAppleStringDataType.java	apple2
+machines/fragments/apple2-common.yaml	apple2
+machines/apple2e.yaml	apple2
+src/main/java/retromachines/ProdosImage.java	apple2
+src/main/java/retromachines/ProdosFileSystem.java	apple2
+tools/banktest/realrom/manifest-apple2.tsv	apple2
+tools/banktest/Apple2RealRomDump.java	apple2
+tools/banktest/ExtractContainerMember.java	c64-prg apple2

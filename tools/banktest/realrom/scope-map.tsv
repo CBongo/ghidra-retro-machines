@@ -24,6 +24,7 @@ tools/banktest/realrom/manifest-snes-analysis.tsv	snes-analysis	the 65816 width-
 tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis	the SPC700 analysis manifest (opt-in)
 tools/banktest/realrom/manifest-c64.tsv	c64-prg	the C64 manifest
 tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest (opt-in)
+tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
 tools/banktest/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
@@ -34,6 +35,8 @@ tools/banktest/SpcUploadRealRomDump.java	snes-spc	the SPC upload dump script
 tools/banktest/W65816WidthDump.java	snes-analysis	the 65816 width-census dump script
 tools/banktest/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
 tools/banktest/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
+tools/banktest/Apple2RealRomDump.java	apple2	the Apple II dump script
+tools/banktest/ExtractContainerMember.java	c64-prg apple2	container-member extractor (D64 and nested zip/.dsk rows)
 tools/banktest/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
@@ -47,16 +50,16 @@ data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: 
 src/main/java/retromachines/Spc*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
 # --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
 src/main/java/retromachines/Nes*	nes	NES loader, board registry and banking analyzer
-src/main/java/retromachines/BoardBankAnalyzer.java|src/main/java/retromachines/BoardDescriptorModel.java|src/main/java/retromachines/BoardStateFields.java|src/main/java/retromachines/*BankSwitchStrategy.java|src/main/java/retromachines/BankStrategyRegistry.java|src/main/java/retromachines/StoredValueScanner.java	nes c64-prg	bank-switch analysis (grm-6kv: `check nes` is required for these)
-src/main/java/retromachines/Mos*|src/main/java/retromachines/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg	6502-family analysis and language
+src/main/java/retromachines/BoardBankAnalyzer.java|src/main/java/retromachines/BoardDescriptorModel.java|src/main/java/retromachines/BoardStateFields.java|src/main/java/retromachines/*BankSwitchStrategy.java|src/main/java/retromachines/BankStrategyRegistry.java|src/main/java/retromachines/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
+src/main/java/retromachines/Mos*|src/main/java/retromachines/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
 data/languages/6510*|src/main/java/retromachines/C64*|src/main/java/retromachines/C128*|src/main/java/retromachines/Pet*|src/main/java/retromachines/Cbm*|src/main/java/retromachines/D64*|src/main/java/retromachines/AbstractCbm*|src/main/java/retromachines/Forth*|src/main/java/retromachines/Basic*|src/main/java/retromachines/EaBoot*	c64-prg	C64/CBM loaders, BASIC and Forth analyzers
 # --- machine descriptors compiled into the extension ------------------------------------------------------
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg	C64/CBM machine and game descriptors
-# --- Apple II (no real-ROM rows yet: grm-1.10.18) --------------------------------------------------------
-src/main/java/retromachines/Apple*|src/main/java/retromachines/data/*AppleString*|src/main/java/retromachines/Dos33*|src/main/java/retromachines/Prodos*|machines/apple2*|machines/fragments/apple2*	none	Apple II loader, DOS 3.3 and ProDOS file systems and descriptors: no real-ROM row imports an Apple program yet, and every row pins its own loader (platforms.tsv), so nothing here can move a dump; the apple-loader chunk and JUnit cover it. Revisit when grm-1.10.18 adds the first Apple row
+# --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
+src/main/java/retromachines/Apple*|src/main/java/retromachines/data/*AppleString*|src/main/java/retromachines/Dos33*|src/main/java/retromachines/Prodos*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
 src/main/java/retromachines/BankContext.java|src/main/java/retromachines/BankState.java|src/main/java/retromachines/BankDataflowEngine.java|src/main/java/retromachines/JumpTable*|src/main/java/retromachines/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
 # --- catch-all: anything unclassified runs everything -------------------------------------------------------
