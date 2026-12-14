@@ -248,7 +248,30 @@ descriptors. Its default comes from the evidence above. The offered load specs a
 of those machines, with the default machine's language preferred, and `validateOptions` rejects
 a machine whose CPU differs from the chosen language. Bead: `grm-1.10.24`.
 
-Until `grm-1.10.2` bundles a 65C02 language, only the NMOS IIe can be loaded with a correct CPU.
+**As shipped (`grm-1.10.24`)**, `AppleMachineEvidence` + `AppleProgramLoader`:
+- Option **Machine**: `iie`, `iie-enhanced`, `iic`; empty or `auto` takes the evidence default. The
+  tooltip says what auto picked and why. A language chosen in the dialog that is the other CPU
+  overrides auto, so auto never conflicts; an *explicit* machine whose CPU differs from the
+  language is rejected by `validateOptions` and by `load()` (shared `placementError`).
+- Default order: 800K container -> IIc; else at least 2 distinct reached 65C02-only instructions
+  -> enhanced IIe; else unenhanced IIe. The preferred load spec is the default machine's language.
+- **65C02 scan**: a flow scan from the entry (BIN: load address; SYS: $2000; BAS and raw files
+  have no entry and are not scanned), following fall-through, both branch ways, BRA, direct JMP
+  and JSR, at most 4096 instructions. Paths stop at RTS/RTI/BRK, indirect JMP, the image's edge or
+  an undefined opcode (NMOS illegals count as undefined, never as evidence). `JSR $BF00` skips its
+  3 inline bytes. Two hits, not one, because data after a JSR that does not return (inline text:
+  `Z` with the high bit is $DA, PHX) decodes as plausible code; the fallback is the IIe anyway.
+- **800K rule**: the provider's FSRL parent chain is walked (up to 4 containers: the file's
+  filesystem's container file, then its container's); a container whose length is exactly 819200
+  gives the IIc. The length is read through `FileSystemService.getByteProvider`, which serves a
+  mounted container from the file cache. Any failure counts as unknown and skips the rule. A raw
+  file opened directly (no container) cannot trigger it, and nothing detects an 800K image whose
+  own file is the program (it is not a program).
+- The decision is recorded in Program Info `Retro Machines.Apple Machine Evidence`.
+- **Waits on `grm-1.10.13`** (no `apple2gs` descriptor): the IIgs is not offered or defaulted.
+  `AppleMachineEvidence.has65816Evidence` is a stub returning false and the 800K rule returns the
+  IIc with a TODO; once the descriptor exists, add the machine, detect S16 ($B3) / OMF / REP, SEP,
+  XCE at the entry, and return the IIgs for them. `AppleProgramFile` does not claim S16 files yet.
 
 ## 10. IIgs: flat regions, as the SNES
 

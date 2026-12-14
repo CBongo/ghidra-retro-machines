@@ -49,11 +49,15 @@ import ghidra.util.exception.CancelledException;
  * ROM slots, symbols) is {@link AbstractDescriptorProgramLoader}'s; this class knows the file
  * forms ({@link AppleProgramFile}) and the entry points.
  * <p>
- * <b>Machines.</b> The IIe (unenhanced, NMOS 6502, {@code apple2e}) is the preferred and default
- * spec; the 65C02 spec defaults to the enhanced IIe ({@code apple2e-enhanced}). The enhanced IIe
- * and the IIc share the 65C02 language, and a load spec is keyed on language alone, so the IIc
- * ({@code apple2c}) is chosen with the {@code Machine} option. The evidence-based picker is
- * grm-1.10.24.
+ * <b>Machines (grm-1.10.24).</b> The default is the unenhanced IIe (NMOS 6502, {@code apple2e}),
+ * moved up only on evidence ({@link AppleMachineEvidence}): 65C02-only instructions reached from
+ * the entry point give the enhanced IIe ({@code apple2e-enhanced}), a file inside an 800K image
+ * gives the IIc ({@code apple2c}); the IIgs waits on grm-1.10.13. The preferred load spec is the
+ * default machine's language. The enhanced IIe and the IIc share the 65C02 language, and a load
+ * spec is keyed on language alone, so the {@code Machine} option picks among them; empty means
+ * auto (the evidence default, unless the chosen language is the other CPU). An explicit machine
+ * whose CPU differs from the language is rejected by {@code validateOptions} and {@code load}.
+ * Which rule decided is recorded in the {@value #MACHINE_EVIDENCE_PROPERTY} Program Info property.
  * <p>
  * <b>Where bytes land.</b> A window with several RAM occupants takes the program in the one the
  * window's select row writes at reset (main RAM), see
@@ -83,6 +87,8 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	/** Program Info properties recording what the file said about itself. */
 	static final String FILE_TYPE_PROPERTY = "Retro Machines.Apple File Type";
 	static final String AUX_TYPE_PROPERTY = "Retro Machines.Apple Aux Type";
+	/** Which evidence rule (or the Machine option) picked the machine, see AppleMachineEvidence. */
+	static final String MACHINE_EVIDENCE_PROPERTY = "Retro Machines.Apple Machine Evidence";
 
 	private static final String COMPILER_SPEC_ID = "default";
 	private static final String FALLBACK_LANGUAGE_ID = "6502:LE:16:nmos";
@@ -91,20 +97,23 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	/** The three machines the descriptors define. */
 	enum Machine {
 		/** The unenhanced IIe: the default. */
-		IIE("apple2e", "iie", "Apple IIe"),
+		IIE("apple2e", "iie", "Apple IIe", false),
 		/** The enhanced IIe (65C02). */
-		IIE_ENHANCED("apple2e-enhanced", "iie-enhanced", "Apple IIe (enhanced)"),
+		IIE_ENHANCED("apple2e-enhanced", "iie-enhanced", "Apple IIe (enhanced)", true),
 		/** The IIc (65C02). */
-		IIC("apple2c", "iic", "Apple IIc");
+		IIC("apple2c", "iic", "Apple IIc", true);
 
 		final String id;
 		final String optionValue;
 		final String display;
+		/** True for the 65C02 machines, whose LoadSpec language is the 65C02 one. */
+		final boolean cmos;
 
-		Machine(String id, String optionValue, String display) {
+		Machine(String id, String optionValue, String display, boolean cmos) {
 			this.id = id;
 			this.optionValue = optionValue;
 			this.display = display;
+			this.cmos = cmos;
 		}
 
 		String mapPath() {
@@ -164,29 +173,63 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
+	private static boolean specIsCmos(LoadSpec spec) {
+		return spec != null && spec.getLanguageCompilerSpec() != null &&
+			spec.getLanguageCompilerSpec().languageID.getIdAsString().contains(":65c02");
+	}
+
 	/** The machine a spec's language implies: 65C02 is the enhanced IIe, anything else the IIe. */
 	private static Machine machineOfSpec(LoadSpec spec) {
-		if (spec != null && spec.getLanguageCompilerSpec() != null &&
-			spec.getLanguageCompilerSpec().languageID.getIdAsString().contains(":65c02")) {
-			return Machine.IIE_ENHANCED;
-		}
-		return Machine.IIE;
+		return specIsCmos(spec) ? Machine.IIE_ENHANCED : Machine.IIE;
+	}
+
+	/** A machine and the reason it was chosen, for Program Info. */
+	private record Choice(Machine machine, String rule) {
 	}
 
 	/**
-	 * The machine the import uses: the {@code Machine} option when set, else the spec's.
-	 *
-	 * @return the machine, or null when the option names none
+	 * The evidence default for a file (grm-1.10.24): see {@link AppleMachineEvidence}. BIN and SYS
+	 * files are scanned from their entry point; BAS and raw files have no entry and only the
+	 * container rule can move them.
 	 */
-	private static Machine machineOf(List<Option> options, LoadSpec spec) {
+	static AppleMachineEvidence.Result evidenceFor(ByteProvider provider) throws IOException {
+		long container = AppleMachineEvidence.containerLength(provider);
+		AppleProgramFile file = AppleProgramFile.parse(provider);
+		if (file == null || file.kind() == AppleProgramFile.Kind.BAS || file.dataLength() <= 0) {
+			return AppleMachineEvidence.classify(null, 0, -1, container);
+		}
+		int length = (int) Math.min(file.dataLength(), RAW_MAX_LENGTH);
+		byte[] data = provider.readBytes(file.dataOffset(), length);
+		return AppleMachineEvidence.classify(data, (int) file.loadAddress(),
+			(int) file.loadAddress(), container);
+	}
+
+	/**
+	 * The machine the import uses. An explicit {@code Machine} option wins. Empty or {@code auto}
+	 * is the evidence default, unless the chosen language is the other CPU (the user picked the
+	 * language in the dialog), in which case the language's machine is used so that auto never
+	 * conflicts with the language.
+	 *
+	 * @return the choice, or null when the option names no machine
+	 */
+	private static Choice choose(ByteProvider provider, List<Option> options, LoadSpec spec)
+			throws IOException {
 		String text = OptionUtils.getOption(MACHINE_OPTION_NAME, options, "");
 		String norm = text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
 		if (norm.isEmpty() || norm.equals("auto")) {
-			return machineOfSpec(spec);
+			AppleMachineEvidence.Result evidence = evidenceFor(provider);
+			if (spec == null || evidence.machine().cmos == specIsCmos(spec)) {
+				return new Choice(evidence.machine(), evidence.rule());
+			}
+			Machine m = machineOfSpec(spec);
+			return new Choice(m, "language " +
+				spec.getLanguageCompilerSpec().languageID.getIdAsString() +
+				" selected over the evidence default " + evidence.machine().display + " (" +
+				evidence.rule() + ")");
 		}
 		for (Machine m : Machine.values()) {
 			if (norm.equals(m.optionValue) || norm.equals(m.id)) {
-				return m;
+				return new Choice(m, "Machine option: " + m.optionValue);
 			}
 		}
 		return null;
@@ -200,7 +243,9 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		if (!claimed && (length == 0 || length > RAW_MAX_LENGTH)) {
 			return specs;
 		}
-		// IIe and enhanced IIe have distinct languages; the IIc shares the enhanced IIe's.
+		// IIe and enhanced IIe have distinct languages; the IIc shares the enhanced IIe's. The
+		// spec preferred is the language of the evidence default machine.
+		boolean defaultCmos = claimed && evidenceFor(provider).machine().cmos;
 		for (Machine m : List.of(Machine.IIE, Machine.IIE_ENHANCED)) {
 			String language = FALLBACK_LANGUAGE_ID;
 			try {
@@ -212,7 +257,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			}
 			specs.add(new LoadSpec(this, 0,
 				new LanguageCompilerSpecPair(language, COMPILER_SPEC_ID),
-				claimed && m == Machine.IIE));
+				claimed && m.cmos == defaultCmos));
 		}
 		return specs;
 	}
@@ -220,6 +265,13 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	@Override
 	public List<Option> getDefaultOptions(ByteProvider provider, LoadSpec loadSpec,
 			DomainObject domainObject, boolean loadIntoProgram, boolean mirrorFsLayout) {
+		Choice auto;
+		try {
+			auto = choose(provider, List.of(), loadSpec);
+		}
+		catch (IOException e) {
+			auto = new Choice(machineOfSpec(loadSpec), "evidence unreadable: " + e.getMessage());
+		}
 		List<Option> options = withMachine(machineOfSpec(loadSpec),
 			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 				mirrorFsLayout));
@@ -227,7 +279,9 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				.value("")
 				.commandLineArgument(MACHINE_CMD_ARG)
 				.description(OptionTooltip.of("Machine descriptor to build: iie, iie-enhanced or " +
-					"iic. Empty takes it from the selected language (65C02 is the enhanced IIe).",
+					"iic. Empty (auto) picks from evidence, and picked " + auto.machine().display +
+					": " + auto.rule() + ". A language that is the other CPU overrides auto; " +
+					"an explicit machine must match the language's CPU.",
 					MACHINE_CMD_ARG + " iic"))
 				.build());
 		options.add(Option.newString(LOAD_ADDRESS_OPTION_NAME)
@@ -243,8 +297,15 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	/** One check shared by the GUI's validateOptions and load(): null when the import can go. */
 	private static String placementError(ByteProvider provider, List<Option> options,
 			LoadSpec spec) throws IOException {
-		if (machineOf(options, spec) == null) {
+		Choice choice = choose(provider, options, spec);
+		if (choice == null) {
 			return MACHINE_OPTION_NAME + ": expected iie, iie-enhanced or iic";
+		}
+		if (spec != null && spec.getLanguageCompilerSpec() != null &&
+			choice.machine().cmos != specIsCmos(spec)) {
+			return MACHINE_OPTION_NAME + ": " + choice.machine().display + " is a " +
+				(choice.machine().cmos ? "65C02" : "NMOS 6502") + " machine but the language is " +
+				spec.getLanguageCompilerSpec().languageID.getIdAsString();
 		}
 		if (AppleProgramFile.parse(provider) != null) {
 			return null;
@@ -275,7 +336,13 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		catch (IOException e) {
 			return "Failed to read " + provider.getName() + ": " + e.getMessage();
 		}
-		Machine machine = machineOf(options, loadSpec);
+		Machine machine;
+		try {
+			machine = choose(provider, options, loadSpec).machine();
+		}
+		catch (IOException e) {
+			return "Failed to read " + provider.getName() + ": " + e.getMessage();
+		}
 		return withMachine(machine,
 			() -> super.validateOptions(provider, loadSpec, options, program));
 	}
@@ -283,17 +350,18 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	@Override
 	protected void load(Program program, ImporterSettings settings)
 			throws CancelledException, IOException {
-		Machine machine = machineOf(settings.options(), settings.loadSpec());
 		String error = placementError(settings.provider(), settings.options(), settings.loadSpec());
 		if (error != null) {
 			throw new IOException(error);
 		}
-		Machine selected = machine;
+		Choice choice = choose(settings.provider(), settings.options(), settings.loadSpec());
+		Machine selected = choice.machine();
+		String rule = choice.rule();
 		IOException[] failure = new IOException[1];
 		CancelledException[] cancelled = new CancelledException[1];
 		withMachine(selected, () -> {
 			try {
-				loadWithMachine(program, settings, selected);
+				loadWithMachine(program, settings, selected, rule);
 			}
 			catch (IOException e) {
 				failure[0] = e;
@@ -311,8 +379,8 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	private void loadWithMachine(Program program, ImporterSettings settings, Machine machine)
-			throws CancelledException, IOException {
+	private void loadWithMachine(Program program, ImporterSettings settings, Machine machine,
+			String rule) throws CancelledException, IOException {
 		ByteProvider provider = settings.provider();
 		MessageLog log = settings.log();
 		Map<String, RomSource> romPaths = readRomPaths(settings);
@@ -371,6 +439,8 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				slices, dataLength != 0, log);
 			applySymbolSets(program, baseSpace, map, settings, log);
 
+			program.getOptions(Program.PROGRAM_INFO).setString(MACHINE_EVIDENCE_PROPERTY,
+				machine.display + ": " + rule);
 			if (file != null) {
 				var info = program.getOptions(Program.PROGRAM_INFO);
 				info.setString(FILE_TYPE_PROPERTY,
