@@ -242,6 +242,8 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		private final Map<Address, Integer> inline = new LinkedHashMap<>();
 		/** Where the caller knows the inline bytes' layout (a descriptor fact), element by element. */
 		private final Map<Address, List<DataType>> layouts = new LinkedHashMap<>();
+		/** Inline bytes that are one (dynamic-length) string, typed whole (grm-1.10.34). */
+		private final Map<Address, DataType> strings = new LinkedHashMap<>();
 		/** 65816: the E/M/X each continuation inherits from its call, stamped before decode. */
 		private final Map<Address, Map<Register, BigInteger>> context = new LinkedHashMap<>();
 		private int sites;
@@ -293,10 +295,33 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 			disassemble.add(target);
 		}
 
+		/**
+		 * As {@link #plan(Program, Instruction, int)}, with the {@code skip} inline bytes typed as
+		 * one {@code string} (a string data type whose length is the byte count).
+		 */
+		void planString(Program program, Instruction call, int skip, DataType string) {
+			plan(program, call, skip);
+			Address after = call.getMaxAddress().next();
+			if (after != null && inline.containsKey(after)) {
+				strings.put(after, string);
+			}
+		}
+
 		int apply(Program program, TaskMonitor monitor) throws CancelledException {
 			clearFlows(program, clear, monitor);
 			for (Map.Entry<Address, Integer> e : inline.entrySet()) {
 				int n = e.getValue();
+				DataType string = strings.get(e.getKey());
+				if (string != null) {
+					try {
+						DataUtilities.createData(program, e.getKey(), string, n,
+							ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+					}
+					catch (CodeUnitInsertionException ex) {
+						// something else flows into the bytes as code: leave it
+					}
+					continue;
+				}
 				List<DataType> layout = layouts.get(e.getKey());
 				if (layout != null) {
 					layInline(program, e.getKey(), layout);

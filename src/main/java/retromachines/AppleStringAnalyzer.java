@@ -96,6 +96,16 @@ public class AppleStringAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
+	/** True when the descriptor declares Apple II text (the gate other Apple analyzers share). */
+	static boolean isAppleTextProgram(Program program) {
+		try {
+			return minLength(program) > 0;
+		}
+		catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
 	/** The descriptor's minimum run length, or 0 when the program is not opted in. */
 	private static int minLength(Program program) throws IOException {
 		String mapPath = program.getOptions(Program.PROGRAM_INFO).getString(
