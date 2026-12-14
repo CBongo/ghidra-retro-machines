@@ -249,7 +249,8 @@ FORCED=()
 # content-addressed cache and `bless` reuses it -- but ONLY when the cache key
 # still matches the current inputs, so a stale candidate is never blessed.
 #
-# The key folds in everything that can change a dump: the fixture bytes, the
+# The key folds in everything that can change a dump: the row name, the fixture's
+# file name and bytes, the
 # loader name, the loader options (each existing-file argument replaced by its
 # own hash so a volatile per-run mktemp path does not perturb the key), the
 # VerifyBankTest dump script, the installed extension's identity, and the
@@ -280,12 +281,19 @@ normalize_opts() {
 }
 
 cache_key() {
-	# args: fixture loader extra hargs pargs  ->  sha256 key on stdout, or empty if disabled
-	local fixture="$1" loader="$2" extra="$3" hargs="${4:-}" pargs="${5:-}"
+	# args: name fixture loader extra hargs pargs  ->  sha256 key on stdout, or empty if disabled
+	local name="$1" fixture="$2" loader="$3" extra="$4" hargs="${5:-}" pargs="${6:-}"
 	command -v sha256sum >/dev/null 2>&1 || { printf ''; return 0; }
 	[ -n "$EXT_ID" ] || { printf ''; return 0; }
 	[ -n "$TOOLCHAIN_ID" ] || { printf ''; return 0; }
 	{
+		# The row name and the fixture's file NAME, not only its bytes (bead grm-k160): a loader
+		# can read the file name (the Apple NAME#TTAAAA type suffix), so two rows over identical
+		# bytes produce different dumps, and without these terms the second row's bless reused the
+		# first row's candidate. The row name also keeps two rows that differ only in a term this
+		# key does not see from ever sharing an entry.
+		printf 'name:%s\n' "$name"
+		printf 'fixturename:%s\n' "$(basename "$fixture")"
 		printf 'fixture:'; sha256sum "$fixture" | cut -d' ' -f1
 		printf 'loader:%s\n' "$loader"
 		printf 'opts:%s\n' "$(normalize_opts "$extra")"
@@ -598,7 +606,7 @@ flush_subqueue() {
 run_one() {
 	local name="$1" fixture="$2" loader="$3" extra="${4:-}" hargs="${5:-}" pargs="${6:-}"
 	local key cached
-	key="$(cache_key "$fixture" "$loader" "$extra" "$hargs" "$pargs")"
+	key="$(cache_key "$name" "$fixture" "$loader" "$extra" "$hargs" "$pargs")"
 	# GRM_NO_CACHE=1 (set by the caller around one run_one): this run PRODUCES a file a later row
 	# consumes (descexporttest's exported YAML, grm-hb6.17), so a cached candidate -- which skips
 	# the import and therefore the file -- must never stand in for it, in check or in bless. An

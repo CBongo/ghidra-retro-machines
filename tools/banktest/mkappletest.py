@@ -16,9 +16,11 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
   - appledsktest.dsk        a DOS 3.3 disk holding one B member APPLEDSKTEST (load $2000),
                             drilled into through Dos33FileSystem (built by mkdos33test.py)
 
-The 16-byte program is A9 00 60 01 02 ... 0D everywhere, except that byte 8 is a per-fixture tag:
-run-banktest.sh's candidate cache keys on the fixture's bytes, so two fixtures with identical
-content would share one cached dump and the second would be blessed with the first's output.
+The 16-byte program is A9 00 60 01 02 ... 0D everywhere, except that byte 8 is a per-fixture tag.
+The tag was a workaround: run-banktest.sh's candidate cache once keyed on the fixture's bytes
+alone, so two fixtures with identical content shared one cached dump and the second was blessed
+with the first's output. The key now also holds the row name and file name (grm-k160); the tags
+stay so the goldens do not move.
 """
 
 import os
