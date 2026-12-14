@@ -249,12 +249,13 @@ of those machines, with the default machine's language preferred, and `validateO
 a machine whose CPU differs from the chosen language. Bead: `grm-1.10.24`.
 
 **As shipped (`grm-1.10.24`)**, `AppleMachineEvidence` + `AppleProgramLoader`:
-- Option **Machine**: `iie`, `iie-enhanced`, `iic`; empty or `auto` takes the evidence default. The
+- Option **Machine**: `iie`, `iie-enhanced`, `iic`, `iigs` (the last since `grm-1.10.13`); empty or
+  `auto` takes the evidence default. The
   tooltip says what auto picked and why. A language chosen in the dialog that is the other CPU
   overrides auto, so auto never conflicts; an *explicit* machine whose CPU differs from the
   language is rejected by `validateOptions` and by `load()` (shared `placementError`).
-- Default order: 800K container -> IIc; else at least 2 distinct reached 65C02-only instructions
-  -> enhanced IIe; else unenhanced IIe. The preferred load spec is the default machine's language.
+- Default order: 65816 evidence -> IIgs; else 800K container -> IIc; else at least 2 distinct
+  reached 65C02-only instructions -> enhanced IIe; else unenhanced IIe. The preferred load spec is the default machine's language.
 - **65C02 scan**: a flow scan from the entry (BIN: load address; SYS: $2000; BAS and raw files
   have no entry and are not scanned), following fall-through, both branch ways, BRA, direct JMP
   and JSR, at most 4096 instructions. Paths stop at RTS/RTI/BRK, indirect JMP, the image's edge or
@@ -268,10 +269,19 @@ a machine whose CPU differs from the chosen language. Bead: `grm-1.10.24`.
   file opened directly (no container) cannot trigger it, and nothing detects an 800K image whose
   own file is the program (it is not a program).
 - The decision is recorded in Program Info `Retro Machines.Apple Machine Evidence`.
-- **Waits on `grm-1.10.13`** (no `apple2gs` descriptor): the IIgs is not offered or defaulted.
-  `AppleMachineEvidence.has65816Evidence` is a stub returning false and the 800K rule returns the
-  IIc with a TODO; once the descriptor exists, add the machine, detect S16 ($B3) / OMF / REP, SEP,
-  XCE at the entry, and return the IIgs for them. `AppleProgramFile` does not claim S16 files yet.
+- **IIgs (`grm-1.10.13`)**: `apple2gs` is a fourth machine, offered as a third load spec (language
+  `65816:LE:24:retro`, the SNES language). Evidence (`AppleMachineEvidence.has65816Evidence`), the
+  strongest rule and ahead of the 800K one, is either a ProDOS file type of $B3 (S16) or $B5
+  (EXE), read from the name suffix or AppleSingle without claiming the file, or a 65816 opcode
+  that the entry flow scan stops at: `XCE` ($FB) right after a reached `CLC`/`SEC`, or `REP`/`SEP`
+  ($C2/$E2) with operand $10, $20 or $30. Neither opcode exists on the 6502 or 65C02, so 8-bit
+  code never reaches them; the narrow operand test and the CLC/SEC prefix keep stray data from
+  flipping the machine. Long addressing (JSL/JML) is not used as evidence: those opcodes are far
+  commoner in data, and a program that uses them sets its width first. The 800K rule now returns
+  the IIc only when this evidence is absent. **Deferred to `grm-1.10.14`**: `AppleProgramFile`
+  still does not claim S16/EXE files, so an 800K image with an S16 member is not yet imported
+  end to end (the OMF loader must place its segments); the evidence rule and the preferred
+  IIgs load spec for such a file are unit-tested directly.
 
 ## 10. IIgs: flat regions, as the SNES
 
@@ -284,12 +294,34 @@ regions, not windows, for banks $02 up **[schema]**:
 | $00, $01 | fast RAM, with the IIe layout: I/O at $C000-$CFFF and a language card at $D000-$FFFF; setting Shadow register ($C035) bit 6 turns both off and leaves plain RAM |
 | $02-$7F | expansion RAM, as much as is installed |
 | $E0, $E1 | slow (Mega II) RAM; I/O and language card always present |
-| $FE-$FF (ROM 01, 128K); $FC-$FF (ROM 3, 256K, not checked) | ROM; $F0-$FD are reserved for expansion ROM |
+| $FE-$FF (ROM 01, 128K); $FC-$FF (ROM 03, 256K) | ROM; $F0-$FD are reserved for expansion ROM (verified, §13) |
+
+**As shipped (`machines/apple2gs.yaml`, `grm-1.10.13`)**, language `65816:LE:24:retro`:
+
+| Banks | Block(s) | Source |
+|---|---|---|
+| $00 $0000-$BFFF, $C000-$C0FF, $D000-$FFFF | the IIe fragment's windows: home blocks in the base space, aux/language-card occupants as overlays | `fragments/apple2-common.yaml` |
+| $00 $C100-$CFFF | `CX_ROM_00`, kind rom: the internal firmware (slot/internal choice via SLTROMSEL $C02D not modelled) | slice of bank $FF at $C100 |
+| $01 | `RAM_01_LOW` $0000-$BFFF, `IO_01` $C000-$C0FF, `SLOT_01` $C100-$CFFF (io), `LC_01` $D000-$FFFF (ram) | flat; the same bytes as the fragment's aux overlays, held as a second block |
+| $02-$0F | `RAM_FAST_02_0F`: 896K, completing the 1 MiB of a ROM 03 motherboard | MAME `m_motherboard_ram` = 1 MiB for ROM 03 (§13); a ROM 01 board has 256K on board (banks $00/$01/$E0/$E1 only), so there these are expansion RAM |
+| $10-$7F | not declared (expansion RAM, as much as is installed) | Hardware Reference |
+| $E0, $E1 | `RAM_En_LOW` $0000-$BFFF, `IO_En` $C000-$C0FF, `SLOT_En` $C100-$CFFF (io), `LC_En` $D000-$FFFF (ram) | flat |
+| $F0-$FB | not declared (reserved for expansion ROM; ROM 01 reads the floating bus) | Hardware Reference, MAME |
+| $FC-$FD | `ROM_FC_FD` rom, 128K: first half of a ROM 03, uninitialized under ROM 01 | slot `rom_03` offset $00000 |
+| $FE-$FF | `ROM_FE_FF` rom, 128K: all of a ROM 01, top half of a ROM 03 | slot `rom_01` offset $00000, slot `rom_03` offset $20000 |
+
+Two ROM slots, `rom_01` (128K) and `rom_03` (256K), each with `targets:` (§11): the bank $00
+language-card ROM views `ROM_D000` and `ROM_E000` are the top 12K and 8K of bank $FF (offsets
+$1D000/$1E000 in the 128K file, $3D000/$3E000 in the 256K one), and `CX_ROM_00` is bank $FF at
+$C100 (`$1C100`/`$3C100`). Supply whichever the machine has, not both. Not modelled: the ROM
+view and $C100-$CFFF in banks $01/$E0/$E1 (only bank $00 is fed), Shadow bit 6, the `$C035`
+shadowing copy (stays a comment, S5), RAM size differences between ROM 01 and ROM 03 boards.
+The `soft-switch` mechanism is the fragment's, whose addresses are bank-$00 addresses; a
+65816 analysis tracking switches in native mode across banks is `grm-1.10.15`'s audit.
 
 Banks $00/$01 keep the IIe's windows (§2-§7, the same fragment), because 8-bit-style code in those
 banks switches them with the same soft switches. The language-card ROM in banks $00/$01 and
-$E0/$E1 is taken to be the top 12K of bank $FF; this was not found in the reference and must be
-checked in `grm-1.10.13`.
+$E0/$E1 is the top 12K of bank $FF (verified, §13).
 
 **Shadowing** copies writes to the display pages in banks $00/$01 into $E0/$E1. It is the inverse
 of an overlay, and the schema has no mirror or shadow construct **[schema]**
@@ -343,6 +375,30 @@ Checked 2026-12-13 against the OCR text of public copies:
   "reserved" in this draft; later ROMs use it for text page 2). Figure 3-3: the State register at
   $C068. Figure 1-7 and "ROM": ROM in banks $FE-$FF, $F0-$FD reserved for expansion ROM.
 
-Not checked, and left to the bead that uses them: ROM 3's 256K at $FC-$FF and the bank $00
-language-card ROM being the top 12K of bank $FF (`grm-1.10.13`); whether every IIc shipped with a
-CPU lacking the Rockwell bit instructions (`grm-1.10.2`).
+Checked 2026-12-14 (`grm-1.10.13`) against **MAME's `src/mame/apple/apple2gs.cpp`** (master, read
+through its raw source; MAME is an emulator, so these are the facts its authors drove from
+Apple's hardware, not Apple's own text):
+- ROM 03 is installed whole at $FC0000-$FFFFFF (`install_rom(0xfc0000, 0xffffff, m_rom)`), and
+  both ROM versions map $FE0000-$FFFFFF to the same ROM region at offset $20000; banks $F0-$FB
+  read the floating bus under ROM 01. This confirms ROM 03 = 256K at $FC-$FF, ROM 01 = 128K at
+  $FE-$FF.
+- The language-card ROM view in banks $00/$01 reads the ROM region at $3D000 (and $39000 for the
+  alternate bank-switched half), and the $E0/$E1 view computes `m_rom[(offset + 0x3D000) & mask]`:
+  offset $D000 of the view is ROM offset $3D000, which is $FF:D000 in a 256K ROM (and the file
+  offset $1D000 in a 128K one). So the language-card ROM is the top 12K of bank $FF.
+- The internal $C100-$C7FF firmware reads from ROM offset $3C100 (and $C300, $C800 likewise at
+  $3C300/$3C800): the slice of bank $FF at $C100. This is what `CX_ROM_00` holds.
+- Motherboard RAM: 256K (banks $00/$01/$E0/$E1 only) for ROM 01, 1 MiB (banks $00-$0F plus
+  $E0/$E1) for ROM 03 (`m_motherboard_ram` = $20000 or $100000 for the fast banks).
+- Registers named in the symbol set and fields: Shadow $C035 bit 6 = I/O and language-card
+  inhibit for banks $00/$01 (agrees with the Hardware Reference); STATE $C068 bits: 7 ALTZP,
+  6 PAGE2, 5 RAMRD, 4 RAMWRT, 3 language-card read enable (inverted), 2 bank-2 select, 1 ROMBANK,
+  0 INTCXROM (not modelled: the descriptor tracks those switches through the fragment's soft
+  switches, not by reading $C068).
+
+Still NOT checked: ROM 01's file layout in MAME (the 128K ROM 01 is loaded into a 256K region;
+we use the owner's 128K dump layout, last byte = $FF:FFFF, which is how the Hardware Reference
+and the reset vector place it); whether a ROM 01 board really leaves $FC-$FD unmapped on every
+revision; whether the IIgs reset state selects the internal ROM for $C100-$CFFF (the slot ROM
+selection register $C02D is not tracked); whether every IIc shipped with a CPU lacking the
+Rockwell bit instructions (`grm-1.10.2`).

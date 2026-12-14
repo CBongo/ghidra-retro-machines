@@ -15,6 +15,8 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
                             code), then each Apple II string form in a data region (grm-1.10.12)
   - applesingletest.as      AppleSingle (what cc65 emits) holding a BIN with aux type $4000
   - appleromtest#060900     the BIN again, imported with applerom.bin supplied as the IIe ROM
+  - applegstest#060900      BIN at $0900 whose entry is CLC; XCE; REP #$30; RTS: 65816 evidence, so an import with
+                            no language chosen picks the IIgs (grm-1.10.13)
   - applerom.bin            16 KiB synthetic IIe ROM, byte[i] = (i ^ (i >> 8)) & 0xFF
   - applerawtest.bin        a raw headerless image, imported with -loader-loadAddress 6000
   - applenegtest#040000     ProDOS TXT ($04): a type the loader does not claim
@@ -137,6 +139,7 @@ def main():
     bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
     bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
     bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))
+    bankgen.write_bytes(outdir, "applegstest#060900", bytes.fromhex("18fbc23060") + PROGRAM[5:15] + b"\x0d")
     bankgen.write_bytes(outdir, "applerom.bin", bytes((i ^ (i >> 8)) & 0xFF for i in range(0x4000)))
     bankgen.write_bytes(outdir, "applerawtest.bin", program(0x44))
     bankgen.write_bytes(outdir, "applenegtest#040000", b"HELLO, APPLE\r")

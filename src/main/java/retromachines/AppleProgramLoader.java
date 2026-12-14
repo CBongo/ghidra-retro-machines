@@ -52,9 +52,10 @@ import ghidra.util.exception.CancelledException;
  * <b>Machines (grm-1.10.24).</b> The default is the unenhanced IIe (NMOS 6502, {@code apple2e}),
  * moved up only on evidence ({@link AppleMachineEvidence}): 65C02-only instructions reached from
  * the entry point give the enhanced IIe ({@code apple2e-enhanced}), a file inside an 800K image
- * gives the IIc ({@code apple2c}); the IIgs waits on grm-1.10.13. The preferred load spec is the
- * default machine's language. The enhanced IIe and the IIc share the 65C02 language, and a load
- * spec is keyed on language alone, so the {@code Machine} option picks among them; empty means
+ * gives the IIc ({@code apple2c}), and 65816 evidence (an S16 or EXE file type, or REP/SEP/XCE at
+ * the entry) gives the IIgs ({@code apple2gs}, 65816 language, grm-1.10.13). The preferred load
+ * spec is the default machine's language. The enhanced IIe and the IIc share the 65C02 language,
+ * and a load spec is keyed on language alone, so the {@code Machine} option picks among them; empty means
  * auto (the evidence default, unless the chosen language is the other CPU). An explicit machine
  * whose CPU differs from the language is rejected by {@code validateOptions} and {@code load}.
  * Which rule decided is recorded in the {@value #MACHINE_EVIDENCE_PROPERTY} Program Info property.
@@ -94,26 +95,39 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	private static final String FALLBACK_LANGUAGE_ID = "6502:LE:16:nmos";
 	private static final long RAW_MAX_LENGTH = 0x10000;
 
-	/** The three machines the descriptors define. */
+	/** The CPU family a machine's (and a LoadSpec's) language belongs to. */
+	enum Cpu {
+		NMOS("NMOS 6502"), CMOS("65C02"), W65816("65816");
+
+		final String display;
+
+		Cpu(String display) {
+			this.display = display;
+		}
+	}
+
+	/** The four machines the descriptors define. */
 	enum Machine {
 		/** The unenhanced IIe: the default. */
-		IIE("apple2e", "iie", "Apple IIe", false),
+		IIE("apple2e", "iie", "Apple IIe", Cpu.NMOS),
 		/** The enhanced IIe (65C02). */
-		IIE_ENHANCED("apple2e-enhanced", "iie-enhanced", "Apple IIe (enhanced)", true),
+		IIE_ENHANCED("apple2e-enhanced", "iie-enhanced", "Apple IIe (enhanced)", Cpu.CMOS),
 		/** The IIc (65C02). */
-		IIC("apple2c", "iic", "Apple IIc", true);
+		IIC("apple2c", "iic", "Apple IIc", Cpu.CMOS),
+		/** The IIgs (65816, flat regions). */
+		IIGS("apple2gs", "iigs", "Apple IIgs", Cpu.W65816);
 
 		final String id;
 		final String optionValue;
 		final String display;
-		/** True for the 65C02 machines, whose LoadSpec language is the 65C02 one. */
-		final boolean cmos;
+		/** The CPU family, which decides the LoadSpec language the machine can be built under. */
+		final Cpu cpu;
 
-		Machine(String id, String optionValue, String display, boolean cmos) {
+		Machine(String id, String optionValue, String display, Cpu cpu) {
 			this.id = id;
 			this.optionValue = optionValue;
 			this.display = display;
-			this.cmos = cmos;
+			this.cpu = cpu;
 		}
 
 		String mapPath() {
@@ -173,14 +187,25 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	private static boolean specIsCmos(LoadSpec spec) {
-		return spec != null && spec.getLanguageCompilerSpec() != null &&
-			spec.getLanguageCompilerSpec().languageID.getIdAsString().contains(":65c02");
+	/** The CPU family of a spec's language; NMOS when there is no spec. */
+	private static Cpu specCpu(LoadSpec spec) {
+		if (spec == null || spec.getLanguageCompilerSpec() == null) {
+			return Cpu.NMOS;
+		}
+		String id = spec.getLanguageCompilerSpec().languageID.getIdAsString();
+		if (id.startsWith("65816:")) {
+			return Cpu.W65816;
+		}
+		return id.contains(":65c02") ? Cpu.CMOS : Cpu.NMOS;
 	}
 
-	/** The machine a spec's language implies: 65C02 is the enhanced IIe, anything else the IIe. */
+	/** The machine a spec's language implies: 65816 is the IIgs, 65C02 the enhanced IIe, else the IIe. */
 	private static Machine machineOfSpec(LoadSpec spec) {
-		return specIsCmos(spec) ? Machine.IIE_ENHANCED : Machine.IIE;
+		return switch (specCpu(spec)) {
+			case W65816 -> Machine.IIGS;
+			case CMOS -> Machine.IIE_ENHANCED;
+			case NMOS -> Machine.IIE;
+		};
 	}
 
 	/** A machine and the reason it was chosen, for Program Info. */
@@ -194,14 +219,17 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	 */
 	static AppleMachineEvidence.Result evidenceFor(ByteProvider provider) throws IOException {
 		long container = AppleMachineEvidence.containerLength(provider);
+		int type = AppleProgramFile.declaredType(provider);
 		AppleProgramFile file = AppleProgramFile.parse(provider);
 		if (file == null || file.kind() == AppleProgramFile.Kind.BAS || file.dataLength() <= 0) {
-			return AppleMachineEvidence.classify(null, 0, -1, container);
+			return AppleMachineEvidence.classify(null, 0, -1, container, type);
 		}
 		int length = (int) Math.min(file.dataLength(), RAW_MAX_LENGTH);
 		byte[] data = provider.readBytes(file.dataOffset(), length);
-		return AppleMachineEvidence.classify(data, (int) file.loadAddress(),
-			(int) file.loadAddress(), container);
+		int entry = file.kind() == AppleProgramFile.Kind.SYS ? (int) AppleProgramFile.SYS_ADDRESS
+				: (int) file.loadAddress();
+		return AppleMachineEvidence.classify(data, (int) file.loadAddress(), entry, container,
+			type);
 	}
 
 	/**
@@ -218,7 +246,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		String norm = text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replace(' ', '-');
 		if (norm.isEmpty() || norm.equals("auto")) {
 			AppleMachineEvidence.Result evidence = evidenceFor(provider);
-			if (spec == null || evidence.machine().cmos == specIsCmos(spec)) {
+			if (spec == null || evidence.machine().cpu == specCpu(spec)) {
 				return new Choice(evidence.machine(), evidence.rule());
 			}
 			Machine m = machineOfSpec(spec);
@@ -243,10 +271,13 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		if (!claimed && (length == 0 || length > RAW_MAX_LENGTH)) {
 			return specs;
 		}
-		// IIe and enhanced IIe have distinct languages; the IIc shares the enhanced IIe's. The
-		// spec preferred is the language of the evidence default machine.
-		boolean defaultCmos = claimed && evidenceFor(provider).machine().cmos;
-		for (Machine m : List.of(Machine.IIE, Machine.IIE_ENHANCED)) {
+		// IIe, enhanced IIe and IIgs have distinct languages; the IIc shares the enhanced IIe's. The
+		// spec preferred is the language of the evidence default machine. An S16 file is not
+		// claimed (grm-1.10.14 will), but its IIgs spec is still offered and preferred.
+		boolean evidenceKnown = claimed ||
+			AppleMachineEvidence.isOmfLoadType(AppleProgramFile.declaredType(provider));
+		Cpu defaultCpu = evidenceKnown ? evidenceFor(provider).machine().cpu : Cpu.NMOS;
+		for (Machine m : List.of(Machine.IIE, Machine.IIE_ENHANCED, Machine.IIGS)) {
 			String language = FALLBACK_LANGUAGE_ID;
 			try {
 				language = DescriptorResources.resolveLanguageId(
@@ -257,7 +288,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			}
 			specs.add(new LoadSpec(this, 0,
 				new LanguageCompilerSpecPair(language, COMPILER_SPEC_ID),
-				claimed && m.cmos == defaultCmos));
+				evidenceKnown && m.cpu == defaultCpu));
 		}
 		return specs;
 	}
@@ -278,8 +309,8 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		options.add(Option.newString(MACHINE_OPTION_NAME)
 				.value("")
 				.commandLineArgument(MACHINE_CMD_ARG)
-				.description(OptionTooltip.of("Machine descriptor to build: iie, iie-enhanced or " +
-					"iic. Empty (auto) picks from evidence, and picked " + auto.machine().display +
+				.description(OptionTooltip.of("Machine descriptor to build: iie, iie-enhanced, " +
+					"iic or iigs. Empty (auto) picks from evidence, and picked " + auto.machine().display +
 					": " + auto.rule() + ". A language that is the other CPU overrides auto; " +
 					"an explicit machine must match the language's CPU.",
 					MACHINE_CMD_ARG + " iic"))
@@ -299,12 +330,12 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			LoadSpec spec) throws IOException {
 		Choice choice = choose(provider, options, spec);
 		if (choice == null) {
-			return MACHINE_OPTION_NAME + ": expected iie, iie-enhanced or iic";
+			return MACHINE_OPTION_NAME + ": expected iie, iie-enhanced, iic or iigs";
 		}
 		if (spec != null && spec.getLanguageCompilerSpec() != null &&
-			choice.machine().cmos != specIsCmos(spec)) {
+			choice.machine().cpu != specCpu(spec)) {
 			return MACHINE_OPTION_NAME + ": " + choice.machine().display + " is a " +
-				(choice.machine().cmos ? "65C02" : "NMOS 6502") + " machine but the language is " +
+				choice.machine().cpu.display + " machine but the language is " +
 				spec.getLanguageCompilerSpec().languageID.getIdAsString();
 		}
 		if (AppleProgramFile.parse(provider) != null) {

@@ -137,6 +137,56 @@ public class VerifyAppleCriteria extends VerifyBase {
 		}
 	}
 
+	/**
+	 * The IIgs map (bead grm-1.10.13): fixture applegstest, a BIN whose entry is CLC; XCE; REP #$30,
+	 * imported with no language chosen, so the 65816 evidence picks the IIgs and its descriptor.
+	 * Dumps every block (bank $00 windows plus the flat banks above) and the IIgs register labels.
+	 */
+	protected void checkAppleGs() {
+		var info = currentProgram.getOptions(ghidra.program.model.listing.Program.PROGRAM_INFO);
+		String evidence = info.getString("Retro Machines.Apple Machine Evidence", "<none>");
+		println("=== BANKDUMP BEGIN ===");
+		println("FORMAT " + currentProgram.getExecutableFormat() + " language=" +
+			currentProgram.getLanguageID() + " map=" + info.getString("Retro Machine Map", "<none>"));
+		println("EVIDENCE " + evidence);
+		println("BLOCK " + describeBlock(currentProgram.getMemory().getBlock(addr(0x0900))) +
+			" BYTES " + bytesAt(null, 0x0900, 8));
+		for (MemoryBlock m : currentProgram.getMemory().getBlocks()) {
+			println("MAP " + describeBlock(m) + " init=" + m.isInitialized());
+		}
+		for (long a : new long[] { 0xC030, 0xC035, 0xC02D, 0xC068, 0xC080, 0xFFEA, 0xFFFC }) {
+			println("LABEL " + String.format("%04X", a) + " " + primaryName(a));
+		}
+		println("=== BANKDUMP END ===");
+
+		criterion("apple-gs-language", "65816:LE:24:retro".equals(currentProgram.getLanguageID().toString()),
+			currentProgram.getLanguageID().toString());
+		criterion("apple-gs-evidence", evidence.startsWith("Apple IIgs: 65816 opcode"), evidence);
+		criterion("apple-gs-registers", "SHADOW".equals(primaryName(0xC035)) &&
+			"SLTROMSEL".equals(primaryName(0xC02D)) && "SPKR".equals(primaryName(0xC030)),
+			primaryName(0xC035) + "/" + primaryName(0xC02D) + "/" + primaryName(0xC030));
+		StringBuilder detail = new StringBuilder();
+		boolean flat = true;
+		for (String name : new String[] { "RAM_01_LOW", "RAM_FAST_02_0F", "RAM_E0_LOW", "RAM_E1_LOW",
+			"ROM_FC_FD", "ROM_FE_FF" }) {
+			MemoryBlock r = currentProgram.getMemory().getBlock(name);
+			boolean present = r != null && !r.isOverlay();
+			flat &= present;
+			detail.append(name).append('=').append(present ? "ok" : "MISSING").append(' ');
+		}
+		criterion("apple-gs-flat-banks", flat, detail.toString().trim());
+		boolean slotsEmpty = true;
+		detail.setLength(0);
+		for (String rom : new String[] { "ROM_D000", "ROM_E000", "CX_ROM_00", "ROM_FC_FD",
+			"ROM_FE_FF" }) {
+			MemoryBlock r = currentProgram.getMemory().getBlock(rom);
+			boolean empty = r != null && !r.isInitialized();
+			slotsEmpty &= empty;
+			detail.append(rom).append('=').append(empty ? "empty" : "FILLED").append(' ');
+		}
+		criterion("apple-gs-rom-slots-empty", slotsEmpty, detail.toString().trim());
+	}
+
 	private String primaryName(long offset) {
 		Symbol sym = currentProgram.getSymbolTable().getPrimarySymbol(addr(offset));
 		return sym == null ? "<none>" : sym.getName();

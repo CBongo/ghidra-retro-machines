@@ -71,11 +71,16 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 
 	private ProgramDB load(String id, String language, File rom, MessageLog log, byte[] prg)
 			throws Exception {
+		return load(id, language, rom, OPTION, "-loader-romRom", log, prg);
+	}
+
+	private ProgramDB load(String id, String language, File rom, String optionName, String arg,
+			MessageLog log, byte[] prg) throws Exception {
 		ProgramBuilder builder = newBuilder("Test", language);
 		ProgramDB program = builder.getProgram();
 		List<Option> options = new ArrayList<>();
 		if (rom != null) {
-			options.add(new RomFileOption(OPTION, rom.getPath(), "-loader-romRom", "tip"));
+			options.add(new RomFileOption(optionName, rom.getPath(), arg, "tip"));
 		}
 		ImporterSettings settings = new ImporterSettings(
 			new ByteArrayProvider("t.prg", prg), "t.prg", null, null, false, null,
@@ -90,6 +95,8 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		return b.getName() + (b.getStart().getAddressSpace().isOverlaySpace() ? "*" : "") +
 			String.format(" %04X-%04X", b.getStart().getOffset(), b.getEnd().getOffset());
 	}
+
+	private static final String GS = "65816:LE:24:retro";
 
 	private static List<String> blocks(Program p) {
 		List<String> out = new ArrayList<>();
@@ -285,6 +292,105 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		ProgramDB program = load("apple2c", "6502:LE:16:65c02", rom, log);
 		assertFalse(program.getMemory().getBlock("ROM_E000").isInitialized());
 		assertTrue(log.toString(), log.toString().contains("expected 32768"));
+	}
+
+	/**
+	 * grm-1.10.13: the IIgs map. Bank $00 keeps the IIe windows (home blocks in the base space, the
+	 * aux/language-card occupants as overlays); every other bank is a flat region.
+	 */
+	@Test
+	public void appleIIgsHasBank00WindowsAndFlatRegionsAbove() throws Exception {
+		MessageLog log = new MessageLog();
+		ProgramDB program = load("apple2gs", GS, null, log);
+		List<String> blocks = blocks(program);
+		assertHas(blocks, "ZP_MAIN 0000-01FF", "ZP_AUX* 0000-01FF", "RAM_4000_MAIN 4000-BFFF",
+			"IO_PAGE C000-C0FF", "CX_ROM_00 C100-CFFF", "ROM_D000 D000-DFFF", "LC1_AUX* D000-DFFF",
+			"ROM_E000 E000-FFFF",
+			"RAM_01_LOW 10000-1BFFF", "IO_01 1C000-1C0FF", "SLOT_01 1C100-1CFFF", "LC_01 1D000-1FFFF",
+			"RAM_FAST_02_0F 20000-FFFFF",
+			"RAM_E0_LOW E00000-E0BFFF", "IO_E0 E0C000-E0C0FF", "LC_E0 E0D000-E0FFFF",
+			"RAM_E1_LOW E10000-E1BFFF", "IO_E1 E1C000-E1C0FF", "LC_E1 E1D000-E1FFFF",
+			"ROM_FC_FD FC0000-FDFFFF", "ROM_FE_FF FE0000-FFFFFF");
+		for (String name : List.of("ROM_D000", "ROM_E000", "CX_ROM_00", "ROM_FC_FD", "ROM_FE_FF")) {
+			assertFalse(name + " uninitialized", program.getMemory().getBlock(name).isInitialized());
+		}
+		// The IIe $C0xx names apply (one set shared with the IIe) and so do the IIgs-only ones.
+		assertEquals("SPKR", labelAt(program, 0xC030));
+		assertEquals("SHADOW", labelAt(program, 0xC035));
+		assertEquals("SLTROMSEL", labelAt(program, 0xC02D));
+		assertEquals("NEWVIDEO", labelAt(program, 0xC029));
+		assertEquals("VEC_NMI_NATIVE", labelAt(program, 0xFFEA));
+		assertEquals("RESET_VEC", labelAt(program, 0xFFFC));
+	}
+
+	/** $C068 is the IIgs STATE register, not a $C060 mirror: both names are on the address. */
+	@Test
+	public void appleIIgsStateRegisterIsNamed() throws Exception {
+		ProgramDB program = load("apple2gs", GS, null, new MessageLog());
+		Address a = program.getAddressFactory().getDefaultAddressSpace().getAddress(0xC068);
+		List<String> names = new ArrayList<>();
+		for (var sym : program.getSymbolTable().getSymbols(a)) {
+			names.add(sym.getName());
+		}
+		assertTrue(names.toString(), names.contains("STATEREG"));
+	}
+
+	/** The IIgs-only names must not leak into the IIe or the IIc. */
+	@Test
+	public void iigsRegistersAreNotOnTheOtherMachines() throws Exception {
+		for (String id : List.of("apple2e", "apple2e-enhanced", "apple2c")) {
+			String lang = id.equals("apple2e") ? "6502:LE:16:nmos" : "6502:LE:16:65c02";
+			ProgramDB program = load(id, lang, null, new MessageLog());
+			var space = program.getAddressFactory().getDefaultAddressSpace();
+			assertEquals(id, null,
+				program.getSymbolTable().getPrimarySymbol(space.getAddress(0xC035)));
+			assertEquals(id, null,
+				program.getSymbolTable().getPrimarySymbol(space.getAddress(0xC02D)));
+		}
+	}
+
+	@Test
+	public void appleIIgsRom01SlotFeedsTheTopOfBankFF() throws Exception {
+		byte[] file = new byte[0x20000];
+		for (int i = 0; i < file.length; i++) {
+			file[i] = (byte) (i * 3 + (i >> 8) * 17 + (i >> 16) + 5);
+		}
+		File rom = tmp.newFile("rom01.bin");
+		Files.write(rom.toPath(), file);
+		MessageLog log = new MessageLog();
+		ProgramDB program = load("apple2gs", GS, rom, "ROM_01 ROM path", "-loader-rom01Rom", log,
+			new byte[] { 0x01, 0x08 });
+		assertSlice(program, "ROM_FE_FF", file, 0, log);
+		assertSlice(program, "ROM_E000", file, 0x1E000, log);
+		assertSlice(program, "ROM_D000", file, 0x1D000, log);
+		assertSlice(program, "CX_ROM_00", file, 0x1C100, log);
+		// Banks $FC-$FD exist only under ROM 03.
+		assertFalse(program.getMemory().getBlock("ROM_FC_FD").isInitialized());
+		// The language-card view in bank $00 and bank $FF are the same bytes.
+		var ram = program.getAddressFactory().getDefaultAddressSpace();
+		byte[] lc = new byte[1];
+		byte[] ff = new byte[1];
+		program.getMemory().getBlock("ROM_E000").getBytes(ram.getAddress(0xFFFC), lc);
+		program.getMemory().getBlock("ROM_FE_FF").getBytes(ram.getAddress(0xFFFFFC), ff);
+		assertEquals(ff[0], lc[0]);
+	}
+
+	@Test
+	public void appleIIgsRom03SlotFeedsBanksFCToFF() throws Exception {
+		byte[] file = new byte[0x40000];
+		for (int i = 0; i < file.length; i++) {
+			file[i] = (byte) (i * 7 + (i >> 8) * 13 + (i >> 16) * 29 + 1);
+		}
+		File rom = tmp.newFile("rom03.bin");
+		Files.write(rom.toPath(), file);
+		MessageLog log = new MessageLog();
+		ProgramDB program = load("apple2gs", GS, rom, "ROM_03 ROM path", "-loader-rom03Rom", log,
+			new byte[] { 0x01, 0x08 });
+		assertSlice(program, "ROM_FC_FD", file, 0, log);
+		assertSlice(program, "ROM_FE_FF", file, 0x20000, log);
+		assertSlice(program, "ROM_E000", file, 0x3E000, log);
+		assertSlice(program, "ROM_D000", file, 0x3D000, log);
+		assertSlice(program, "CX_ROM_00", file, 0x3C100, log);
 	}
 
 	private static void assertSlice(ProgramDB program, String block, byte[] file, int offset,

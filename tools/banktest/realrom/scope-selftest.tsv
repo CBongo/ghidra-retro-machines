@@ -59,6 +59,7 @@ src/main/java/retromachines/data/TerminatedAppleStringDataType.java	apple2
 src/main/java/retromachines/InlineStringCallAnalyzer.java	apple2
 machines/fragments/apple2-common.yaml	apple2
 machines/apple2e.yaml	apple2
+machines/generated/apple2gs-io.yaml	apple2
 src/main/java/retromachines/ProdosImage.java	apple2
 src/main/java/retromachines/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2

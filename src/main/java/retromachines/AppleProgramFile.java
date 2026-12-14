@@ -100,6 +100,24 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 	}
 
 	/**
+	 * The ProDOS file type the file declares, whether or not it is a claimed type: from an
+	 * AppleSingle File Info entry or a {@code #TTAAAA} name suffix. Used for machine evidence (an
+	 * S16 file is IIgs evidence although the loader does not claim S16 yet, grm-1.10.14).
+	 *
+	 * @return the type byte, or -1 when the file declares none
+	 * @throws IOException if the file cannot be read
+	 */
+	static int declaredType(ByteProvider provider) throws IOException {
+		long[] single = readAppleSingle(provider);
+		if (single != null) {
+			return (int) single[0];
+		}
+		String name = provider.getName();
+		Matcher m = name == null ? null : NAME_SUFFIX.matcher(name);
+		return m != null && m.find() ? Integer.parseInt(m.group(1), 16) : -1;
+	}
+
+	/**
 	 * Parses the CiderPress {@code #TTAAAA} name suffix.
 	 *
 	 * @param name the file name, or null
@@ -130,6 +148,12 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 	}
 
 	private static AppleProgramFile parseAppleSingle(ByteProvider provider) throws IOException {
+		long[] f = readAppleSingle(provider);
+		return f == null ? null : make((int) f[0], (int) f[1], f[2], f[3], true);
+	}
+
+	/** AppleSingle fields as {type, aux & $FFFF, data offset, data length}, or null. */
+	private static long[] readAppleSingle(ByteProvider provider) throws IOException {
 		long length = provider.length();
 		if (length < 26 || be32(provider, 0) != APPLESINGLE_MAGIC) {
 			return null;
@@ -167,7 +191,7 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 		// ProDOS File Info: access (2), file type (2), aux type (4), all big-endian.
 		int type = be16(provider, fileInfo + 2) & 0xFF;
 		long aux = be32(provider, fileInfo + 4) & 0xFFFFFFFFL;
-		return make(type, (int) (aux & 0xFFFF), dataOffset, dataLength, true);
+		return new long[] { type, aux & 0xFFFF, dataOffset, dataLength };
 	}
 
 	private static int be16(ByteProvider p, long at) throws IOException {

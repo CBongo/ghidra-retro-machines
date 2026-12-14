@@ -26,10 +26,14 @@ Sets written (default in machines/fragments/apple2-common.yaml):
     apple2-dos33.yaml          DOS 3.3 vectors, RWTS block           kind: label   default on
     apple2-prodos8.yaml        ProDOS 8 global page $BF00-$BFFF      kind: label   default on
     apple2-diskii-slot6.yaml   Disk II slot-6 soft switches $C0E0-$C0EF  kind: label  default on
+    apple2gs-io.yaml           IIgs-only registers $C021-$C06F       kind: label   IIgs descriptor only
 
 SourceGen does not distinguish ROM versions, so the names are those common to the II+/IIe/IIc
-monitor. The $C0xx I/O names are NOT regenerated: Cxxx-IO.sym65 is a union with IIgs and
-Disk II names that clash with the hand-written, IIe-TRM-sourced apple2-io set. Disk II comes
+monitor. The $C0xx I/O names are NOT regenerated for the IIe and IIc: Cxxx-IO.sym65 is a union with IIgs and
+Disk II names that clash with the hand-written, IIe-TRM-sourced apple2-io set. The IIgs-only
+registers ($C021-$C06F, bead grm-1.10.13) are the exception: apple2gs-io.yaml keeps the ones
+the hand-written set does not name, plus $C068 (STATEREG; the hand-written set calls it a
+$C060 mirror, true on the IIe and not on the IIgs), and is applied to apple2gs.yaml only. Disk II comes
 from the separate C08x-DiskII.sym65 instead (grm-1.10.33): it names the slot-BASE addresses
 $C080-$C08F; slot n is base + n*$10, so slot 6 is +$60 ($C0E0-$C0EF). Only slot 6 is emitted
 (the IIgs registers belong to the future IIgs descriptor). Names keep SourceGen's IWM_ stem with
@@ -176,6 +180,14 @@ def main():
 
     disk = [(a + 0x60, n + "_S6", c) for a, n, c in parse_sym65(src / "C08x-DiskII.sym65")]
 
+    # IIgs-only: the $C021-$C06F names the IIe set leaves unnamed. $C028 is the IIc Plus ROM
+    # bank switch (the IIc descriptor's ROMBANK), not an IIgs register.
+    gs = [(a, n, c) for a, n, c in parse_sym65(src / "Cxxx-IO.sym65")
+          if 0xC021 <= a <= 0xC06F and a != 0xC028]
+    gs_taken = taken - {0xC068}
+    gs_entries = sorted(((a, n, "label", c) for a, n, c in gs if a not in gs_taken),
+                        key=lambda e: e[0])
+
     sets = [
         ("apple2-monitor-rom.yaml", build(mon, "entry", lambda a: a >= 0xF800),
          ["F8-ROM.sym65"], "Apple II Monitor ROM entry points"),
@@ -191,6 +203,8 @@ def main():
          ["ProDOS8.sym65"], "ProDOS 8 system global page"),
         ("apple2-diskii-slot6.yaml", build(disk, "label", lambda a: True),
          ["C08x-DiskII.sym65"], "Apple II Disk II slot-6 soft switches ($C0E0-$C0EF)"),
+        ("apple2gs-io.yaml", dedupe_names(gs_entries),
+         ["Cxxx-IO.sym65"], "Apple IIgs-only I/O registers ($C021-$C06F)"),
     ]
     for fname, entries, sources, title in sets:
         write_yaml(out_dir / fname, entries, sources, commit, title)

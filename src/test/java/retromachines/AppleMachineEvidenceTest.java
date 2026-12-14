@@ -38,6 +38,7 @@ public class AppleMachineEvidenceTest extends AbstractBundledLanguageTest {
 	private static final int BASE = 0x0800;
 	private static final String NMOS = "6502:LE:16:nmos";
 	private static final String CMOS = "6502:LE:16:65c02";
+	private static final String W65816 = "65816:LE:24:retro";
 
 	private static byte[] code(int... values) {
 		byte[] b = new byte[values.length];
@@ -226,7 +227,79 @@ public class AppleMachineEvidenceTest extends AbstractBundledLanguageTest {
 		assertNotNull(error);
 		assertTrue(error, error.contains("NMOS"));
 		setMachine(options, "iigs");
+		error = loader.validateOptions(p, nmos, options, null);
+		assertNotNull(error);
+		assertTrue(error, error.contains("65816"));
+		assertNull(loader.validateOptions(p, specFor(p, W65816), options, null));
+		setMachine(options, "bogus");
 		assertTrue(loader.validateOptions(p, nmos, options, null).contains("expected"));
+	}
+
+	// ---- the IIgs rule (grm-1.10.13) ----
+
+	/** CLC; XCE; REP #$30; RTS: the opening of a native-mode 65816 program. */
+	@Test
+	public void clcXceAtTheEntryIsIIgsEvidence() {
+		byte[] gs = code(0x18, 0xFB, 0xC2, 0x30, 0x60);
+		AppleMachineEvidence.Result r = AppleMachineEvidence.classify(gs, BASE, BASE, -1);
+		assertEquals(Machine.IIGS, r.machine());
+		assertTrue(r.rule(), r.rule().contains("$FB"));
+		// SEC; XCE also counts (back to emulation), as does a lone REP #$30 / SEP #$20.
+		assertEquals(Machine.IIGS, machineOf(code(0x38, 0xFB, 0x60), -1));
+		assertEquals(Machine.IIGS, machineOf(code(0xC2, 0x30, 0x60), -1));
+		assertEquals(Machine.IIGS, machineOf(code(0xE2, 0x20, 0x60), -1));
+		assertEquals(Machine.IIGS, machineOf(code(0xA9, 0x01, 0xE2, 0x10, 0x60), -1));
+		// An 800K disk image no longer wins over the evidence.
+		assertEquals(Machine.IIGS, machineOf(gs, AppleMachineEvidence.DISK_800K));
+	}
+
+	/** The rule is deliberately narrow: stray bytes must not move the machine. */
+	@Test
+	public void strayBytesAreNotIIgsEvidence() {
+		// XCE with no CLC/SEC before it; REP/SEP with an unusual operand; $FB / $C2 after an RTS.
+		assertEquals(Machine.IIE, machineOf(code(0xA9, 0x01, 0xFB, 0x60), -1));
+		assertEquals(Machine.IIE, machineOf(code(0xC2, 0x07, 0x60), -1));
+		assertEquals(Machine.IIE, machineOf(code(0xE2, 0x00, 0x60), -1));
+		assertEquals(Machine.IIE, machineOf(code(0x60, 0x18, 0xFB, 0xC2, 0x30), -1));
+		// Operand missing at the end of the image.
+		assertEquals(Machine.IIE, machineOf(code(0xEA, 0xC2), -1));
+		// The 800K rule still gives the IIc without evidence.
+		assertEquals(Machine.IIC, machineOf(code(0xA9, 0x01, 0x60), AppleMachineEvidence.DISK_800K));
+	}
+
+	@Test
+	public void s16AndExeFileTypesAreIIgsEvidenceWithoutAScan() {
+		for (int type : new int[] { 0xB3, 0xB5 }) {
+			AppleMachineEvidence.Result r =
+				AppleMachineEvidence.classify(null, 0, -1, -1, type);
+			assertEquals(Machine.IIGS, r.machine());
+			assertTrue(r.rule(), r.rule().contains("OMF"));
+		}
+		// Other types are no evidence; the file type outranks the 800K container.
+		assertEquals(Machine.IIE, AppleMachineEvidence.classify(null, 0, -1, -1, 0xFF).machine());
+		assertEquals(Machine.IIC, AppleMachineEvidence.classify(null, 0, -1,
+			AppleMachineEvidence.DISK_800K, 0xFF).machine());
+		assertEquals(Machine.IIGS, AppleMachineEvidence.classify(null, 0, -1,
+			AppleMachineEvidence.DISK_800K, 0xB3).machine());
+	}
+
+	@Test
+	public void anS16NamedFileOffersAPreferredIIgsSpec() throws Exception {
+		ByteProvider s16 = provider("GAME#B30000", new byte[64]);
+		assertEquals(-1, AppleProgramFile.declaredType(provider("plain.bin", new byte[4])));
+		assertEquals(0xB3, AppleProgramFile.declaredType(s16));
+		// The loader does not claim S16 yet (grm-1.10.14), so the spec is not claimed either; but
+		// the IIgs spec is the preferred one, and Machine=auto resolves to the IIgs.
+		assertTrue(specFor(s16, W65816).isPreferred());
+		assertTrue(!specFor(s16, NMOS).isPreferred());
+		assertEquals(Machine.IIGS, AppleProgramLoader.evidenceFor(s16).machine());
+	}
+
+	@Test
+	public void bareLoadAndBinFilesWithIIgsEntryCodeDefaultToTheIIgs() throws Exception {
+		ByteProvider gs = provider("A#060800", code(0x18, 0xFB, 0xC2, 0x30, 0x60));
+		assertTrue(specFor(gs, W65816).isPreferred());
+		assertEquals(Machine.IIGS, AppleProgramLoader.evidenceFor(gs).machine());
 	}
 
 	@Test

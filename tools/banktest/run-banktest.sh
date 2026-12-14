@@ -1227,6 +1227,8 @@ if selected apple-loader; then
 		"-processor 6502:LE:16:65c02 -loader-loadAddress 6000 -loader-machine iic"
 	# A DOS 3.3 B file pulled out of a .dsk by Dos33FileSystem, imported by the Apple loader.
 	run_one APPLEDSKTEST "$WORK/apple/appledsktest.dsk" AppleProgramLoader "-recursive"
+	# grm-1.10.13: IIgs map; 65816 evidence at the entry picks the IIgs with no language given.
+	run_one applegstest "$WORK/apple/applegstest#060900" AppleProgramLoader
 	# The synthetic 16 KiB IIe ROM fills all six targets (grm-1.10.25 acceptance).
 	run_one appleromtest "$WORK/apple/appleromtest#060900" AppleProgramLoader \
 		"-loader-romRom $(native "$WORK/apple/applerom.bin")"

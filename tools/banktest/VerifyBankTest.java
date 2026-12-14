@@ -170,6 +170,8 @@ public class VerifyBankTest extends GhidraScript {
 		focused("applerawtest", () -> apple.checkAppleProgram("applerawtest.bin",
 			0x6000, 16, "a9 00 60 01 02 03 04 05", null, false, cmos, false));
 		focused("appleromtest#060900", apple::checkAppleRom);
+		// grm-1.10.13: 65816 evidence (CLC; XCE; REP) picks the IIgs descriptor with no language given.
+		focused("applegstest#060900", apple::checkAppleGs);
 		focused("APPLEDSKTEST#062000", () -> apple.checkAppleProgram("APPLEDSKTEST#062000",
 			0x2000, 300, "44 33 33 46 00 01 02 03", "$06 BIN", true, nmos, false));
 		// grm-1.10.6: ProdosFileSystem members imported by the Apple loader (names are the members').

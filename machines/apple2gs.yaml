@@ -1,0 +1,124 @@
+# Apple IIgs (65816). Bead grm-1.10.13; design in docs/apple2-memory-map.md sections 10-11 and 13.
+#
+# FLAT REGIONS, as the SNES (docs/SCHEMA.md "When windows do not apply"): the 65816 addresses 16 MB,
+# so every bank has its own address. The exception is bank $00, which keeps the IIe's windows
+# (fragments/apple2-common.yaml): 8-bit code in bank $00 flips the same soft switches (language
+# card, ALTZP, RAMRD/RAMWRT, 80STORE, PAGE2, HIRES) and the select rows resolve them. The
+# window's "aux" occupants are bank $01 as seen through those switches; bank $01 itself is also
+# declared below as plain RAM, because native-mode code addresses it directly. They are two
+# views of the same bytes; Ghidra holds two blocks and the analyzer does not unify them.
+#
+# BANKS (docs/apple2-memory-map.md section 10; sources in section 13):
+#   $00        fast RAM + I/O + language card, windowed (the fragment) + $C100-$CFFF below
+#   $01        fast RAM, flat: $0000-$BFFF RAM, $C000-$CFFF I/O, $D000-$FFFF language card
+#   $02-$0F    more fast RAM (1 MiB total on a ROM 03 motherboard); a ROM 01 board has 256K
+#              on board (banks $00/$01 and $E0/$E1 only) and expansion cards supply the rest.
+#              Banks $10-$7F are expansion RAM, as much as is installed; not declared.
+#   $E0, $E1   slow (Mega II) RAM; I/O and language card always present
+#   $F0-$FB    reserved for expansion ROM; not declared
+#   $FC-$FD    ROM 03 only (256K ROM); uninitialized under ROM 01
+#   $FE-$FF    ROM (both ROM 01, 128K, and ROM 03, 256K)
+#
+# NOT MODELLED, deliberately:
+#   * SHADOWING. With the Shadow register ($C035) clear, writes to the display pages in banks
+#     $00/$01 are copied into $E0/$E1. That is the inverse of an overlay and the schema has no
+#     mirror construct; it stays a comment (grm-1.10.1 decision S5). Shadow bit 6 (I/O and
+#     language card inhibit for banks $00/$01) is not a banking field either.
+#   * The language-card ROM view in banks $01, $E0 and $E1 (it is the same top 12K of bank $FF
+#     as bank $00's) and their $C100-$CFFF: only bank $00 is fed from the ROM slot.
+#   * Slot vs internal ROM at $C100-$CFFF (SLTROMSEL $C02D, INTCXROM $C006/$C007): the bank $00
+#     area $C100-$CFFF holds the INTERNAL firmware image, which is what the ROM contains there.
+#
+# 8-bit software on a IIgs runs as a IIe: that is the IIe descriptor's job, not this one's.
+#
+# Two ROM slots, one per ROM generation; supply whichever the machine has. Both feed the
+# bank $00 language-card ROM view and $C100-$CFFF slice from the top of bank $FF, and
+# overlap the shared $FE-$FF region.
+
+schema: 2
+
+include: fragments/apple2-common.yaml
+
+system:
+  id: apple2gs
+  name: Apple IIgs
+  runtime_code: expected
+  text:
+    encoding: apple2
+    string_search:
+      min_length: 4
+  cpu:
+    # The vendored 65816 the SNES descriptor uses (bead grm-9nxj.1).
+    language: "65816:LE:24:retro"
+
+memory:
+  regions:
+    # ---- bank $00: the windows come from the fragment; this is the I/O page's tail ----
+    - name: CX_ROM_00
+      start: 0x00C100
+      end: 0x00CFFF
+      kind: rom
+      comment: "bank $00 $C100-$CFFF: the internal slot/Mega II firmware, a slice of bank $FF; slot-card ROM instead when SLTROMSEL ($C02D) selects a slot (not modelled)"
+
+    # ---- bank $01: fast RAM, flat ----
+    - { name: RAM_01_LOW,  start: 0x010000, end: 0x01BFFF, kind: ram, comment: "bank $01 $0000-$BFFF; the auxiliary memory of 8-bit code (RAMRD/RAMWRT/80STORE)" }
+    - { name: IO_01,       start: 0x01C000, end: 0x01C0FF, kind: io,  comment: "I/O page in bank $01 (same as $00 unless Shadow bit 6 inhibits I/O)" }
+    - { name: SLOT_01,     start: 0x01C100, end: 0x01CFFF, kind: io,  comment: "slot ROM / internal firmware window in bank $01" }
+    - { name: LC_01,       start: 0x01D000, end: 0x01FFFF, kind: ram, comment: "bank $01 language card area: ROM or RAM per the language-card switches; the ROM view is the top 12K of bank $FF" }
+
+    # ---- banks $02-$0F: more fast RAM ----
+    - { name: RAM_FAST_02_0F, start: 0x020000, end: 0x0FFFFF, kind: ram, comment: "banks $02-$0F: 896K, a ROM 03 motherboard's 1 MiB with banks $00/$01" }
+
+    # ---- banks $E0, $E1: slow RAM, I/O and language card always present ----
+    - { name: RAM_E0_LOW,  start: 0xE00000, end: 0xE0BFFF, kind: ram, comment: "bank $E0 $0000-$BFFF (slow RAM; shadow target for banks $00/$01 text and hi-res)" }
+    - { name: IO_E0,       start: 0xE0C000, end: 0xE0C0FF, kind: io,  comment: "I/O page in bank $E0" }
+    - { name: SLOT_E0,     start: 0xE0C100, end: 0xE0CFFF, kind: io,  comment: "slot ROM / internal firmware window in bank $E0" }
+    - { name: LC_E0,       start: 0xE0D000, end: 0xE0FFFF, kind: ram, comment: "bank $E0 language card area" }
+    - { name: RAM_E1_LOW,  start: 0xE10000, end: 0xE1BFFF, kind: ram, comment: "bank $E1 $0000-$BFFF (slow RAM; super hi-res $2000-$9FFF)" }
+    - { name: IO_E1,       start: 0xE1C000, end: 0xE1C0FF, kind: io,  comment: "I/O page in bank $E1" }
+    - { name: SLOT_E1,     start: 0xE1C100, end: 0xE1CFFF, kind: io,  comment: "slot ROM / internal firmware window in bank $E1" }
+    - { name: LC_E1,       start: 0xE1D000, end: 0xE1FFFF, kind: ram, comment: "bank $E1 language card area" }
+
+    # ---- ROM ----
+    - { name: ROM_FC_FD,   start: 0xFC0000, end: 0xFDFFFF, kind: rom, comment: "banks $FC-$FD: the first half of a ROM 03 (256K); empty under ROM 01" }
+    - { name: ROM_FE_FF,   start: 0xFE0000, end: 0xFFFFFF, kind: rom, comment: "banks $FE-$FF: ROM 01 (128K) in full, the top half of a ROM 03" }
+
+rom_images:
+  # Offsets are within the file: the image's last byte is $FF:FFFF. The bank $00 language-card
+  # ROM view ($D000-$FFFF) is the top 12K of bank $FF; $C100-$CFFF is the internal firmware at
+  # $FF:C100 (docs/apple2-memory-map.md section 13).
+  rom_01:
+    size: 0x20000
+    targets:
+      - { occupant: ROM_FE_FF,  offset: 0x00000 }
+      - { occupant: CX_ROM_00,  offset: 0x1C100 }
+      - { occupant: ROM_D000,   offset: 0x1D000 }
+      - { occupant: ROM_E000,   offset: 0x1E000 }
+  rom_03:
+    size: 0x40000
+    targets:
+      - { occupant: ROM_FC_FD,  offset: 0x00000 }
+      - { occupant: ROM_FE_FF,  offset: 0x20000 }
+      - { occupant: CX_ROM_00,  offset: 0x3C100 }
+      - { occupant: ROM_D000,   offset: 0x3D000 }
+      - { occupant: ROM_E000,   offset: 0x3E000 }
+
+symbols:
+  # IIgs-only registers (grm-1.10.13, owner ruling 2026-12-14): generated by
+  # tools/gensymbols/gen_apple2_symbols.py from SourceGen's Cxxx-IO.sym65. Applied to this
+  # machine only, never the IIe or IIc.
+  - set: apple2gs-io
+    default: on
+    source: generated/apple2gs-io.yaml
+    provenance: "6502bench SourceGen Cxxx-IO.sym65 (Apache-2.0, fadden/6502bench): IIgs registers $C021-$C06F not already named by the shared apple2-io set, plus $C068 STATEREG"
+  - set: apple2gs-vectors
+    default: on
+    provenance: "65816 vector layout (native vectors $FFE4-$FFEF, emulation vectors $FFF4-$FFFF); the IIgs ROM keeps them at $FFE4+ of bank $00's language-card view"
+    inline:
+      - { addr: 0xFFE4, name: VEC_COP_NATIVE, kind: vector, comment: "COP vector, native mode" }
+      - { addr: 0xFFE6, name: VEC_BRK_NATIVE, kind: vector, comment: "BRK vector, native mode" }
+      - { addr: 0xFFE8, name: VEC_ABORT_NATIVE, kind: vector, comment: "ABORT vector, native mode" }
+      - { addr: 0xFFEA, name: VEC_NMI_NATIVE, kind: vector, comment: "NMI vector, native mode" }
+      - { addr: 0xFFEE, name: VEC_IRQ_NATIVE, kind: vector, comment: "IRQ vector, native mode" }
+      - { addr: 0xFFF4, name: VEC_COP_EMULATION, kind: vector, comment: "COP vector, emulation mode" }
+      - { addr: 0xFFF8, name: VEC_ABORT_EMULATION, kind: vector, comment: "ABORT vector, emulation mode" }

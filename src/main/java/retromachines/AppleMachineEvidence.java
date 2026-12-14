@@ -33,10 +33,13 @@ import ghidra.util.task.TaskMonitor;
  * <p>
  * Rules, strongest first:
  * <ol>
- * <li>65816 evidence: the IIgs. <b>Not implemented</b>: there is no IIgs descriptor until
- * grm-1.10.13, so {@link #has65816Evidence} is a stub that says no.</li>
- * <li>The file came out of a 3.5-inch (800K) container: the IIc (the IIgs once rule 1 exists).
- * The container is found from the provider's FSRL parent chain.</li>
+ * <li>65816 evidence ({@link #has65816Evidence}): the IIgs. A ProDOS file type of $B3 (S16, a
+ * GS/OS application) or $B5 (EXE, a shell application), both OMF load files, or 65816
+ * instructions reached by the entry scan: {@code CLC/SEC; XCE}, or {@code REP}/{@code SEP}
+ * with an operand of $10, $20 or $30 (the width changes every 65816 program starts with).</li>
+ * <li>The file came out of a 3.5-inch (800K) container: the IIc (the 3.5-inch 8-bit machine;
+ * rule 1 already sent 65816 files to the IIgs). The container is found from the provider's
+ * FSRL parent chain.</li>
  * <li>At least {@link #MIN_CMOS_HITS} distinct 65C02-only instructions reached by a flow scan
  * from the entry point: the enhanced IIe.</li>
  * <li>Otherwise the unenhanced IIe.</li>
@@ -46,7 +49,14 @@ import ghidra.util.task.TaskMonitor;
  * or in the Monitor ROM at $F800 and up: a call to unknown code may be followed by inline
  * arguments, such as the ASCII filename after Ultima V's JSR $D006); it stops a path at RTS, RTI, BRK, an
  * indirect JMP, an address outside the image, or any opcode that is not a defined NMOS or 65C02
- * instruction (the NMOS illegals are treated as invalid, never as evidence). A {@code JSR $BF00}
+ * instruction (the NMOS illegals are treated as invalid, never as evidence), except that a path
+ * stopping at an opcode that exists only on the 65816 records 65816 evidence when it is exactly
+ * {@code XCE} ($FB) right after a reached {@code CLC} or {@code SEC}, or {@code REP}/{@code SEP}
+ * ($C2/$E2) whose operand is $10, $20 or $30. Neither is a defined 6502 or 65C02 opcode, so
+ * code that reaches them is not 8-bit code, and the narrow operand test keeps stray data (which
+ * decodes plausibly now and then) from flipping the machine. Long addressing ($22 JSL, $5C JML)
+ * is not used: those bytes are undefined opcodes on the 8-bit CPUs too, but far commoner in data,
+ * and a program that uses them also sets its width first. A {@code JSR $BF00}
  * (the ProDOS MLI) skips the three inline bytes after it, which are a command number and a
  * parameter pointer, not code. At most {@link #MAX_INSTRUCTIONS} instructions are decoded, and
  * each address once.
@@ -65,6 +75,9 @@ final class AppleMachineEvidence {
 	static final int MIN_CMOS_HITS = 2;
 	/** Decoding budget for the entry scan. */
 	static final int MAX_INSTRUCTIONS = 4096;
+	/** ProDOS file types that are OMF load files for the IIgs. */
+	static final int TYPE_S16 = 0xB3;
+	static final int TYPE_EXE = 0xB5;
 	/** Bytes of a 3.5-inch (800K) disk image. */
 	static final long DISK_800K = 819200;
 	/** A .2mg file is the 800K image behind a 64-byte header. */
@@ -82,8 +95,9 @@ final class AppleMachineEvidence {
 	}
 
 	/** What the entry scan found. */
-	record Scan(int hits, int firstAddress, int firstOpcode, int instructions) {
-		static final Scan NONE = new Scan(0, -1, -1, 0);
+	record Scan(int hits, int firstAddress, int firstOpcode, int instructions, int nativeAddress,
+			int nativeOpcode) {
+		static final Scan NONE = new Scan(0, -1, -1, 0, -1, -1);
 	}
 
 	/**
@@ -95,15 +109,25 @@ final class AppleMachineEvidence {
 	 * @param containerLength the length of the 3.5-inch-candidate container, or -1 if unknown
 	 */
 	static Result classify(byte[] data, int loadAddress, int entry, long containerLength) {
-		if (has65816Evidence(data, entry)) {
-			// TODO grm-1.10.13: return the IIgs here once apple2gs.yaml exists.
-			return new Result(AppleProgramLoader.Machine.IIC, "65816 evidence (IIgs not yet available)");
+		return classify(data, loadAddress, entry, containerLength, -1);
+	}
+
+	/**
+	 * Picks the machine, knowing the file's ProDOS type.
+	 *
+	 * @param proDosType the file's ProDOS type byte (name suffix or AppleSingle), or -1 if unknown
+	 * @see #classify(byte[], int, int, long)
+	 */
+	static Result classify(byte[] data, int loadAddress, int entry, long containerLength,
+			int proDosType) {
+		Scan scan = entry < 0 ? Scan.NONE : scan(data, loadAddress, entry);
+		String gs = has65816Evidence(proDosType, scan);
+		if (gs != null) {
+			return new Result(AppleProgramLoader.Machine.IIGS, gs);
 		}
 		if (is800k(containerLength)) {
-			// TODO grm-1.10.13: IIgs when 65816 evidence is present (S16 file, REP/SEP/XCE).
 			return new Result(AppleProgramLoader.Machine.IIC, "file is on a 3.5-inch (800K) disk");
 		}
-		Scan scan = entry < 0 ? Scan.NONE : scan(data, loadAddress, entry);
 		if (scan.hits() >= MIN_CMOS_HITS) {
 			return new Result(AppleProgramLoader.Machine.IIE_ENHANCED, String.format(
 				"%d reached 65C02-only instructions from entry $%04X (first: opcode $%02X at $%04X)",
@@ -118,10 +142,27 @@ final class AppleMachineEvidence {
 		return length == DISK_800K || length == DISK_800K_2MG;
 	}
 
-	/** 65816 evidence (S16/OMF file, REP/SEP/XCE or long addressing in boot code): none yet. */
-	static boolean has65816Evidence(byte[] data, int entry) {
-		// TODO grm-1.10.13: detect an S16 ($B3) file, OMF load file or 65816 opcodes at entry.
-		return false;
+	/** True for the ProDOS types of IIgs OMF load files, S16 and EXE. */
+	static boolean isOmfLoadType(int proDosType) {
+		return proDosType == TYPE_S16 || proDosType == TYPE_EXE;
+	}
+
+	/**
+	 * 65816 evidence: a ProDOS S16 ($B3) or EXE ($B5) file type, or {@code XCE} / {@code REP} /
+	 * {@code SEP} reached by the entry scan (see the class comment for the exact rule).
+	 *
+	 * @return the reason, or null when there is no evidence
+	 */
+	static String has65816Evidence(int proDosType, Scan scan) {
+		if (isOmfLoadType(proDosType)) {
+			return String.format("ProDOS file type $%02X (%s), an OMF load file", proDosType,
+				proDosType == TYPE_S16 ? "S16" : "EXE");
+		}
+		if (scan.nativeAddress() >= 0) {
+			return String.format("65816 opcode $%02X reached at $%04X from the entry point",
+				scan.nativeOpcode(), scan.nativeAddress());
+		}
+		return null;
 	}
 
 	/**
@@ -185,6 +226,8 @@ final class AppleMachineEvidence {
 		int instructions = 0;
 		int firstAddress = -1;
 		int firstOpcode = -1;
+		int nativeAddress = -1;
+		int nativeOpcode = -1;
 		while (!work.isEmpty() && instructions < MAX_INSTRUCTIONS) {
 			int pc = work.pop();
 			while (instructions < MAX_INSTRUCTIONS) {
@@ -194,6 +237,10 @@ final class AppleMachineEvidence {
 				}
 				int op = data[off] & 0xFF;
 				int len = length(op);
+				if (len == 0 && nativeAddress < 0 && isNative65816(data, off, op, seen, pc)) {
+					nativeAddress = pc;
+					nativeOpcode = op;
+				}
 				if (len == 0 || off + len > data.length) {
 					break;
 				}
@@ -242,7 +289,24 @@ final class AppleMachineEvidence {
 				pc += len;
 			}
 		}
-		return new Scan(hitAt.cardinality(), firstAddress, firstOpcode, instructions);
+		return new Scan(hitAt.cardinality(), firstAddress, firstOpcode, instructions, nativeAddress,
+			nativeOpcode);
+	}
+
+	/**
+	 * True for the two 65816 patterns that count as evidence at an opcode the 8-bit CPUs do not
+	 * define: XCE right after a reached CLC or SEC, or REP/SEP with operand $10, $20 or $30.
+	 */
+	private static boolean isNative65816(byte[] data, int off, int op, BitSet seen, int pc) {
+		if (op == 0xFB) {
+			return off > 0 && seen.get(pc - 1) && ((data[off - 1] & 0xFF) == 0x18 ||
+				(data[off - 1] & 0xFF) == 0x38);
+		}
+		if ((op == 0xC2 || op == 0xE2) && off + 1 < data.length) {
+			int operand = data[off + 1] & 0xFF;
+			return operand == 0x10 || operand == 0x20 || operand == 0x30;
+		}
+		return false;
 	}
 
 	/** Operand-inclusive length of a defined NMOS or 65C02 opcode, 0 for anything else. */

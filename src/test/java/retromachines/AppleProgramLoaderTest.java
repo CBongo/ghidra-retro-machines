@@ -156,9 +156,13 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 	}
 
 	@Test
-	public void claimedFileOffersPreferredIIeAndEnhancedSpecs() throws Exception {
+	public void claimedFileOffersPreferredIIeEnhancedAndIIgsSpecs() throws Exception {
 		List<LoadSpec> specs = specs("PROG#060800", new byte[16]);
-		assertEquals(2, specs.size());
+		assertEquals(3, specs.size());
+		LoadSpec gs = specs.stream().filter(
+			s -> s.getLanguageCompilerSpec().languageID.getIdAsString().equals("65816:LE:24:retro"))
+				.findFirst().orElseThrow();
+		assertFalse(gs.isPreferred());
 		LoadSpec nmos = specs.stream().filter(
 			s -> s.getLanguageCompilerSpec().languageID.getIdAsString().equals("6502:LE:16:nmos"))
 				.findFirst().orElseThrow();
