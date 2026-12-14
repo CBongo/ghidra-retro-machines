@@ -4,8 +4,9 @@ Design for the **per-game descriptor tier** — a third descriptor level below c
 in which a reverse engineer records what they discovered about one specific *title*, so the
 discovery persists, gets shared, and feeds back into the loader and analyzer.
 
-**No code is written by this note.** It is the design the beads sequence; every "must" below
-describes work that does not exist yet. Following the `docs/smc-*-design.md` precedent, all
+**This is the design note as written before the tier was built** (the beads it sequences have
+since landed much of it: `machines/games/`, the user overlay directory, `ExportGameDescriptor`).
+Read its "must"s as the plan of record, and the code as the current truth. Following the `docs/smc-*-design.md` precedent, all
 API/schema facts were validated against the tree and the `Ghidra_12.1.2_build` checkout,
 which was this project's `ghidraTargetVersion` when the note was written (the
 project has since retargeted; see `gradle.properties` for the current value); citations are
