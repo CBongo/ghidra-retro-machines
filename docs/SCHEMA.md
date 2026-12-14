@@ -852,6 +852,47 @@ decisions" below. Every entry has `name:` and `kind:`; `kind:` selects one of:
   keyword/mnemonic regardless of what the member name ended up being, so a listing or
   decompiler hover is unambiguous.
 
+## Inline-argument calls: `inline_calls:` (bead `grm-1.10.9`)
+
+Some systems call through a fixed address and pass arguments in the bytes after the call: the
+ProDOS MLI is `JSR $BF00 / .byte command / .word parameter-list`, and the MLI returns to `JSR+6`.
+A plain disassembly decodes those bytes as code. `PopReturnHelperAnalyzer` handles the same shape
+when the callee is in the program and can be read; here the callee is not loaded, so the machine
+descriptor declares it. A top-level list (machine tier):
+
+```yaml
+inline_calls:
+  - addr: 0xBF00
+    name: MLI                  # used in comments: "MLI OPEN"
+    args:                      # laid out in order, right after the call instruction
+      - name: command
+        type: byte
+        enum: ProdosMliCommand # optional: an inline-valued kind: enum entry of types:
+      - name: params
+        type: pointer          # little-endian address: typed as a pointer, makes a data reference
+```
+
+- `type:` is `byte`, `word` or `pointer` (2 bytes). The vocabulary is one table
+  (`MapCompiler.INLINE_ARG_TYPES`, mirrored by `InlineCallArgsAnalyzer`), so a 65816
+  `JSL $E100A8` entry (2-byte command, 4-byte pointer) adds type names and nothing else.
+- `enum:` (byte or word args only) names a `types:` entry of `kind: enum` with inline `values:`;
+  `MapCompiler` resolves it into the compiled entry's `names` (value to member), so the analyzer
+  needs no type archive. Enums built from `source:`/`lists:` are not supported here yet.
+- The call instruction is any `JSR` whose target is `addr` (not a `JMP`).
+- Compile errors: a missing, out-of-range or duplicate `addr`; empty or missing `args`; an unknown
+  `type`; an `enum:` that names no `types:` entry, a non-enum entry, or a pointer argument.
+- The compiled map carries `inline_calls: [{addr, name, size, args:[{name, type, size, enum?, names?}]}]`,
+  omitted when empty.
+
+`InlineCallArgsAnalyzer` (at `PopReturnHelperAnalyzer`'s priority) applies it: the call's fall-through
+becomes `JSR+3+size` through the same `PopReturnHelperAnalyzer.Resume` fix-up (clear the false decode,
+type the bytes, disassemble the resume address), the arguments are typed field by field, the `JSR` gets
+an EOL comment (`MLI OPEN`, or `MLI $E7` for a value the enum lacks), a `pointer` gets a data reference,
+and an undefined target in initialized memory has its first byte typed and commented
+(`MLI OPEN parameter block`). Per-command parameter-block structs are not applied. With no descriptor or
+no `inline_calls` it does nothing. The Apple IIe/IIc fragment declares the MLI entry on the assumption
+that ProDOS is the running OS.
+
 ## Per-game descriptors: a third, title-scoped tier
 
 `machines/games/<id>.yaml` (compiled to `data/games/<id>.gmap` -- see

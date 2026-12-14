@@ -178,4 +178,74 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("apple-rom-program-placed",
 			bytesAt(null, 0x0900, 8).equals(PROGRAM_HEAD), bytesAt(null, 0x0900, 8));
 	}
+
+	// ------------------------------------------------------------------
+	// Inline-argument calls: ProDOS MLI (bead grm-1.10.9); fixture applemlitest from mkappletest.py.
+	// ------------------------------------------------------------------
+
+	/**
+	 * Three {@code JSR $BF00 / command / params} calls at $2000, $2008 and $200E: OPEN ($C8), READ
+	 * ($CA) and an unknown command ($E7), their parameter lists at $2020, $2028 and $2038.
+	 */
+	protected void checkAppleMli() {
+		var listing = currentProgram.getListing();
+		long[] jsr = { 0x2000, 0x2008, 0x200E };
+		String[] comment = { "MLI OPEN", "MLI READ", "MLI $E7" };
+		long[] block = { 0x2020, 0x2028, 0x2038 };
+
+		println("=== BANKDUMP BEGIN ===");
+		boolean flow = true;
+		boolean inlineData = true;
+		boolean noDecode = true;
+		boolean comments = true;
+		boolean refs = true;
+		boolean blocks = true;
+		for (int i = 0; i < jsr.length; i++) {
+			var call = listing.getInstructionAt(addr(jsr[i]));
+			var fall = call == null ? null : call.getFallThrough();
+			var cmd = listing.getDefinedDataAt(addr(jsr[i] + 3));
+			var ptr = listing.getDefinedDataAt(addr(jsr[i] + 4));
+			boolean decoded = listing.getInstructionContaining(addr(jsr[i] + 3)) != null ||
+				listing.getInstructionContaining(addr(jsr[i] + 4)) != null ||
+				listing.getInstructionContaining(addr(jsr[i] + 5)) != null;
+			String eol = listing.getComment(ghidra.program.model.listing.CommentType.EOL,
+				addr(jsr[i]));
+			boolean ref = false;
+			for (var r : currentProgram.getReferenceManager().getReferencesFrom(addr(jsr[i] + 4))) {
+				ref |= r.getToAddress().equals(addr(block[i])) && r.getReferenceType().isData();
+			}
+			var first = listing.getDefinedDataAt(addr(block[i]));
+			String blockComment = listing.getComment(ghidra.program.model.listing.CommentType.EOL,
+				addr(block[i]));
+			println(String.format("CALL %04X fall=%s command=%s/%s pointer=%s/%s decodedOver=%s " +
+				"comment=%s ref=%s block=%s/%s", jsr[i], fall, cmd == null ? "-" : cmd.getDataType().getName(),
+				cmd == null ? "-" : cmd.getLength(), ptr == null ? "-" : ptr.getDataType().getName(),
+				ptr == null ? "-" : ptr.getLength(), decoded, eol, ref,
+				first == null ? "-" : first.getDataType().getName(), blockComment));
+			flow &= fall != null && fall.equals(addr(jsr[i] + 6));
+			inlineData &= cmd != null && cmd.getLength() == 1 && ptr != null && ptr.getLength() == 2 &&
+				ptr.getDataType() instanceof ghidra.program.model.data.Pointer;
+			noDecode &= !decoded;
+			comments &= comment[i].equals(eol);
+			refs &= ref;
+			blocks &= first != null && (comment[i] + " parameter block").equals(blockComment);
+		}
+		boolean resume = true;
+		StringBuilder resumeDetail = new StringBuilder();
+		for (long a : new long[] { 0x2006, 0x2008, 0x200E, 0x2014, 0x2018 }) {
+			boolean ok = listing.getInstructionAt(addr(a)) != null;
+			resume &= ok;
+			resumeDetail.append(String.format("%04X=%s ", a, ok ? "code" : "MISSING"));
+		}
+		println("RESUME " + resumeDetail.toString().trim());
+		println("=== BANKDUMP END ===");
+
+		criterion("mli-flow-resumes-past-inline", flow, "fall-through is JSR+6 at all three calls");
+		criterion("mli-inline-bytes-are-data", inlineData, "command byte and pointer word typed");
+		criterion("mli-nothing-decoded-over-inline", noDecode, "no instruction covers a call's 3 bytes");
+		criterion("mli-resume-is-code", resume, resumeDetail.toString().trim());
+		criterion("mli-call-comment-names-command", comments, String.join(" / ", comment));
+		criterion("mli-pointer-references-param-block", refs, "data reference to each list");
+		criterion("mli-param-block-marked", blocks, "first byte typed and commented");
+	}
 }

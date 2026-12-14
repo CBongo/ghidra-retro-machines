@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -231,6 +232,10 @@ public class MapCompiler {
 			buildSymbols(descriptor, descriptorFile.getParentFile());
 		validateUniqueNames(symbols, "set", "symbols[] set");
 		mapDoc.put("symbols", symbols);
+		List<Map<String, Object>> inlineCalls = buildInlineCalls(descriptor);
+		if (!inlineCalls.isEmpty()) {
+			mapDoc.put("inline_calls", inlineCalls);
+		}
 		Map<String, Object> formats = buildFormats(descriptor);
 		if (formats != null) {
 			mapDoc.put("formats", formats);
@@ -2388,6 +2393,144 @@ public class MapCompiler {
 		}
 		throw new IllegalArgumentException(
 			"symbols set '" + set.get("set") + "' has unrecognized default: " + def);
+	}
+
+	// ---- inline_calls (bead grm-1.10.9) ----
+
+	/**
+	 * The inline-argument argument types and their byte sizes. A later 65816 entry
+	 * ({@code JSL $E100A8}: a 2-byte command then a 4-byte pointer) adds names here
+	 * ({@code pointer24}, 3 bytes; {@code long}, 4) and to {@code InlineCallArgsAnalyzer}'s type
+	 * table, and changes nothing else.
+	 */
+	static final Map<String, Integer> INLINE_ARG_TYPES;
+	static {
+		Map<String, Integer> t = new LinkedHashMap<>();
+		t.put("byte", 1);
+		t.put("word", 2);
+		t.put("pointer", 2);
+		INLINE_ARG_TYPES = Collections.unmodifiableMap(t);
+	}
+
+	/** Types whose value an {@code enum:} may name (a pointer is an address, not a value). */
+	private static final Set<String> INLINE_ENUM_ARG_TYPES = Set.of("byte", "word");
+
+	/**
+	 * Compiles the top-level {@code inline_calls:} list: calls whose target is {@code addr} are
+	 * followed by inline argument bytes (ProDOS MLI: {@code JSR $BF00 / .byte command / .word
+	 * params}). Each entry becomes {@code {addr, name, size, args:[{name, type, size, enum?,
+	 * names?}]}}; an {@code enum:} is resolved here against {@code types:} into {@code names}
+	 * (value to member name) so the analyzer needs no type archive.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildInlineCalls(Map<String, Object> descriptor) {
+		Object raw = descriptor.get("inline_calls");
+		List<Map<String, Object>> out = new ArrayList<>();
+		if (raw == null) {
+			return out;
+		}
+		if (!(raw instanceof List)) {
+			throw new IllegalArgumentException("descriptor 'inline_calls:' must be a list");
+		}
+		Set<Integer> seen = new LinkedHashSet<>();
+		for (Object o : (List<Object>) raw) {
+			if (!(o instanceof Map)) {
+				throw new IllegalArgumentException("inline_calls[] entry must be a mapping");
+			}
+			Map<String, Object> entry = (Map<String, Object>) o;
+			int addr = requireAddr(entry, "addr", "inline_calls[]");
+			if (addr < 0 || addr > 0xFFFFFF) {
+				throw new IllegalArgumentException(
+					"inline_calls[] addr out of range: " + entry.get("addr"));
+			}
+			if (!seen.add(addr)) {
+				throw new IllegalArgumentException(
+					"inline_calls[] duplicate addr 0x" + Integer.toHexString(addr));
+			}
+			String name = requireString(entry, "name", "inline_calls[] 0x" +
+				Integer.toHexString(addr));
+			String ctx = "inline_calls[] '" + name + "'";
+			Object argsRaw = entry.get("args");
+			if (!(argsRaw instanceof List) || ((List<Object>) argsRaw).isEmpty()) {
+				throw new IllegalArgumentException(ctx + " needs a non-empty 'args:' list");
+			}
+			List<Map<String, Object>> args = new ArrayList<>();
+			int size = 0;
+			for (Object ao : (List<Object>) argsRaw) {
+				if (!(ao instanceof Map)) {
+					throw new IllegalArgumentException(ctx + " args[] entry must be a mapping");
+				}
+				Map<String, Object> arg = (Map<String, Object>) ao;
+				String argName = requireString(arg, "name", ctx + " args[]");
+				String type = requireString(arg, "type", ctx + " arg '" + argName + "'");
+				Integer argSize = INLINE_ARG_TYPES.get(type);
+				if (argSize == null) {
+					throw new IllegalArgumentException(ctx + " arg '" + argName +
+						"' has unknown type '" + type + "' (expected one of " +
+						INLINE_ARG_TYPES.keySet() + ")");
+				}
+				Map<String, Object> a = new LinkedHashMap<>();
+				a.put("name", argName);
+				a.put("type", type);
+				a.put("size", argSize);
+				if (arg.get("enum") != null) {
+					String enumName = arg.get("enum").toString();
+					if (!INLINE_ENUM_ARG_TYPES.contains(type)) {
+						throw new IllegalArgumentException(ctx + " arg '" + argName +
+							"': 'enum:' needs type byte or word, not '" + type + "'");
+					}
+					a.put("enum", enumName);
+					a.put("names", inlineEnumNames(descriptor, enumName, argSize,
+						ctx + " arg '" + argName + "'"));
+				}
+				args.add(a);
+				size += argSize;
+			}
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("addr", addr);
+			e.put("name", name);
+			e.put("size", size);
+			e.put("args", args);
+			out.add(e);
+		}
+		return out;
+	}
+
+	/** Value-to-name table of the inline-valued {@code kind: enum} entry named {@code enumName}. */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> inlineEnumNames(Map<String, Object> descriptor,
+			String enumName, int argSize, String ctx) {
+		List<Map<String, Object>> types = (List<Map<String, Object>>) descriptor.get("types");
+		if (types != null) {
+			for (Map<String, Object> t : types) {
+				if (!enumName.equals(t.get("name"))) {
+					continue;
+				}
+				if (!"enum".equals(t.get("kind"))) {
+					throw new IllegalArgumentException(
+						ctx + ": enum '" + enumName + "' names a types: entry that is not kind: enum");
+				}
+				Object values = t.get("values");
+				if (!(values instanceof List)) {
+					throw new IllegalArgumentException(ctx + ": enum '" + enumName +
+						"' must list inline 'values:' to be named in a call comment");
+				}
+				Map<String, Object> names = new LinkedHashMap<>();
+				long limit = 1L << (8 * argSize);
+				for (Map<String, Object> v : (List<Map<String, Object>>) values) {
+					int value = requireAddr(v, "value", "enum '" + enumName + "' value");
+					if (value < 0 || value >= limit) {
+						throw new IllegalArgumentException(ctx + ": enum '" + enumName +
+							"' value " + value + " does not fit " + argSize + " byte(s)");
+					}
+					names.putIfAbsent(Integer.toString(value),
+						requireString(v, "name", "enum '" + enumName + "' value"));
+				}
+				return names;
+			}
+		}
+		throw new IllegalArgumentException(
+			ctx + ": enum '" + enumName + "' names no entry of types:");
 	}
 
 	// ---- helpers ----

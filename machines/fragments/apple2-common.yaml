@@ -283,3 +283,47 @@ types:
       - { offset: 0x0B, name: NMI_JMP_OP, size: 1, comment: "JMP opcode for NMI" }
       - { offset: 0x0C, name: NMI_JMP,    size: 2 }
       - { offset: 0x0E, name: IRQLOC,     size: 2, comment: "IRQ/BRK address" }
+
+  # The ProDOS 8 MLI command numbers (ProDOS 8 Technical Reference Manual ch. 4 and 5, "MLI calls").
+  # Named in the comment on each JSR $BF00 by inline_calls below (grm-1.10.9).
+  - name: ProdosMliCommand
+    kind: enum
+    size: 1
+    values:
+      - { value: 0x40, name: ALLOC_INTERRUPT }
+      - { value: 0x41, name: DEALLOC_INTERRUPT }
+      - { value: 0x65, name: QUIT }
+      - { value: 0x80, name: READ_BLOCK }
+      - { value: 0x81, name: WRITE_BLOCK }
+      - { value: 0x82, name: GET_TIME }
+      - { value: 0xC0, name: CREATE }
+      - { value: 0xC1, name: DESTROY }
+      - { value: 0xC2, name: RENAME }
+      - { value: 0xC3, name: SET_FILE_INFO }
+      - { value: 0xC4, name: GET_FILE_INFO }
+      - { value: 0xC5, name: ON_LINE }
+      - { value: 0xC6, name: SET_PREFIX }
+      - { value: 0xC7, name: GET_PREFIX }
+      - { value: 0xC8, name: OPEN }
+      - { value: 0xC9, name: NEWLINE }
+      - { value: 0xCA, name: READ }
+      - { value: 0xCB, name: WRITE }
+      - { value: 0xCC, name: CLOSE }
+      - { value: 0xCD, name: FLUSH }
+      - { value: 0xCE, name: SET_MARK }
+      - { value: 0xCF, name: GET_MARK }
+      - { value: 0xD0, name: SET_EOF }
+      - { value: 0xD1, name: GET_EOF }
+      - { value: 0xD2, name: SET_BUF }
+      - { value: 0xD3, name: GET_BUF }
+
+# Calls whose target is followed by inline argument bytes (grm-1.10.9; docs/SCHEMA.md "inline_calls").
+# A ProDOS MLI call is JSR $BF00 / .byte command / .word parameter-list, and the MLI returns to
+# JSR+6. This assumes ProDOS is the running OS: a DOS 3.3 program does not JSR $BF00 in practice,
+# so the fact costs such a program nothing. The analyzer applies it to any JSR to $BF00.
+inline_calls:
+  - addr: 0xBF00
+    name: MLI
+    args:
+      - { name: command, type: byte, enum: ProdosMliCommand }
+      - { name: params, type: pointer }

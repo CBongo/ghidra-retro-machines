@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -33,6 +34,7 @@ import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.ArrayDataType;
@@ -238,11 +240,22 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		private final AddressSet clear = new AddressSet();
 		private final AddressSet disassemble = new AddressSet();
 		private final Map<Address, Integer> inline = new LinkedHashMap<>();
+		/** Where the caller knows the inline bytes' layout (a descriptor fact), element by element. */
+		private final Map<Address, List<DataType>> layouts = new LinkedHashMap<>();
 		/** 65816: the E/M/X each continuation inherits from its call, stamped before decode. */
 		private final Map<Address, Map<Register, BigInteger>> context = new LinkedHashMap<>();
 		private int sites;
 
 		void plan(Program program, Instruction call, int skip) {
+			plan(program, call, skip, null);
+		}
+
+		/**
+		 * As above, with {@code layout}: the data types of the consecutive inline fields (their
+		 * sizes sum to {@code skip}), laid in place of the generic word/byte array. Null keeps the
+		 * generic typing.
+		 */
+		void plan(Program program, Instruction call, int skip, List<DataType> layout) {
 			Address after = call.getMaxAddress().next();
 			if (after == null) {
 				return;
@@ -273,6 +286,9 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 			sites++;
 			if (skip > 0) {
 				inline.put(after, skip);
+				if (layout != null) {
+					layouts.put(after, layout);
+				}
 			}
 			disassemble.add(target);
 		}
@@ -281,6 +297,11 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 			clearFlows(program, clear, monitor);
 			for (Map.Entry<Address, Integer> e : inline.entrySet()) {
 				int n = e.getValue();
+				List<DataType> layout = layouts.get(e.getKey());
+				if (layout != null) {
+					layInline(program, e.getKey(), layout);
+					continue;
+				}
 				DataType type = n == 2 ? WordDataType.dataType
 						: new ArrayDataType(ByteDataType.dataType, n, 1);
 				try {
@@ -303,6 +324,25 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 				new DisassembleCommand(todo, null, true).applyTo(program, monitor);
 			}
 			return sites;
+		}
+
+		private static void layInline(Program program, Address start, List<DataType> layout) {
+			Address at = start;
+			for (DataType type : layout) {
+				try {
+					DataUtilities.createData(program, at, type, type.getLength(),
+						ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+				}
+				catch (CodeUnitInsertionException ex) {
+					return; // an instruction something else flows into still covers the bytes
+				}
+				try {
+					at = at.add(type.getLength());
+				}
+				catch (AddressOutOfBoundsException ex) {
+					return;
+				}
+			}
 		}
 
 		/**

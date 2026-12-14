@@ -7,6 +7,8 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
   - applebintest#060900     ProDOS BIN, aux type $0900: a 16-byte program, loaded at $0900
   - applesystest#FF0000     ProDOS SYS: loads and starts at $2000 whatever its aux type says
   - applebastest#FC0801     ProDOS BAS (Applesoft): bytes at $0801, no entry point
+  - applemlitest#FF0000     ProDOS SYS at $2000 making three ProDOS MLI calls (JSR $BF00 / command / params):
+                            OPEN ($C8), READ ($CA) and a command byte the MLI enum lacks ($E7) (grm-1.10.9)
   - applesingletest.as      AppleSingle (what cc65 emits) holding a BIN with aux type $4000
   - appleromtest#060900     the BIN again, imported with applerom.bin supplied as the IIe ROM
   - applerom.bin            16 KiB synthetic IIe ROM, byte[i] = (i ^ (i >> 8)) & 0xFF
@@ -38,6 +40,26 @@ def program(tag):
     return PROGRAM[:8] + bytes((tag,)) + PROGRAM[9:]
 
 
+def mli_program():
+    """A ProDOS SYS program at $2000: three MLI calls with inline command and parameter pointer.
+
+    $2000 JSR $BF00 / $C8 / .word $2020 (OPEN); BCS $2018; JSR $BF00 / $CA / .word $2028 (READ);
+    JSR $BF00 / $E7 / .word $2038 (a command the enum lacks); RTS; padding; $2018 RTS (the error
+    exit); then the three parameter lists at $2020, $2028 and $2038 and a pathname at $2040.
+    """
+    code = bytes.fromhex("2000bf" "c8" "2020" "b010" "2000bf" "ca" "2820" "2000bf" "e7" "3820" "60")
+    code += bytes((0xEA,)) * (0x18 - len(code)) + bytes((0x60,))
+    code += bytes((0xEA,)) * (0x20 - len(code))
+    code += bytes.fromhex("03" "4020" "0030" "00")  # OPEN: count 3, pathname $2040, buffer $3000, ref
+    code += bytes((0x00,)) * (0x28 - len(code))
+    code += bytes.fromhex("04" "00" "0040" "0001" "0000")  # READ: count 4, ref, data $4000, count
+    code += bytes((0x00,)) * (0x38 - len(code))
+    code += bytes.fromhex("01" "5a")  # the unknown call's list: count 1
+    code += bytes((0x00,)) * (0x40 - len(code))
+    code += bytes((4,)) + b"TEST"
+    return code
+
+
 def apple_single(prodos_type, aux, data):
     """An AppleSingle v2 file: real-name (3), ProDOS File Info (11) and data fork (1) entries."""
     name = b"SINGLE"
@@ -61,6 +83,7 @@ def main():
     outdir = bankgen.outdir_arg(__file__)
     bankgen.write_bytes(outdir, "applebintest#060900", program(0x08))
     bankgen.write_bytes(outdir, "applesystest#FF0000", program(0x51))
+    bankgen.write_bytes(outdir, "applemlitest#FF0000", mli_program())
     bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
     bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
     bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))

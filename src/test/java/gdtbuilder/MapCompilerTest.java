@@ -1130,4 +1130,90 @@ public class MapCompilerTest {
 		expectTargetsError("{ size: 0x4000, accepts: []" + t, "non-empty");
 		expectTargetsError("{ size: 0x4000, accepts: [ { size: 0x5000 } ]" + t, "offset");
 	}
+
+	// ---- inline_calls (grm-1.10.9) ----
+
+	private static final String INLINE_BASE = """
+		schema: 2
+		system: { id: ic, name: IC, cpu: { language: '6502:LE:16:default' } }
+		memory:
+		  regions:
+		    - { name: RAM, start: 0, end: 0xffff, kind: ram }
+		  windows: []
+		types:
+		  - name: Cmd
+		    kind: enum
+		    values:
+		      - { value: 0xC8, name: OPEN }
+		      - { value: 0xCA, name: READ }
+		  - name: Rec
+		    kind: struct
+		    fields: [{ offset: 0, name: a, size: 1 }]
+		""";
+
+	private JsonObject compileInline(String inlineCalls) throws Exception {
+		Path yaml = tmp.getRoot().toPath().resolve("ic.yaml");
+		Files.writeString(yaml, INLINE_BASE + inlineCalls);
+		return new Gson().toJsonTree(MapCompiler.compile(yaml.toFile())).getAsJsonObject();
+	}
+
+	private String inlineError(String inlineCalls) {
+		return assertThrows(IllegalArgumentException.class,
+			() -> compileInline(inlineCalls)).getMessage();
+	}
+
+	@Test
+	public void inlineCallsCompileWithResolvedEnumNames() throws Exception {
+		JsonObject doc = compileInline("""
+			inline_calls:
+			  - addr: 0xBF00
+			    name: MLI
+			    args:
+			      - { name: command, type: byte, enum: Cmd }
+			      - { name: params, type: pointer }
+			""");
+		JsonObject call = doc.getAsJsonArray("inline_calls").get(0).getAsJsonObject();
+		assertEquals(0xBF00, call.get("addr").getAsInt());
+		assertEquals("MLI", call.get("name").getAsString());
+		assertEquals(3, call.get("size").getAsInt());
+		JsonObject command = call.getAsJsonArray("args").get(0).getAsJsonObject();
+		assertEquals("Cmd", command.get("enum").getAsString());
+		assertEquals("OPEN", command.getAsJsonObject("names").get("200").getAsString());
+		assertEquals("READ", command.getAsJsonObject("names").get("202").getAsString());
+		JsonObject params = call.getAsJsonArray("args").get(1).getAsJsonObject();
+		assertEquals("pointer", params.get("type").getAsString());
+		assertEquals(2, params.get("size").getAsInt());
+	}
+
+	@Test
+	public void noInlineCallsEmitsNoKey() throws Exception {
+		assertTrue(!compileInline("").has("inline_calls"));
+	}
+
+	@Test
+	public void inlineCallsRejectBadInput() {
+		assertTrue(inlineError("inline_calls:\n  - { name: X, args: [{ name: a, type: byte }] }\n")
+			.contains("addr"));
+		assertTrue(inlineError("inline_calls:\n  - { addr: 0x1000000, name: X, args: [{ name: a, type: byte }] }\n")
+			.contains("out of range"));
+		assertTrue(inlineError("inline_calls:\n  - { addr: 0x100, name: X, args: [] }\n")
+			.contains("non-empty 'args:'"));
+		assertTrue(inlineError("inline_calls:\n  - { addr: 0x100, name: X }\n")
+			.contains("non-empty 'args:'"));
+		assertTrue(inlineError(
+			"inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: quad }] }\n")
+				.contains("unknown type 'quad'"));
+		assertTrue(inlineError(
+			"inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: byte, enum: Nope }] }\n")
+				.contains("names no entry of types:"));
+		assertTrue(inlineError(
+			"inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: byte, enum: Rec }] }\n")
+				.contains("not kind: enum"));
+		assertTrue(inlineError(
+			"inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: pointer, enum: Cmd }] }\n")
+				.contains("needs type byte or word"));
+		assertTrue(inlineError("inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: byte }] }\n" +
+			"  - { addr: 0x100, name: Y, args: [{ name: a, type: byte }] }\n")
+				.contains("duplicate addr"));
+	}
 }

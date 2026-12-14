@@ -157,6 +157,8 @@ public class VerifyBankTest extends GhidraScript {
 			0x0900, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, nmos, true));
 		focused("applesystest#FF0000", () -> apple.checkAppleProgram("applesystest#FF0000",
 			0x2000, 16, "a9 00 60 01 02 03 04 05", "$FF SYS", true, nmos, false));
+		// grm-1.10.9: ProDOS MLI calls (JSR $BF00 / command / params) from the machine descriptor.
+		focused("applemlitest#FF0000", apple::checkAppleMli);
 		focused("applebastest#FC0801", () -> apple.checkAppleProgram("applebastest#FC0801",
 			0x0801, 16, "a9 00 60 01 02 03 04 05", "$FC BAS", false, nmos, false));
 		focused("applesingletest", () -> apple.checkAppleProgram("applesingletest.as",
