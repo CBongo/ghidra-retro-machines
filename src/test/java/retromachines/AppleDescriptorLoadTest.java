@@ -191,6 +191,10 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 			assertEquals(id, "MLI", labelAt(program, 0xBF00));
 			assertEquals(id, "DOS_FM", labelAt(program, 0x03D6));
 			assertEquals(id, "SPKR", labelAt(program, 0xC030));
+			// grm-1.10.33: Disk II slot-6 soft switches (SourceGen base $C080 + $60).
+			assertEquals(id, "IWM_PH0_OFF_S6", labelAt(program, 0xC0E0));
+			assertEquals(id, "IWM_MOTOR_ON_S6", labelAt(program, 0xC0E9));
+			assertEquals(id, "IWM_Q7_ON_S6", labelAt(program, 0xC0EF));
 			// Default off: Monitor zero page ($24 MON_CH), Applesoft routines ($DD7B).
 			var space = program.getAddressFactory().getDefaultAddressSpace();
 			assertEquals(id, null, program.getSymbolTable().getPrimarySymbol(space.getAddress(0x24)));

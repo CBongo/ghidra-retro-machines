@@ -324,6 +324,10 @@ symbols:
     default: on
     source: generated/apple2-dos33.yaml
     provenance: "6502bench SourceGen DOS33.sym65 (Apache-2.0); DOS 3.3 page-3 vectors, RWTS entry and parameter block"
+  - set: apple2-diskii-slot6
+    default: on
+    source: generated/apple2-diskii-slot6.yaml
+    provenance: "6502bench SourceGen C08x-DiskII.sym65 (Apache-2.0); Disk II controller soft switches relocated from the $C080 base to slot 6 ($C0E0-$C0EF), names suffixed _S6; grm-1.10.33"
   - set: apple2-applesoft
     default: off
     source: generated/apple2-applesoft-rom.yaml

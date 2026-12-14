@@ -207,7 +207,7 @@ Detail: `ghidra-mcp/README.md`.
 
 - `gdtbuilder/` - GDT/PETSCII/screencode compiler sources built by gradle.
 - `gensymbols/gen_c64ref_symbols.py` - c64ref to symbol YAML.
-- `gensymbols/gen_apple2_symbols.py` - 6502bench SourceGen Apple II `.sym65` (Monitor, Applesoft, DOS 3.3, ProDOS 8) to `machines/generated/apple2-*.yaml` (grm-1.10.10).
+- `gensymbols/gen_apple2_symbols.py` - 6502bench SourceGen Apple II `.sym65` (Monitor, Applesoft, DOS 3.3, ProDOS 8, Disk II slot 6) to `machines/generated/apple2-*.yaml` (grm-1.10.10).
 - `forth/forthhex2desc.py` - ACS Forth tables to `machines/games/acs.yaml`.
 - `upstream-draft.py <bead>` - paste-ready upstream draft from a bead.
 - `hooks/block-wait-loops.py` - PreToolUse hook (Bash/PowerShell) blocking unbounded sleep-polling wait loops (grm-qell); `--self-test` runs its fixtures.

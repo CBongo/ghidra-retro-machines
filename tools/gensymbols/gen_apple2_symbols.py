@@ -25,10 +25,16 @@ Sets written (default in machines/fragments/apple2-common.yaml):
     apple2-applesoft-zp.yaml   Applesoft zero page                   kind: label   default off
     apple2-dos33.yaml          DOS 3.3 vectors, RWTS block           kind: label   default on
     apple2-prodos8.yaml        ProDOS 8 global page $BF00-$BFFF      kind: label   default on
+    apple2-diskii-slot6.yaml   Disk II slot-6 soft switches $C0E0-$C0EF  kind: label  default on
 
 SourceGen does not distinguish ROM versions, so the names are those common to the II+/IIe/IIc
 monitor. The $C0xx I/O names are NOT regenerated: Cxxx-IO.sym65 is a union with IIgs and
-Disk II names that clash with the hand-written, IIe-TRM-sourced apple2-io set.
+Disk II names that clash with the hand-written, IIe-TRM-sourced apple2-io set. Disk II comes
+from the separate C08x-DiskII.sym65 instead (grm-1.10.33): it names the slot-BASE addresses
+$C080-$C08F; slot n is base + n*$10, so slot 6 is +$60 ($C0E0-$C0EF). Only slot 6 is emitted
+(the IIgs registers belong to the future IIgs descriptor). Names keep SourceGen's IWM_ stem with
+an _S6 suffix (IWM_MOTOR_ON_S6) so they grep back to the source and cannot be mistaken for the
+slot-0 language-card switches at $C080-$C08F that the base addresses coincide with.
 """
 import os
 import re
@@ -168,6 +174,8 @@ def main():
     dos = parse_sym65(src / "DOS33.sym65")
     p8 = parse_sym65(src / "ProDOS8.sym65")
 
+    disk = [(a + 0x60, n + "_S6", c) for a, n, c in parse_sym65(src / "C08x-DiskII.sym65")]
+
     sets = [
         ("apple2-monitor-rom.yaml", build(mon, "entry", lambda a: a >= 0xF800),
          ["F8-ROM.sym65"], "Apple II Monitor ROM entry points"),
@@ -181,6 +189,8 @@ def main():
          ["DOS33.sym65"], "DOS 3.3 page-3 vectors and RWTS"),
         ("apple2-prodos8.yaml", build(p8, "label", lambda a: True),
          ["ProDOS8.sym65"], "ProDOS 8 system global page"),
+        ("apple2-diskii-slot6.yaml", build(disk, "label", lambda a: True),
+         ["C08x-DiskII.sym65"], "Apple II Disk II slot-6 soft switches ($C0E0-$C0EF)"),
     ]
     for fname, entries, sources, title in sets:
         write_yaml(out_dir / fname, entries, sources, commit, title)
