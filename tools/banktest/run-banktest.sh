@@ -28,7 +28,7 @@
 #                 byte-mapped mirrors, IO typing, and the reset entry point; plus the
 #                 SPC700 .spc snapshot loader (grm-c9d.4)
 #   c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
-#   apple-fs      Apple DOS 3.3 .dsk/.po file system (Dos33FileSystem) drilled into with -recursive
+#   apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 #   apple-loader  Apple II program loader: BIN/SYS/BAS, AppleSingle, DOS 3.3 B, raw, ROM slot
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
@@ -396,7 +396,10 @@ if selected snes-loader; then
 	generate mkspctest.py "$WORK/spc"
 fi
 if selected c128-loader; then generate mkc128test.py "$WORK/prg"; fi
-if selected apple-fs; then generate mkdos33test.py "$WORK/apple"; fi
+if selected apple-fs; then
+	generate mkdos33test.py "$WORK/apple"
+	generate mkprodostest.py "$WORK/apple"
+fi
 if selected apple-loader; then generate mkappletest.py "$WORK/apple"; fi
 if selected nes-banking; then
 	generate mknesbanktest.py "$WORK/nes"
@@ -1197,6 +1200,12 @@ if selected apple-fs; then
 		"-recursive -processor 6502:LE:16:default"
 	run_one DOS33FSTESTPO "$WORK/apple/dos33fstestpo.po" BinaryLoader \
 		"-recursive -processor 6502:LE:16:default"
+	# grm-1.10.6: ProdosFileSystem, imported by the Apple loader so the SYS/BIN type and aux type
+	# from the member name decide the load address. A 140K DOS-order floppy with the SYS file in a
+	# subdirectory, an 800K volume in a 2IMG wrapper, and an 800K raw .po.
+	run_one PRODOSDSKTEST "$WORK/apple/prodosdsk.dsk" AppleProgramLoader "-recursive"
+	run_one PRODOS2MGTEST "$WORK/apple/prodos2mg.2mg" AppleProgramLoader "-recursive"
+	run_one PRODOSPOTEST "$WORK/apple/prodospo.po" AppleProgramLoader "-recursive"
 fi
 
 if selected apple-loader; then

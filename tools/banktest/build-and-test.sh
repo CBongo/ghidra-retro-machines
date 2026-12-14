@@ -67,7 +67,7 @@ snes-loader   SNES cartridge loader: header detection, static LoROM/HiROM layout
               mirrors, IO typing, and the reset entry point; plus the SPC700 .spc snapshot
               loader (grm-c9d.4: DSP block, IO names, IPL window, entry override)
 c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
-apple-fs      Apple DOS 3.3 .dsk/.po file system (Dos33FileSystem) drilled into with -recursive
+apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 apple-loader  Apple II program loader: ProDOS BIN/SYS/BAS, AppleSingle, DOS 3.3 B from a .dsk,
               raw image with a load address, synthetic IIe ROM slot, and refused inputs
 nes-banking   NES banking and MMC fixtures

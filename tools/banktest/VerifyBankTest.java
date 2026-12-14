@@ -166,6 +166,13 @@ public class VerifyBankTest extends GhidraScript {
 		focused("appleromtest#060900", apple::checkAppleRom);
 		focused("APPLEDSKTEST#062000", () -> apple.checkAppleProgram("APPLEDSKTEST#062000",
 			0x2000, 300, "44 33 33 46 00 01 02 03", "$06 BIN", true, nmos, false));
+		// grm-1.10.6: ProdosFileSystem members imported by the Apple loader (names are the members').
+		focused("PRODOSSYS#FF0000", () -> apple.checkAppleProgram("PRODOSSYS#FF0000",
+			0x2000, 16, "a9 00 60 01 02 03 04 05", "$FF SYS", true, nmos, false));
+		focused("PRODOSBIN#060900", () -> apple.checkAppleProgram("PRODOSBIN#060900",
+			0x0900, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, nmos, false));
+		focused("PRODOSPO#066000", () -> apple.checkAppleProgram("PRODOSPO#066000",
+			0x6000, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, nmos, false));
 		focused("prgemptytest", cbm::checkPrgEmpty);
 		focused("decryptloop", cbm::checkDecryptLoop);
 		focused("rollingdecrypt", cbm::checkRollingDecrypt);

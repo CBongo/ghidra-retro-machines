@@ -1,0 +1,5 @@
+FORMAT Apple II Program language=6502:LE:16:nmos map=machines/apple2e.map
+FILE type=$06 BIN aux=$6000
+BLOCK PRG_6000 6000-600f overlay=false init=true BYTES a9 00 60 01 02 03 04 05
+TAIL 0d
+ENTRY label=entry:true function=true externalEntry=true
