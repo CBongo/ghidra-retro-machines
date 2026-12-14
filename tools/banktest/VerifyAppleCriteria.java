@@ -295,7 +295,8 @@ public class VerifyAppleCriteria extends VerifyBase {
 	 */
 	protected void checkAppleBanking() {
 		long[] sites = { 0x2000, 0x2003, 0x2006, 0x2009, 0x200C, 0x200F, 0x2012, 0x2015, 0x2018,
-			0x201B, 0x201E };
+			0x201B, 0x201E, 0x2021, 0x2024, 0x2027, 0x202A, 0x202D, 0x2030, 0x2033, 0x2036,
+			0x2040, 0x2043, 0x2050, 0x2053, 0x2060 };
 		println("=== BANKDUMP BEGIN ===");
 		for (long a : sites) {
 			var instr = currentProgram.getListing().getInstructionAt(addr(a));
@@ -317,6 +318,16 @@ public class VerifyAppleCriteria extends VerifyBase {
 			eol(0x201B).contains("LCBANK1=1"), refsOf(0x201E));
 		criterion("apple-double-read-switch-state", eol(0x2003).contains("LCRAM=1,LCWRITE=1,LCBANK1=0"),
 			eol(0x2003));
+		// helpers (grm-1.10.32): the switch accesses live in a JSR'd routine; the state it leaves
+		// must reach the caller, per call site
+		criterion("apple-helper-lc2-reaches-caller", refTo(0x2024, "LC2_MAIN", 0xD130, false),
+			refsOf(0x2024));
+		criterion("apple-helper-other-state-per-site", refTo(0x202A, "LC1_MAIN", 0xD130, false),
+			refsOf(0x202A));
+		criterion("apple-helper-reused-from-second-site", refTo(0x2030, "LC2_MAIN", 0xD130, false),
+			refsOf(0x2030));
+		criterion("apple-helper-rom-reaches-caller", refTo(0x2036, "RAM", 0xD130, false),
+			refsOf(0x2036));
 		criterion("apple-store-switch-state", eol(0x2012).contains("RAMWRT=1"), eol(0x2012));
 	}
 }

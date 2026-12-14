@@ -68,11 +68,24 @@ def banking_program():
     $2000 LDA $C083 / LDA $C083 (language card: read RAM, write RAM, bank 2); $2006 LDA $D123 and
     $2009 STA $D124 (LC2_MAIN); $200C LDA $C082 (read ROM, write protected); $200F LDA $E000 (ROM_E000);
     $2012 STA $C005 (RAMWRT on); $2015 STA $0300 (writes auxiliary RAM) and $2018 LDA $0300 (reads
-    main); $201B LDA $C08B (bank 1, RAM); $201E LDA $D123 (LC1_MAIN); $2021 RTS.
+    main); $201B LDA $C08B (bank 1, RAM); $201E LDA $D123 (LC1_MAIN);
+    then four JSRs to helpers that hold the soft-switch accesses (grm-1.10.32), each followed by LDA $D130:
+    $2021 helper A $2040 (LC bank 2) -> LC2_MAIN; $2027 helper B $2050 (bank 1) -> LC1_MAIN; $202D helper A
+    again -> LC2_MAIN; $2033 helper C $2060 (LDA $C082, ROM) -> RAM; $2039 RTS.
     """
-    return bytes.fromhex(
+    code = bytes.fromhex(
         "ad83c0" "ad83c0" "ad23d1" "8d24d1" "ad82c0" "ad00e0" "8d05c0" "8d0003" "ad0003"
-        "ad8bc0" "ad23d1" "60")
+        "ad8bc0" "ad23d1"
+        # helper calls (grm-1.10.32): $2021..$2039, helpers at $2040 / $2050 / $2060
+        "204020" "ad30d1" "205020" "ad30d1" "204020" "ad30d1" "206020" "ad30d1" "60")
+    code += bytes((0xEA,)) * (0x40 - len(code))
+    code += bytes.fromhex("ad83c0" "ad83c0" "60")  # $2040 helper A: LC bank 2, RAM read+write
+    code += bytes((0xEA,)) * (0x50 - len(code))
+    code += bytes.fromhex("ad8bc0" "ad8bc0" "60")  # $2050 helper B: LC bank 1, RAM read+write
+    code += bytes((0xEA,)) * (0x60 - len(code))
+    code += bytes.fromhex("ad82c0" "60")  # $2060 helper C: ROM read, write protected
+    assert len(code) == 0x64
+    return code
 
 
 def apple_single(prodos_type, aux, data):
