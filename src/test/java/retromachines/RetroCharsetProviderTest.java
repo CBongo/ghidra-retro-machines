@@ -15,6 +15,7 @@
  */
 package retromachines;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -246,6 +247,20 @@ public class RetroCharsetProviderTest {
 		Charset shifted = Charset.forName("x-petscii-shifted");
 		checkVariant(unshifted, mapper, Variant.UNSHIFTED_GRAPHICS);
 		checkVariant(shifted, mapper, Variant.SHIFTED_LOWERCASE);
+	}
+
+	/** Apple II charset (grm-1.10.12): high-bit and plain bytes decode alike; encode sets bit 7. */
+	@Test
+	public void apple2CharsetDecodesHighBitText() throws CharacterCodingException {
+		Charset apple = Charset.forName("x-apple2-ascii");
+		assertEquals("alias", apple, Charset.forName("apple2"));
+		assertEquals("HELLO", apple.newDecoder().decode(ByteBuffer.wrap(
+			new byte[] { (byte) 0xC8, (byte) 0xC5, (byte) 0xCC, (byte) 0xCC, (byte) 0xCF })).toString());
+		assertEquals("inverse range", "AB", apple.newDecoder().decode(ByteBuffer.wrap(
+			new byte[] { 0x41, 0x42 })).toString());
+		ByteBuffer enc = apple.newEncoder().encode(CharBuffer.wrap("A1"));
+		assertEquals(0xC1, enc.get(0) & 0xFF);
+		assertEquals(0xB1, enc.get(1) & 0xFF);
 	}
 
 	/** Unmappable input triggers the encoder's unmappable path. */

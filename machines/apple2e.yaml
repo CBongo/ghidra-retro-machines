@@ -16,5 +16,10 @@ system:
   # Programs load from disk and copy code into RAM, so a flow into memory the image does not fill
   # is a note, not an Error.
   runtime_code: expected
+  # Apple II text has bit 7 set (grm-1.10.12): AppleStringAnalyzer types it.
+  text:
+    encoding: apple2
+    string_search:
+      min_length: 4
   cpu:
     language: "6502:LE:16:nmos"

@@ -11,6 +11,8 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
                             OPEN ($C8), READ ($CA) and a command byte the MLI enum lacks ($E7) (grm-1.10.9)
   - applebanktest#FF0000    ProDOS SYS at $2000 exercising the soft-switch bank strategy (grm-1.10.8): language card
                             RAM bank 2 and bank 1, ROM, and a write through RAMWRT to auxiliary RAM
+  - applestrtest#FF0000     ProDOS SYS at $2000: a JSR to a routine whose bytes are all >= $A0 (code that must stay
+                            code), then each Apple II string form in a data region (grm-1.10.12)
   - applesingletest.as      AppleSingle (what cc65 emits) holding a BIN with aux type $4000
   - appleromtest#060900     the BIN again, imported with applerom.bin supplied as the IIe ROM
   - applerom.bin            16 KiB synthetic IIe ROM, byte[i] = (i ^ (i >> 8)) & 0xFF
@@ -88,6 +90,24 @@ def banking_program():
     return code
 
 
+def string_program():
+    """A ProDOS SYS program at $2000 holding every Apple II string form after its code.
+
+    $2000 JSR $2030 / RTS. $2010 "HELLO" high-bit, zero-terminated; $2018 "CATCH" as DCI (last
+    character $48, bit 7 clear); $2020 "APPLE" high-bit with no terminator, then $01; $2040 a
+    length-prefixed pathname "/TEST/DATA" (count $0A). $2030 is code made only of bytes >= $A0
+    (LDY #$C1 / LDX #$C8 / LDA ($C5),Y / CMP #$CC / RTS): reached by the JSR, it must stay code.
+    """
+    out = bytearray(0x50)
+    out[0x00:0x04] = bytes.fromhex("20302060")
+    out[0x10:0x16] = bytes((0xC8, 0xC5, 0xCC, 0xCC, 0xCF, 0x00))
+    out[0x18:0x1D] = bytes((0xC3, 0xC1, 0xD4, 0xC3, 0x48))
+    out[0x20:0x26] = bytes((0xC1, 0xD0, 0xD0, 0xCC, 0xC5, 0x01))
+    out[0x40:0x4B] = bytes((0x0A,)) + b"/TEST/DATA"
+    out[0x30:0x39] = bytes.fromhex("a0c1a2c8b1c5c9cc60")
+    return bytes(out)
+
+
 def apple_single(prodos_type, aux, data):
     """An AppleSingle v2 file: real-name (3), ProDOS File Info (11) and data fork (1) entries."""
     name = b"SINGLE"
@@ -113,6 +133,7 @@ def main():
     bankgen.write_bytes(outdir, "applesystest#FF0000", program(0x51))
     bankgen.write_bytes(outdir, "applemlitest#FF0000", mli_program())
     bankgen.write_bytes(outdir, "applebanktest#FF0000", banking_program())
+    bankgen.write_bytes(outdir, "applestrtest#FF0000", string_program())
     bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
     bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
     bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))

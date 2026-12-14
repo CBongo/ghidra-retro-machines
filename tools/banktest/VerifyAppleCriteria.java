@@ -330,4 +330,45 @@ public class VerifyAppleCriteria extends VerifyBase {
 			refsOf(0x2036));
 		criterion("apple-store-switch-state", eol(0x2012).contains("RAMWRT=1"), eol(0x2012));
 	}
+
+	// ------------------------------------------------------------------
+	// Apple II text (bead grm-1.10.12); fixture applestrtest from mkappletest.py.
+	// ------------------------------------------------------------------
+
+	private String dataAt(long offset) {
+		var d = currentProgram.getListing().getDefinedDataAt(addr(offset));
+		return d == null ? "-" : d.getDataType().getName() + "/" + d.getLength() + " " +
+			d.getDefaultValueRepresentation();
+	}
+
+	/**
+	 * Four string forms in the data region after the code at $2000 (a terminated high-bit string at
+	 * $2010, a DCI one at $2018, a bare run at $2020, a ProDOS pathname at $2040), and a routine at
+	 * $2030 whose bytes are all >= $A0 that must stay code.
+	 */
+	protected void checkAppleStrings() {
+		var listing = currentProgram.getListing();
+		println("=== BANKDUMP BEGIN ===");
+		for (long a : new long[] { 0x2010, 0x2018, 0x2020, 0x2040 }) {
+			println(String.format("DATA %04X %s", a, dataAt(a)));
+		}
+		boolean codeIntact = true;
+		for (long a : new long[] { 0x2030, 0x2032, 0x2034, 0x2036, 0x2038 }) {
+			var ins = listing.getInstructionAt(addr(a));
+			codeIntact &= ins != null;
+			println(String.format("CODE %04X %s", a, ins));
+		}
+		println("=== BANKDUMP END ===");
+
+		criterion("apple-string-terminated", dataAt(0x2010).equals(
+			"TerminatedAppleString/6 \"HELLO\""), dataAt(0x2010));
+		criterion("apple-string-dci", dataAt(0x2018).equals("AppleString/5 \"CATCH\""),
+			dataAt(0x2018));
+		criterion("apple-string-bare-run", dataAt(0x2020).equals("AppleString/5 \"APPLE\""),
+			dataAt(0x2020));
+		criterion("apple-string-prodos-pathname", dataAt(0x2040).startsWith("PascalString255/11 ") &&
+			dataAt(0x2040).contains("/TEST/DATA"), dataAt(0x2040));
+		criterion("apple-string-code-stays-code", codeIntact &&
+			listing.getDefinedDataAt(addr(0x2030)) == null, "all five instructions decoded");
+	}
 }

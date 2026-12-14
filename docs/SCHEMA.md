@@ -43,7 +43,7 @@ where the symbol/type data came from.
 
 ```yaml
 schema: 2            # descriptor-schema version (MapCompiler rejects others)
-system: {...}        # identity + CPU/language binding
+system: {...}        # identity + CPU/language binding; optional text: {encoding: petscii|apple2, string_search: {min_length}} turns on the matching string analyzer (grm-1.4, grm-1.10.12)
 physical: [...]      # OPTIONAL: physical backing spaces (ROM laid out once; NES PRG)
 memory:              # the address map
   regions: [...]     #   always-visible ranges

@@ -125,6 +125,7 @@ public final class RetroCharsetProvider extends CharsetProvider {
 
 			addPetsciiCharsets(all, byLowerName);
 			addScreencodeCharsets(all, byLowerName);
+			registerIfBuildable(all, byLowerName, RetroCharsetProvider::apple2Charset);
 
 			return new Registry(Collections.unmodifiableList(all),
 				Collections.unmodifiableMap(byLowerName));
@@ -243,6 +244,23 @@ public final class RetroCharsetProvider extends CharsetProvider {
 	}
 
 	// ---------------------------------------------------------------------------------
+
+	/** Apple II text (bead grm-1.10.12): the 7-bit ASCII glyph set shown whatever bit 7 is
+	 *  (bit 7 set is normal, clear is inverse or flashing, which a string view cannot show).
+	 *  Decode keeps the low seven bits; encode emits the normal (high-bit) form, with NUL and
+	 *  the terminator kept as $00. Built in code: it needs no data file. */
+	private static Charset apple2Charset() {
+		int[] table = new int[256];
+		for (int i = 0; i < 256; i++) {
+			table[i] = i & 0x7F;
+		}
+		Map<Integer, Integer> encode = new HashMap<>();
+		for (int c = 0; c < 0x80; c++) {
+			encode.put(c, c == 0 ? 0 : c | 0x80);
+		}
+		return new TableCharset("x-apple2-ascii", new String[] { "apple2", "apple2-ascii" },
+			table, encode);
+	}
 
 	@FunctionalInterface
 	private interface CharsetBuilder {

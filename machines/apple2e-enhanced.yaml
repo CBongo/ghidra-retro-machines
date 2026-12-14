@@ -12,5 +12,10 @@ system:
   id: apple2e_enhanced
   name: Apple IIe (enhanced)
   runtime_code: expected
+  # Apple II text has bit 7 set (grm-1.10.12): AppleStringAnalyzer types it.
+  text:
+    encoding: apple2
+    string_search:
+      min_length: 4
   cpu:
     language: "6502:LE:16:65c02"

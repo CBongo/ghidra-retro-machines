@@ -161,6 +161,8 @@ public class VerifyBankTest extends GhidraScript {
 		focused("applemlitest#FF0000", apple::checkAppleMli);
 		// grm-1.10.8: soft-switch bank state resolves references to the live occupant.
 		focused("applebanktest#FF0000", apple::checkAppleBanking);
+		// grm-1.10.12: Apple II high-bit strings found, code that looks like text left alone.
+		focused("applestrtest#FF0000", apple::checkAppleStrings);
 		focused("applebastest#FC0801", () -> apple.checkAppleProgram("applebastest#FC0801",
 			0x0801, 16, "a9 00 60 01 02 03 04 05", "$FC BAS", false, nmos, false));
 		focused("applesingletest", () -> apple.checkAppleProgram("applesingletest.as",

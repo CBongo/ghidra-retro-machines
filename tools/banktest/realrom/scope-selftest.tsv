@@ -55,6 +55,7 @@ machines/games/smb3.yaml	all
 # union of several paths is exercised by the CLI, not here; one opt-in kept beside `all`:
 data/languages/spc700.slaspec	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/AppleProgramLoader.java	none
+src/main/java/retromachines/data/TerminatedAppleStringDataType.java	none
 machines/fragments/apple2-common.yaml	none
 machines/apple2e.yaml	none
 src/main/java/retromachines/ProdosImage.java	none

@@ -15,6 +15,11 @@ system:
   id: apple2c
   name: Apple IIc
   runtime_code: expected
+  # Apple II text has bit 7 set (grm-1.10.12): AppleStringAnalyzer types it.
+  text:
+    encoding: apple2
+    string_search:
+      min_length: 4
   cpu:
     # The IIc manual documents NCR's 65C02, which has no Rockwell bit instructions.
     language: "6502:LE:16:65c02"
