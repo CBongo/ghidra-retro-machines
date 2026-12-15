@@ -45,6 +45,7 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		builder = newBuilder("Test", "65816:LE:24:retro");
 		MemoryBlock rom = builder.createMemory(".rom", "0x8000", 0x1000);
 		program = builder.getProgram();
+		inTx(program, "format", () -> program.setExecutableFormat(SnesRomLoader.NAME));
 		setWritable(rom, false);
 		inTx(program, "rom executable", () -> rom.setExecute(true));
 		for (String f : new String[] { "ctx_EF", "ctx_MF", "ctx_XF" }) {
@@ -467,6 +468,17 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		assertEquals(Integer.valueOf(0x100), dpAt(0x8200));
 		assertNull(dpWarning(0x8200));
 		assertNotNull(plausibleNote(0x8200));
+	}
+
+	/** grm-1.10.15: no SNES bus on another 65816 machine, so the open-bus tie-break is off. */
+	@Test
+	public void openBusTieBreakIsSnesOnly() throws Exception {
+		inTx(program, "format", () -> program.setExecutableFormat("Apple II Program"));
+		twoDirectPages("01", "22");
+		lay("0x8200", "a5 10 60", "H");
+		analyzeAll();
+		assertNull(dpAt(0x8200));
+		assertNull(plausibleNote(0x8200));
 	}
 
 	@Test

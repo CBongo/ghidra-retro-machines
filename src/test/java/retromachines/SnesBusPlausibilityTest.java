@@ -16,12 +16,14 @@
 package retromachines;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.RefType;
 
 /**
  * {@link SnesBusPlausibility#isOpenBus} with and without an enhancement chip recorded on the
@@ -34,6 +36,7 @@ public class SnesBusPlausibilityTest extends AbstractProgramTest {
 		builder = newBuilder("Test", "65816:LE:24:retro");
 		builder.createMemory("ROM", "0x008000", 0x8000);
 		program = builder.getProgram();
+		inTx(program, "format", () -> program.setExecutableFormat(SnesRomLoader.NAME));
 	}
 
 	private void chipset(int chipset) {
@@ -44,6 +47,15 @@ public class SnesBusPlausibilityTest extends AbstractProgramTest {
 
 	private boolean open(int offset) {
 		return SnesBusPlausibility.isOpenBus(program, 0x81, offset);
+	}
+
+	/** grm-1.10.15: another 65816 machine (an Apple IIgs) has no SNES bus. */
+	@Test
+	public void aNonSnesProgramHasNoOpenBusAndNoRegisterMap() {
+		inTx(program, "format", () -> program.setExecutableFormat("Apple II Program"));
+		assertFalse(open(0x2200));
+		assertNull(SnesBusPlausibility.dpImplausibility(program, 0x2200, 0x10, RefType.READ, false));
+		assertNull(SnesBusPlausibility.dpImplausibility(program, 0x2100, 0x00, RefType.READ, false));
 	}
 
 	@Test

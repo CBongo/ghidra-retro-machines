@@ -46,6 +46,11 @@ import ghidra.program.model.symbol.RefType;
  * in every system bank, so those ranges are plausible when the loader recorded such a chip
  * ({@link DescriptorHints#SNES_CHIPSET_PROPERTY}, grm-9nxj.67).
  *
+ * <p><b>SNES cartridges only</b> (grm-1.10.15). Both tests are about the SNES bus, not the 65816:
+ * on any other program ({@link SpcUploadRecovery#isSnesRom} false, e.g. an Apple IIgs, where
+ * {@code $2200-$3FFF} of bank {@code $00} is ordinary RAM) nothing is open bus and no operand is
+ * implausible, so the analyzers that ask fall back to their machine-neutral answer.
+ *
  * @see <a href="urn:bead:grm-2zlg">grm-2zlg</a>
  * @see <a href="urn:bead:grm-9nxj.59">grm-9nxj.59</a>
  */
@@ -66,6 +71,9 @@ final class SnesBusPlausibility {
 	 * @return true only for an address the class can positively call open bus
 	 */
 	static boolean isOpenBus(Program program, int bank, int offset) {
+		if (!SpcUploadRecovery.isSnesRom(program)) {
+			return false;
+		}
 		int b = bank & 0xff;
 		boolean system = b <= 0x3f || (b >= 0x80 && b <= 0xbf);
 		if (!system || offset < HOLE_START || offset > HOLE_END) {
@@ -107,6 +115,9 @@ final class SnesBusPlausibility {
 	 * @param indexed whether the operand is indexed (its base only is known)
 	 */
 	static String dpImplausibility(Program program, int d, int dp, RefType kind, boolean indexed) {
+		if (!SpcUploadRecovery.isSnesRom(program)) {
+			return null;   // the register map below is the SNES's
+		}
 		int addr = (d + (dp & 0xff)) & 0xffff;
 		if (isOpenBus(program, 0, addr)) {
 			return String.format("open bus at $00:%04x", addr);

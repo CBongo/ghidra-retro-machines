@@ -1509,9 +1509,13 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 		 * $00-$3F and $80-$BF show WRAM $0000-$1FFF, the same bytes as $7E:0000-$1FFF, so callers
 		 * that carry $00 and $7E into a routine whose every DBR-relative access stays below $2000
 		 * reach the same memory either way. Returns {@code $7E} (the canonical WRAM bank, which is
-		 * what the references then name) when that holds, else CONFLICT.
+		 * what the references then name) when that holds, else CONFLICT. That mirror is the SNES's
+		 * memory map, so on any other program (an Apple IIgs, grm-1.10.15) it is always CONFLICT.
 		 */
 		private int mirrorMerge(Address entry, Set<Integer> ways) {
+			if (!SpcUploadRecovery.isSnesRom(program)) {
+				return CONFLICT;
+			}
 			for (int w : ways) {
 				if (!(w == 0x7e || (w >= 0 && w <= 0x3f) || (w >= 0x80 && w <= 0xbf))) {
 					return CONFLICT;

@@ -54,6 +54,7 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		MemoryBlock rom = builder.createMemory(".rom", "0x8000", 0x1000);
 		builder.createMemory(".wram", "0x7e0000", 0x2000);
 		program = builder.getProgram();
+		inTx(program, "format", () -> program.setExecutableFormat(SnesRomLoader.NAME));
 		setWritable(rom, false);
 		inTx(program, "rom executable", () -> rom.setExecute(true));
 		for (String f : new String[] { "ctx_EF", "ctx_MF", "ctx_XF" }) {
@@ -410,6 +411,17 @@ public class W65816DataBankTest extends AbstractProgramTest {
 		analyze();
 		assertEquals(Integer.valueOf(0x7e), dbrAt(0x8200));
 		assertEquals(addr(0x7e0100), dataRef(0x8200).getToAddress());
+	}
+
+	/** grm-1.10.15: the $00/$7E WRAM mirror is the SNES's; another 65816 machine keeps the conflict. */
+	@Test
+	public void mirrorMergeIsSnesOnly() throws Exception {
+		inTx(program, "format", () -> program.setExecutableFormat("Apple II Program"));
+		lay("0x8200", "ad 00 01 60", "H");
+		lay("0x8000", "f4 7e 7e ab ab 20 00 82 60", "C1");
+		lay("0x8100", "4b ab 20 00 82 60", "C2");
+		analyze();
+		assertNull(dbrAt(0x8200));
 	}
 
 	@Test
