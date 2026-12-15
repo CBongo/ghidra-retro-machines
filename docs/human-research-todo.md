@@ -84,6 +84,19 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** a statically known length lets an agent walk the records and place every
     target; otherwise the sites stay declined.
 
+- [ ] **C64: dig up a game that prints with an inline string after `JSR`** (`grm-lpjq` P2, asked
+  2026-12-15). The Apple analyzer for `JSR print / "TEXT" / $00 / next code` is being generalized
+  to the C64, where the print routine usually sits inside the same PRG. A scan of every PRG under
+  `GRM_C64_ROM_DIR` (`tools/recon/inline_string_scan.py`) found no confirmed instance (the corpus
+  is mostly crunched games and BASIC-driven tools). Need:
+  1. One title (ideally one we can pin as a real-ROM row, or an uncrunched memory grab), and the
+     address of its print routine plus one call site.
+  2. How the routine opens: `PLA/STA zp, PLA/STA zp+1`, `TSX / LDA $0101,X`, or something else?
+     And does it return by pushing the adjusted pointer and `RTS`, or by `JMP (zp)`?
+  - **Why it matters:** the analyzer may accept a callee inside the image only by a recognized
+    opening; a guessed signature either never fires or fires on the wrong code. The PETSCII text
+    rule does not wait on this.
+
 ---
 
 ## 2. Def-use passes on untraced titles
