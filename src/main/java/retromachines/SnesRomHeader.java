@@ -71,7 +71,9 @@ import retromachines.SnesImageLayout.Mode;
  * <p>Field layout, relative to the header's own base: title at {@code +0x00} (21 bytes), map mode
  * {@code +0x15}, chipset {@code +0x16}, ROM size {@code +0x17}, RAM size {@code +0x18}, checksum
  * complement {@code +0x1C}, checksum {@code +0x1E}. The CPU vector table follows at {@code +0x20}
- * (i.e. {@code $FFE0}), which is where {@link #vectors()} reads from.
+ * (i.e. {@code $FFE0}), which is where {@link #vectors()} reads from. When {@code +0x1A}
+ * ({@code $FFDA}) is {@code $33}, an extended header occupies the 16 bytes before the base; only
+ * its expansion-RAM byte at {@code -0x03} ({@code $FFBD}) is read.
 	 *
 	 * @param headerOffset logical cartridge offset of the selected internal header
 	 * @param copierHeader whether the image has a 512-byte copier header
@@ -80,6 +82,10 @@ import retromachines.SnesImageLayout.Mode;
 	 * @param chipset raw chipset byte
 	 * @param romSizeBytes ROM capacity declared by the header
 	 * @param ramSizeBytes RAM capacity declared by the header
+	 * @param expansionRamBytes expansion RAM declared by the extended header's {@code $FFBD} byte,
+	 *     or 0 when there is no extended header ({@code $FFDA != $33}). Super FX boards declare
+	 *     their Game Pak RAM here and leave {@code $FFD8} at 0 (every Super FX title in the
+	 *     owner's corpus, grm-9nxj.86)
 	 * @param checksum raw checksum word
 	 * @param checksumComplement raw checksum-complement word
 	 * @param checksumValid whether the checksum pair is internally consistent
@@ -90,7 +96,8 @@ import retromachines.SnesImageLayout.Mode;
 	 *     and every other offset here is a LOGICAL cartridge offset under it
  */
 public record SnesRomHeader(int headerOffset, boolean copierHeader, String title, int mapMode,
-		int chipset, long romSizeBytes, long ramSizeBytes, int checksum, int checksumComplement,
+		int chipset, long romSizeBytes, long ramSizeBytes, long expansionRamBytes, int checksum,
+		int checksumComplement,
 		boolean checksumValid, MapType mapType, boolean fastRom, Map<String, Integer> vectors,
 		SnesImageLayout layout) {
 
@@ -126,6 +133,12 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 	private static final int MIN_SCORE = 12;
 
 	private static final int CHECKSUM_BONUS = 40;
+
+	/** {@code $FFDA}, the old maker code, holds this when an extended header precedes the header. */
+	private static final int EXTENDED_HEADER_MARKER = 0x33;
+
+	/** {@code $FFBD}, the extended header's expansion-RAM size byte, relative to {@code $FFC0}. */
+	private static final int EXPANSION_RAM_FIELD = -3;
 
 	/** The ten CPU vectors, by name and offset from the vector table's base at {@code +0x20}. */
 	private static final Map<String, Integer> VECTOR_SLOTS = Map.of(
@@ -392,9 +405,16 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 				vectorAt + 1 < lay.cartBytes() ? read16(file, lay, vectorAt) : 0);
 		}
 
+		// The extended header ($FFB0-$FFBF) exists only when the old maker-code byte at $FFDA is
+		// $33; without that marker the bytes below $FFC0 are ordinary ROM (Star Fox's $FFBD is
+		// $FF), so its expansion-RAM byte is read only behind it.
+		long expansionRam = byteAt(file, lay, offset + 0x1A) == EXTENDED_HEADER_MARKER
+				? sizeBytes(byteAt(file, lay, offset + EXPANSION_RAM_FIELD))
+				: 0;
 		return new SnesRomHeader(offset, copier, title.toString().trim(), mapMode, chipset,
 			sizeBytes(byteAt(file, lay, offset + 0x17)),
-			sizeBytes(byteAt(file, lay, offset + 0x18)), read16(file, lay, offset + 0x1E),
+			sizeBytes(byteAt(file, lay, offset + 0x18)), expansionRam,
+			read16(file, lay, offset + 0x1E),
 			read16(file, lay, offset + 0x1C), checksumValid(file, lay, offset),
 			mapTypeOf(mapMode, chipset), (mapMode & 0x10) != 0, Map.copyOf(vectors), lay);
 	}

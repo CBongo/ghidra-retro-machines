@@ -107,6 +107,35 @@ public class SnesRomHeaderTest {
 		assertEquals(1024 * 1024, header.romSizeBytes());
 	}
 
+	/**
+	 * grm-9nxj.86: a Super FX cart (Yoshi's Island's bytes) declares its RAM only in the extended
+	 * header -- {@code $FFDA = $33}, {@code $FFBD = 5} (32 KiB) -- with {@code $FFD8 = 0}.
+	 */
+	@Test
+	public void readsExpansionRamFromTheExtendedHeader() {
+		byte[] file = image(0x200000, 0x7FC0, "YOSHI'S ISLAND", 0x20, 0x15, 0x0B, false);
+		file[0x7FC0 + 0x18] = 0;
+		file[0x7FC0 + 0x1A] = 0x33;
+		file[0x7FC0 - 3] = 0x05;
+
+		SnesRomHeader header = SnesRomHeader.parse(file);
+		assertNotNull(header);
+		assertEquals(0, header.ramSizeBytes());
+		assertEquals(32 * 1024, header.expansionRamBytes());
+	}
+
+	/** Star Fox: {@code $FFDA = $01} (no extended header) and {@code $FFBD = $FF} is ROM, not a size. */
+	@Test
+	public void ignoresExpansionRamWithoutTheExtendedHeaderMarker() {
+		byte[] file = image(0x100000, 0x7FC0, "STAR FOX", 0x20, 0x13, 0x0A, false);
+		file[0x7FC0 + 0x1A] = 0x01;
+		file[0x7FC0 - 3] = 0x05;
+
+		SnesRomHeader header = SnesRomHeader.parse(file);
+		assertNotNull(header);
+		assertEquals(0, header.expansionRamBytes());
+	}
+
 	/** {@code chrono.smc}: HiROM with the FastROM bit set, 4 MB, copier header. */
 	@Test
 	public void detectsHiRomFastRom() {

@@ -19,6 +19,7 @@ REALROM vector VEC_NMI_EMULATION 0xfe90
 REALROM vector VEC_NMI_NATIVE 0x0108
 REALROM vector VEC_RESET_EMULATION 0xfe88
 REALROM block CPU_DMA_IO 004200-0043ff type=Default init=false overlay=false perm=rw- vol=true
+REALROM block GSU_RAM 700000-70ffff type=Default init=false overlay=false perm=rw- vol=false
 REALROM block JOYPAD_IO 004000-0041ff type=Default init=false overlay=false perm=rw- vol=true
 REALROM block LOWRAM_00 000000-001fff type=Byte_Mapped init=false overlay=false perm=rw- vol=false mapped=7e0000-7e1fff mirrorOk=n/a
 REALROM block LOWRAM_80 800000-801fff type=Byte_Mapped init=false overlay=false perm=rw- vol=false mapped=7e0000-7e1fff mirrorOk=n/a
@@ -88,7 +89,7 @@ REALROM block ROM_9D_8000_mirror 9d8000-9dffff type=Byte_Mapped init=false overl
 REALROM block ROM_9E_8000_mirror 9e8000-9effff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=1e8000-1effff mirrorOk=true
 REALROM block ROM_9F_8000_mirror 9f8000-9fffff type=Byte_Mapped init=false overlay=false perm=r-x vol=false mapped=1f8000-1fffff mirrorOk=true
 REALROM block WRAM 7e0000-7fffff type=Default init=false overlay=false perm=rw- vol=false
-REALROM count blocks.total 70
+REALROM count blocks.total 71
 REALROM count blocks.overlay 0
 REALROM count blocks.byteMapped 34
 REALROM count blocks.initialized 32

@@ -18,6 +18,7 @@ package retromachines;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -38,9 +39,13 @@ public class SnesCartSramTest extends AbstractProgramTest {
 	}
 
 	private void sram(MapType type, int chipset, long size) {
+		sram(type, chipset, size, 0, new MessageLog());
+	}
+
+	private void sram(MapType type, int chipset, long size, long expansion, MessageLog log) {
 		inTx(program, "sram", () -> SnesRomLoader.createCartSram(program,
-			program.getAddressFactory().getDefaultAddressSpace(), type, chipset, size,
-			new MessageLog()));
+			program.getAddressFactory().getDefaultAddressSpace(), type, chipset, size, expansion,
+			log));
 	}
 
 	private MemoryBlock block(long at) {
@@ -145,6 +150,40 @@ public class SnesCartSramTest extends AbstractProgramTest {
 		assertEquals(0x10000, block(0x710000).getSize());
 		assertEquals("GSU_RAM_71", block(0x710000).getName());
 		assertFold(0xf10020, 0x710020);
+	}
+
+	/** grm-9nxj.86: Yoshi's Island / Doom shape -- $FFD8 = 0, size only in the extended header. */
+	@Test
+	public void superFxSizedFromExpansionRamWhenFfd8IsZero() {
+		sram(MapType.LOROM, 0x15, 0, 0x8000, new MessageLog());
+		MemoryBlock b = block(0x700000);
+		assertNotNull(b);
+		assertEquals("GSU_RAM", b.getName());
+		assertEquals(0x8000, b.getSize());
+		assertFold(0x006010, 0x700010);
+	}
+
+	@Test
+	public void superFxPrefersFfd8WhenBothAreSet() {
+		sram(MapType.LOROM, 0x14, 0x8000, 0x10000, new MessageLog());
+		assertEquals(0x8000, block(0x700000).getSize());
+	}
+
+	@Test
+	public void superFxWithNoDeclaredSizeIsLogged() {
+		MessageLog log = new MessageLog();
+		sram(MapType.LOROM, 0x14, 0, 0, log);
+		assertEquals(null, block(0x700000));
+		assertTrue(log.toString(), log.toString().contains("Super FX Game Pak RAM not created"));
+	}
+
+	@Test
+	public void expansionRamIgnoredOffSuperFx() {
+		MessageLog log = new MessageLog();
+		sram(MapType.LOROM, 0x02, 0, 0x8000, log); // plain LoROM: no SRAM declared
+		sram(MapType.LOROM, 0x13, 0, 0x8000, log); // MC1 stays unmodelled
+		assertEquals(null, block(0x700000));
+		assertEquals("", log.toString());
 	}
 
 	@Test

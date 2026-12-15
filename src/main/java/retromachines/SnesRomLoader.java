@@ -396,7 +396,7 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		}
 		else {
 			createCartSram(program, space, header.mapType(), header.chipset(),
-				header.ramSizeBytes(), log);
+				header.ramSizeBytes(), header.expansionRamBytes(), log);
 		}
 		if (mirrors) {
 			createRomMirrors(program, space, map, canonicalStarts, log);
@@ -819,14 +819,30 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 	 * materialized; {@link #foldSramMirror} folds references onto these blocks. Any other
 	 * cartridge (an unmodelled enhancement chip, S-RTC, SPC7110, S-DD1, Cx4, ExHiROM with a chip) is
 	 * left alone: a guessed placement would reference the wrong address.
+	 *
+	 * <p>Super FX Game Pak RAM is sized from the extended header's expansion-RAM byte when the
+	 * {@code $FFD8} RAM-size byte is 0 (grm-9nxj.86): every Super FX title in the owner's corpus
+	 * leaves {@code $FFD8} at 0 and states 32 or 64 KiB in {@code $FFBD}. Other boards ignore
+	 * {@code expansionSize}, since on them that byte can describe chip RAM rather than SRAM.
+	 *
+	 * @param size the {@code $FFD8} RAM size in bytes
+	 * @param expansionSize the extended header's expansion-RAM size in bytes, or 0
 	 */
 	static void createCartSram(Program program, AddressSpace space, MapType mapType,
-			int chipset, long size, MessageLog log) {
+			int chipset, long size, long expansionSize, MessageLog log) {
+		String chip = SnesRomHeader.coprocessorOf(chipset);
+		SramPlacement p = SramPlacement.of(mapType, chip, chipset);
+		if (p == SramPlacement.SUPERFX && size <= 0) {
+			size = expansionSize;
+			if (size <= 0) {
+				log.appendMsg(NAME + ": Super FX Game Pak RAM not created: neither $FFD8 nor " +
+					"the extended header's $FFBD declares a size");
+				return;
+			}
+		}
 		if (size <= 0) {
 			return;
 		}
-		String chip = SnesRomHeader.coprocessorOf(chipset);
-		SramPlacement p = SramPlacement.of(mapType, chip, chipset);
 		if (p == null) {
 			log.appendMsg(NAME + ": cartridge SRAM block not created for " + mapType +
 				(chip == null ? "" : " with " + chip) + " (placement not modelled)");
