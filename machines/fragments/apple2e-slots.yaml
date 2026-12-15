@@ -99,3 +99,5 @@ symbols:
       - { addr: 0xC00B, name: SETSLOTC3ROM, kind: label, comment: "WRITE: SLOTC3ROM on, $C300-$C3FF from slot 3. READ: keyboard data" }
       - { addr: 0xC015, name: RDCXROM, kind: label, comment: "READ: bit 7 = internal ROM at $C100-$CFFF (INTCXROM)" }
       - { addr: 0xC017, name: RDC3ROM, kind: label, comment: "READ: bit 7 = slot 3 ROM at $C300-$C3FF (SLOTC3ROM)" }
+      # Not in apple2-common's apple2-io: the IIgs has STATEREG at $C068 (grm-1.10.36).
+      - { addr: 0xC068, name: TAPEIN_MIRROR, kind: label, comment: "$C068-$C06F repeat $C060-$C067" }

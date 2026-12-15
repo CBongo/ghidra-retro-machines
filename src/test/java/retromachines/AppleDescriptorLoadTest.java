@@ -323,7 +323,10 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		assertEquals("RESET_VEC", labelAt(program, 0xFFFC));
 	}
 
-	/** $C068 is the IIgs STATE register, not a $C060 mirror: both names are on the address. */
+	/**
+	 * $C068 is the IIgs STATE register, not a $C060 mirror (grm-1.10.36): STATEREG is its only
+	 * name there, while the IIe and IIc keep TAPEIN_MIRROR.
+	 */
 	@Test
 	public void appleIIgsStateRegisterIsNamed() throws Exception {
 		ProgramDB program = load("apple2gs", GS, null, new MessageLog());
@@ -332,7 +335,12 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		for (var sym : program.getSymbolTable().getSymbols(a)) {
 			names.add(sym.getName());
 		}
-		assertTrue(names.toString(), names.contains("STATEREG"));
+		assertEquals(List.of("STATEREG"), names);
+		for (String id : List.of("apple2e", "apple2e-enhanced", "apple2c")) {
+			String lang = id.equals("apple2e") ? "6502:LE:16:nmos" : "6502:LE:16:65c02";
+			ProgramDB other = load(id, lang, null, new MessageLog());
+			assertEquals(id, "TAPEIN_MIRROR", labelAt(other, 0xC068));
+		}
 	}
 
 	/** The IIgs-only names must not leak into the IIe or the IIc. */

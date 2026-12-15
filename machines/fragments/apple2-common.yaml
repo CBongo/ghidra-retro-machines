@@ -253,7 +253,8 @@ symbols:
       - { addr: 0xC05D, name: SETAN2, kind: label, comment: "ANY ACCESS: annunciator 2 on" }
       - { addr: 0xC05E, name: CLRAN3, kind: label, comment: "ANY ACCESS: annunciator 3 off (enables double hi-res when IOUDIS is on)" }
       - { addr: 0xC05F, name: SETAN3, kind: label, comment: "ANY ACCESS: annunciator 3 on (disables double hi-res when IOUDIS is on)" }
-      # Inputs. $C068-$C06F repeat $C060-$C067 on the IIe.
+      # Inputs. The $C068-$C06F mirror label is not here: it is true on the IIe and IIc only (the
+      # IIgs has STATEREG at $C068, grm-1.10.36), so apple2e-slots.yaml and apple2c.yaml carry it.
       - { addr: 0xC060, name: TAPEIN, kind: label, comment: "READ: bit 7 = cassette input" }
       - { addr: 0xC061, name: PB0, kind: label, comment: "READ: bit 7 = pushbutton 0 (Open-Apple key)" }
       - { addr: 0xC062, name: PB1, kind: label, comment: "READ: bit 7 = pushbutton 1 (Solid-Apple key)" }
@@ -262,7 +263,6 @@ symbols:
       - { addr: 0xC065, name: PDL1, kind: label, comment: "READ: bit 7 = game paddle 1 timer" }
       - { addr: 0xC066, name: PDL2, kind: label, comment: "READ: bit 7 = game paddle 2 timer" }
       - { addr: 0xC067, name: PDL3, kind: label, comment: "READ: bit 7 = game paddle 3 timer" }
-      - { addr: 0xC068, name: TAPEIN_MIRROR, kind: label, comment: "$C068-$C06F repeat $C060-$C067" }
       - { addr: 0xC070, name: PTRIG, kind: label, comment: "READ or WRITE: reset the paddle timers (start a paddle read)" }
       - { addr: 0xC07E, name: IOUDIS, kind: label, comment: "WRITE: IOUDIS on (the IIe double hi-res and DHIRES switches are enabled via AN3). READ: bit 7 = IOUDIS state" }
       - { addr: 0xC07F, name: DHIRES, kind: label, comment: "WRITE: IOUDIS off. READ: bit 7 = double hi-res enabled (AN3 off)" }

@@ -52,3 +52,5 @@ symbols:
     provenance: "Apple IIc Technical Reference Manual, appendix F p. 364"
     inline:
       - { addr: 0xC028, name: ROMBANK, kind: label, comment: "ANY ACCESS: toggle between the two 16 KiB ROM banks ($C100-$FFFF)" }
+      # Not in apple2-common's apple2-io: the IIgs has STATEREG at $C068 (grm-1.10.36).
+      - { addr: 0xC068, name: TAPEIN_MIRROR, kind: label, comment: "$C068-$C06F repeat $C060-$C067" }
