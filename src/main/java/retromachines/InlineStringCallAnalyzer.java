@@ -54,7 +54,9 @@ import retromachines.data.TerminatedAppleStringDataType;
  * <li>{@code T} is not in initialized program memory (its body is unreadable; a readable callee is
  * {@link PopReturnHelperAnalyzer}'s, so nothing already measured is touched);</li>
  * <li>the bytes after the JSR are a run of at least {@value #MIN_CHARS} characters, all high-bit
- * printable ({@code $A0-$FE} or {@code $8D}, Apple text) or all plain printable ASCII
+ * printable ({@code $A0-$FE} or {@code $8D}, Apple text; after the first, a control byte
+ * {@code $01-$1F} may also appear, the game's own text codes: Ultima IV's sleep message is
+ * {@code $8D $1E "ZZZZ" $8D}, grm-1.10.35) or all plain printable ASCII
  * ({@code $20-$7E}), ended by {@code $00}; and</li>
  * <li>the byte after the terminator is in initialized memory and decodes as a valid instruction
  * (an NMOS illegal opcode is not valid).</li>
@@ -214,7 +216,7 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 				if (b == 0) {
 					break;
 				}
-				if (high ? !isHigh(b) : !isPlain(b)) {
+				if (high ? !isHigh(b) && !(n > 0 && isControl(b)) : !isPlain(b)) {
 					return null;
 				}
 				n++;
@@ -240,6 +242,11 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 	/** High-bit printable: $A0-$FE, or $8D (the Apple carriage return). */
 	private static boolean isHigh(int b) {
 		return (b >= 0xA0 && b <= 0xFE) || b == 0x8D;
+	}
+
+	/** A control byte inside high-bit text: a game's own text code (Ultima IV's $1E). */
+	private static boolean isControl(int b) {
+		return b >= 0x01 && b <= 0x1F;
 	}
 
 	private static boolean isPlain(int b) {

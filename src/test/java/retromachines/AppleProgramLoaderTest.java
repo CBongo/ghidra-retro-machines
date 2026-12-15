@@ -211,4 +211,27 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertNull(loader.validateOptions(claimed, null,
 			loader.getDefaultOptions(claimed, null, null, true, false), null));
 	}
+
+	private static String validateWithAddress(String name, int size, String address)
+			throws Exception {
+		AppleProgramLoader loader = new AppleProgramLoader();
+		ByteProvider p = provider(name, new byte[size]);
+		List<Option> options = loader.getDefaultOptions(p, null, null, true, false);
+		for (Option o : options) {
+			if (o.getName().equals(AppleProgramLoader.LOAD_ADDRESS_OPTION_NAME)) {
+				o.setValue(address);
+			}
+		}
+		return loader.validateOptions(p, null, options, null);
+	}
+
+	/** grm-1.10.35: on a BIN the option is DOS's BRUN name,A$addr; other kinds refuse it. */
+	@Test
+	public void loadAddressOverridesABinFileOnly() throws Exception {
+		assertNull(validateWithAddress("U_LT4#062800", 0x4800, "4000"));
+		assertTrue(validateWithAddress("U_LT4#062800", 0x4800, "C000").contains("past $FFFF"));
+		assertTrue(validateWithAddress("U_LT4#062800", 16, "zz").contains("not a hex address"));
+		assertTrue(validateWithAddress("PRODOS#FF2000", 16, "4000").contains("BIN file's address only"));
+		assertTrue(validateWithAddress("HELLO#FC0801", 16, "4000").contains("BIN file's address only"));
+	}
 }

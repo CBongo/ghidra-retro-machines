@@ -149,6 +149,34 @@ public class InlineStringCallAnalyzerTest extends AbstractBundledLanguageTest {
 		assertNull(program.getListing().getDefinedDataAt(addr(0x4003)));
 	}
 
+	/** grm-1.10.35: Ultima IV's $1E text code inside high-bit text ($8D $1E "ZZ" $8D, and $8D $1E). */
+	@Test
+	public void controlBytesInsideHighBitTextAreText() throws Exception {
+		ProgramDB program = program("20 21 08 8d 1e da da 8d 00 20 21 08 8d 1e 00 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002);
+		assertEquals(addr(0x4009), instrAt(program, 0x4000).getFallThrough());
+		run(program, 0x4009, 0x400b);
+		assertEquals(addr(0x400f), instrAt(program, 0x4009).getFallThrough());
+		assertNotNull(instrAt(program, 0x400f));
+	}
+
+	@Test
+	public void aControlByteCannotStartTheText() throws Exception {
+		ProgramDB program = program("20 21 08 1e c1 c2 00 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002);
+		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
+	}
+
+	@Test
+	public void plainAsciiTextTakesNoControlBytes() throws Exception {
+		ProgramDB program = program("20 21 08 41 1e 42 43 00 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002);
+		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
+	}
+
 	@Test
 	public void tooShortTextIsLeftAlone() throws Exception {
 		ProgramDB program = program("20 21 08 c1 00 a9 01 60");

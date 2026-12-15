@@ -74,6 +74,12 @@ import ghidra.util.exception.CancelledException;
  * non-preferred spec ranked below the stock binary loader, so a user can pick it from the list;
  * it then needs the {@code Load address} option and refuses the import without one. That is the
  * one way Ghidra's loader API offers a loader for any file without making it the default.
+ * <p>
+ * <b>Load address override.</b> On a BIN file the same option replaces the file's own address,
+ * as DOS 3.3 and ProDOS {@code BLOAD}/{@code BRUN name,A$addr} do. A game that names every
+ * address in its load commands can leave stale ones in its headers: Ultima IV's {@code BOOT}
+ * runs {@code BRUN ULT4,A$4000} on a file whose header says {@code $2800} (grm-1.10.35). Any
+ * other kind (SYS, BAS) refuses the option rather than ignoring it.
  */
 public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 
@@ -318,9 +324,10 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		options.add(Option.newString(LOAD_ADDRESS_OPTION_NAME)
 				.value("")
 				.commandLineArgument(LOAD_ADDRESS_CMD_ARG)
-				.description(OptionTooltip.of("Hexadecimal load address ($4000, 0x4000 or 4000) " +
-					"for a raw file. Required when the file has no #TTAAAA name suffix and is " +
-					"not AppleSingle; ignored otherwise.", LOAD_ADDRESS_CMD_ARG + " 4000"))
+				.description(OptionTooltip.of("Hexadecimal load address ($4000, 0x4000 or 4000). " +
+					"Required for a raw file (no #TTAAAA name suffix, not AppleSingle). On a BIN " +
+					"file it overrides the file's own address, like BRUN name,A$4000; other file " +
+					"kinds refuse it.", LOAD_ADDRESS_CMD_ARG + " 4000"))
 				.build());
 		return options;
 	}
@@ -338,10 +345,26 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				choice.machine().cpu.display + " machine but the language is " +
 				spec.getLanguageCompilerSpec().languageID.getIdAsString();
 		}
-		if (AppleProgramFile.parse(provider) != null) {
+		String text = OptionUtils.getOption(LOAD_ADDRESS_OPTION_NAME, options, "");
+		AppleProgramFile file = AppleProgramFile.parse(provider);
+		if (file != null) {
+			if (text == null || text.isBlank()) {
+				return null;
+			}
+			if (file.kind() != AppleProgramFile.Kind.BIN) {
+				return LOAD_ADDRESS_OPTION_NAME + " overrides a BIN file's address only; this is a " +
+					file.kind() + " file";
+			}
+			long override = AppleProgramFile.parseAddress(text);
+			if (override < 0) {
+				return LOAD_ADDRESS_OPTION_NAME + ": '" + text + "' is not a hex address";
+			}
+			if (override + file.dataLength() > 0x10000) {
+				return "A " + file.dataLength() + "-byte image at $" +
+					String.format("%04X", override) + " runs past $FFFF";
+			}
 			return null;
 		}
-		String text = OptionUtils.getOption(LOAD_ADDRESS_OPTION_NAME, options, "");
 		long address = AppleProgramFile.parseAddress(text);
 		if (address < 0) {
 			return "This file has no #TTAAAA name suffix and is not AppleSingle, so it needs " +
@@ -452,6 +475,15 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				loadAddr = file.loadAddress();
 				dataOffset = file.dataOffset();
 				dataLength = file.dataLength();
+				String override =
+					OptionUtils.getOption(LOAD_ADDRESS_OPTION_NAME, settings.options(), "");
+				if (override != null && !override.isBlank()) {
+					// placementError has already refused a non-BIN kind or a bad address.
+					loadAddr = AppleProgramFile.parseAddress(override);
+					log.appendMsg(String.format(
+						"%s $%04X overrides the file's own $%04X (like BRUN name,A$%04X)",
+						LOAD_ADDRESS_OPTION_NAME, loadAddr, file.loadAddress(), loadAddr));
+				}
 			}
 			else {
 				loadAddr = AppleProgramFile.parseAddress(
