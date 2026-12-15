@@ -33,6 +33,7 @@ hardcoded.
 | What if this were code / a function / an entry, or this context bit were set, before analysis (an A/B without a throwaway prescript) | `banktest/ApplyHints.java file:<hints>` (prescript; directives clear, context, disassemble, entry, function, label) |
 | Where is a pinned row's ROM image; decode its bytes | `banktest/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
 | What file system and sector order is an Apple II disk image | `recon/apple2_images.py <dir>` |
+| List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
 | Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/ea_apple_sector_xor.py decrypt\|keys` |
 | Decode the Apple ACS song bytecode (speaker or Mockingboard) in playback order | `recon/acs_apple_song.py <img@base> [song ...]` |
 | Where does each C64 ACS song land in an Apple memory grab, and how do the streams differ | `recon/acs_song_compare.py <m-dec.bin> <img@base>` |

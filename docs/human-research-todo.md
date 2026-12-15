@@ -84,20 +84,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** a statically known length lets an agent walk the records and place every
     target; otherwise the sites stay declined.
 
-- [ ] **Ultima IV (Apple II, 4am crack side A): where does `U_LT4` really load?** (`grm-1.10.35`,
-  P3). Its DOS 3.3 header says `$2800`, but its code expects `$27FD`: every internal `JSR`/`JMP`
-  target is 3 bytes past the instruction it means, and the `$2800` jump table only makes sense
-  shifted by 3 (`JMP $4009` -> our `$400C` = `JMP $41C0`). Questions:
-  1. At runtime, at what address does the first byte of `U_LT4` land, and is `$27FD` the real load
-     address?
-  2. Which code loads it: `BOOT` (`$0800`, same disk), or something else? Does that code keep part
-     of the DOS header, or load at an address of its own?
-  3. Is this unique to `U_LT4`, or does the game place its other files the same way?
-  - **Why it matters:** the real-ROM row `apple2_ultima4_ult4` decodes 3 junk instructions until the
-    image sits at the right address. After that, `grm-1.10.34`'s inline-string analyzer can reach
-    the 169 `JSR $0821` print-text call sites. The answer also decides the fix: a per-title load
-    address, or a loader rule.
-
 ---
 
 ## 2. Def-use passes on untraced titles
@@ -340,6 +326,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Ultima IV (4am crack side A): where does `U_LT4` really load? | **At `$4000` (owner, 2026-12-14; reference https://u4a2.com/DISK_01/overview.html).** The boot chain is INIT at `$4000` -> `BRUN B^AOOT,A$6000` -> BOOT -> `BRUN U^ALT4,A$4000`. Every load names its address with `,A$xxxx`, overriding the DOS header (`U_LT4` says `$2800`, BOOT says `$0800`), and every catalog name has a Ctrl-A after its first letter (our `_`). The original disk uses a custom DOS 3.3 with an altered encoding; the 4am crack is standard DOS 3.3. Verified on the pinned image: at `$4000`, 445/1017 internal JSR/JMP targets follow an RTS, against 9/599 at `$27FD`. **The `$27FD` shift was a false fit; do not chase it.** Fix (agent work): import the row at `$4000`. | `grm-1.10.35` |
 | Does the Mockingboard ACS play 11 semitones above the speaker one? | **No: a semitone BELOW it (owner's AppleWin ear check, 2026-12-13).** The speaker build ends Endless Fantasy on G#4, 415 Hz, exactly as modelled (note n = MIDI n+12). The Mockingboard opens on E4, 329 Hz, where the textbook AY rate 1022727 / (16 * period) predicts E5: it plays one octave below that formula, so note n = MIDI n+11. `apple2/acs/acs2midi.pl` now applies that octave (GME 78a1f73); why the octave exists is unexplained. **The C64 version is canonical** (owner, 2026-12-13: it opens on F4, 349 Hz, like the speaker build), so the tool raises the Mockingboard a semitone to that key by default; `-a` writes the flat pitch it really plays (GME 0b6d43d). | `grm-1.10.22` |
 | Where should the Apple ACS music-to-MIDI tool live? | **In the game-music-extraction submodule, at `apple2/acs/` (owner, 2026-12-13), a new directory beside `c64/acs/` and its `acs2midi.pl`.** It lands as a commit in that repo plus a submodule pointer bump here. | `grm-1.10.22.1` |
 | Which Apple II programs should we pin? | **Six titles (owner, 2026-12-13):** Ultima IV side A, Ultima V disk 1A, Winter Games GS (.2mg), ACS disk 1A, Rocky's Boots and Chipwits (.nib). Between them they cover a DOS 3.3 catalog, ProDOS 140K, 800K IIgs, the EA boot loader, a catalog-less DOS boot and a protected nibble image. Container and member sha256s are on the bead; the rows are built in `grm-1.10.18`. | `grm-1.10.17` |
