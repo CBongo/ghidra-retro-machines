@@ -30,6 +30,7 @@ import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.BooleanDataType;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.Undefined1DataType;
+import ghidra.program.model.data.Undefined2DataType;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
@@ -47,7 +48,9 @@ import ghidra.util.task.TaskMonitor;
 
 /**
  * Writes the parameters and return value {@link ParamReturnEvidence} proves into each 6502/6510
- * function's signature (bead grm-etbh, stage E2).
+ * and 65816 function's signature (bead grm-etbh, stages E2 and E3). On the 65816 the storage
+ * follows the width the evidence proved: A/C, XLow/X, YLow/Y with undefined1/undefined2, and a
+ * function keeps a named calling convention (the DP/DBR analyzers') it already has.
  * <p>
  * Only COMPLETE proposals with at least one parameter or a return are committed. A function with
  * neither is left alone: an {@code ANALYSIS}-source signature is LOCKED, so committing "void" would
@@ -90,8 +93,27 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	public boolean canAnalyze(Program program) {
 		// GRM_NO_PARAM_RETURN: A/B knob for the real-ROM tier (analyze as if this analyzer did not
 		// exist); never set it in normal use.
-		return AnalyzerGates.is8BitPcode(program) && !W65816WidthEffects.applies(program) &&
-			System.getenv("GRM_NO_PARAM_RETURN") == null;
+		return supportedCpu(program) && System.getenv("GRM_NO_PARAM_RETURN") == null;
+	}
+
+	/**
+	 * 6502/6510 (A/X/Y, a carry flag, no PSW register, 16-bit address space) and the 65816 (those
+	 * plus the 16-bit {@code C} and the X/Y low halves). The SPC700 has a PSW register and stays
+	 * off (stage E4).
+	 */
+	static boolean supportedCpu(Program program) {
+		if (!program.getLanguage().supportsPcode()) {
+			return false;
+		}
+		CpuRegs r = CpuRegs.of(program.getLanguage());
+		if (r.acc() == null || r.x() == null || r.y() == null || r.carry() == null ||
+			r.psw() != null) {
+			return false;
+		}
+		if (r.accWide() != null) {
+			return r.xLow() != null && r.yLow() != null;
+		}
+		return AnalyzerGates.is8BitPcode(program);
 	}
 
 	@Override
@@ -114,7 +136,7 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	/** Applies every committable proposal; returns the number of functions written. */
 	static int apply(Program program, ParamReturnEvidence.Result res, TaskMonitor monitor)
 			throws CancelledException {
-		if (!res.supported() || res.is65816()) {
+		if (!res.supported()) {
 			return 0;
 		}
 		int n = 0;
@@ -124,7 +146,7 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 			if (e == null || !e.analyzed || f.isThunk() || f.isExternal() || f.hasNoReturn()) {
 				continue;
 			}
-			ParamReturnEvidence.Proposal p = ParamReturnEvidence.propose(e, false);
+			ParamReturnEvidence.Proposal p = ParamReturnEvidence.propose(e, res.is65816());
 			if (!p.complete() || (p.params().isEmpty() && p.ret() == null)) {
 				continue;
 			}
@@ -150,16 +172,10 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	private static boolean commit(Program program, Function f, ParamReturnEvidence.FnEvidence e,
 			ParamReturnEvidence.Proposal p) {
 		CpuRegs regs = CpuRegs.of(program.getLanguage());
-		Register[] byName = { regs.acc(), regs.x(), regs.y() };
 		List<Variable> params = new ArrayList<>();
-		String[] names = { "inA", "inX", "inY" };
-		for (int i = 0; i < 3; i++) {
-			if ((e.inMask & (1 << i)) == 0) {
-				continue;
-			}
+		for (String spec : p.params()) {
 			try {
-				params.add(new ParameterImpl(names[i], Undefined1DataType.dataType,
-					new VariableStorage(program, byName[i]), program, SourceType.ANALYSIS));
+				params.add(parameter(program, regs, spec));
 			}
 			catch (RuntimeException | ghidra.util.exception.InvalidInputException ex) {
 				return false;
@@ -172,10 +188,11 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		catch (RuntimeException ex) {
 			return false;
 		}
-		if (!settled(f, ret, params)) {
+		String convention = convention(f);
+		if (!settled(f, ret, params, convention)) {
 			try {
-				f.updateFunction(defaultConvention(program), ret, params,
-					FunctionUpdateType.CUSTOM_STORAGE, true, SourceType.ANALYSIS);
+				f.updateFunction(convention, ret, params, FunctionUpdateType.CUSTOM_STORAGE, true,
+					SourceType.ANALYSIS);
 			}
 			catch (ghidra.util.exception.DuplicateNameException |
 					ghidra.util.exception.InvalidInputException | RuntimeException ex) {
@@ -216,11 +233,25 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		return cc == null ? null : cc.getName();
 	}
 
+	/**
+	 * The convention to commit under: the function's own when it is a named one (the 65816 DP/DBR
+	 * analyzers' {@code __dp_preserved} family carries {@code <unaffected>} lists and the purge
+	 * analyzer's default carries the extrapop, all of which must survive), else the default.
+	 */
+	private static String convention(Function f) {
+		String cur = f.getCallingConventionName();
+		if (cur == null || Function.UNKNOWN_CALLING_CONVENTION_STRING.equals(cur) ||
+			Function.DEFAULT_CALLING_CONVENTION_STRING.equals(cur)) {
+			return defaultConvention(f.getProgram());
+		}
+		return cur;
+	}
+
 	/** Whether {@code f} already carries exactly this signature (a settled rerun writes nothing). */
-	private static boolean settled(Function f, Variable ret, List<Variable> params) {
+	private static boolean settled(Function f, Variable ret, List<Variable> params,
+			String convention) {
 		if (!ours(f) || !f.hasCustomVariableStorage() || f.getParameterCount() != params.size() ||
-			!java.util.Objects.equals(f.getCallingConventionName(),
-				defaultConvention(f.getProgram()))) {
+			!java.util.Objects.equals(f.getCallingConventionName(), convention)) {
 			return false;
 		}
 		for (int i = 0; i < params.size(); i++) {
@@ -235,6 +266,39 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 			r.getDataType().isEquivalent(ret.getDataType());
 	}
 
+	/**
+	 * The register for {@code letter} ({@code 'A'}, {@code 'X'}, {@code 'Y'}) at {@code bits} width:
+	 * 65816 8-bit A/XLow/YLow, 16-bit C/X/Y; the 6502's A/X/Y.
+	 */
+	private static Register register(CpuRegs regs, char letter, int bits) {
+		switch (letter) {
+			case 'A':
+				return bits == 16 ? regs.accWide() : regs.acc();
+			case 'X':
+				return bits == 16 || regs.xLow() == null ? regs.x() : regs.xLow();
+			default:
+				return bits == 16 || regs.yLow() == null ? regs.y() : regs.yLow();
+		}
+	}
+
+	/** The width suffix of a proposal entry ({@code "A:16"} gives 16); 8 when it has none. */
+	private static int bitsOf(String spec) {
+		return spec.endsWith(":16") ? 16 : 8;
+	}
+
+	private static DataType typeOf(int bits) {
+		return bits == 16 ? Undefined2DataType.dataType : Undefined1DataType.dataType;
+	}
+
+	private static Variable parameter(Program program, CpuRegs regs, String spec)
+			throws ghidra.util.exception.InvalidInputException {
+		char letter = spec.charAt(0);
+		int bits = bitsOf(spec);
+		return new ParameterImpl("in" + letter, typeOf(bits),
+			new VariableStorage(program, register(regs, letter, bits)), program,
+			SourceType.ANALYSIS);
+	}
+
 	private static Variable returnVariable(Program program, CpuRegs regs, String ret) {
 		try {
 			if (ret == null) {
@@ -245,9 +309,9 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 				return new ReturnParameterImpl(BooleanDataType.dataType,
 					new VariableStorage(program, regs.carry().reg()), program);
 			}
-			Register r = "A".equals(ret) ? regs.acc() : "X".equals(ret) ? regs.x() : regs.y();
-			return new ReturnParameterImpl(Undefined1DataType.dataType,
-				new VariableStorage(program, r), program);
+			int bits = bitsOf(ret);
+			return new ReturnParameterImpl(typeOf(bits),
+				new VariableStorage(program, register(regs, ret.charAt(0), bits)), program);
 		}
 		catch (ghidra.util.exception.InvalidInputException ex) {
 			throw new IllegalStateException(ex);

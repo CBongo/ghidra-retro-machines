@@ -100,7 +100,7 @@ Each is minutes of work and settles something specific. Highest value per unit e
 - [ ] **Review a few NES decompiles with inferred parameters and returns** (`grm-etbh` E2, P3,
   asked 2026-12-15; landed in `22c78d3d` on 2026-11-21). `ParamReturnAnalyzer` now writes
   caller-confirmed register parameters (`inA`/`inX`/`inY`) and an A/X/Y or carry (`bool`) return
-  into 3926 of 13071 NES function signatures. Open any NES row and look at, e.g., cv2 `deb7`
+  into 4653 of 17248 NES function signatures (37 rows). Open any NES row and look at, e.g., cv2 `deb7`
   (gains `byte inA`), contra `da0b` (void -> `bool`, returns true/false), and a few of their
   callers (arguments passed, X surviving across calls). Functions it wrote carry the
   `grm_param_return` tag; a plate comment names a second result (carry status beside an A return).
@@ -108,7 +108,8 @@ Each is minutes of work and settles something specific. Highest value per unit e
      register, a return nobody uses)?
   2. Is the carry-as-`bool` return the presentation you want?
   - **Why it matters:** E3 (65816) and E4 (SPC700) reuse the same commit rules; a rule you dislike
-    is cheaper to change before it ships on two more CPUs. E3 proceeds meanwhile.
+    is cheaper to change early. E3 (65816) has since landed with the same rules; on SNES, compare
+    w_ff3 `c2194c` (gains `byte inY`) and w_kss `03edab` (gains `short inY`).
 
 ---
 

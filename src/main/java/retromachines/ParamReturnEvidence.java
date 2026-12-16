@@ -96,6 +96,11 @@ public final class ParamReturnEvidence {
 	private static final int LOOK = 8;
 	private static final int PATH_STEPS = 400;
 
+	/** Bits of {@link FnEvidence#retM}/{@link FnEvidence#retX}. */
+	public static final int W_8 = 1;
+	public static final int W_16 = 2;
+	public static final int W_UNK = 4;
+
 	private ParamReturnEvidence() {
 	}
 
@@ -118,6 +123,12 @@ public final class ParamReturnEvidence {
 		/** Union of {@code C_*} bits over the returns. */
 		public int carry = C_ENTRY;
 		public int returns;
+		/**
+		 * 65816 only: widths the M flag (A) and X flag (X/Y) had at this function's return
+		 * instructions, a union of {@link #W_8}, {@link #W_16}, {@link #W_UNK}.
+		 */
+		public int retM;
+		public int retX;
 		public int indirect;
 		public boolean tail;
 		/** Zero-page cells loaded before stored on some path. */
@@ -145,7 +156,8 @@ public final class ParamReturnEvidence {
 		boolean sameSummary(FnEvidence o) {
 			return inMask == o.inMask && inWide == o.inWide && inNarrow == o.inNarrow &&
 				outMask == o.outMask && carryIn == o.carryIn && carry == o.carry &&
-				returns == o.returns && complete == o.complete && zpIn.equals(o.zpIn) &&
+				returns == o.returns && retM == o.retM && retX == o.retX &&
+				complete == o.complete && zpIn.equals(o.zpIn) &&
 				zpWritten.equals(o.zpWritten);
 		}
 
@@ -159,6 +171,8 @@ public final class ParamReturnEvidence {
 			carryIn = o.carryIn;
 			carry = o.carry;
 			returns = o.returns;
+			retM = o.retM;
+			retX = o.retX;
 			indirect = o.indirect;
 			tail = o.tail;
 			zpIn.clear();
@@ -266,6 +280,16 @@ public final class ParamReturnEvidence {
 		String ret = null;
 		if (!confirmed.isEmpty()) {
 			ret = confirmed.get(0);
+			if (is65816) {
+				int w = "A".equals(ret) ? e.retM : e.retX;
+				if (w == W_8 || w == W_16) {
+					ret += w == W_16 ? ":16" : ":8";
+				}
+				else {
+					comments.add("Returns " + ret + " (width differs at returns)");
+					ret = null;
+				}
+			}
 			for (int i = 1; i < confirmed.size(); i++) {
 				comments.add("Also returns " + confirmed.get(i) + " (read by callers)");
 			}
@@ -812,6 +836,7 @@ public final class ParamReturnEvidence {
 					semantics(t, a, ce, cellBit);
 					if (a.ret) {
 						recordReturn(t, ce, unwUnion);
+						recordWidths(ce, ins, null);
 					}
 					else if (a.terminal) {
 						ce.complete = false;
@@ -839,6 +864,7 @@ public final class ParamReturnEvidence {
 									St u = t.copy();
 									applyCall(u, s, ce, cellBit);
 									recordReturn(u, ce, unwUnion);
+									recordWidths(ce, null, s);
 								}
 							}
 						}
@@ -1059,6 +1085,28 @@ public final class ParamReturnEvidence {
 			}
 			if (!s.complete) {
 				ce.complete = false;
+			}
+		}
+
+		private static int widthBit(int flag) {
+			return flag == 1 ? W_8 : flag == 0 ? W_16 : W_UNK;
+		}
+
+		/**
+		 * 65816: the M and X flags in force at a return instruction ({@code ins}), or the callee's
+		 * masks when this exit is a tail jump into {@code callee}.
+		 */
+		private void recordWidths(FnEvidence ce, Instruction ins, FnEvidence callee) {
+			if (!is65816) {
+				return;
+			}
+			if (ins != null) {
+				ce.retM |= widthBit(IndexWidth.flag(ins, "ctx_MF"));
+				ce.retX |= widthBit(IndexWidth.flag(ins, "ctx_XF"));
+			}
+			else {
+				ce.retM |= callee.retM;
+				ce.retX |= callee.retX;
 			}
 		}
 

@@ -21,6 +21,7 @@ hardcoded.
 | Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/IndexBackChainProbe.java`) |
 | Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
 | Which functions got an inferred signature, per row | `banktest/ParamReturnCommitCount.java` |
+| How an inferred signature changes one function's decompiled C (before/after) | `banktest/ParamReturnDecompileDiff.java` |
 | Diff a diagnostic probe's output between two runs (any `*Probe.java`/census, order-insensitive, per tag) | `banktest/probediff.py diff A B --script <Probe>` (dirs or files); across two builds in one go: `banktest/ab-test.sh --probe <Probe>.java` |
 | Review a real-ROM golden diff: counts vs cap slide vs real change, one verdict | `banktest/dumpdiff.py <golden\|row-id> <new.dump>` (`--commit REV <row>` for a past bless) |
 | Where did a gate's time go: per-program import/analysis/script, top analyzers | `banktest/headless-phase-times.py --since 'YYYY-MM-DD HH:MM:SS' --analyzers N` |

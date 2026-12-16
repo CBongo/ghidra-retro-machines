@@ -58,7 +58,7 @@ final class IndexWidth {
 	}
 
 	/** The 65816 flag context {@code name} at {@code instr}: 0, 1, or -1 when unknown. */
-	private static int flag(Instruction instr, String name) {
+	static int flag(Instruction instr, String name) {
 		Register r = instr.getProgram().getRegister(name);
 		BigInteger v = r == null ? null : instr.getValue(r, false);
 		return v == null ? -1 : v.intValue();
