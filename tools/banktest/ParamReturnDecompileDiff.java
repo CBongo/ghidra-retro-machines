@@ -18,19 +18,28 @@
 // back and decompiles again (BEFORE), printing both C bodies and the counts of in_*/extraout_/
 // unaff_ names (bead grm-etbh, E3 decompile check). Prefers functions whose calling convention
 // names "dp_preserved" and that have parameters. GRM_PRDD_COUNT (default 2) functions;
-// GRM_PRDD_SITE=<hex> picks one function by address. Never saves. Run as REALROM_EXTRA_POSTSCRIPT.
+// GRM_PRDD_SITE=<hex,...> picks functions by address. GRM_PRDD_CALLERS=<n> also prints, per
+// function, its listing and the before/after C of its first n callers, with each call site's next
+// instructions (grm-etbh.1). Never saves. Run as REALROM_EXTRA_POSTSCRIPT.
 //@category RetroMachines.Test
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 
 public class ParamReturnDecompileDiff extends GhidraScript {
@@ -41,13 +50,20 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 	protected void run() throws Exception {
 		int want = Integer.parseInt(System.getenv().getOrDefault("GRM_PRDD_COUNT", "2"));
 		String site = System.getenv("GRM_PRDD_SITE");
+		int callers = Integer.parseInt(System.getenv().getOrDefault("GRM_PRDD_CALLERS", "0"));
+		Set<Long> sites = new HashSet<>();
+		if (site != null && !site.isBlank()) {
+			for (String h : site.split(",")) {
+				sites.add(Long.parseLong(h.trim(), 16));
+			}
+		}
 		List<Function> picks = new ArrayList<>();
 		for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
 			if (f.getTags().stream().noneMatch(t -> t.getName().equals("grm_param_return"))) {
 				continue;
 			}
-			if (site != null && !site.isBlank()) {
-				if (f.getEntryPoint().getOffset() == Long.parseLong(site, 16)) {
+			if (!sites.isEmpty()) {
+				if (sites.contains(f.getEntryPoint().getOffset())) {
 					picks.add(f);
 				}
 				continue;
@@ -67,6 +83,12 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 			for (Function f : picks) {
 				String sig = f.getPrototypeString(true, false);
 				String after = decompile(f);
+				Map<Function, Address> from = callersOf(f, callers);
+				Map<Function, String> callerAfter = new LinkedHashMap<>();
+				for (Function c : from.keySet()) {
+					callerAfter.put(c, decompile(c));
+				}
+				Map<Function, String> callerBefore = new LinkedHashMap<>();
 				int tx = currentProgram.startTransaction("revert");
 				String before;
 				try {
@@ -74,6 +96,9 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 						Function.FunctionUpdateType.DYNAMIC_STORAGE_FORMAL_PARAMS, true,
 						SourceType.DEFAULT);
 					before = decompile(f);
+					for (Function c : from.keySet()) {
+						callerBefore.put(c, decompile(c));
+					}
 				}
 				finally {
 					currentProgram.endTransaction(tx, false);
@@ -84,12 +109,46 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 				println("PRDD noise before: " + noise(before) + "  after: " + noise(after));
 				println("PRDD ---- BEFORE ----\n" + before);
 				println("PRDD ---- AFTER ----\n" + after);
+				if (callers > 0) {
+					println("PRDD ---- LISTING ----\n" + listing(f.getEntryPoint(), 40));
+				}
+				for (Map.Entry<Function, Address> c : from.entrySet()) {
+					println("PRDD ---- CALLER " + c.getKey().getName() + " call at " + c.getValue() +
+						" ----\n" + listing(c.getValue(), 10));
+					println("PRDD ---- CALLER BEFORE ----\n" + callerBefore.get(c.getKey()));
+					println("PRDD ---- CALLER AFTER ----\n" + callerAfter.get(c.getKey()));
+				}
 			}
 		}
 		finally {
 			ifc.dispose();
 		}
 		println("PRDD done picks=" + picks.size());
+	}
+
+	/** The first {@code max} distinct functions that call {@code f}, with one call site each. */
+	private Map<Function, Address> callersOf(Function f, int max) {
+		Map<Function, Address> out = new LinkedHashMap<>();
+		for (Reference r : currentProgram.getReferenceManager().getReferencesTo(f.getEntryPoint())) {
+			Function c = getFunctionContaining(r.getFromAddress());
+			if (out.size() < max && r.getReferenceType().isCall() && c != null && !c.equals(f)) {
+				out.putIfAbsent(c, r.getFromAddress());
+			}
+		}
+		return out;
+	}
+
+	private String listing(Address at, int max) {
+		StringBuilder sb = new StringBuilder();
+		Instruction i = getInstructionAt(at);
+		for (int n = 0; i != null && n < max; n++) {
+			sb.append(i.getAddress()).append("  ").append(i).append('\n');
+			if (i.getFallThrough() == null) {
+				break;
+			}
+			i = getInstructionAt(i.getFallThrough());
+		}
+		return sb.toString();
 	}
 
 	private String decompile(Function f) {

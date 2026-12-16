@@ -22,6 +22,10 @@
 //   PRC <row> CASE case=.. callee=.. caller=.. both=..
 //   PRC <row> SAMPLE case=.. kind=.. fn=<addr> callers=<k>
 //   PRC <row> PROP key=<sig> count=<n>          sig = <params>-><ret>[/incomplete]; #keys are totals
+//   PRC <row> WIDTH key=<ret>/<mode>/<use>/<high> count=<n> fns=<addr>(<callers>),...
+//       65816 register returns: M/X mode at the callee's returns, how callers first read the
+//       high byte (high, masked by AND #$00FF, swap = XBA, low = not read) and whether the callee
+//       writes it (grm-etbh.1)
 //   PRC <row> PSAMPLE sig=<sig> fn=<addr> callers=<k> comments=<..>
 // Appended to <GRM_PRC_OUT>/<program>.prc when that env var names a directory. Read-only. Run as
 // REALROM_EXTRA_POSTSCRIPT.
@@ -62,6 +66,7 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 	private final Map<String, Counter> cases = new TreeMap<>();
 	private final Map<String, Integer> props = new TreeMap<>();
 	private final Map<String, List<String>> psamples = new TreeMap<>();
+	private final Map<String, List<String>> widths = new TreeMap<>();
 	private int samples = 3;
 
 	@Override
@@ -118,6 +123,10 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		for (Map.Entry<String, Integer> p : props.entrySet()) {
 			out.add("PRC " + row + " PROP key=" + p.getKey() + " count=" + p.getValue());
 		}
+		for (Map.Entry<String, List<String>> w : widths.entrySet()) {
+			out.add("PRC " + row + " WIDTH key=" + w.getKey() + " count=" + w.getValue().size() +
+				" fns=" + String.join(",", w.getValue()));
+		}
 		for (Map.Entry<String, List<String>> p : psamples.entrySet()) {
 			for (String line : p.getValue()) {
 				out.add("PRC " + row + " PSAMPLE sig=" + p.getKey() + " " + line);
@@ -153,6 +162,9 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		String sig = String.join(",", p.params()) + "->" + (p.ret() == null ? "-" : p.ret()) +
 			(p.complete() ? "" : "/incomplete");
 		props.merge(sig, 1, Integer::sum);
+		if (is816 && p.complete() && p.ret() != null && p.ret().indexOf(':') > 0) {
+			width(e, p.ret());
+		}
 		props.merge("#fns", 1, Integer::sum);
 		if (p.complete()) {
 			props.merge("#complete", 1, Integer::sum);
@@ -178,6 +190,18 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 				l.add("fn=" + e.entry + " callers=" + e.sites + " comments=" + p.comments());
 			}
 		}
+	}
+
+	/** Return width at the callee's returns against how callers first read it (grm-etbh.1). */
+	private void width(FnEvidence e, String ret) {
+		int bit = 1 << "AXY".indexOf(ret.charAt(0));
+		String use = (e.afterHigh & bit) != 0 ? "high"
+				: (e.afterMasked & bit) != 0 ? "masked" : (e.afterSwap & bit) != 0 ? "swap" : "low";
+		int m = ret.charAt(0) == 'A' ? e.retM : e.retX;
+		String mode = m == ParamReturnEvidence.W_8 ? "mode8"
+				: m == ParamReturnEvidence.W_16 ? "mode16" : "mixed";
+		String key = ret + "/" + mode + "/" + use + "/" + ((e.highWrite & bit) != 0 ? "writesHigh" : "keepsHigh");
+		widths.computeIfAbsent(key, k -> new ArrayList<>()).add(e.entry + "(" + e.sites + ")");
 	}
 
 	private void record(FnEvidence e, boolean zpModel) {

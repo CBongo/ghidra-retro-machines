@@ -168,19 +168,72 @@ public class ParamReturn65816ProgramTest extends AbstractProgramTest {
 		assertEquals(2, f.getReturn().getLength());
 	}
 
+	/** BEQ / LDA #5 / RTS / REP #$20 / LDA #7 / RTS: one 8-bit and one 16-bit return. */
+	private Function mixedReturns() throws Exception {
+		return fn("0x8000", "f0 03 a9 05 60 c2 20 a9 07 00 60");
+	}
+
 	@Test
-	public void returnsDisagreeingOnMDropTheReturnAndComment() throws Exception {
-		// STA $0200 (a parameter, so the signature is committed) / BEQ / LDA #5 (M=1) / RTS /
-		// LDA #7 (M=0) / RTS
-		ctx("ctx_MF", 0x8008, 0x80ff, 0);
-		Function f = fn("0x8000", "8d 00 02 f0 03 a9 05 60 a9 07 00 60");
-		fn("0x8100", "20 00 80 8d 00 02 60");
+	public void returnsDisagreeingOnMAreNarrowWhenCallersReadOnlyA() throws Exception {
+		Function f = mixedReturns();
+		fn("0x8100", "20 00 80 8d 00 02 60"); // JSR / STA $0200 (M=1) / RTS
 		run();
-		assertEquals(List.of("A"), ParamReturnAnalyzer.parameterRegisters(f));
-		assertTrue("no register return", f.getReturn().getRegister() == null);
-		String c = program.getListing().getComment(CommentType.PLATE, f.getEntryPoint());
-		assertNotNull(c);
-		assertTrue(c, c.contains("Returns A (width differs at returns)"));
+		assertEquals("A", f.getReturn().getRegister().getName());
+	}
+
+	@Test
+	public void returnsDisagreeingOnMAreWideWhenACallerReadsB() throws Exception {
+		Function f = mixedReturns();
+		fn("0x8100", "20 00 80 c2 20 8d 00 02 60"); // JSR / REP #$20 / STA $0200 / RTS
+		run();
+		assertEquals("C", f.getReturn().getRegister().getName());
+	}
+
+	/**
+	 * The return register of an 8-bit-returning {@code callee} given what its caller does next. The
+	 * caller switches widths with REP: the disassembler carries M/X through the JSR, so a width
+	 * set only as context there would be overridden.
+	 */
+	private String returnOf(String callee, String afterCall) throws Exception {
+		Function f = fn("0x8000", callee);
+		fn("0x8100", "20 00 80 " + afterCall);
+		run();
+		Register r = f.getReturn().getRegister();
+		return r == null ? null : r.getName();
+	}
+
+	private static final String WRITES_B = "a9 01 eb a9 05 60"; // LDA #1 / XBA / LDA #5 / RTS
+	private static final String KEEPS_B = "a9 05 60"; // LDA #5 / RTS
+
+	@Test
+	public void eightBitReturnIsWideWhenTheCallerReadsAWrittenB() throws Exception {
+		assertEquals("C", returnOf(WRITES_B, "c2 20 8d 00 02 60")); // REP #$20 / STA
+	}
+
+	@Test
+	public void aTransferToA16BitIndexReadsB() throws Exception {
+		assertEquals("C", returnOf(WRITES_B, "c2 10 aa 8e 00 02 60")); // REP #$10 / TAX
+	}
+
+	@Test
+	public void aPassedThroughBIsNotAResult() throws Exception {
+		assertEquals("A", returnOf(KEEPS_B, "c2 20 8d 00 02 60"));
+	}
+
+	@Test
+	public void maskingOffBKeepsTheReturnNarrow() throws Exception {
+		assertEquals("A", returnOf(WRITES_B, "c2 20 29 ff 00 8d 00 02 60")); // REP / AND #$00FF
+	}
+
+	@Test
+	public void swappingBInAndReadingItIsWide() throws Exception {
+		assertEquals("C", returnOf(WRITES_B, "eb 8d 00 02 60")); // XBA / STA
+	}
+
+	@Test
+	public void swappingOnlyToClearBKeepsTheReturnNarrow() throws Exception {
+		// XBA / LDA #0 / XBA / STA $0200
+		assertEquals("A", returnOf(WRITES_B, "eb a9 00 eb 8d 00 02 60"));
 	}
 
 	@Test

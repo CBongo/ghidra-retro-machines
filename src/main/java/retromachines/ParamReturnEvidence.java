@@ -95,6 +95,8 @@ public final class ParamReturnEvidence {
 	private static final int MAX_PASSES = 12;
 	private static final int LOOK = 8;
 	private static final int PATH_STEPS = 400;
+	/** Look-ahead path bit: an XBA moved the returned B into A, and A is unwritten since. */
+	private static final int SWAPPED = 64;
 
 	/** Bits of {@link FnEvidence#retM}/{@link FnEvidence#retX}. */
 	public static final int W_8 = 1;
@@ -129,6 +131,11 @@ public final class ParamReturnEvidence {
 		 */
 		public int retM;
 		public int retX;
+		/**
+		 * 65816 only, A/X/Y bits: this function or a callee writes the register's HIGH byte (B, XHigh,
+		 * YHigh) somewhere. A restore is not recognised, so this over-claims.
+		 */
+		public int highWrite;
 		public int indirect;
 		public boolean tail;
 		/** Zero-page cells loaded before stored on some path. */
@@ -140,6 +147,16 @@ public final class ParamReturnEvidence {
 		public int jumpRefs;
 		/** A/X/Y bits: some caller reads it after the call before writing it. */
 		public int afterRead;
+		/**
+		 * 65816 only, A/X/Y bits: some caller's first read after the call uses the register's high byte
+		 * ({@code afterHigh}), reads it only to mask it off as {@code AND #$00FF} does
+		 * ({@code afterMasked}), or swaps it with the low byte, {@code XBA} ({@code afterSwap}). A
+		 * swap whose new low byte is then read counts as {@code afterHigh} too; the
+		 * {@code XBA / LDA #0 / XBA} that clears B does not.
+		 */
+		public int afterHigh;
+		public int afterMasked;
+		public int afterSwap;
 		/** A/X/Y bits: it reaches a caller's own return unwritten (value passed up). */
 		public int afterPass;
 		/** Bits over RC/RZ/RN: some caller branches on the flag before writing it. */
@@ -157,6 +174,7 @@ public final class ParamReturnEvidence {
 			return inMask == o.inMask && inWide == o.inWide && inNarrow == o.inNarrow &&
 				outMask == o.outMask && carryIn == o.carryIn && carry == o.carry &&
 				returns == o.returns && retM == o.retM && retX == o.retX &&
+				highWrite == o.highWrite &&
 				complete == o.complete && zpIn.equals(o.zpIn) &&
 				zpWritten.equals(o.zpWritten);
 		}
@@ -173,6 +191,7 @@ public final class ParamReturnEvidence {
 			returns = o.returns;
 			retM = o.retM;
 			retX = o.retX;
+			highWrite = o.highWrite;
 			indirect = o.indirect;
 			tail = o.tail;
 			zpIn.clear();
@@ -281,12 +300,12 @@ public final class ParamReturnEvidence {
 		if (!confirmed.isEmpty()) {
 			ret = confirmed.get(0);
 			if (is65816) {
-				int w = "A".equals(ret) ? e.retM : e.retX;
-				if (w == W_8 || w == W_16) {
-					ret += w == W_16 ? ":16" : ":8";
+				int bits = returnBits(e, "AXY".indexOf(ret));
+				if (bits != 0) {
+					ret += ":" + bits;
 				}
 				else {
-					comments.add("Returns " + ret + " (width differs at returns)");
+					comments.add("Returns " + ret + " (width unknown at a return)");
 					ret = null;
 				}
 			}
@@ -314,6 +333,25 @@ public final class ParamReturnEvidence {
 			comments.add(sb.toString());
 		}
 		return new Proposal(params, ret, comments, complete);
+	}
+
+	/**
+	 * 65816 width of a confirmed return in A/X/Y ({@code r} = 0/1/2); 0 = unknown, commit none. The
+	 * width in force at the returns decides, except where the callers show it is not the whole
+	 * story (grm-etbh.1): an 8-bit return is 16 bits wide when a caller uses the high byte AND the
+	 * function writes it (a high byte it never writes only passes through, and is not a result),
+	 * and returns that disagree take the width the callers use.
+	 */
+	private static int returnBits(FnEvidence e, int r) {
+		int w = r == RA ? e.retM : e.retX;
+		if (w == 0 || (w & W_UNK) != 0) {
+			return 0;
+		}
+		if (w == W_16) {
+			return 16;
+		}
+		boolean high = (e.afterHigh & (1 << r)) != 0 && (e.highWrite & (1 << r)) != 0;
+		return high ? 16 : 8;
 	}
 
 	private static String describeCarry(int c) {
@@ -349,6 +387,11 @@ public final class ParamReturnEvidence {
 		int readMask;
 		int writeMask;
 		int wide;
+		/** 65816: high-byte use of A/X/Y before this instruction writes it, by kind; and writes. */
+		int highRead;
+		int highMasked;
+		int highSwap;
+		int highWrite;
 		final int[] copy = { -1, -1, -1 };
 		int pushSym = -1;
 		int pulledSym = -1;
@@ -635,7 +678,79 @@ public final class ParamReturnEvidence {
 				return a;
 			}
 			scanOps(ops, a);
+			if (is65816) {
+				scanHigh(ops, a);
+			}
 			return a;
+		}
+
+		/** The whole 16-bit register for A/X/Y. */
+		private Register wideReg(int s) {
+			return s == RA ? regs.accWide() : rr[s];
+		}
+
+		/** Whether {@code v} covers a byte of register {@code s} outside its low half. */
+		private boolean touchesHigh(Varnode v, int s) {
+			if (v == null || !v.isRegister()) {
+				return false;
+			}
+			Register w = wideReg(s);
+			Register low = s == RA ? regs.acc() : s == RX ? regs.xLow() : regs.yLow();
+			long from = Math.max(v.getOffset(), w.getOffset());
+			long to = Math.min(v.getOffset() + v.getSize(),
+				w.getOffset() + w.getMinimumByteSize());
+			return from < to && !(from >= low.getOffset() &&
+				to <= low.getOffset() + low.getMinimumByteSize());
+		}
+
+		/** How this instruction uses the high bytes of A/X/Y (65816). */
+		private void scanHigh(PcodeOp[] ops, Ia a) {
+			Map<Long, Long> uniq = new HashMap<>();
+			for (PcodeOp op : ops) {
+				for (int s = 0; s < 3; s++) {
+					if ((a.highWrite & (1 << s)) != 0) {
+						continue; // reads the value this instruction just wrote
+					}
+					for (int k = 0; k < op.getNumInputs(); k++) {
+						Varnode v = op.getInput(k);
+						if (!touchesHigh(v, s)) {
+							continue;
+						}
+						Long other = op.getOpcode() == PcodeOp.INT_AND
+								? value(op.getInput(1 - k), uniq) : null;
+						long highMask = v.getSize() == 1 ? 0xff : 0xff00; // a byte-wise or word AND
+						if (other != null && (other & highMask) == 0) {
+							a.highMasked |= 1 << s;
+						}
+						else if (v.getSize() == 1 && op.getOpcode() == PcodeOp.COPY) {
+							a.highSwap |= 1 << s; // confirmed below
+						}
+						else {
+							a.highRead |= 1 << s;
+						}
+					}
+				}
+				Varnode out = op.getOutput();
+				for (int s = 0; s < 3; s++) {
+					if (touchesHigh(out, s)) {
+						a.highWrite |= 1 << s;
+					}
+				}
+				if (out != null && out.isUnique()) {
+					Long cv = evalConst(op, uniq);
+					if (cv != null) {
+						uniq.put(out.getOffset(), cv);
+					}
+					else {
+						uniq.remove(out.getOffset());
+					}
+				}
+			}
+			// Only XBA copies B out AND rewrites both halves of C; a byte-wise 16-bit store or a
+			// transfer to X/Y copies B out too, and that is a plain read.
+			int swap = (a.highWrite & a.writeMask & 1) != 0 && (a.highRead & 1) == 0 ? 1 : 0;
+			a.highRead |= a.highSwap & ~swap;
+			a.highSwap &= swap;
 		}
 
 		/** Wide register reads and constant zero-page loads/stores. */
@@ -971,6 +1086,7 @@ public final class ParamReturnEvidence {
 		}
 
 		private void semantics(St t, Ia a, FnEvidence ce, Map<Integer, Integer> cellBit) {
+			ce.highWrite |= a.highWrite;
 			int copySrc = 0;
 			for (int d = 0; d < 3; d++) {
 				if (a.copy[d] >= 0) {
@@ -1055,6 +1171,7 @@ public final class ParamReturnEvidence {
 		}
 
 		private void applyCall(St t, FnEvidence s, FnEvidence ce, Map<Integer, Integer> cellBit) {
+			ce.highWrite |= s.highWrite;
 			for (int r = 0; r < 3; r++) {
 				if ((s.inMask & (1 << r)) != 0) {
 					use(t, r, (s.inWide & (1 << r)) != 0, (s.inNarrow & (1 << r)) != 0, ce);
@@ -1181,7 +1298,8 @@ public final class ParamReturnEvidence {
 			}
 			ArrayDeque<Object[]> st = new ArrayDeque<>();
 			st.push(new Object[] { ft, 0 });
-			Map<Address, Integer> seen = new HashMap<>();
+			// by swap state: a path with B in A is not a subset of one without
+			List<Map<Address, Integer>> seenBy = List.of(new HashMap<>(), new HashMap<>());
 			int steps = 0;
 			while (!st.isEmpty() && steps < PATH_STEPS) {
 				Object[] top = st.pop();
@@ -1191,6 +1309,7 @@ public final class ParamReturnEvidence {
 				if (cur == null) {
 					continue;
 				}
+				Map<Address, Integer> seen = seenBy.get((w & SWAPPED) != 0 ? 1 : 0);
 				Integer prev = seen.get(ad);
 				if (prev != null && (w & prev) == prev) {
 					continue;
@@ -1203,14 +1322,17 @@ public final class ParamReturnEvidence {
 				}
 				int reads;
 				int writes;
+				int high = a.highRead;
 				if (a.call) {
 					FnEvidence s = a.ft.isComputed() ? null : result.byEntry.get(singleFlow(cur));
 					if (s == null) {
 						reads = 0;
 						writes = 63;
+						high = 0;
 					}
 					else {
 						reads = s.inMask | (s.carryIn ? 1 << RC : 0);
+						high = s.inWide;
 						writes = s.outMask | (1 << RZ) | (1 << RN) |
 							(s.carryWritten() ? 1 << RC : 0);
 					}
@@ -1223,7 +1345,21 @@ public final class ParamReturnEvidence {
 					}
 				}
 				g.afterRead |= reads & ~w & 7;
-				w |= writes;
+				g.afterHigh |= high & ~w & 7;
+				g.afterMasked |= a.highMasked & ~w & 7;
+				g.afterSwap |= a.highSwap & ~w & 7;
+				if ((a.highSwap & 1) != 0 && !a.call && (w & 1) == 0) {
+					w = (w ^ SWAPPED) | (writes & ~1); // XBA moves the result, it does not end it
+				}
+				else {
+					if ((w & SWAPPED) != 0 && (w & 1) == 0 && (reads & 1) != 0) {
+						g.afterHigh |= 1;
+					}
+					w |= writes;
+					if ((w & 1) != 0) {
+						w &= ~SWAPPED;
+					}
+				}
 				if ((w & 63) == 63) {
 					continue;
 				}

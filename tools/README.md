@@ -20,6 +20,7 @@ hardcoded.
 | Did a decompiler change alter switch functions' printed C, and only by reordering? | `SwitchLabelCensus.java` with `GRM_SLC_CHASH=1 GRM_SLC_CDIR=<dir>` per build, then `banktest/slc-cdiff.py <dirA> <dirB> --normalize` |
 | Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/IndexBackChainProbe.java`) |
 | Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
+| Why an inferred signature came out as it did; 65816 return width against what callers read | `banktest/ParamReturnEvidenceDump.java` |
 | Which functions got an inferred signature, per row | `banktest/ParamReturnCommitCount.java` |
 | How an inferred signature changes one function's decompiled C (before/after) | `banktest/ParamReturnDecompileDiff.java` |
 | Diff a diagnostic probe's output between two runs (any `*Probe.java`/census, order-insensitive, per tag) | `banktest/probediff.py diff A B --script <Probe>` (dirs or files); across two builds in one go: `banktest/ab-test.sh --probe <Probe>.java` |
