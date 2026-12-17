@@ -28,6 +28,10 @@
 //       writes it (grm-etbh.1)
 //   PRC <row> RET key=<ret>/<full|partial> count=<n> fns=<addr>(<callers>),...
 //       partial = the register may still hold its entry value at a return (grm-etbh.3)
+//   PRC <row> STALE fn=<addr> have=<signature> want=<sig>
+//       a signature ParamReturnAnalyzer committed that today's evidence no longer supports
+//   PRC <row> ZP fn=<addr> sites=<n> in=<cells> set=<cell>:<sites>,.. confirmed=<cells> ...
+//       functions with a zero-page input every way in stores just before entry (grm-etbh.5)
 //   PRC <row> PSAMPLE sig=<sig> fn=<addr> callers=<k> comments=<..>
 // Appended to <GRM_PRC_OUT>/<program>.prc when that env var names a directory. Read-only. Run as
 // REALROM_EXTRA_POSTSCRIPT.
@@ -70,6 +74,8 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 	private final Map<String, List<String>> psamples = new TreeMap<>();
 	private final Map<String, List<String>> widths = new TreeMap<>();
 	private final Map<String, List<String>> rets = new TreeMap<>();
+	private final List<String> zps = new ArrayList<>();
+	private final List<String> stale = new ArrayList<>();
 	private int samples = 3;
 
 	@Override
@@ -130,6 +136,12 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 			out.add("PRC " + row + " RET key=" + r.getKey() + " count=" + r.getValue().size() +
 				" fns=" + String.join(",", r.getValue()));
 		}
+		for (String z : stale) {
+			out.add("PRC " + row + " STALE " + z);
+		}
+		for (String z : zps) {
+			out.add("PRC " + row + " ZP " + z);
+		}
 		for (Map.Entry<String, List<String>> w : widths.entrySet()) {
 			out.add("PRC " + row + " WIDTH key=" + w.getKey() + " count=" + w.getValue().size() +
 				" fns=" + String.join(",", w.getValue()));
@@ -140,6 +152,14 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 			}
 		}
 		emit(out, row);
+	}
+
+	private static String hex(Map<Integer, Integer> cells) {
+		List<String> l = new ArrayList<>();
+		for (Map.Entry<Integer, Integer> c : cells.entrySet()) {
+			l.add(String.format("%02x:%d", c.getKey(), c.getValue()));
+		}
+		return String.join(",", l);
 	}
 
 	private void emit(List<String> out, String row) {
@@ -178,6 +198,14 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 			width(e, p.ret());
 		}
 		props.merge("#fns", 1, Integer::sum);
+		Function f = currentProgram.getFunctionManager().getFunctionAt(e.entry);
+		if (f != null && f.getTags().stream().anyMatch(t -> t.getName().equals("grm_param_return")) &&
+			(!p.complete() || p.params().size() != f.getParameterCount() ||
+				(p.ret() == null) != (f.getReturn().getRegister() == null))) {
+			props.merge("#staleCommit", 1, Integer::sum);
+			stale.add("fn=" + e.entry + " have=" + f.getPrototypeString(true, false).replace(' ', '_') +
+				"/" + f.getReturn().getVariableStorage() + " want=" + sig);
+		}
 		if (p.complete()) {
 			props.merge("#complete", 1, Integer::sum);
 			if (p.ret() != null || !p.params().isEmpty()) {
@@ -246,7 +274,16 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		add("z_ret_callerOnly", false, (e.afterBranch & (1 << RZ)) != 0, e);
 		add("n_ret_callerOnly", false, (e.afterBranch & (1 << RN)) != 0, e);
 		if (zpModel) {
-			add("zp_in", !e.zpIn.isEmpty(), e.zpSetBefore, e);
+			add("zp_in", !e.zpIn.isEmpty(), !e.zpSet.isEmpty(), e);
+			add("zp_in_all_callers", !e.zpIn.isEmpty(), !e.zpConfirmed().isEmpty(), e);
+			add("zp_in_all_2plus", !e.zpIn.isEmpty() && e.zpSites > 1,
+				e.zpSites > 1 && !e.zpConfirmed().isEmpty(), e);
+			if (!e.zpConfirmed().isEmpty()) {
+				zps.add("fn=" + e.entry + " sites=" + e.zpSites + " in=" + e.zpIn.size() +
+					" set=" + hex(e.zpSet) + " confirmed=" + e.zpConfirmed().size() + " words=" +
+					e.zpWord.stream().filter(w -> e.zpSet.containsKey(w)).count() + " complete=" +
+					e.complete + " regs=" + e.inMask);
+			}
 		}
 	}
 

@@ -240,4 +240,17 @@ public class ParamReturnAnalyzerProgramTest extends AbstractProgramTest {
 				ParamReturnAnalyzer.parameterRegisters(f));
 		});
 	}
+
+	@Test
+	public void zeroPageInputAloneLeavesTheSignatureToTheDecompiler() throws Exception {
+		eachLanguage(() -> {
+			Function f = fn("0x8000", "a5 10 60"); // LDA $10 / RTS
+			fn("0x8100", "a9 01 85 10 20 00 80 60"); // LDA #1 / STA $10 / JSR / RTS
+			run();
+			assertEquals(SourceType.DEFAULT, f.getSignatureSource());
+			assertTrue(f.getTags().stream().anyMatch(t -> t.getName().equals("zp_in:$10")));
+			assertEquals("Param/return inference: Zero-page inputs: $10",
+				program.getListing().getComment(CommentType.PLATE, f.getEntryPoint()));
+		});
+	}
 }

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import ghidra.program.model.address.Address;
@@ -81,15 +82,19 @@ import ghidra.program.model.symbol.ReferenceManager;
  * instruction's decoded p-code touches (which already reflects the M/X context the disassembler
  * used, the same facts {@code W65816WidthEffects} reads); a register read both wide and narrow, or
  * only through a pass-through, has unknown width and the {@link Proposal} is marked incomplete.
- * Direct-page cells are not modelled on the 65816.
+ * <p>
+ * <b>Zero-page inputs (grm-etbh.5).</b> A cell is an input when it is loaded before it is stored, and
+ * CONFIRMED when every call site (and every jump in from another function) stores it in the
+ * straight-line code just before; a cell only some callers set is ordinary shared state. Cells are
+ * addresses, so on the 65816 only an instruction whose DP is stamped takes part, and on the SPC700 a
+ * body that sets P is left out.
  * <p>
  * <b>SPC700 (grm-etbh.4).</b> The flags are separate registers here too, so nothing is special
  * except {@code YA}: a word operation ({@code MOVW}, {@code ADDW}, {@code MUL}, {@code DIV}) reads
  * and writes A and Y, and the two are tracked as separate 8-bit registers. When callers read both
  * and either side handles them as one word, the return is the 16-bit {@code YA}; returning A alone
  * would drop the high byte of a pointer or product. Parameters stay separate A and Y, which loses
- * nothing: {@code MOVW $F2,YA} is a DSP register number and its data, not a word. Direct-page cells
- * are not modelled, because the page depends on the P flag at run time.
+ * nothing: {@code MOVW $F2,YA} is a DSP register number and its data, not a word.
  * <p>
  * <b>65816 index narrowing (grm-etbh.2).</b> Going from X=0 to X=1 zeroes XHigh and YHigh, and the
  * p-code of {@code SEP}, {@code PLP} and {@code XCE} spells that out. It changes an entry value only
@@ -119,6 +124,8 @@ public final class ParamReturnEvidence {
 	private static final int MAX_PASSES = 12;
 	private static final int LOOK = 8;
 	private static final int PATH_STEPS = 400;
+	/** Straight-line instructions searched before a call for stores to the callee's input cells. */
+	private static final int ZP_LOOK = 16;
 	/** Look-ahead path bit: an XBA moved the returned B into A, and A is unwritten since. */
 	private static final int SWAPPED = 64;
 
@@ -166,8 +173,13 @@ public final class ParamReturnEvidence {
 		public int highWrite;
 		public int indirect;
 		public boolean tail;
-		/** Zero-page cells loaded before stored on some path. */
+		/**
+		 * Zero-page / direct-page cells, as addresses in the default space's bank 0, loaded before
+		 * stored on some path.
+		 */
 		public final Set<Integer> zpIn = new TreeSet<>();
+		/** Cells of {@link #zpIn} one instruction loads together with the next cell (a word or pointer). */
+		public final Set<Integer> zpWord = new TreeSet<>();
 		/** Candidate cells stored on EVERY path to a return. */
 		public final Set<Integer> zpWritten = new TreeSet<>();
 		// caller side
@@ -197,8 +209,12 @@ public final class ParamReturnEvidence {
 		public int afterBranch;
 		/** Bits over all six resources: some caller writes it within {@value #LOOK} instructions before. */
 		public int beforeWrite;
-		/** Some caller stores a cell of {@link #zpIn} just before the call. */
-		public boolean zpSetBefore;
+		/** Call sites, and jumps in from other functions, searched for {@link #zpSet}. */
+		public int zpSites;
+		/** For a cell of {@link #zpIn}: how many of {@link #zpSites} store it just before. */
+		public final Map<Integer, Integer> zpSet = new TreeMap<>();
+		/** SPC700 only: the body sets the P flag, so its direct page is not known ({@code SETP}). */
+		boolean movesPage;
 
 		FnEvidence(Address entry) {
 			this.entry = entry;
@@ -210,7 +226,7 @@ public final class ParamReturnEvidence {
 				carryIn == o.carryIn && carry == o.carry &&
 				returns == o.returns && retM == o.retM && retX == o.retX &&
 				highWrite == o.highWrite && retPair == o.retPair &&
-				complete == o.complete && zpIn.equals(o.zpIn) &&
+				complete == o.complete && zpIn.equals(o.zpIn) && zpWord.equals(o.zpWord) &&
 				zpWritten.equals(o.zpWritten);
 		}
 
@@ -233,6 +249,9 @@ public final class ParamReturnEvidence {
 			tail = o.tail;
 			zpIn.clear();
 			zpIn.addAll(o.zpIn);
+			zpWord.clear();
+			zpWord.addAll(o.zpWord);
+			movesPage = o.movesPage;
 			zpWritten.clear();
 			zpWritten.addAll(o.zpWritten);
 		}
@@ -240,6 +259,17 @@ public final class ParamReturnEvidence {
 		/** Whether the carry is written on every path to a return (never the entry value). */
 		public boolean carryWritten() {
 			return returns > 0 && (carry & C_ENTRY) == 0;
+		}
+
+		/** The cells of {@link #zpIn} that EVERY way in stores just before entering. */
+		public List<Integer> zpConfirmed() {
+			List<Integer> out = new ArrayList<>();
+			for (Map.Entry<Integer, Integer> c : zpSet.entrySet()) {
+				if (c.getValue() == zpSites) {
+					out.add(c.getKey());
+				}
+			}
+			return out;
 		}
 
 		@Override
@@ -378,14 +408,29 @@ public final class ParamReturnEvidence {
 		if ((e.afterBranch & (1 << RN)) != 0) {
 			comments.add("Callers branch on N after the call");
 		}
-		if (!e.zpIn.isEmpty() && e.zpSetBefore) {
-			StringBuilder sb = new StringBuilder("Zero-page inputs:");
-			for (int c : e.zpIn) {
-				sb.append(String.format(" $%02X", c));
-			}
-			comments.add(sb.toString());
+		String cells = zpComment(e);
+		if (cells != null) {
+			comments.add(cells);
 		}
 		return new Proposal(params, ret, comments, complete);
+	}
+
+	/** The comment naming the confirmed zero-page inputs, or null when there are none. */
+	static String zpComment(FnEvidence e) {
+		List<Integer> cells = e.zpConfirmed();
+		if (cells.isEmpty()) {
+			return null;
+		}
+		StringBuilder sb = new StringBuilder("Zero-page inputs:");
+		for (int c : cells) {
+			sb.append(' ').append(cellName(c));
+		}
+		return sb.toString();
+	}
+
+	/** {@code $10}, or {@code $0610} for a direct page other than page 0. */
+	static String cellName(int cell) {
+		return String.format(cell < 0x100 ? "$%02X" : "$%04X", cell);
 	}
 
 	/**
@@ -458,6 +503,8 @@ public final class ParamReturnEvidence {
 		OptionalInt delta = OptionalInt.of(0);
 		int carryWrite = -1;
 		int branchBit = -1;
+		/** SPC700: {@code SETP}. */
+		boolean setsPage;
 		int[] zpLoads = new int[0];
 		int[] zpStores = new int[0];
 	}
@@ -493,7 +540,8 @@ public final class ParamReturnEvidence {
 		private final Register zeroReg;
 		private final Register negReg;
 		private final boolean is65816;
-		private final boolean zp;
+		/** The register a direct-page address is formed from: 65816 DP, SPC700 PF; null on the 6502. */
+		private final Register pageReg;
 		private final AddressSpace defaultSpace;
 		private final Map<Address, Ia> iaCache = new HashMap<>();
 		private final Result result = new Result();
@@ -513,13 +561,14 @@ public final class ParamReturnEvidence {
 			zeroReg = regs.zero() == null ? null : regs.zero().reg();
 			negReg = regs.negative() == null ? null : regs.negative().reg();
 			is65816 = regs.accWide() != null;
-			zp = !is65816 && regs.psw() == null; // the SPC700's direct page moves with P
+			pageReg = is65816 ? p.getLanguage().getRegister("DP")
+					: regs.psw() != null ? p.getLanguage().getRegister("PF") : null;
 			defaultSpace = p.getLanguage().getDefaultSpace();
 		}
 
 		Result run() {
 			result.is65816 = is65816;
-			result.zpModel = zp;
+			result.zpModel = true;
 			if (rr[RA] == null || rr[RX] == null || rr[RY] == null || carryReg == null) {
 				return result;
 			}
@@ -741,9 +790,11 @@ public final class ParamReturnEvidence {
 				a.bad = true;
 				return a;
 			}
-			scanOps(ops, a);
+			scanOps(ops, a, pageValue(ins.getAddress()));
 			if (regs.psw() != null) {
 				scanPair(ops, a);
+				Long p = PcodeShapes.constantInto(ins, pageReg);
+				a.setsPage = p != null && p != 0;
 			}
 			if (is65816) {
 				a.pushesStatus = "PHP".equals(ins.getMnemonicString());
@@ -888,7 +939,7 @@ public final class ParamReturnEvidence {
 		}
 
 		/** Wide register reads and constant zero-page loads/stores. */
-		private void scanOps(PcodeOp[] ops, Ia a) {
+		private void scanOps(PcodeOp[] ops, Ia a, Long page) {
 			Map<Long, Long> uniq = new HashMap<>();
 			Set<Integer> loads = new TreeSet<>();
 			Set<Integer> stores = new TreeSet<>();
@@ -905,10 +956,7 @@ public final class ParamReturnEvidence {
 						continue;
 					}
 					if (isDirectMem(v)) {
-						int cell = zpCell(v);
-						if (cell >= 0) {
-							loads.add(cell);
-						}
+						addCells(loads, v.getOffset(), v.getSize());
 					}
 					else if (v.isRegister() && v.getSize() > 1) {
 						for (int s = 0; s < 3; s++) {
@@ -924,20 +972,23 @@ public final class ParamReturnEvidence {
 				if (oc == PcodeOp.LOAD || oc == PcodeOp.STORE) {
 					Long addr = value(op.getInput(1), uniq);
 					Varnode sp = op.getInput(0);
-					if (addr != null && zp && addr >= 0 && addr < 0x100 && sp != null &&
-						spaceIsDefault(sp)) {
-						(oc == PcodeOp.LOAD ? loads : stores).add((int) (long) addr);
+					if (addr != null && sp != null && spaceIsDefault(sp)) {
+						if (oc == PcodeOp.LOAD) {
+							addCells(loads, addr, op.getOutput().getSize());
+						}
+						else {
+							addCells(stores, addr, op.getInput(2).getSize());
+						}
 					}
 				}
 				Varnode out = op.getOutput();
 				if (out != null && isDirectMem(out)) {
-					int cell = zpCell(out);
-					if (cell >= 0) {
-						stores.add(cell);
-					}
+					addCells(stores, out.getOffset(), out.getSize());
 				}
 				else if (out != null && out.isUnique()) {
-					Long cv = evalConst(op, uniq);
+					Long cv = page != null && op.getOpcode() == PcodeOp.COPY && isPage(op.getInput(0))
+							? page : page != null && op.getOpcode() == PcodeOp.INT_ZEXT &&
+								isPage(op.getInput(0)) ? page : evalConst(op, uniq);
 					if (cv != null) {
 						uniq.put(out.getOffset(), cv);
 					}
@@ -954,9 +1005,45 @@ public final class ParamReturnEvidence {
 			return v.isAddress() && v.getAddress().getAddressSpace().equals(defaultSpace);
 		}
 
-		private int zpCell(Varnode v) {
-			long a = v.getOffset();
-			return (zp && a >= 0 && a < 0x100) ? (int) a : -1;
+		private boolean isPage(Varnode v) {
+			return pageReg != null && v.isRegister() && v.getOffset() == pageReg.getOffset() &&
+				v.getSize() == pageReg.getMinimumByteSize();
+		}
+
+		/**
+		 * What {@link #pageReg} holds at {@code at}: the 65816's DP where
+		 * {@link W65816DirectPageAnalyzer} proved it, the SPC700's P as the processor spec assumes it
+		 * (0; a body that sets it is left out as a whole). Null when unknown.
+		 */
+		private Long pageValue(Address at) {
+			if (pageReg == null) {
+				return null;
+			}
+			java.math.BigInteger v = program.getProgramContext().getValue(pageReg, at, false);
+			return v == null ? null : v.longValue();
+		}
+
+		private void addCells(Set<Integer> to, long addr, int size) {
+			for (int k = 0; k < size; k++) {
+				int cell = zpCell(addr + k);
+				if (cell >= 0) {
+					to.add(cell);
+				}
+			}
+		}
+
+		/**
+		 * The cell at address {@code a}, or -1. 6502: page 0. SPC700: page 0 without its I/O registers
+		 * ($F8/$F9 are RAM). 65816: the 8 KB of low RAM bank 0 mirrors from $7E, the only place a
+		 * direct page holds variables.
+		 */
+		private int zpCell(long a) {
+			if (is65816) {
+				long low = (a >> 16) == 0x7e ? a & 0xffff : a;
+				return low >= 0 && low < 0x2000 ? (int) low : -1;
+			}
+			boolean spcIo = regs.psw() != null && a >= 0xf0 && a != 0xf8 && a != 0xf9;
+			return a >= 0 && a < 0x100 && !spcIo ? (int) a : -1;
 		}
 
 		private boolean spaceIsDefault(Varnode spaceId) {
@@ -977,7 +1064,10 @@ public final class ParamReturnEvidence {
 			if (v.isConstant()) {
 				return v.getOffset();
 			}
-			return v.isUnique() ? uniq.get(v.getOffset()) : null;
+			Long known = v.isUnique() ? uniq.get(v.getOffset()) : null;
+			// a read may take only the low part of a wider temporary
+			return known == null || v.getSize() >= 8 ? known
+					: Long.valueOf(known & ((1L << (8 * v.getSize())) - 1));
 		}
 
 		private static Long evalConst(PcodeOp op, Map<Long, Long> uniq) {
@@ -998,6 +1088,14 @@ public final class ParamReturnEvidence {
 					return (a == null || b == null) ? null : ((a & b) & mask);
 				case PcodeOp.INT_OR:
 					return (a == null || b == null) ? null : ((a | b) & mask);
+				case PcodeOp.INT_LEFT:
+					return (a == null || b == null || b > 63) ? null : ((a << b) & mask);
+				case PcodeOp.INT_RIGHT:
+					return (a == null || b == null || b > 63) ? null : ((a >>> b) & mask);
+				case PcodeOp.INT_MULT:
+					return (a == null || b == null) ? null : ((a * b) & mask);
+				case PcodeOp.SUBPIECE:
+					return (a == null || b == null || b > 7) ? null : ((a >>> (8 * b)) & mask);
 				default:
 					return null;
 			}
@@ -1016,6 +1114,7 @@ public final class ParamReturnEvidence {
 			Map<Integer, Integer> cellBit = new HashMap<>();
 			for (Instruction ins : body) {
 				Ia a = ia(ins);
+				ce.movesPage |= a.setsPage;
 				for (int cell : a.zpLoads) {
 					cellBit.computeIfAbsent(cell, k -> cellBit.size());
 				}
@@ -1134,14 +1233,18 @@ public final class ParamReturnEvidence {
 			if (stackConflict) {
 				ce.complete = false;
 			}
-			if (ce.returns > 0) {
+			if (ce.movesPage) {
+				ce.zpIn.clear();
+				ce.zpWord.clear();
+			}
+			else if (ce.returns > 0) {
 				for (Map.Entry<Integer, Integer> cb : cellBit.entrySet()) {
 					if (!unwUnion.get(cb.getValue())) {
 						ce.zpWritten.add(cb.getKey());
 					}
 				}
 			}
-			else {
+			if (ce.returns == 0) {
 				ce.carry = C_ENTRY;
 			}
 			return ce;
@@ -1244,6 +1347,9 @@ public final class ParamReturnEvidence {
 				Integer b = cellBit.get(cell);
 				if (b != null && t.unw.get(b)) {
 					ce.zpIn.add(cell);
+					if (java.util.Arrays.binarySearch(a.zpLoads, cell + 1) >= 0) {
+						ce.zpWord.add(cell);
+					}
 				}
 			}
 			int[] nr = t.r.clone();
@@ -1332,6 +1438,9 @@ public final class ParamReturnEvidence {
 				Integer b = cellBit.get(cell);
 				if (b != null && t.unw.get(b)) {
 					ce.zpIn.add(cell);
+					if (s.zpWord.contains(cell)) {
+						ce.zpWord.add(cell);
+					}
 				}
 			}
 			for (int cell : s.zpWritten) {
@@ -1436,11 +1545,16 @@ public final class ParamReturnEvidence {
 							g.sites++;
 							lookAhead(ci, g);
 							lookBack(ci, g);
+							zpBefore(ci, g);
 						}
 						else if (ref.getReferenceType().isJump()) {
 							Function from = listing.getFunctionContaining(ref.getFromAddress());
 							if (from == null || !from.equals(f)) {
 								g.jumpRefs++;
+								Instruction ji = listing.getInstructionAt(ref.getFromAddress());
+								if (ji != null && seen.add(ji.getAddress())) {
+									zpBefore(ji, g);
+								}
 							}
 						}
 					}
@@ -1551,12 +1665,35 @@ public final class ParamReturnEvidence {
 				}
 				Ia a = ia(prev);
 				g.beforeWrite |= a.writeMask;
-				for (int cell : a.zpStores) {
+				cur = prev;
+			}
+		}
+
+		/** Counts the input cells of {@code g} stored in the straight line before {@code ci}. */
+		private void zpBefore(Instruction ci, FnEvidence g) {
+			g.zpSites++;
+			Function from = fm.getFunctionContaining(ci.getAddress());
+			FnEvidence fe = from == null ? null : result.byEntry.get(from.getEntryPoint());
+			if (g.zpIn.isEmpty() || (fe != null && fe.movesPage)) {
+				return;
+			}
+			Set<Integer> set = new HashSet<>();
+			Instruction cur = ci;
+			for (int i = 0; i < ZP_LOOK; i++) {
+				Instruction prev = cur.getPrevious();
+				if (prev == null || !cur.getAddress().equals(prev.getFallThrough()) ||
+					!prev.getFlowType().equals(RefType.FALL_THROUGH)) {
+					break;
+				}
+				for (int cell : ia(prev).zpStores) {
 					if (g.zpIn.contains(cell)) {
-						g.zpSetBefore = true;
+						set.add(cell);
 					}
 				}
 				cur = prev;
+			}
+			for (int cell : set) {
+				g.zpSet.merge(cell, 1, Integer::sum);
 			}
 		}
 	}

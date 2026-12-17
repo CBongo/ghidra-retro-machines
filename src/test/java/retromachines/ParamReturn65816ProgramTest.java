@@ -364,4 +364,40 @@ public class ParamReturn65816ProgramTest extends AbstractProgramTest {
 			f.getCallingConventionName());
 		assertFalse(f.getParameters().length == 0);
 	}
+
+	private java.util.List<String> cells(Function f) {
+		return f.getTags().stream().map(t -> t.getName())
+				.filter(n -> n.startsWith(ParamReturnAnalyzer.ZP_TAG_PREFIX)).sorted().toList();
+	}
+
+	/** LDA <$26 / STA $0300 / RTS called after STA <$26, both with 16-bit A. */
+	private Function wordThroughDirectPage() throws Exception {
+		ctx("ctx_MF", 0x8000, 0x8fff, 0);
+		Function f = fn("0x8000", "a5 26 8d 00 03 60");
+		fn("0x8100", "85 26 20 00 80 60");
+		return f;
+	}
+
+	@Test
+	public void sixteenBitDirectPageInputIsTwoCells() throws Exception {
+		ctx("DP", 0x8000, 0x8fff, 0);
+		Function f = wordThroughDirectPage();
+		run();
+		assertEquals(List.of("zp_in:$26", "zp_in:$27"), cells(f));
+	}
+
+	@Test
+	public void directPageInputIsNamedByItsAddress() throws Exception {
+		ctx("DP", 0x8000, 0x8fff, 0x600);
+		Function f = wordThroughDirectPage();
+		run();
+		assertEquals(List.of("zp_in:$0626", "zp_in:$0627"), cells(f));
+	}
+
+	@Test
+	public void unknownDirectPageNamesNoCell() throws Exception {
+		Function f = wordThroughDirectPage();
+		run();
+		assertEquals(List.of(), cells(f));
+	}
 }

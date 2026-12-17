@@ -317,7 +317,7 @@ public class ParamReturnEvidenceProgramTest extends AbstractProgramTest {
 			Result r = ParamReturnEvidence.analyze(program);
 			FnEvidence e = ev(r, "0x8000");
 			assertTrue(e.zpIn.contains(0x10));
-			assertTrue(e.zpSetBefore);
+			assertEquals(List.of(0x10), e.zpConfirmed());
 			Proposal p = ParamReturnEvidence.propose(e, false);
 			assertTrue(p.params().isEmpty());
 			List<String> c = p.comments();
@@ -332,6 +332,42 @@ public class ParamReturnEvidenceProgramTest extends AbstractProgramTest {
 			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
 			assertTrue(e.zpIn.isEmpty());
 			assertTrue(e.zpWritten.contains(0x10));
+		});
+	}
+
+	@Test
+	public void cellOnlySomeCallersStoreIsNotConfirmed() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "a5 10 05 11 60"); // LDA $10 / ORA $11 / RTS
+			fn("0x8100", "85 10 85 11 20 00 80 60"); // STA $10 / STA $11 / JSR / RTS
+			fn("0x8200", "85 10 20 00 80 60"); // STA $10 / JSR / RTS
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(2, e.zpSites);
+			assertEquals(java.util.Map.of(0x10, 2, 0x11, 1), e.zpSet);
+			assertEquals(List.of(0x10), e.zpConfirmed());
+		});
+	}
+
+	@Test
+	public void jumpInFromAnotherFunctionIsAWayIn() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "a5 10 60"); // LDA $10 / RTS
+			fn("0x8100", "85 10 20 00 80 60"); // STA $10 / JSR / RTS
+			fn("0x8200", "4c 00 80"); // JMP $8000, without setting $10
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(2, e.zpSites);
+			assertTrue(e.zpConfirmed().isEmpty());
+		});
+	}
+
+	@Test
+	public void indirectLoadTakesBothPointerBytes() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "a0 00 b1 10 60"); // LDY #0 / LDA ($10),Y / RTS
+			fn("0x8100", "85 10 86 11 20 00 80 60"); // STA $10 / STX $11 / JSR / RTS
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(List.of(0x10, 0x11), e.zpConfirmed());
+			assertEquals(java.util.Set.of(0x10), e.zpWord);
 		});
 	}
 }

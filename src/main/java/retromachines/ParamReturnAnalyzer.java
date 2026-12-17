@@ -16,7 +16,7 @@
 package retromachines;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +65,8 @@ import ghidra.util.task.TaskMonitor;
  * {@code USER_DEFINED}/{@code IMPORTED} signature, or an {@code ANALYSIS} one written by someone
  * else, is never touched. The proposal's comment lines (second results, carry status, zero-page
  * inputs, Z/N use) go into ONE plate-comment segment this analyzer replaces on re-run; zero-page
- * inputs are also recorded as {@code zp_in:$NN} function tags (comment/tag only, owner ruling).
+ * inputs are also recorded as {@code zp_in:$NN} function tags (comment/tag only, owner ruling), on
+ * functions without a committed signature too (grm-etbh.5).
  */
 public class ParamReturnAnalyzer extends AbstractAnalyzer {
 
@@ -145,13 +146,16 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			ParamReturnEvidence.Proposal p = ParamReturnEvidence.propose(e, res.is65816());
-			if (!p.complete() || (p.params().isEmpty() && p.ret() == null)) {
-				continue;
-			}
 			if (!mayWrite(f)) {
 				continue;
 			}
-			if (commit(program, f, e, p)) {
+			tagCells(f, e);
+			if (!p.complete() || (p.params().isEmpty() && p.ret() == null)) {
+				// the signature stays the decompiler's; the cells are still worth naming
+				comment(program, f, ParamReturnEvidence.zpComment(e));
+				continue;
+			}
+			if (commit(program, f, p)) {
 				n++;
 			}
 		}
@@ -167,8 +171,30 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		return src == SourceType.DEFAULT || (src == SourceType.ANALYSIS && ours(f));
 	}
 
-	private static boolean commit(Program program, Function f, ParamReturnEvidence.FnEvidence e,
-			ParamReturnEvidence.Proposal p) {
+	/** Makes the {@link #ZP_TAG_PREFIX} tags of {@code f} name exactly its confirmed cells. */
+	private static void tagCells(Function f, ParamReturnEvidence.FnEvidence e) {
+		Set<String> want = new LinkedHashSet<>();
+		for (int cell : e.zpConfirmed()) {
+			want.add(ZP_TAG_PREFIX + ParamReturnEvidence.cellName(cell));
+		}
+		for (FunctionTag t : new ArrayList<>(f.getTags())) {
+			if (t.getName().startsWith(ZP_TAG_PREFIX) && !want.remove(t.getName())) {
+				f.removeTag(t.getName());
+			}
+		}
+		for (String w : want) {
+			f.addTag(w);
+		}
+	}
+
+	private static void comment(Program program, Function f, String text) {
+		if (text != null && !text.isEmpty()) {
+			AnalyzerCommentRecord.replaceOwn(program, f.getEntryPoint(), CommentType.PLATE,
+				COMMENT_PREFIX + " " + text, COMMENT_PREFIX);
+		}
+	}
+
+	private static boolean commit(Program program, Function f, ParamReturnEvidence.Proposal p) {
 		CpuRegs regs = CpuRegs.of(program.getLanguage());
 		List<Variable> params = new ArrayList<>();
 		for (String spec : p.params()) {
@@ -200,24 +226,7 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		if (!ours(f)) {
 			f.addTag(TAG);
 		}
-		Set<String> want = new HashSet<>();
-		if (e.zpSetBefore) {
-			for (int cell : e.zpIn) {
-				want.add(String.format("%s$%02X", ZP_TAG_PREFIX, cell));
-			}
-		}
-		for (FunctionTag t : new ArrayList<>(f.getTags())) {
-			if (t.getName().startsWith(ZP_TAG_PREFIX) && !want.remove(t.getName())) {
-				f.removeTag(t.getName());
-			}
-		}
-		for (String w : want) {
-			f.addTag(w);
-		}
-		if (!p.comments().isEmpty()) {
-			AnalyzerCommentRecord.replaceOwn(program, f.getEntryPoint(), CommentType.PLATE,
-				COMMENT_PREFIX + " " + String.join("; ", p.comments()), COMMENT_PREFIX);
-		}
+		comment(program, f, String.join("; ", p.comments()));
 		return true;
 	}
 

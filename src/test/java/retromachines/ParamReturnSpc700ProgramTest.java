@@ -198,4 +198,26 @@ public class ParamReturnSpc700ProgramTest extends AbstractProgramTest {
 		assertTrue(f.getTags().stream()
 			.noneMatch(t -> t.getName().startsWith(ParamReturnAnalyzer.ZP_TAG_PREFIX)));
 	}
+
+	private boolean hasCell(Function f, String cell) {
+		return f.getTags().stream()
+				.anyMatch(t -> t.getName().equals(ParamReturnAnalyzer.ZP_TAG_PREFIX + cell));
+	}
+
+	@Test
+	public void directPageInputIsNamedWhilePIsClear() throws Exception {
+		Function f = fn("0x800", "e4 10 c5 00 03 6f"); // MOV A,$10 / MOV !$0300,A / RET
+		fn("0x900", "c4 10 3f 00 08 6f"); // MOV $10,A / CALL / RET
+		run();
+		assertTrue(hasCell(f, "$10"));
+	}
+
+	@Test
+	public void bodyThatSetsPNamesNoCell() throws Exception {
+		Function f = fn("0x800", "40 e4 10 20 c5 00 03 6f"); // SETP / MOV A,$10 / CLRP / MOV !$0300,A / RET
+		fn("0x900", "c4 10 3f 00 08 6f"); // MOV $10,A / CALL / RET
+		run();
+		assertTrue(f.getTags().stream()
+				.noneMatch(t -> t.getName().startsWith(ParamReturnAnalyzer.ZP_TAG_PREFIX)));
+	}
 }
