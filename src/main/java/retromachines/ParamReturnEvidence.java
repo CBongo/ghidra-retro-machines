@@ -44,8 +44,8 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceManager;
 
 /**
- * Per-function PARAMETER / RETURN-VALUE evidence for the 6502-family CPUs (6502, 6510, 65816;
- * bead grm-etbh, stage E1). The engine only OBSERVES: it commits nothing to the program. A later
+ * Per-function PARAMETER / RETURN-VALUE evidence for the 6502-family CPUs (6502, 6510, 65816,
+ * SPC700; bead grm-etbh, stages E1 and E4). The engine only OBSERVES: it commits nothing to the program. A later
  * stage turns a {@link Proposal} into a function signature.
  * <p>
  * Everything is derived from instruction p-code through {@link PcodeShapes} and {@link CpuRegs}
@@ -82,6 +82,14 @@ import ghidra.program.model.symbol.ReferenceManager;
  * used, the same facts {@code W65816WidthEffects} reads); a register read both wide and narrow, or
  * only through a pass-through, has unknown width and the {@link Proposal} is marked incomplete.
  * Direct-page cells are not modelled on the 65816.
+ * <p>
+ * <b>SPC700 (grm-etbh.4).</b> The flags are separate registers here too, so nothing is special
+ * except {@code YA}: a word operation ({@code MOVW}, {@code ADDW}, {@code MUL}, {@code DIV}) reads
+ * and writes A and Y, and the two are tracked as separate 8-bit registers. When callers read both
+ * and either side handles them as one word, the return is the 16-bit {@code YA}; returning A alone
+ * would drop the high byte of a pointer or product. Parameters stay separate A and Y, which loses
+ * nothing: {@code MOVW $F2,YA} is a DSP register number and its data, not a word. Direct-page cells
+ * are not modelled, because the page depends on the P flag at run time.
  * <p>
  * <b>65816 index narrowing (grm-etbh.2).</b> Going from X=0 to X=1 zeroes XHigh and YHigh, and the
  * p-code of {@code SEP}, {@code PLP} and {@code XCE} spells that out. It changes an entry value only
@@ -149,6 +157,8 @@ public final class ParamReturnEvidence {
 		 */
 		public int retM;
 		public int retX;
+		/** SPC700 only: some return leaves A and Y as one word operation wrote them (YA). */
+		public boolean retPair;
 		/**
 		 * 65816 only, A/X/Y bits: this function or a callee writes the register's HIGH byte (B, XHigh,
 		 * YHigh) somewhere. A restore is not recognised, so this over-claims.
@@ -175,6 +185,8 @@ public final class ParamReturnEvidence {
 		public int afterHigh;
 		public int afterMasked;
 		public int afterSwap;
+		/** SPC700 only: some caller's first read of A and Y after the call takes them as one word (YA). */
+		public boolean afterPair;
 		/**
 		 * A/X/Y bits: it reaches a caller's own return unwritten (value passed up). Not evidence of a
 		 * result, even when that caller's callers read it: in a sample of 28 such functions about
@@ -197,7 +209,7 @@ public final class ParamReturnEvidence {
 				outMask == o.outMask && outPartial == o.outPartial &&
 				carryIn == o.carryIn && carry == o.carry &&
 				returns == o.returns && retM == o.retM && retX == o.retX &&
-				highWrite == o.highWrite &&
+				highWrite == o.highWrite && retPair == o.retPair &&
 				complete == o.complete && zpIn.equals(o.zpIn) &&
 				zpWritten.equals(o.zpWritten);
 		}
@@ -216,6 +228,7 @@ public final class ParamReturnEvidence {
 			retM = o.retM;
 			retX = o.retX;
 			highWrite = o.highWrite;
+			retPair = o.retPair;
 			indirect = o.indirect;
 			tail = o.tail;
 			zpIn.clear();
@@ -272,7 +285,7 @@ public final class ParamReturnEvidence {
 	/**
 	 * The signature the evidence supports. {@code params} are register names ({@code "A"}, with a
 	 * {@code ":16"}/{@code ":8"} suffix on the 65816); {@code ret} is {@code "A"}, {@code "X"},
-	 * {@code "Y"}, {@code "carry"} or null (no confirmed result); {@code comments} are plate
+	 * {@code "Y"}, {@code "YA"} (the SPC700 word), {@code "carry"} or null (no confirmed result); {@code comments} are plate
 	 * comment lines naming everything not committed as a parameter or return.
 	 */
 	public record Proposal(List<String> params, String ret, List<String> comments,
@@ -290,8 +303,9 @@ public final class ParamReturnEvidence {
 	 * included, are named in comments; carry is the return only when it is the sole confirmed
 	 * result (owner ruling, grm-etbh). A register that some path leaves alone is no return unless it
 	 * is also a parameter: the signature would have nothing to say where that path's value comes
-	 * from ({@code return in_Y}), and it is nearly always scratch (grm-etbh.3). Zero-page inputs are
-	 * comment-only.
+	 * from ({@code return in_Y}), and it is nearly always scratch (grm-etbh.3). On the SPC700, confirmed
+	 * A and Y are one {@code YA} result when the function last wrote them, or a caller reads them, as
+	 * a word (grm-etbh.4). Zero-page inputs are comment-only.
 	 */
 	public static Proposal propose(FnEvidence e, boolean is65816) {
 		boolean complete = e.complete && e.analyzed;
@@ -331,6 +345,12 @@ public final class ParamReturnEvidence {
 		boolean carryConfirmed = e.carryWritten() && (e.afterBranch & (1 << RC)) != 0;
 		String ret = null;
 		if (!confirmed.isEmpty()) {
+			if ((e.retPair || e.afterPair) && confirmed.contains("A") &&
+				confirmed.contains("Y")) {
+				confirmed.remove("A");
+				confirmed.remove("Y");
+				confirmed.add(0, "YA");
+			}
 			ret = confirmed.get(0);
 			if (is65816) {
 				int bits = returnBits(e, "AXY".indexOf(ret));
@@ -429,6 +449,9 @@ public final class ParamReturnEvidence {
 		int highMasked;
 		int highSwap;
 		int highWrite;
+		/** SPC700: reads the caller-visible YA as one word; writes YA as one word. */
+		boolean pairRead;
+		boolean pairWrite;
 		final int[] copy = { -1, -1, -1 };
 		int pushSym = -1;
 		int pulledSym = -1;
@@ -443,6 +466,8 @@ public final class ParamReturnEvidence {
 	private static final class St {
 		final int[] r = new int[3];
 		int c;
+		/** SPC700: A and Y may still be as one word write left them. */
+		boolean pair;
 		BitSet unw = new BitSet();
 		/** Modelled stack, entries are (bytes << STACK_SHIFT) | valueSet; null = unknown. */
 		int[] stack = new int[0];
@@ -451,6 +476,7 @@ public final class ParamReturnEvidence {
 			St o = new St();
 			System.arraycopy(r, 0, o.r, 0, 3);
 			o.c = c;
+			o.pair = pair;
 			o.unw = (BitSet) unw.clone();
 			o.stack = stack;
 			return o;
@@ -487,15 +513,14 @@ public final class ParamReturnEvidence {
 			zeroReg = regs.zero() == null ? null : regs.zero().reg();
 			negReg = regs.negative() == null ? null : regs.negative().reg();
 			is65816 = regs.accWide() != null;
-			zp = !is65816;
+			zp = !is65816 && regs.psw() == null; // the SPC700's direct page moves with P
 			defaultSpace = p.getLanguage().getDefaultSpace();
 		}
 
 		Result run() {
 			result.is65816 = is65816;
 			result.zpModel = zp;
-			if (rr[RA] == null || rr[RX] == null || rr[RY] == null || carryReg == null ||
-				regs.psw() != null) {
+			if (rr[RA] == null || rr[RX] == null || rr[RY] == null || carryReg == null) {
 				return result;
 			}
 			result.supported = true;
@@ -717,6 +742,9 @@ public final class ParamReturnEvidence {
 				return a;
 			}
 			scanOps(ops, a);
+			if (regs.psw() != null) {
+				scanPair(ops, a);
+			}
 			if (is65816) {
 				a.pushesStatus = "PHP".equals(ins.getMnemonicString());
 				for (int s = RX; s <= RY; s++) {
@@ -728,6 +756,21 @@ public final class ParamReturnEvidence {
 				scanHigh(ops, a);
 			}
 			return a;
+		}
+
+		/** Whether {@code v} is the SPC700's YA: both registers in one varnode. */
+		private boolean isPair(Varnode v) {
+			return v != null && v.isRegister() && v.getSize() == 2 &&
+				v.getOffset() == Math.min(rr[RA].getOffset(), rr[RY].getOffset());
+		}
+
+		private void scanPair(PcodeOp[] ops, Ia a) {
+			for (PcodeOp op : ops) {
+				for (Varnode v : op.getInputs()) {
+					a.pairRead |= !a.pairWrite && isPair(v);
+				}
+				a.pairWrite |= isPair(op.getOutput());
+			}
 		}
 
 		/** The whole 16-bit register for A/X/Y. */
@@ -1119,6 +1162,8 @@ public final class ParamReturnEvidence {
 			int c = o.c | t.c;
 			changed |= c != o.c;
 			o.c = c;
+			changed |= t.pair && !o.pair;
+			o.pair |= t.pair;
 			BitSet u = (BitSet) o.unw.clone();
 			u.or(t.unw);
 			if (!u.equals(o.unw)) {
@@ -1159,6 +1204,7 @@ public final class ParamReturnEvidence {
 				t.r[i] = CHG;
 			}
 			t.c = C_UNK;
+			t.pair = false;
 			t.unw.clear();
 		}
 
@@ -1208,6 +1254,9 @@ public final class ParamReturnEvidence {
 				else if ((a.writeMask & (1 << d)) != 0) {
 					nr[d] = CHG;
 				}
+			}
+			if ((a.writeMask & (1 << RA | 1 << RY)) != 0) {
+				t.pair = a.pairWrite;
 			}
 			boolean restoresStatus = false;
 			if ((a.writeMask & (1 << RC)) != 0) {
@@ -1298,6 +1347,9 @@ public final class ParamReturnEvidence {
 					t.r[r] = kept ? CHG | KEPT : CHG;
 				}
 			}
+			if ((s.outMask & (1 << RA | 1 << RY)) != 0) {
+				t.pair = s.retPair;
+			}
 			if (s.returns > 0) {
 				t.c = ((s.carry & C_ENTRY) != 0 ? t.c : 0) | (s.carry & ~C_ENTRY);
 			}
@@ -1348,6 +1400,7 @@ public final class ParamReturnEvidence {
 				}
 			}
 			ce.carry |= t.c;
+			ce.retPair |= t.pair;
 			unwUnion.or(t.unw);
 		}
 
@@ -1449,6 +1502,7 @@ public final class ParamReturnEvidence {
 					}
 				}
 				g.afterRead |= reads & ~w & 7;
+				g.afterPair |= a.pairRead && (w & (1 << RA | 1 << RY)) == 0;
 				g.afterHigh |= high & ~w & 7;
 				g.afterMasked |= a.highMasked & ~w & 7;
 				g.afterSwap |= a.highSwap & ~w & 7;

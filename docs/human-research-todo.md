@@ -112,6 +112,9 @@ Each is minutes of work and settles something specific. Highest value per unit e
     w_ff3 `c2194c` (gains `byte inY`), w_kss `03edab` (gains `short inY`) and w_ff3 `c24781` (the
     hardware multiply, now takes and returns 16 bits). A plate comment "May change Y
     (read by callers)" means some path leaves the register alone, so it is not shown as a return.
+    E4 (SPC700, `grm-etbh.4`) has landed too, with one addition to check: when callers read A and Y
+    and either side handles them as a word, the return is 16-bit `YA`, not A plus a comment. Compare
+    the Gradius III driver `0724` (fetches a pointer, now returns `ushort`) and its caller `08b1`.
 
 ---
 

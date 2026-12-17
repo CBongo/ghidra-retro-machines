@@ -65,3 +65,4 @@ src/main/java/retromachines/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/Apple2RealRomDump.java	apple2
 tools/banktest/ExtractContainerMember.java	c64-prg apple2
+src/main/java/retromachines/ParamReturnEvidence.java	all snes-spc-analysis spc-snap

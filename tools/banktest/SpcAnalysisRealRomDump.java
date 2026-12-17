@@ -34,6 +34,7 @@ import java.util.TreeMap;
 
 import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.script.GhidraScript;
+import ghidra.app.script.GhidraState;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.listing.Bookmark;
 import ghidra.program.model.listing.FunctionIterator;
@@ -89,6 +90,7 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 			census(spc, lines);
 			listRange(spc, lines);
 			decompileAt(spc, lines);
+			runProbes(spc);
 			if (System.getenv("GRM_SPC_PWRITERS") != null) {
 				lines.addAll(RealRomDumpSupport.spcPWriters(spc));   // grm-c9d.11
 			}
@@ -128,6 +130,22 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 				}
 			}
 			lines.add(sb.toString());
+		}
+	}
+
+	/**
+	 * GRM_SPC_POSTSCRIPT=Probe.java[;Other.java]: runs those scripts with the in-memory SPC700
+	 * program as currentProgram, off by default (grm-etbh.4). REALROM_EXTRA_POSTSCRIPT cannot see
+	 * that program; it gets the cartridge. Their output goes to the log, before the dump's fence.
+	 */
+	private void runProbes(ProgramDB spc) throws Exception {
+		String names = System.getenv("GRM_SPC_POSTSCRIPT");
+		if (names == null || names.isBlank()) {
+			return;
+		}
+		for (String name : names.split(";")) {
+			runScript(name.trim(), new String[0],
+				new GhidraState(null, null, spc, null, null, null));
 		}
 	}
 

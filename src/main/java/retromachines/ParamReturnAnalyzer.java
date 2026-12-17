@@ -47,8 +47,8 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 /**
- * Writes the parameters and return value {@link ParamReturnEvidence} proves into each 6502/6510
- * and 65816 function's signature (bead grm-etbh, stages E2 and E3). On the 65816 the storage
+ * Writes the parameters and return value {@link ParamReturnEvidence} proves into each 6502/6510,
+ * 65816 and SPC700 function's signature (bead grm-etbh, stages E2 to E4). On the 65816 the storage
  * follows the width the evidence proved: A/C, XLow/X, YLow/Y with undefined1/undefined2, and a
  * function keeps a named calling convention (the DP/DBR analyzers') it already has.
  * <p>
@@ -72,8 +72,8 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	private static final String NAME = "Retro 6502 Parameter and Return Inference";
 	private static final String DESCRIPTION =
 		"Writes register parameters and a register or carry-flag return value, proven from the " +
-			"function's own p-code and confirmed by its callers, into 6502/6510 function " +
-			"signatures (grm-etbh).";
+			"function's own p-code and confirmed by its callers, into 6502/6510, 65816 and " +
+			"SPC700 function signatures (grm-etbh).";
 
 	/** Function tag marking a signature this analyzer wrote. */
 	static final String TAG = "grm_param_return";
@@ -97,17 +97,15 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	}
 
 	/**
-	 * 6502/6510 (A/X/Y, a carry flag, no PSW register, 16-bit address space) and the 65816 (those
-	 * plus the 16-bit {@code C} and the X/Y low halves). The SPC700 has a PSW register and stays
-	 * off (stage E4).
+	 * 6502/6510 and SPC700 (A/X/Y, a carry flag register, 16-bit address space) and the 65816
+	 * (those plus the 16-bit {@code C} and the X/Y low halves).
 	 */
 	static boolean supportedCpu(Program program) {
 		if (!program.getLanguage().supportsPcode()) {
 			return false;
 		}
 		CpuRegs r = CpuRegs.of(program.getLanguage());
-		if (r.acc() == null || r.x() == null || r.y() == null || r.carry() == null ||
-			r.psw() != null) {
+		if (r.acc() == null || r.x() == null || r.y() == null || r.carry() == null) {
 			return false;
 		}
 		if (r.accWide() != null) {
@@ -308,6 +306,10 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 			if ("carry".equals(ret)) {
 				return new ReturnParameterImpl(BooleanDataType.dataType,
 					new VariableStorage(program, regs.carry().reg()), program);
+			}
+			if ("YA".equals(ret)) {
+				return new ReturnParameterImpl(Undefined2DataType.dataType,
+					new VariableStorage(program, program.getLanguage().getRegister("YA")), program);
 			}
 			int bits = bitsOf(ret);
 			return new ReturnParameterImpl(typeOf(bits),
