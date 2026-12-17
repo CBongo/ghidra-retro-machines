@@ -82,6 +82,13 @@ import ghidra.program.model.symbol.ReferenceManager;
  * used, the same facts {@code W65816WidthEffects} reads); a register read both wide and narrow, or
  * only through a pass-through, has unknown width and the {@link Proposal} is marked incomplete.
  * Direct-page cells are not modelled on the 65816.
+ * <p>
+ * <b>65816 index narrowing (grm-etbh.2).</b> Going from X=0 to X=1 zeroes XHigh and YHigh, and the
+ * p-code of {@code SEP}, {@code PLP} and {@code XCE} spells that out. It changes an entry value only
+ * when that value could have a high half: a {@code PLP} of a status byte this function pushed goes
+ * back to a width the value already had, and a function entered with X=1 was given a zero high
+ * half. Otherwise it is a real truncation, and an output. The low half always survives, so in a
+ * caller a narrowing does not end the search for a read.
  */
 public final class ParamReturnEvidence {
 
@@ -91,6 +98,10 @@ public final class ParamReturnEvidence {
 	public static final int C_ENTRY = 1, C_ZERO = 2, C_ONE = 4, C_UNK = 8;
 
 	private static final int CHG = 8;
+	/** Stack-only value: the status byte a {@code PHP} pushed. */
+	private static final int STATUS = 16;
+	/** A modelled stack entry is {@code (bytes << STACK_SHIFT) | valueSet}. */
+	private static final int STACK_SHIFT = 5;
 	private static final int MAX_INSNS = 3000;
 	private static final int MAX_PASSES = 12;
 	private static final int LOOK = 8;
@@ -385,7 +396,11 @@ public final class ParamReturnEvidence {
 		boolean terminal;
 		boolean call;
 		int readMask;
+		/** Excludes {@link #narrowMask}. */
 		int writeMask;
+		/** 65816: X/Y bits this instruction only narrows (zeroes the high half and nothing else). */
+		int narrowMask;
+		boolean pushesStatus;
 		int wide;
 		/** 65816: high-byte use of A/X/Y before this instruction writes it, by kind; and writes. */
 		int highRead;
@@ -407,7 +422,7 @@ public final class ParamReturnEvidence {
 		final int[] r = new int[3];
 		int c;
 		BitSet unw = new BitSet();
-		/** Modelled stack, entries are (bytes << 4) | valueSet; null = unknown. */
+		/** Modelled stack, entries are (bytes << STACK_SHIFT) | valueSet; null = unknown. */
 		int[] stack = new int[0];
 
 		St copy() {
@@ -435,6 +450,8 @@ public final class ParamReturnEvidence {
 		private final Map<Address, Ia> iaCache = new HashMap<>();
 		private final Result result = new Result();
 		private boolean stackConflict;
+		/** 65816: the function being analysed may be entered with 16-bit index registers. */
+		private boolean wideIndexEntry;
 
 		Engine(Program p) {
 			program = p;
@@ -679,6 +696,13 @@ public final class ParamReturnEvidence {
 			}
 			scanOps(ops, a);
 			if (is65816) {
+				a.pushesStatus = "PHP".equals(ins.getMnemonicString());
+				for (int s = RX; s <= RY; s++) {
+					if ((a.writeMask & (1 << s)) != 0 && onlyZeroesHigh(ops, s)) {
+						a.narrowMask |= 1 << s;
+						a.writeMask &= ~(1 << s);
+					}
+				}
 				scanHigh(ops, a);
 			}
 			return a;
@@ -701,6 +725,51 @@ public final class ParamReturnEvidence {
 				w.getOffset() + w.getMinimumByteSize());
 			return from < to && !(from >= low.getOffset() &&
 				to <= low.getOffset() + low.getMinimumByteSize());
+		}
+
+		/** Whether every write to index register {@code s} in {@code ops} is {@code high half = 0}. */
+		private boolean onlyZeroesHigh(PcodeOp[] ops, int s) {
+			for (PcodeOp op : ops) {
+				Varnode out = op.getOutput();
+				if (out == null || !out.isRegister() ||
+					out.getOffset() >= rr[s].getOffset() + rr[s].getMinimumByteSize() ||
+					rr[s].getOffset() >= out.getOffset() + out.getSize()) {
+					continue;
+				}
+				if (out.getSize() != 1 || !touchesHigh(out, s) ||
+					op.getOpcode() != PcodeOp.COPY || !op.getInput(0).isConstant() ||
+					op.getInput(0).getOffset() != 0) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/**
+		 * Whether the function at {@code entry} may start with X=0. The stored context answers, except
+		 * at a {@code SEP}/{@code REP}, whose constructor overwrites the X flag at its own address:
+		 * there the ways in do. No evidence counts as wide.
+		 */
+		private boolean mayEnterWide(Address entry, Instruction first) {
+			if (!is65816 || first == null) {
+				return false;
+			}
+			String m = first.getMnemonicString();
+			if (!"SEP".equals(m) && !"REP".equals(m)) {
+				return IndexWidth.flag(first, "ctx_XF") != 1;
+			}
+			boolean any = false;
+			for (Reference ref : program.getReferenceManager().getReferencesTo(entry)) {
+				if (!ref.getReferenceType().isFlow()) {
+					continue;
+				}
+				Instruction from = listing.getInstructionAt(ref.getFromAddress());
+				if (from == null || IndexWidth.flag(from, "ctx_XF") != 1) {
+					return true;
+				}
+				any = true;
+			}
+			return !any;
 		}
 
 		/** How this instruction uses the high bytes of A/X/Y (65816). */
@@ -909,6 +978,7 @@ public final class ParamReturnEvidence {
 			in[entryIdx] = s0;
 			BitSet unwUnion = new BitSet();
 			stackConflict = false;
+			wideIndexEntry = mayEnterWide(entry, body.get(entryIdx));
 			ArrayDeque<Integer> work = new ArrayDeque<>();
 			work.add(entryIdx);
 			boolean[] queued = new boolean[n];
@@ -1043,7 +1113,7 @@ public final class ParamReturnEvidence {
 					int[] ns = o.stack.clone();
 					boolean ok = true;
 					for (int k = 0; k < ns.length && ok; k++) {
-						if ((ns[k] >> 4) != (t.stack[k] >> 4)) {
+						if ((ns[k] >> STACK_SHIFT) != (t.stack[k] >> STACK_SHIFT)) {
 							ok = false;
 						}
 						ns[k] |= t.stack[k];
@@ -1117,6 +1187,7 @@ public final class ParamReturnEvidence {
 					nr[d] = CHG;
 				}
 			}
+			boolean restoresStatus = false;
 			if ((a.writeMask & (1 << RC)) != 0) {
 				t.c = a.carryWrite == 0 ? C_ZERO : a.carryWrite == 1 ? C_ONE : C_UNK;
 			}
@@ -1126,9 +1197,9 @@ public final class ParamReturnEvidence {
 			}
 			else if (t.stack != null && a.delta.getAsInt() < 0) {
 				int size = -a.delta.getAsInt();
-				int mask = a.pushSym >= 0 ? t.r[a.pushSym] : CHG;
+				int mask = a.pushSym >= 0 ? t.r[a.pushSym] : a.pushesStatus ? STATUS : CHG;
 				int[] ns = java.util.Arrays.copyOf(t.stack, t.stack.length + 1);
-				ns[t.stack.length] = (size << 4) | mask;
+				ns[t.stack.length] = (size << STACK_SHIFT) | mask;
 				t.stack = ns;
 			}
 			else if (t.stack != null && a.delta.getAsInt() > 0) {
@@ -1138,7 +1209,7 @@ public final class ParamReturnEvidence {
 				int len = t.stack.length;
 				while (need > 0 && len > 0) {
 					int e = t.stack[--len];
-					int sz = e >> 4;
+					int sz = e >> STACK_SHIFT;
 					if (sz > need) {
 						t.stack = null;
 						ce.complete = false;
@@ -1146,7 +1217,7 @@ public final class ParamReturnEvidence {
 					}
 					need -= sz;
 					popped++;
-					popMask = e & 15;
+					popMask = e & ((1 << STACK_SHIFT) - 1);
 				}
 				if (t.stack != null) {
 					if (need > 0) {
@@ -1156,9 +1227,15 @@ public final class ParamReturnEvidence {
 					if (popped != 1 || need > 0) {
 						popMask = CHG;
 					}
+					restoresStatus = popMask == STATUS;
 					if (a.pulledSym >= 0) {
-						nr[a.pulledSym] = popMask;
+						nr[a.pulledSym] = (popMask & STATUS) != 0 ? (popMask & ~STATUS) | CHG : popMask;
 					}
+				}
+			}
+			for (int d = RX; d <= RY; d++) {
+				if ((a.narrowMask & (1 << d)) != 0 && wideIndexEntry && !restoresStatus) {
+					nr[d] = CHG;
 				}
 			}
 			System.arraycopy(nr, 0, t.r, 0, 3);

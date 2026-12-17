@@ -102,6 +102,7 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 				}
 				finally {
 					currentProgram.endTransaction(tx, false);
+					ifc.flushCache(); // else later functions see this callee as reverted (grm-etbh.2)
 				}
 				println("PRDD fn=" + f.getName() + "@" + f.getEntryPoint() + " cc=" +
 					f.getCallingConventionName());

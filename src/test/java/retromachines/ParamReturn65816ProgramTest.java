@@ -236,6 +236,85 @@ public class ParamReturn65816ProgramTest extends AbstractProgramTest {
 		assertEquals("A", returnOf(WRITES_B, "eb a9 00 eb 8d 00 02 60"));
 	}
 
+	/** Whether the function at 0x8000 made of {@code hex} is seen to change X. */
+	private boolean changesX(int entryXf, String hex) throws Exception {
+		ctx("ctx_XF", 0x8000, 0x8fff, entryXf);
+		Function f = fn("0x8000", hex);
+		ParamReturnEvidence.FnEvidence e =
+			ParamReturnEvidence.analyze(program).get(f.getEntryPoint());
+		assertTrue(e.complete);
+		boolean x = (e.outMask & 2) != 0;
+		assertEquals("X and Y narrow together", x, (e.outMask & 4) != 0);
+		return x;
+	}
+
+	private static final String BRACKET = "08 c2 30 a9 05 00 28 60"; // PHP / REP #$30 / LDA / PLP
+	private static final String BRACKET_SEP = "08 e2 20 a9 05 28 60"; // PHP / SEP #$20 / LDA / PLP
+
+	@Test
+	public void plpOfItsOwnPhpPreservesTheIndexes() throws Exception {
+		assertFalse(changesX(0, BRACKET_SEP));
+	}
+
+	@Test
+	public void plpOfItsOwnPhpPreservesTheIndexesEnteredNarrow() throws Exception {
+		assertFalse(changesX(1, BRACKET));
+	}
+
+	@Test
+	public void narrowingInsideAWideBracketIsAChange() throws Exception {
+		assertTrue(changesX(0, "08 e2 30 a9 05 28 60")); // PHP / SEP #$30 / LDA #5 / PLP / RTS
+	}
+
+	@Test
+	public void sepEnteredWideIsAChange() throws Exception {
+		assertTrue(changesX(0, "ea e2 10 60")); // NOP / SEP #$10 / RTS
+	}
+
+	@Test
+	public void repThenSepEnteredNarrowIsNotAChange() throws Exception {
+		assertFalse(changesX(1, "ea c2 10 e2 10 60")); // NOP / REP #$10 / SEP #$10 / RTS
+	}
+
+	@Test
+	public void plpOfAnotherByteEnteredWideIsAChange() throws Exception {
+		assertTrue(changesX(0, "48 28 60")); // PHA / PLP / RTS
+	}
+
+	/** A callee that starts with SEP hides its entry width; its caller's width decides. */
+	private int outOfLeadingSep(int callerXf) throws Exception {
+		ctx("ctx_XF", 0x8000, 0x8fff, callerXf);
+		fn("0x8100", "20 00 80 60"); // JSR / RTS
+		Function f = fn("0x8000", "e2 10 60"); // SEP #$10 / RTS
+		return ParamReturnEvidence.analyze(program).get(f.getEntryPoint()).outMask & 6;
+	}
+
+	@Test
+	public void leadingSepCalledNarrowIsNotAChange() throws Exception {
+		assertEquals(0, outOfLeadingSep(1));
+	}
+
+	@Test
+	public void leadingSepCalledWideIsAChange() throws Exception {
+		assertEquals(6, outOfLeadingSep(0));
+	}
+
+	@Test
+	public void aPreservedXIsNotAReturn() throws Exception {
+		Function f = fn("0x8000", BRACKET);
+		fn("0x8100", "20 00 80 8e 00 02 60"); // JSR / STX $0200 / RTS
+		run();
+		assertEquals(null, f.getReturn().getRegister());
+	}
+
+	@Test
+	public void aRealXReturnIsFoundPastTheCallersPlp() throws Exception {
+		Function f = fn("0x8000", "a2 05 60"); // LDX #5 / RTS
+		fn("0x8100", "08 20 00 80 28 8e 00 02 60"); // PHP / JSR / PLP / STX $0200 / RTS
+		run();
+		assertEquals("XLow", f.getReturn().getRegister().getName());
+	}
+
 	@Test
 	public void namedConventionSurvivesTheCommit() throws Exception {
 		Function f = fn("0x8000", "8d 00 02 60");

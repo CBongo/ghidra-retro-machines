@@ -110,8 +110,9 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** E3 (65816) and E4 (SPC700) reuse the same commit rules; a rule you dislike
     is cheaper to change early. E3 (65816) has since landed with the same rules; on SNES, compare
     w_ff3 `c2194c` (gains `byte inY`), w_kss `03edab` (gains `short inY`) and w_ff3 `c24781` (the
-    hardware multiply, now takes and returns 16 bits). Known bug, do not report: some X/Y returns
-    are false because the routine only saves and restores its flags (`grm-etbh.2`).
+    hardware multiply, now takes and returns 16 bits). Known bug, do not report: a routine
+    that only wraps another can show `return in_YLow` or similar, with the routine it calls left
+    `void` (w_smw `01801a`, `grm-etbh.3`).
 
 ---
 
