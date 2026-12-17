@@ -116,26 +116,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
     and either side handles them as a word, the return is 16-bit `YA`, not A plus a comment. Compare
     the Gradius III driver `0724` (fetches a pointer, now returns `ushort`) and its caller `08b1`.
 
-- [ ] **Decide: should zero-page inputs become real parameters?** (`grm-etbh.7`, P3, asked
-  2026-12-17; this is the RAM-storage decompile you asked to see first.) Cells that EVERY caller
-  stores just before the call are named in a plate comment and `zp_in:` tags. Nothing is committed
-  to the signature. Committed as parameters, two real divide routines would read:
-
-  | Row | Today | With parameters |
-  |---|---|---|
-  | megaman2 `c84e`, called from `f25a` | `DAT_0001 = DAT_004a; DAT_0002 = 100; FUN_c84e();` | the same two stores, then `FUN_c84e(DAT_004a,100);` |
-  | w_ff2 `02852b`, called from `0286bf` | `uBus000028 = 1000; FUN_02852b();` | `uBus000028 = 1000; FUN_02852b(uBus000026,1000);` (then 100, then 10: a number printer) |
-
-  Full C, before and after: `GRM_PRC_OUT=<dir> GRM_PRDD_ZP=1 GRM_PRDD_CALLERS=2
-  GRM_PRDD_SITE=c84e,2852b REALROM_EXTRA_POSTSCRIPT=ParamReturnDecompileDiff.java bash
-  tools/banktest/realrom-test.sh check nes snes-analysis --only megaman2,w_ff2`.
-  1. Commit them as parameters, or keep comment and tags?
-  2. If yes, from how many callers? With a single caller, "every caller sets it" proves little.
-  - **What it costs:** inside the function the cell turns into a variable (`zp01 = zp01 << 1`), so
-    the C no longer shows that RAM `$01` changes. A routine that only hands the cell on to another
-    shows an unused parameter (ff1 `ec95`) unless the inner routine has it too.
-  - **Suggested:** yes, from two callers up.
-
 ---
 
 ## 2. Def-use passes on untraced titles
@@ -198,6 +178,26 @@ Answered table. The per-mapper fact-sheet checklist above stands for whenever th
 ## 4. Decisions only you can make
 
 Blocked on judgment, not effort.
+
+- [ ] **Decide: should zero-page inputs become real parameters?** (`grm-etbh.7`, P3, asked
+  2026-12-17; this is the RAM-storage decompile you asked to see first.) Cells that EVERY caller
+  stores just before the call are named in a plate comment and `zp_in:` tags. Nothing is committed
+  to the signature. Committed as parameters, two real divide routines would read:
+
+  | Row | Today | With parameters |
+  |---|---|---|
+  | megaman2 `c84e`, called from `f25a` | `DAT_0001 = DAT_004a; DAT_0002 = 100; FUN_c84e();` | the same two stores, then `FUN_c84e(DAT_004a,100);` |
+  | w_ff2 `02852b`, called from `0286bf` | `uBus000028 = 1000; FUN_02852b();` | `uBus000028 = 1000; FUN_02852b(uBus000026,1000);` (then 100, then 10: a number printer) |
+
+  Full C, before and after: `GRM_PRC_OUT=<dir> GRM_PRDD_ZP=1 GRM_PRDD_CALLERS=2
+  GRM_PRDD_SITE=c84e,2852b REALROM_EXTRA_POSTSCRIPT=ParamReturnDecompileDiff.java bash
+  tools/banktest/realrom-test.sh check nes snes-analysis --only megaman2,w_ff2`.
+  1. Commit them as parameters, or keep comment and tags?
+  2. If yes, from how many callers? With a single caller, "every caller sets it" proves little.
+  - **What it costs:** inside the function the cell turns into a variable (`zp01 = zp01 << 1`), so
+    the C no longer shows that RAM `$01` changes. A routine that only hands the cell on to another
+    shows an unused parameter (ff1 `ec95`) unless the inner routine has it too.
+  - **Suggested:** yes, from two callers up.
 
 - [ ] **Community disassembly licensing survey** (`grm-hb6.6` P3). The bead names licensing as "the
       gating constraint and a per-source judgment, not a policy set once". Deliverable: a table of
