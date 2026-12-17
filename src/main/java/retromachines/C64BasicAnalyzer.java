@@ -16,16 +16,15 @@
 package retromachines;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.IntFunction;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import ghidra.app.cmd.function.CreateFunctionCmd;
@@ -46,10 +45,6 @@ import ghidra.program.model.data.Pointer16DataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.docking.settings.FormatSettingsDefinition;
 import ghidra.program.model.listing.Data;
-import retromachines.data.PetsciiShiftedStringDataType;
-import retromachines.data.PetsciiStringDataType;
-import retromachines.data.TerminatedPetsciiShiftedStringDataType;
-import retromachines.data.TerminatedPetsciiStringDataType;
 import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
@@ -57,14 +52,23 @@ import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
+import retromachines.BasicLineRenderer.LineRender;
+import retromachines.BasicLineRenderer.Segment;
+import retromachines.BasicLineRenderer.SegmentKind;
 
 /**
- * Recognizes a descriptor-declared tokenized-CBM-BASIC PRG, walks the
- * line-link chain ({@link CbmBasicWalker}), types the link/line-number words, writes a
+ * Recognizes a program in a descriptor-declared Microsoft BASIC dialect, walks the
+ * line-link chain ({@link MsBasicWalker}), types the link/line-number words, writes a
  * petcat-compatible detokenized comment per line, and fixes the loader's
  * function-at-load-address wart for these programs by locating the real machine-language
  * entry point from a {@code SYS <decimal>} line and marking a function there instead
  * (bead grm-odt.1).
+ * <p>
+ * <b>Layers (grm-1.10.30):</b> {@link MsBasicWalker} owns the line format common to the
+ * Microsoft 6502 BASICs, {@link BasicDialect} what a descriptor says varies between them, and
+ * {@link BasicLineRenderer} the detokenizing. This class reports their results into the
+ * program. Stock Atari BASIC is not a Microsoft BASIC (length-prefixed lines, no link, its own
+ * statement and variable tables), so it would need its own walker and renderer.
  * <p>
  * <b>Token source of truth:</b> this class transcribes no token table. It reads the
  * descriptor-selected primary and optional prefix-page enums directly out of that machine's
@@ -75,15 +79,16 @@ import ghidra.util.task.TaskMonitor;
  * rendered into a listing comment, never typed onto the byte itself -- see the
  * class-level data-typing note below).
  * <p>
- * <b>Text rendering:</b> every non-token PETSCII byte (including everything inside a
- * quoted string, or raw comment/DATA text) goes through {@link PetsciiMapper} using the
- * descriptor-selected power-up variant. Dynamic charset changes remain out of scope.
+ * <b>Text rendering:</b> every non-token byte (including everything inside a
+ * quoted string, or raw comment/DATA text) goes through the dialect's
+ * {@link BasicTextEncoding}, for CBM the machine's power-up PETSCII variant. Dynamic charset
+ * changes remain out of scope.
  * <p>
  * <b>Data typing (grm-td4):</b> every byte of the program, including the terminating $0000
  * link, is typed so the region reads as analyzed. Line links are {@code Pointer16} (so each
  * links to the next line), line numbers are unsigned words with decimal display, text runs
- * (string literals, REM/DATA text, other non-token bytes) are PETSCII string data for the
- * descriptor's variant, and a text run that ends the line absorbs the {@code $00} terminator
+ * (string literals, REM/DATA text, other non-token bytes) are string data in the
+ * dialect's encoding, and a text run that ends the line absorbs the {@code $00} terminator
  * as a terminated string (otherwise the terminator is a byte). <b>Tokens are typed as one-byte
  * enum data</b> (the descriptor's BASIC_V*_TOKEN enum, resolved into the program) -- the
  * listing then shows {@code PRINT}, {@code SYS} etc. as the data value, which reads well; a
@@ -136,11 +141,15 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices) {
 	}
 
-	/** Descriptor-selected analyzer policy. The class/category remain C64-named for saved
-	 * Program compatibility; only the token/archive policy varies. */
-	private record BasicConfig(String mapPath, String gdtPath, String tokenEnum,
-			List<BasicDescriptorTokenLookup.PrefixDefinition> prefixEnums,
-			PetsciiMapper.Variant petsciiVariant) {
+	/** The descriptor the program was imported with and the dialect it declares. The
+	 * class/category remain C64-named for saved Program compatibility. */
+	private record BasicConfig(String mapPath, BasicDialect dialect) {
+
+		/** The GDT archive beside the map, which holds the dialect's token enums. */
+		String gdtPath() {
+			return mapPath.endsWith(".map")
+					? mapPath.substring(0, mapPath.length() - 4) + ".gdt" : mapPath + ".gdt";
+		}
 	}
 
 	/** Creates the CBM BASIC detokenizer analyzer. */
@@ -188,55 +197,11 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 					? legacyC64Config() : null;
 		}
 
-		String tokenEnum = requiredString(basic, "token_enum", "formats.prg.basic");
-		PetsciiMapper.Variant variant = parsePetsciiVariant(basic);
-		List<BasicDescriptorTokenLookup.PrefixDefinition> prefixes = new ArrayList<>();
-		JsonArray prefixArray = basic.has("prefix_enums")
-				? basic.getAsJsonArray("prefix_enums") : new JsonArray();
-		for (JsonElement element : prefixArray) {
-			JsonObject prefix = element.getAsJsonObject();
-			int value = prefix.get("prefix").getAsInt();
-			if (value < 0 || value > 0xff) {
-				throw new IllegalArgumentException("formats.prg.basic prefix is outside a byte: " +
-					value);
-			}
-			String enumName = requiredString(prefix, "enum", "formats.prg.basic.prefix_enums");
-			if (prefixes.stream().anyMatch(p -> p.prefix() == value)) {
-				throw new IllegalArgumentException("formats.prg.basic declares prefix 0x" +
-					Integer.toHexString(value) + " twice");
-			}
-			prefixes.add(new BasicDescriptorTokenLookup.PrefixDefinition(value, enumName));
-		}
-		return new BasicConfig(mapPath, gdtPathFor(mapPath), tokenEnum, List.copyOf(prefixes),
-			variant);
+		return new BasicConfig(mapPath, BasicDialect.parse(basic));
 	}
 
 	private static BasicConfig legacyC64Config() {
-		return new BasicConfig(LEGACY_C64_MAP_PATH, gdtPathFor(LEGACY_C64_MAP_PATH),
-			"BASIC_V2_TOKEN", List.of(), PetsciiMapper.Variant.UNSHIFTED_GRAPHICS);
-	}
-
-	private static String gdtPathFor(String mapPath) {
-		return mapPath.endsWith(".map")
-				? mapPath.substring(0, mapPath.length() - 4) + ".gdt" : mapPath + ".gdt";
-	}
-
-	private static String requiredString(JsonObject object, String key, String context) {
-		if (!object.has(key) || object.get(key).getAsString().isBlank()) {
-			throw new IllegalArgumentException(context + " is missing '" + key + "'");
-		}
-		return object.get(key).getAsString();
-	}
-
-	private static PetsciiMapper.Variant parsePetsciiVariant(JsonObject basic) {
-		String configured = basic.has("petscii_variant")
-				? basic.get("petscii_variant").getAsString() : "unshifted_graphics";
-		return switch (configured) {
-			case "unshifted_graphics" -> PetsciiMapper.Variant.UNSHIFTED_GRAPHICS;
-			case "shifted_lowercase" -> PetsciiMapper.Variant.SHIFTED_LOWERCASE;
-			default -> throw new IllegalArgumentException(
-				"formats.prg.basic has unknown petscii_variant '" + configured + "'");
-		};
+		return new BasicConfig(LEGACY_C64_MAP_PATH, BasicDialect.CBM_V2);
 	}
 
 	/**
@@ -275,6 +240,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		if (config == null) {
 			return true;
 		}
+		BasicDialect dialect = config.dialect();
 
 		AddressSpace baseSpace = program.getAddressFactory().getDefaultAddressSpace();
 		// One read of the one persisted fact, then derive (grm-hap item 4). This used to be
@@ -313,7 +279,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		// buildByteCache's javadoc (grm-52z).
 		int[] byteCache = buildByteCache(program, baseSpace, loadedSlices, loadAddr, limitAddr);
 
-		CbmBasicWalker.ByteSource src = addr -> {
+		MsBasicWalker.ByteSource src = addr -> {
 			if (addr < imageLoadAddr || addr >= imageLimitAddr) {
 				return -1;
 			}
@@ -321,16 +287,16 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		};
 
 		// Same structural sniff C64PrgLoader used to decide whether to skip its
-		// load-address function mark -- see CbmBasicWalker.isBasicStart's javadoc for why
+		// load-address function mark -- see MsBasicWalker.isBasicStart's javadoc for why
 		// this (not "walk() found >= 1 line") is the right gate: plain machine code can
 		// spuriously produce a single bogus "line" out of a coincidental $00 byte, and
 		// without this same check here this analyzer would type/comment that bogus line
 		// (which is exactly what happened before this check was added -- see grm-odt.1).
-		if (!CbmBasicWalker.isBasicStart(src, loadAddr, limitAddr)) {
+		if (!MsBasicWalker.isBasicStart(src, loadAddr, limitAddr)) {
 			LAST_COMPLETED.put(program, stamp);
 			return true;
 		}
-		CbmBasicWalker.WalkResult result = CbmBasicWalker.walk(src, loadAddr, limitAddr);
+		MsBasicWalker.WalkResult result = MsBasicWalker.walk(src, loadAddr, limitAddr);
 		if (result.lines().isEmpty()) {
 			LAST_COMPLETED.put(program, stamp);
 			return true; // trivially empty BASIC program; nothing to annotate
@@ -347,34 +313,37 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 				"Failed to open " + config.gdtPath() + ": " + e.getMessage());
 			return false;
 		}
-		PetsciiMapper petscii;
+		IntFunction<String> textRenderer;
 		try {
-			petscii = PetsciiMapper.load();
+			textRenderer = dialect.encoding().renderer();
 		}
 		catch (IOException e) {
-			AnalyzerLog.warn(this, log, "Failed to load petscii.map: " + e.getMessage());
+			AnalyzerLog.warn(this, log, "Failed to load the " + dialect.encoding() +
+				" text tables: " + e.getMessage());
 			gdtMgr.close();
 			return false;
 		}
 
 		try {
 			BasicDescriptorTokenLookup tokenLookup = BasicDescriptorTokenLookup.fromGdt(gdtMgr,
-				config.tokenEnum(), config.prefixEnums());
+				dialect.tokenEnum(), dialect.prefixEnums());
 			if (tokenLookup == null) {
 				AnalyzerLog.warn(this, log,
-					config.tokenEnum() + " enum not found in " + config.gdtPath() +
+					dialect.tokenEnum() + " enum not found in " + config.gdtPath() +
 						"; token bytes will " +
-					"render as raw PETSCII escapes only");
+					"render as raw text escapes only");
 			}
 			else if (!tokenLookup.missingPrefixEnums().isEmpty()) {
 				AnalyzerLog.warn(this, log, "Configured BASIC prefix enum(s) missing from " +
 					config.gdtPath() + ": " + String.join(", ", tokenLookup.missingPrefixEnums()) +
-					"; affected prefix pairs will render as raw PETSCII");
+					"; affected prefix pairs will render as raw text");
 			}
 
+			BasicLineRenderer renderer = new BasicLineRenderer(tokenLookup, textRenderer,
+				dialect.entryKeyword(), dialect.signedEntry());
 			Map<ghidra.program.model.data.Enum, DataType> enumCache = new HashMap<>();
-			boolean sysHandled = false;
-			for (CbmBasicWalker.BasicLine line : result.lines()) {
+			boolean entryHandled = false;
+			for (MsBasicWalker.BasicLine line : result.lines()) {
 				monitor.checkCancelled();
 
 				Address lineAddr = placedAddress(program, baseSpace, loadedSlices, line.lineAddr());
@@ -406,22 +375,22 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 					continue;
 				}
 
-				LineRender rendered = renderLine(textBytes, tokenLookup, petscii,
-					config.petsciiVariant());
+				LineRender rendered = renderer.render(textBytes);
 				String listing = line.lineNumber() + " " + rendered.text();
 				AnalyzerCommentRecord.append(program, lineAddr, CommentType.PRE, listing, listing);
-				typeText(program, baseSpace, loadedSlices, line, rendered, config.petsciiVariant(),
+				typeText(program, baseSpace, loadedSlices, line, rendered, dialect.encoding(),
 					enumCache, log);
 
-				if (!sysHandled && (rendered.sysTarget() != null || rendered.sysNonLiteral())) {
-					sysHandled = true;
-					if (rendered.sysTarget() != null) {
-						markSysEntry(program, monitor, baseSpace, loadedSlices,
-							rendered.sysTarget(), line.lineNumber(), log);
+				if (!entryHandled && (rendered.entryTarget() != null || rendered.entryNonLiteral())) {
+					entryHandled = true;
+					if (rendered.entryTarget() != null) {
+						markEntry(program, monitor, baseSpace, loadedSlices, dialect.entryKeyword(),
+							rendered.entryTarget(), line.lineNumber(), log);
 					}
 					else {
 						program.getBookmarkManager().setBookmark(lineAddr, BookmarkType.NOTE,
-							CATEGORY, "SYS argument on line " + line.lineNumber() +
+							CATEGORY, dialect.entryKeyword() + " argument on line " +
+								line.lineNumber() +
 								" is not a simple decimal literal; not marking a function");
 					}
 				}
@@ -580,13 +549,12 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 	}
 
 	/** Types a line's text bytes and its $00 terminator from the renderer's segments
-	 *  (grm-td4): text runs as PETSCII strings, tokens as 1-byte enum data, the rest as
+	 *  (grm-td4): text runs as strings, tokens as 1-byte enum data, the rest as
 	 *  bytes. A trailing text run absorbs the terminator as a terminated string. */
 	private void typeText(Program program, AddressSpace baseSpace,
-			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, CbmBasicWalker.BasicLine line,
-			LineRender rendered, PetsciiMapper.Variant variant,
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, MsBasicWalker.BasicLine line,
+			LineRender rendered, BasicTextEncoding encoding,
 			Map<ghidra.program.model.data.Enum, DataType> enumCache, MessageLog log) {
-		boolean shifted = variant == PetsciiMapper.Variant.SHIFTED_LOWERCASE;
 		List<Segment> segs = rendered.segments();
 		for (int k = 0; k < segs.size(); k++) {
 			Segment seg = segs.get(k);
@@ -596,16 +564,12 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 			switch (seg.kind()) {
 				case TEXT -> {
 					if (last) {
-						typeIfUndefined(program, at, shifted
-								? TerminatedPetsciiShiftedStringDataType.dataType
-								: TerminatedPetsciiStringDataType.dataType,
+						typeIfUndefined(program, at, encoding.terminatedTextType(),
 							seg.length() + 1, log, "BASIC text");
 					}
 					else {
-						typeIfUndefined(program, at, shifted
-								? PetsciiShiftedStringDataType.dataType
-								: PetsciiStringDataType.dataType,
-							seg.length(), log, "BASIC text");
+						typeIfUndefined(program, at, encoding.textType(), seg.length(), log,
+							"BASIC text");
 					}
 				}
 				case TOKEN -> typeIfUndefined(program, at,
@@ -636,195 +600,23 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		return program.getDataTypeManager().resolve(e, DataTypeConflictHandler.KEEP_HANDLER);
 	}
 
-	private void markSysEntry(Program program, TaskMonitor monitor, AddressSpace baseSpace,
-			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, int sysTarget, int lineNumber,
-			MessageLog log) {
+	private void markEntry(Program program, TaskMonitor monitor, AddressSpace baseSpace,
+			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices, String keyword, int target,
+			int lineNumber, MessageLog log) {
 		try {
-			Address sysAddr =
-				placedAddress(program, baseSpace, loadedSlices, sysTarget & 0xFFFF);
-			program.getSymbolTable().addExternalEntryPoint(sysAddr);
-			if (program.getSymbolTable().getPrimarySymbol(sysAddr) == null) {
-				program.getSymbolTable().createLabel(sysAddr, "sys_entry", SourceType.IMPORTED);
+			Address entry = placedAddress(program, baseSpace, loadedSlices, target);
+			program.getSymbolTable().addExternalEntryPoint(entry);
+			if (program.getSymbolTable().getPrimarySymbol(entry) == null) {
+				program.getSymbolTable().createLabel(entry,
+					keyword.toLowerCase(Locale.ROOT) + "_entry", SourceType.IMPORTED);
 			}
-			new CreateFunctionCmd(sysAddr).applyTo(program, monitor);
-			AnalyzerCommentRecord.set(program, sysAddr, CommentType.PLATE,
-				"SYS target from BASIC line " + lineNumber);
+			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			AnalyzerCommentRecord.set(program, entry, CommentType.PLATE,
+				keyword + " target from BASIC line " + lineNumber);
 		}
 		catch (Exception e) {
-			AnalyzerLog.warn(this, log, "Failed to mark SYS entry at " + sysTarget + ": " +
-				e.getMessage());
+			AnalyzerLog.warn(this, log, "Failed to mark " + keyword + " entry at " + target +
+				": " + e.getMessage());
 		}
-	}
-
-	// ------------------------------------------------------------------
-	// Detokenizer
-	// ------------------------------------------------------------------
-
-	/** One line's rendering: the petcat-style text (line number not included), plus SYS
-	 *  detection state (see grm-odt.1's SYS-detection scope: simple decimal literal only). */
-	record LineRender(String text, Integer sysTarget, boolean sysNonLiteral,
-			List<Segment> segments) {
-	}
-
-	/** What a run of a line's text bytes is, for data typing (grm-td4). */
-	enum SegmentKind {
-		/** String literal / REM text / DATA text / any other non-token run. */
-		TEXT,
-		/** One token byte whose {@code enumType} names it. */
-		TOKEN,
-		/** Bytes that stay plain bytes: a prefix byte, or a prefix pair the enum cannot name. */
-		BYTE
-	}
-
-	/** A contiguous run of the line's text bytes ({@code offset} is relative to the first
-	 *  text byte). {@code enumType} is non-null only for {@link SegmentKind#TOKEN}. */
-	record Segment(int offset, int length, SegmentKind kind,
-			ghidra.program.model.data.Enum enumType) {
-	}
-
-	/** Appends a segment, merging adjacent TEXT runs. */
-	private static void addSegment(List<Segment> segs, int offset, int length, SegmentKind kind,
-			ghidra.program.model.data.Enum enumType) {
-		if (kind == SegmentKind.TEXT && !segs.isEmpty()) {
-			Segment last = segs.get(segs.size() - 1);
-			if (last.kind() == SegmentKind.TEXT && last.offset() + last.length() == offset) {
-				segs.set(segs.size() - 1,
-					new Segment(last.offset(), last.length() + length, kind, null));
-				return;
-			}
-		}
-		segs.add(new Segment(offset, length, kind, enumType));
-	}
-
-	/**
-	 * Renders one BASIC line's tokenized text bytes into petcat-style display text, and
-	 * (as a side effect of the same single pass) detects a {@code SYS <decimal>}
-	 * occurrence in this line.
-	 * <p>
-	 * State machine: outside quotes and not in a raw tail, a byte &gt;= $80 is looked up as
-	 * a descriptor-supplied token; a {@code $22} toggles quote state. Every byte inside
-	 * quotes is literal PETSCII. {@code REM} makes the remainder of the line literal.
-	 * {@code DATA} makes its item text literal only through the next <em>unquoted</em>
-	 * colon, after which normal token scanning resumes; quote bytes remain significant in
-	 * DATA mode solely to distinguish a literal colon from a statement separator.
-	 */
-	static LineRender renderLine(byte[] data, BasicTokenLookup tokenLookup, PetsciiMapper petscii,
-			PetsciiMapper.Variant petsciiVariant) {
-		StringBuilder sb = new StringBuilder();
-		List<Segment> segs = new ArrayList<>();
-		boolean inQuotes = false;
-		boolean afterRem = false;
-		boolean afterData = false;
-		Integer sysTarget = null;
-		boolean sysNonLiteral = false;
-		int i = 0;
-		int n = data.length;
-
-		while (i < n) {
-			int b = data[i] & 0xFF;
-
-			if (afterRem) {
-				sb.append(petscii.toDisplayEscaped(b, petsciiVariant));
-				addSegment(segs, i, 1, SegmentKind.TEXT, null);
-				i++;
-				continue;
-			}
-			if (afterData) {
-				// BASIC leaves DATA item bytes untokenized until an unquoted statement
-				// separator. The bytes are literal PETSCII, but quotes still protect a colon
-				// from ending DATA mode (and are rendered normally themselves).
-				boolean dataColon = !inQuotes && b == 0x3a;
-				if (b == 0x22) {
-					inQuotes = !inQuotes;
-				}
-				sb.append(petscii.toDisplayEscaped(b, petsciiVariant));
-				addSegment(segs, i, 1, SegmentKind.TEXT, null);
-				i++;
-				if (dataColon) {
-					afterData = false;
-				}
-				continue;
-			}
-
-			if (!inQuotes && b >= 0x80 && tokenLookup != null) {
-				BasicTokenLookup.Match m = tokenLookup.lookup(data, i);
-				if (m != null) {
-					if (m.name() == null) {
-						// A configured prefix owns its selector even when that pair is unknown.
-						// Keep both bytes raw and do not rescan the selector as a token, quote, or
-						// DATA/statement delimiter.
-						for (int j = 0; j < m.bytesConsumed(); j++) {
-							sb.append(petscii.toDisplayEscaped(data[i + j] & 0xff, petsciiVariant));
-						}
-						addSegment(segs, i, m.bytesConsumed(), SegmentKind.BYTE, null);
-						i += m.bytesConsumed();
-						continue;
-					}
-					sb.append(m.name());
-					if (m.pageEnum() != null) {
-						// Prefix byte stays a plain byte; the selector byte is the page enum.
-						addSegment(segs, i, 1, SegmentKind.BYTE, null);
-						addSegment(segs, i + 1, 1, SegmentKind.TOKEN, m.pageEnum());
-					}
-					else {
-						addSegment(segs, i, m.bytesConsumed(),
-							m.tokenEnum() != null ? SegmentKind.TOKEN : SegmentKind.BYTE,
-							m.tokenEnum());
-					}
-					if ("REM".equals(m.name())) {
-						afterRem = true;
-					}
-					else if ("DATA".equals(m.name())) {
-						afterData = true;
-					}
-					else if ("SYS".equals(m.name()) && sysTarget == null && !sysNonLiteral) {
-						int j = i + m.bytesConsumed();
-						while (j < n && (data[j] & 0xFF) == 0x20) {
-							j++;
-						}
-						long value = 0;
-						boolean any = false;
-						boolean outOfRange = false;
-						while (j < n) {
-							int d = data[j] & 0xFF;
-							if (d < 0x30 || d > 0x39) {
-								break;
-							}
-							int digit = d - 0x30;
-							if (value > (0xffff - digit) / 10) {
-								outOfRange = true;
-							}
-							else {
-								value = value * 10 + digit;
-							}
-							any = true;
-							j++;
-						}
-						while (j < n && (data[j] & 0xFF) == 0x20) {
-							j++;
-						}
-						if (any && !outOfRange && (j == n || (data[j] & 0xFF) == 0x3a)) {
-							sysTarget = (int) value;
-						}
-						else {
-							sysNonLiteral = true;
-						}
-					}
-					i += m.bytesConsumed();
-					continue;
-				}
-				// Unassigned token-range byte (e.g. BASIC 2's $CC-$FF) falls through to
-				// the raw PETSCII render below, escaped like any other byte.
-			}
-
-			if (b == 0x22) {
-				inQuotes = !inQuotes;
-			}
-			sb.append(petscii.toDisplayEscaped(b, petsciiVariant));
-			addSegment(segs, i, 1, SegmentKind.TEXT, null);
-			i++;
-		}
-
-		return new LineRender(sb.toString(), sysTarget, sysNonLiteral, List.copyOf(segs));
 	}
 }

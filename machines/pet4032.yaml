@@ -195,6 +195,7 @@ formats:
       dialect: "Commodore BASIC 4.0 (PET)"
       token_enum: BASIC_V4_TOKEN
       petscii_variant: unshifted_graphics
+      entry_keyword: SYS
     comment: "PET PRG payload follows its saved address; a normal BASIC 4 program starts with header bytes $01,$04."
 
 validation:

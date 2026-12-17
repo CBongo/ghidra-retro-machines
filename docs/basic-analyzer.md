@@ -1,26 +1,61 @@
-# Descriptor-driven CBM BASIC detokenizing analyzer (beads grm-odt.1, grm-1.6.1)
+# Descriptor-driven Microsoft BASIC detokenizing analyzer (beads grm-odt.1, grm-1.6.1, grm-1.10.30)
 
 ## Purpose
 
 `C64BasicAnalyzer` retains its class name for analyzer-run and bookmark compatibility, but
-recognizes any tokenized-CBM-BASIC PRG whose selected descriptor declares
-`formats.prg.basic`. It walks the line-link chain, types the per-line link/line-number
-fields, writes petcat-compatible detokenized comments, and marks a real machine-language
-entry point from a `SYS <decimal>` line.
+recognizes a program in any Microsoft 6502 BASIC dialect whose selected descriptor declares
+`formats.prg.basic`. CBM BASIC 2, 4 and 7 are declared today; Applesoft is grm-1.10.11.
+It walks the line-link chain, types the per-line link/line-number fields, writes
+petcat-compatible detokenized comments, and marks a real machine-language entry point from a
+`SYS <decimal>` line.
 
 Two dependencies documented elsewhere: byte-to-text rendering goes through `PetsciiMapper`
 (see [docs/petscii.md](petscii.md)), and each descriptor names its token enums as `kind:
 enum` `types:` entries (see "Types: struct, flags, and enum kinds" in
 [docs/SCHEMA.md](SCHEMA.md)).
 
+## Layers
+
+The 6502 Microsoft BASICs share one line format: next-line pointer, line number, tokens from
+`$80` up, `$00` terminator, `$0000` end link. The code separates that from what varies:
+
+| layer | owns |
+| --- | --- |
+| `MsBasicWalker` | the line format, common to the whole family |
+| `BasicDialect` | what varies, read from `formats.prg.basic` |
+| `BasicTextEncoding` | a byte's display text and the string data types |
+| `BasicLineRenderer` | one line: text, typed segments, machine-code entry |
+| `C64BasicAnalyzer` | reporting into the program: data, comments, bookmarks, functions |
+
+The dialect keys, of which only `token_enum` is required:
+
+| key | values | default |
+| --- | --- | --- |
+| `token_enum` | GDT enum naming the one-byte tokens | |
+| `prefix_enums` | list of `{prefix, enum}` two-byte-token pages | none |
+| `text_encoding` | `petscii`, `ascii` (high bit clear) | `petscii` |
+| `petscii_variant` | `unshifted_graphics`, `shifted_lowercase`; an error with `ascii` | `unshifted_graphics` |
+| `entry_keyword` | the keyword that calls machine code, such as `SYS` or `CALL` | `SYS` |
+| `entry_argument` | `unsigned`, or `signed` to accept `CALL -936` as `$FC58` | `unsigned` |
+
+An unknown value makes the analyzer decline the program. The usual program start (TXTTAB) is not
+a key, because the load address is always taken as the start; see "Loader/analyzer split".
+
+**Atari BASIC does not fit this layer.** It is not a Microsoft BASIC: a line is a line number, a
+line length and length-prefixed statements, with no next-line pointer, and variable names live in
+a separate table. It would need its own walker and renderer and could reuse the reporting. The
+optional Atari Microsoft BASIC does fit.
+
 ## Files
 
-- `src/main/java/retromachines/CbmBasicWalker.java` -- dialect-agnostic line-link chain
+- `src/main/java/retromachines/MsBasicWalker.java` -- dialect-agnostic line-link chain
   walker, shared by the loader (cheap structural sniff) and the analyzer (full walk).
 - `src/main/java/retromachines/BasicTokenLookup.java` -- the `(bytes consumed, name)`
   token-lookup interface.
 - `src/main/java/retromachines/BasicDescriptorTokenLookup.java` -- primary and optional
   prefix-page enum lookup selected by the imported program's descriptor.
+- `src/main/java/retromachines/BasicDialect.java`, `BasicTextEncoding.java`,
+  `BasicLineRenderer.java` -- see "Layers" above.
 - `src/main/java/retromachines/C64BasicAnalyzer.java` -- the retained-name generic analyzer.
 - `src/main/java/retromachines/C64PrgLoader.java` -- `looksLikeBasicStart` gate on the
   load-address function mark (see "Loader/analyzer split" below).
@@ -33,7 +68,7 @@ Prior to this bead, `C64PrgLoader` unconditionally labeled and `markAsFunction`'
 address for every PRG. For a BASIC-start PRG those bytes are the first line's link word,
 not code. The fix is split:
 
-- **The loader** runs `CbmBasicWalker.isBasicStart` (a cheap structural sniff over the raw
+- **The loader** runs `MsBasicWalker.isBasicStart` (a cheap structural sniff over the raw
   PRG bytes, no descriptor/gdt access needed) and skips the load-address function mark when
   it looks like BASIC. It still creates the `entry` label and external entry point at the
   load address (harmless, and consistent with every other PRG) -- it just doesn't call
@@ -54,7 +89,7 @@ exactly on the terminator-scan address, so the first-line-clean requirement reje
 earlier draft accepted any walk that produced >= 1 line, including one ending at the
 malformed-link stop condition on the very first line; this false-positived on the existing
 `banktest*.prg` machine-code fixtures, which is what surfaced the need for the stricter
-rule -- see the regression note in `CbmBasicWalker.isBasicStart`'s javadoc.)
+rule -- see the regression note in `MsBasicWalker.isBasicStart`'s javadoc.)
 
 ## Token-enum consumption path
 
@@ -66,9 +101,8 @@ The selected map's `formats.prg.basic` object supplies the primary `token_enum`,
 DataType dt = gdtMgr.getDataType(CategoryPath.ROOT, descriptorTokenEnum);
 ```
 
-The enum is **not** resolved into the program's own `DataTypeManager` -- it is only ever
-queried for member names (`Enum.getName(int)`), never applied as a data type to a byte (see
-"Data typing" below), so there is no need to pay for or pollute the program DTM with it.
+The renderer queries the enum for member names; the analyzer resolves it into the program's own
+`DataTypeManager` only when it types a token byte with it (see "Data typing" below).
 
 `BasicTokenLookup.lookup(byte[] data, int offset)` returns a `Match(int bytesConsumed,
 String name)` record rather than a plain `byte -> name` map. Ordinary tokens return
@@ -80,7 +114,7 @@ reported once in the analyzer log and their pairs also remain raw.
 
 ## Detokenizer state machine
 
-One pass over each line's raw text bytes (`C64BasicAnalyzer.renderLine`), tracking three
+One pass over each line's raw text bytes (`BasicLineRenderer.render`), tracking three
 booleans (`inQuotes`, `afterRem`, `afterData`):
 
 - **Outside quotes, not past REM:** a byte `>= $80` is looked up as a token. A hit renders
@@ -112,7 +146,11 @@ booleans (`inQuotes`, `afterRem`, `afterData`):
   hand-tokenized lines include literal `$20` bytes wherever a space should appear in the
   rendered listing, matching what a real user's typed-with-spaces line would tokenize to.
 
-## SYS detection
+## Machine-code entry detection
+
+This section is written for `SYS`; the keyword is the dialect's `entry_keyword`. With
+`entry_argument: signed` the literal may follow a minus sign, which the tokenizer normally stores
+as the dialect's `-` token rather than as ASCII, and names the address 65536 above it.
 
 The same per-line pass detects the first `SYS` token (regardless of which line it's on) and
 looks for a decimal-literal argument: optional leading `$20` (space) bytes, then one or more
@@ -144,18 +182,9 @@ lines are rendered normally but not inspected.
 
   (The second line of each pair is illustrative of what the undefined-byte region looks
   like in a real Ghidra listing; the `PRE` comment is what actually ships.)
-- **Tokenized text bytes themselves are left undefined** -- no byte-array data type is
-  applied. The `PRE` comment already carries the full meaning of those bytes in the most
-  readable form available (real BASIC text); typing them as a byte array would duplicate
-  that information less readably (a raw hex dump sitting next to a comment that already
-  says what it means) and would block any more specific future typing of the same bytes
-  (e.g. per-opcode structuring for a hypothetical BASIC compiler-analysis pass).
-
-## PETSCII variant
-
-The selected map's `formats.prg.basic.petscii_variant` chooses either
-`unshifted_graphics` (the stock C64 uppercase + graphics set) or `shifted_lowercase`. If
-omitted, it defaults to `unshifted_graphics` for C64-compatible behavior.
+- **Tokenized text bytes** are typed over undefined bytes only (grm-td4): tokens as one-byte enum
+  data, text runs as strings in the dialect's encoding (the last one absorbing the `$00`
+  terminator), and prefix bytes as plain bytes. `C64BasicAnalyzer`'s javadoc has the full rule.
 
 ## Known limitations / deferred work
 
@@ -168,8 +197,5 @@ omitted, it defaults to `unshifted_graphics` for C64-compatible behavior.
 - **SYS argument scope** is a 16-bit bare decimal literal, optionally surrounded by spaces
   before a line end or statement colon. `SYS (2064)`, `SYS 2064+1`, `SYS 65536`, and similar
   real-world patterns are not recognized (they fall into the `Note`-bookmark path).
-- **Empty-program edge case:** a PRG whose first two bytes happen to be `$00 $00` is
-  trivially treated as an empty BASIC program (`isBasicStart` returns true) even though
-  this is indistinguishable from two null bytes at the start of real machine code. This is
-  a low-probability collision (real 6502 code essentially never starts with `BRK; BRK`) and
-  is accepted as a known limitation rather than special-cased further.
+- **Zero first link:** a payload starting `$00 $00` is an empty BASIC program only when nothing
+  follows those two bytes; otherwise it is treated as machine code (grm-pl6).

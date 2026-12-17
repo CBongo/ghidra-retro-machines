@@ -21,7 +21,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * {@link CbmBasicWalker#isBasicStart} -- the sniff the CBM PRG loaders use to decide whether the
+ * {@link MsBasicWalker#isBasicStart} -- the sniff the CBM PRG loaders use to decide whether the
  * bytes at the load address are a BASIC line-link chain (do not mark a function there; a BASIC
  * analyzer will find the real ML entry from a {@code SYS} line) or machine code (mark a function,
  * which is what gets the program disassembled at all).
@@ -36,11 +36,11 @@ import org.junit.Test;
  * {@code SYS} line existed to redirect to, and the whole program ended up with ZERO instructions
  * in the listing. Nothing reported an error -- the import "succeeded".
  */
-public class CbmBasicStartSniffTest {
+public class MsBasicStartSniffTest {
 
 	/** A {@code ByteSource} over a byte array based at {@code loadAddr}, bounded like the
 	 *  loader's own (out of range reads answer -1, never throw). */
-	private static CbmBasicWalker.ByteSource source(long loadAddr, int... payload) {
+	private static MsBasicWalker.ByteSource source(long loadAddr, int... payload) {
 		return addr -> {
 			long index = addr - loadAddr;
 			if (index < 0 || index >= payload.length) {
@@ -51,7 +51,7 @@ public class CbmBasicStartSniffTest {
 	}
 
 	private static boolean sniff(long loadAddr, int... payload) {
-		return CbmBasicWalker.isBasicStart(source(loadAddr, payload), loadAddr,
+		return MsBasicWalker.isBasicStart(source(loadAddr, payload), loadAddr,
 			loadAddr + payload.length);
 	}
 

@@ -16,22 +16,27 @@
 package retromachines;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.junit.Test;
 
 import ghidra.program.model.data.EnumDataType;
-import retromachines.C64BasicAnalyzer.LineRender;
-import retromachines.C64BasicAnalyzer.Segment;
-import retromachines.C64BasicAnalyzer.SegmentKind;
+import retromachines.BasicLineRenderer.LineRender;
+import retromachines.BasicLineRenderer.Segment;
+import retromachines.BasicLineRenderer.SegmentKind;
 
 /**
- * Tier 1 test of the segmentation {@link C64BasicAnalyzer#renderLine} emits for data typing
- * (grm-td4): which byte runs of a line become PETSCII strings, token enums, or plain bytes.
+ * Tier 1 test of {@link BasicLineRenderer}: the segmentation it emits for data typing (grm-td4),
+ * i.e. which byte runs of a line become strings, token enums, or plain bytes, and the
+ * machine-code entry argument under each dialect's grammar (grm-1.10.30).
  */
-public class C64BasicSegmentsTest {
+public class BasicLineRendererTest {
 
 	private static final EnumDataType PRIMARY = new EnumDataType("T", 1);
 	private static final EnumDataType PAGE = new EnumDataType("P", 1);
@@ -55,8 +60,31 @@ public class C64BasicSegmentsTest {
 		for (int i = 0; i < bytes.length; i++) {
 			data[i] = (byte) bytes[i];
 		}
-		return C64BasicAnalyzer.renderLine(data, LOOKUP, PetsciiMapper.load(),
-			PetsciiMapper.Variant.UNSHIFTED_GRAPHICS);
+		return new BasicLineRenderer(LOOKUP, BasicTextEncoding.PETSCII_UNSHIFTED.renderer(), "SYS",
+			false).render(data);
+	}
+
+	/** Renders {@code line} with $8c as the entry keyword and $c9 as minus, like Applesoft. */
+	private static LineRender renderEntry(boolean signed, String line) throws IOException {
+		BasicTokenLookup lookup = (data, off) -> switch (data[off] & 0xff) {
+			case 0x8c -> new BasicTokenLookup.Match(1, "CALL", PRIMARY, null);
+			case 0xc9 -> new BasicTokenLookup.Match(1, "-", PRIMARY, null);
+			default -> null;
+		};
+		return new BasicLineRenderer(lookup, BasicTextEncoding.ASCII.renderer(), "CALL", signed)
+				.render(line.getBytes(StandardCharsets.ISO_8859_1));
+	}
+
+	private static void assertEntry(int expected, boolean signed, String line) throws IOException {
+		LineRender r = renderEntry(signed, line);
+		assertEquals(Integer.valueOf(expected), r.entryTarget());
+		assertFalse(r.entryNonLiteral());
+	}
+
+	private static void assertNoLiteralEntry(boolean signed, String line) throws IOException {
+		LineRender r = renderEntry(signed, line);
+		assertNull(r.entryTarget());
+		assertTrue(r.entryNonLiteral());
 	}
 
 	private static String shape(List<Segment> segs) {
@@ -126,5 +154,38 @@ public class C64BasicSegmentsTest {
 	@Test
 	public void emptyLineHasNoSegments() throws IOException {
 		assertEquals(0, render().segments().size());
+	}
+
+	@Test
+	public void signedEntryTakesATokenizedMinus() throws IOException {
+		assertEntry(0xFC58, true, "\u008c\u00c9936");
+		assertEntry(0xFC58, true, "\u008c \u00c9 936 :\u008c768");
+		assertEntry(0xFC58, true, "\u008c-936");
+		assertEntry(0x0001, true, "\u008c\u00c965535");
+		assertEntry(0x0000, true, "\u008c\u00c90");
+		assertEntry(0x0300, true, "\u008c768");
+		assertEquals("CALL-936", renderEntry(true, "\u008c\u00c9936").text());
+	}
+
+	@Test
+	public void unsignedEntryRejectsAMinus() throws IOException {
+		assertNoLiteralEntry(false, "\u008c\u00c9936");
+		assertNoLiteralEntry(false, "\u008c-936");
+	}
+
+	@Test
+	public void entryArgumentMustBeA16BitLiteral() throws IOException {
+		assertEntry(0, false, "\u008c0");
+		assertEntry(0xFFFF, false, "\u008c 65535 ");
+		for (String bad : new String[] { "", " ", "65536", "99999999999999999999", "768+1", "A" }) {
+			assertNoLiteralEntry(false, "\u008c" + bad);
+			assertNoLiteralEntry(true, "\u008c\u00c9" + bad);
+		}
+	}
+
+	@Test
+	public void asciiRendersPrintableBytesAndEscapesTheRest() throws IOException {
+		assertEquals("\"{$04}BRUN A{$ff}\"",
+			renderEntry(true, "\"\u0004BRUN A\u00ff\"").text());
 	}
 }

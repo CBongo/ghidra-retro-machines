@@ -39,9 +39,9 @@ import java.util.List;
  * follow that line's link further. {@link WalkResult#malformedAt} records the
  * address of the offending line so the caller can bookmark it.
  */
-final class CbmBasicWalker {
+final class MsBasicWalker {
 
-	private CbmBasicWalker() {
+	private MsBasicWalker() {
 	}
 
 	/** Byte source abstraction so the same walker runs over raw PRG bytes (loader,

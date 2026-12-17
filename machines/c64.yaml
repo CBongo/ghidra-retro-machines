@@ -382,6 +382,7 @@ formats:
       dialect: "Commodore BASIC 2.0"
       token_enum: BASIC_V2_TOKEN
       petscii_variant: unshifted_graphics
+      entry_keyword: SYS
   # crt: future — CHIP packets to cartridge windows; EXROM/GAME from header
   #      bytes 0x18/0x19 extend the bank state bits (gib.1 later phase)
   # d64/t64: future — filesystem providers, not loaders

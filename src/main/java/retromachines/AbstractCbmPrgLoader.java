@@ -202,7 +202,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 		// behavior prior to grm-odt.1) mislabels every such PRG. A CBM BASIC analyzer
 		// walks the tokenized line chain and, if it finds a SYS line, marks the real
 		// ML entry point instead; this loader's job is only to recognize the case (a
-		// structural sniff of the line-link chain -- see CbmBasicWalker.isBasicStart,
+		// structural sniff of the line-link chain -- see MsBasicWalker.isBasicStart,
 		// which never compares loadAddr against a hardcoded address such as $0801)
 		// and stay out of the analyzer's way.
 		if (prgLength == 0) {
@@ -394,7 +394,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 	// ------------------------------------------------------------------
 
 	/**
-	 * {@link CbmBasicWalker#isBasicStart} over this PRG's raw bytes (2-byte load-address
+	 * {@link MsBasicWalker#isBasicStart} over this PRG's raw bytes (2-byte load-address
 	 * header already consumed by the caller).
 	 *
 	 * @param provider the PRG byte provider, including its two-byte header
@@ -405,7 +405,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 	protected static boolean looksLikeBasicStart(ByteProvider provider, long loadAddr,
 			long prgLength) {
 		long limitAddr = loadAddr + prgLength;
-		CbmBasicWalker.ByteSource src = addr -> {
+		MsBasicWalker.ByteSource src = addr -> {
 			if (addr < loadAddr || addr >= limitAddr) {
 				return -1;
 			}
@@ -416,7 +416,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 				return -1;
 			}
 		};
-		return CbmBasicWalker.isBasicStart(src, loadAddr, limitAddr);
+		return MsBasicWalker.isBasicStart(src, loadAddr, limitAddr);
 	}
 
 	/** The final image as source spans: maximal runs ascending in address AND file offset, in

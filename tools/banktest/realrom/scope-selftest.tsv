@@ -41,6 +41,7 @@ src/main/java/retromachines/RegisterWriteBankSwitchStrategy.java	nes c64-prg app
 src/main/java/retromachines/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
 data/languages/6502core.sinc	nes c64-prg apple2
 src/main/java/retromachines/C64PrgLoader.java	c64-prg
+src/main/java/retromachines/MsBasicWalker.java	c64-prg
 data/languages/6510.slaspec	c64-prg
 machines/nes-mmc3.yaml	nes
 machines/snes.yaml	snes

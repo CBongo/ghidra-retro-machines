@@ -199,6 +199,7 @@ formats:
         - { prefix: 0xCE, enum: BASIC_V7_TOKEN_CE }
         - { prefix: 0xFE, enum: BASIC_V7_TOKEN_FE }
       petscii_variant: unshifted_graphics
+      entry_keyword: SYS
     comment: "The first two program-file bytes are its saved load address; native BASIC 7 programs normally begin at $1C01 (bytes $01,$1C)."
 
 validation:
