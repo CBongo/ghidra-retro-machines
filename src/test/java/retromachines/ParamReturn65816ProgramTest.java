@@ -308,6 +308,15 @@ public class ParamReturn65816ProgramTest extends AbstractProgramTest {
 	}
 
 	@Test
+	public void aTruncatedXIsNotAReturn() throws Exception {
+		ctx("ctx_XF", 0x8000, 0x8fff, 0);
+		Function f = fn("0x8000", "ea e2 10 60"); // NOP / SEP #$10 / RTS
+		fn("0x8100", "20 00 80 8e 00 02 60"); // JSR / STX $0200 / RTS
+		run();
+		assertEquals(null, f.getReturn().getRegister());
+	}
+
+	@Test
 	public void aRealXReturnIsFoundPastTheCallersPlp() throws Exception {
 		Function f = fn("0x8000", "a2 05 60"); // LDX #5 / RTS
 		fn("0x8100", "08 20 00 80 28 8e 00 02 60"); // PHP / JSR / PLP / STX $0200 / RTS

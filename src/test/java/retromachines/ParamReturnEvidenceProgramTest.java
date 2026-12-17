@@ -180,6 +180,64 @@ public class ParamReturnEvidenceProgramTest extends AbstractProgramTest {
 	}
 
 	@Test
+	public void aRegisterSomePathLeavesAloneIsNotAReturn() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "a5 10 f0 02 a2 05 60"); // LDA $10 / BEQ +2 / LDX #5 / RTS
+			fn("0x8100", "20 00 80 8e 00 02 60"); // JSR / STX $0200 / RTS
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(X, e.outMask & X);
+			assertEquals(X, e.outPartial);
+			assertEquals(X, e.afterRead);
+			assertNull(ParamReturnEvidence.propose(e, false).ret());
+		});
+	}
+
+	@Test
+	public void aPartlyChangedParameterIsStillAReturn() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "e0 05 f0 02 a2 05 60"); // CPX #5 / BEQ +2 / LDX #5 / RTS
+			fn("0x8100", "20 00 80 8e 00 02 60");
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(X, e.outPartial);
+			assertEquals("X", ParamReturnEvidence.propose(e, false).ret());
+		});
+	}
+
+	@Test
+	public void aWrapperOfAPartialChangeIsPartial() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8200", "a5 10 f0 02 a2 05 60");
+			fn("0x8000", "20 00 82 60"); // JSR $8200 / RTS
+			fn("0x8100", "20 00 80 8e 00 02 60");
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(X, e.outPartial);
+			assertNull(ParamReturnEvidence.propose(e, false).ret());
+		});
+	}
+
+	@Test
+	public void aPartialChangeOfAnAlreadySetRegisterIsFull() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8200", "a5 10 f0 02 a2 05 60");
+			fn("0x8000", "a2 01 20 00 82 60"); // LDX #1 / JSR $8200 / RTS
+			fn("0x8100", "20 00 80 8e 00 02 60");
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals(0, e.outPartial);
+			assertEquals("X", ParamReturnEvidence.propose(e, false).ret());
+		});
+	}
+
+	@Test
+	public void carryIsTheReturnBesideAPartlyChangedRegister() throws Exception {
+		eachLanguage(() -> {
+			fn("0x8000", "a5 10 f0 02 a2 05 38 60"); // ... LDX #5 / SEC / RTS
+			fn("0x8100", "20 00 80 b0 03 8e 00 02 60"); // JSR / BCS +3 / STX $0200 / RTS
+			FnEvidence e = ev(ParamReturnEvidence.analyze(program), "0x8000");
+			assertEquals("carry", ParamReturnEvidence.propose(e, false).ret());
+		});
+	}
+
+	@Test
 	public void twoResultsReturnAWithCarryInComment() throws Exception {
 		eachLanguage(() -> {
 			fn("0x8000", "a9 05 38 60"); // LDA #5 / SEC / RTS

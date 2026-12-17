@@ -26,6 +26,8 @@
 //       65816 register returns: M/X mode at the callee's returns, how callers first read the
 //       high byte (high, masked by AND #$00FF, swap = XBA, low = not read) and whether the callee
 //       writes it (grm-etbh.1)
+//   PRC <row> RET key=<ret>/<full|partial> count=<n> fns=<addr>(<callers>),...
+//       partial = the register may still hold its entry value at a return (grm-etbh.3)
 //   PRC <row> PSAMPLE sig=<sig> fn=<addr> callers=<k> comments=<..>
 // Appended to <GRM_PRC_OUT>/<program>.prc when that env var names a directory. Read-only. Run as
 // REALROM_EXTRA_POSTSCRIPT.
@@ -67,6 +69,7 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 	private final Map<String, Integer> props = new TreeMap<>();
 	private final Map<String, List<String>> psamples = new TreeMap<>();
 	private final Map<String, List<String>> widths = new TreeMap<>();
+	private final Map<String, List<String>> rets = new TreeMap<>();
 	private int samples = 3;
 
 	@Override
@@ -123,6 +126,10 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		for (Map.Entry<String, Integer> p : props.entrySet()) {
 			out.add("PRC " + row + " PROP key=" + p.getKey() + " count=" + p.getValue());
 		}
+		for (Map.Entry<String, List<String>> r : rets.entrySet()) {
+			out.add("PRC " + row + " RET key=" + r.getKey() + " count=" + r.getValue().size() +
+				" fns=" + String.join(",", r.getValue()));
+		}
 		for (Map.Entry<String, List<String>> w : widths.entrySet()) {
 			out.add("PRC " + row + " WIDTH key=" + w.getKey() + " count=" + w.getValue().size() +
 				" fns=" + String.join(",", w.getValue()));
@@ -162,6 +169,11 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		String sig = String.join(",", p.params()) + "->" + (p.ret() == null ? "-" : p.ret()) +
 			(p.complete() ? "" : "/incomplete");
 		props.merge(sig, 1, Integer::sum);
+		if (p.complete() && p.ret() != null) {
+			int bit = p.ret().equals("carry") ? 0 : 1 << "AXY".indexOf(p.ret().charAt(0));
+			String key = p.ret() + "/" + ((e.outPartial & bit) != 0 ? "partial" : "full");
+			rets.computeIfAbsent(key, k -> new ArrayList<>()).add(e.entry + "(" + e.sites + ")");
+		}
 		if (is816 && p.complete() && p.ret() != null && p.ret().indexOf(':') > 0) {
 			width(e, p.ret());
 		}

@@ -100,8 +100,13 @@ public final class ParamReturnEvidence {
 	private static final int CHG = 8;
 	/** Stack-only value: the status byte a {@code PHP} pushed. */
 	private static final int STATUS = 16;
+	/**
+	 * Beside {@link #CHG}: the register may still hold its own entry value, or its low half, because a
+	 * callee changes it on some paths only or the 65816 truncated it.
+	 */
+	private static final int KEPT = 32;
 	/** A modelled stack entry is {@code (bytes << STACK_SHIFT) | valueSet}. */
-	private static final int STACK_SHIFT = 5;
+	private static final int STACK_SHIFT = 6;
 	private static final int MAX_INSNS = 3000;
 	private static final int MAX_PASSES = 12;
 	private static final int LOOK = 8;
@@ -132,6 +137,8 @@ public final class ParamReturnEvidence {
 		public int inWide;
 		public int inNarrow;
 		public int outMask;
+		/** Subset of {@link #outMask}: a return may still leave its entry value, or its low half. */
+		public int outPartial;
 		public boolean carryIn;
 		/** Union of {@code C_*} bits over the returns. */
 		public int carry = C_ENTRY;
@@ -168,7 +175,11 @@ public final class ParamReturnEvidence {
 		public int afterHigh;
 		public int afterMasked;
 		public int afterSwap;
-		/** A/X/Y bits: it reaches a caller's own return unwritten (value passed up). */
+		/**
+		 * A/X/Y bits: it reaches a caller's own return unwritten (value passed up). Not evidence of a
+		 * result, even when that caller's callers read it: in a sample of 28 such functions about
+		 * four results were real, and scratch registers displaced true carry returns (grm-etbh.3).
+		 */
 		public int afterPass;
 		/** Bits over RC/RZ/RN: some caller branches on the flag before writing it. */
 		public int afterBranch;
@@ -183,7 +194,8 @@ public final class ParamReturnEvidence {
 
 		boolean sameSummary(FnEvidence o) {
 			return inMask == o.inMask && inWide == o.inWide && inNarrow == o.inNarrow &&
-				outMask == o.outMask && carryIn == o.carryIn && carry == o.carry &&
+				outMask == o.outMask && outPartial == o.outPartial &&
+				carryIn == o.carryIn && carry == o.carry &&
 				returns == o.returns && retM == o.retM && retX == o.retX &&
 				highWrite == o.highWrite &&
 				complete == o.complete && zpIn.equals(o.zpIn) &&
@@ -197,6 +209,7 @@ public final class ParamReturnEvidence {
 			inWide = o.inWide;
 			inNarrow = o.inNarrow;
 			outMask = o.outMask;
+			outPartial = o.outPartial;
 			carryIn = o.carryIn;
 			carry = o.carry;
 			returns = o.returns;
@@ -275,7 +288,10 @@ public final class ParamReturnEvidence {
 	 * caller; the carry when it is written on every path AND some caller branches on it). With
 	 * several confirmed results the value register wins (A, then X, then Y) and the others, carry
 	 * included, are named in comments; carry is the return only when it is the sole confirmed
-	 * result (owner ruling, grm-etbh). Zero-page inputs are comment-only.
+	 * result (owner ruling, grm-etbh). A register that some path leaves alone is no return unless it
+	 * is also a parameter: the signature would have nothing to say where that path's value comes
+	 * from ({@code return in_Y}), and it is nearly always scratch (grm-etbh.3). Zero-page inputs are
+	 * comment-only.
 	 */
 	public static Proposal propose(FnEvidence e, boolean is65816) {
 		boolean complete = e.complete && e.analyzed;
@@ -300,13 +316,19 @@ public final class ParamReturnEvidence {
 			params.add(n);
 		}
 		List<String> confirmed = new ArrayList<>();
+		List<String> comments = new ArrayList<>();
 		for (int r = 0; r < 3; r++) {
-			if ((e.outMask & (1 << r)) != 0 && (e.afterRead & (1 << r)) != 0) {
+			if ((e.outMask & (1 << r)) == 0 || (e.afterRead & (1 << r)) == 0) {
+				continue;
+			}
+			if ((e.outPartial & ~e.inMask & (1 << r)) != 0) {
+				comments.add("May change " + names[r] + " (read by callers)");
+			}
+			else {
 				confirmed.add(names[r]);
 			}
 		}
 		boolean carryConfirmed = e.carryWritten() && (e.afterBranch & (1 << RC)) != 0;
-		List<String> comments = new ArrayList<>();
 		String ret = null;
 		if (!confirmed.isEmpty()) {
 			ret = confirmed.get(0);
@@ -1181,7 +1203,7 @@ public final class ParamReturnEvidence {
 			int[] nr = t.r.clone();
 			for (int d = 0; d < 3; d++) {
 				if (a.copy[d] >= 0) {
-					nr[d] = t.r[a.copy[d]];
+					nr[d] = t.r[a.copy[d]] & ~KEPT; // KEPT is about the register itself
 				}
 				else if ((a.writeMask & (1 << d)) != 0) {
 					nr[d] = CHG;
@@ -1235,7 +1257,7 @@ public final class ParamReturnEvidence {
 			}
 			for (int d = RX; d <= RY; d++) {
 				if ((a.narrowMask & (1 << d)) != 0 && wideIndexEntry && !restoresStatus) {
-					nr[d] = CHG;
+					nr[d] = (nr[d] & ((1 << d) | KEPT)) != 0 ? CHG | KEPT : CHG;
 				}
 			}
 			System.arraycopy(nr, 0, t.r, 0, 3);
@@ -1271,7 +1293,9 @@ public final class ParamReturnEvidence {
 			}
 			for (int r = 0; r < 3; r++) {
 				if ((s.outMask & (1 << r)) != 0) {
-					t.r[r] = CHG;
+					boolean kept =
+						(s.outPartial & (1 << r)) != 0 && (t.r[r] & ((1 << r) | KEPT)) != 0;
+					t.r[r] = kept ? CHG | KEPT : CHG;
 				}
 			}
 			if (s.returns > 0) {
@@ -1313,6 +1337,9 @@ public final class ParamReturnEvidence {
 				int m = t.r[r];
 				if (m != (1 << r)) {
 					ce.outMask |= 1 << r;
+					if ((m & ((1 << r) | KEPT)) != 0) {
+						ce.outPartial |= 1 << r;
+					}
 					for (int s = 0; s < 3; s++) {
 						if (s != r && (m & (1 << s)) != 0) {
 							ce.inMask |= 1 << s;
