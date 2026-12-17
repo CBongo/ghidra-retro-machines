@@ -154,6 +154,8 @@ public final class ParamReturnEvidence {
 		public int outMask;
 		/** Subset of {@link #outMask}: a return may still leave its entry value, or its low half. */
 		public int outPartial;
+		/** A return leaves these at exactly their entry value; another one may not. */
+		private int untouched;
 		public boolean carryIn;
 		/** Union of {@code C_*} bits over the returns. */
 		public int carry = C_ENTRY;
@@ -1507,7 +1509,11 @@ public final class ParamReturnEvidence {
 						}
 					}
 				}
+				else {
+					ce.untouched |= 1 << r;
+				}
 			}
+			ce.outPartial |= ce.outMask & ce.untouched; // separate returns, one leaving it alone
 			ce.carry |= t.c;
 			ce.retPair |= t.pair;
 			unwUnion.or(t.unw);

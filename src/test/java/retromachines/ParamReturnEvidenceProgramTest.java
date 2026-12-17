@@ -370,4 +370,18 @@ public class ParamReturnEvidenceProgramTest extends AbstractProgramTest {
 			assertEquals(java.util.Set.of(0x10), e.zpWord);
 		});
 	}
+
+	@Test
+	public void registerLeftAloneAtASeparateReturnIsNotTheReturn() throws Exception {
+		eachLanguage(() -> {
+			// LDA $20 / BNE +1 / RTS / LDY #5 / RTS: two returns, the first leaves Y alone
+			fn("0x8000", "a5 20 d0 01 60 a0 05 60");
+			fn("0x8100", "20 00 80 8c 00 03 60"); // JSR / STY $0300 / RTS
+			Proposal p = ParamReturnEvidence
+					.propose(ev(ParamReturnEvidence.analyze(program), "0x8000"), false);
+			assertEquals(null, p.ret());
+			assertTrue(p.comments().toString(),
+				p.comments().contains("May change Y (read by callers)"));
+		});
+	}
 }
