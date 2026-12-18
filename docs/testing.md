@@ -121,7 +121,7 @@ auto-accept.** Read the diff first and confirm the new behavior is intended; onl
 bless, and only the specific chunk you reviewed. Blessing to make a red suite green without
 understanding the diff defeats the entire suite.
 
-For a real-ROM dump diff, run `python -I tools/banktest/dumpdiff.py <row-id> <candidate.dump>` first
+For a real-ROM dump diff, run `python -I tools/banktest/py/dumpdiff.py <row-id> <candidate.dump>` first
 (or `--commit REV <row-id>` on a past bless): it separates count movement and sample-window cap
 slide (`sample.*` lines that fell off or came in at the cap boundary, proved from the dump's
 `.truncated N of M` marker) from the real content changes, and prints those in full with a verdict
@@ -214,9 +214,9 @@ chunk holding it is not the one you would guess from the script's subject:
 |---|---|---|---|
 | `RunFromElsewhereTransfer.java` | `rfemanual` | `c64-recovery` | `-preScript` (before auto-analysis, so the manual carve precedes `CopyLoopAnalyzer`'s) |
 | `FixSkipInstructions.java` | `nesskiptest` | `nes-banking` | `-postScript` (the offcut conflict it repairs does not exist until after disassembly) |
-| `tools/banktest/AssertBankOrderIndependence.java` | `nesskiptest` | `nes-banking` | second `-postScript`, run POST-verify (after `VerifyBankTest.java`'s dump) so it perturbs the program only once the golden-compared artifact is already taken (bead grm-q39f) |
-| `tools/banktest/SetAnalyzerEnabled.java` | `nesbanktest` (via `run_census`) | `nes-banking` | `-preScript`, forces "NES Bank State" off before auto-analysis on the census's "off" leg (bead grm-8uaz) |
-| `tools/banktest/BaseSpaceCensus.java` | `nesbanktest` (via `run_census`) | `nes-banking` | `-postScript`, on BOTH of `run_census`'s imports, counting base-space instructions/functions and reporting the analyzer's current on/off state |
+| `tools/banktest/verify/AssertBankOrderIndependence.java` | `nesskiptest` | `nes-banking` | second `-postScript`, run POST-verify (after `VerifyBankTest.java`'s dump) so it perturbs the program only once the golden-compared artifact is already taken (bead grm-q39f) |
+| `tools/banktest/setup/SetAnalyzerEnabled.java` | `nesbanktest` (via `run_census`) | `nes-banking` | `-preScript`, forces "NES Bank State" off before auto-analysis on the census's "off" leg (bead grm-8uaz) |
+| `tools/banktest/census/BaseSpaceCensus.java` | `nesbanktest` (via `run_census`) | `nes-banking` | `-postScript`, on BOTH of `run_census`'s imports, counting base-space instructions/functions and reporting the analyzer's current on/off state |
 
 Each also asserts on the script's own verdict line by grepping the headless log, because that line
 falls outside the `BANKDUMP` markers and so is invisible to `VerifyBankTest`.
@@ -1069,7 +1069,7 @@ it is never a `run-banktest.sh` chunk (whose `all` would otherwise pull it in).
   different, self-consistent decodings of the same bytes, and whichever lands first wins. There
   is no configuration workaround — forcing single-threaded analysis
   (`-Dcpu.core.override=1`) changes the values and lowers the rate but does not remove it.
-  Diagnose with `tools/banktest/DeterminismProbe.java`.
+  Diagnose with `tools/banktest/probe/DeterminismProbe.java`.
 - **Hash-pinned identity:** `tools/banktest/realrom/manifest.tsv` — documented in
   `tools/banktest/realrom/README.md`, which also explains why the manifest carries no `#`
   preamble — pins each title by whole-file

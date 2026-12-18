@@ -22,7 +22,7 @@ Real ROMs imported headless through this extension's `NesRomLoader` with default
 auto-analysis (which includes the `NES Bank State` analyzer, `BoardBankAnalyzer`). The
 loader auto-selects the descriptor from the iNES mapper byte — no override — so mapper 4
 → `nes-mmc3.map`, mapper 2 → `nes-uxrom.map`. Counts come from a read-only post-script,
-[`tools/banktest/OverlayScaleMeasure.java`](../tools/banktest/OverlayScaleMeasure.java),
+[`tools/banktest/setup/OverlayScaleMeasure.java`](../tools/banktest/OverlayScaleMeasure.java),
 driven by [`tools/banktest/measure-overlay-scale.sh`](../tools/banktest/measure-overlay-scale.sh)
 against the per-worktree isolated extension install in `build/ghidra-home`. See
 [Reproduction](#reproduction) for the exact command. Ghidra 12.1.2.

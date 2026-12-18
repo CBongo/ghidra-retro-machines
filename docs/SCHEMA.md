@@ -814,7 +814,7 @@ up newly shipped labels. It has two options, *Apply symbol sets* and *Apply stru
 Regression coverage is the headless `descannotationtest` fixture (`descriptors` chunk): it
 deletes a descriptor label, replaces another with a `USER_DEFINED` one, and re-runs the
 analyzer one-shot with the recorded choice both declining and then absent
-(`tools/banktest/AssertDescriptorReanalysis.java`).
+(`tools/banktest/verify/AssertDescriptorReanalysis.java`).
 
 ## Types: struct, flags, and enum kinds
 

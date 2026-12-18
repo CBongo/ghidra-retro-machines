@@ -115,7 +115,7 @@ public class DescriptorCopyHintAnalyzerTest extends AbstractBundledLanguageTest 
 		}
 	}
 
-	/** The synthetic KERNAL of {@code tools/banktest/mkromtest.py}: {@code byte[i] = i & 0xFF}, so
+	/** The synthetic KERNAL of {@code tools/banktest/fixtures/mkromtest.py}: {@code byte[i] = i & 0xFF}, so
 	 *  {@code $E3A2} reads {@code $A2} and CHRGET's 24 bytes are the run {@code $A2..$B9}. */
 	private static byte[] expectedChrget() {
 		byte[] expected = new byte[CHRGET_LEN];

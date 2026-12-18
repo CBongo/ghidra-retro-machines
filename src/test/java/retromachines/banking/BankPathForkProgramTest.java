@@ -46,7 +46,7 @@ import retromachines.banking.strategy.MemoryLatchBankSwitchStrategy;
 /**
  * Tier-2 {@code ProgramBuilder} coverage of {@link BankDataflowEngine}'s path forking (bead
  * {@code grm-wul}, shipped in commit fc059e6 with only E2E golden coverage via
- * {@code tools/banktest/mknesbanktest.py}'s {@code make_prg_fork()}/{@code make_prg_forkbudget()}
+ * {@code tools/banktest/fixtures/mknesbanktest.py}'s {@code make_prg_fork()}/{@code make_prg_forkbudget()}
  * fixtures). Bead {@code grm-9qm2} adds JUnit coverage at the engine level, calling the
  * package-private {@link BankDataflowEngine#runDataflow} directly with a hand-built
  * {@link BoardDescriptorModel.BoardModel} and a {@link BankStrategyRegistry.ConfiguredMechanism}

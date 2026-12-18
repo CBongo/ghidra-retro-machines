@@ -1,6 +1,6 @@
-"""Shared helpers for the tools/recon scripts: byte-level 6502 decoding (iNES parsing and ROM finding live in tools/banktest/romlib.py and are re-exported here).
+"""Shared helpers for the tools/recon scripts: byte-level 6502 decoding (iNES parsing and ROM finding live in tools/banktest/py/romlib.py and are re-exported here).
 
-The opcode table is NOT defined here: it is tools/banktest/dis6502.py's (`OPS`, `MODES`, `fmt`),
+The opcode table is NOT defined here: it is tools/banktest/py/dis6502.py's (`OPS`, `MODES`, `fmt`),
 imported by path so that there is exactly one 6502 decode table in the repo (see AGENTS.md,
 "Analysis scripts: look in tools/ first"). Addressing-mode names are dis6502's (izx/izy for
 (zp,X)/(zp),Y). Official NMOS opcodes only; undocumented opcodes decode to None.
@@ -14,7 +14,7 @@ because `python -I` drops the script directory):
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest', 'py'))
 import dis6502  # noqa: E402  (path set up just above)
 import romlib  # noqa: E402
 from romlib import cpu_of, parse_ines  # noqa: E402,F401  (moved to romlib; re-exported for importers)

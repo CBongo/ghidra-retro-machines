@@ -36,7 +36,7 @@ $8000-$BFFF); indirect jumps (JMP (x)), RTS-trick dispatch and jump tables are N
 two banks can look identical while a table they index differs.  Calls into the fixed bank end a
 path (fixed code is shared by definition).  The linear sweep that finds sites can desync on
 inline data, missing or inventing sites (hence --reach).  No NMI-vs-main-loop placement.
-Opcodes: the shared tools/banktest/dis6502.py table, official NMOS only.
+Opcodes: the shared tools/banktest/py/dis6502.py table, official NMOS only.
 """
 import collections
 import os

@@ -5,7 +5,7 @@ Usage:
   python -I tools/recon/nosites_classify.py <none_full.txt> <ibc.txt> [--detail]
 
 <none_full.txt>  distinct `SLC ...` bodies (prefix stripped) of the census's kind=none lines.
-<ibc.txt>        `IBC ...` lines (prefix stripped) from tools/banktest/IndexBackChainProbe.java over
+<ibc.txt>        `IBC ...` lines (prefix stripped) from tools/banktest/bankprobe/IndexBackChainProbe.java over
                  the same sites (GRM_BACKCHAIN_SITES = `<program> <addr>` lines).
 Prints one line per site: row, site, fn, heuristic shape, and the chain nearest-first
 (--detail: whole chain). The shape is a LEAD for a human/agent read, not a verdict:

@@ -27,7 +27,7 @@
 #               switch); $A000/$E000 unchanged -- WA000 and WE000 are therefore
 #               IDENTICAL across both memory.layouts[] entries below and get
 #               invariant-hoisted by DescriptorSupport.planWindows (no _M-qualified
-#               overlay names for them; see tools/banktest/mknesbanktest.py's mmc3
+#               overlay names for them; see tools/banktest/fixtures/mknesbanktest.py's mmc3
 #               fixture, which exercises exactly this).
 #   MMC3's scanline IRQ counter registers ($C000-$FFFF even/odd writes) are NOT
 #   modeled: they alias the same CPU addresses as the WC000/WE000 PRG windows, but

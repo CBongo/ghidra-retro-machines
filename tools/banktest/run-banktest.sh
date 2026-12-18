@@ -297,12 +297,12 @@ cache_key() {
 		printf 'fixture:'; sha256sum "$fixture" | cut -d' ' -f1
 		printf 'loader:%s\n' "$loader"
 		printf 'opts:%s\n' "$(normalize_opts "$extra")"
-		printf 'dumpscript:'; sha256sum "$SCRIPT_DIR/VerifyBankTest.java" | cut -d' ' -f1
+		printf 'dumpscript:'; sha256sum "$SCRIPT_DIR/verify/VerifyBankTest.java" | cut -d' ' -f1
 		# VerifyBankTest's criteria live in companion classes (VerifyBase, Verify*Criteria; bead
 		# grm-rx1i.17) that the script bundle compiles with it -- an edit to one changes the dump
 		# and the verdicts just as an edit to VerifyBankTest.java does, so each must move the key.
 		# Globbed, so a companion added later is covered the day it is added.
-		for companion in "$SCRIPT_DIR"/VerifyBase.java "$SCRIPT_DIR"/Verify*Criteria.java; do
+		for companion in "$SCRIPT_DIR"/verify/VerifyBase.java "$SCRIPT_DIR"/verify/Verify*Criteria.java; do
 			[ -f "$companion" ] || continue
 			printf 'dumpcompanion:%s:' "$(basename "$companion")"
 			sha256sum "$companion" | cut -d' ' -f1
@@ -358,7 +358,7 @@ cache_key() {
 
 generate() {
 	local generator="$1" destination="$2"
-	"$PYTHON" "$SCRIPT_DIR/$generator" "$destination" || {
+	"$PYTHON" "$SCRIPT_DIR/fixtures/$generator" "$destination" || {
 		echo "FAIL: $generator" >&2
 		exit 1
 	}
@@ -555,7 +555,7 @@ flush_subqueue() {
 		-loader "$loader" \
 		$extra \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-postScript VerifyBankTest.java
+		-postScript verify/VerifyBankTest.java
 	local status=$?
 
 	# Split the batch log into one file per fixture at each "IMPORTING: file:///.../<basename>"
@@ -600,8 +600,8 @@ flush_subqueue() {
 # because normalize_opts hashes $4's file arguments for the candidate cache, which is
 # meaningless (and would mangle key:value script args) for $5.
 #
-# $6 carries analyzeHeadless arguments placed AFTER "-postScript VerifyBankTest.java" --
-# today only "-postScript AssertBankOrderIndependence.java" (bead grm-q39f). This slot has to
+# $6 carries analyzeHeadless arguments placed AFTER "-postScript verify/VerifyBankTest.java" --
+# today only "-postScript verify/AssertBankOrderIndependence.java" (bead grm-q39f). This slot has to
 # come after the dump, never before it: a postScript running here perturbs the program (it
 # retracts and re-derives bank comments to test order-independence), and VerifyBankTest's dump
 # is the golden-compared artifact -- it must observe the program exactly as every OTHER
@@ -702,7 +702,7 @@ run_one_import() {
 		$extra \
 		$hargs \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-postScript VerifyBankTest.java \
+		-postScript verify/VerifyBankTest.java \
 		$pargs
 	local status=$?
 	if [ "$status" -eq 124 ]; then
@@ -890,16 +890,16 @@ run_census() {
 		-import "$(native "$fixture")" \
 		-loader "$loader" \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-postScript BaseSpaceCensus.java \
+		-postScript census/BaseSpaceCensus.java \
 		</dev/null >"$log_on" 2>&1
 
 	echo "== $name: census import #2/2 (analyzer OFF, via SetAnalyzerEnabled.java) via analyzeHeadless ($loader) =="
 	"$GHIDRA_HEADLESS" "$(native "$proj_off")" headless \
 		-import "$(native "$fixture")" \
 		-loader "$loader" \
-		-preScript SetAnalyzerEnabled.java analyzer:NES_Bank_State enabled:false \
+		-preScript setup/SetAnalyzerEnabled.java analyzer:NES_Bank_State enabled:false \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-postScript BaseSpaceCensus.java \
+		-postScript census/BaseSpaceCensus.java \
 		</dev/null >"$log_off" 2>&1
 
 	# Headless wraps script println output as "INFO  <Script.java>> <msg> (GhidraScript)" --
@@ -1011,7 +1011,7 @@ if selected c64-recovery; then
 	# grm-arbi.2: the Forth thread analyzer; its config arrives through a Program-Info property set
 	# by a -preScript (the descriptor route is grm-arbi.3).
 	run_one forthtest "$WORK/prg/forthtest.prg" C64PrgLoader "" \
-		"-preScript SetProgramInfo.java key:Retro_Machines.Forth_Config file:$(native "$WORK/prg/forthtest.forth.json")"
+		"-preScript setup/SetProgramInfo.java key:Retro_Machines.Forth_Config file:$(native "$WORK/prg/forthtest.forth.json")"
 	run_one copyfar "$WORK/prg/copyfar.prg" C64PrgLoader
 	run_one copychain "$WORK/prg/copychain.prg" C64PrgLoader
 
@@ -1376,7 +1376,7 @@ if selected descriptors; then
 		rm -f "$export_yaml"
 		unplant_overlay descexportedtest.yaml
 		GRM_NO_CACHE=1 run_one descexporttest "$WORK/nes/descexporttest.nes" NesRomLoader "" "" \
-			"-postScript SeedExportAnnotations.java -postScript ExportGameDescriptor.java out:$(native "$export_yaml") id:descexportedtest note:exported_by_descexporttest overwrite:true"
+			"-postScript setup/SeedExportAnnotations.java -postScript ExportGameDescriptor.java out:$(native "$export_yaml") id:descexportedtest note:exported_by_descexporttest overwrite:true"
 		if [ -f "$WORK/descexporttest.log" ]; then
 			if ! grep -q "SEEDEXPORT ok=true" "$WORK/descexporttest.log"; then
 				echo "FAIL: SeedExportAnnotations did not complete (grm-hb6.17)"
@@ -1402,7 +1402,7 @@ if selected descriptors; then
 			plant_overlay descexportedtest.yaml
 			GRM_KEY_INPUTS="$export_yaml"
 			run_one descreimporttest "$WORK/nes/descreimporttest.nes" NesRomLoader "" "" \
-				"-postScript AssertExportedAnnotations.java"
+				"-postScript verify/AssertExportedAnnotations.java"
 			unset GRM_KEY_INPUTS
 			unplant_overlay descexportedtest.yaml
 			if [ -f "$WORK/descreimporttest.log" ]; then
@@ -1474,7 +1474,7 @@ if selected descriptors; then
 	# AssertDescriptorReanalysis.java (post-verify, so the golden is the pre-mutation import)
 	# deletes/replaces descriptor labels and asserts the analyzer restores / leaves them.
 	run_one descannotationtest "$WORK/nes/descannotationtest.nes" NesRomLoader "" "" \
-		"-postScript AssertDescriptorReanalysis.java"
+		"-postScript verify/AssertDescriptorReanalysis.java"
 	if [ -f "$WORK/descannotationtest.log" ]; then
 		if ! grep -q 'DESCREANALYSIS verdict=PASS' "$WORK/descannotationtest.log"; then
 			echo "FAIL: DescriptorAnnotationAnalyzer one-shot check failed (grm-hb6.16):"
@@ -1664,7 +1664,7 @@ if selected nes-banking; then
 	# the shape is Wizards & Warriors (U) $BC05/$BC08.
 	#
 	# $5 is run_one's slot for non-loader headless arguments and is placed BEFORE
-	# -postScript VerifyBankTest.java, so the repair happens first and VerifyBankTest observes
+	# -postScript verify/VerifyBankTest.java, so the repair happens first and VerifyBankTest observes
 	# the repaired program. function:true is the default, stated explicitly because S6 asserts
 	# on it: a recovered entry that is not a function belongs to no body and is never analyzed.
 	#
@@ -1675,7 +1675,7 @@ if selected nes-banking; then
 	# so it perturbs the program only after the golden-compared artifact has already been taken.
 	run_one nesskiptest "$WORK/nes/nesskiptest.nes" NesRomLoader "" \
 		"-postScript FixSkipInstructions.java function:true" \
-		"-postScript AssertBankOrderIndependence.java"
+		"-postScript verify/AssertBankOrderIndependence.java"
 	# The script's own verdict line, which lives outside the dump markers so VerifyBankTest
 	# cannot assert on it -- and it is the only place the WEAK candidate is visible at all,
 	# since not applying it leaves nothing in the program to observe. The counts pin the whole

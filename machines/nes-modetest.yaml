@@ -16,7 +16,7 @@
 # prg_mode, each defining W8000 and WC000, with the switchable/fixed roles swapped between
 # them. No window is invariant across both layouts (unlike MMC3's WA000/WE000), so this
 # board exercises ONLY the mode-varying path, not invariant-hoisting -- see
-# tools/banktest/mknesbanktest.py's nesmodetest fixture for the analyzer-facing scenario
+# tools/banktest/fixtures/mknesbanktest.py's nesmodetest fixture for the analyzer-facing scenario
 # this shape sets up.
 #
 # Wired into tools/banktest/run-banktest.sh / VerifyBankTest.java goldens (bead grm-qvi):

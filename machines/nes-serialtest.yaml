@@ -5,7 +5,7 @@
 # NO real nes-mmc1.yaml board descriptor exists yet -- that is the NEXT bead (grm-hsv.2),
 # which will need a Metroid-shaped (128 KiB, 8 x 16 KiB) fixture whose commit values are
 # far less friendly than this synthetic board's (deferred/mailbox provenance, computed
-# values). See tools/banktest/mknesbanktest.py's nesserialtest fixture(s) for the
+# values). See tools/banktest/fixtures/mknesbanktest.py's nesserialtest fixture(s) for the
 # analyzer-facing scenarios this board sets up (F-reset, F-unrolled, F-noncanonical,
 # F-chr-discard, F-loop, F-unresolvable, F-partial-bit7).
 #

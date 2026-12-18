@@ -30,7 +30,7 @@ game:
     # Whole-file SHA-256, copied from the metroid_u row of tools/banktest/realrom/manifest-gme.tsv.
     file_sha256: "88ad02b0b53012712f3c773a62073847551cec191aeda5d3ec19b22b594640eb"
   provenance: "Owner's hand reverse-engineering (human TODO 1.16, 2026-11-08) and the agent's
-    byte check against the pinned metroid_u image with tools/banktest/dis6502.py; design settled
+    byte check against the pinned metroid_u image with tools/banktest/py/dis6502.py; design settled
     2026-11-14 on grm-5tl.20.3."
 
 banking:

@@ -25,7 +25,7 @@ Heuristic limits (read results as leads, not facts):
     data coincidences.
   * Writer counts are byte-pattern matches (e.g. 85 24) validated only by a plausible preceding
     decode, so they include data coincidences; they say nothing about NMI vs main-loop placement.
-Opcode decoding is the shared tools/banktest/dis6502.py table via tools/recon/rom6502.py.
+Opcode decoding is the shared tools/banktest/py/dis6502.py table via tools/recon/rom6502.py.
 """
 import collections
 import hashlib

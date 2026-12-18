@@ -264,7 +264,7 @@ landed, and step 2's mechanic changed on the way — see the §2 banner.
    readable off the `LDA` exactly as the destination is off the `STA`:
    `LoopIdioms.overlayWriteTarget` generalized to `overlayAccessTarget(access, base, len,
    polarity)` and called twice, once per polarity. What was genuinely missing was a fixture, not a
-   mechanism — `copybankedsrc.prg` (tools/banktest/mkcopytest.py), a loop that pins `CHAREN=0`
+   mechanism — `copybankedsrc.prg` (tools/banktest/fixtures/mkcopytest.py), a loop that pins `CHAREN=0`
    itself and copies the character ROM down to `$C000`, run both without and with
    `-loader-chargenRom`.
 

@@ -28,7 +28,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "banktest"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "banktest" / "py"))
 from probediff import extract_lines  # noqa: E402  # shared de-wrapper, after the path insert
 
 BOUND = re.compile(r"JTBOUND (\S+)\.nes (\S+) .*?bounded \d+ -> (\d+) entries")

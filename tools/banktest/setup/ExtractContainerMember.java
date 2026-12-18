@@ -1,0 +1,120 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// Real-ROM tier container rows (bead grm-t3n.3): writes ONE member of a container image to a
+// file. Run by tools/banktest/realrom-test.sh as a program-less headless script (no -import),
+// with three script args: <container path> <member name> <output path>.
+//
+// The container is mounted through D64FileSystem (the same adapter `analyzeHeadless -import
+// x.d64 -recursive` uses), so the bytes are exactly what the loader would have been handed,
+// including the synthetic EA_BOOT_IMAGE.prg member (grm-t3n.6). The shell side then pins the
+// extracted bytes by their own sha256 and imports them as a plain file named after the row id.
+// Nested members (bead grm-1.10.18): a member of the form `outer::inner[::inner...]` walks Ghidra's
+// FSRL nesting instead -- the container is opened with whatever file system probes it (a .zip),
+// `outer` is looked up in it, that file is itself opened as a file system (a DOS 3.3 / ProDOS .dsk
+// via Dos33FileSystemFactory/ProdosFileSystemFactory), and `inner` is looked up there. A final
+// segment of `?` lists that level (names and sizes) instead of extracting, for choosing a member.
+// Parentheses in the member travel as ~lp~ and ~rp~ (the headless .bat launcher chokes on them).
+// Prints `EXTRACT OK <size>` on success; any failure throws, which the runner reports.
+//@category RetroMachines.Test
+
+package setup;
+
+import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+
+import ghidra.app.script.GhidraScript;
+import ghidra.formats.gfilesystem.FSRL;
+import ghidra.formats.gfilesystem.FileSystemService;
+import ghidra.formats.gfilesystem.GFile;
+import ghidra.formats.gfilesystem.GFileSystem;
+import retromachines.cbm.D64FileSystem;
+
+public class ExtractContainerMember extends GhidraScript {
+
+	@Override
+	protected void run() throws Exception {
+		String[] a = getScriptArgs();
+		if (a.length != 3) {
+			throw new IllegalArgumentException("usage: <container> <member> <output>");
+		}
+		// analyzeHeadless.bat breaks on a parenthesis in an argument, so the runner passes `~lp~`
+		// and `~rp~` for them (extract_member in realrom-test.sh).
+		a[1] = a[1].replace("~lp~", "(").replace("~rp~", ")");
+		FileSystemService fss = FileSystemService.getInstance();
+		FSRL container = fss.getLocalFSRL(new File(a[0]));
+		if (a[1].indexOf("::") < 0) {
+			try (D64FileSystem fs =
+				fss.mountSpecificFileSystem(container, D64FileSystem.class, monitor)) {
+				GFile f = fs.lookup(a[1]);
+				if (f == null) {
+					throw new IllegalArgumentException("no member '" + a[1] + "' in " + a[0]);
+				}
+				write(fs, f, a[2], null);
+			}
+			return;
+		}
+		String[] parts = a[1].split("::");
+		FSRL current = container;
+		for (int i = 0; i < parts.length; i++) {
+			try (GFileSystem fs = fss.openFileSystemContainer(current, monitor)) {
+				if (fs == null) {
+					throw new IllegalArgumentException("no file system in " + current);
+				}
+				if (parts[i].equals("?")) {
+					for (GFile g : fs.getListing(null)) {
+						println("MEMBER " + g.getName() + " " + g.getLength());
+					}
+					return;
+				}
+				GFile f = fs.lookup(parts[i]);
+				if (f == null) {
+					throw new IllegalArgumentException(
+						"no member '" + parts[i] + "' in " + current);
+				}
+				if (i == parts.length - 1) {
+					write(fs, f, a[2], parts[i]);
+					return;
+				}
+				current = f.getFSRL();
+			}
+		}
+	}
+
+	/**
+	 * Writes the member. When {@code name} ends {@code #TTAAAA} (a ProDOS type and aux type, as the
+	 * Apple file systems here name their files) the bytes are wrapped as AppleSingle, because the
+	 * runner imports a plain file named after the row id and the load address would otherwise be
+	 * lost; the manifest's member_sha256 then pins that wrapped form.
+	 */
+	private void write(GFileSystem fs, GFile f, String out, String name) throws Exception {
+		try (InputStream in = fs.getInputStream(f, monitor)) {
+			byte[] data = in.readAllBytes();
+			if (name != null && name.matches(".*#[0-9A-Fa-f]{6}$")) {
+				int type = Integer.parseInt(name.substring(name.length() - 6, name.length() - 4), 16);
+				int aux = Integer.parseInt(name.substring(name.length() - 4), 16);
+				java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(58 + data.length);
+				b.putInt(0x00051600).putInt(0x00020000).put(new byte[16]).putShort((short) 2);
+				b.putInt(11).putInt(50).putInt(8);
+				b.putInt(1).putInt(58).putInt(data.length);
+				b.putShort((short) 0xC3).putShort((short) type).putInt(aux).put(data);
+				data = b.array();
+			}
+			Files.write(new File(out).toPath(), data);
+			println("EXTRACT OK " + data.length);
+		}
+	}
+}

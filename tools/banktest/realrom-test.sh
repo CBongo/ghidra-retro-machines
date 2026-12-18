@@ -1210,7 +1210,7 @@ grm_print_identity_banners ab row
 prescript_content_hash() {
 	local ps="${REALROM_EXTRA_PRESCRIPT:-}" f script="" arg val
 	[ -n "$ps" ] || return 0
-	for f in "${ps%% *}" "$SCRIPT_DIR/${ps%% *}"; do
+	for f in "${ps%% *}" "$SCRIPT_DIR/$(grm_script_rel "${ps%% *}")"; do
 		[ -f "$f" ] && { script="$(sha256sum "$f" | cut -d' ' -f1)"; break; }
 	done
 	[ -n "$script" ] || { printf 'unresolved'; return 0; }
@@ -1255,17 +1255,17 @@ realrom_cache_key() {
 		# only when set, so every existing (member-less) row keeps its exact key.
 		if [ -n "$member" ]; then
 			printf 'member:%s:%s\n' "$member" "$member_sha"
-			sha256sum "$SCRIPT_DIR/ExtractContainerMember.java" | cut -d' ' -f1
+			sha256sum "$SCRIPT_DIR/setup/ExtractContainerMember.java" | cut -d' ' -f1
 		fi
 		# WHICHEVER dump script this row actually uses. Hardcoding RealRomDump.java here
 		# would let a SNES golden be served from a cache entry that predates a change to
 		# SnesRealRomDump.java -- into a `bless`, in the worst case (bead grm-9nxj.15).
 		printf 'dumpscript:%s:' "$ROM_DUMP_SCRIPT"
-		sha256sum "$SCRIPT_DIR/$ROM_DUMP_SCRIPT" | cut -d' ' -f1
+		sha256sum "$SCRIPT_DIR/$(grm_script_rel "$ROM_DUMP_SCRIPT")" | cut -d' ' -f1
 		# Both dump scripts compile against this shared helper (grm-x4y1.6); an edit to it
 		# alone changes every dump, so it must move the key too.
 		printf 'dumpsupport:'
-		sha256sum "$SCRIPT_DIR/RealRomDumpSupport.java" | cut -d' ' -f1
+		sha256sum "$SCRIPT_DIR/support/RealRomDumpSupport.java" | cut -d' ' -f1
 		printf 'ext:%s\n' "$EXT_ID"
 		# The TOOLCHAIN that produces the dump, not just the extension that steers it (bead
 		# grm-kt44). Every other term here describes this repo; without this one a run against a
@@ -1315,8 +1315,8 @@ realrom_cache_key() {
 			if [ -n "${!v+x}" ]; then
 				printf 'dumpenv:%s=%s\n' "$v" "${!v}"
 			fi
-		done < <(grep -oh 'getenv("GRM_[A-Za-z0-9_]*")' "$SCRIPT_DIR/$ROM_DUMP_SCRIPT" \
-				"$SCRIPT_DIR/RealRomDumpSupport.java" | sed 's/getenv("\(.*\)")/\1/' | sort -u)
+		done < <(grep -oh 'getenv("GRM_[A-Za-z0-9_]*")' "$SCRIPT_DIR/$(grm_script_rel "$ROM_DUMP_SCRIPT")" \
+				"$SCRIPT_DIR/support/RealRomDumpSupport.java" | sed 's/getenv("\(.*\)")/\1/' | sort -u)
 	} | sha256sum | cut -d' ' -f1
 }
 
@@ -1535,8 +1535,12 @@ rr_headless_args() {
 	RR_ARGS+=($opts)
 	RR_ARGS+=(-scriptPath "$(native "$SCRIPT_DIR")")
 	# shellcheck disable=SC2206
-	[ -z "${REALROM_EXTRA_PRESCRIPT:-}" ] || RR_ARGS+=(-preScript $REALROM_EXTRA_PRESCRIPT)
-	RR_ARGS+=(-postScript "$ROM_DUMP_SCRIPT")
+	if [ -n "${REALROM_EXTRA_PRESCRIPT:-}" ]; then
+		local -a pre_words
+		read -r -a pre_words <<< "$REALROM_EXTRA_PRESCRIPT"
+		RR_ARGS+=(-preScript "$(grm_script_rel "${pre_words[0]}")" "${pre_words[@]:1}")
+	fi
+	RR_ARGS+=(-postScript "$(grm_script_rel "$ROM_DUMP_SCRIPT")")
 	# REALROM_EXTRA_POSTSCRIPT runs one more script (e.g. BankReachProbe.java) on the same
 	# import, so a diagnostic does not cost a second analysis (~7s median per row, worst ~52s --
 	# grm-yfma). Goldens are unaffected:
@@ -1553,7 +1557,7 @@ rr_headless_args() {
 	IFS=';' read -r -a entries <<< "${REALROM_EXTRA_POSTSCRIPT:-}"
 	for entry in "${entries[@]}"; do
 		read -r -a words <<< "$entry"
-		[ "${#words[@]}" -eq 0 ] || RR_ARGS+=(-postScript "${words[@]}")
+		[ "${#words[@]}" -eq 0 ] || RR_ARGS+=(-postScript "$(grm_script_rel "${words[0]}")" "${words[@]:1}")
 	done
 }
 
@@ -1835,7 +1839,7 @@ extract_member() {
 	run_headless_timed 1 "extract $id" "$log" "$(native "$proj")" \
 		"$GHIDRA_HEADLESS" "$(native "$proj")" headless \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-preScript ExtractContainerMember.java "$(native "$container")" "$member" "$(native "$out")" \
+		-preScript setup/ExtractContainerMember.java "$(native "$container")" "$member" "$(native "$out")" \
 		-deleteProject >&2
 	if [ ! -s "$out" ]; then
 		echo "    FAIL: could not extract member '$member' from $container (log: $log)" >&2

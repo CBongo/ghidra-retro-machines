@@ -145,6 +145,24 @@ grm_settings_base_fallback() {
 	fi
 }
 
+# The -postScript/-preScript name for a Ghidra script, relative to the tools/banktest script root
+# (bead grm-isaz.4). The scripts live in subdirectories by kind (probe/, bankprobe/, census/,
+# dump/, setup/, verify/, support/) and Ghidra resolves a script by its path under -scriptPath,
+# not recursively, so a bare `BankReachProbe.java` must be passed as `bankprobe/BankReachProbe.java`.
+# Users, manifests and platforms.tsv keep writing bare names; every invocation site resolves them
+# here. A name with a '/' or one that is not a banktest script (ghidra_scripts/) is returned as is.
+# Ghidra's log prefix stays the bare file name, so log parsing keeps matching the bare name.
+grm_script_rel() {
+	local name="$1" hit
+	case "$name" in */*) printf '%s' "$name"; return 0 ;; esac
+	if [ ! -f "$GRM_BANKTEST_DIR/$name" ]; then
+		for hit in "$GRM_BANKTEST_DIR"/*/"$name"; do
+			[ -f "$hit" ] && { printf '%s' "${hit#"$GRM_BANKTEST_DIR"/}"; return 0; }
+		done
+	fi
+	printf '%s' "$name"
+}
+
 # Drop Ghidra's compiled script bundles under the isolated settings base whenever the harness
 # script SOURCES change (bead grm-q8mp). Ghidra compiles each -scriptPath dir into
 # <settings>/<user>/<ghidra ver>/osgi/compiled-bundles/<hash>/ and recompiles only the .java
@@ -1126,7 +1144,7 @@ grm_script_errors() {
 
 # Splits a ROM-dir list into one dir per line (bead grm-3rel; moved here from realrom-test.sh's
 # dir_list_from_env by grm-2a2a.3 so snes-rom-sweep.sh shares it). Same rule as the Python twin
-# tools/banktest/romlib.py split_dirs: a value containing ';' splits on ';' ONLY (a dir name may
+# tools/banktest/py/romlib.py split_dirs: a value containing ';' splits on ';' ONLY (a dir name may
 # contain spaces), otherwise on any whitespace; parts are trimmed and empty parts dropped.
 #
 #   grm_split_dirs <value>      # prints one dir per line; read back with mapfile -t

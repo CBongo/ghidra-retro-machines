@@ -16,18 +16,18 @@ tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis
 tools/banktest/realrom/manifest-c64.tsv	c64-prg
 tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap
 tools/banktest/realrom/scope-map.tsv	core
-tools/banktest/RealRomDump.java	nes c64-prg
-tools/banktest/RealRomDumpSupport.java	all
-tools/banktest/C64RealRomDump.java	c64-prg
-tools/banktest/SnesRealRomDump.java	snes-cart
-tools/banktest/SpcUploadRealRomDump.java	snes-spc
-tools/banktest/W65816WidthDump.java	snes-analysis
-tools/banktest/SpcAnalysisRealRomDump.java	snes-spc-analysis
-tools/banktest/SpcSnapRealRomDump.java	spc-snap
-tools/banktest/VerifyDumpCriteria.java	all
+tools/banktest/dump/RealRomDump.java	nes c64-prg
+tools/banktest/support/RealRomDumpSupport.java	all
+tools/banktest/dump/C64RealRomDump.java	c64-prg
+tools/banktest/dump/SnesRealRomDump.java	snes-cart
+tools/banktest/dump/SpcUploadRealRomDump.java	snes-spc
+tools/banktest/dump/W65816WidthDump.java	snes-analysis
+tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis
+tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap
+tools/banktest/verify/VerifyDumpCriteria.java	all
 tools/banktest/realrom-test.sh	core
 tools/banktest/lib/common.sh	core
-tools/banktest/mkbanktest.py	none
+tools/banktest/fixtures/mkbanktest.py	none
 tools/decompiler/apply-hf5h40.py	none
 src/main/java/retromachines/w65816/W65816DirectPageAnalyzer.java	snes core
 data/languages/w65816.slaspec	snes core
@@ -64,8 +64,8 @@ machines/generated/apple2gs-io.yaml	apple2
 src/main/java/retromachines/apple2/ProdosImage.java	apple2
 src/main/java/retromachines/apple2/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
-tools/banktest/Apple2RealRomDump.java	apple2
-tools/banktest/ExtractContainerMember.java	c64-prg apple2
+tools/banktest/dump/Apple2RealRomDump.java	apple2
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2
 src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
 src/main/java/retromachines/text/PetsciiMapper.java	c64-prg
 src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2

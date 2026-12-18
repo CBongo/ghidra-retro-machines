@@ -28,10 +28,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'banktest'))
+sys.path.insert(0, os.path.join(HERE, '..', 'banktest', 'py'))
 import romlib  # noqa: E402
 MANIFESTS = ['manifest.tsv', 'manifest-gme.tsv', 'manifest-snes-analysis.tsv']
-split_dirs = romlib.split_dirs   # realrom-test.sh's ROM-dir rule, shared (tools/banktest/romlib.py)
+split_dirs = romlib.split_dirs   # realrom-test.sh's ROM-dir rule, shared (tools/banktest/py/romlib.py)
 find_rom = romlib.find_sha       # any regular file under 16 MiB, like before
 
 

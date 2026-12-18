@@ -105,7 +105,7 @@ echo "== out: $OUT   work: $WORK =="
 
 ARGS=(-loader SnesRomLoader)
 [ "$ANALYSIS" = 1 ] || ARGS+=(-noanalysis)
-ARGS+=(-scriptPath "$(native "$SCRIPT_DIR")" -postScript "$SCRIPT_NAME" -postScript SweepStamp.java)
+ARGS+=(-scriptPath "$(native "$SCRIPT_DIR")" -postScript "$SCRIPT_NAME" -postScript setup/SweepStamp.java)
 
 printf 'idx\tfile\tsize\tstatus\twall_s\tlog\n' >"$OUT/sweep.tsv"
 now_ms() { date +%s%3N; }

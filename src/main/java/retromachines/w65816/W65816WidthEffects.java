@@ -58,7 +58,7 @@ import ghidra.program.model.symbol.FlowType;
  * for it, and otherwise ends a path. Emulation-mode code (E=1) has both flags forced to 1
  * and is never reported as needing either.
  *
- * <p>{@code tools/banktest/W65816WidthDump.java} computes the same thing independently, as the
+ * <p>{@code tools/banktest/dump/W65816WidthDump.java} computes the same thing independently, as the
  * yardstick this is judged by on the {@code snes-analysis} real-ROM rows; a disagreement between
  * the two is itself a finding.
  */

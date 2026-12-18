@@ -549,7 +549,7 @@ final class W65816VectorHarnessSupport {
 	 * either the signed 16-bit change in S leaves [0, $FFFF] (push/pull; a lower bound, a
 	 * push-then-pull across the boundary is not caught) or, for the stack-relative opcodes
 	 * ({@code xx3}), {@code S + d (+1)} passes $FFFF. TCS/TXS/XCE load S outright and are skipped,
-	 * since a delta test misreads them. {@code tools/recon/w65816_stack_wrap_census.py} computes
+	 * since a delta test misreads them. {@code tools/recon/snes/w65816_stack_wrap_census.py} computes
 	 * the same count from the raw corpus (315 of 2,540,200 native cases, 21 opcodes).
 	 */
 	static String unmodelledReason(String opcodeHex, VectorCase c) {

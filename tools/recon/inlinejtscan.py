@@ -21,7 +21,7 @@ dispatcher (its real one is $F449).
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest', 'py'))
 import romlib  # noqa: E402
 
 SHAPES = (

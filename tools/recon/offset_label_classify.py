@@ -7,7 +7,7 @@ Usage:
 <census_logdir>  REALROM_WORK_DIR of a realrom-test.sh run with
                  REALROM_EXTRA_POSTSCRIPT=SwitchLabelCensus.java (its `kind=offset` SLC lines give
                  each site's label stride).
-<backchain.txt>  `IBC ...` lines from tools/banktest/IndexBackChainProbe.java over the same sites,
+<backchain.txt>  `IBC ...` lines from tools/banktest/bankprobe/IndexBackChainProbe.java over the same sites,
                  prefix stripped (the probe's header shows the one-liner that produces it).
 
 Per site prints: row, site, stride, class, and the index evidence. Classes (first match wins):

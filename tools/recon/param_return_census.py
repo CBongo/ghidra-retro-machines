@@ -4,7 +4,7 @@ Usage:
     python -I tools/recon/param_return_census.py <dir-with-.prc-files> [--md]
 
 Inputs are the `<program>.prc` files the probe writes when GRM_PRC_OUT names a directory
-(tools/banktest/ParamReturnCensusProbe.java), run via
+(tools/banktest/census/ParamReturnCensusProbe.java), run via
     GRM_PRC_OUT=<dir> REALROM_EXTRA_POSTSCRIPT=ParamReturnCensusProbe.java \
         bash tools/banktest/realrom-test.sh check <sets>
 Platform is taken from the SUMMARY line's language id. For each case the table prints

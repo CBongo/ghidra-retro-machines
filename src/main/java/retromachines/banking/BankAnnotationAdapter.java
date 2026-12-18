@@ -429,7 +429,7 @@ public final class BankAnnotationAdapter {
 	 * once the mirror is known, answers RESTORED_BANK and bookmarks a NOTE. {@code setBookmark}
 	 * only ever replaces a bookmark of the SAME type at the SAME address+category -- Ghidra keeps
 	 * both when the type differs -- so without this, the stale WARNING survives forever alongside
-	 * the new NOTE: {@code tools/banktest/RealRomDump.java} counts live bookmarks by type, so this
+	 * the new NOTE: {@code tools/banktest/dump/RealRomDump.java} counts live bookmarks by type, so this
 	 * showed up as a warnings count that would not go down and a notes count inflated by exactly
 	 * the sites that flipped (measured on megaman's {@code d571} and ironsword's {@code 040a}
 	 * real-ROM rows). {@link BankCommentProvenance}'s sweep already retracts a stale EOL COMMENT

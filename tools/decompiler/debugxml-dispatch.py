@@ -1,6 +1,6 @@
 """Describe the 65816 indirect-jump dispatches in a decompiler debug XML (written for grm-hf5h.10).
 
-For every <jumptable> override in the XML (tools/banktest/DecompileSiteProbe.java with
+For every <jumptable> override in the XML (tools/banktest/probe/DecompileSiteProbe.java with
 GRM_DECOMPILE_DEBUG_DIR), decode the instruction at the switch address from the XML's byte image
 and print its mnemonic, the operand, the instruction bytes before it, and the --bus-chunk
 argument tools/decompiler/debugxml-replay.py needs to splice the table it reads from the ROM.

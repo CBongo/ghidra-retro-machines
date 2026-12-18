@@ -27,17 +27,17 @@ tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
-tools/banktest/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
-tools/banktest/RealRomDumpSupport.java	all	shared by every dump script
-tools/banktest/C64RealRomDump.java	c64-prg	the C64 dump script
-tools/banktest/SnesRealRomDump.java	snes-cart	the SNES loader dump script
-tools/banktest/SpcUploadRealRomDump.java	snes-spc	the SPC upload dump script
-tools/banktest/W65816WidthDump.java	snes-analysis	the 65816 width-census dump script
-tools/banktest/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
-tools/banktest/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
-tools/banktest/Apple2RealRomDump.java	apple2	the Apple II dump script
-tools/banktest/ExtractContainerMember.java	c64-prg apple2	container-member extractor (D64 and nested zip/.dsk rows)
-tools/banktest/VerifyDumpCriteria.java	all	judges every row's criteria
+tools/banktest/dump/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
+tools/banktest/support/RealRomDumpSupport.java	all	shared by every dump script
+tools/banktest/dump/C64RealRomDump.java	c64-prg	the C64 dump script
+tools/banktest/dump/SnesRealRomDump.java	snes-cart	the SNES loader dump script
+tools/banktest/dump/SpcUploadRealRomDump.java	snes-spc	the SPC upload dump script
+tools/banktest/dump/W65816WidthDump.java	snes-analysis	the 65816 width-census dump script
+tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
+tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
+tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2	container-member extractor (D64 and nested zip/.dsk rows)
+tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
 # --- other tooling and test fixtures: no real-ROM row reads them -----------------------------------------

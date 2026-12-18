@@ -237,8 +237,9 @@ fi
 # --- --probe: refuse early if the instrument does not exist in the invoking tree --------------
 if [ -n "$PROBE" ]; then
 	case "$PROBE" in *.java) ;; *) PROBE="$PROBE.java" ;; esac
-	if [ ! -f "$REPO_ROOT/tools/banktest/$PROBE" ]; then
-		echo "ERROR: --probe $PROBE: no such file $REPO_ROOT/tools/banktest/$PROBE" >&2
+	PROBE_REL="$(grm_script_rel "$PROBE")"
+	if [ ! -f "$REPO_ROOT/tools/banktest/$PROBE_REL" ]; then
+		echo "ERROR: --probe $PROBE: no such file $REPO_ROOT/tools/banktest/$PROBE_REL" >&2
 		exit 2
 	fi
 	for _n in "$PROBE_KEY" "$PROBE_SHOW"; do
@@ -402,7 +403,9 @@ for i in $(seq 0 $((N_SIDES - 1))); do
 	fi
 
 	if [ -n "$RAISE_SAMPLE" ]; then
-		rd="${SIDE_ROOT[$i]}/tools/banktest/RealRomDump.java"
+		rd="${SIDE_ROOT[$i]}/tools/banktest/dump/RealRomDump.java"
+		# A ref from before grm-isaz.4 keeps the scripts flat in tools/banktest.
+		[ -f "$rd" ] || rd="${SIDE_ROOT[$i]}/tools/banktest/RealRomDump.java"
 		if ! grep -qE 'SAMPLE = [0-9]+' "$rd"; then
 			echo "ERROR: $rd has no 'SAMPLE = <n>' to raise" >&2
 			exit 1
@@ -412,16 +415,19 @@ for i in $(seq 0 $((N_SIDES - 1))); do
 	fi
 
 	if [ -n "$PROBE" ] && ! { [ "$DIRTY" -eq 1 ] && [ "$i" -eq 0 ]; }; then
-		for pf in "$PROBE" ProbeSupport.java; do
+		# Paths under tools/banktest (grm-isaz.4: the probe in its kind's subdirectory, the
+		# support class in support/). A side checked out at a ref from before that move has the
+		# flat layout and no package lines, so --probe cannot force today's probe onto it.
+		for pf in "$PROBE_REL" support/ProbeSupport.java; do
 			src="$REPO_ROOT/tools/banktest/$pf"
 			dst="${SIDE_ROOT[$i]}/tools/banktest/$pf"
 			if [ ! -f "$src" ]; then
-				[ "$pf" = "$PROBE" ] && exit 2
+				[ "$pf" = "$PROBE_REL" ] && exit 2
 				continue
 			fi
 			if [ "$PROBE_OWN" -eq 1 ]; then
 				if [ ! -f "$dst" ]; then
-					[ "$pf" = "$PROBE" ] && { echo "ERROR: --probe-own: $pf does not exist on ref '${SIDE_REF[$i]}'" >&2; exit 2; }
+					[ "$pf" = "$PROBE_REL" ] && { echo "ERROR: --probe-own: $pf does not exist on ref '${SIDE_REF[$i]}'" >&2; exit 2; }
 					state="absent on this ref (--probe-own: left absent)"
 				elif cmp -s "$src" "$dst"; then
 					state="identical to the invoking tree's (own copy used)"
@@ -541,7 +547,7 @@ for i in $(seq 0 $((N_SIDES - 1))); do
 				# Per-row section log (batched rows are split into <id>.log by realrom-test.sh).
 				pf_out="$AB_BASE/${label}__${id}__r${r}.probe"
 				: >"$pf_out"
-				[ -f "$rep_work/$id.log" ] && python -I "$SCRIPT_DIR/probediff.py" extract \
+				[ -f "$rep_work/$id.log" ] && python -I "$SCRIPT_DIR/py/probediff.py" extract \
 					--script "$PROBE" "$rep_work/$id.log" >"$pf_out"
 				if [ ! -s "$pf_out" ]; then
 					PROBE_EMPTY["$key"]=1
@@ -700,7 +706,7 @@ for id in "${SORTED_IDS[@]}"; do
 			pargs=(--key "$PROBE_KEY" --show "$PROBE_SHOW" --allow-empty)
 			for re in ${PROBE_IGNORES[@]+"${PROBE_IGNORES[@]}"}; do pargs+=(--ignore "$re"); done
 			echo "   $li vs $lj probe ($PROBE):"
-			python -I "$SCRIPT_DIR/probediff.py" diff "${pargs[@]}" "$pi_" "$pj_" | sed 's/^/     /'
+			python -I "$SCRIPT_DIR/py/probediff.py" diff "${pargs[@]}" "$pi_" "$pj_" | sed 's/^/     /'
 			prc=${PIPESTATUS[0]}
 			if [ ! -s "$pi_" ] || [ ! -s "$pj_" ]; then
 				PROBE_UNKNOWN_IDS+=("$id($li/$lj)")

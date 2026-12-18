@@ -63,7 +63,7 @@ import retromachines.support.AnalyzerLog;
  * <p>
  * Every removal leaves an ANALYSIS bookmark at the entry in {@link #CATEGORY} whose comment
  * {@code instrs=<n> funcs=<n> redecoded=<n> retargetedFrom=<addr>} is what the base-space
- * census sums (tools/banktest/BaseSpaceCensus.java). Idempotent: a second call finds no
+ * census sums (tools/banktest/census/BaseSpaceCensus.java). Idempotent: a second call finds no
  * function at the entry and writes nothing.
  */
 public final class WrongBankArtifacts {

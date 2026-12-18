@@ -201,6 +201,6 @@ either save and restore around the NMI (Tecmo Bowl's `$0c`) or never switch in i
 Tools: `tools/recon/reqscan.py` (corpus scan for candidate helpers and cells), `reqrank.py`
 (rankings over its output), `cellxref.py` (readers, writers, call sites in one ROM),
 `bankdiff.py` (is a banked call target the same code in every candidate bank), and
-`tools/banktest/dis6502.py` for a plain disassembly. The scanners are heuristics: they cannot see
+`tools/banktest/py/dis6502.py` for a plain disassembly. The scanners are heuristics: they cannot see
 NMI-vs-main-loop placement or indirect jumps, and they guess helper entries, so every class needs
 a hand read to confirm.

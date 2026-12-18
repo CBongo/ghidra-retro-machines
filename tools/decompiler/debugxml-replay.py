@@ -1,7 +1,7 @@
 """Prepare a Ghidra decompiler debug XML for replay in the console decompiler (decomp_dbg).
 
 Written for grm-hf5h.4 (cv3 W8000_B4::80a1). The XML comes from
-tools/banktest/DecompileSiteProbe.java with GRM_DECOMPILE_DEBUG_DIR set (run as
+tools/banktest/probe/DecompileSiteProbe.java with GRM_DECOMPILE_DEBUG_DIR set (run as
 REALROM_EXTRA_POSTSCRIPT through realrom-test.sh). Three things stop it replaying as written:
 
   1. Overlay spaces (NES bank windows such as W8000_B4) are not declared in the XML, so restore

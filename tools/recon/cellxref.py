@@ -2,7 +2,7 @@
 """cellxref.py -- find who touches a RAM cell, and who calls a routine, across every PRG bank.
 
 Written for bead grm-5tl.20.1 (Metroid Stage A: who writes the bank-request cell $24?) and
-grm-5tl.20.2.  For a plain disassembly use tools/banktest/dis6502.py (e.g. a mapper-1 fixed bank:
+grm-5tl.20.2.  For a plain disassembly use tools/banktest/py/dis6502.py (e.g. a mapper-1 fixed bank:
 `dis6502.py ROM o1c000@c000 c000 c040`); this tool only does the cross-bank searches.
 
 usage (ROM is a path to an .nes file, or `--find ROW-ID` for a pinned manifest row, resolved

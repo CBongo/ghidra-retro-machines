@@ -18,7 +18,7 @@ Usage:
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest', 'py'))
 from dis6502 import MODES, OPS  # noqa: E402  # shared opcode table, not a copy
 
 CONTROL = {0x05, 0x08, 0x09, 0x0D, 0x0E, 0x11, 0x12, 0x13, 0x14, 0x1C, 0x1D, 0x1E, 0x1F,

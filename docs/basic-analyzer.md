@@ -59,7 +59,7 @@ optional Atari Microsoft BASIC does fit.
 - `src/main/java/retromachines/basic/MsBasicAnalyzer.java` -- the analyzer, one for every dialect.
 - `src/main/java/retromachines/cbm/C64PrgLoader.java` -- `looksLikeBasicStart` gate on the
   load-address function mark (see "Loader/analyzer split" below).
-- `tools/banktest/mkbasictest.py`, `tools/banktest/expected/c64basictest.dump` -- fixture
+- `tools/banktest/fixtures/mkbasictest.py`, `tools/banktest/expected/c64basictest.dump` -- fixture
   and golden dump, run by `tools/banktest/run-banktest.sh`.
 
 ## Loader/analyzer split
@@ -171,7 +171,7 @@ lines are rendered normally but not inspected.
   number word by eye.
 - **Detokenized text:** a single `PRE` comment at the line's start address (the link word),
   formatted exactly like a petcat listing line: `"<line number> <rendered text>"`. Example
-  (from the fixture, `tools/banktest/mkbasictest.py`):
+  (from the fixture, `tools/banktest/fixtures/mkbasictest.py`):
 
   ```
   10 FOR I=1 TO 10

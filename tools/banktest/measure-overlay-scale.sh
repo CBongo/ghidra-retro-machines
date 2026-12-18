@@ -11,7 +11,7 @@
 # For each ROM this: sanitizes a parenthesis/space-free copy (analyzeHeadless.bat
 # chokes on parentheses -- see run-banktest.sh's note), creates a throwaway
 # project, runs analyzeHeadless with default analysis (BoardBankAnalyzer
-# included) plus -postScript OverlayScaleMeasure.java, times the run, and
+# included) plus -postScript setup/OverlayScaleMeasure.java, times the run, and
 # extracts the MEASURE lines plus BoardBankAnalyzer's own
 # "overlay references added/confirmed" summary line from the log. Prints a
 # summary table at the end; a failing ROM gets an error row and the batch
@@ -95,7 +95,7 @@ for rom in "$@"; do
 		-import "$(native "$rom_copy")" \
 		-loader NesRomLoader \
 		-scriptPath "$(native "$SCRIPT_DIR")" \
-		-postScript OverlayScaleMeasure.java \
+		-postScript setup/OverlayScaleMeasure.java \
 		-deleteProject \
 		</dev/null >"$log" 2>&1
 	status=$?

@@ -2,7 +2,7 @@
 """Aggregate IndexedDataRangeProbe logs: which evidence proves an index range at indexed data reads.
 
 Written for bead grm-9nxj.41.1 (survey step of grm-9nxj.41, the table-minus-k operand reference).
-Input: the per-row `<id>.log` files that `tools/banktest/IndexedDataRangeProbe.java` writes when
+Input: the per-row `<id>.log` files that `tools/banktest/probe/IndexedDataRangeProbe.java` writes when
 run as a real-ROM extra postScript:
 
     REALROM_EXTRA_POSTSCRIPT=IndexedDataRangeProbe.java REALROM_WORK_DIR=<dir> \\
