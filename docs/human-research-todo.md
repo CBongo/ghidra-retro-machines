@@ -179,12 +179,6 @@ Answered table. The per-mapper fact-sheet checklist above stands for whenever th
 
 Blocked on judgment, not effort.
 
-- [ ] **Approve the project hierarchy layout** (`grm-isaz`, P1, asked 2026-12-17). The bead holds
-  the proposal: 17 Java packages of 3-28 classes in place of one 241-class package, tests mirroring
-  them, and `tools/banktest` runners kept at the root with generators and helpers moved into
-  subdirectories. Answer: approve, or change the grouping, the size caps (Java aim 10-25, cap 30)
-  or the exemptions. Cost: 79 package-private types become public.
-
 - [ ] **Decide: should zero-page inputs become real parameters?** (`grm-etbh.7`, P3, asked
   2026-12-17; this is the RAM-storage decompile you asked to see first.) Cells that EVERY caller
   stores just before the call are named in a plate comment and `zp_in:` tags. Nothing is committed
@@ -545,3 +539,4 @@ Agents don't write into your ROM library or other personal directories.
 | Forth support (4.x): scope, and which dialect does ACS use? | **Model fig-Forth to start (owner, 2026-12-06).** Scope was settled in practice: layer 1 (a listing analyzer in this repo) shipped as `grm-arbi.1`-`.3`. Treat fig-Forth's NEXT/DOCOL/primitive set as the baseline, and record ACS deviations from it as data for that analyzer, not as a new dialect. Layer 2 (a Forth VM language, likely a separate extension) is not scheduled. | `grm-arbi` |
 | w_ff2 (1.22): do the aliased switch values (`A = (k+i)^0x80`) ever reach `FUN_01ee12`, `FUN_02c031` or `FUN_02c8a5`? | **No (owner, 2026-12-06).** All three are guarded by a `CMP`/`BCC` sequence at `02bf4f`, so they are never called with alias values. Candidate 23c's alias labels (`case 0x29: case 0xa9:`) are noise here. Follow-up: a rule that keeps only the window starting at `k`, the one that does not wrap, is `grm-hf5h.40`. **Do not breakpoint these three for alias values again.** | `grm-hf5h.39` |
 | RAM-vector `JMP (zp)`/`JMP (abs)` (1.21, partial): callback or table, for metroid_u, kicarus and wizwarr? | **All tables, none callbacks (owner, 2026-12-06).** metroid_u `JMP ($e2)`: CheckSFXFlag (`b4bd`) fills `$e2/$e3` from a sound-engine slot table (nmikstas/metroid-disassembly `Bank00.asm` L6044). kicarus `JMP ($eb)` appears to be the same code. wizwarr `8a40`: table `8a72`, set by `8a07`. wizwarr `d95d`: sparse split table `da87`/`daf9`, set by `d7b7`. These go to recognizer bead `grm-gipk.42`. wizwarr `ff83` is a far-call trampoline (`bc02/5/8/d`: A = bank, Y = offset into a per-bank jump table at `$8000`), which goes to `grm-gipk.43`. The remaining sites stay open in 1.21. | `grm-gipk.29` |
+| Approve the project hierarchy layout (4.x): the 17 Java packages, the size caps, the tools/banktest layout? | **Approved (owner, 2026-12-17), with two adjustments.** Packages and caps (Java aim 10-25, cap 30; scripts aim 10-20) stand as proposed. Tests live in a parallel test tree mirroring the main packages (the usual Java idiom): no test-only package, so the shared test bases go to the test tree's `retromachines.support`. `dis6502.py` moves into `tools/banktest/py/` with its citations updated. **Do not re-propose the grouping or the caps.** | `grm-isaz` |
