@@ -263,6 +263,22 @@ macro deref_read16(_out, _ref) {
     _out = data;
 }
 
+# grm-9nxj.61: the ctx_NW=1 forms. The analyzer W65816NoWrapAnalyzer sets ctx_NW only where it has
+# PROVED the two bytes do not straddle a wrap edge (and are not an I/O register), so the high
+# byte's address is exactly ref_lo + 1 and ONE little-endian word access at ref_lo is
+# equivalent to the split pair. ref_hi is not used.
+macro deref_read16w(_out, _ref) {
+    local big_ref_lo:6 = _ref >> 24;
+    local ref_lo:3 = big_ref_lo:3;
+    _out = *:2 ref_lo;
+}
+
+macro deref_write16w(_data, _ref) {
+    local big_ref_lo:6 = _ref >> 24;
+    local ref_lo:3 = big_ref_lo:3;
+    *:2 ref_lo = _data;
+}
+
 # Dereference a 6 byte reference, write one byte.
 macro deref_write8(_data, _ref) {
     local big_ref_lo:6 = _ref >> 24;

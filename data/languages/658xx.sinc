@@ -65,6 +65,10 @@ define context contextreg
     # to drop the runtime decimal arm where D is provably 0.
     ctx_DF=(2,2)
     ctx_EF=(3,3)
+    # grm-9nxj.61: set per instruction by W65816NoWrapAnalyzer where the 16 bit access is proven
+    # not to straddle a wrap edge; selects the single *:2 form. noflow: never inherited by the
+    # next instruction, so default 0 (the wrap-aware split) holds everywhere it is not stamped.
+    ctx_NW=(4,4) noflow
 ;
 # Unfortunately the ctx_xx fields can't be used at all in P-code macros, and
 # are a pain to use in a semantic section.
@@ -186,8 +190,10 @@ PRIMARY_OP_NO_IMM: RefSRIndIdx    is bbb=4 & cc=3; RefSRIndIdx  { export RefSRIn
 # width-split by ctx_MF/ctx_XF.
 PRIMARY_VAL8: PRIMARY_OP_NO_IMM    is PRIMARY_OP_NO_IMM  { local value:1; deref_read8(value, PRIMARY_OP_NO_IMM); export value; }
 PRIMARY_VAL8: Imm8    is bbb=2 & cc=1; Imm8  { export Imm8; }
-PRIMARY_VAL16: PRIMARY_OP_NO_IMM    is PRIMARY_OP_NO_IMM  { local value:2; deref_read16(value, PRIMARY_OP_NO_IMM); export value; }
-PRIMARY_VAL16: Imm16    is bbb=2 & cc=1; Imm16  { export Imm16; }
+PRIMARY_VAL16: PRIMARY_OP_NO_IMM    is ctx_NW=0 & PRIMARY_OP_NO_IMM  { local value:2; deref_read16(value, PRIMARY_OP_NO_IMM); export value; }
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+PRIMARY_VAL16: PRIMARY_OP_NO_IMM    is ctx_NW=1 & PRIMARY_OP_NO_IMM  { local value:2; deref_read16w(value, PRIMARY_OP_NO_IMM); export value; }
+PRIMARY_VAL16: Imm16    is ctx_NW=0 & bbb=2 & cc=1; Imm16  { export Imm16; }
 
 # Subsets of the addressing modes for some secondary instructions (most of the remaining
 # instructions that aren't branches/jumps and don't use implied addressing).
@@ -408,12 +414,20 @@ macro do_asl16(_out, _data) {
 
     _out = result;
 }
-:ASL SHIFT_OP    is (ctx_MF=0 &
+:ASL SHIFT_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0x0e | op=0x06 | op=0x1e | op=0x16)) ... & SHIFT_OP
 {
     local data:2; deref_read16(data, SHIFT_OP);
     local result:2; do_asl16(result, data);
     deref_write16(result, SHIFT_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:ASL SHIFT_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0x0e | op=0x06 | op=0x1e | op=0x16)) ... & SHIFT_OP
+{
+    local data:2; deref_read16w(data, SHIFT_OP);
+    local result:2; do_asl16(result, data);
+    deref_write16w(result, SHIFT_OP);
 }
 :ASL "A"    is ctx_MF=0 & op=0x0a
 {
@@ -449,8 +463,10 @@ macro do_asl16(_out, _data) {
 # width-split by ctx_MF/ctx_XF.
 BIT_VAL8: SEC_OP_X    is SEC_OP_X  { local value:1; deref_read8(value, SEC_OP_X); export value; }
 BIT_VAL8: Imm8    is op=0x89; Imm8  { export Imm8; }
-BIT_VAL16: SEC_OP_X    is SEC_OP_X  { local value:2; deref_read16(value, SEC_OP_X); export value; }
-BIT_VAL16: Imm16    is op=0x89; Imm16  { export Imm16; }
+BIT_VAL16: SEC_OP_X    is ctx_NW=0 & SEC_OP_X  { local value:2; deref_read16(value, SEC_OP_X); export value; }
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+BIT_VAL16: SEC_OP_X    is ctx_NW=1 & SEC_OP_X  { local value:2; deref_read16w(value, SEC_OP_X); export value; }
+BIT_VAL16: Imm16    is ctx_NW=0 & op=0x89; Imm16  { export Imm16; }
 
 # BIT 8 bit.
 :BIT BIT_VAL8    is (ctx_MF=1 &
@@ -659,8 +675,10 @@ BIT_VAL16: Imm16    is op=0x89; Imm16  { export Imm16; }
 # width-split by ctx_MF/ctx_XF.
 CPXY_VAL8: SEC_OP_COMMON    is SEC_OP_COMMON  { local value:1; deref_read8(value, SEC_OP_COMMON); export value; }
 CPXY_VAL8: Imm8    is bbb=0; Imm8  { export Imm8; }
-CPXY_VAL16: SEC_OP_COMMON    is SEC_OP_COMMON  { local value:2; deref_read16(value, SEC_OP_COMMON); export value; }
-CPXY_VAL16: Imm16    is bbb=0; Imm16  { export Imm16; }
+CPXY_VAL16: SEC_OP_COMMON    is ctx_NW=0 & SEC_OP_COMMON  { local value:2; deref_read16(value, SEC_OP_COMMON); export value; }
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+CPXY_VAL16: SEC_OP_COMMON    is ctx_NW=1 & SEC_OP_COMMON  { local value:2; deref_read16w(value, SEC_OP_COMMON); export value; }
+CPXY_VAL16: Imm16    is ctx_NW=0 & bbb=0; Imm16  { export Imm16; }
 
 # CPX 8 bit.
 # grm-9nxj.4: the compare-carry oracle (SingleStepTests/65816) showed CPX/CPY setting P_C
@@ -741,12 +759,20 @@ macro do_dec16(_out, _data) {
     flag16_NZ(result);
     _out = result;
 }
-:DEC DEC_INC_OP    is (ctx_MF=0 &
+:DEC DEC_INC_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0xce | op=0xc6 | op=0xde | op=0xd6)) ... & DEC_INC_OP
 {
     local data:2; deref_read16(data, DEC_INC_OP);
     local result:2; do_dec16(result, data);
     deref_write16(result, DEC_INC_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:DEC DEC_INC_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0xce | op=0xc6 | op=0xde | op=0xd6)) ... & DEC_INC_OP
+{
+    local data:2; deref_read16w(data, DEC_INC_OP);
+    local result:2; do_dec16(result, data);
+    deref_write16w(result, DEC_INC_OP);
 }
 :DEC "A"    is ctx_MF=0 & op=0x3a
 {
@@ -839,12 +865,20 @@ macro do_inc16(_out, _data) {
     flag16_NZ(result);
     _out = result;
 }
-:INC DEC_INC_OP    is (ctx_MF=0 &
+:INC DEC_INC_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0xee | op=0xe6 | op=0xfe | op=0xf6)) ... & DEC_INC_OP
 {
     local data:2; deref_read16(data, DEC_INC_OP);
     local result:2; do_inc16(result, data);
     deref_write16(result, DEC_INC_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:INC DEC_INC_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0xee | op=0xe6 | op=0xfe | op=0xf6)) ... & DEC_INC_OP
+{
+    local data:2; deref_read16w(data, DEC_INC_OP);
+    local result:2; do_inc16(result, data);
+    deref_write16w(result, DEC_INC_OP);
 }
 :INC "A"    is ctx_MF=0 & op=0x1a
 {
@@ -1035,8 +1069,10 @@ macro jsr_calculate_push_addr(_out) {
 # width-split by ctx_MF/ctx_XF.
 LDX_VAL8: SEC_OP_Y    is SEC_OP_Y  { local value:1; deref_read8(value, SEC_OP_Y); export value; }
 LDX_VAL8: Imm8    is bbb=0; Imm8  { export Imm8; }
-LDX_VAL16: SEC_OP_Y    is SEC_OP_Y  { local value:2; deref_read16(value, SEC_OP_Y); export value; }
-LDX_VAL16: Imm16    is bbb=0; Imm16  { export Imm16; }
+LDX_VAL16: SEC_OP_Y    is ctx_NW=0 & SEC_OP_Y  { local value:2; deref_read16(value, SEC_OP_Y); export value; }
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+LDX_VAL16: SEC_OP_Y    is ctx_NW=1 & SEC_OP_Y  { local value:2; deref_read16w(value, SEC_OP_Y); export value; }
+LDX_VAL16: Imm16    is ctx_NW=0 & bbb=0; Imm16  { export Imm16; }
 
 # LDX 8 bit.
 :LDX LDX_VAL8    is (ctx_XF=1 &
@@ -1068,8 +1104,10 @@ LDX_VAL16: Imm16    is bbb=0; Imm16  { export Imm16; }
 # width-split by ctx_MF/ctx_XF.
 LDY_VAL8: SEC_OP_X    is SEC_OP_X  { local value:1; deref_read8(value, SEC_OP_X); export value; }
 LDY_VAL8: Imm8    is bbb=0; Imm8  { export Imm8; }
-LDY_VAL16: SEC_OP_X    is SEC_OP_X  { local value:2; deref_read16(value, SEC_OP_X); export value; }
-LDY_VAL16: Imm16    is bbb=0; Imm16  { export Imm16; }
+LDY_VAL16: SEC_OP_X    is ctx_NW=0 & SEC_OP_X  { local value:2; deref_read16(value, SEC_OP_X); export value; }
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+LDY_VAL16: SEC_OP_X    is ctx_NW=1 & SEC_OP_X  { local value:2; deref_read16w(value, SEC_OP_X); export value; }
+LDY_VAL16: Imm16    is ctx_NW=0 & bbb=0; Imm16  { export Imm16; }
 
 # LDY 8 bit.
 :LDY LDY_VAL8    is (ctx_XF=1 &
@@ -1125,12 +1163,20 @@ macro do_lsr16(_out, _data) {
 
     _out = result;
 }
-:LSR SHIFT_OP    is (ctx_MF=0 &
+:LSR SHIFT_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0x4e | op=0x46 | op=0x5e | op=0x56)) ... & SHIFT_OP
 {
     local data:2; deref_read16(data, SHIFT_OP);
     local result:2; do_lsr16(result, data);
     deref_write16(result, SHIFT_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:LSR SHIFT_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0x4e | op=0x46 | op=0x5e | op=0x56)) ... & SHIFT_OP
+{
+    local data:2; deref_read16w(data, SHIFT_OP);
+    local result:2; do_lsr16(result, data);
+    deref_write16w(result, SHIFT_OP);
 }
 :LSR "A"    is ctx_MF=0 & op=0x4a
 {
@@ -1621,12 +1667,20 @@ macro do_rol16(_out, _data) {
     flag16_NZ(result);
     _out = result;
 }
-:ROL SHIFT_OP    is (ctx_MF=0 &
+:ROL SHIFT_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0x2e | op=0x26 | op=0x3e | op=0x36)) ... & SHIFT_OP
 {
     local data:2; deref_read16(data, SHIFT_OP);
     local result:2; do_rol16(result, data);
     deref_write16(result, SHIFT_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:ROL SHIFT_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0x2e | op=0x26 | op=0x3e | op=0x36)) ... & SHIFT_OP
+{
+    local data:2; deref_read16w(data, SHIFT_OP);
+    local result:2; do_rol16(result, data);
+    deref_write16w(result, SHIFT_OP);
 }
 :ROL "A"    is ctx_MF=0 & op=0x2a
 {
@@ -1667,12 +1721,20 @@ macro do_ror16(_out, _data) {
     flag16_NZ(result);
     _out = result;
 }
-:ROR SHIFT_OP    is (ctx_MF=0 &
+:ROR SHIFT_OP    is (ctx_NW=0 & ctx_MF=0 &
     (op=0x6e | op=0x66 | op=0x7e | op=0x76)) ... & SHIFT_OP
 {
     local data:2; deref_read16(data, SHIFT_OP);
     local result:2; do_ror16(result, data);
     deref_write16(result, SHIFT_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:ROR SHIFT_OP    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0x6e | op=0x66 | op=0x7e | op=0x76)) ... & SHIFT_OP
+{
+    local data:2; deref_read16w(data, SHIFT_OP);
+    local result:2; do_ror16(result, data);
+    deref_write16w(result, SHIFT_OP);
 }
 :ROR "A"    is ctx_MF=0 & op=0x6a
 {
@@ -1998,12 +2060,20 @@ macro do_sep(op_nf, op_vf, op_df, op_if, op_zf, op_cf) {
 }
 
 # STA 16 bit.
-:STA PRIMARY_OP_NO_IMM    is (ctx_MF=0 &
+:STA PRIMARY_OP_NO_IMM    is (ctx_NW=0 & ctx_MF=0 &
     (op=0x8d | op=0x8f | op=0x85 | op=0x92 | op=0x87 | op=0x9d |
      op=0x9f | op=0x99 | op=0x95 | op=0x81 | op=0x91 | op=0x97 |
      op=0x83 | op=0x93)) ... & PRIMARY_OP_NO_IMM
 {
     deref_write16(C, PRIMARY_OP_NO_IMM);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:STA PRIMARY_OP_NO_IMM    is (ctx_NW=1 & ctx_MF=0 &
+    (op=0x8d | op=0x8f | op=0x85 | op=0x92 | op=0x87 | op=0x9d |
+     op=0x9f | op=0x99 | op=0x95 | op=0x81 | op=0x91 | op=0x97 |
+     op=0x83 | op=0x93)) ... & PRIMARY_OP_NO_IMM
+{
+    deref_write16w(C, PRIMARY_OP_NO_IMM);
 }
 
 define pcodeop stop;
@@ -2024,9 +2094,14 @@ STX_OP: RefDPIdxY    is bbb=5; RefDPIdxY  { export RefDPIdxY; }
 }
 
 # STX 16 bit.
-:STX STX_OP    is (ctx_XF=0 & (op=0x8e | op=0x86 | op=0x96)) ... & STX_OP
+:STX STX_OP    is (ctx_NW=0 & ctx_XF=0 & (op=0x8e | op=0x86 | op=0x96)) ... & STX_OP
 {
     deref_write16(X, STX_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:STX STX_OP    is (ctx_NW=1 & ctx_XF=0 & (op=0x8e | op=0x86 | op=0x96)) ... & STX_OP
+{
+    deref_write16w(X, STX_OP);
 }
 
 STY_OP: SEC_OP_COMMON    is SEC_OP_COMMON  { export SEC_OP_COMMON; }
@@ -2039,9 +2114,14 @@ STY_OP: RefDPIdxX    is bbb=5; RefDPIdxX  { export RefDPIdxX; }
 }
 
 # STY 16 bit.
-:STY STY_OP    is (ctx_XF=0 & (op=0x8c | op=0x84 | op=0x94)) ... & STY_OP
+:STY STY_OP    is (ctx_NW=0 & ctx_XF=0 & (op=0x8c | op=0x84 | op=0x94)) ... & STY_OP
 {
     deref_write16(Y, STY_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:STY STY_OP    is (ctx_NW=1 & ctx_XF=0 & (op=0x8c | op=0x84 | op=0x94)) ... & STY_OP
+{
+    deref_write16w(Y, STY_OP);
 }
 
 # STZ has irregular address mode encoding compared to the other secondary instructions.
@@ -2057,9 +2137,14 @@ STZ_OP: RefDPIdxX    is op=0x74; RefDPIdxX  { export RefDPIdxX; }
 }
 
 # STZ 16 bit.
-:STZ STZ_OP    is (ctx_MF=0 & (op=0x9c | op=0x64 | op=0x9e | op=0x74)) ... & STZ_OP
+:STZ STZ_OP    is (ctx_NW=0 & ctx_MF=0 & (op=0x9c | op=0x64 | op=0x9e | op=0x74)) ... & STZ_OP
 {
     deref_write16(0:2, STZ_OP);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:STZ STZ_OP    is (ctx_NW=1 & ctx_MF=0 & (op=0x9c | op=0x64 | op=0x9e | op=0x74)) ... & STZ_OP
+{
+    deref_write16w(0:2, STZ_OP);
 }
 
 # TAX  8 -> 8  or  16 -> 8
@@ -2124,11 +2209,19 @@ TEST_OP: RefDP    is dd=1; RefDP  { export RefDP; }
     flag8_Z(data & A);
 }
 # TRB 16 bit.
-:TRB TEST_OP    is ctx_MF=0 & (op=0x1c | op=0x14) ... & TEST_OP
+:TRB TEST_OP    is ctx_NW=0 & ctx_MF=0 & (op=0x1c | op=0x14) ... & TEST_OP
 {
     local data:2; deref_read16(data, TEST_OP);
     local result:2 = data & ~C;
     deref_write16(result, TEST_OP);
+    flag16_Z(data & C);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:TRB TEST_OP    is ctx_NW=1 & ctx_MF=0 & (op=0x1c | op=0x14) ... & TEST_OP
+{
+    local data:2; deref_read16w(data, TEST_OP);
+    local result:2 = data & ~C;
+    deref_write16w(result, TEST_OP);
     flag16_Z(data & C);
 }
 
@@ -2141,11 +2234,19 @@ TEST_OP: RefDP    is dd=1; RefDP  { export RefDP; }
     flag8_Z(data & A);
 }
 # TSB 16 bit.
-:TSB TEST_OP    is ctx_MF=0 & (op=0x0c | op=0x04) ... & TEST_OP
+:TSB TEST_OP    is ctx_NW=0 & ctx_MF=0 & (op=0x0c | op=0x04) ... & TEST_OP
 {
     local data:2; deref_read16(data, TEST_OP);
     local result:2 = data | C;
     deref_write16(result, TEST_OP);
+    flag16_Z(data & C);
+}
+# grm-9nxj.61: proven no-wrap variant (ctx_NW=1) -- one 16 bit access at ref_lo.
+:TSB TEST_OP    is ctx_NW=1 & ctx_MF=0 & (op=0x0c | op=0x04) ... & TEST_OP
+{
+    local data:2; deref_read16w(data, TEST_OP);
+    local result:2 = data | C;
+    deref_write16w(result, TEST_OP);
     flag16_Z(data & C);
 }
 
