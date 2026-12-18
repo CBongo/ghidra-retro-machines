@@ -47,5 +47,5 @@ game:
 banking:
   # Field-NAME map, never a packed integer (the game tier does not know the board's bit
   # layout); folded in last, after banking.initial_state_expr, by
-  # DescriptorSupport.applyGameInitialStateHint.
+  # BoardStateFields.applyGameInitialStateHint.
   initial_state: { prg_mode: 0 }

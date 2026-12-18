@@ -44,8 +44,8 @@
 //
 // WHY THE HELPERS ARE INDEPENDENT OF PRODUCTION BUT SHARED BETWEEN PROBES (grm-rx1i.16)
 // The rule is: a probe stays INDEPENDENT OF PRODUCTION. This probe must NOT call
-// retromachines.dataflow.StoredValueScanner, DescriptorSupport or HelperDiscovery (package-private;
-// this script is not in that package) -- storeRegister / plainAbsoluteTarget / indexedBase /
+// retromachines.dataflow.StoredValueScanner, the descriptor classes or HelperDiscovery
+// (public since grm-isaz.2 split the package, which does not relax this rule) -- storeRegister / plainAbsoluteTarget / indexedBase /
 // loadMechanisms are production rules re-derived in ProbeSupport.java, each naming the
 // production method it mirrors. Section 5's private reachableEntries copy stays in this file.
 // A probe-vs-analyzer disagreement is itself a finding, which is lost the moment a probe
@@ -93,7 +93,7 @@ public class HelperShapeProbe extends GhidraScript {
 	/**
 	 * Program-info property the loader stamps with the board's .map path. Mirrors
 	 * BankReachProbe.MAP_PATH_PROPERTY (~:213) -- kept as a literal here for the same reason
-	 * that one is: DescriptorSupport is package-private and unreachable from a script.
+	 * that one is: the script needs no extension classes on its path.
 	 */
 	private static final String MAP_PATH_PROPERTY = "Retro Machine Map";
 

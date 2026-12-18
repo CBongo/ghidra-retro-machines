@@ -1,7 +1,7 @@
 # SYNTHETIC TEST BOARD -- not real hardware. Built for bead grm-aqf (banktest suite) to
 # exercise memory.layouts[] (mode-dependent window sets) plus multiple banking mechanisms
 # each driving a different banking.state field, the two things this bead's runtime plumbing
-# (DescriptorSupport.planWindows / NesRomLoader mode-varying-window realization) newly
+# (WindowPlanner.planWindows / NesRomLoader mode-varying-window realization) newly
 # supports and that no shipped board exercises yet.
 #
 # iNES mapper 100 is reserved by NESdev for test/internal use (never assigned to a real

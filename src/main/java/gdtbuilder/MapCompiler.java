@@ -83,7 +83,7 @@ public class MapCompiler {
 
 	/**
 	 * Expression keywords usable in {@code maps:} alongside state-field names. Kept in lockstep
-	 * with the runtime evaluator ({@code DescriptorSupport.ExprParser}): a keyword the compiler
+	 * with the runtime evaluator ({@code DescriptorExpressions.ExprParser}): a keyword the compiler
 	 * accepts but the runtime cannot resolve produces a descriptor that compiles clean yet fails
 	 * to place its window at load time.
 	 */
@@ -1065,7 +1065,7 @@ public class MapCompiler {
 	 * misbehave at load time instead.
 	 * </ol>
 	 * The mode field must also already be a declared {@code banking.state} field (checked
-	 * inline below); {@code BoardBankAnalyzer}/{@code DescriptorSupport} resolve {@code when:}
+	 * inline below); {@code BoardBankAnalyzer}/{@code WindowPlanner} resolve {@code when:}
 	 * keys directly against the state tuple, so a field that doesn't exist there can never
 	 * match at runtime either.
 	 */

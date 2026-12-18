@@ -46,7 +46,7 @@ import retromachines.banking.BankCommentProvenance;
  * {@link #set} declines to rewrite an identical comment, so a settled re-run mutates nothing
  * here (BoardBankAnalyzer's modification-number gate depends on that).
  *
- * <p>Descriptor-applied symbol comments ({@code DescriptorSupport}) are deliberately NOT routed
+ * <p>Descriptor-applied symbol comments ({@code DescriptorApply}) are deliberately NOT routed
  * through here: they came from a game descriptor, and re-exporting them is a correct round trip.
  */
 public final class AnalyzerCommentRecord {

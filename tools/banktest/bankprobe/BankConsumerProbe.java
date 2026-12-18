@@ -92,8 +92,8 @@
 //
 // WHY THE HELPERS ARE INDEPENDENT OF PRODUCTION BUT SHARED BETWEEN PROBES (grm-rx1i.16)
 // The rule is: a probe stays INDEPENDENT OF PRODUCTION. This probe must NOT call
-// retromachines.DescriptorSupport (planWindows, referencedFields, OverlayNaming, the maps:
-// expression parser; package-private, and this script is not in that package) -- the
+// WindowPlanner.planWindows, DescriptorExpressions (referencedFields, the maps: expression
+// parser) or OverlayNaming (public since grm-isaz.2 split the package, which does not relax this rule) -- the
 // handful of helpers it needs are re-derived privately below, each pinned by comment to the
 // production line numbers it mirrors. A disagreement is exactly what the blockcheck lines
 // report. The reachability walk it shares with BankReachProbe lives in ProbeSupport.java.
@@ -244,8 +244,7 @@ public class BankConsumerProbe extends GhidraScript {
 	 * Program-info property the loader stamps with the board's .map path
 	 * (DescriptorHints.MAP_PATH_PROPERTY -- kept as a literal here, exactly as
 	 * RealRomDump.java:57-60 and BankReachProbe.java do, so this script needs no extension
-	 * classes on its path; DescriptorSupport is package-private and unreachable from a script
-	 * regardless).
+	 * classes on its path).
 	 */
 	private static final String MAP_PATH_PROPERTY = "Retro Machine Map";
 
@@ -693,7 +692,7 @@ public class BankConsumerProbe extends GhidraScript {
 
 	/**
 	 * Cross-checks each derived instance against the overlay blocks the loader actually
-	 * realized. Honours OverlayNaming's contract (DescriptorSupport.java:1118-1124) that a
+	 * realized. Honours OverlayNaming's contract (its class javadoc) that a
 	 * {@code <w>_M<m>_B<v>} name must FAIL the plain {@code <w>_M<m>} parse -- otherwise
 	 * {@code W8000_M3_B7} is misread as a mode-fixed instance and the home-mode switchable
 	 * window silently reports one realized bank instead of eight.
@@ -1892,7 +1891,7 @@ public class BankConsumerProbe extends GhidraScript {
 
 	/**
 	 * Evaluates a {@code maps.expr} with one bank field bound to {@code value}, mirroring
-	 * DescriptorSupport.ExprParser's grammar (:676-800): sum({@code +}, {@code -}) over
+	 * DescriptorExpressions.ExprParser's grammar (:676-800): sum({@code +}, {@code -}) over
 	 * product({@code *}, {@code >>}) over factor(parenthesized sum / decimal or {@code 0x} hex
 	 * literal / identifier). {@code last} and {@code second_last} are NOT bound here -- they
 	 * appear only in FIXED instances, which this probe never bank-counts -- so an expression

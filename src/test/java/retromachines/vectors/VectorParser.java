@@ -36,7 +36,7 @@ import retromachines.vectors.VectorCase.RamByte;
  * Parses SingleStepTests-shaped vector JSON (bead grm-c9d.2) -- an array of cases, each
  * {@code {"name":..., "initial":{...,"ram":[[addr,val],...]}, "final":{...}, "cycles":[...]}}
  * -- into {@link VectorCase}s. Uses Ghidra's bundled gson ({@code com.google.gson}), already on
- * the test classpath (see {@code retromachines.DescriptorSupport} for the in-repo precedent);
+ * the test classpath (see {@code retromachines.descriptor.DescriptorResources} for the in-repo precedent);
  * no new dependency.
  *
  * <p>Schema-agnostic by construction: every scalar field of an {@code initial}/{@code final}

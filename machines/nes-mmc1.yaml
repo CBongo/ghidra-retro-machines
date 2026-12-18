@@ -27,7 +27,7 @@
 #           Modes 0 and 1 are ELECTRICALLY IDENTICAL on real hardware (the encoding just
 #           has two bit patterns meaning "32K mode"); this descriptor still declares them
 #           as two separate memory.layouts[] entries (matching nes-serialtest.yaml's
-#           documented design) because DescriptorSupport.planWindows only invariant-hoists
+#           documented design) because WindowPlanner.planWindows only invariant-hoists
 #           a window that is defined identically across EVERY layout, and modes 2/3 below
 #           are genuinely different -- so 0 and 1 stay two distinct-but-content-identical
 #           varying-window instances rather than collapsing into one. See this file's

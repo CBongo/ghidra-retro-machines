@@ -24,8 +24,9 @@
 // The probes exist to re-derive production's rules from the bytes and the descriptor, so that a
 // probe-vs-analyzer DISAGREEMENT is itself a finding rather than a silent shared bug. That
 // independence is from PRODUCTION (retromachines.dataflow.StoredValueScanner, LoopIdioms,
-// DescriptorSupport, HelperDiscovery/findHelpers, BankDataflowEngine, ...), several of which
-// are package-private and must never be widened to public for the sake of a diagnostic. Sharing
+// WindowPlanner/DescriptorExpressions, HelperDiscovery/findHelpers, BankDataflowEngine, ...).
+// Those became public when grm-isaz.2 split the retromachines package; that changes nothing
+// here: a probe still never calls them, and none is to be widened for a diagnostic. Sharing
 // code between the PROBES does not weaken that: they all depend on this file, and this file
 // depends on no production class. (This replaces the earlier convention, "helpers are
 // DUPLICATED rather than extracted", which protected the wrong boundary -- it kept the probes

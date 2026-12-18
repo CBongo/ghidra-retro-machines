@@ -26,7 +26,7 @@
 #   PRG mode 1: $8000 and $C000 swap roles ($8000=second-to-last fixed, $C000=R6
 #               switch); $A000/$E000 unchanged -- WA000 and WE000 are therefore
 #               IDENTICAL across both memory.layouts[] entries below and get
-#               invariant-hoisted by DescriptorSupport.planWindows (no _M-qualified
+#               invariant-hoisted by WindowPlanner.planWindows (no _M-qualified
 #               overlay names for them; see tools/banktest/fixtures/mknesbanktest.py's mmc3
 #               fixture, which exercises exactly this).
 #   MMC3's scanline IRQ counter registers ($C000-$FFFF even/odd writes) are NOT

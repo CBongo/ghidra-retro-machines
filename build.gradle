@@ -543,7 +543,7 @@ task buildGames {
 // holds the DEFINITIONS. Measured: renaming a struct FIELD in machines/c128.yaml
 // (DDR -> DDR_RENAMED) leaves data/machines/c128.map BYTE-IDENTICAL. Such a change moves no
 // jar (no Java changed), moves no .map, and the YAML itself is not shipped -- so excluding
-// the .gdt would leave it invisible to the whole key, while DescriptorSupport.applyStructType
+// the .gdt would leave it invisible to the whole key, while DescriptorApply.applyStructType
 // really does apply those structs to memory (the C64/PET IO regions). The key would stop
 // covering something that can change a dump, which is the one property
 // gradle-dist-zip-mtime-unstable says it must have.

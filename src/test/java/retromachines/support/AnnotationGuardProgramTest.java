@@ -143,7 +143,8 @@ public class AnnotationGuardProgramTest extends AbstractBundledLanguageTest {
 
 	/**
 	 * Invariant: a non-empty pre-existing comment is appended to, never overwritten. This is the
-	 * regression test for the {@code DescriptorSupport.java:581} bug this bead fixes -- before
+	 * regression test for the {@code applySymbolSet} bug this bead fixes (then in
+	 * {@code DescriptorSupport}, now {@code DescriptorApply}) -- before
 	 * the fix, {@code applySymbolSet} called {@code Listing.setComment} unconditionally, so a
 	 * descriptor comment silently destroyed anything a user had typed at that address. The
 	 * append must preserve the original text verbatim as a substring of the result.

@@ -160,7 +160,7 @@ the recovered bytes into it:
   in this repo; first thing to prototype. `MemoryBlockUtils` is not documented to forbid
   it, but it is unproven here.
 - Naming: follow the deterministic `OverlayNaming` convention style
-  (`DescriptorSupport.java:797`) — a parseable `DECRYPTED_<start>` so a later pass (or
+  (`descriptor/OverlayNaming.java`) — a parseable `DECRYPTED_<start>` so a later pass (or
   the banktest dump) can round-trip block ↔ source range. The overlay's `AddressSpace`
   name **is** the block name once `isOverlay=true`.
 - Writing bytes: `program.getMemory().setBytes(...)` into the new block — **no

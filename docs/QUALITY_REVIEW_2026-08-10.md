@@ -1,5 +1,10 @@
 # Project quality review — 2026-08-10
 
+> **Historical snapshot.** File paths and line numbers are as of 2026-08-10. Since then
+> `DescriptorSupport` was split into `WindowPlanner`, `BoardStateFields` and the `descriptor`
+> package's `Descriptor*` classes (grm-rx1i.12, QR-12), and every class moved into a domain package
+> (grm-isaz.2). Treat the references below as pointers to that date's tree, not to today's.
+
 ## Executive summary
 
 The project has a strong quality baseline: its descriptor build pipeline is intentionally

@@ -218,7 +218,7 @@ distinguish (confirmed by the goldens: `nesmodetest.dump` shows mode-varying
 `W8000_M0_B1` even though mode 0 is the home mode; `nesmmc3test.dump` shows hoisted
 `WA000_B3` with no mode qualifier at all).
 
-`BoardBankAnalyzer` consumes the same normalized plan (`DescriptorSupport.planWindows`)
+`BoardBankAnalyzer` consumes the same normalized plan (`WindowPlanner.planWindows`)
 to retarget references and clamp bank state to residence: an instruction physically
 inside a `NAME_M<mode>` or `NAME_M<mode>_B<bank>` overlay has the mode field (and, for
 the latter, the bank field) forced known from the overlay it's found in, and a
@@ -461,7 +461,7 @@ every compiled game descriptor inside it is `.gmap`.
   always the packed literal. The game tier deliberately does not know the board's bit
   layout at compile time; packing happens at load time, against the matched board
   descriptor's own parsed `banking.state` field tuple
-  (`DescriptorSupport.applyGameInitialStateHint`). This is the tier's first hint kind
+  (`BoardStateFields.applyGameInitialStateHint`). This is the tier's first hint kind
   (bead `grm-hb6.12`); more will follow the same file but are not yet designed.
 - **`banking.bank_identifying_offsets`**, when present, is the membership-premise hint for a
   shift-encoded identifying ROM byte (bead `grm-mej.7`; semantics in `docs/SCHEMA.md`). The
@@ -488,7 +488,7 @@ Malformed or unreadable input costs only that one file: an unparseable `.gmap`, 
 mismatch, or a structurally incomplete `game:` section is logged and skipped, never thrown
 (`GameDescriptorRegistry.parse`). A hint naming a field the matched board does not declare,
 or a value too wide for that field, is refused per-field the same way
-(`DescriptorSupport.applyGameInitialStateHint`) -- see that method's javadoc.
+(`BoardStateFields.applyGameInitialStateHint`) -- see that method's javadoc.
 
 ## Conventions
 

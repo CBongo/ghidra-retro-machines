@@ -272,7 +272,7 @@ final class TransferMaterializer {
 		}
 		// Never carve memory that is not plain RAM (grm-bqs). A copied payload comes to rest in
 		// RAM: a ROM occupant is not writable and an IO occupant is volatile
-		// (DescriptorSupport.canWrite/markVolatileIfIo), so a destination reported as either is a
+		// (DescriptorMemory.canWrite/markVolatileIfIo), so a destination reported as either is a
 		// window's home occupant standing in for the RAM behind it, not somewhere bytes can land.
 		// This is the safety net for the front-ends that have no storing instruction to resolve
 		// through -- a descriptor copied_from directive, or the manual command.

@@ -530,7 +530,7 @@ the SAME precedence as `*` (left-associative) — needed for MMC1's 32K PRG mode
 ignores `prg_bank`'s LSB: `(prg_bank >> 1) * 0x8000`. **If a board needs more, that is a
 signal to add a strategy or a schema feature, not to grow a Turing tarpit** (vision doc
 §5.3). Guard this in review — in particular, keep this keyword/operator set in lockstep
-with the runtime evaluator (`DescriptorSupport.ExprParser`); a keyword or operator the
+with the runtime evaluator (`DescriptorExpressions.ExprParser`); a keyword or operator the
 compiler accepts but the runtime cannot resolve compiles clean yet silently fails to
 place its window.
 

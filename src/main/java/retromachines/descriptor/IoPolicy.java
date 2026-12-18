@@ -28,7 +28,7 @@ import retromachines.recovery.EmulationRecovery;
  *
  * <p>The default policy, {@link #volatileBlocks(Program)}, derives I/O-ness straight from
  * the loaded program: the board descriptor already marks I/O regions volatile at load
- * time (see {@code DescriptorSupport}), so a volatile memory block <em>is</em> the
+ * time (see {@code DescriptorMemory}), so a volatile memory block <em>is</em> the
  * descriptor's statement that its bytes are hardware, not memory. This keeps the I/O
  * policy descriptor-sourced without the harness re-parsing the compiled map.
  */

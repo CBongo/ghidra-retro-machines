@@ -158,7 +158,7 @@ not applying) is invisible.
 ### 2.4 Recording the resolution on the program
 
 Two Program Info string properties, alongside the two that already exist in
-`src/main/java/retromachines/DescriptorSupport.java`:
+`src/main/java/retromachines/descriptor/DescriptorHints.java`:
 
 | Property | Constant | Value |
 |---|---|---|
@@ -177,7 +177,7 @@ resolution result, absent when nothing matched, and it is what an analyzer reads
 `BoardBankAnalyzer.java:211` reads it through `getMapPath`).
 
 **The identity grammar uses `:` and never `=`, and this is not a style choice.**
-`DescriptorSupport.java:91-94` records why, for the existing placement grammar:
+`DescriptorHints` (the placement-override parser) records why, for the existing placement grammar:
 
 > The separator is a colon, not `'='`: the headless `analyzeHeadless.bat` arg parser (cmd.exe)
 > splits values on `'='`, so an `'='`-based grammar can't be passed on Windows.
@@ -368,7 +368,7 @@ This reuses vocabulary that already exists rather than inventing any: `RunFromEl
 accepts space-qualified addresses (`src:W8000_M3_B1:a500`, the manifest's zelda row) and its arg parser
 splits `key:value` with `split(":", 2)` specifically to keep them intact
 (`ghidra_scripts/RunFromElsewhereTransfer.java:166-171`); the block names themselves come from
-`DescriptorSupport.OverlayNaming` (`BoardBankAnalyzer.java:1515-1539`) and are documented in
+`OverlayNaming` (`BoardBankAnalyzer.java:1515-1539`) and are documented in
 `docs/MAP_FORMAT.md`'s layouts table. An unresolvable block name ignores that entry and logs — §3.1
 again.
 
@@ -517,7 +517,7 @@ Ghidra's `SourceType` discipline is the mechanism and the rule is absolute:
 > `USER_DEFINED`, and never overwrite an existing `USER_DEFINED` symbol, comment or reference.**
 
 `SourceType` is already imported and used across the loader stack
-(`DescriptorSupport.java:59`), so this is a discipline to hold rather than a mechanism to build.
+(`DescriptorApply`, `GameDescriptorExporter`), so this is a discipline to hold rather than a mechanism to build.
 It is what makes "re-analyze after upgrading" safe to *recommend* to someone who has been working
 in a program for months — without it, the upgrade path is a footgun and users will decline to take
 it, which defeats the tier.
@@ -664,7 +664,7 @@ read; measure before optimizing.
 
 There is currently **no mechanism anywhere in the extension to find a descriptor outside an
 installed module**. `DescriptorResources.loadMap` goes through `Application.findDataFileInAnyModule`
-(`DescriptorSupport.java:142-151`); `NesBoardRegistry.scan` goes through
+(`DescriptorResources.java`); `NesBoardRegistry.scan` goes through
 `Application.findFilesByExtensionInMyModule` (`NesBoardRegistry.java:81-110`). A grep of
 `src/main/java` for user-settings-directory usage returns nothing at all. §4.2 is therefore not a
 detail — it is the single biggest new capability in the tier.
@@ -818,7 +818,7 @@ For the site-hint and value-hint kinds this is not a corner case, it is **the no
 descriptor arrives after the import in nearly every workflow — you import, you discover the site,
 you write the hint, you re-run. A loader-only consumer would make the tier's primary use case
 unreachable for those kinds. (The load-time `banking.initial_state` hint is the one kind ruled
-loader-side above; it is consumed by `NesRomLoader.load` / `DescriptorSupport
+loader-side above; it is consumed by `NesRomLoader.load` / `BoardStateFields
 .applyGameInitialStateHint`, not by an analyzer, and needs none of the three properties below
 except provenance.)
 
@@ -827,7 +827,7 @@ except provenance.)
 (GameCompiler rejects an empty list, a non-list, or a non-string entry). Meaning: those fields hold
 their effective `initial_state` value at every instruction after init. `NesRomLoader.load`
 resolves the names against the matched board's `banking.state` layout
-(`DescriptorSupport.resolveFixedAfterInitMask`; an unknown name is logged and ignored, never
+(`BoardStateFields.resolveFixedAfterInitMask`; an unknown name is logged and ignored, never
 thrown) and publishes the bit mask in the `Retro Machines.Fixed After Init Mask` program
 property. `BankDataflowEngine` then seeds each asynchronous entry (NMI/IRQ, grm-913) with exactly
 those bits known at the effective initial value instead of `BankState.unknown()`; every other bit
@@ -973,7 +973,7 @@ when present it is relied upon.** Being told the answer by someone who has looke
 reasons the tier exists. The same ruling governs every hint kind, not just this one -- e.g. an SPC
 upload location hint (grm-hb6.21) short-circuits emulation and scanning entirely. The original
 version of this section ranked value hints *below* dataflow, borrowing the "flow always wins when it
-knows" rule that `DescriptorSupport.java:84-86` states for **user placement overrides**; that rule is
+knows" rule that `DescriptorHints` states for **user placement overrides**; that rule is
 superseded for game-descriptor hints. Placement overrides themselves are a separate, session-scoped
 mechanism and are unchanged by this ruling.
 

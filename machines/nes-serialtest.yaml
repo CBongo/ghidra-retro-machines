@@ -37,7 +37,7 @@
 # 32K-mode (prg_mode 0/1) design wrinkle, DECIDED (see bead grm-hsv.1's design note): real
 # MMC1 hardware ignores prg_bank's LSB in 32K mode, i.e. the window maps
 # PRG[(prg_bank >> 1) * 0x8000]. MapCompiler's maps: expression grammar
-# (DescriptorSupport.evalExpr) supports only integer literals, `last`/`second_last`, and
+# (DescriptorExpressions.evalExpr) supports only integer literals, `last`/`second_last`, and
 # `+ - *` -- no shift or divide. Rather than extend that shared grammar for a synthetic
 # fixture whose PURPOSE is proving the shift-register commit/layout-selection plumbing
 # (already fully exercised by prg_mode 2/3 below, which DO depend on prg_bank), modes 0

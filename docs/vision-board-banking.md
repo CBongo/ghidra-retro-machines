@@ -542,7 +542,7 @@ because its mappers span the whole strategy vocabulary.
   `SelectDataBankSwitchStrategy`, bead `grm-6a7.1`) both shipped, including the shared
   mode-dependent-layouts runtime prerequisite (`memory.layouts[]` was schema-complete
   but engine-absent going into M3; bead `grm-5tl.18` closed it in three parts — loader
-  mode-qualified per-mode/per-bank window realization, `DescriptorSupport.planWindows`
+  mode-qualified per-mode/per-bank window realization, `WindowPlanner.planWindows`
   normalization, and the analyzer's two-level mode→window→bank retargeting,
   `grm-qvi`). Real boards shipped: `machines/nes-mmc1.yaml` (all four `prg_mode`
   layouts, byte-accurate — needed a new `>>` `maps:` operator for the 32K mode) and
