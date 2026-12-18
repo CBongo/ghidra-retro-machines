@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generic differ for the diagnostic probes' output (bead grm-2a2a.7, from grm-2a2a part 2).
 
-The probes (tools/banktest/*Probe.java, run with REALROM_EXTRA_POSTSCRIPT=<X>.java on
+The probes (tools/banktest/{probe,bankprobe}/*Probe.java, run with REALROM_EXTRA_POSTSCRIPT=<X>.java on
 realrom-test.sh) print through println, so each line lands in the row's headless log as
   INFO  SiteStateProbe.java> SSP bf19 owner=FUN_becf@becf (GhidraScript)
 This tool strips that wrapper and diffs two runs' probe lines, so no per-probe diff script is

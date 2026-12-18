@@ -64,7 +64,7 @@ have no excuse not to run, but it is a floor *beneath* that requirement, not a r
 
 This is the load-bearing suite. It lives in `tools/banktest/` and works like this:
 
-1. **Generators** (`tools/banktest/mk*.py`, e.g. `mknesbanktest.py`, `mkbanktest.py`,
+1. **Generators** (`tools/banktest/fixtures/mk*.py`, e.g. `mknesbanktest.py`, `mkbanktest.py`,
    `mkpetsciistringtest.py`) synthesize small test PRGs/ROMs with known, hand-designed
    banking/loader behavior.
 2. **`build-and-test.sh check`** builds the extension (`gradle buildExtension`, which also

@@ -1,4 +1,4 @@
-"""Helpers shared by the tools/banktest/mk*test.py fixture generators.
+"""Helpers shared by the tools/banktest/fixtures/mk*test.py fixture generators.
 
 Each generator puts its own directory on sys.path before `import bankgen`, so the import also
 works under `python -I` (isolated mode does not add the script directory):

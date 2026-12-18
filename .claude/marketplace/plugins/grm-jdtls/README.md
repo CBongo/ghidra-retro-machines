@@ -36,5 +36,5 @@ Mid-session, no restart: `/reload-plugins` stops jdtls; while it is down, delete
 dir (above) and `bin/`; `/reload-plugins` again and make any edit. The next start is a fresh
 import (a minute or two). Never delete the workspace while jdtls is running.
 
-The `tools/banktest/*.java` "not on the classpath" warnings are expected: those are Ghidra
+The `tools/banktest/**/*.java` "not on the classpath" warnings are expected: those are Ghidra
 scripts, not project sources.

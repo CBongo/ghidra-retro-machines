@@ -10,60 +10,60 @@ hardcoded.
 
 | Question | Tool |
 |---|---|
-| What is at address X: owning function, comment, refs in and out, what flow disassembled it | `banktest/SiteStateProbe.java` (`GRM_SITES`); on a kept project, pyghidra-mcp (`ghidra-mcp/`) |
-| Every symbol and namespace at a site | `banktest/SymbolNamespaceProbe.java` |
-| How did disassembly reach a site (was it only a phantom seed?) | `banktest/ReachProbe.java` |
-| Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |
-| Which references land in a different bank than the locally proven one | `banktest/BankContextProbe.java` |
-| Which computed jumps have no recovered table, and what are the targets | `banktest/JumpTableProbe.java`, `DispatchTargetProbe.java` |
-| Switch-label kinds and counts across a run; diff two decompiler builds | `banktest/SwitchLabelCensus.java`, then `banktest/slc-summary.py` |
-| Did a decompiler change alter switch functions' printed C, and only by reordering? | `SwitchLabelCensus.java` with `GRM_SLC_CHASH=1 GRM_SLC_CDIR=<dir>` per build, then `banktest/slc-cdiff.py <dirA> <dirB> --normalize` |
-| Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/IndexBackChainProbe.java`) |
-| Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
-| Why an inferred signature came out as it did; 65816 return width against what callers read | `banktest/ParamReturnEvidenceDump.java` |
-| Which functions got an inferred signature, per row | `banktest/ParamReturnCommitCount.java` |
-| How an inferred signature changes one function's decompiled C (before/after) | `banktest/ParamReturnDecompileDiff.java` |
-| Diff a diagnostic probe's output between two runs (any `*Probe.java`/census, order-insensitive, per tag) | `banktest/probediff.py diff A B --script <Probe>` (dirs or files); across two builds in one go: `banktest/ab-test.sh --probe <Probe>.java` |
-| Review a real-ROM golden diff: counts vs cap slide vs real change, one verdict | `banktest/dumpdiff.py <golden\|row-id> <new.dump>` (`--commit REV <row>` for a past bless) |
-| Where did a gate's time go: per-program import/analysis/script, top analyzers | `banktest/headless-phase-times.py --since 'YYYY-MM-DD HH:MM:SS' --analyzers N` |
-| Which of OUR methods is a slow row's CPU going to (JFR profile of one import) | `banktest/jfr-hot-frames.py <rec>.jfr --callers K` (recipe in its docstring) |
+| What is at address X: owning function, comment, refs in and out, what flow disassembled it | `banktest/bankprobe/SiteStateProbe.java` (`GRM_SITES`); on a kept project, pyghidra-mcp (`ghidra-mcp/`) |
+| Every symbol and namespace at a site | `banktest/probe/SymbolNamespaceProbe.java` |
+| How did disassembly reach a site (was it only a phantom seed?) | `banktest/probe/ReachProbe.java` |
+| Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/bankprobe/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |
+| Which references land in a different bank than the locally proven one | `banktest/bankprobe/BankContextProbe.java` |
+| Which computed jumps have no recovered table, and what are the targets | `banktest/probe/JumpTableProbe.java`, `DispatchTargetProbe.java` |
+| Switch-label kinds and counts across a run; diff two decompiler builds | `banktest/census/SwitchLabelCensus.java`, then `banktest/py/slc-summary.py` |
+| Did a decompiler change alter switch functions' printed C, and only by reordering? | `SwitchLabelCensus.java` with `GRM_SLC_CHASH=1 GRM_SLC_CDIR=<dir>` per build, then `banktest/py/slc-cdiff.py <dirA> <dirB> --normalize` |
+| Which offset-label switch sites get their index from where | `recon/offset_label_classify.py` (with `banktest/bankprobe/IndexBackChainProbe.java`) |
+| Parameter and return census (A/X/Y/carry/ZP in and out) | `banktest/census/ParamReturnCensusProbe.java`, then `recon/param_return_census.py` |
+| Why an inferred signature came out as it did; 65816 return width against what callers read | `banktest/dump/ParamReturnEvidenceDump.java` |
+| Which functions got an inferred signature, per row | `banktest/setup/ParamReturnCommitCount.java` |
+| How an inferred signature changes one function's decompiled C (before/after) | `banktest/setup/ParamReturnDecompileDiff.java` |
+| Diff a diagnostic probe's output between two runs (any `*Probe.java`/census, order-insensitive, per tag) | `banktest/py/probediff.py diff A B --script <Probe>` (dirs or files); across two builds in one go: `banktest/ab-test.sh --probe <Probe>.java` |
+| Review a real-ROM golden diff: counts vs cap slide vs real change, one verdict | `banktest/py/dumpdiff.py <golden\|row-id> <new.dump>` (`--commit REV <row>` for a past bless) |
+| Where did a gate's time go: per-program import/analysis/script, top analyzers | `banktest/py/headless-phase-times.py --since 'YYYY-MM-DD HH:MM:SS' --analyzers N` |
+| Which of OUR methods is a slow row's CPU going to (JFR profile of one import) | `banktest/py/jfr-hot-frames.py <rec>.jfr --callers K` (recipe in its docstring) |
 | Compare two builds, commits or toolchains on real ROMs | `banktest/ab-test.sh`; per-address diffs via `InstructionListDump`, `FunctionListDump`, `CallSiteListDump` |
 | Which commit made a real-ROM row drift from its golden | `banktest/realrom-bisect.sh GOOD BAD <row> [SET]` (`git bisect run` in a throwaway worktree; `--probe REF` first, since the decompiler is not versioned with the repo) |
-| Which analyzer created, changed or removed a code unit or function | `banktest/CodeUnitWatchProbe.java`, `FunctionWatchProbe.java` (prescripts) |
-| Does auto-analysis settle, or loop forever in the GUI (an analyzer re-queuing itself) | `banktest/ReanalysisFixpointProbe.java` (postscript; replays the GUI's event-driven re-analysis) |
-| Set a boolean or enum analyzer option for a report-only A/B (e.g. stock behaviour as the before side) | `banktest/SetAnalyzerOption.java` (prescript) |
-| What if this were code / a function / an entry, or this context bit were set, before analysis (an A/B without a throwaway prescript) | `banktest/ApplyHints.java file:<hints>` (prescript; directives clear, context, disassemble, entry, function, label) |
-| Where is a pinned row's ROM image; decode its bytes | `banktest/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
-| What file system and sector order is an Apple II disk image | `recon/apple2_images.py <dir>` |
-| List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
+| Which analyzer created, changed or removed a code unit or function | `banktest/probe/CodeUnitWatchProbe.java`, `FunctionWatchProbe.java` (prescripts) |
+| Does auto-analysis settle, or loop forever in the GUI (an analyzer re-queuing itself) | `banktest/probe/ReanalysisFixpointProbe.java` (postscript; replays the GUI's event-driven re-analysis) |
+| Set a boolean or enum analyzer option for a report-only A/B (e.g. stock behaviour as the before side) | `banktest/setup/SetAnalyzerOption.java` (prescript) |
+| What if this were code / a function / an entry, or this context bit were set, before analysis (an A/B without a throwaway prescript) | `banktest/setup/ApplyHints.java file:<hints>` (prescript; directives clear, context, disassemble, entry, function, label) |
+| Where is a pinned row's ROM image; decode its bytes | `banktest/py/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
+| What file system and sector order is an Apple II disk image | `recon/apple2/apple2_images.py <dir>` |
+| List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
 | Which JSR print routines take an inline zero-terminated PETSCII string, across a C64/PET corpus | `recon/inline_string_scan.py [--min-sites N] <dirs>` |
-| Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/ea_apple_sector_xor.py decrypt\|keys` |
-| Decode the Apple ACS song bytecode (speaker or Mockingboard) in playback order | `recon/acs_apple_song.py <img@base> [song ...]` |
-| Where does each C64 ACS song land in an Apple memory grab, and how do the streams differ | `recon/acs_song_compare.py <m-dec.bin> <img@base>` |
-| Map one Forth build's definitions (and a descriptor's names) onto another build of the same program | `recon/forth_xmap.py --src --dst --handlers` |
+| Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/apple2/ea_apple_sector_xor.py decrypt\|keys` |
+| Decode the Apple ACS song bytecode (speaker or Mockingboard) in playback order | `recon/apple2/acs_apple_song.py <img@base> [song ...]` |
+| Where does each C64 ACS song land in an Apple memory grab, and how do the streams differ | `recon/apple2/acs_song_compare.py <m-dec.bin> <img@base>` |
+| Map one Forth build's definitions (and a descriptor's names) onto another build of the same program | `recon/apple2/forth_xmap.py --src --dst --handlers` |
 | Where does this byte pattern occur (wildcards, captures) across the ROM corpus | `recon/romscan.py` |
-| Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/blockmap.py`, needs PyYAML) |
+| Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/py/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/py/blockmap.py`, needs PyYAML) |
 | Where are runs of same-shape stubs (JMP tables, far-call trampolines) and which members have no caller | `recon/stubrunscan.py nes --pinned [--farcall]` |
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
-| Where is each Error bookmark, and which instruction's flow caused it | `banktest/ErrorBookmarkProbe.java` |
+| Where is each Error bookmark, and which instruction's flow caused it | `banktest/probe/ErrorBookmarkProbe.java` |
 | Which SPC700 code writes the P flag, and is it in a called routine | `GRM_SPC_PWRITERS=1` on `realrom-test.sh check snes-spc-analysis spc-snap` (`PWRITER` lines from `RealRomDumpSupport.spcPWriters`; the rows then differ from their goldens by those lines only; grm-c9d.11) |
 | Run any program probe on the SPC700 code a SNES row uploads (it exists only inside the dump script) | `GRM_SPC_POSTSCRIPT=Probe.java[;Other.java]` on `realrom-test.sh check snes-spc-analysis`; `spc-snap` rows take the usual `REALROM_EXTRA_POSTSCRIPT` (grm-etbh.4) |
-| Why is a function flagged no-return | `banktest/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
-| Does the decompiler complete a function; what does it print | `banktest/DecompileSiteProbe.java`, `DecompileDump.java` |
-| Which `decompile.exe` did Ghidra actually launch | `banktest/WhichDecompiler.java` |
+| Why is a function flagged no-return | `banktest/probe/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
+| Does the decompiler complete a function; what does it print | `banktest/probe/DecompileSiteProbe.java`, `DecompileDump.java` |
+| Which `decompile.exe` did Ghidra actually launch | `banktest/setup/WhichDecompiler.java` |
 | Can routine A reach B through direct flow (static, on a kept project) | `ghidra-mcp/closure6502.py` |
 | Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
-| Is a bistable golden flipping, and where | `banktest/DeterminismProbe.java` |
-| 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
-| How many 65816 data and flow references land in each memory block, and what did a reference-placement change (canonicalization, grm-9nxj.64) move | `banktest/SnesRefBlockCensus.java`: `SRBC data/flow <block> <n>` lines plus totals, Error bookmarks, instruction and function counts; diff two runs. Run on a `snes-analysis` row with `REALROM_EXTRA_POSTSCRIPT=SnesRefBlockCensus.java REALROM_WORK_DIR=<dir>`; the work dir must have no dot-leading path segment (not under `.claude/`), or headless refuses the project path |
-| Why does a 65816 absolute-long operand have no data reference (missing block, misdecode, open bus) | `banktest/LongRefMissProbe.java` |
-| Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/IndexCapProbe.java`, then `recon/indexcap_probe_summary.py <logs>` |
-| Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
-| What would finding some missing code entries buy: seed them, re-analyze, compare instruction counts, then show where flow stops next | `banktest/SeedEntriesProbe.java` (`GRM_SEED_ENTRIES`, optional `GRM_SEED_CONTEXT`; same sweep; grm-9nxj.73) |
-| What the SA-1 analyzers did on a cartridge: entries seeded, functions by SA-1 tag, references into I-RAM and low work RAM | `banktest/Sa1CensusProbe.java` (through `snes-rom-sweep.sh --analysis`; grm-9nxj.80) |
-| Who calls an unresolved pointer jump (`JML [dp]` thunk) and how each caller builds the pointer | `banktest/PointerThunkCallerProbe.java` (same sweep; `GRM_SITES`, `GRM_BACK`, `GRM_BODY=1`) |
-| Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/long_dispatch_scan.py --list <roms>` (list from `banktest/snes-sweep-list.py`) |
+| Is a bistable golden flipping, and where | `banktest/probe/DeterminismProbe.java` |
+| 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/census/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
+| How many 65816 data and flow references land in each memory block, and what did a reference-placement change (canonicalization, grm-9nxj.64) move | `banktest/census/SnesRefBlockCensus.java`: `SRBC data/flow <block> <n>` lines plus totals, Error bookmarks, instruction and function counts; diff two runs. Run on a `snes-analysis` row with `REALROM_EXTRA_POSTSCRIPT=SnesRefBlockCensus.java REALROM_WORK_DIR=<dir>`; the work dir must have no dot-leading path segment (not under `.claude/`), or headless refuses the project path |
+| Why does a 65816 absolute-long operand have no data reference (missing block, misdecode, open bus) | `banktest/probe/LongRefMissProbe.java` |
+| Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/bankprobe/IndexCapProbe.java`, then `recon/snes/indexcap_probe_summary.py <logs>` |
+| Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/probe/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
+| What would finding some missing code entries buy: seed them, re-analyze, compare instruction counts, then show where flow stops next | `banktest/probe/SeedEntriesProbe.java` (`GRM_SEED_ENTRIES`, optional `GRM_SEED_CONTEXT`; same sweep; grm-9nxj.73) |
+| What the SA-1 analyzers did on a cartridge: entries seeded, functions by SA-1 tag, references into I-RAM and low work RAM | `banktest/census/Sa1CensusProbe.java` (through `snes-rom-sweep.sh --analysis`; grm-9nxj.80) |
+| Who calls an unresolved pointer jump (`JML [dp]` thunk) and how each caller builds the pointer | `banktest/bankprobe/PointerThunkCallerProbe.java` (same sweep; `GRM_SITES`, `GRM_BACK`, `GRM_BODY=1`) |
+| Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/snes/long_dispatch_scan.py --list <roms>` (list from `banktest/py/snes-sweep-list.py`) |
 | Run one postScript across the whole SNES collection | `banktest/snes-rom-sweep.sh` (list from `snes-sweep-list.py`) |
 | Which leftover git worktrees (subagent `.claude/worktrees/agent-*`) are safe to delete; delete them | `worktree-sweep.sh [--dry-run]`; `worktree-sweep.sh mark <path>` when you integrate one (AGENTS.md "Session Completion" step 5) |
 | Draft an upstream issue or PR from a bead | `upstream-draft.py <bead>` |
@@ -133,9 +133,9 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 - Listings and diffing: `InstructionListDump`, `FunctionListDump`, `CallSiteListDump`,
   `InstructionCensus`, `ProgramInfoDump`, `DeterminismProbe`, `RtsTrickProbe`,
   `ParamReturnCensusProbe`.
-- Summarizers for probe output: `banktest/slc-summary.py` (SwitchLabelCensus),
-  `banktest/slc-cdiff.py` (SwitchLabelCensus C dumps, two builds),
-  `banktest/rtsp-summary.py` (RtsTrickProbe sweep), `recon/param_return_census.py`
+- Summarizers for probe output: `banktest/py/slc-summary.py` (SwitchLabelCensus),
+  `banktest/py/slc-cdiff.py` (SwitchLabelCensus C dumps, two builds),
+  `banktest/py/rtsp-summary.py` (RtsTrickProbe sweep), `recon/param_return_census.py`
   (ParamReturnCensusProbe).
 
 ## Recon (tools/recon/; byte-level surveys, leads not verdicts)
@@ -143,7 +143,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 Detail and worked examples: `recon/README.md`.
 
 - `rom6502.py` - shared 6502 decode (uses dis6502's table); re-exports `parse_ines`/`cpu_of` from
-  `banktest/romlib.py`; not a CLI.
+  `banktest/py/romlib.py`; not a CLI.
 - `reqscan.py`, `reqrank.py` - corpus scan and ranking for request/fulfil bank switching.
 - `cellxref.py` - who reads or writes a RAM cell, who calls a routine, across all PRG banks.
 - `bankdiff.py` - is a fixed-bank call target the same code in every switchable bank?
@@ -169,11 +169,11 @@ Detail and worked examples: `recon/README.md`.
 
 ## Decoders and vector harnesses
 
-- `banktest/dis6502.py` - THE 6502 disassembler and opcode table; `--find <row-id>` resolves a
+- `banktest/py/dis6502.py` - THE 6502 disassembler and opcode table; `--find <row-id>` resolves a
   pinned ROM; `<row-id> <block>:<addr>` reads by the loader's block name (grm-2a2a.5, rules in
-  `banktest/blockmap.py`, one resolver per platform in `RESOLVERS`, NES only so far). Import it,
+  `banktest/py/blockmap.py`, one resolver per platform in `RESOLVERS`, NES only so far). Import it,
   do not write another.
-- `banktest/romlib.py` - THE manifest reader and ROM locator (`rom_dirs`, `manifest_rows`,
+- `banktest/py/romlib.py` - THE manifest reader and ROM locator (`rom_dirs`, `manifest_rows`,
   `find_path`/`find_many`/`find_sha`, `parse_ines`, `cpu_of`); import it, do not re-split
   `GRM_ROM_DIR` or re-parse `manifest*.tsv`. Not a CLI.
 - `vectors/sample-vectors.py --cpu {mos6502,w65816,spc700}` - vendor a sample of the SingleStepTests
