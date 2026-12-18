@@ -51,8 +51,8 @@ REALROM sample.softswitch 464a -> c010 READ
 REALROM sample.softswitch 7173 -> c010 READ
 REALROM sample.softswitch 873d -> c030 READ
 REALROM sample.softswitch 876c -> c030 READ
-REALROM sample.bankcomment 400e bank -> 7? (ZP_MAIN/RAM_0200_MAIN/TEXT1_MAIN/RAM_0800_MAIN/HIRES1_MAIN/RAM_4000_MAIN/LC1_MAIN/LC_E_MAIN/SLOTS_CX_LO/INT_C3/SLOTS_CX_HI/SLOT_C8) [known: LCRAM=1,LCWRITE=1,LCBANK1=1,ALTZP=0,RAMRD=0,RAMWRT=0,STORE80=0; assumed from initial: PAGE2,HIRES,INTCXROM,SLOTC3ROM,INTC8ROM]
-REALROM sample.bankcomment 4011 bank -> 7? (ZP_MAIN/RAM_0200_MAIN/TEXT1_MAIN/RAM_0800_MAIN/HIRES1_MAIN/RAM_4000_MAIN/LC1_MAIN/LC_E_MAIN/SLOTS_CX_LO/INT_C3/SLOTS_CX_HI/SLOT_C8) [known: LCRAM=1,LCWRITE=1,LCBANK1=1,ALTZP=0,RAMRD=0,RAMWRT=0,STORE80=0; assumed from initial: PAGE2,HIRES,INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.bankcomment 400e bank -> 7? (ZP_MAIN/RAM_0200_MAIN/TEXT1_MAIN/RAM_0800_MAIN/HIRES1_MAIN/RAM_4000_MAIN/LC1_MAIN/LC_E_MAIN/SLOTS_CX_LO/INT_C3/SLOTS_CX_HI/SLOT_C8) [known: LCRAM=1,LCWRITE=1,LCBANK1=1,ALTZP=0,RAMRD=0,RAMWRT=0,STORE80=0,PAGE2=0,HIRES=0; assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.bankcomment 4011 bank -> 7? (ZP_MAIN/RAM_0200_MAIN/TEXT1_MAIN/RAM_0800_MAIN/HIRES1_MAIN/RAM_4000_MAIN/LC1_MAIN/LC_E_MAIN/SLOTS_CX_LO/INT_C3/SLOTS_CX_HI/SLOT_C8) [known: LCRAM=1,LCWRITE=1,LCBANK1=1,ALTZP=0,RAMRD=0,RAMWRT=0,STORE80=0,PAGE2=0,HIRES=0; assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
 REALROM sample.note 6f17 [CopyLoopAnalyzer] copy-shaped loop RAM:0200 -> RAM:0310 (16 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.symbol 03d0 DOS_WRM IMPORTED primary=true
 REALROM sample.symbol 03d3 DOS_CLD IMPORTED primary=true

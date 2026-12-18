@@ -164,12 +164,12 @@ banking:
   # The soft-switch mechanism (grm-1.10.8): the ACCESSED ADDRESS is the state, the value is ignored.
   # The language card answers a read or a write of $C080-$C08F (a single access counts as enabling
   # writes; real hardware wants two reads). $C000-$C00B switches act on WRITE only: reading $C000 is
-  # the keyboard. PAGE2/HIRES ($C054-$C057) are not tracked yet (no mechanism sets them), so they
-  # keep their reset value. Indexed accesses are never
-  # switches. sets must be one contiguous run of state bits: LCRAM..STORE80 are bits 0-6.
+  # the keyboard. PAGE2/HIRES ($C054-$C057) answer any access (grm-1.10.32); under 80STORE they pick
+  # main or auxiliary text page 1 (and hi-res page 1 with HIRES). Indexed accesses are never
+  # switches. sets must be one contiguous run of state bits: LCRAM..HIRES are bits 0-8.
   mechanisms:
     - strategy: soft-switch
-      sets: [LCRAM, LCWRITE, LCBANK1, ALTZP, RAMRD, RAMWRT, STORE80]
+      sets: [LCRAM, LCWRITE, LCBANK1, ALTZP, RAMRD, RAMWRT, STORE80, PAGE2, HIRES]
       params:
         entries:
         - { address: 0xC080, access: any, sets: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0 } }
@@ -196,6 +196,10 @@ banking:
         - { address: 0xC005, access: write, sets: { RAMWRT: 1 } }
         - { address: 0xC008, access: write, sets: { ALTZP: 0 } }
         - { address: 0xC009, access: write, sets: { ALTZP: 1 } }
+        - { address: 0xC054, access: any, sets: { PAGE2: 0 } }
+        - { address: 0xC055, access: any, sets: { PAGE2: 1 } }
+        - { address: 0xC056, access: any, sets: { HIRES: 0 } }
+        - { address: 0xC057, access: any, sets: { HIRES: 1 } }
   # Power-on/reset: language card reads ROM and writes bank-2 RAM; everything else off.
   initial_state: { LCRAM: 0, LCWRITE: 1, LCBANK1: 0, ALTZP: 0, RAMRD: 0, RAMWRT: 0, STORE80: 0, PAGE2: 0, HIRES: 0 }
 

@@ -75,20 +75,27 @@ def banking_program():
     main); $201B LDA $C08B (bank 1, RAM); $201E LDA $D123 (LC1_MAIN);
     then four JSRs to helpers that hold the soft-switch accesses (grm-1.10.32), each followed by LDA $D130:
     $2021 helper A $2040 (LC bank 2) -> LC2_MAIN; $2027 helper B $2050 (bank 1) -> LC1_MAIN; $202D helper A
-    again -> LC2_MAIN; $2033 helper C $2060 (LDA $C082, ROM) -> RAM; $2039 RTS.
+    again -> LC2_MAIN; $2033 helper C $2060 (LDA $C082, ROM) -> RAM; $2039 JMP $2070.
+    Display switches (grm-1.10.32 item 4), RAMWRT still on: $2070 STA $C001 (80STORE on);
+    $2073 LDA $C055 (PAGE2) / $2076 STA $0400 -> TEXT1_AUX; $2079 LDA $C057 (HIRES) /
+    $207C STA $2000 -> HIRES1_AUX; $207F LDA $C054 (PAGE1) / $2082 STA $0400 -> main (80STORE
+    beats RAMWRT); $2085 LDA $C056; $2088 STA $C000 (80STORE off); $208B RTS.
     """
     code = bytes.fromhex(
         "ad83c0" "ad83c0" "ad23d1" "8d24d1" "ad82c0" "ad00e0" "8d05c0" "8d0003" "ad0003"
         "ad8bc0" "ad23d1"
         # helper calls (grm-1.10.32): $2021..$2039, helpers at $2040 / $2050 / $2060
-        "204020" "ad30d1" "205020" "ad30d1" "204020" "ad30d1" "206020" "ad30d1" "60")
+        "204020" "ad30d1" "205020" "ad30d1" "204020" "ad30d1" "206020" "ad30d1" "4c7020")
     code += bytes((0xEA,)) * (0x40 - len(code))
     code += bytes.fromhex("ad83c0" "ad83c0" "60")  # $2040 helper A: LC bank 2, RAM read+write
     code += bytes((0xEA,)) * (0x50 - len(code))
     code += bytes.fromhex("ad8bc0" "ad8bc0" "60")  # $2050 helper B: LC bank 1, RAM read+write
     code += bytes((0xEA,)) * (0x60 - len(code))
     code += bytes.fromhex("ad82c0" "60")  # $2060 helper C: ROM read, write protected
-    assert len(code) == 0x64
+    code += bytes((0xEA,)) * (0x70 - len(code))
+    code += bytes.fromhex(  # $2070 display switches under 80STORE (grm-1.10.32 item 4)
+        "8d01c0" "ad55c0" "8d0004" "ad57c0" "8d0020" "ad54c0" "8d0004" "ad56c0" "8d00c0" "60")
+    assert len(code) == 0x8C
     return code
 
 

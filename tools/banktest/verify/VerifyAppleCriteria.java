@@ -348,7 +348,8 @@ public class VerifyAppleCriteria extends VerifyBase {
 	protected void checkAppleBanking() {
 		long[] sites = { 0x2000, 0x2003, 0x2006, 0x2009, 0x200C, 0x200F, 0x2012, 0x2015, 0x2018,
 			0x201B, 0x201E, 0x2021, 0x2024, 0x2027, 0x202A, 0x202D, 0x2030, 0x2033, 0x2036,
-			0x2040, 0x2043, 0x2050, 0x2053, 0x2060 };
+			0x2040, 0x2043, 0x2050, 0x2053, 0x2060, 0x2070, 0x2073, 0x2076, 0x2079, 0x207C,
+			0x207F, 0x2082, 0x2085, 0x2088 };
 		println("=== BANKDUMP BEGIN ===");
 		for (long a : sites) {
 			var instr = currentProgram.getListing().getInstructionAt(addr(a));
@@ -381,6 +382,16 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("apple-helper-rom-reaches-caller", refTo(0x2036, "RAM", 0xD130, false),
 			refsOf(0x2036));
 		criterion("apple-store-switch-state", eol(0x2012).contains("RAMWRT=1"), eol(0x2012));
+		// display switches (grm-1.10.32 item 4): under 80STORE, PAGE2 (and HIRES for $2000-$3FFF)
+		// pick main or aux ahead of RAMWRT, which is still on here
+		criterion("apple-page2-text1-aux", refTo(0x2076, "TEXT1_AUX", 0x0400, true),
+			refsOf(0x2076));
+		criterion("apple-hires-hires1-aux", refTo(0x207C, "HIRES1_AUX", 0x2000, true),
+			refsOf(0x207C));
+		criterion("apple-page1-beats-ramwrt", refTo(0x2082, "RAM", 0x0400, true),
+			refsOf(0x2082));
+		criterion("apple-page2-hires-state", eol(0x2079).contains("PAGE2=1,HIRES=1") &&
+			eol(0x2085).contains("PAGE2=0,HIRES=0"), eol(0x2079) + " / " + eol(0x2085));
 	}
 
 	// ------------------------------------------------------------------
