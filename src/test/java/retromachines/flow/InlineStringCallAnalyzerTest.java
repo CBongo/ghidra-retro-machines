@@ -31,6 +31,8 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.data.TerminatedAppleStringDataType;
+import retromachines.data.TerminatedPetsciiShiftedStringDataType;
+import retromachines.data.TerminatedPetsciiStringDataType;
 
 import retromachines.support.AbstractBundledLanguageTest;
 /**
@@ -59,10 +61,20 @@ public class InlineStringCallAnalyzerTest extends AbstractBundledLanguageTest {
 	}
 
 	private void run(ProgramDB program, long from, long to) throws Exception {
+		run(program, from, to, InlineStringCallAnalyzer.Profile.APPLE);
+	}
+
+	private void run(ProgramDB program, long from, long to, InlineStringCallAnalyzer.Profile profile)
+			throws Exception {
 		InlineStringCallAnalyzer analyzer = new InlineStringCallAnalyzer();
 		inTx(program, "analyze", () -> analyzer.analyze(program,
-			new AddressSet(addr(from), addr(to)), TaskMonitor.DUMMY));
+			new AddressSet(addr(from), addr(to)), profile, TaskMonitor.DUMMY));
 	}
+
+	private static final InlineStringCallAnalyzer.Profile PETSCII =
+		InlineStringCallAnalyzer.Profile.petscii(false);
+	private static final InlineStringCallAnalyzer.Profile PETSCII_SHIFTED =
+		InlineStringCallAnalyzer.Profile.petscii(true);
 
 	/** JSR $0821 / "OPEN-" high-bit / 0 / LDA #1 / RTS. */
 	private static final String HIGH =
@@ -183,6 +195,77 @@ public class InlineStringCallAnalyzerTest extends AbstractBundledLanguageTest {
 		ProgramDB program = program("20 21 08 c1 00 a9 01 60");
 		builder.disassemble("0x4000", 3, false);
 		run(program, 0x4000, 0x4002);
+		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
+	}
+
+	// ---- grm-lpjq: PETSCII profile (C64/C128/PET) ----
+
+	/** JSR $0821 / CLR, white, "HELLO" / 0 / LDA #1 / RTS: control codes may lead. */
+	@Test
+	public void petsciiTextWithLeadingControlCodesResumesAndIsTyped() throws Exception {
+		ProgramDB program = program("20 21 08 93 05 48 45 4c 4c 4f 00 a9 01 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII);
+		assertEquals(addr(0x400b), instrAt(program, 0x4000).getFallThrough());
+		Data text = program.getListing().getDefinedDataAt(addr(0x4003));
+		assertNotNull(text);
+		assertEquals(8, text.getLength());
+		assertTrue(text.getDataType() instanceof TerminatedPetsciiStringDataType);
+		assertNotNull(instrAt(program, 0x400b));
+	}
+
+	/** RVS on / "OK" / RVS off / CR inside the run. */
+	@Test
+	public void petsciiControlCodesInsideTheRunAreText() throws Exception {
+		ProgramDB program = program("20 21 08 12 4f 4b 92 0d 00 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII);
+		assertEquals(addr(0x4009), instrAt(program, 0x4000).getFallThrough());
+	}
+
+	/** Control codes alone read as well as opcode bytes ($99 STA abs,Y): not text. */
+	@Test
+	public void petsciiRunOfOnlyControlCodesIsLeftAlone() throws Exception {
+		ProgramDB program = program("20 21 08 93 13 00 60");
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII);
+		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
+	}
+
+	/** $C1-$DA is uppercase only in the shifted variant, and that variant's type is laid. */
+	@Test
+	public void petsciiShiftedVariantAcceptsMirroredUppercase() throws Exception {
+		String bytes = "20 21 08 c8 49 00 60"; // "Hi" in lowercase mode
+		ProgramDB program = program(bytes);
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII);
+		assertEquals("unshifted: $C8 is graphics, not text", addr(0x4003),
+			instrAt(program, 0x4000).getFallThrough());
+
+		program = program(bytes);
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII_SHIFTED);
+		assertEquals(addr(0x4006), instrAt(program, 0x4000).getFallThrough());
+		assertTrue(program.getListing().getDefinedDataAt(addr(0x4003))
+				.getDataType() instanceof TerminatedPetsciiShiftedStringDataType);
+	}
+
+	/** High-bit Apple text is not PETSCII ($CF is outside both variants' printable ranges). */
+	@Test
+	public void appleHighBitTextIsNotPetscii() throws Exception {
+		ProgramDB program = program(HIGH);
+		builder.disassemble("0x4000", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII_SHIFTED);
+		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
+	}
+
+	/** Agreement still holds under PETSCII: a CHROUT-style site followed by code rejects T. */
+	@Test
+	public void petsciiASiteFollowedByRealCodeRejectsTheTarget() throws Exception {
+		ProgramDB program = program("20 21 08 48 49 00 20 21 08 a9 01 60");
+		builder.disassemble("0x4000", 3, false);
+		builder.disassemble("0x4006", 3, false);
+		run(program, 0x4000, 0x4002, PETSCII);
 		assertEquals(addr(0x4003), instrAt(program, 0x4000).getFallThrough());
 	}
 }

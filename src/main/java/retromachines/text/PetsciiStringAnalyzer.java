@@ -123,6 +123,42 @@ public class PetsciiStringAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
+	/** The descriptor's PETSCII text choice, for other analyzers that type PETSCII runs. */
+	public record PetsciiText(boolean shifted, DataType terminatedType) {
+	}
+
+	/**
+	 * The program's descriptor-declared PETSCII text (variant and terminated string type), or
+	 * {@code null} when the program has not opted into PETSCII text (the same gate as this
+	 * analyzer's own {@link #canAnalyze}).
+	 *
+	 * @param program the program to inspect
+	 * @return the PETSCII text choice, or {@code null}
+	 */
+	public static PetsciiText petsciiText(Program program) {
+		try {
+			TextConfig config = textConfig(program);
+			return config == null ? null
+					: new PetsciiText("shifted_lowercase".equals(config.variant()),
+						config.terminatedType());
+		}
+		catch (IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Whether {@code c} is a printable PETSCII character for the variant: the identity range
+	 * {@code $20-$5F}, plus {@code $C1-$DA} (the C1-mirrored uppercase) when shifted.
+	 *
+	 * @param c the byte value
+	 * @param shifted whether the shifted (lowercase) variant is in effect
+	 * @return {@code true} when the byte is printable text
+	 */
+	public static boolean isPrintable(int c, boolean shifted) {
+		return (c >= 0x20 && c <= 0x5F) || (shifted && c >= 0xC1 && c <= 0xDA);
+	}
+
 	/** Resolves the descriptor-selected PETSCII string-search policy, or {@code null} if
 	 *  this program has no descriptor, or its descriptor has no {@code system.text} with
 	 *  {@code encoding: petscii} and a {@code string_search} subtree. */
@@ -287,10 +323,7 @@ public class PetsciiStringAnalyzer extends AbstractAnalyzer {
 		 */
 		@Override
 		public boolean contains(int c) {
-			if (c >= 0x20 && c <= 0x5F) {
-				return true;
-			}
-			return shifted && c >= 0xC1 && c <= 0xDA;
+			return isPrintable(c, shifted);
 		}
 	}
 }

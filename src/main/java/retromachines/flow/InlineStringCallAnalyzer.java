@@ -39,10 +39,13 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.data.TerminatedAppleStringDataType;
+import retromachines.data.TerminatedPetsciiShiftedStringDataType;
+import retromachines.data.TerminatedPetsciiStringDataType;
 
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 import retromachines.apple2.AppleStringAnalyzer;
+import retromachines.text.PetsciiStringAnalyzer;
 /**
  * Print/load routines that take an inline zero-terminated string after the {@code JSR}
  * ({@code JSR print / "OPEN-" / $00 / next code}): the routine pops its return address, reads the
@@ -83,24 +86,36 @@ import retromachines.apple2.AppleStringAnalyzer;
  * {@link TerminatedStringDataType} for plain ASCII (what Ghidra's own string finder would create
  * for those bytes, and the correct reading of bit-7-clear text).
  *
- * <p><b>Scope.</b> Enabled only where {@link AppleStringAnalyzer#isAppleTextProgram} holds (the
- * machine descriptor declares Apple II text), so NES and C64 programs cannot move; the idiom is
- * 6502-family in general and the gate can be widened when another platform shows it. Same priority
+ * <p><b>Text profile (grm-lpjq).</b> What counts as a character comes from the machine
+ * descriptor's {@code system.text.encoding}, as a {@link Profile}:
+ * <ul>
+ * <li>{@code apple2} ({@link AppleStringAnalyzer#isAppleTextProgram}): the rule above.</li>
+ * <li>{@code petscii} ({@link PetsciiStringAnalyzer#petsciiText}; C64, C128, PET): printable
+ * PETSCII for the descriptor's variant ({@link PetsciiStringAnalyzer#isPrintable}) plus the
+ * standard screen-editor control codes (colours, RVS on/off, CR, CLR/HOME, cursor moves), which
+ * MAY lead the run: a print string usually starts by clearing the screen or picking a colour. At
+ * least one character must be printable, so a run of control codes alone (which reads as well as
+ * {@code STA abs,Y} / {@code STA abs,X} opcode bytes) is not text. Typed with the variant's
+ * terminated PETSCII type.</li>
+ * </ul>
+ * NES and other programs whose descriptor declares no such text are not analyzed. Same priority
  * as {@link PopReturnHelperAnalyzer}: before stock no-return analysis can read the derailed decode
  * as evidence.
  *
- * <p>Follow-up (not done): when T IS in memory, {@link PopReturnHelper} could recognise a body that
- * pops its return address and scans to a zero byte.
+ * <p>Follow-up (grm-lpjq part 2, waits on an owner-supplied C64 example): when T IS in memory,
+ * accept it when its body has the inline-print signature (pops its return address into a ZP
+ * pointer) and {@link PopReturnHelperAnalyzer} has not already handled its sites.
  *
  * @see <a href="urn:bead:grm-1.10.34">grm-1.10.34</a>
+ * @see <a href="urn:bead:grm-lpjq">grm-lpjq</a>
  */
 public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 
 	private static final String NAME = "Retro Inline-String Calls";
 	private static final String DESCRIPTION =
 		"Resumes disassembly after a JSR to an unreadable routine whenever every call to it is " +
-			"followed by zero-terminated text (Apple II print-inline-string idiom) and types the " +
-			"text (grm-1.10.34).";
+			"followed by zero-terminated text (print-inline-string idiom; Apple II or PETSCII " +
+			"text per the machine descriptor) and types the text (grm-1.10.34, grm-lpjq).";
 
 	/** Shortest accepted text, in characters, excluding the terminator. */
 	static final int MIN_CHARS = 2;
@@ -116,17 +131,46 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program) && AppleStringAnalyzer.isAppleTextProgram(program);
+		return AnalyzerGates.is8BitPcode(program) && Profile.of(program) != null;
 	}
 
-	/** A conforming call site: where the text starts and how long it is, terminator included. */
-	record Text(int length, boolean highBit) {
+	/**
+	 * How call-site text is recognized and typed. {@code petsciiType} is null for Apple text;
+	 * otherwise the run is PETSCII of the given variant.
+	 */
+	record Profile(DataType petsciiType, boolean shifted) {
+		/** Apple II text: high-bit (with inner control codes) or plain ASCII. */
+		static final Profile APPLE = new Profile(null, false);
+
+		/** A PETSCII profile for the variant. */
+		static Profile petscii(boolean shifted) {
+			return new Profile(shifted ? TerminatedPetsciiShiftedStringDataType.dataType
+					: TerminatedPetsciiStringDataType.dataType, shifted);
+		}
+
+		/** The program's profile from its descriptor's text encoding, or null (not analyzed). */
+		static Profile of(Program program) {
+			if (AppleStringAnalyzer.isAppleTextProgram(program)) {
+				return APPLE;
+			}
+			PetsciiStringAnalyzer.PetsciiText petscii = PetsciiStringAnalyzer.petsciiText(program);
+			return petscii == null ? null
+					: new Profile(petscii.terminatedType(), petscii.shifted());
+		}
+	}
+
+	/** A conforming call site: its text length, terminator included, and the type to lay. */
+	record Text(int length, DataType type) {
 	}
 
 	@Override
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
-		int resumed = analyze(program, set, monitor);
+		Profile profile = Profile.of(program);
+		if (profile == null) {
+			return true;
+		}
+		int resumed = analyze(program, set, profile, monitor);
 		if (resumed > 0) {
 			AnalyzerLog.info(this, "resumed " + resumed + " JSR site(s) past inline text");
 		}
@@ -134,7 +178,7 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 	}
 
 	/** The testable seam: fix every conforming target called from {@code set}. */
-	int analyze(Program program, AddressSetView set, TaskMonitor monitor)
+	int analyze(Program program, AddressSetView set, Profile profile, TaskMonitor monitor)
 			throws CancelledException {
 		Set<Address> targets = new LinkedHashSet<>();
 		for (Instruction instr : program.getListing().getInstructions(set, true)) {
@@ -151,15 +195,13 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 		Set<Function> callers = new LinkedHashSet<>();
 		for (Address target : targets) {
 			monitor.checkCancelled();
-			Map<Instruction, Text> sites = conformingSites(program, target);
+			Map<Instruction, Text> sites = conformingSites(program, target, profile);
 			if (sites == null) {
 				continue;
 			}
 			for (Map.Entry<Instruction, Text> e : sites.entrySet()) {
 				Text text = e.getValue();
-				DataType type = text.highBit() ? TerminatedAppleStringDataType.dataType
-						: TerminatedStringDataType.dataType;
-				resume.planString(program, e.getKey(), text.length(), type);
+				resume.planString(program, e.getKey(), text.length(), text.type());
 				Function caller =
 					program.getFunctionManager().getFunctionContaining(e.getKey().getAddress());
 				if (caller != null) {
@@ -176,7 +218,8 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 	 * Every call site to {@code target} with its text, or null when any site with a normal
 	 * fall-through is not followed by conforming text (or there is none).
 	 */
-	private static Map<Instruction, Text> conformingSites(Program program, Address target) {
+	private static Map<Instruction, Text> conformingSites(Program program, Address target,
+			Profile profile) {
 		Map<Instruction, Text> sites = new LinkedHashMap<>();
 		for (Instruction call : PopReturnHelperAnalyzer.callsTo(program, target)) {
 			if (!MosOperands.isJsr(call)) {
@@ -190,7 +233,7 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 			if (ft != null && !ft.equals(after)) {
 				continue; // already redirected (by us earlier, or by another analyzer)
 			}
-			Text text = textAt(program, after);
+			Text text = textAt(program, after, profile);
 			if (text == null) {
 				return null;
 			}
@@ -204,22 +247,32 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 		return block != null && block.isInitialized();
 	}
 
-	/** The conforming text at {@code start}, or null. */
-	static Text textAt(Program program, Address start) {
+	/** The conforming text at {@code start} under {@code profile}, or null. */
+	static Text textAt(Program program, Address start, Profile profile) {
 		try {
 			int first = program.getMemory().getByte(start) & 0xFF;
-			boolean high = isHigh(first);
-			if (!high && !isPlain(first)) {
+			boolean petscii = profile.petsciiType() != null;
+			boolean high = !petscii && isHigh(first);
+			if (!petscii && !high && !isPlain(first)) {
 				return null;
 			}
 			int n = 0;
+			int printable = 0;
 			Address a = start;
 			while (true) {
 				int b = program.getMemory().getByte(a) & 0xFF;
 				if (b == 0) {
 					break;
 				}
-				if (high ? !isHigh(b) && !(n > 0 && isControl(b)) : !isPlain(b)) {
+				if (petscii) {
+					if (PetsciiStringAnalyzer.isPrintable(b, profile.shifted())) {
+						printable++;
+					}
+					else if (!isPetsciiControl(b)) {
+						return null;
+					}
+				}
+				else if (high ? !isHigh(b) && !(n > 0 && isControl(b)) : !isPlain(b)) {
 					return null;
 				}
 				n++;
@@ -228,14 +281,17 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 				}
 				a = a.addNoWrap(1);
 			}
-			if (n < MIN_CHARS) {
+			if (n < MIN_CHARS || (petscii && printable == 0)) {
 				return null;
 			}
 			Address resume = a.addNoWrap(1);
 			if (!readable(program, resume) || !decodes(program, resume)) {
 				return null;
 			}
-			return new Text(n + 1, high);
+			DataType type = petscii ? profile.petsciiType()
+					: high ? TerminatedAppleStringDataType.dataType
+							: TerminatedStringDataType.dataType;
+			return new Text(n + 1, type);
 		}
 		catch (MemoryAccessException | ghidra.program.model.address.AddressOverflowException e) {
 			return null;
@@ -250,6 +306,23 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 	/** A control byte inside high-bit text: a game's own text code (Ultima IV's $1E). */
 	private static boolean isControl(int b) {
 		return b >= 0x01 && b <= 0x1F;
+	}
+
+	/**
+	 * A standard PETSCII screen-editor control code: the 16 colours ($05 $1C $1E $1F $81 $90 $95-$9C
+	 * $9E $9F), RVS on/off ($12 $92), CR and shifted CR ($0D $8D), CLR and HOME ($93 $13), and the
+	 * four cursor moves ($11 $91 $1D $9D).
+	 */
+	static boolean isPetsciiControl(int b) {
+		return switch (b) {
+			case 0x05, 0x1C, 0x1E, 0x1F, 0x81, 0x90, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B,
+					0x9C, 0x9E, 0x9F -> true; // colours
+			case 0x12, 0x92 -> true; // RVS on / off
+			case 0x0D, 0x8D -> true; // CR / shifted CR
+			case 0x93, 0x13 -> true; // CLR / HOME
+			case 0x11, 0x91, 0x1D, 0x9D -> true; // cursor down / up / right / left
+			default -> false;
+		};
 	}
 
 	private static boolean isPlain(int b) {
