@@ -2,7 +2,7 @@
 #
 # Source of truth compiled by tools/gdtbuilder/src/main/java/gdtbuilder/PetsciiCompiler.java
 # into the runtime artifact data/petscii.map (JSON, gitignored, never committed), consumed
-# by src/main/java/retromachines/PetsciiMapper.java. Feeds the future C64 BASIC
+# by src/main/java/retromachines/text/PetsciiMapper.java. Feeds the future C64 BASIC
 # detokenizing analyzer (grm-odt.1) and PETSCII charset registration (parent bead grm-1.4).
 #
 # SCOPE: this file maps PETSCII byte values (what's in memory / what the keyboard sends) to
@@ -169,7 +169,7 @@ letter_range:
 # =========================================================================================
 # UNICODE LAYER (schema 2, bead grm-1.4.2) -- a SECOND, INDEPENDENT byte -> codepoint mapping,
 # added alongside the frozen escaped-display sections above WITHOUT touching them. Feeds
-# retromachines.PetsciiMapper.toDisplayUnicode() and (later, grm-1.4.3) the PETSCII charset
+# retromachines.text.PetsciiMapper.toDisplayUnicode() and (later, grm-1.4.3) the PETSCII charset
 # SPI. Where the escaped layer above transliterates graphics/ASCII-divergent bytes to safe
 # ASCII fallbacks (petcat's own convention, frozen), this layer resolves every byte to a real
 # Unicode codepoint -- true glyphs for graphics, C0/C1 control-code pass-through instead of

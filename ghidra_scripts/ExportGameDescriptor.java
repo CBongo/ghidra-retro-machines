@@ -18,7 +18,7 @@
 // the USER_DEFINED labels and the user comments you added. The output is valid, unedited, as
 // BOTH an overlay file (<Ghidra user settings>/retro-machines/games/*.yaml, re-read on the next
 // import or re-analysis) AND a machines/games/*.yaml pull request. Analyzer-created labels are
-// deliberately not exported. All logic lives in retromachines.GameDescriptorExporter; this
+// deliberately not exported. All logic lives in retromachines.descriptor.GameDescriptorExporter; this
 // script only collects arguments.
 //
 // Interactive: run with no arguments and answer the prompts.
@@ -42,7 +42,7 @@ import java.nio.file.Files;
 
 import ghidra.app.script.GhidraScript;
 
-import retromachines.GameDescriptorExporter;
+import retromachines.descriptor.GameDescriptorExporter;
 
 public class ExportGameDescriptor extends GhidraScript {
 

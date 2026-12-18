@@ -31,12 +31,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import retromachines.BankSwitchStrategy;
-import retromachines.MemoryLatchBankSwitchStrategy;
-import retromachines.RegisterWriteBankSwitchStrategy;
-import retromachines.SelectDataBankSwitchStrategy;
-import retromachines.SerialShiftBankSwitchStrategy;
-import retromachines.SoftSwitchBankSwitchStrategy;
+import retromachines.banking.strategy.BankSwitchStrategy;
+import retromachines.banking.strategy.MemoryLatchBankSwitchStrategy;
+import retromachines.banking.strategy.RegisterWriteBankSwitchStrategy;
+import retromachines.banking.strategy.SelectDataBankSwitchStrategy;
+import retromachines.banking.strategy.SerialShiftBankSwitchStrategy;
+import retromachines.banking.strategy.SoftSwitchBankSwitchStrategy;
 
 /**
  * JUnit migration of {@code tools/gdtbuilder/src/main/java/gdtbuilder/MapCompilerVerify.java}

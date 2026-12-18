@@ -63,14 +63,14 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 
-import retromachines.AbstractCbmPrgLoader;
-import retromachines.MsBasicAnalyzer;
-import retromachines.C64BankingAnalyzer;
-import retromachines.EmulationRecovery;
-import retromachines.IoPolicy;
-import retromachines.RecoveryResult;
-import retromachines.StopConditions;
-import retromachines.StopReason;
+import retromachines.cbm.AbstractCbmPrgLoader;
+import retromachines.basic.MsBasicAnalyzer;
+import retromachines.cbm.C64BankingAnalyzer;
+import retromachines.recovery.EmulationRecovery;
+import retromachines.descriptor.IoPolicy;
+import retromachines.recovery.RecoveryResult;
+import retromachines.dataflow.StopConditions;
+import retromachines.dataflow.StopReason;
 
 public class VerifyBankTest extends GhidraScript {
 

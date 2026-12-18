@@ -514,16 +514,16 @@ public class PlausibilityCensus extends GhidraScript {
 	private void loadMechs(Program program, String mapPath, List<Mech> mechs) {
 		try {
 			ClassLoader cl = PlausibilityCensus.class.getClassLoader();
-			Class<?> res = Class.forName("retromachines.DescriptorResources", true, cl);
+			Class<?> res = Class.forName("retromachines.descriptor.DescriptorResources", true, cl);
 			Method loadMap = res.getDeclaredMethod("loadMap", String.class);
 			loadMap.setAccessible(true);
 			JsonObject map = (JsonObject) loadMap.invoke(null, mapPath);
 
-			Class<?> bdm = Class.forName("retromachines.BoardDescriptorModel$BoardModel", true, cl);
+			Class<?> bdm = Class.forName("retromachines.banking.BoardDescriptorModel$BoardModel", true, cl);
 			Method parse = bdm.getDeclaredMethod("parse", JsonObject.class, MessageLog.class,
 				String.class, String.class, Integer.class);
 			parse.setAccessible(true);
-			Class<?> hints = Class.forName("retromachines.DescriptorHints", true, cl);
+			Class<?> hints = Class.forName("retromachines.descriptor.DescriptorHints", true, cl);
 			Method readInit = hints.getDeclaredMethod("readResolvedInitialState", Program.class);
 			readInit.setAccessible(true);
 			MessageLog log = new MessageLog();
@@ -534,7 +534,7 @@ public class PlausibilityCensus extends GhidraScript {
 				return;
 			}
 
-			Class<?> reg = Class.forName("retromachines.BankStrategyRegistry", true, cl);
+			Class<?> reg = Class.forName("retromachines.banking.strategy.BankStrategyRegistry", true, cl);
 			Class<?> analyzerCls = Class.forName("ghidra.app.services.Analyzer", true, cl);
 			Method configure = reg.getDeclaredMethod("configureStrategies", analyzerCls,
 				Program.class, JsonArray.class, bdm, MessageLog.class);
@@ -546,15 +546,15 @@ public class PlausibilityCensus extends GhidraScript {
 			List<?> configured = (List<?>) configure.invoke(null, null, program,
 				banking.getAsJsonArray("mechanisms"), board, log);
 
-			Class<?> cmCls = Class.forName("retromachines.BankStrategyRegistry$ConfiguredMechanism",
+			Class<?> cmCls = Class.forName("retromachines.banking.strategy.BankStrategyRegistry$ConfiguredMechanism",
 				true, cl);
 			Method strategyOf = cmCls.getDeclaredMethod("strategy");
 			strategyOf.setAccessible(true);
-			Class<?> bss = Class.forName("retromachines.BankSwitchStrategy", true, cl);
+			Class<?> bss = Class.forName("retromachines.banking.strategy.BankSwitchStrategy", true, cl);
 			Method callerHooks = bss.getDeclaredMethod("callerSideHooks");
 			callerHooks.setAccessible(true);
 			Method strategyName = bss.getDeclaredMethod("strategyName");
-			Class<?> hooksCls = Class.forName("retromachines.StoredValueScanner$Hooks", true, cl);
+			Class<?> hooksCls = Class.forName("retromachines.dataflow.StoredValueScanner$Hooks", true, cl);
 			Method isWrite = hooksCls.getDeclaredMethod("isMechanismWrite", Instruction.class);
 			isWrite.setAccessible(true);
 			int i = 0;
@@ -563,7 +563,7 @@ public class PlausibilityCensus extends GhidraScript {
 				Object hooks = callerHooks.invoke(strat);
 				Method regOff = null;
 				try {
-					regOff = Class.forName("retromachines.AbstractRangeBankSwitchStrategy", true, cl)
+					regOff = Class.forName("retromachines.banking.strategy.AbstractRangeBankSwitchStrategy", true, cl)
 						.getDeclaredMethod("registerOffsetWritten", Instruction.class);
 					regOff.setAccessible(true);
 					if (!regOff.getDeclaringClass().isInstance(strat) ||

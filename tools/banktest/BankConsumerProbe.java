@@ -386,7 +386,7 @@ public class BankConsumerProbe extends GhidraScript {
 		long reachable;
 		long unreachable;
 
-		Range(long lo, long hi) {
+		public Range(long lo, long hi) {
 			this.lo = lo;
 			this.hi = hi;
 		}

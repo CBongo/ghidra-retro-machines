@@ -17,8 +17,8 @@
 // program copies them to at run time, so the copied code/data is visible where the CPU executes
 // it (bead grm-1.7.1.1). This is the manual front-end for the long tail of copies no recognizer
 // sees -- an indirect-indexed pointer walk, a copy performed by a KERNAL routine, a copy the
-// loader never disassembled -- all of which retromachines.CopyLoopAnalyzer's indexed-loop idiom
-// misses by construction. All the logic lives behind retromachines.RunFromElsewhere; this script
+// loader never disassembled -- all of which retromachines.recovery.CopyLoopAnalyzer's indexed-loop idiom
+// misses by construction. All the logic lives behind retromachines.recovery.RunFromElsewhere; this script
 // only collects arguments.
 //
 // Interactive: run with no arguments and answer the prompts.
@@ -46,10 +46,10 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.util.exception.CancelledException;
 
-import retromachines.RunFromElsewhere;
-import retromachines.TransferTarget;
-import retromachines.TransferTransform;
-import retromachines.TypedAddress;
+import retromachines.recovery.RunFromElsewhere;
+import retromachines.recovery.TransferTarget;
+import retromachines.recovery.TransferTransform;
+import retromachines.descriptor.TypedAddress;
 
 public class RunFromElsewhereTransfer extends GhidraScript {
 

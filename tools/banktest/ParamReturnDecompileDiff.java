@@ -55,7 +55,7 @@ import ghidra.program.model.listing.Variable;
 import ghidra.program.model.listing.VariableStorage;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
-import retromachines.ParamReturnEvidence;
+import retromachines.flow.ParamReturnEvidence;
 
 public class ParamReturnDecompileDiff extends GhidraScript {
 

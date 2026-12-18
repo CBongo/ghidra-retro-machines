@@ -59,9 +59,9 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.FlowType;
 import ghidra.program.model.symbol.Reference;
 
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class RtsTrickProbe extends GhidraScript {
 

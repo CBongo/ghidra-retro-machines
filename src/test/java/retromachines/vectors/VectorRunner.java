@@ -38,7 +38,7 @@ import ghidra.program.model.lang.Register;
 import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.listing.Instruction;
 
-import retromachines.EmulationRecovery;
+import retromachines.recovery.EmulationRecovery;
 import retromachines.vectors.VectorCase.RamByte;
 
 /**
@@ -46,7 +46,7 @@ import retromachines.vectors.VectorCase.RamByte;
  * and reports every register/memory mismatch against the case's expected final state (bead
  * grm-c9d.2).
  *
- * <p><b>Interpreted, never JIT.</b> Mirrors {@code retromachines.EmulationRecovery}'s documented
+ * <p><b>Interpreted, never JIT.</b> Mirrors {@code retromachines.recovery.EmulationRecovery}'s documented
  * rejection of {@code JitPcodeEmulator}: {@code PcodeEmulator}'s {@code SleighInstructionDecoder}
  * re-reads memory on every fetch, which is also exactly what single-instruction step-then-verify
  * needs -- there is no block caching to invalidate between cases.

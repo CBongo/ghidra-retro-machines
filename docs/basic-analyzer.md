@@ -48,16 +48,16 @@ optional Atari Microsoft BASIC does fit.
 
 ## Files
 
-- `src/main/java/retromachines/MsBasicWalker.java` -- dialect-agnostic line-link chain
+- `src/main/java/retromachines/basic/MsBasicWalker.java` -- dialect-agnostic line-link chain
   walker, shared by the loader (cheap structural sniff) and the analyzer (full walk).
-- `src/main/java/retromachines/BasicTokenLookup.java` -- the `(bytes consumed, name)`
+- `src/main/java/retromachines/basic/BasicTokenLookup.java` -- the `(bytes consumed, name)`
   token-lookup interface.
-- `src/main/java/retromachines/BasicDescriptorTokenLookup.java` -- primary and optional
+- `src/main/java/retromachines/basic/BasicDescriptorTokenLookup.java` -- primary and optional
   prefix-page enum lookup selected by the imported program's descriptor.
-- `src/main/java/retromachines/BasicDialect.java`, `BasicTextEncoding.java`,
+- `src/main/java/retromachines/basic/BasicDialect.java`, `BasicTextEncoding.java`,
   `BasicLineRenderer.java` -- see "Layers" above.
-- `src/main/java/retromachines/MsBasicAnalyzer.java` -- the analyzer, one for every dialect.
-- `src/main/java/retromachines/C64PrgLoader.java` -- `looksLikeBasicStart` gate on the
+- `src/main/java/retromachines/basic/MsBasicAnalyzer.java` -- the analyzer, one for every dialect.
+- `src/main/java/retromachines/cbm/C64PrgLoader.java` -- `looksLikeBasicStart` gate on the
   load-address function mark (see "Loader/analyzer split" below).
 - `tools/banktest/mkbasictest.py`, `tools/banktest/expected/c64basictest.dump` -- fixture
   and golden dump, run by `tools/banktest/run-banktest.sh`.

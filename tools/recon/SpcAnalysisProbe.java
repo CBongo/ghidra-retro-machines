@@ -36,9 +36,9 @@ import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class SpcAnalysisProbe extends GhidraScript {
 

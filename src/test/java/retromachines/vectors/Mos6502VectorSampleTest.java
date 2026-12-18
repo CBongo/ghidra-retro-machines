@@ -28,7 +28,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * Runs the vendored 8192-case NMOS 6502 vector sample

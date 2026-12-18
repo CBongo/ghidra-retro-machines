@@ -44,7 +44,7 @@
 //
 // WHY THE HELPERS ARE INDEPENDENT OF PRODUCTION BUT SHARED BETWEEN PROBES (grm-rx1i.16)
 // The rule is: a probe stays INDEPENDENT OF PRODUCTION. This probe must NOT call
-// retromachines.StoredValueScanner, DescriptorSupport or HelperDiscovery (package-private;
+// retromachines.dataflow.StoredValueScanner, DescriptorSupport or HelperDiscovery (package-private;
 // this script is not in that package) -- storeRegister / plainAbsoluteTarget / indexedBase /
 // loadMechanisms are production rules re-derived in ProbeSupport.java, each naming the
 // production method it mirrors. Section 5's private reachableEntries copy stays in this file.

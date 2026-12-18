@@ -29,7 +29,7 @@ are explicitly out of scope and are not represented anywhere in this pipeline.
   `PetsciiMapper.Variant`. The 256x2 duplication that the YAML avoids is deliberately
   present here: it's a generated artifact, and it keeps the runtime lookup a plain array
   index with no rule evaluation.
-- `src/main/java/retromachines/PetsciiMapper.java` -- runtime API (flat `retromachines`
+- `src/main/java/retromachines/text/PetsciiMapper.java` -- runtime API (flat `retromachines`
   package, no Ghidra-type dependencies beyond the one `load()` method).
 
 ## Frozen convention
@@ -107,7 +107,7 @@ the three PETSCII/ASCII divergences render as true glyphs (`£`/`↑`/`←`), gr
 drawing, block elements, and "Symbols for Legacy Computing" (U+1FB00–U+1FBFF, Unicode 13),
 and the mirror ranges decode to their canonical partner's glyph (encode always emits the
 canonical low byte). The same tables back the JVM charsets `x-petscii-unshifted`/
-`x-petscii-shifted` registered by `retromachines.charset.RetroCharsetProvider` (grm-1.4.3)
+`x-petscii-shifted` registered by `retromachines.text.RetroCharsetProvider` (grm-1.4.3)
 and, via the screen-code permutation (`machines/generated/screencode.yaml`, grm-1.4.5),
 `x-c64-screencode-unshifted`/`-shifted`.
 
@@ -131,7 +131,7 @@ compiled `petscii.map` directly.
 
 ## Verification
 
-`src/test/java/retromachines/PetsciiMapperTest.java` (JUnit, run by `gradle test`; migrated
+`src/test/java/retromachines/text/PetsciiMapperTest.java` (JUnit, run by `gradle test`; migrated
 from the former `tools/petscii/PetsciiMapperVerify.java` bespoke verifier in bead `grm-32f.4`)
 exhaustively checks all 256 bytes x 2 variants: non-null/non-empty display strings, every
 petcat-named byte matches the independently-transcribed reference table, every unnamed

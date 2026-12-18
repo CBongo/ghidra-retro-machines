@@ -23,7 +23,7 @@ import ghidra.program.model.data.StringLayoutEnum;
 
 /**
  * Null-terminated Apple II string, hardwired to the {@code x-apple2-ascii} charset (bead
- * grm-1.10.12) served by {@code retromachines.charset.RetroCharsetProvider}. Mirrors
+ * grm-1.10.12) served by {@code retromachines.text.RetroCharsetProvider}. Mirrors
  * {@link ghidra.program.model.data.TerminatedStringDataType}'s structure exactly.
  */
 public class TerminatedAppleStringDataType extends AbstractStringDataType {

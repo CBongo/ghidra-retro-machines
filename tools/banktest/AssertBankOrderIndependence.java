@@ -196,7 +196,7 @@ public class AssertBankOrderIndependence extends GhidraScript {
 	/**
 	 * {@code comment} with the whole segment {@code segment} removed, or null when it is not
 	 * present as a complete {@link #JOIN}-separated part. Mirrors
-	 * {@code retromachines.BankCommentProvenance#removeSegment} exactly -- whole-segment
+	 * {@code retromachines.banking.BankCommentProvenance#removeSegment} exactly -- whole-segment
 	 * matching only, so a recorded {@code "bank -> 5"} can never delete into a longer
 	 * human sentence that happens to contain it as a substring.
 	 */

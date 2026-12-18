@@ -23,7 +23,7 @@ import ghidra.program.model.data.StringLayoutEnum;
 
 /**
  * Fixed-length PETSCII string, hardwired to the {@code x-petscii-unshifted} charset (bead
- * grm-1.4 Phase D) served by {@code retromachines.charset.RetroCharsetProvider}. Mirrors
+ * grm-1.4 Phase D) served by {@code retromachines.text.RetroCharsetProvider}. Mirrors
  * {@link ghidra.program.model.data.StringDataType}'s structure exactly, with a non-null
  * {@code charsetName} so no per-instance charset setting is needed. A {@link DataType}
  * {@code BuiltIn}, so {@code ClassSearcher} auto-registers it -- no extension-side

@@ -856,7 +856,7 @@ public class GameCompiler {
 		Set.of("field", "valueset", "request", "applied", "provenance"),
 		GameCompiler::liveBankSetEntry);
 
-	/** The list-shaped hints in output order (mirrors {@code retromachines.BankingHintKind}). */
+	/** The list-shaped hints in output order (mirrors {@code retromachines.banking.BankingHintKind}). */
 	private static final List<HintSpec> HINT_SPECS = List.of(BANK_IDENTIFYING_OFFSETS,
 		SWITCH_SITES, SAVE_CELLS, BANK_STACKS, SHADOW_COMMITS, PAIRED_FIELDS, LIVE_BANK_SETS);
 
@@ -869,7 +869,7 @@ public class GameCompiler {
 	 * expression in the descriptor mini-language whose only free term is {@code value} (the
 	 * cell's contents); {@code idle} lists cell values meaning "no request pending". SHAPE only
 	 * here; whether the field exists and the writers agree is checked at analysis time
-	 * ({@code retromachines.LiveBankSets}).
+	 * ({@code retromachines.banking.LiveBankSets}).
 	 */
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> liveBankSetEntry(Map<String, Object> entry, String where,

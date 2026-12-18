@@ -269,12 +269,12 @@ instead. See the project `CLAUDE.md` "Build & Test" section for the parallelizat
 shipped test scaffolding** — no GhidraDev/Eclipse tooling required. It runs headless against
 the binary install. Reference tests from the spike:
 
-- `src/test/java/retromachines/BankStateTest.java` — Tier 1, pure logic, zero Ghidra imports.
+- `src/test/java/retromachines/banking/BankStateTest.java` — Tier 1, pure logic, zero Ghidra imports.
 - `src/test/java/gdtbuilder/MapCompilerTest.java` — Tier 1, `MapCompiler` via
   `TemporaryFolder` + `assertThrows` (the migrated `verifyMapCompiler`); its sibling
   `DescriptorCompositionTest`, plus `BitAlgebraEquivalenceTest`, `PetsciiMapperTest`, and
   `RetroCharsetProviderTest`, are the other migrated verifiers (`grm-32f.4`).
-- `src/test/java/retromachines/BankStrategyProgramTest.java` — Tier 2, `AbstractGenericTest`
+- `src/test/java/retromachines/banking/strategy/BankStrategyProgramTest.java` — Tier 2, `AbstractGenericTest`
   + `ProgramBuilder`, exercising the real `RegisterWriteBankSwitchStrategy` →
   `StoredValueScanner` path against a built `LDA #imm ; STA $01` fixture.
 

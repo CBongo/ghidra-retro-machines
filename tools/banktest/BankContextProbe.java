@@ -53,7 +53,7 @@ public class BankContextProbe extends GhidraScript {
 		Method stateBefore;
 		Method run;
 		try {
-			cls = Class.forName("retromachines.BankContext", true,
+			cls = Class.forName("retromachines.banking.BankContext", true,
 				BankContextProbe.class.getClassLoader());
 			Method forProgram = cls.getDeclaredMethod("forProgram",
 				ghidra.program.model.listing.Program.class);

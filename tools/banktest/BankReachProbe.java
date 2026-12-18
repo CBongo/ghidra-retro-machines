@@ -131,7 +131,7 @@
 //
 // WHY THE HELPERS ARE INDEPENDENT OF PRODUCTION BUT SHARED BETWEEN PROBES (grm-rx1i.16)
 // The rule is: a probe stays INDEPENDENT OF PRODUCTION. This probe must NOT call
-// retromachines.StoredValueScanner, LoopIdioms or DescriptorSupport (package-private; this
+// retromachines.dataflow.StoredValueScanner, LoopIdioms or DescriptorSupport (package-private; this
 // script is not in that package) -- it re-derives their rules, each helper pinned in
 // ProbeSupport.java to the production line numbers it mirrors. mirror.agree is exactly that
 // disagreement being reported.

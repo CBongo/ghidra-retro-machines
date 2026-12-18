@@ -35,7 +35,7 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Instruction;
 import ghidra.util.task.TaskMonitor;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 import retromachines.corpus.DisListing.Kind;
 import retromachines.corpus.DisListing.Row;
 

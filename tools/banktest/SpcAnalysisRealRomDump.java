@@ -44,9 +44,9 @@ import ghidra.program.model.listing.Listing;
 import ghidra.program.model.symbol.FlowType;
 import ghidra.program.model.symbol.Reference;
 
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class SpcAnalysisRealRomDump extends GhidraScript {
 
@@ -118,7 +118,7 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 	private void survey(SpcUploadRecovery.Result r, List<String> lines) {
 		lines.add("SURVEY strategy " + r.strategy() + " steps " + r.steps() + " rearms " +
 			r.rearms() + " entries " + r.entries());
-		for (retromachines.SpcIplModel.Block b : r.blocks()) {
+		for (retromachines.spc700.SpcIplModel.Block b : r.blocks()) {
 			StringBuilder sb = new StringBuilder(String.format(
 				"SURVEY block %d session %d dest %04x len %04x issuer %06x", b.ordinal(),
 				b.session(), b.dest(), b.length(), b.issuerPc()));

@@ -84,7 +84,7 @@ already happened and can be committed accidentally.
 
 **Evidence**
 
-- `src/main/java/retromachines/NesRomLoader.java:307-318` compares every placement bank with
+- `src/main/java/retromachines/nes/NesRomLoader.java:307-318` compares every placement bank with
   `header.prgBanks()`, whose diagnostic explicitly describes 16 KiB banks.
 - Mode-dependent mapper windows are evaluated from descriptor expressions and their own lengths at
   `NesRomLoader.java:700-735`. MMC3 PRG windows are 8 KiB.
@@ -113,7 +113,7 @@ that set rather than a global header count.
 
 **Evidence**
 
-- `src/main/java/retromachines/BoardBankAnalyzer.java:3647-3658` says the override applies when
+- `src/main/java/retromachines/banking/BoardBankAnalyzer.java:3647-3658` says the override applies when
   dataflow did not pin the switchable bank.
 - Line 3652 currently treats the field as known when **any** field bit is known:
   `(knownMask & positionedMask) != 0`.
@@ -143,9 +143,9 @@ over the override, and annotate provenance only when the override actually suppl
 
 **Evidence**
 
-- `src/main/java/retromachines/TransferMaterializer.java:143-145` names and deduplicates a recovered
+- `src/main/java/retromachines/recovery/TransferMaterializer.java:143-145` names and deduplicates a recovered
   block only as `COPY_<offset>`.
-- `src/main/java/retromachines/C64DecryptLoopAnalyzer.java:253-258` does the same with
+- `src/main/java/retromachines/cbm/C64DecryptLoopAnalyzer.java:253-258` does the same with
   `DECRYPTED_<offset>`.
 - Ghidra overlay spaces legitimately contain different bytes at the same CPU offset.
 
@@ -201,7 +201,7 @@ runtime cannot acquire separate contracts again.
 
 **Evidence**
 
-- `src/main/java/retromachines/NesBoardRegistry.java:62-67` returns the first claiming board.
+- `src/main/java/retromachines/nes/NesBoardRegistry.java:62-67` returns the first claiming board.
 - Boards come from an unsorted resource scan at lines 81-109.
 - Per-file build tasks at `build.gradle:307-353` have no collection-level duplicate mapper or board
   ID validation.
@@ -229,7 +229,7 @@ results as defense in depth and report a runtime conflict prominently rather tha
 
 **Evidence**
 
-- `src/main/java/retromachines/BoardBankAnalyzer.java:157-160` packs only the function count and
+- `src/main/java/retromachines/banking/BoardBankAnalyzer.java:157-160` packs only the function count and
   instruction count.
 - Lines 217-226 skip a whole-program rerun when those counts and map path match.
 - The comment at lines 130-146 assumes relevant changes always move a count, but replacing,
@@ -379,7 +379,7 @@ newline-delimited `GRM_ROM_DIRS`) with a path-containing-spaces test.
 
 **Evidence**
 
-- `src/main/java/retromachines/BoardBankAnalyzer.java` is 4,303 lines and combines descriptor
+- `src/main/java/retromachines/banking/BoardBankAnalyzer.java` is 4,303 lines and combines descriptor
   parsing, strategy discovery, dataflow, helper inference, mirror discovery, annotation,
   reference mutation, caching, and context stamping.
 - `DescriptorSupport.java` is 1,177 lines across resource I/O, memory realization, expression and

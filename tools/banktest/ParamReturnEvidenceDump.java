@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 // Evidence-engine dump (bead grm-etbh, stage E1). Runs the PRODUCTION engine
-// retromachines.ParamReturnEvidence over every function and prints per-row case counts in the SAME
+// retromachines.flow.ParamReturnEvidence over every function and prints per-row case counts in the SAME
 // vocabulary as ParamReturnCensusProbe (so tools/recon/param_return_census.py compares engine to
 // probe), plus proposal counts (what signature the combination rules would give each function).
 //
@@ -50,10 +50,10 @@ import java.util.TreeMap;
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Function;
-import retromachines.ParamReturnEvidence;
-import retromachines.ParamReturnEvidence.FnEvidence;
-import retromachines.ParamReturnEvidence.Proposal;
-import retromachines.ParamReturnEvidence.Result;
+import retromachines.flow.ParamReturnEvidence;
+import retromachines.flow.ParamReturnEvidence.FnEvidence;
+import retromachines.flow.ParamReturnEvidence.Proposal;
+import retromachines.flow.ParamReturnEvidence.Result;
 
 public class ParamReturnEvidenceDump extends GhidraScript {
 

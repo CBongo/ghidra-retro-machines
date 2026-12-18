@@ -80,8 +80,8 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 
-import retromachines.SkipIdiomRepair;
-import retromachines.TypedAddress;
+import retromachines.flow.SkipIdiomRepair;
+import retromachines.descriptor.TypedAddress;
 
 /**
  * The reference front-end. Recognition and repair live in {@link SkipIdiomRepair}, shared with the

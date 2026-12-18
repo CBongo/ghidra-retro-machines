@@ -23,7 +23,7 @@ import ghidra.program.model.data.StringLayoutEnum;
 
 /**
  * Fixed-length Apple II string, hardwired to the {@code x-apple2-ascii} charset (bead
- * grm-1.10.12) served by {@code retromachines.charset.RetroCharsetProvider}. Mirrors
+ * grm-1.10.12) served by {@code retromachines.text.RetroCharsetProvider}. Mirrors
  * {@link ghidra.program.model.data.StringDataType}'s structure exactly, with a non-null
  * {@code charsetName} so no per-instance charset setting is needed. A {@link DataType}
  * {@code BuiltIn}, so {@code ClassSearcher} auto-registers it -- no extension-side

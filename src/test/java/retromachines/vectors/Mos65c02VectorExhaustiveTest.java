@@ -32,7 +32,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * The exhaustive, opt-in 65C02 vector regression (bead grm-1.10.2): every opcode x its full

@@ -15,9 +15,9 @@
  */
 // Recovers the SPC700 sound-driver uploads of the current SNES ROM and saves them as ONE new
 // SPC700 program (bead grm-1.7.3). The 65816 is run under p-code emulation against a model of
-// the SPC700 IPL boot-ROM handshake on $2140-$2143 (retromachines.SpcUploadRecovery); every
+// the SPC700 IPL boot-ROM handshake on $2140-$2143 (retromachines.spc700.SpcUploadRecovery); every
 // block the ROM sends is accumulated into a 64 KiB image, and the entry address it finally jumps
-// to becomes the SPC700 program's entry point (retromachines.SpcProgramMaterializer). The new
+// to becomes the SPC700 program's entry point (retromachines.spc700.SpcProgramMaterializer). The new
 // program is saved beside the ROM, named "<program name>.spc700".
 //
 // Strategy: the reset vector first; if the ROM does not upload from boot (Secret of Mana boots
@@ -37,11 +37,11 @@ import ghidra.framework.model.DomainFolder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
 
-import retromachines.SnesRomLoader;
-import retromachines.SpcIplModel;
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.snes.SnesRomLoader;
+import retromachines.spc700.SpcIplModel;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class ExtractSpcUpload extends GhidraScript {
 

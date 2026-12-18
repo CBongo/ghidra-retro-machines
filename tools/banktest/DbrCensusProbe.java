@@ -62,8 +62,8 @@ public class DbrCensusProbe extends GhidraScript {
 	Map<String, Integer> plb = new TreeMap<>(), plbConst = new TreeMap<>(), other = new TreeMap<>();
 	Map<String, List<String>> samples = new TreeMap<>();
 	Register mf, xf, dbr;
-	retromachines.W65816DataBankAnalyzer.CallSummaries sums;
-	retromachines.W65816DataBankAnalyzer.Diagnostics diag;
+	retromachines.w65816.W65816DataBankAnalyzer.CallSummaries sums;
+	retromachines.w65816.W65816DataBankAnalyzer.Diagnostics diag;
 
 	@Override
 	protected void run() throws Exception {
@@ -89,7 +89,7 @@ public class DbrCensusProbe extends GhidraScript {
 		functionCensus();
 		// Q6 (grm-9nxj.42): why abs operands still have no known DBR, by cause, top callees, top
 		// unseeded functions (the analyzer's own walk, W65816DataBankAnalyzer.Diagnostics).
-		diag = new retromachines.W65816DataBankAnalyzer.Diagnostics(currentProgram);
+		diag = new retromachines.w65816.W65816DataBankAnalyzer.Diagnostics(currentProgram);
 		for (String line : diag.lossReport(25))
 			println("DBR loss " + line);
 		String sites = System.getenv("GRM_DBR_FUNCS");
@@ -431,7 +431,7 @@ public class DbrCensusProbe extends GhidraScript {
 		}
 		Fn fn = a == null ? null : fns.get(a);
 		if (fn == null) { println("DBR func " + s + ": not a function entry"); return; }
-		if (sums == null) sums = new retromachines.W65816DataBankAnalyzer.CallSummaries(currentProgram);
+		if (sums == null) sums = new retromachines.w65816.W65816DataBankAnalyzer.CallSummaries(currentProgram);
 		Set<Address> shown = new LinkedHashSet<>();
 		shown.add(a);
 		for (Instruction in : fn.ins) {

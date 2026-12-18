@@ -68,7 +68,7 @@ import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.mem.MemoryBlockSourceInfo;
 import ghidra.program.model.mem.MemoryBlockType;
 
-import retromachines.SnesRomHeader;
+import retromachines.snes.SnesRomHeader;
 
 public class SnesRealRomDump extends GhidraScript {
 
@@ -117,7 +117,7 @@ public class SnesRealRomDump extends GhidraScript {
 		SnesRomHeader header;
 		try {
 			header = SnesRomHeader.parse(Files.readAllBytes(imagePath()),
-				retromachines.SnesImageLayout.Mode.AUTO);   // what the loader (default Auto) used
+				retromachines.snes.SnesImageLayout.Mode.AUTO);   // what the loader (default Auto) used
 		}
 		catch (IOException e) {
 			// Never expected: the file realrom-test.sh just imported is a copy it made in the

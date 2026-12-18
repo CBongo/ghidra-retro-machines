@@ -30,7 +30,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * Runs the vendored W65816 vector sample ({@code src/test/resources/w65816-vectors/}, see

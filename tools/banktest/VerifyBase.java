@@ -37,7 +37,7 @@ import ghidra.program.model.mem.MemoryBlockSourceInfo;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.util.task.TaskMonitor;
-import retromachines.C64BankingAnalyzer;
+import retromachines.cbm.C64BankingAnalyzer;
 
 public abstract class VerifyBase {
 

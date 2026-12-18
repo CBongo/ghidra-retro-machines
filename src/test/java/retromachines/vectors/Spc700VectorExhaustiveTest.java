@@ -29,7 +29,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * The exhaustive, opt-in SPC700 vector regression: all 256 opcodes x their full upstream case

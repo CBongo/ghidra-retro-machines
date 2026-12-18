@@ -26,9 +26,9 @@ import ghidra.framework.options.Options;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.listing.Program;
 
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class SpcSeedBisect extends GhidraScript {
 

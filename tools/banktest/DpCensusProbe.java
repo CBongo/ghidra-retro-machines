@@ -20,7 +20,7 @@ import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.pcode.*;
 import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.*;
-import retromachines.W65816DirectPageAnalyzer;
+import retromachines.w65816.W65816DirectPageAnalyzer;
 
 public class DpCensusProbe extends GhidraScript {
 	private static final Set<String> SKIP = new HashSet<>(Arrays.asList("STA", "STX", "STY", "STZ", "TAX",

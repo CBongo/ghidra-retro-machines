@@ -5,7 +5,7 @@ path	expected sets
 docs/testing.md	none
 CLAUDE.md	none
 .beads/config.yaml	none
-src/test/java/retromachines/W65816WidthAnalyzerTest.java	none
+src/test/java/retromachines/w65816/W65816WidthAnalyzerTest.java	none
 tools/banktest/realrom/expected/smb.dump	all
 tools/banktest/realrom/manifest.tsv	nes-curated
 tools/banktest/realrom/manifest-gme.tsv	nes-gme
@@ -29,41 +29,45 @@ tools/banktest/realrom-test.sh	core
 tools/banktest/lib/common.sh	core
 tools/banktest/mkbanktest.py	none
 tools/decompiler/apply-hf5h40.py	none
-src/main/java/retromachines/W65816DirectPageAnalyzer.java	snes core
+src/main/java/retromachines/w65816/W65816DirectPageAnalyzer.java	snes core
 data/languages/w65816.slaspec	snes core
 data/languages/658xx.sinc	snes core
-src/main/java/retromachines/SnesRomLoader.java	snes
+src/main/java/retromachines/snes/SnesRomLoader.java	snes
 data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
-src/main/java/retromachines/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
-src/main/java/retromachines/NesRomLoader.java	nes
-src/main/java/retromachines/StoredValueScanner.java	nes c64-prg apple2
-src/main/java/retromachines/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2
-src/main/java/retromachines/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
+src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
+src/main/java/retromachines/nes/NesRomLoader.java	nes
+src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2
+src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2
+src/main/java/retromachines/flow/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
 data/languages/6502core.sinc	nes c64-prg apple2
-src/main/java/retromachines/C64PrgLoader.java	c64-prg
-src/main/java/retromachines/MsBasicWalker.java	c64-prg
+src/main/java/retromachines/cbm/C64PrgLoader.java	c64-prg
+src/main/java/retromachines/basic/MsBasicWalker.java	c64-prg
 data/languages/6510.slaspec	c64-prg
 machines/nes-mmc3.yaml	nes
 machines/snes.yaml	snes
 machines/c64.yaml	c64-prg
-src/main/java/retromachines/BankContext.java	all
-src/main/java/retromachines/JumpTableBoundAnalyzer.java	all
-src/main/java/retromachines/BadDataCapSwitchRecoveryAnalyzer.java	all
-src/main/java/retromachines/BrandNewShared.java	all
+src/main/java/retromachines/banking/BankContext.java	all
+src/main/java/retromachines/dispatch/JumpTableBoundAnalyzer.java	all
+src/main/java/retromachines/dispatch/BadDataCapSwitchRecoveryAnalyzer.java	all
+src/main/java/retromachines/banking/BrandNewShared.java	all
 build.gradle	all
 ghidra_scripts/ExportGameDescriptor.java	all
 machines/games/smb3.yaml	all
 # union of several paths is exercised by the CLI, not here; one opt-in kept beside `all`:
 data/languages/spc700.slaspec	snes-spc snes-spc-analysis spc-snap
-src/main/java/retromachines/AppleProgramLoader.java	apple2
+src/main/java/retromachines/apple2/AppleProgramLoader.java	apple2
 src/main/java/retromachines/data/TerminatedAppleStringDataType.java	apple2
-src/main/java/retromachines/InlineStringCallAnalyzer.java	apple2
+src/main/java/retromachines/flow/InlineStringCallAnalyzer.java	apple2
 machines/fragments/apple2-common.yaml	apple2
 machines/apple2e.yaml	apple2
 machines/generated/apple2gs-io.yaml	apple2
-src/main/java/retromachines/ProdosImage.java	apple2
-src/main/java/retromachines/ProdosFileSystem.java	apple2
+src/main/java/retromachines/apple2/ProdosImage.java	apple2
+src/main/java/retromachines/apple2/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/Apple2RealRomDump.java	apple2
 tools/banktest/ExtractContainerMember.java	c64-prg apple2
-src/main/java/retromachines/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
+src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
+src/main/java/retromachines/text/PetsciiMapper.java	c64-prg
+src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2
+src/main/java/retromachines/basic/BasicDialect.java	c64-prg
+src/main/java/retromachines/text/TblStringAnalyzer.java	all

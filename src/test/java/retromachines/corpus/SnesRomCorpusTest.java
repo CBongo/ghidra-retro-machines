@@ -34,8 +34,8 @@ import java.util.stream.Stream;
 
 import org.junit.Test;
 
-import retromachines.SnesImageLayout.Mode;
-import retromachines.SnesRomHeader;
+import retromachines.snes.SnesImageLayout.Mode;
+import retromachines.snes.SnesRomHeader;
 
 /**
  * Survey of {@link SnesRomHeader#parse(byte[])} over a large local SNES cartridge collection

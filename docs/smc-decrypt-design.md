@@ -57,7 +57,7 @@ not an arbitrary table transform:
 
 ### Why this is new code, not a `StoredValueScanner` extension
 
-`StoredValueScanner` (`src/main/java/retromachines/StoredValueScanner.java`) is the
+`StoredValueScanner` (`src/main/java/retromachines/dataflow/StoredValueScanner.java`) is the
 closest existing idiom but **cannot** do this, for two structural reasons:
 
 - It models each store's source as an affine mask `(x & aAcc) | oAcc` over `AND`/`ORA`
@@ -78,7 +78,7 @@ helpers **must live in the `retromachines` package** anyway.
 ## 3. Tier 1 recognizer: analyzer shape and heuristics
 
 **Class**: `C64DecryptLoopAnalyzer` (working name) in `retromachines`, modeled on
-`MsBasicAnalyzer` (`src/main/java/retromachines/MsBasicAnalyzer.java`) — the
+`MsBasicAnalyzer` (`src/main/java/retromachines/basic/MsBasicAnalyzer.java`) — the
 single-pass annotate-and-bookmark template, **not** the heavy dataflow-fixpoint
 `BoardBankAnalyzer`.
 

@@ -24,7 +24,7 @@ and beads use them; add new classes at the end and never re-letter.
 | **E** | Deferred **CHR** request, committed in NMI | a CHR bank | Out of scope (graphics) | Tecmo Bowl `$2c`, `$cc` |
 | **F** | Bank-ID read-back: the program reads the live bank from a byte inside the mapped bank that holds that bank's own number | — (ROM byte, not RAM) | `banking.bank_identifying_offsets` and content derivation; `BankMirrors.Kind.ROM_IDENTIFYING` | dodge `$BFF9`, tmnt3 `$A000`, Tecmo Bowl `$bff8`, Gretzky `$8000`, TMNT `cec0 LDA $8000` |
 
-The four `BankMirrors.Kind` values (`src/main/java/retromachines/BankMirrors.java`) are the
+The four `BankMirrors.Kind` values (`src/main/java/retromachines/banking/BankMirrors.java`) are the
 analyzer's own vocabulary for the RAM and ROM cells involved. The consuming rule is the important
 part: only `WRITE_THROUGH` and `ROM_IDENTIFYING` cells may be answered from tracked bank state,
 because they hold the **live** bank. `INPUT` and `SAVE_SLOT` hold a bank that is deliberately not

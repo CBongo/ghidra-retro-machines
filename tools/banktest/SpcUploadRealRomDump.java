@@ -16,7 +16,7 @@
 // Read-only golden dump for the SNES SPC700-upload rows of the OPTIONAL, hash-pinned real-ROM
 // tier (tools/banktest/realrom-test.sh check snes-spc), bead grm-1.7.3.
 //
-// Runs retromachines.SpcUploadRecovery -- the 65816 under p-code emulation against the SPC700
+// Runs retromachines.spc700.SpcUploadRecovery -- the 65816 under p-code emulation against the SPC700
 // IPL handshake model -- and prints, between the shared REALROM fence, which entry strategy
 // produced the result, why the run stopped, the SPC700 entry address, and for each uploaded
 // block its destination, length, the 65816 address of the instruction that issued the transfer
@@ -38,10 +38,10 @@ import java.util.List;
 
 import ghidra.app.script.GhidraScript;
 
-import retromachines.SpcIplModel;
-import retromachines.SpcProgramMaterializer;
-import retromachines.SpcUploadRecovery;
-import retromachines.StopConditions;
+import retromachines.spc700.SpcIplModel;
+import retromachines.spc700.SpcProgramMaterializer;
+import retromachines.spc700.SpcUploadRecovery;
+import retromachines.dataflow.StopConditions;
 
 public class SpcUploadRealRomDump extends GhidraScript {
 

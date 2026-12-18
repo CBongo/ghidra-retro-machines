@@ -35,10 +35,10 @@ import java.util.stream.Stream;
 
 import org.junit.Test;
 
-import retromachines.SpcDriverStart;
-import retromachines.SpcIplFormat;
-import retromachines.SpcIplScanner;
-import retromachines.SpcIplScanner.Candidate;
+import retromachines.spc700.SpcDriverStart;
+import retromachines.spc700.SpcIplFormat;
+import retromachines.spc700.SpcIplScanner;
+import retromachines.spc700.SpcIplScanner.Candidate;
 
 /**
  * Static-tier check of {@link SpcIplScanner} against the project owner's game-music-extraction

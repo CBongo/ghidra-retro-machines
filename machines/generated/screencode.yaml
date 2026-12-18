@@ -2,7 +2,7 @@
 #
 # Source of truth compiled by tools/gdtbuilder/src/main/java/gdtbuilder/ScreencodeCompiler.java
 # into the runtime artifact data/screencode.map (JSON, gitignored, never committed), consumed
-# by src/main/java/retromachines/charset/RetroCharsetProvider.java's
+# by src/main/java/retromachines/text/RetroCharsetProvider.java's
 # tableCharsetFromScreencodeJson (the "x-c64-screencode-unshifted"/"x-c64-screencode-shifted"
 # charsets, aliased "c64-screencode").
 #

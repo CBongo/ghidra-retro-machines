@@ -39,7 +39,7 @@ import ghidra.formats.gfilesystem.FSRL;
 import ghidra.formats.gfilesystem.FileSystemService;
 import ghidra.formats.gfilesystem.GFile;
 import ghidra.formats.gfilesystem.GFileSystem;
-import retromachines.D64FileSystem;
+import retromachines.cbm.D64FileSystem;
 
 public class ExtractContainerMember extends GhidraScript {
 

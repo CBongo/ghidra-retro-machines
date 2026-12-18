@@ -33,7 +33,7 @@ import com.google.gson.JsonObject;
  * {@code machines/generated/petscii.yaml} (see that file's header for the frozen
  * VICE-petcat-verbatim convention and provenance, and the {@code unicode:} section header for
  * the unicode-layer provenance) and emits {@code data/petscii.map} -- a JSON document holding
- * TWO independent 256-entry tables per {@link retromachines.PetsciiMapper.Variant}: the
+ * TWO independent 256-entry tables per {@link retromachines.text.PetsciiMapper.Variant}: the
  * frozen escaped-display strings ({@code variants}, byte-identical to schema 1 -- golden test
  * dumps depend on this) and the new unicode codepoints ({@code unicode_variants} + their
  * derived {@code encode} maps) -- for the shipped extension's {@code PetsciiMapper} to load

@@ -115,12 +115,12 @@ public class IndexCapProbe extends GhidraScript {
 			println("ICP skip language " + currentProgram.getLanguageID());
 			return;
 		}
-		analyzer = Class.forName("retromachines.W65816JumpTableAnalyzer");
-		shapes = Class.forName("retromachines.W65816Shapes");
-		pcode = Class.forName("retromachines.PcodeShapes");
-		cpuRegs = Class.forName("retromachines.CpuRegs");
-		jumpTables = Class.forName("retromachines.W65816JumpTables");
-		flagKind = Class.forName("retromachines.CpuRegs$FlagKind");
+		analyzer = Class.forName("retromachines.w65816.dispatch.W65816JumpTableAnalyzer");
+		shapes = Class.forName("retromachines.w65816.W65816Shapes");
+		pcode = Class.forName("retromachines.dataflow.PcodeShapes");
+		cpuRegs = Class.forName("retromachines.dataflow.CpuRegs");
+		jumpTables = Class.forName("retromachines.w65816.dispatch.W65816JumpTables");
+		flagKind = Class.forName("retromachines.dataflow.CpuRegs$FlagKind");
 		Field me = jumpTables.getDeclaredField("MAX_ENTRIES");
 		me.setAccessible(true);
 		maxEntries = me.getInt(null);

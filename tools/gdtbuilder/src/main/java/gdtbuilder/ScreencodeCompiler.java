@@ -32,9 +32,9 @@ import com.google.gson.JsonObject;
  * that file's header) and {@code machines/generated/screencode.yaml} (for the screen-code
  * permutation rules -- see that file's header for the full "PERMUTATION MODEL" writeup this
  * class implements) and emits {@code data/screencode.map}: a JSON document holding the two
- * 256-entry codepoint tables (per {@link retromachines.PetsciiMapper.Variant}) plus their
+ * 256-entry codepoint tables (per {@link retromachines.text.PetsciiMapper.Variant}) plus their
  * derived encode maps, in EXACTLY the shape
- * {@code retromachines.charset.RetroCharsetProvider#tableCharsetFromScreencodeJson} expects
+ * {@code retromachines.text.RetroCharsetProvider#tableCharsetFromScreencodeJson} expects
  * (top-level {@code unicode_variants}/{@code encode}, each keyed
  * {@code unshifted_graphics}/{@code shifted_lowercase}) -- the same shape
  * {@link PetsciiCompiler} writes for those two keys in {@code petscii.map}, so that class's

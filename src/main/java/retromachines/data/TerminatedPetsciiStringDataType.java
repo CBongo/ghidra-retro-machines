@@ -23,7 +23,7 @@ import ghidra.program.model.data.StringLayoutEnum;
 
 /**
  * Null-terminated PETSCII string, hardwired to the {@code x-petscii-unshifted} charset (bead
- * grm-1.4 Phase D) served by {@code retromachines.charset.RetroCharsetProvider}. Mirrors
+ * grm-1.4 Phase D) served by {@code retromachines.text.RetroCharsetProvider}. Mirrors
  * {@link ghidra.program.model.data.TerminatedStringDataType}'s structure exactly.
  */
 public class TerminatedPetsciiStringDataType extends AbstractStringDataType {

@@ -31,7 +31,7 @@ fed by helper/table), **grm-54p** (the C64 instance: import a fully pre-analyzed
 ### 1.1 What the board tier structurally cannot carry
 
 `DescriptorCopyHintAnalyzer` already drew this boundary, and drew it correctly, in the sentence
-that opens its class javadoc (`src/main/java/retromachines/DescriptorCopyHintAnalyzer.java:37-45`):
+that opens its class javadoc (`src/main/java/retromachines/descriptor/DescriptorCopyHintAnalyzer.java:37-45`):
 
 > *Some copies are machine facts, not program facts.* The C64 KERNAL copies the CHRGET byte-fetch
 > routine from ROM `$E3A2` into zero page `$0073` during its own init […] A descriptor states such
@@ -107,7 +107,7 @@ derives is `NesRomLoader`'s parsed iNES header:
 private record InesHeader(int prgBanks, int chrBanks, int mapper, boolean trainer)
 ```
 
-(`src/main/java/retromachines/NesRomLoader.java:104`), consumed to pick a *board* and nothing more
+(`src/main/java/retromachines/nes/NesRomLoader.java:104`), consumed to pick a *board* and nothing more
 (`:321-331`). Mapper number is a board key, not a title key — mapper 2 is Contra and Mega Man and
 several hundred others. **Per-title identity is entirely net-new.**
 

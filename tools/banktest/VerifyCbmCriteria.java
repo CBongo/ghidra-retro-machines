@@ -38,14 +38,14 @@ import ghidra.program.model.mem.MemoryBlockSourceInfo;
 import ghidra.program.model.mem.MemoryBlockType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.Symbol;
-import retromachines.AbstractCbmPrgLoader;
-import retromachines.MsBasicAnalyzer;
-import retromachines.C64BankingAnalyzer;
-import retromachines.EmulationRecovery;
-import retromachines.IoPolicy;
-import retromachines.RecoveryResult;
-import retromachines.StopConditions;
-import retromachines.StopReason;
+import retromachines.cbm.AbstractCbmPrgLoader;
+import retromachines.basic.MsBasicAnalyzer;
+import retromachines.cbm.C64BankingAnalyzer;
+import retromachines.recovery.EmulationRecovery;
+import retromachines.descriptor.IoPolicy;
+import retromachines.recovery.RecoveryResult;
+import retromachines.dataflow.StopConditions;
+import retromachines.dataflow.StopReason;
 
 public class VerifyCbmCriteria extends VerifyBase {
 
@@ -875,7 +875,7 @@ public class VerifyCbmCriteria extends VerifyBase {
 		java.util.List<String> second;
 		int tx = currentProgram.startTransaction("forth rerun");
 		try {
-			new retromachines.C64ForthAnalyzer().added(currentProgram, new AddressSet(), monitor,
+			new retromachines.cbm.C64ForthAnalyzer().added(currentProgram, new AddressSet(), monitor,
 				new MessageLog());
 		}
 		finally {
@@ -946,7 +946,7 @@ public class VerifyCbmCriteria extends VerifyBase {
 	 * lives in the {@code RAM_E000} overlay, and grm-0p7 qualifies a recovered block's name with
 	 * its address space whenever that space is not the default one, since the name doubles as the
 	 * idempotence key and an offset alone is not unique across spaces
-	 * ({@code retromachines.RecoveredBlockNames}).
+	 * ({@code retromachines.recovery.RecoveredBlockNames}).
 	 */
 	protected void checkCopyBanked() {
 		boolean romSupplied = currentProgram.getName().contains("copybankedrom");

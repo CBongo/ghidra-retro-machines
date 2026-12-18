@@ -23,7 +23,7 @@
 // THE RULE THIS FILE LIVES UNDER: INDEPENDENT OF PRODUCTION, SHARED ONLY BY PROBES.
 // The probes exist to re-derive production's rules from the bytes and the descriptor, so that a
 // probe-vs-analyzer DISAGREEMENT is itself a finding rather than a silent shared bug. That
-// independence is from PRODUCTION (retromachines.StoredValueScanner, LoopIdioms,
+// independence is from PRODUCTION (retromachines.dataflow.StoredValueScanner, LoopIdioms,
 // DescriptorSupport, HelperDiscovery/findHelpers, BankDataflowEngine, ...), several of which
 // are package-private and must never be widened to public for the sake of a diagnostic. Sharing
 // code between the PROBES does not weaken that: they all depend on this file, and this file

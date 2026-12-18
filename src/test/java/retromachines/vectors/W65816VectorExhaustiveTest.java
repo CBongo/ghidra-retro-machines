@@ -29,7 +29,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * The exhaustive, opt-in W65816 vector regression: all 256 opcodes x both native/emulation

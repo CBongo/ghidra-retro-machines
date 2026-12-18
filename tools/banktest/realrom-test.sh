@@ -950,7 +950,7 @@ if [ "$MODE" = nominate ]; then
 
 	ines_mapper() {
 		# $1 rom -> iNES mapper number on stdout; non-zero if not an iNES image.
-		# Mirrors NesRomLoader.InesHeader.parse (src/main/java/retromachines/NesRomLoader.java),
+		# Mirrors NesRomLoader.InesHeader.parse (src/main/java/retromachines/nes/NesRomLoader.java),
 		# including both header-rot cases it handles: NES 2.0's 12-bit mapper, and the
 		# "DiskDude!"-style archaic headers that scribble ASCII into bytes 7-15, where
 		# flags7's high nibble is not a mapper nibble and only the low nibble may be trusted.

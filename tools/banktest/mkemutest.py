@@ -10,7 +10,7 @@ Writes emurecoverytest.prg (2-byte little-endian load-address header, then a
 The fixture is a minimal decrypt-on-the-fly routine: it EORs an 8-byte range in
 place with a constant key, exactly the tier-1 shape the SMC decrypt work
 (grm-1.7.2) recovers. VerifyBankTest.java loads it, runs
-retromachines.EmulationRecovery from the loop entry with a dirty-watch on the
+retromachines.recovery.EmulationRecovery from the loop entry with a dirty-watch on the
 payload range, and checks that the harness stops on DIRTY_WATCH with the
 correctly decrypted bytes and a clean (non-suspect) provenance log.
 

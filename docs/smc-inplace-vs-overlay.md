@@ -170,7 +170,7 @@ initializing over them would destroy the pre-decryption view that `docs/smc-decr
 deliberately preserves so a static reading of the decryptor stub still sees what the CPU saw
 (`docs/smc-decrypt-design.md:172-175`).
 
-`TransferTransform` (a top-level enum, `retromachines.TransferTransform` — not a type nested in
+`TransferTransform` (a top-level enum, `retromachines.recovery.TransferTransform` — not a type nested in
 `TransferSpec`) already anticipates `CONSTANT_XOR` / `ROLLING_XOR` being unified onto this
 materializer, so the fence must be **structural, not incidental**:
 

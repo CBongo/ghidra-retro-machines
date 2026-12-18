@@ -30,7 +30,7 @@ import org.junit.Test;
 
 import ghidra.program.model.lang.Language;
 
-import retromachines.AbstractBundledLanguageTest;
+import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * Runs the vendored 8192-case SPC700 vector sample ({@code src/test/resources/spc700-vectors/},

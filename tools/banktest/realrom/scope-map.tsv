@@ -43,26 +43,26 @@ tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/re
 # --- other tooling and test fixtures: no real-ROM row reads them -----------------------------------------
 tools/banktest/*|tools/decompiler/*|tools/recon/*|tools/ghidra-mcp/*|tools/upstream/*|tools/forth/*|tools/spc700/*|tools/vectors/*|tools/gensymbols/*|tools/README.md|tools/upstream-draft.py|tools/worktree-sweep.sh|tools/upgrade-bd.ps1|tools/install-gui.ps1	none	probes, synthetic-fixture generators, goldens of other tiers, decompiler patch scripts (the installed decompile.exe is not rebuilt by the repo gate), recon and install helpers
 # --- 65816 / SNES -----------------------------------------------------------------------------------------
-src/main/java/retromachines/W65816*|data/languages/w65816*|data/languages/658xx*	snes core	65816 analyzers and language: every SNES row, plus the floor
-src/main/java/retromachines/Snes*	snes	SNES loader, header, SA-1 and trampoline code
+src/main/java/retromachines/w65816/*|data/languages/w65816*|data/languages/658xx*	snes core	65816 analyzers and language: every SNES row, plus the floor
+src/main/java/retromachines/snes/*	snes	SNES loader, header, SA-1 and trampoline code
 # --- SPC700 -----------------------------------------------------------------------------------------------
 data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: every set that decodes SPC700 (snes-spc-analysis and spc-snap are opt-in, named explicitly)
-src/main/java/retromachines/Spc*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
+src/main/java/retromachines/spc700/*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
 # --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
-src/main/java/retromachines/ParamReturn*	all snes-spc-analysis spc-snap	parameter/return inference runs on every CPU, the SPC700 included, and only the opt-in sets analyze SPC700 (grm-etbh.4)
-src/main/java/retromachines/Nes*	nes	NES loader, board registry and banking analyzer
-src/main/java/retromachines/BoardBankAnalyzer.java|src/main/java/retromachines/BoardDescriptorModel.java|src/main/java/retromachines/BoardStateFields.java|src/main/java/retromachines/*BankSwitchStrategy.java|src/main/java/retromachines/BankStrategyRegistry.java|src/main/java/retromachines/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
-src/main/java/retromachines/Mos*|src/main/java/retromachines/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
+src/main/java/retromachines/flow/ParamReturn*	all snes-spc-analysis spc-snap	parameter/return inference runs on every CPU, the SPC700 included, and only the opt-in sets analyze SPC700 (grm-etbh.4)
+src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking analyzer
+src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/banking/strategy/*|src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
+src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
-data/languages/6510*|src/main/java/retromachines/C64*|src/main/java/retromachines/C128*|src/main/java/retromachines/Pet*|src/main/java/retromachines/Cbm*|src/main/java/retromachines/D64*|src/main/java/retromachines/AbstractCbm*|src/main/java/retromachines/Forth*|src/main/java/retromachines/Basic*|src/main/java/retromachines/MsBasic*|src/main/java/retromachines/EaBoot*	c64-prg	C64/CBM loaders, BASIC and Forth analyzers
+data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/basic/*|src/main/java/retromachines/text/Petscii*	c64-prg	C64/CBM loaders, BASIC and Forth analyzers
 # --- machine descriptors compiled into the extension ------------------------------------------------------
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
 machines/generated/apple2*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg	C64/CBM machine and game descriptors
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
-src/main/java/retromachines/Apple*|src/main/java/retromachines/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|src/main/java/retromachines/Dos33*|src/main/java/retromachines/Prodos*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
+src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
-src/main/java/retromachines/BankContext.java|src/main/java/retromachines/BankState.java|src/main/java/retromachines/BankDataflowEngine.java|src/main/java/retromachines/JumpTable*|src/main/java/retromachines/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
+src/main/java/retromachines/banking/BankContext.java|src/main/java/retromachines/banking/BankState.java|src/main/java/retromachines/banking/BankDataflowEngine.java|src/main/java/retromachines/dispatch/JumpTable*|src/main/java/retromachines/dispatch/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
 # --- catch-all: anything unclassified runs everything -------------------------------------------------------
 *	all	unclassified path: fail toward running more
