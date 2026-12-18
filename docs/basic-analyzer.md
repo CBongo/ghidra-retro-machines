@@ -2,8 +2,8 @@
 
 ## Purpose
 
-`C64BasicAnalyzer` retains its class name for analyzer-run and bookmark compatibility, but
-recognizes a program in any Microsoft 6502 BASIC dialect whose selected descriptor declares
+`MsBasicAnalyzer` (the "Microsoft BASIC Detokenizer" analyzer, bookmark category
+`MsBasicAnalyzer`) recognizes a program in any Microsoft 6502 BASIC dialect whose selected descriptor declares
 `formats.prg.basic`. CBM BASIC 2, 4 and 7 are declared today; Applesoft is grm-1.10.11.
 It walks the line-link chain, types the per-line link/line-number fields, writes
 petcat-compatible detokenized comments, and marks a real machine-language entry point from a
@@ -25,7 +25,7 @@ The 6502 Microsoft BASICs share one line format: next-line pointer, line number,
 | `BasicDialect` | what varies, read from `formats.prg.basic` |
 | `BasicTextEncoding` | a byte's display text and the string data types |
 | `BasicLineRenderer` | one line: text, typed segments, machine-code entry |
-| `C64BasicAnalyzer` | reporting into the program: data, comments, bookmarks, functions |
+| `MsBasicAnalyzer` | reporting into the program: data, comments, bookmarks, functions |
 
 The dialect keys, of which only `token_enum` is required:
 
@@ -56,7 +56,7 @@ optional Atari Microsoft BASIC does fit.
   prefix-page enum lookup selected by the imported program's descriptor.
 - `src/main/java/retromachines/BasicDialect.java`, `BasicTextEncoding.java`,
   `BasicLineRenderer.java` -- see "Layers" above.
-- `src/main/java/retromachines/C64BasicAnalyzer.java` -- the retained-name generic analyzer.
+- `src/main/java/retromachines/MsBasicAnalyzer.java` -- the analyzer, one for every dialect.
 - `src/main/java/retromachines/C64PrgLoader.java` -- `looksLikeBasicStart` gate on the
   load-address function mark (see "Loader/analyzer split" below).
 - `tools/banktest/mkbasictest.py`, `tools/banktest/expected/c64basictest.dump` -- fixture
@@ -184,7 +184,7 @@ lines are rendered normally but not inspected.
   like in a real Ghidra listing; the `PRE` comment is what actually ships.)
 - **Tokenized text bytes** are typed over undefined bytes only (grm-td4): tokens as one-byte enum
   data, text runs as strings in the dialect's encoding (the last one absorbing the `$00`
-  terminator), and prefix bytes as plain bytes. `C64BasicAnalyzer`'s javadoc has the full rule.
+  terminator), and prefix bytes as plain bytes. `MsBasicAnalyzer`'s javadoc has the full rule.
 
 ## Known limitations / deferred work
 

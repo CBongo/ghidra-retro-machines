@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand-assembles the C64BasicAnalyzer regression PRG (bead grm-odt.1).
+"""Hand-assembles the MsBasicAnalyzer regression PRG (bead grm-odt.1).
 
 Usage: mkbasictest.py <output-dir>
 
@@ -21,7 +21,7 @@ The program exercises:
     and normal token scanning resumes after it
   - a SYS line with a decimal literal address, followed immediately by a
     tiny machine-language routine at that exact address (JSR to a
-    sub-routine, then RTS), so C64BasicAnalyzer's SYS-target function mark
+    sub-routine, then RTS), so MsBasicAnalyzer's SYS-target function mark
     can be checked against real disassemblable code
 
 The per-criterion checks live in VerifyBankTest.java; the golden behavior

@@ -98,8 +98,8 @@ All analyzers appear in Ghidra's Auto Analysis options. The ones a user will not
   `JSR`/`JMP` references into per-bank overlay spaces, follows bank-switch helpers and
   far-call trampolines, reads state back from save/restore idioms, and warns on functions
   that need a particular bank. Design: [docs/vision-board-banking.md](docs/vision-board-banking.md).
-- **CBM BASIC Detokenizer** (C64/PET/C128): turns the tokenized program into readable
-  listing comments and follows `SYS` targets as entry points
+- **Microsoft BASIC Detokenizer** (C64/PET/C128 today): turns the tokenized program into
+  readable listing comments and follows `SYS` targets as entry points
   ([docs/basic-analyzer.md](docs/basic-analyzer.md)).
 - **PETSCII Strings** and **Text Table Strings**: display-string detection through PETSCII
   and screen-code mapping ([docs/petscii.md](docs/petscii.md)) or a per-game `.tbl` tile table.

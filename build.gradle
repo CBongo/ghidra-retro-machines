@@ -1022,9 +1022,9 @@ task sleighCompile(type: JavaExec) {
 // attach the dependency lazily once Gradle resolves the task graph.
 tasks.matching { it.name == 'buildExtension' }.configureEach {
 	// buildPetsciiMap must be here too: data/petscii.map is a gitignored build
-	// artifact that ships in the extension zip, and C64BasicAnalyzer needs it at
+	// artifact that ships in the extension zip, and MsBasicAnalyzer needs it at
 	// runtime (PetsciiMapper.load()). Without this dependency a fresh checkout
-	// (e.g. a new git worktree) built a zip with no petscii.map and the C64 BASIC
+	// (e.g. a new git worktree) built a zip with no petscii.map and the BASIC
 	// detokenizer silently produced nothing (found by bead grm-r3h's worktree
 	// smoke test; previously masked by a stale petscii.map in the main tree).
 	// buildScreencodeMap (bead grm-1.4.5) ships data/screencode.map for the same

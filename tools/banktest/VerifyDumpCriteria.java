@@ -55,7 +55,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 
 import retromachines.AbstractCbmPrgLoader;
-import retromachines.C64BasicAnalyzer;
+import retromachines.MsBasicAnalyzer;
 import retromachines.C64BankingAnalyzer;
 import retromachines.EmulationRecovery;
 import retromachines.IoPolicy;

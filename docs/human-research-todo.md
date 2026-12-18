@@ -179,6 +179,12 @@ Answered table. The per-mapper fact-sheet checklist above stands for whenever th
 
 Blocked on judgment, not effort.
 
+- [ ] **Approve the project hierarchy layout** (`grm-isaz`, P1, asked 2026-12-17). The bead holds
+  the proposal: 17 Java packages of 3-28 classes in place of one 241-class package, tests mirroring
+  them, and `tools/banktest` runners kept at the root with generators and helpers moved into
+  subdirectories. Answer: approve, or change the grouping, the size caps (Java aim 10-25, cap 30)
+  or the exemptions. Cost: 79 package-private types become public.
+
 - [ ] **Decide: should zero-page inputs become real parameters?** (`grm-etbh.7`, P3, asked
   2026-12-17; this is the RAM-storage decompile you asked to see first.) Cells that EVERY caller
   stores just before the call are named in a plate comment and `zp_in:` tags. Nothing is committed

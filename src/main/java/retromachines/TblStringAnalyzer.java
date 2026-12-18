@@ -48,7 +48,7 @@ import retromachines.text.TblTable;
  * false and the analyzer never appears in the options dialog.
  *
  * <p><b>Output (MVP):</b> a PRE comment {@code TBL: <decoded text><end label>} and a NOTE bookmark
- * (category {@value #CATEGORY}) at each run's first byte -- the {@link C64BasicAnalyzer}
+ * (category {@value #CATEGORY}) at each run's first byte -- the {@link MsBasicAnalyzer}
  * philosophy of annotating rather than retyping. No datatype is applied: a per-game dynamic
  * table cannot be a JVM charset, and a custom dynamic datatype is a possible later phase.
  *

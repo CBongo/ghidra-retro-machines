@@ -39,7 +39,7 @@ import ghidra.program.model.mem.MemoryBlockType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.Symbol;
 import retromachines.AbstractCbmPrgLoader;
-import retromachines.C64BasicAnalyzer;
+import retromachines.MsBasicAnalyzer;
 import retromachines.C64BankingAnalyzer;
 import retromachines.EmulationRecovery;
 import retromachines.IoPolicy;
@@ -3139,7 +3139,7 @@ public class VerifyCbmCriteria extends VerifyBase {
 	}
 
 	// ------------------------------------------------------------------
-	// c64basictest.prg criteria (C64PrgLoader + C64BasicAnalyzer, bead grm-odt.1)
+	// c64basictest.prg criteria (C64PrgLoader + MsBasicAnalyzer, bead grm-odt.1)
 	// ------------------------------------------------------------------
 
 	protected void checkC64Basictest() throws Exception {
@@ -3183,7 +3183,7 @@ public class VerifyCbmCriteria extends VerifyBase {
 
 		// B5: the wrapped-PRG no-op reports success, a run whose descriptor cannot be
 		// loaded reports failure, and a later retry with the descriptor property restored
-		// succeeds again. This exercises C64BasicAnalyzer's lifecycle wrapper directly:
+		// succeeds again. This exercises MsBasicAnalyzer's lifecycle wrapper directly:
 		// first force its wrapped-PRG no-op, then point the descriptor property at a
 		// missing map for the failure path. Because that retry's inputs (map path,
 		// load address/length,
@@ -3212,12 +3212,12 @@ public class VerifyCbmCriteria extends VerifyBase {
 		boolean slicesWasPresent = info.contains(slicesProperty);
 		try {
 			info.setString(slicesProperty, wrappedSlices);
-			noOpReturn = new C64BasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
+			noOpReturn = new MsBasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
 				new MessageLog());
 
 			info.setString(slicesProperty, originalSlices);
 			info.setString(mapProperty, "machines/missing-lifecycle-test.map");
-			failedReturn = new C64BasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
+			failedReturn = new MsBasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
 				new MessageLog());
 
 			info.setString(mapProperty, originalMap);
@@ -3234,7 +3234,7 @@ public class VerifyCbmCriteria extends VerifyBase {
 			// comments and data, so a real run moves getModificationNumber() and a skipped
 			// one cannot.
 			long modBeforeRetry = currentProgram.getModificationNumber();
-			retryReturn = new C64BasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
+			retryReturn = new MsBasicAnalyzer().added(currentProgram, new AddressSet(), monitor,
 				new MessageLog());
 			retrySkippedAsRedundant = currentProgram.getModificationNumber() == modBeforeRetry;
 		}

@@ -67,7 +67,7 @@ import retromachines.BasicLineRenderer.SegmentKind;
  * <b>Layers (grm-1.10.30):</b> {@link MsBasicWalker} owns the line format common to the
  * Microsoft 6502 BASICs, {@link BasicDialect} what a descriptor says varies between them, and
  * {@link BasicLineRenderer} the detokenizing. This class reports their results into the
- * program. Stock Atari BASIC is not a Microsoft BASIC (length-prefixed lines, no link, its own
+ * program, for every dialect. Stock Atari BASIC is not a Microsoft BASIC (length-prefixed lines, no link, its own
  * statement and variable tables), so it would need its own walker and renderer.
  * <p>
  * <b>Token source of truth:</b> this class transcribes no token table. It reads the
@@ -97,17 +97,16 @@ import retromachines.BasicLineRenderer.SegmentKind;
  * whole-line petcat rendering. All typing is create-only-over-undefined, so user data and
  * earlier typing are never replaced, and comments are append-only via {@link AnnotationGuard}.
  */
-public class C64BasicAnalyzer extends AbstractAnalyzer {
+public class MsBasicAnalyzer extends AbstractAnalyzer {
 
-	private static final String NAME = "CBM BASIC Detokenizer";
+	private static final String NAME = "Microsoft BASIC Detokenizer";
 	private static final String DESCRIPTION =
-		"Walks a descriptor-declared tokenized CBM BASIC PRG's line-link chain, types the line link/" +
-			"number words, writes petcat-compatible detokenized comments, and marks the " +
-			"real ML entry point from a SYS line (instead of the loader's load-address " +
-			"function mark, which is wrong for BASIC-start programs).";
+		"Walks a tokenized Microsoft BASIC program (CBM BASIC and the other dialects a machine " +
+			"descriptor declares), types every line, writes petcat-style detokenized comments, " +
+			"and marks the machine-code entry point from a SYS or CALL line instead of the " +
+			"load address, which holds BASIC rather than code.";
 
-	private static final String CATEGORY = "C64BasicAnalyzer";
-	private static final String LEGACY_C64_MAP_PATH = "machines/c64.map";
+	private static final String CATEGORY = "MsBasicAnalyzer";
 
 	/**
 	 * Fingerprint of the last <em>completed</em> {@link #added} run per program (grm-52z,
@@ -141,8 +140,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 			List<AbstractDescriptorProgramLoader.LoadedSlice> loadedSlices) {
 	}
 
-	/** The descriptor the program was imported with and the dialect it declares. The
-	 * class/category remain C64-named for saved Program compatibility. */
+	/** The descriptor the program was imported with and the dialect it declares. */
 	private record BasicConfig(String mapPath, BasicDialect dialect) {
 
 		/** The GDT archive beside the map, which holds the dialect's token enums. */
@@ -152,8 +150,8 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	/** Creates the CBM BASIC detokenizer analyzer. */
-	public C64BasicAnalyzer() {
+	/** Creates the Microsoft BASIC detokenizer analyzer. */
+	public MsBasicAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.BYTE_ANALYZER);
 		// Run early -- right after format analysis, before Ghidra's own block/disassembly
 		// analyzers reach the load address -- so the function this analyzer marks at the
@@ -165,7 +163,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		setSupportsOneTimeAnalysis();
 	}
 
-	/** Returns whether the program has a supported CBM BASIC descriptor. */
+	/** Returns whether the program's descriptor declares a BASIC dialect. */
 	@Override
 	public boolean canAnalyze(Program program) {
 		try {
@@ -176,32 +174,19 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	/** Resolves the compiled descriptor selected by the importing loader. C64 Programs saved
-	 * before the common map-path property retain their historical BASIC V2 behavior. */
+	/** Resolves the BASIC dialect the importing loader's descriptor declares, or null. */
 	private static BasicConfig basicConfig(Program program) throws IOException {
-		String format = program.getExecutableFormat();
 		String mapPath = program.getOptions(Program.PROGRAM_INFO).getString(
 			DescriptorHints.MAP_PATH_PROPERTY, "");
 		if (mapPath == null || mapPath.isBlank()) {
-			return C64PrgLoader.NAME.equals(format) ? legacyC64Config() : null;
+			return null;
 		}
 
 		JsonObject map = DescriptorResources.loadMap(mapPath);
 		JsonObject formats = map.getAsJsonObject("formats");
 		JsonObject prg = formats == null ? null : formats.getAsJsonObject("prg");
 		JsonObject basic = prg == null ? null : prg.getAsJsonObject("basic");
-		if (basic == null) {
-			// The C64 map predates formats.prg.basic. Keep it analyzable until a rebuilt
-			// descriptor carries the declarative form, and preserve old saved Programs too.
-			return LEGACY_C64_MAP_PATH.equals(mapPath) && C64PrgLoader.NAME.equals(format)
-					? legacyC64Config() : null;
-		}
-
-		return new BasicConfig(mapPath, BasicDialect.parse(basic));
-	}
-
-	private static BasicConfig legacyC64Config() {
-		return new BasicConfig(LEGACY_C64_MAP_PATH, BasicDialect.CBM_V2);
+		return basic == null ? null : new BasicConfig(mapPath, BasicDialect.parse(basic));
 	}
 
 	/**
@@ -233,7 +218,7 @@ public class C64BasicAnalyzer extends AbstractAnalyzer {
 			config = basicConfig(program);
 		}
 		catch (IOException | RuntimeException e) {
-			AnalyzerLog.warn(this, log, "Failed to read CBM BASIC descriptor policy: " +
+			AnalyzerLog.warn(this, log, "Failed to read the BASIC dialect from the descriptor: " +
 				e.getMessage());
 			return false;
 		}

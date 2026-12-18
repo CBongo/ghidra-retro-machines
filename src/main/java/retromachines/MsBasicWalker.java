@@ -29,7 +29,7 @@ import java.util.List;
  * loaded PRG is BASIC-start at all -- see {@link #isBasicStart}, which deliberately
  * does <em>not</em> compare the load address against any hardcoded value such as
  * {@code $0801}: a well-formed line chain is itself the signal, at whatever address
- * the PRG happens to load) and {@link C64BasicAnalyzer} (the full walk that types and
+ * the PRG happens to load) and {@link MsBasicAnalyzer} (the full walk that types and
  * detokenizes every line).
  * <p>
  * <b>Malformed-link policy</b> (bead requirement): a line whose link does not land

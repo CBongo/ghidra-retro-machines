@@ -78,7 +78,7 @@ helpers **must live in the `retromachines` package** anyway.
 ## 3. Tier 1 recognizer: analyzer shape and heuristics
 
 **Class**: `C64DecryptLoopAnalyzer` (working name) in `retromachines`, modeled on
-`C64BasicAnalyzer` (`src/main/java/retromachines/C64BasicAnalyzer.java`) — the
+`MsBasicAnalyzer` (`src/main/java/retromachines/MsBasicAnalyzer.java`) — the
 single-pass annotate-and-bookmark template, **not** the heavy dataflow-fixpoint
 `BoardBankAnalyzer`.
 
@@ -89,7 +89,7 @@ single-pass annotate-and-bookmark template, **not** the heavy dataflow-fixpoint
 - `setPriority(...)`: after `REFERENCE_ANALYSIS` (mirror `BoardBankAnalyzer.java:161`), so
   branches/flows exist to find the back-edge and the jump-into-range.
 - `canAnalyze`: gate on `program.getExecutableFormat().equals(C64PrgLoader.NAME)`
-  (mirror `C64BasicAnalyzer.java:100-104`). Auto-discovered by Ghidra `ClassSearcher` —
+  (mirror `MsBasicAnalyzer.java:100-104`). Auto-discovered by Ghidra `ClassSearcher` —
   **no registration file** (confirmed: `Module.manifest` empty, no `META-INF/services`).
 - `setSupportsOneTimeAnalysis()` — this is exactly a run-on-demand recovery pass.
 
@@ -179,13 +179,13 @@ tool for grm-1.7.1; a decrypt transforms bytes, so a mapped 1:1 block is wrong.)
 
 - A **NOTE bookmark** at `entry` and at `target.start`:
   `program.getBookmarkManager().setBookmark(addr, BookmarkType.NOTE, CATEGORY, msg)` —
-  the exact pattern at `C64BasicAnalyzer.java:203-206`. `CATEGORY =
+  the exact pattern at `MsBasicAnalyzer.java:203-206`. `CATEGORY =
   "C64DecryptLoopAnalyzer"`. Message records: source range, key model/value, tier used
   (static vs emulated), and — critically — any harness **suspect flags** (uninitialized-
   RAM or IO reads, §6/§7).
 - A **PRE comment** on the overlay block start and an **EOL comment** at the decryptor
   `entry` cross-linking the two addresses (comment API already used,
-  `C64BasicAnalyzer.java`).
+  `MsBasicAnalyzer.java`).
 - WARN bookmark instead of NOTE when `confidence==CANDIDATE` or the harness flagged the
   result suspect — never silently present low-confidence bytes as ground truth.
 

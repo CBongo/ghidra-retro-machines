@@ -41,7 +41,7 @@ record BasicDialect(String tokenEnum, List<BasicDescriptorTokenLookup.PrefixDefi
 
 	private static final String CONTEXT = "formats.prg.basic";
 
-	/** CBM BASIC V2, for C64 programs whose descriptor carries no {@code basic} object. */
+	/** CBM BASIC V2, which is also what every omitted optional key defaults to. */
 	static final BasicDialect CBM_V2 = new BasicDialect("BASIC_V2_TOKEN", List.of(),
 		BasicTextEncoding.PETSCII_UNSHIFTED, "SYS", false);
 
