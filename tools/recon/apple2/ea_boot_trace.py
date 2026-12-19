@@ -236,24 +236,34 @@ class Machine:
         self.c = int(t >= 0)
         self.nz(t)
 
+    def before_exec(self, pc):
+        """Platform shortcut before an instruction runs; True when it consumed the step."""
+        if pc >= 0xD000:
+            self.rom_calls[pc] = self.rom_calls.get(pc, 0) + 1
+            if self.rom_calls[pc] == 1:
+                print("  ROM call $%04X (answered with RTS)" % pc)
+            self.rts()
+            return True
+        if not (in_loader(pc) or 0xC000 <= pc < 0xD000):
+            raise Stop("entered game at $%04X" % pc)
+        return False
+
+    def undocumented(self, op, pc):
+        """Opcode missing from the documented table: return (mnemonic, mode, size) or raise Stop."""
+        raise Stop("undocumented opcode $%02X at PC=$%04X" % (op, pc))
+
     def step(self):
         pc = self.pc
         h = self.hooks.get(pc)
         if h:
             h()
             return
-        if pc >= 0xD000:
-            self.rom_calls[pc] = self.rom_calls.get(pc, 0) + 1
-            if self.rom_calls[pc] == 1:
-                print("  ROM call $%04X (answered with RTS)" % pc)
-            self.rts()
+        if self.before_exec(pc):
             return
-        if not (in_loader(pc) or 0xC000 <= pc < 0xD000):
-            raise Stop("entered game at $%04X" % pc)
         op = self.mem[pc]
         d = self.dec.get(op)
         if d is None:
-            raise Stop("undocumented opcode $%02X at PC=$%04X" % (op, pc))
+            d = self.undocumented(op, pc)
         mn, mode, size = d
         self.pc = (pc + size) & 0xFFFF
         m = self.mem
@@ -389,7 +399,11 @@ class Machine:
         elif mn == 'NOP':
             pass
         else:
-            raise Stop("unimplemented %s at PC=$%04X" % (mn, pc))
+            self.exec_extra(mn, mode, ad, pc)
+
+    def exec_extra(self, mn, mode, ad, pc):
+        """Mnemonic the core does not implement; subclasses add undocumented ones."""
+        raise Stop("unimplemented %s at PC=$%04X" % (mn, pc))
 
     def run(self, budget):
         try:
