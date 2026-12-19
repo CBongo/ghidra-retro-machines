@@ -106,11 +106,18 @@ public class ExtractContainerMember extends GhidraScript {
 			if (name != null && name.matches(".*#[0-9A-Fa-f]{6}$")) {
 				int type = Integer.parseInt(name.substring(name.length() - 6, name.length() - 4), 16);
 				int aux = Integer.parseInt(name.substring(name.length() - 4), 16);
-				java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(58 + data.length);
-				b.putInt(0x00051600).putInt(0x00020000).put(new byte[16]).putShort((short) 2);
-				b.putInt(11).putInt(50).putInt(8);
-				b.putInt(1).putInt(58).putInt(data.length);
-				b.putShort((short) 0xC3).putShort((short) type).putInt(aux).put(data);
+				// Entries: ProDOS File Info (11), Real Name (3, grm-1.10.7: the loader keys the
+				// boot member on its name), data fork (1). Header 26 + 3 * 12 = 62.
+				byte[] real = name.substring(name.lastIndexOf('/') + 1)
+						.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+				int nameAt = 62 + 8;
+				int dataAt = nameAt + real.length;
+				java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(dataAt + data.length);
+				b.putInt(0x00051600).putInt(0x00020000).put(new byte[16]).putShort((short) 3);
+				b.putInt(11).putInt(62).putInt(8);
+				b.putInt(3).putInt(nameAt).putInt(real.length);
+				b.putInt(1).putInt(dataAt).putInt(data.length);
+				b.putShort((short) 0xC3).putShort((short) type).putInt(aux).put(real).put(data);
 				data = b.array();
 			}
 			Files.write(new File(out).toPath(), data);

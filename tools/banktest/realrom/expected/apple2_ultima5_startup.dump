@@ -1,6 +1,6 @@
 === REALROM BEGIN ===
 REALROM program apple2_ultima5_startup.bin
-REALROM sha256 22b86a1f3ba28b805bc485db9c55c3c013a89b2c17eb33f1be232ad3c8324fe4
+REALROM sha256 5a8f7292cc448bddac19489fdd9a3906ffa57d75d8da2be80d3524424c5f3455
 REALROM map machines/apple2e.map
 REALROM block COPY_0001 0001-0030 overlay=false file=false
 REALROM block HIRES1_AUX 2000-3fff overlay=true file=false

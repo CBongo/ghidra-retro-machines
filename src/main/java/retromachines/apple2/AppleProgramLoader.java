@@ -37,7 +37,9 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.lang.LanguageCompilerSpecPair;
+import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
@@ -241,7 +243,9 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		int length = (int) Math.min(file.dataLength(), RAW_MAX_LENGTH);
 		byte[] data = provider.readBytes(file.dataOffset(), length);
 		int entry = file.kind() == AppleProgramFile.Kind.SYS ? (int) AppleProgramFile.SYS_ADDRESS
-				: (int) file.loadAddress();
+				: AppleBootImage.isBootMember(AppleProgramFile.nameOf(provider)) &&
+					file.loadAddress() == AppleBootImage.LOAD_ADDRESS ? AppleBootImage.ENTRY
+							: (int) file.loadAddress();
 		return AppleMachineEvidence.classify(data, (int) file.loadAddress(), entry, container,
 			type);
 	}
@@ -522,8 +526,14 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				log.appendMsg("zero-length Apple program: built the memory map; no bytes to place");
 			}
 			else {
-				labelEntry(program, file, loadAddr, loaded, log);
-				if (file != null && file.kind() == AppleProgramFile.Kind.BIN) {
+				boolean boot = file != null && file.kind() == AppleProgramFile.Kind.BIN &&
+					loadAddr == AppleBootImage.LOAD_ADDRESS &&
+					AppleBootImage.isBootMember(AppleProgramFile.nameOf(provider));
+				if (boot) {
+					markBootCount(program, loaded, log);
+				}
+				labelEntry(program, file, boot ? AppleBootImage.ENTRY : loadAddr, loaded, log);
+				if (!boot && file != null && file.kind() == AppleProgramFile.Kind.BIN) {
 					noteBetterLoadAddress(program, provider.readBytes(dataOffset, dataLength),
 						loadAddr, loaded, log);
 				}
@@ -534,6 +544,28 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			if (gdtMgr != null) {
 				gdtMgr.close();
 			}
+		}
+	}
+
+	/**
+	 * The boot member (grm-1.10.7): {@code $0800} is the boot ROM's sector count, not code; the
+	 * ROM jumps to {@code $0801}. Label and type the count byte.
+	 */
+	private static void markBootCount(Program program, List<LoadedSlice> loaded, MessageLog log) {
+		Address addr = resolvePrgAddress(program, AppleBootImage.LOAD_ADDRESS, loaded);
+		if (addr == null) {
+			return;
+		}
+		try {
+			program.getSymbolTable().createLabel(addr, "boot_sector_count", SourceType.IMPORTED);
+			program.getListing().createData(addr, ByteDataType.dataType);
+			program.getListing()
+					.setComment(addr, CommentType.EOL,
+						"Disk II boot ROM loads physical sectors 0..N-1 of track 0 here " +
+							"(0 or 1 = one), then JMP $0801");
+		}
+		catch (Exception e) {
+			log.appendMsg("Failed to mark the boot sector count: " + e.getMessage());
 		}
 	}
 

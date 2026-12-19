@@ -79,6 +79,7 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 
 	static final int APPLESINGLE_MAGIC = 0x00051600;
 	private static final int ENTRY_DATA_FORK = 1;
+	private static final int ENTRY_REAL_NAME = 3;
 	private static final int ENTRY_PRODOS_FILE_INFO = 11;
 	private static final int APPLESINGLE_MAX_ENTRIES = 64;
 
@@ -192,6 +193,33 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 		int type = be16(provider, fileInfo + 2) & 0xFF;
 		long aux = be32(provider, fileInfo + 4) & 0xFFFFFFFFL;
 		return new long[] { type, aux & 0xFFFF, dataOffset, dataLength };
+	}
+
+	/**
+	 * The file's own name: an AppleSingle Real Name entry (id 3) when there is one, else the
+	 * provider's name. The real-ROM tier imports container members as AppleSingle under a row
+	 * name, and the Real Name keeps a name the loader keys on ({@link AppleBootImage#MEMBER_NAME},
+	 * grm-1.10.7).
+	 *
+	 * @throws IOException if the file cannot be read
+	 */
+	static String nameOf(ByteProvider provider) throws IOException {
+		long length = provider.length();
+		if (length >= 26 && be32(provider, 0) == APPLESINGLE_MAGIC) {
+			int count = be16(provider, 24);
+			int entries = Math.min(count, APPLESINGLE_MAX_ENTRIES);
+			for (int i = 0; i < entries && 26L + 12L * (i + 1) <= length; i++) {
+				long at = 26L + 12L * i;
+				long id = be32(provider, at) & 0xFFFFFFFFL;
+				long offset = be32(provider, at + 4) & 0xFFFFFFFFL;
+				long len = be32(provider, at + 8) & 0xFFFFFFFFL;
+				if (id == ENTRY_REAL_NAME && len > 0 && len <= 255 && offset <= length - len) {
+					return new String(provider.readBytes(offset, len),
+						java.nio.charset.StandardCharsets.ISO_8859_1);
+				}
+			}
+		}
+		return provider.getName();
 	}
 
 	private static int be16(ByteProvider p, long at) throws IOException {

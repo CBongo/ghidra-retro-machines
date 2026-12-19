@@ -89,8 +89,8 @@ bash tools/banktest/build-and-test.sh --list-chunks
 bash tools/banktest/realrom-test.sh check            # core floor, 5 rows, ~46s
 bash tools/banktest/realrom-test.sh check nes         # full NES tier, 37 rows -- romdirs from GRM_ROM_DIR
 bash tools/banktest/realrom-test.sh check snes        # full SNES tier, 29 rows -- romdirs from GRM_SNES_ROM_DIR
-bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 82 rows
-bash tools/banktest/realrom-test.sh check apple2              # Apple II real programs from 4am-crack zips (2 rows; GRM_APPLE2_ROM_DIR)
+bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 83 rows
+bash tools/banktest/realrom-test.sh check apple2              # Apple II real programs from 4am-crack zips (3 rows; GRM_APPLE2_ROM_DIR)
 bash tools/banktest/realrom-test.sh check snes-spc-analysis  # OPT-IN, 15 rows: run after changing any SPC700 analyzer or data/languages/spc700*.sinc (nothing else analyzes SPC700)
 bash tools/banktest/realrom-test.sh check changed     # sets the changed paths can move (map: realrom/scope-map.tsv); --base <ref>
 bash tools/banktest/realrom-test.sh scope --explain   # read-only: print that selection and the path behind each set

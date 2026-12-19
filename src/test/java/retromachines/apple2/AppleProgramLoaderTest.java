@@ -131,6 +131,20 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertEquals(26 + 24, sys.dataOffset());
 	}
 
+	/** grm-1.10.7: an AppleSingle Real Name is the file's name; without one, the provider's. */
+	@Test
+	public void appleSingleRealNameIsTheFileName() throws Exception {
+		byte[] named = appleSingle(0x00020000, new Object[][] { { 11, fileInfo(0x06, 0x0800) },
+			{ 3, AppleBootImage.MEMBER_NAME.getBytes(java.nio.charset.StandardCharsets.US_ASCII) },
+			{ 1, new byte[] { 1, 0x60 } } });
+		assertEquals(AppleBootImage.MEMBER_NAME,
+			AppleProgramFile.nameOf(provider("row_id.bin", named)));
+		byte[] unnamed = appleSingle(0x00020000, new Object[][] { { 11, fileInfo(0x06, 0x0800) },
+			{ 1, new byte[] { 1, 0x60 } } });
+		assertEquals("row_id.bin", AppleProgramFile.nameOf(provider("row_id.bin", unnamed)));
+		assertEquals("GAME#064000", AppleProgramFile.nameOf(provider("GAME#064000", new byte[4])));
+	}
+
 	@Test
 	public void appleSingleWithoutFileInfoOrWithOtherTypeIsNotClaimed() throws Exception {
 		byte[] data = { 1 };
@@ -286,5 +300,27 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertTrue(notes.get(0), notes.get(0).contains("$4000 (32 of 32"));
 		assertTrue(notes.get(0), notes.get(0).contains("-loader-loadAddress 4000"));
 		assertTrue(loadAddressNotes("GAME#064000", codeFor(0x4000)).isEmpty());
+	}
+
+	/** grm-1.10.7: the boot member starts at $0801; $0800 is the boot ROM's sector count. */
+	@Test
+	public void bootMemberStartsPastTheCountByte() throws Exception {
+		byte[] sector = new byte[256];
+		sector[0] = 1;
+		sector[1] = (byte) 0xA9; // LDA #$00
+		sector[3] = 0x60; // RTS
+		ProgramDB program = newBuilder("Test", "6502:LE:16:nmos").getProgram();
+		MessageLog log = new MessageLog();
+		var settings = new ImporterSettings(provider(AppleBootImage.MEMBER_NAME, sector),
+			AppleBootImage.MEMBER_NAME, null, null, false, null, new ArrayList<>(), new Object(),
+			log, TaskMonitor.DUMMY);
+		inTxCommitOnSuccess(program, "load", () -> new AppleProgramLoader().load(program, settings));
+		var space = program.getAddressFactory().getDefaultAddressSpace();
+		assertEquals("boot_sector_count",
+			program.getSymbolTable().getPrimarySymbol(space.getAddress(0x0800)).getName());
+		assertEquals("entry",
+			program.getSymbolTable().getPrimarySymbol(space.getAddress(0x0801)).getName());
+		assertNotNull(program.getFunctionManager().getFunctionAt(space.getAddress(0x0801)));
+		assertNull(program.getFunctionManager().getFunctionAt(space.getAddress(0x0800)));
 	}
 }
