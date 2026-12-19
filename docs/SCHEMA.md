@@ -938,6 +938,9 @@ inline_calls:
         enum: ProdosMliCommand # optional: an inline-valued kind: enum entry of types:
       - name: params
         type: pointer          # little-endian address: typed as a pointer, makes a data reference
+        target_types:          # optional (grm-1.10.31): struct laid over the pointed-to block, by command
+          OPEN: ProdosOpenParams
+          READ: ProdosReadParams
 ```
 
 - `type:` is `byte`, `word` or `pointer` (2 bytes). The vocabulary is one table
@@ -946,6 +949,13 @@ inline_calls:
 - `enum:` (byte or word args only) names a `types:` entry of `kind: enum` with inline `values:`;
   `MapCompiler` resolves it into the compiled entry's `names` (value to member), so the analyzer
   needs no type archive. Enums built from `source:`/`lists:` are not supported here yet.
+- `target_types:` (pointer args only) maps a member name of the call's first enum argument to a
+  `kind: struct` entry of `types:`. `MapCompiler` rejects it on a non-pointer, with no earlier enum
+  argument, with a key that is not a member of that enum, or naming a type that is not a struct;
+  the compiled arg carries `target_types: {value: structName}` (keyed by the member's value). The
+  ProDOS 8 fragment declares one struct per MLI command (`ProdosOpenParams` ... `ProdosGetTimeParams`,
+  each starting `param_count`; 3-byte fields such as the mark and EOF are `size: 3`, which
+  `GdtBuilder` builds as `byte[3]`).
 - The call instruction is any `JSR` whose target is `addr` (not a `JMP`).
 - Compile errors: a missing, out-of-range or duplicate `addr`; empty or missing `args`; an unknown
   `type`; an `enum:` that names no `types:` entry, a non-enum entry, or a pointer argument.
@@ -956,8 +966,10 @@ inline_calls:
 becomes `JSR+3+size` through the same `PopReturnHelperAnalyzer.Resume` fix-up (clear the false decode,
 type the bytes, disassemble the resume address), the arguments are typed field by field, the `JSR` gets
 an EOL comment (`MLI OPEN`, or `MLI $E7` for a value the enum lacks), a `pointer` gets a data reference,
-and an undefined target in initialized memory has its first byte typed and commented
-(`MLI OPEN parameter block`). Per-command parameter-block structs are not applied. With no descriptor or
+and an undefined target in initialized memory is typed and commented (`MLI OPEN parameter block`):
+with the command's `target_types` struct (read from the descriptor's `.gdt`) when every byte of it
+is free initialized memory, otherwise, and for commands without an entry, just the first byte
+(`param_count`). Not yet done: enums from `source:`/`lists:`, and SmartPort calls. With no descriptor or
 no `inline_calls` it does nothing. The Apple IIe/IIc fragment declares the MLI entry on the assumption
 that ProDOS is the running OS.
 

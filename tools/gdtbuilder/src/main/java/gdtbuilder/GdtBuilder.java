@@ -30,6 +30,7 @@ import java.util.Set;
 import ghidra.framework.Application;
 import ghidra.framework.HeadlessGhidraApplicationConfiguration;
 import ghidra.GhidraApplicationLayout;
+import ghidra.program.model.data.ArrayDataType;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeConflictHandler;
@@ -497,17 +498,19 @@ public class GdtBuilder {
 		return struct;
 	}
 
-	/** size=1 -> Byte, size=2 -> Word; anything else is not yet needed by any descriptor. */
+	/** size=1 -> Byte, size=2 -> Word, size=3 -> byte[3]; anything else is not yet needed by any descriptor. */
 	private static DataType primitiveForSize(String structName, String fieldName, int size) {
 		switch (size) {
 			case 1:
 				return ByteDataType.dataType;
 			case 2:
 				return WordDataType.dataType;
+			case 3: // a 24-bit quantity with no 24-bit primitive (ProDOS mark/EOF): three bytes
+				return new ArrayDataType(ByteDataType.dataType, 3, 1);
 			default:
 				throw new IllegalArgumentException("Struct '" + structName + "' field '"
 					+ fieldName + "' has unsupported untyped size " + size
-					+ " (only 1 or 2 byte primitives are supported without an explicit 'type:')");
+					+ " (only 1, 2 or 3 byte primitives are supported without an explicit 'type:')");
 		}
 	}
 

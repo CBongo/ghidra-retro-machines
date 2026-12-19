@@ -34,9 +34,12 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.CategoryPath;
 import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.DataTypeConflictHandler;
 import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
+import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.Pointer16DataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
@@ -74,7 +77,9 @@ import retromachines.descriptor.DescriptorResources;
  * enum-typed argument ({@code MLI OPEN}), or {@code MLI $xx} for a value the enum lacks;</li>
  * <li>a {@code pointer} argument gets a data reference to its target, and an undefined target in
  * initialized memory has its first byte typed as a byte (ProDOS's {@code param_count}) with an
- * EOL comment ({@code MLI OPEN parameter block}). Full per-command structs are not applied.</li>
+ * EOL comment ({@code MLI OPEN parameter block}). When the pointer argument's
+ * {@code target_types} names a struct for the command ({@code grm-1.10.31}) and the whole block is
+ * free, that struct is laid there instead.</li>
  * </ul>
  *
  * <p>Same priority as {@link PopReturnHelperAnalyzer}: {@link AnalysisPriority#DISASSEMBLY}
@@ -94,7 +99,8 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			"past them, and names the command in a comment (grm-1.10.9).";
 
 	/** One argument of an inline-argument call. */
-	record Arg(String name, String type, int size, Map<Integer, String> names) {
+	record Arg(String name, String type, int size, Map<Integer, String> names,
+			Map<Integer, String> targetTypes) {
 	}
 
 	/** One {@code inline_calls:} entry. */
@@ -135,11 +141,36 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.warn(this, log, "could not read the descriptor: " + e.getMessage());
 			return false;
 		}
-		int sites = analyze(program, calls, set, monitor);
+		FileDataTypeManager gdt = openStructs(program);
+		int sites;
+		try {
+			sites = analyze(program, calls, set, monitor, gdt == null ? name -> null
+					: name -> gdt.getDataType(CategoryPath.ROOT, name));
+		}
+		finally {
+			if (gdt != null) {
+				gdt.close();
+			}
+		}
 		if (sites > 0) {
 			AnalyzerLog.info(this, "resumed " + sites + " call site(s) past inline arguments");
 		}
 		return true;
+	}
+
+	/** The descriptor's type archive (its struct types), or null when it has none. */
+	private static FileDataTypeManager openStructs(Program program) {
+		try {
+			String path = DescriptorHints.programInfoString(program, DescriptorHints.MAP_PATH_PROPERTY);
+			if (path == null || path.isBlank()) {
+				return null;
+			}
+			return DescriptorResources.openGdt(path.endsWith(".map")
+					? path.substring(0, path.length() - 4) + ".gdt" : path + ".gdt");
+		}
+		catch (IOException | RuntimeException e) {
+			return null; // no archive: blocks keep the first-byte typing
+		}
 	}
 
 	private static List<InlineCall> load(Program program) throws IOException {
@@ -167,8 +198,15 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 						names.put(Integer.parseInt(n.getKey()), n.getValue().getAsString());
 					}
 				}
-				args.add(new Arg(a.get("name").getAsString(), a.get("type").getAsString(),
-					a.get("size").getAsInt(), names));
+					Map<Integer, String> targets = new LinkedHashMap<>();
+					if (a.has("target_types")) {
+						for (Map.Entry<String, JsonElement> n : a.getAsJsonObject("target_types")
+								.entrySet()) {
+							targets.put(Integer.parseInt(n.getKey()), n.getValue().getAsString());
+						}
+					}
+					args.add(new Arg(a.get("name").getAsString(), a.get("type").getAsString(),
+						a.get("size").getAsInt(), names, targets));
 			}
 			out.add(new InlineCall(c.get("addr").getAsInt(), c.get("name").getAsString(),
 				c.get("size").getAsInt(), args));
@@ -189,6 +227,12 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 	/** The testable seam: fix every call to a declared address among {@code set}'s instructions. */
 	int analyze(Program program, List<InlineCall> declared, AddressSetView set,
 			TaskMonitor monitor) throws CancelledException {
+		return analyze(program, declared, set, monitor, name -> null);
+	}
+
+	/** As above; {@code structs} finds a parameter-block struct by its {@code types:} name. */
+	int analyze(Program program, List<InlineCall> declared, AddressSetView set,
+			TaskMonitor monitor, java.util.function.Function<String, DataType> structs) throws CancelledException {
 		Map<Address, InlineCall> byTarget = new LinkedHashMap<>();
 		for (InlineCall c : declared) {
 			byTarget.put(program.getAddressFactory().getDefaultAddressSpace().getAddress(c.addr()),
@@ -227,14 +271,15 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 		int resumed = resume.apply(program, monitor);
 		for (Map.Entry<Instruction, InlineCall> e : sites.entrySet()) {
 			monitor.checkCancelled();
-			annotate(program, e.getKey().getAddress(), e.getValue());
+			annotate(program, e.getKey().getAddress(), e.getValue(), structs);
 		}
 		PopReturnHelperAnalyzer.fixBodies(program, callers, monitor);
 		return resumed;
 	}
 
 	/** Comment the call, reference each pointer argument, and mark a parameter block's first byte. */
-	private static void annotate(Program program, Address callAddr, InlineCall c) {
+	private static void annotate(Program program, Address callAddr, InlineCall c,
+			java.util.function.Function<String, DataType> structs) {
 		Listing listing = program.getListing();
 		Instruction call = listing.getInstructionAt(callAddr);
 		if (call == null) {
@@ -242,7 +287,8 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 		}
 		Address at = call.getMaxAddress().next();
 		String label = c.name();
-		List<Address> blocks = new ArrayList<>();
+		Map<Address, DataType> blocks = new LinkedHashMap<>();
+		Integer command = null;
 		boolean named = false;
 		for (Arg a : c.args()) {
 			if (at == null) {
@@ -255,20 +301,26 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			catch (MemoryAccessException e) {
 				return;
 			}
+			if (command == null && !a.names().isEmpty()) {
+				command = value;
+			}
 			if (!named && !a.names().isEmpty()) {
 				label = c.name() + " " + (a.names().containsKey(value) ? a.names().get(value)
 						: String.format("$%0" + (2 * a.size()) + "X", value));
 				named = true;
 			}
 			if ("pointer".equals(a.type())) {
-				blocks.add(at.getAddressSpace().getAddress(value));
+				String struct = command == null ? null : a.targetTypes().get(command);
+				blocks.put(at.getAddressSpace().getAddress(value),
+					struct == null ? null : structs.apply(struct));
 				addDataRef(program, at, at.getAddressSpace().getAddress(value));
 			}
 			at = at.add(a.size());
 		}
 		AnnotationGuard.addComment(listing, callAddr, CommentType.EOL, label, label);
-		for (Address block : blocks) {
-			markParameterBlock(program, block, label + " parameter block");
+		for (Map.Entry<Address, DataType> block : blocks.entrySet()) {
+			markParameterBlock(program, block.getKey(), block.getValue(),
+				label + " parameter block");
 		}
 	}
 
@@ -290,8 +342,12 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			SourceType.ANALYSIS, 0);
 	}
 
-	/** Type the first byte (ProDOS's param_count) of an undefined block in initialized memory. */
-	private static void markParameterBlock(Program program, Address block, String text) {
+	/**
+	 * Type an undefined parameter block in initialized memory: the command's struct when the
+	 * descriptor names one and all of it is free, else just the first byte (ProDOS's param_count).
+	 */
+	private static void markParameterBlock(Program program, Address block, DataType struct,
+			String text) {
 		MemoryBlock mb = program.getMemory().getBlock(block);
 		if (mb == null || !mb.isInitialized()) {
 			return;
@@ -301,12 +357,28 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			return;
 		}
 		if (listing.getUndefinedDataAt(block) != null) {
-			try {
-				DataUtilities.createData(program, block, ByteDataType.dataType, 1,
-					ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+			boolean typed = false;
+			if (struct != null && struct.getLength() > 0 &&
+				mb.contains(block.add(struct.getLength() - 1))) {
+				try {
+					DataUtilities.createData(program, block,
+						program.getDataTypeManager().resolve(struct,
+							DataTypeConflictHandler.DEFAULT_HANDLER),
+						-1, ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+					typed = true;
+				}
+				catch (CodeUnitInsertionException | RuntimeException e) {
+					typed = false; // something defined overlaps: fall back to the first byte
+				}
 			}
-			catch (CodeUnitInsertionException e) {
-				return;
+			if (!typed) {
+				try {
+					DataUtilities.createData(program, block, ByteDataType.dataType, 1,
+						ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+				}
+				catch (CodeUnitInsertionException e) {
+					return;
+				}
 			}
 		}
 		AnnotationGuard.addComment(listing, block, CommentType.EOL, text, text);

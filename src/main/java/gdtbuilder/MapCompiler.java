@@ -2564,6 +2564,7 @@ public class MapCompiler {
 			}
 			List<Map<String, Object>> args = new ArrayList<>();
 			int size = 0;
+			Map<String, Object> commandNames = null; // the first enum arg's value-to-name table
 			for (Object ao : (List<Object>) argsRaw) {
 				if (!(ao instanceof Map)) {
 					throw new IllegalArgumentException(ctx + " args[] entry must be a mapping");
@@ -2590,6 +2591,13 @@ public class MapCompiler {
 					a.put("enum", enumName);
 					a.put("names", inlineEnumNames(descriptor, enumName, argSize,
 						ctx + " arg '" + argName + "'"));
+					if (commandNames == null) {
+						commandNames = (Map<String, Object>) a.get("names");
+					}
+				}
+				if (arg.get("target_types") != null) {
+					a.put("target_types", inlineTargetTypes(descriptor, arg.get("target_types"),
+						type, commandNames, ctx + " arg '" + argName + "'"));
 				}
 				args.add(a);
 				size += argSize;
@@ -2600,6 +2608,58 @@ public class MapCompiler {
 			e.put("size", size);
 			e.put("args", args);
 			out.add(e);
+		}
+		return out;
+	}
+
+	/**
+	 * Compiles a pointer argument's {@code target_types:} (bead grm-1.10.31): a map from a member
+	 * name of the call's first enum argument to the {@code kind: struct} {@code types:} entry laid
+	 * over the block the pointer addresses. Returned keyed by the member's value, like
+	 * {@code names}, so the analyzer needs no enum.
+	 */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> inlineTargetTypes(Map<String, Object> descriptor,
+			Object raw, String argType, Map<String, Object> commandNames, String ctx) {
+		if (!"pointer".equals(argType)) {
+			throw new IllegalArgumentException(ctx + ": 'target_types:' needs type pointer");
+		}
+		if (commandNames == null) {
+			throw new IllegalArgumentException(
+				ctx + ": 'target_types:' needs an earlier enum-typed argument to select by");
+		}
+		if (!(raw instanceof Map)) {
+			throw new IllegalArgumentException(ctx + ": 'target_types:' must be a mapping");
+		}
+		Set<String> structs = new LinkedHashSet<>();
+		List<Map<String, Object>> types = (List<Map<String, Object>>) descriptor.get("types");
+		if (types != null) {
+			for (Map<String, Object> t : types) {
+				if ("struct".equals(t.get("kind"))) {
+					structs.add(String.valueOf(t.get("name")));
+				}
+			}
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		for (Map.Entry<Object, Object> e : ((Map<Object, Object>) raw).entrySet()) {
+			String member = String.valueOf(e.getKey());
+			String value = null;
+			for (Map.Entry<String, Object> n : commandNames.entrySet()) {
+				if (member.equals(n.getValue())) {
+					value = n.getKey();
+					break;
+				}
+			}
+			if (value == null) {
+				throw new IllegalArgumentException(ctx + ": target_types key '" + member +
+					"' is not a member of the call's enum");
+			}
+			String struct = String.valueOf(e.getValue());
+			if (!structs.contains(struct)) {
+				throw new IllegalArgumentException(ctx + ": target_types '" + member + "' names '" +
+					struct + "', which is not a kind: struct entry of types:");
+			}
+			out.put(value, struct);
 		}
 		return out;
 	}

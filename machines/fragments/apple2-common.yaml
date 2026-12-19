@@ -390,6 +390,213 @@ types:
       - { value: 0xD2, name: SET_BUF }
       - { value: 0xD3, name: GET_BUF }
 
+  # ProDOS 8 MLI parameter blocks (ProDOS 8 Technical Reference Manual ch. 4 and 5, per-call
+  # parameter lists), one per command; bound to commands by inline_calls target_types below
+  # (grm-1.10.31). Every block starts with param_count. Pointers are 2-byte words; the 24-bit
+  # mark/EOF/null fields are 3 bytes.
+  - name: ProdosCreateParams
+    kind: struct
+    comment: "ProDOS MLI CREATE parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (7)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+      - { offset: 0x03, name: access, size: 1 }
+      - { offset: 0x04, name: file_type, size: 1 }
+      - { offset: 0x05, name: aux_type, size: 2 }
+      - { offset: 0x07, name: storage_type, size: 1 }
+      - { offset: 0x08, name: create_date, size: 2 }
+      - { offset: 0x0A, name: create_time, size: 2 }
+  - name: ProdosDestroyParams
+    kind: struct
+    comment: "ProDOS MLI DESTROY parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+  - name: ProdosRenameParams
+    kind: struct
+    comment: "ProDOS MLI RENAME parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to the existing pathname" }
+      - { offset: 0x03, name: new_pathname, size: 2, comment: "pointer to the new pathname" }
+  - name: ProdosSetFileInfoParams
+    kind: struct
+    comment: "ProDOS MLI SET_FILE_INFO parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (7)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+      - { offset: 0x03, name: access, size: 1 }
+      - { offset: 0x04, name: file_type, size: 1 }
+      - { offset: 0x05, name: aux_type, size: 2 }
+      - { offset: 0x07, name: null_field, size: 3, comment: "three bytes, must be zero" }
+      - { offset: 0x0A, name: mod_date, size: 2 }
+      - { offset: 0x0C, name: mod_time, size: 2 }
+  - name: ProdosGetFileInfoParams
+    kind: struct
+    comment: "ProDOS MLI GET_FILE_INFO parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (10)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+      - { offset: 0x03, name: access, size: 1 }
+      - { offset: 0x04, name: file_type, size: 1 }
+      - { offset: 0x05, name: aux_type, size: 2 }
+      - { offset: 0x07, name: storage_type, size: 1 }
+      - { offset: 0x08, name: blocks_used, size: 2 }
+      - { offset: 0x0A, name: mod_date, size: 2 }
+      - { offset: 0x0C, name: mod_time, size: 2 }
+      - { offset: 0x0E, name: create_date, size: 2 }
+      - { offset: 0x10, name: create_time, size: 2 }
+  - name: ProdosOnLineParams
+    kind: struct
+    comment: "ProDOS MLI ON_LINE parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: unit_num, size: 1, comment: "slot/drive unit, or 0 for every unit" }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to 16 or 256 byte result buffer" }
+  - name: ProdosSetPrefixParams
+    kind: struct
+    comment: "ProDOS MLI SET_PREFIX parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+  - name: ProdosGetPrefixParams
+    kind: struct
+    comment: "ProDOS MLI GET_PREFIX parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: data_buffer, size: 2, comment: "pointer to 64 byte result buffer" }
+  - name: ProdosOpenParams
+    kind: struct
+    comment: "ProDOS MLI OPEN parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: pathname, size: 2, comment: "pointer to length-prefixed pathname" }
+      - { offset: 0x03, name: io_buffer, size: 2, comment: "pointer to 1024 byte page-aligned I/O buffer" }
+      - { offset: 0x05, name: ref_num, size: 1, comment: "result: file reference number" }
+  - name: ProdosNewlineParams
+    kind: struct
+    comment: "ProDOS MLI NEWLINE parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: enable_mask, size: 1, comment: "$00 disables newline mode" }
+      - { offset: 0x03, name: newline_char, size: 1 }
+  - name: ProdosReadParams
+    kind: struct
+    comment: "ProDOS MLI READ parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (4)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to destination" }
+      - { offset: 0x04, name: request_count, size: 2, comment: "bytes requested" }
+      - { offset: 0x06, name: trans_count, size: 2, comment: "result: bytes transferred" }
+  - name: ProdosWriteParams
+    kind: struct
+    comment: "ProDOS MLI WRITE parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (4)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to source" }
+      - { offset: 0x04, name: request_count, size: 2, comment: "bytes to write" }
+      - { offset: 0x06, name: trans_count, size: 2, comment: "result: bytes transferred" }
+  - name: ProdosCloseParams
+    kind: struct
+    comment: "ProDOS MLI CLOSE parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: ref_num, size: 1, comment: "0 closes every file at or above the current level" }
+  - name: ProdosFlushParams
+    kind: struct
+    comment: "ProDOS MLI FLUSH parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: ref_num, size: 1, comment: "0 flushes every file at or above the current level" }
+  - name: ProdosSetMarkParams
+    kind: struct
+    comment: "ProDOS MLI SET_MARK parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: position, size: 3, comment: "24-bit file position" }
+  - name: ProdosGetMarkParams
+    kind: struct
+    comment: "ProDOS MLI GET_MARK parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: position, size: 3, comment: "result: 24-bit file position" }
+  - name: ProdosSetEofParams
+    kind: struct
+    comment: "ProDOS MLI SET_EOF parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: eof, size: 3, comment: "24-bit end of file" }
+  - name: ProdosGetEofParams
+    kind: struct
+    comment: "ProDOS MLI GET_EOF parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: eof, size: 3, comment: "result: 24-bit end of file" }
+  - name: ProdosSetBufParams
+    kind: struct
+    comment: "ProDOS MLI SET_BUF parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: io_buffer, size: 2, comment: "pointer to the new I/O buffer" }
+  - name: ProdosGetBufParams
+    kind: struct
+    comment: "ProDOS MLI GET_BUF parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: ref_num, size: 1 }
+      - { offset: 0x02, name: io_buffer, size: 2, comment: "result: pointer to the I/O buffer" }
+  - name: ProdosAllocInterruptParams
+    kind: struct
+    comment: "ProDOS MLI ALLOC_INTERRUPT parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (2)" }
+      - { offset: 0x01, name: int_num, size: 1, comment: "result: interrupt slot 1-4" }
+      - { offset: 0x02, name: int_code, size: 2, comment: "pointer to the interrupt routine" }
+  - name: ProdosDeallocInterruptParams
+    kind: struct
+    comment: "ProDOS MLI DEALLOC_INTERRUPT parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: int_num, size: 1 }
+  - name: ProdosQuitParams
+    kind: struct
+    comment: "ProDOS MLI QUIT parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (4)" }
+      - { offset: 0x01, name: quit_type, size: 1, comment: "$00 for now" }
+      - { offset: 0x02, name: reserved_pointer1, size: 2, comment: "reserved, zero" }
+      - { offset: 0x04, name: reserved_byte, size: 1, comment: "reserved, zero" }
+      - { offset: 0x05, name: reserved_pointer2, size: 2, comment: "reserved, zero" }
+  - name: ProdosReadBlockParams
+    kind: struct
+    comment: "ProDOS MLI READ_BLOCK parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: unit_num, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to 512 byte buffer" }
+      - { offset: 0x04, name: block_num, size: 2 }
+  - name: ProdosWriteBlockParams
+    kind: struct
+    comment: "ProDOS MLI WRITE_BLOCK parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: unit_num, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to 512 byte buffer" }
+      - { offset: 0x04, name: block_num, size: 2 }
+  - name: ProdosGetTimeParams
+    kind: struct
+    comment: "ProDOS MLI GET_TIME parameter block"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (0)" }
+
 # Calls whose target is followed by inline argument bytes (grm-1.10.9; docs/SCHEMA.md "inline_calls").
 # A ProDOS MLI call is JSR $BF00 / .byte command / .word parameter-list, and the MLI returns to
 # JSR+6. This assumes ProDOS is the running OS: a DOS 3.3 program does not JSR $BF00 in practice,
@@ -399,4 +606,34 @@ inline_calls:
     name: MLI
     args:
       - { name: command, type: byte, enum: ProdosMliCommand }
-      - { name: params, type: pointer }
+      - name: params
+        type: pointer
+        # the struct laid over the block this points at, by the command above; a command not
+        # listed (or not in the enum) keeps the first-byte param_count typing (grm-1.10.31)
+        target_types:
+          CREATE: ProdosCreateParams
+          DESTROY: ProdosDestroyParams
+          RENAME: ProdosRenameParams
+          SET_FILE_INFO: ProdosSetFileInfoParams
+          GET_FILE_INFO: ProdosGetFileInfoParams
+          ON_LINE: ProdosOnLineParams
+          SET_PREFIX: ProdosSetPrefixParams
+          GET_PREFIX: ProdosGetPrefixParams
+          OPEN: ProdosOpenParams
+          NEWLINE: ProdosNewlineParams
+          READ: ProdosReadParams
+          WRITE: ProdosWriteParams
+          CLOSE: ProdosCloseParams
+          FLUSH: ProdosFlushParams
+          SET_MARK: ProdosSetMarkParams
+          GET_MARK: ProdosGetMarkParams
+          SET_EOF: ProdosSetEofParams
+          GET_EOF: ProdosGetEofParams
+          SET_BUF: ProdosSetBufParams
+          GET_BUF: ProdosGetBufParams
+          ALLOC_INTERRUPT: ProdosAllocInterruptParams
+          DEALLOC_INTERRUPT: ProdosDeallocInterruptParams
+          QUIT: ProdosQuitParams
+          READ_BLOCK: ProdosReadBlockParams
+          WRITE_BLOCK: ProdosWriteBlockParams
+          GET_TIME: ProdosGetTimeParams

@@ -244,6 +244,9 @@ public class VerifyAppleCriteria extends VerifyBase {
 		long[] jsr = { 0x2000, 0x2008, 0x200E };
 		String[] comment = { "MLI OPEN", "MLI READ", "MLI $E7" };
 		long[] block = { 0x2020, 0x2028, 0x2038 };
+		// grm-1.10.31: a known command's block gets its struct; the unknown one keeps the first byte
+		String[] blockType = { "ProdosOpenParams", "ProdosReadParams", "byte" };
+		int[] blockLen = { 6, 8, 1 };
 
 		println("=== BANKDUMP BEGIN ===");
 		boolean flow = true;
@@ -252,6 +255,7 @@ public class VerifyAppleCriteria extends VerifyBase {
 		boolean comments = true;
 		boolean refs = true;
 		boolean blocks = true;
+		boolean structs = true;
 		for (int i = 0; i < jsr.length; i++) {
 			var call = listing.getInstructionAt(addr(jsr[i]));
 			var fall = call == null ? null : call.getFallThrough();
@@ -270,16 +274,19 @@ public class VerifyAppleCriteria extends VerifyBase {
 			String blockComment = listing.getComment(ghidra.program.model.listing.CommentType.EOL,
 				addr(block[i]));
 			println(String.format("CALL %04X fall=%s command=%s/%s pointer=%s/%s decodedOver=%s " +
-				"comment=%s ref=%s block=%s/%s", jsr[i], fall, cmd == null ? "-" : cmd.getDataType().getName(),
+				"comment=%s ref=%s block=%s/len%s/%s", jsr[i], fall, cmd == null ? "-" : cmd.getDataType().getName(),
 				cmd == null ? "-" : cmd.getLength(), ptr == null ? "-" : ptr.getDataType().getName(),
 				ptr == null ? "-" : ptr.getLength(), decoded, eol, ref,
-				first == null ? "-" : first.getDataType().getName(), blockComment));
+				first == null ? "-" : first.getDataType().getName(),
+				first == null ? "-" : first.getLength(), blockComment));
 			flow &= fall != null && fall.equals(addr(jsr[i] + 6));
 			inlineData &= cmd != null && cmd.getLength() == 1 && ptr != null && ptr.getLength() == 2 &&
 				ptr.getDataType() instanceof ghidra.program.model.data.Pointer;
 			noDecode &= !decoded;
 			comments &= comment[i].equals(eol);
 			refs &= ref;
+			structs &= first != null && blockType[i].equals(first.getDataType().getName()) &&
+				first.getLength() == blockLen[i];
 			blocks &= first != null && (comment[i] + " parameter block").equals(blockComment);
 		}
 		boolean resume = true;
@@ -298,7 +305,9 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("mli-resume-is-code", resume, resumeDetail.toString().trim());
 		criterion("mli-call-comment-names-command", comments, String.join(" / ", comment));
 		criterion("mli-pointer-references-param-block", refs, "data reference to each list");
-		criterion("mli-param-block-marked", blocks, "first byte typed and commented");
+		criterion("mli-param-block-marked", blocks, "block typed and commented");
+		criterion("mli-param-block-struct", structs,
+			"OPEN ProdosOpenParams/6, READ ProdosReadParams/8, unknown $E7 byte/1");
 	}
 
 	// ------------------------------------------------------------------
