@@ -6,4 +6,5 @@ snes-analysis	GRM_SNES_ROM_DIR	sfc,smc,fig,swc	.sfc	SnesRomLoader	W65816WidthDum
 snes-spc-analysis	GRM_SNES_ROM_DIR	sfc,smc,fig,swc	.sfc	SnesRomLoader	SpcAnalysisRealRomDump.java	-noanalysis	no	no	snes-loader
 c64	GRM_C64_ROM_DIR	prg,d64	.prg	C64PrgLoader	C64RealRomDump.java	-	no	no	c64-loader
 spc-snap	GRM_SPC_SNAP_DIR	spc	.spc	SpcSnapshotLoader	SpcSnapRealRomDump.java	-	no	no	snes-loader
+c64-vsf	GRM_C64_VSF_DIR	vsf	.vsf	C64VsfSnapshotLoader	C64VsfRealRomDump.java	-	no	no	c64-loader
 apple2	GRM_APPLE2_ROM_DIR	zip	.bin	AppleProgramLoader	Apple2RealRomDump.java	-	no	no	apple-loader
