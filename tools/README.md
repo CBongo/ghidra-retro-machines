@@ -45,6 +45,7 @@ hardcoded.
 | Bytes, disassembly or a jump table at a golden/bead block name (`PRG_LO_B5:a734`, `W8000_M3_B31::8000`), no hand file-offset math | `banktest/py/dis6502.py <row-id> <block>:<addr> [-n N \| --bytes N \| --words N \| --jumptable N [--split HI] [--plus1]]`; `<row-id> --blocks` lists the row's windows (NES; mapping in `banktest/py/blockmap.py`, needs PyYAML) |
 | Where are runs of same-shape stubs (JMP tables, far-call trampolines) and which members have no caller | `recon/stubrunscan.py nes --pinned [--farcall]` |
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
+| Where does each unresolved "Bank state becomes unknown here" warning's bank value come from (addr - class - detail table, def-use one level into the source cell) | `recon/bankwarn_defuse.py --find <row> [--dump F] [--summary]` (NES; reads the golden's `sample.warn` lines; grm-2a2a.10) |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
 | Where is each Error bookmark, and which instruction's flow caused it | `banktest/probe/ErrorBookmarkProbe.java` |
 | Which SPC700 code writes the P flag, and is it in a called routine | `GRM_SPC_PWRITERS=1` on `realrom-test.sh check snes-spc-analysis spc-snap` (`PWRITER` lines from `RealRomDumpSupport.spcPWriters`; the rows then differ from their goldens by those lines only; grm-c9d.11) |
@@ -146,6 +147,7 @@ Detail and worked examples: `recon/README.md`.
   `banktest/py/romlib.py`; not a CLI.
 - `reqscan.py`, `reqrank.py` - corpus scan and ranking for request/fulfil bank switching.
 - `cellxref.py` - who reads or writes a RAM cell, who calls a routine, across all PRG banks.
+- `bankwarn_defuse.py` - classify each unresolved bank-store warning (imm/table/cell/transfer/pull/computed/unknown) from the ROM bytes, with a census of the source cell's writers.
 - `bankdiff.py` - is a fixed-bank call target the same code in every switchable bank?
 - `inlinejtscan.py`, `twolevelscan.py`, `popretscan.py` - byte-shape scans: inline jump tables,
   two-level ZP pointer dispatch, pop-return helpers.
