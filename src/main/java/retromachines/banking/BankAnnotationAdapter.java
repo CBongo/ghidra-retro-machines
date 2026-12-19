@@ -168,7 +168,19 @@ public final class BankAnnotationAdapter {
 	 */
 	public record Annotation(String viaHelper, String warning, BankSwitchStrategy.ValueStop stop,
 			BankCommentProvenance provenance, boolean warnDespiteKnowledge, String honestDetail,
-			String commentSuffix) {}
+			String commentSuffix, int depositMask, BankState inState) {
+
+		/**
+		 * Without a deposit mask (0) or in-state (null): the comment then lists known bits, as
+		 * before grm-1.10.38.
+		 */
+		public Annotation(String viaHelper, String warning, BankSwitchStrategy.ValueStop stop,
+				BankCommentProvenance provenance, boolean warnDespiteKnowledge, String honestDetail,
+				String commentSuffix) {
+			this(viaHelper, warning, stop, provenance, warnDespiteKnowledge, honestDetail,
+				commentSuffix, 0, null);
+		}
+	}
 
 	/**
 	 * Records one recovered switch site: an EOL annotation when at least one tracked bank
@@ -242,6 +254,8 @@ public final class BankAnnotationAdapter {
 		boolean warnDespiteKnowledge = annotation.warnDespiteKnowledge();
 		String honestDetail = annotation.honestDetail();
 		String commentSuffix = annotation.commentSuffix();
+		int depositMask = annotation.depositMask();
+		BankState inState = annotation.inState();
 		// Before every other test, including the knownMask ones: a site that deposits nothing
 		// by design is not describable by this method's vocabulary at all. Its state is the
 		// state that flowed IN, so "is anything known" answers a question about the PREVIOUS
@@ -269,7 +283,7 @@ public final class BankAnnotationAdapter {
 				// other classification moves.
 				setBookmarkClearingOther(analyzer, program, addr, BookmarkType.NOTE, honestDetail);
 				annotateBankSwitch(listing, addr, state, board, bankUniverse, viaHelper, provenance,
-					commentSuffix);
+					commentSuffix, depositMask, inState);
 				return Marked.NOTED;
 			}
 			setBookmarkClearingOther(analyzer, program, addr, BookmarkType.WARNING, warning);
@@ -277,7 +291,7 @@ public final class BankAnnotationAdapter {
 			// DOES know something, and that comment is where the reader learns it. The WARNING
 			// carries the unrecovered-argument half on its own (see the javadoc).
 			annotateBankSwitch(listing, addr, state, board, bankUniverse, viaHelper, provenance,
-					commentSuffix);
+					commentSuffix, depositMask, inState);
 			return Marked.WARNED;
 		}
 		if (state.knownMask() == 0) {
@@ -299,7 +313,7 @@ public final class BankAnnotationAdapter {
 			return Marked.WARNED;
 		}
 		annotateBankSwitch(listing, addr, state, board, bankUniverse, viaHelper, provenance,
-					commentSuffix);
+					commentSuffix, depositMask, inState);
 		return Marked.ANNOTATED;
 	}
 
@@ -502,7 +516,7 @@ public final class BankAnnotationAdapter {
 	static Marked annotateForked(BoardBankAnalyzer analyzer, Program program, Listing listing,
 			Address addr, List<BankState> arms, BoardModel board,
 			Map<String, Set<Integer>> bankUniverse, String viaHelper,
-			BankCommentProvenance provenance) {
+			BankCommentProvenance provenance, int depositMask, BankState inState) {
 		List<String> heads = new ArrayList<>();
 		for (BankState arm : arms) {
 			Impossible impossible = impossibleBank(board, arm, bankUniverse);
@@ -512,7 +526,7 @@ public final class BankAnnotationAdapter {
 				annotateGap(listing, addr, IMPOSSIBLE_GAP, viaHelper, provenance);
 				return Marked.WARNED;
 			}
-			heads.add(bankCommentBody(arm, board, bankUniverse, ""));
+			heads.add(bankCommentBody(arm, board, bankUniverse, "", depositMask, inState));
 		}
 		String via = viaHelper == null ? "" : " via " + viaHelper;
 		String comment = "bank -> " + String.join(" | ", heads) + via + " [path fork: " +
@@ -1431,9 +1445,11 @@ public final class BankAnnotationAdapter {
 	 */
 	private static void annotateBankSwitch(Listing listing, Address addr, BankState newState,
 			BoardModel board, Map<String, Set<Integer>> bankUniverse, String viaHelper,
-			BankCommentProvenance provenance, String commentSuffix) {
+			BankCommentProvenance provenance, String commentSuffix, int depositMask,
+			BankState inState) {
 		String via = viaHelper == null ? "" : " via " + viaHelper;
-		String bankComment = "bank -> " + bankCommentBody(newState, board, bankUniverse, via);
+		String bankComment =
+			"bank -> " + bankCommentBody(newState, board, bankUniverse, via, depositMask, inState);
 
 		// Placement-provenance vocabulary (grm-hsv.3): tag dataflow-recovered switch values so
 		// they read distinctly from override placements ("[user override]", see
@@ -1454,10 +1470,14 @@ public final class BankAnnotationAdapter {
 	 * of {@link #annotateBankSwitch} by grm-wul so a forked site ({@link #annotateForked})
 	 * renders each arm with the same words (and puts its one {@code via} after all the arms).
 	 */
-	private static String bankCommentBody(BankState newState, BoardModel board,
-			Map<String, Set<Integer>> bankUniverse, String via) {
+	static String bankCommentBody(BankState newState, BoardModel board,
+			Map<String, Set<Integer>> bankUniverse, String via, int depositMask,
+			BankState inState) {
 		int mask = board.mask();
 		int effective = board.effective(newState, mask);
+		if (depositMask != 0 && board.hasSelectWindows() && board.occupantRow(effective) != null) {
+			return selectRowBody(newState, board, via, depositMask, effective, inState);
+		}
 		String desc = describeState(board, bankUniverse, effective);
 
 		// Whether describeState resolved this state to an occupant ROW (enumerated board,
@@ -1521,6 +1541,128 @@ public final class BankAnnotationAdapter {
 			return headQ + via + " [known: " + String.join(",", known) +
 				"; assumed from initial: " + String.join(",", assumed) + "]";
 		}
+	}
+
+	/**
+	 * The body of a {@code bank ->} comment on a select-row board (Apple II, grm-1.10.38): the raw
+	 * packed number as always (with {@code ?} while any bit is only assumed), then the fields THIS
+	 * switch deposited by name, then only the windows whose occupant differs from the reset state
+	 * (read and write split where they differ), then {@code via} and the uncertainty tail.
+	 */
+	private static String selectRowBody(BankState newState, BoardModel board, String via,
+			int depositMask, int effective, BankState inState) {
+		int mask = board.mask();
+		boolean fullyKnown = newState.knownMask() == mask;
+		StringBuilder sb = new StringBuilder();
+		sb.append(effective).append(fullyKnown ? "" : "?");
+		List<String> deposited = new ArrayList<>();
+		for (FieldSpec f : board.fieldSpecs()) {
+			if ((f.positionedMask() & depositMask) != 0) {
+				deposited.add(f.name() + "=" +
+					(f.fullyKnownIn(newState) ? String.valueOf(f.valueIn(effective)) : "?"));
+			}
+		}
+		if (!deposited.isEmpty()) {
+			sb.append(' ').append(String.join(",", deposited));
+		}
+		String moved = movedWindows(board, effective, inState);
+		if (!moved.isEmpty()) {
+			sb.append(" (").append(moved).append(')');
+		}
+		sb.append(via);
+		if (!fullyKnown) {
+			List<String> assumed = new ArrayList<>();
+			int defaulted = board.interruptDefault().knownMask();
+			int defaultedUnknown = 0;
+			int width = 32 - Integer.numberOfLeadingZeros(mask);
+			for (int bit = 0; bit < width; bit++) {
+				int bitMask = 1 << bit;
+				if ((mask & bitMask) == 0 || (newState.knownMask() & bitMask) != 0) {
+					continue;
+				}
+				if ((defaulted & bitMask) != 0) {
+					defaultedUnknown |= bitMask;
+				}
+				else {
+					assumed.add(bit < board.stateBitNames().size() ? board.stateBitNames().get(bit)
+							: ("bit" + bit));
+				}
+			}
+			List<String> tail = new ArrayList<>();
+			if (!assumed.isEmpty()) {
+				tail.add("assumed from initial: " + String.join(",", assumed));
+			}
+			String defaultText = board.interruptDefault().describe(defaultedUnknown);
+			if (defaultText != null) {
+				tail.add(defaultText);
+			}
+			if (!tail.isEmpty()) {
+				sb.append(" [").append(String.join("; ", tail)).append(']');
+			}
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * The windows THIS switch changed: those whose occupant under {@code effective} differs from
+	 * the one under {@code inState}, the state the site was entered with (bead grm-1.10.38,
+	 * owner ruling). Declaration order, READ and WRITE compared separately. A window whose
+	 * deciding bits {@code inState} does not fully know has an unknown before-occupant and counts
+	 * as changed. A null {@code inState} compares against the reset state instead.
+	 * Adjacent moved windows with the same split are grouped as {@code A..B}; an occupant named
+	 * {@code <window>_X} shows as {@code X} so grouped windows can agree ({@code RAM_0200..RAM_4000:
+	 * read MAIN, write AUX}). A window with no matching row in either state is skipped.
+	 */
+	private static String movedWindows(BoardModel board, int effective, BankState inState) {
+		Map<String, String> now = board.occupantRow(effective);
+		int beforeState =
+			inState == null ? board.initialState() : board.effective(inState, board.mask());
+		Map<String, String> reset = board.occupantRow(beforeState);
+		record Moved(String name, String split) {}
+		List<Moved> moved = new ArrayList<>();
+		for (WindowModel w : board.windows().values()) {
+			String read = now == null ? null : now.get(w.name());
+			if (read == null) {
+				continue;
+			}
+			String resetRead = reset == null ? null : reset.get(w.name());
+			if (inState != null) {
+				int deciding = board.decidingMask(w);
+				if ((inState.knownMask() & deciding) != deciding) {
+					resetRead = null; // unknown before: counts as changed
+				}
+			}
+			String write = board.writeOccupant(w, read, effective);
+			String resetWrite =
+				resetRead == null ? null : board.writeOccupant(w, resetRead, beforeState);
+			if (read.equals(resetRead) && write.equals(resetWrite)) {
+				continue;
+			}
+			String r = shortOccupant(w.name(), read);
+			String x = shortOccupant(w.name(), write);
+			boolean sameSide = read.equals(write);
+			// A window's own name is not part of the split when read and write agree and the
+			// occupant keeps its full name, so only windows that really match are grouped.
+			moved.add(new Moved(w.name(), sameSide ? r : "read " + r + ", write " + x));
+		}
+		List<String> groups = new ArrayList<>();
+		for (int i = 0; i < moved.size();) {
+			int j = i;
+			while (j + 1 < moved.size() && moved.get(j + 1).split().equals(moved.get(i).split())) {
+				j++;
+			}
+			String who = j == i ? moved.get(i).name()
+					: moved.get(i).name() + ".." + moved.get(j).name();
+			groups.add(who + ": " + moved.get(i).split());
+			i = j + 1;
+		}
+		return String.join("; ", groups);
+	}
+
+	/** {@code occupant} without its window's {@code <window>_} prefix, when it has one. */
+	private static String shortOccupant(String window, String occupant) {
+		return occupant.startsWith(window + "_") ? occupant.substring(window.length() + 1)
+				: occupant;
 	}
 
 	/**
@@ -2166,13 +2308,9 @@ public final class BankAnnotationAdapter {
 			return null;
 		}
 		String homeOccupant = board.homeOccupantByWindow().get(window.name());
-		String writeTarget = occupant.onWrite() != null ? occupant.onWrite() : occupantName;
-		// grm-1.10.23: a select window's matching row may name the write target itself
-		// ("none" = writes vanish, the same string on_write: none yields); absent -> the rule above.
-		SelectRows.Row row = board.selectRow(window, effective);
-		if (row != null && row.write() != null) {
-			writeTarget = row.write();
-		}
+		// grm-1.10.23: a select window's matching row may name the write target itself ("none" =
+		// writes vanish, the same string on_write: none yields); BoardModel.writeOccupant has the rule.
+		String writeTarget = board.writeOccupant(window, occupantName, effective);
 		return new WindowResolution(occupantName, writeTarget, homeOccupant);
 	}
 

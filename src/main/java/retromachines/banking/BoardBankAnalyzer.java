@@ -677,7 +677,8 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 									.map(arm -> BankAnnotationAdapter.withLayoutMode(arm, inState,
 										switchResult.effectMask(), board))
 									.toList(),
-							board, bankUniverse, null, provenance)
+							board, bankUniverse, null, provenance,
+								switchResult.depositMask(), inState)
 						: BankAnnotationAdapter.annotateOrWarn(this, program, listing, addr,
 							directShownState(switchResult, inState, board),
 							board, bankUniverse, new BankAnnotationAdapter.Annotation(null,
@@ -689,7 +690,7 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 											"unrelated address followed directly by the store, with no " +
 											"AND/ORA immediate to constrain it)",
 								directStop, provenance, false, honestDetail,
-								hintSuffix(flow, addr)));
+								hintSuffix(flow, addr), switchResult.depositMask(), inState));
 				warnings += tally(marked, addr, alreadyWarned);
 			}
 
@@ -708,7 +709,8 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 					// call, to several values, and the state was carried forward per arm.
 					BankAnnotationAdapter.Marked marked = BankAnnotationAdapter.annotateForked(this,
 						program, listing, addr, callSwitch.arms(), board, bankUniverse,
-						callSwitch.helperName(), provenance);
+						callSwitch.helperName(), provenance,
+						callDepositMask(program, instr, helpers, flow, callSwitch), inState);
 					warnings += tally(marked, addr, alreadyWarned);
 					refs = refs.plus(retargetAll(program, refMgr, baseSpace, instr, board,
 						bankUniverse, flow, addr, placementOverride, monitor, log, provenance, refProvenance,
@@ -725,7 +727,8 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 					new BankAnnotationAdapter.Annotation(callSwitch.helperName(),
 						verdict.warningText(), verdict.stop(), provenance,
 						!callSwitch.argumentResolved(), verdict.honestDetail(),
-						hintSuffix(flow, addr)));
+						hintSuffix(flow, addr),
+						callDepositMask(program, instr, helpers, flow, callSwitch), inState));
 				warnings += tally(marked, addr, alreadyWarned);
 			}
 
@@ -1232,6 +1235,29 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 	 */
 	record CallVerdict(BankSwitchStrategy.ValueStop stop, String warningText,
 			String honestDetail) {
+	}
+
+	/**
+	 * The board-state bits a helper CALL deposits, for the bank comment to name (grm-1.10.38): the
+	 * union of what the helper body's own switch sites deposit. The call's own tally cannot say --
+	 * a helper whose effect is a constant state owns its whole mechanism and knows every bit the
+	 * state flowing in knew -- so this reads the body sites' final results instead. Falls back to
+	 * the tally's mask when the helper or its sites are not known here.
+	 */
+	private static int callDepositMask(Program program, Instruction instr,
+			Map<Function, HelperModel> helpers, DataflowResult flow, CallSwitch callSwitch) {
+		HelperModel helper = HelperDiscovery.calledHelper(program, instr, helpers);
+		if (helper == null || helper.sites() == null) {
+			return callSwitch.depositMask();
+		}
+		int mask = 0;
+		for (Address site : helper.sites()) {
+			BankDataflowEngine.SwitchResult sr = flow.switchResults().get(site);
+			if (sr != null) {
+				mask |= sr.depositMask();
+			}
+		}
+		return mask != 0 ? mask : callSwitch.depositMask();
 	}
 
 	/**

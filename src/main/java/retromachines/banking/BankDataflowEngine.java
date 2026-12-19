@@ -586,6 +586,9 @@ public final class BankDataflowEngine {
 					if (switchedLocal != null) {
 						MechanismPlacement placement = matchedMechanism.placement();
 						int effectMask = matchedMechanism.effectMask();
+						site.deposit(switchedLocal.depositMask() ==
+							BankSwitchStrategy.SwitchOutcome.WHOLE_MECHANISM ? effectMask
+									: placement.positionMask(switchedLocal.depositMask()));
 						if (hintTally != null) {
 							// grm-hb6.20: a VALID hint replaces the outcome with a fully known,
 							// RESOLVED one BEFORE the arm logic below, so a hinted site never forks.
@@ -972,6 +975,7 @@ public final class BankDataflowEngine {
 					outs.add(new OutElement(pathId.with(addr, arm.state()), outState, fall));
 					call.add(label, arm.state(), after, true, false, false, null, null);
 					call.owned(arm.ownedMask());
+					call.deposits(arm.ownedMask(), arm.state());
 				}
 				call.arms(afters, false);
 				return outs;
@@ -988,6 +992,7 @@ public final class BankDataflowEngine {
 				callEffect.argumentResolved(), callEffect.noInboundArgument(),
 				callEffect.secondTierRelay(), callEffect.restoreCell(), callEffect.readBack());
 			call.owned(callEffect.ownedMask());
+			call.deposits(callEffect.ownedMask(), callEffect.state());
 			return outs;
 		}
 
@@ -2016,6 +2021,13 @@ public final class BankDataflowEngine {
 		// grm-dos9.9: every element's deposit was a hardware side effect (an MMC1 shifter reset),
 		// not a value the game wrote. One explicit element makes the site explicit.
 		private boolean implicit = true;
+		// grm-1.10.38: the board-state bits this site's writes deposit into (every other known bit
+		// of the effect is an in-state echo); the comment names exactly these fields.
+		private int depositMask;
+
+		void deposit(int positionedMask) {
+			depositMask |= positionedMask;
+		}
 
 		boolean seen() {
 			return mechanism != null;
@@ -2053,7 +2065,7 @@ public final class BankDataflowEngine {
 
 		SwitchResult result() {
 			return new SwitchResult(effect, mechanism.effectMask(), mechanism.lsb(),
-				mechanism.strategy(), stop, readBack, arms, armsDenied);
+				mechanism.strategy(), stop, readBack, arms, armsDenied, depositMask);
 		}
 	}
 
@@ -2112,6 +2124,7 @@ public final class BankDataflowEngine {
 		private List<BankState> arms = List.of();
 		private boolean armsDenied;
 		private int ownedMask;
+		private int depositMask;
 
 		boolean seen() {
 			return helperName != null;
@@ -2127,6 +2140,16 @@ public final class BankDataflowEngine {
 
 		int ownedMask() {
 			return ownedMask;
+		}
+
+		/**
+		 * grm-1.10.38: the bits this call actually DEPOSITS, for the comment to name. A helper
+		 * whose effect is a constant state owns its whole mechanism, so ownership alone would name
+		 * every field; the bits it resolves are the ones it writes. A call that resolved nothing
+		 * names what it owns.
+		 */
+		void deposits(int owned, BankState state) {
+			depositMask |= state.knownMask() == 0 ? owned : owned & state.knownMask();
 		}
 
 		void add(String name, BankState e, BankState after, boolean resolved, boolean noInbound,
@@ -2185,7 +2208,7 @@ public final class BankDataflowEngine {
 		CallSwitch result() {
 			return new CallSwitch(helperName, effect, stateAfter, argumentResolved,
 				noInboundArgument, secondTierRelay, restoreCell, readBack, arms, armsDenied,
-				argumentSought);
+				argumentSought, depositMask);
 		}
 	}
 
@@ -2770,7 +2793,18 @@ public final class BankDataflowEngine {
 	 */
 	public record SwitchResult(BankState effect, int effectMask, int lsb,
 			BankSwitchStrategy strategy, BankSwitchStrategy.ValueStop stop,
-			StoredValueScanner.ReadBack readBack, List<BankState> arms, boolean armsDenied) {
+			StoredValueScanner.ReadBack readBack, List<BankState> arms, boolean armsDenied,
+			int depositMask) {
+
+		/**
+		 * The form before the deposit mask existed: {@code depositMask} 0, meaning the site did not
+		 * say which of its bits it deposits (the comment then falls back to its known-bit list).
+		 */
+		public SwitchResult(BankState effect, int effectMask, int lsb, BankSwitchStrategy strategy,
+				BankSwitchStrategy.ValueStop stop, StoredValueScanner.ReadBack readBack,
+				List<BankState> arms, boolean armsDenied) {
+			this(effect, effectMask, lsb, strategy, stop, readBack, arms, armsDenied, 0);
+		}
 
 		/** Where the mechanism that produced this result sits in the board state. */
 		MechanismPlacement placement() {
@@ -2854,7 +2888,16 @@ public final class BankDataflowEngine {
 	public record CallSwitch(String helperName, BankState effect, BankState stateAfter,
 			boolean argumentResolved, boolean noInboundArgument, boolean secondTierRelay,
 			Address restoreCell, StoredValueScanner.ReadBack readBack, List<BankState> arms,
-			boolean armsDenied, ArgumentSought argumentSought) {
+			boolean armsDenied, ArgumentSought argumentSought, int depositMask) {
+
+		/** The form before the deposit mask existed: 0, meaning the call did not say. */
+		public CallSwitch(String helperName, BankState effect, BankState stateAfter,
+				boolean argumentResolved, boolean noInboundArgument, boolean secondTierRelay,
+				Address restoreCell, StoredValueScanner.ReadBack readBack, List<BankState> arms,
+				boolean armsDenied, ArgumentSought argumentSought) {
+			this(helperName, effect, stateAfter, argumentResolved, noInboundArgument,
+				secondTierRelay, restoreCell, readBack, arms, armsDenied, argumentSought, 0);
+		}
 
 		/** Whether this call was carried forward as several elements, one per arm. */
 		boolean forked() {

@@ -358,6 +358,31 @@ public final class BoardDescriptorModel {
 			return SelectRows.resolve(window.select(), effective);
 		}
 
+		/** True when any window carries its own {@code select:} rows (Apple II style boards). */
+		boolean hasSelectWindows() {
+			for (WindowModel w : windows.values()) {
+				if (w.hasSelect()) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/**
+		 * Where WRITES to {@code window} land when its read occupant is {@code readOccupant}: the
+		 * matching select row's own {@code write} (the string {@code none} = writes vanish), else
+		 * the read occupant's {@code on_write}, else the read occupant itself. The one write-side
+		 * lookup: reference retargeting and the bank comment both call it (grm-1.10.38).
+		 */
+		String writeOccupant(WindowModel window, String readOccupant, int effective) {
+			SelectRows.Row row = selectRow(window, effective);
+			if (row != null && row.write() != null) {
+				return row.write();
+			}
+			OccupantModel occupant = readOccupant == null ? null : window.occupants().get(readOccupant);
+			return occupant != null && occupant.onWrite() != null ? occupant.onWrite() : readOccupant;
+		}
+
 		/**
 		 * The state bits that decide {@code window}'s occupant: the whole board mask for a table
 		 * window (its row is keyed by the whole state), only the bits its rows mention for a select

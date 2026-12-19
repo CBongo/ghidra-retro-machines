@@ -399,8 +399,8 @@ public class VerifyAppleCriteria extends VerifyBase {
 			refsOf(0x207C));
 		criterion("apple-page1-beats-ramwrt", refTo(0x2082, "RAM", 0x0400, true),
 			refsOf(0x2082));
-		criterion("apple-page2-hires-state", eol(0x2079).contains("PAGE2=1,HIRES=1") &&
-			eol(0x2085).contains("PAGE2=0,HIRES=0"), eol(0x2079) + " / " + eol(0x2085));
+		criterion("apple-page2-hires-state", eol(0x2079).contains("HIRES=1") && !eol(0x2079).contains("TEXT1") &&
+			eol(0x2079).contains("HIRES1: AUX") && eol(0x2085).contains("HIRES=0"), eol(0x2079) + " / " + eol(0x2085));
 	}
 
 	// ------------------------------------------------------------------
