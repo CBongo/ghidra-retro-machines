@@ -2,6 +2,7 @@ package retromachines.cbm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -81,7 +82,35 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		return ram;
 	}
 
-	private static byte[] vsf(int c64memMajor, boolean drive) {
+	/** What a synthetic snapshot contains; defaults are a VICE 3.10 no-cartridge, no-drive file. */
+	private static final class Snap {
+		int c64memMajor = 0;
+		String cpuModule = "MAINCPU";
+		int cpuMinor = 4;
+		String vicModule = "VIC-II";
+		int vicMinor = 3;
+		String glueModule = "GLUE";
+		int exrom;
+		int game;
+		byte[] cartBody = { 0 };
+		String cartRomModule;
+		byte[] cartRom;
+		/** Drive type per unit index (0 = no DRIVE module type); -1 = no DRIVE module at all. */
+		int[] driveType = { -1, -1, -1, -1 };
+		/** Drive RAM bytes per unit index; 0 = no DRIVECPU module. */
+		int[] driveRam = { 0, 0, 0, 0 };
+	}
+
+	private static byte[] driveBody(int index, int ramLen) {
+		byte[] d = cpuBody(DRIVE_PC + index, 1 + index, 2, 3, 0xEE, 0x30, 92 + ramLen + 12);
+		for (int i = 0; i < ramLen; i++) {
+			d[92 + i] = (byte) (i ^ 0x55);
+		}
+		d[92 + DRIVE_PC + index] = 0x78; // SEI
+		return d;
+	}
+
+	private static byte[] vsf(Snap s) {
 		ByteArrayOutputStream o = new ByteArrayOutputStream();
 		o.writeBytes("VICE Snapshot File\u001a".getBytes(StandardCharsets.ISO_8859_1));
 		o.write(2);
@@ -95,14 +124,19 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		o.write(0);
 		o.write(0);
 		le(o, 12345, 4);
-		o.writeBytes(module("MAINCPU", 1, 4, cpuBody(PC, 0x11, 0x22, 0x33, 0xF0, 0x24, 40)));
+		o.writeBytes(module(s.cpuModule, 1, s.cpuMinor,
+			cpuBody(PC, 0x11, 0x22, 0x33, 0xF0, 0x24, 40)));
 		byte[] mem = new byte[4 + 0x10000 + 15];
 		mem[0] = 0x35; // $01 data: %101 -> LORAM=1 HIRAM=0: RAM at $A000 and $E000, I/O at $D000
 		mem[1] = 0x2F; // $00 DDR
-		mem[2] = 0; // VICE: EXROM=0 GAME=0 means no cartridge
-		mem[3] = 0;
+		mem[2] = (byte) s.exrom; // VICE asserted flags: 0,0 means no cartridge
+		mem[3] = (byte) s.game;
 		System.arraycopy(ramImage(), 0, mem, 4, 0x10000);
-		o.writeBytes(module("C64MEM", c64memMajor, 1, mem));
+		o.writeBytes(module("C64MEM", s.c64memMajor, 1, mem));
+		o.writeBytes(module("C64CART", 0, 1, s.cartBody));
+		if (s.cartRomModule != null) {
+			o.writeBytes(module(s.cartRomModule, 0, 0, s.cartRom));
+		}
 		byte[] cia1 = new byte[22 + 8];
 		cia1[4] = 0x34;
 		cia1[5] = 0x12;
@@ -114,22 +148,35 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		cia2[0] = 0x03; // ORA: bank bits 11 -> VIC bank 0
 		cia2[2] = 0x03; // DDRA
 		o.writeBytes(module("CIA2", 2, 5, cia2));
+		for (int i = 0; i < 4; i++) {
+			if (s.driveType[i] >= 0) {
+				byte[] db = new byte[145];
+				db[40] = (byte) s.driveType[i];
+				db[41] = (byte) (s.driveType[i] >> 8);
+				o.writeBytes(module("DRIVE" + (8 + i), 2, 0, db));
+			}
+		}
+		for (int i = 0; i < 4; i++) {
+			if (s.driveRam[i] > 0) {
+				o.writeBytes(module("DRIVECPU" + i, 1, 3, driveBody(i, s.driveRam[i])));
+			}
+		}
 		byte[] vic = new byte[1 + 47 + 20];
 		vic[1 + 0x11] = 0x1B;
 		vic[1 + 0x16] = (byte) 0xC8;
 		vic[1 + 0x18] = 0x15;
-		o.writeBytes(module("VIC-II", 1, 3, vic));
-		if (drive) {
-			byte[] d = cpuBody(DRIVE_PC, 1, 2, 3, 0xEE, 0x30, 92 + 2048 + 12);
-			for (int i = 0; i < 2048; i++) {
-				d[92 + i] = (byte) (i ^ 0x55);
-			}
-			d[92 + DRIVE_PC] = 0x78; // SEI
-			d[92 + DRIVE_PC + 1] = (byte) 0xA9; // LDA #$4C
-			d[92 + DRIVE_PC + 2] = 0x4C;
-			o.writeBytes(module("DRIVECPU0", 1, 3, d));
-		}
+		o.writeBytes(module(s.vicModule, 1, s.vicMinor, vic));
+		o.writeBytes(module(s.glueModule, 1, 0, new byte[] { 1, 2, 3 }));
 		return o.toByteArray();
+	}
+
+	private static byte[] vsf(int c64memMajor, boolean drive) {
+		Snap s = new Snap();
+		s.c64memMajor = c64memMajor;
+		if (drive) {
+			s.driveRam[0] = 2048;
+		}
+		return vsf(s);
 	}
 
 	private ImporterSettings settings(byte[] file, LoadSpec spec, MessageLog log) {
@@ -209,8 +256,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertTrue(plate, plate.contains("$00 (DDR)=2F $01 (data)=35"));
 				assertTrue(plate, plate.contains("$A000=RAM $D000=IO $E000=RAM"));
 				assertTrue(plate, !plate.contains("cartridge"));
-				assertEquals("$0300", c64.getOptions(Program.PROGRAM_INFO)
-						.getString(C64VsfSnapshotLoader.INFO_PREFIX + "Drive PC", ""));
+				assertEquals("$0300", VsfCaptureState.get(c64, VsfCaptureState.driveKey(8, "PC")));
 				assertTrue(plate, plate.contains("CIA1: TA=1234 (latch 4295) TB=0000"));
 				assertTrue(plate, plate.contains("CRA=01"));
 				assertTrue(plate, plate.contains("$D011=1B $D016=C8 $D018=15"));
@@ -252,6 +298,342 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		}
 		finally {
 			loaded.forEach(Loaded::close);
+		}
+	}
+	private static String info(Program p, String key) {
+		return VsfCaptureState.get(p, key);
+	}
+
+	private void closeAll(List<Loaded<Program>> loaded) {
+		loaded.forEach(Loaded::close);
+	}
+
+	@Test
+	public void twoDrivesOfDifferentModelsGiveThreePrograms() throws Exception {
+		Snap s = new Snap();
+		s.driveType = new int[] { 1541, 1581, 1571, 0 }; // unit 11: type 0, no DRIVECPU
+		s.driveRam = new int[] { 2048, 8192, 2048, 0 };
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			assertEquals(log.toString(), 4, loaded.size());
+			Program d8 = loaded.get(1).getDomainObject(this);
+			Program d9 = loaded.get(2).getDomainObject(this);
+			Program d10 = loaded.get(3).getDomainObject(this);
+			try {
+				assertEquals("snap.vsf (1541 drive 8)", d8.getName());
+				assertEquals("snap.vsf (1581 drive 9)", d9.getName());
+				assertEquals("snap.vsf (1571 drive 10)", d10.getName());
+				// 1541: RAM $0000-$07FF, VIAs, ROM $C000-$FFFF uninitialized.
+				assertEquals(0x800, d8.getMemory().getBlock("RAM").getSize());
+				assertNotNull(d8.getMemory().getBlock("VIA2"));
+				assertEquals(0x4000, d8.getMemory().getBlock("ROM").getSize());
+				assertNull(d8.getMemory().getBlock("CIA"));
+				// 1581: 8K RAM, CIA, WD1772, ROM at $8000, no VIAs.
+				assertEquals(0x2000, d9.getMemory().getBlock("RAM").getSize());
+				assertEquals(0x4000, d9.getMemory().getBlock("CIA").getStart().getOffset());
+				assertEquals(0x6000, d9.getMemory().getBlock("WD1772").getStart().getOffset());
+				assertEquals(0x8000, d9.getMemory().getBlock("ROM").getStart().getOffset());
+				assertNull(d9.getMemory().getBlock("VIA1"));
+				assertEquals("CIA_CRA", d9.getSymbolTable().getPrimarySymbol(
+					d9.getAddressFactory().getDefaultAddressSpace().getAddress(0x400E)).getName());
+				assertEquals("WD1772_TRACK", d9.getSymbolTable().getPrimarySymbol(
+					d9.getAddressFactory().getDefaultAddressSpace().getAddress(0x6001)).getName());
+				// 1571: 2K RAM plus CIA and WD1770, ROM 32K.
+				assertEquals(0x800, d10.getMemory().getBlock("RAM").getSize());
+				assertEquals(0x8000, d10.getMemory().getBlock("ROM").getSize());
+				assertEquals(0x2000, d10.getMemory().getBlock("WD1770").getStart().getOffset());
+				assertEquals("10", info(d10, "VSF.Unit"));
+				assertEquals("1571", info(d10, "VSF.Drive10.Model"));
+				assertEquals("cbm1571", info(d10, "VSF.Drive10.Map"));
+				assertEquals("$0302", info(d10, "VSF.Drive10.PC"));
+				// RAM bytes as captured.
+				assertEquals(0x55 ^ 0x20, byteAt(d9, d9.getAddressFactory()
+						.getDefaultAddressSpace().getAddress(0x20)));
+				assertEquals((0x1FF0 ^ 0x55) & 0xFF, byteAt(d9, d9.getAddressFactory()
+						.getDefaultAddressSpace().getAddress(0x1FF0)));
+			}
+			finally {
+				d8.release(this);
+				d9.release(this);
+				d10.release(this);
+			}
+			Program c64 = loaded.get(0).getDomainObject(this);
+			try {
+				assertEquals("8,9,10", info(c64, VsfCaptureState.DRIVES));
+				assertEquals(List.of(8, 9, 10), VsfCaptureState.driveUnits(c64));
+				assertEquals("1581", info(c64, "VSF.Drive9.Model"));
+				assertEquals("8192", info(c64, "VSF.Drive9.RamBytes"));
+			}
+			finally {
+				c64.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void absentDriveIsSkippedAndUnitNumberFollowsTheModule() throws Exception {
+		Snap s = new Snap();
+		s.driveType = new int[] { 0, 1571, 0, 0 };
+		s.driveRam = new int[] { 0, 2048, 0, 0 };
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			assertEquals(log.toString(), 2, loaded.size());
+			Program d = loaded.get(1).getDomainObject(this);
+			try {
+				assertEquals("snap.vsf (1571 drive 9)", d.getName());
+				assertEquals("9", info(d, "VSF.Unit"));
+			}
+			finally {
+				d.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void unknownModelFallsBackTo1541MapWithWarning() throws Exception {
+		Snap s = new Snap();
+		s.driveType = new int[] { 4040, -1, -1, -1 };
+		s.driveRam = new int[] { 2048, 0, 0, 0 };
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			assertEquals(log.toString(), 2, loaded.size());
+			assertTrue(log.toString(), log.toString().contains("no descriptor for drive model 4040"));
+			Program d = loaded.get(1).getDomainObject(this);
+			try {
+				assertNotNull(d.getMemory().getBlock("VIA1"));
+				assertEquals("cbm1541", info(d, "VSF.Drive8.Map"));
+				assertEquals("4040", info(d, "VSF.Drive8.Model"));
+			}
+			finally {
+				d.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void unknownModelWithOddRamLoadsRamOnly() throws Exception {
+		Snap s = new Snap();
+		s.driveType = new int[] { 4040, -1, -1, -1 };
+		s.driveRam = new int[] { 4096, 0, 0, 0 };
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			assertEquals(log.toString(), 2, loaded.size());
+			assertTrue(log.toString(), log.toString().contains("loading RAM only"));
+			Program d = loaded.get(1).getDomainObject(this);
+			try {
+				assertEquals(0x1000, d.getMemory().getBlock("RAM").getSize());
+				assertNull(d.getMemory().getBlock("VIA1"));
+				assertEquals("ram-only", info(d, "VSF.Drive8.Map"));
+			}
+			finally {
+				d.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void capturedStateIsRecordedWithExactValues() throws Exception {
+		Snap s = new Snap();
+		s.cpuModule = "MAINC64CPU";
+		s.cpuMinor = 5;
+		s.vicModule = "VIC-IISC";
+		s.vicMinor = 4;
+		s.glueModule = "C64GLUE";
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			Program p = loaded.get(0).getDomainObject(this);
+			try {
+				assertEquals("C64SC", info(p, "VSF.Machine"));
+				assertEquals("3.10.0", info(p, "VSF.VICE.Version"));
+				assertEquals("12345", info(p, "VSF.CPU.CLK"));
+				assertEquals("$0600", info(p, "VSF.CPU.PC"));
+				assertEquals("$11", info(p, "VSF.CPU.A"));
+				assertEquals("$22", info(p, "VSF.CPU.X"));
+				assertEquals("$33", info(p, "VSF.CPU.Y"));
+				assertEquals("$F0", info(p, "VSF.CPU.SP"));
+				assertEquals("$24", info(p, "VSF.CPU.P"));
+				assertEquals("$2F", info(p, "VSF.Port.DDR"));
+				assertEquals("$35", info(p, "VSF.Port.Data"));
+				assertEquals("$05", info(p, "VSF.Port.Effective"));
+				assertEquals("%101/NONE", info(p, "VSF.Banking"));
+				assertEquals("$8000=RAM $A000=RAM $D000=IO $E000=RAM",
+					info(p, "VSF.Banking.Windows"));
+				assertEquals("0", info(p, "VSF.Cart.EXROM"));
+				assertEquals("0", info(p, "VSF.Cart.GAME"));
+				assertEquals("NONE", info(p, "VSF.Cart.Mode"));
+				assertEquals("none", info(p, "VSF.Cart.Type"));
+				assertEquals("no", info(p, "VSF.Cart.Mapped"));
+				assertEquals("$0000", info(p, "VSF.VIC.Bank"));
+				assertEquals("$1B", info(p, "VSF.VIC.D011"));
+				assertEquals("$C8", info(p, "VSF.VIC.D016"));
+				assertEquals("$15", info(p, "VSF.VIC.D018"));
+				assertEquals("$1234", info(p, "VSF.CIA1.TA"));
+				assertEquals("$4295", info(p, "VSF.CIA1.LatchA"));
+				assertEquals("$01", info(p, "VSF.CIA1.CRA"));
+				assertEquals("010203", info(p, "VSF.Glue.Raw"));
+				assertEquals("", info(p, "VSF.Drives"));
+				assertTrue(info(p, "VSF.Modules").startsWith("MAINC64CPU,C64MEM,C64CART,CIA1"));
+				assertEquals(0x0600, VsfCaptureState.getInt(p, VsfCaptureState.CPU_PC).getAsInt());
+				assertTrue(VsfCaptureState.isSnapshot(p));
+			}
+			finally {
+				p.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	private static byte[] cartRom(int len) {
+		byte[] rom = new byte[len];
+		for (int i = 0; i < len; i++) {
+			rom[i] = (byte) (i * 7 + 3);
+		}
+		return rom;
+	}
+
+	private static byte[] cartBody(int typeId, int game, int exrom) {
+		byte[] b = new byte[66];
+		b[0] = 1;
+		for (int i = 0; i < 4; i++) {
+			b[1 + i] = (byte) (typeId >> (8 * i));
+		}
+		b[5] = (byte) game;
+		b[6] = (byte) exrom;
+		return b;
+	}
+
+	@Test
+	public void generic8kCartridgeIsMappedAtRoml() throws Exception {
+		Snap s = new Snap();
+		s.exrom = 1; // 8K
+		s.cartBody = cartBody(-3, 0, 1);
+		s.cartRomModule = "CARTGENERIC";
+		s.cartRom = cartRom(0x2000);
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			Program p = loaded.get(0).getDomainObject(this);
+			try {
+				var roml = p.getAddressFactory().getAddressSpace("CART_ROML");
+				assertNotNull(log.toString(), roml);
+				assertEquals(cartRom(0x2000)[0x123] & 0xFF,
+					byteAt(p, roml.getAddressInThisSpaceOnly(0x8123)));
+				assertNull(p.getAddressFactory().getAddressSpace("CART_ROMH"));
+				// RAM view untouched.
+				assertEquals(ramImage()[0x8123] & 0xFF, byteAt(p,
+					p.getAddressFactory().getDefaultAddressSpace().getAddress(0x8123)));
+				assertEquals("8K", info(p, "VSF.Cart.Mode"));
+				assertEquals("-3", info(p, "VSF.Cart.Type"));
+				assertEquals("yes", info(p, "VSF.Cart.Mapped"));
+				assertEquals("1", info(p, "VSF.Cart.EXROM"));
+				assertEquals("0", info(p, "VSF.Cart.GAME"));
+				assertEquals("%101/8K", info(p, "VSF.Banking"));
+			}
+			finally {
+				p.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void generic16kAndUltimaxCartridgesMapRomlRomhAndE000() throws Exception {
+		Snap s = new Snap();
+		s.exrom = 1;
+		s.game = 1;
+		s.cartBody = cartBody(-2, 1, 1);
+		s.cartRomModule = "CARTGENERIC";
+		s.cartRom = cartRom(0x4000);
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			Program p = loaded.get(0).getDomainObject(this);
+			try {
+				byte[] rom = cartRom(0x4000);
+				assertEquals(rom[0x2005] & 0xFF, byteAt(p,
+					p.getAddressFactory().getAddressSpace("CART_ROMH").getAddressInThisSpaceOnly(0xA005)));
+				assertEquals("16K", info(p, "VSF.Cart.Mode"));
+			}
+			finally {
+				p.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+		s = new Snap();
+		s.game = 1; // exrom 0, game 1: Ultimax
+		s.cartBody = cartBody(-6, 1, 0);
+		s.cartRomModule = "CARTGENERIC";
+		s.cartRom = cartRom(0x4000);
+		loaded = load(vsf(s), new MessageLog());
+		try {
+			Program p = loaded.get(0).getDomainObject(this);
+			try {
+				byte[] rom = cartRom(0x4000);
+				assertEquals(rom[0x2010] & 0xFF, byteAt(p,
+					p.getAddressFactory().getAddressSpace("CART_ROMH").getAddressInThisSpaceOnly(0xE010)));
+				assertEquals("ULTIMAX", info(p, "VSF.Cart.Mode"));
+				assertEquals("$8000=ROML $A000=OPEN $D000=IO $E000=ROMH",
+					info(p, "VSF.Banking.Windows"));
+			}
+			finally {
+				p.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
+		}
+	}
+
+	@Test
+	public void bankedCartridgeRecordsRegistersAndSkipsRom() throws Exception {
+		Snap s = new Snap();
+		s.exrom = 1;
+		s.cartBody = cartBody(15, 0, 1);
+		s.cartRomModule = "CARTGS";
+		s.cartRom = cartRom(2 + 0x1000);
+		s.cartRom[0] = 0x12;
+		s.cartRom[1] = 0x34;
+		MessageLog log = new MessageLog();
+		List<Loaded<Program>> loaded = load(vsf(s), log);
+		try {
+			Program p = loaded.get(0).getDomainObject(this);
+			try {
+				assertEquals("15", info(p, "VSF.Cart.Type"));
+				assertEquals("CARTGS", info(p, "VSF.Cart.Module"));
+				assertEquals("1234", info(p, "VSF.Cart.Regs"));
+				assertEquals("no", info(p, "VSF.Cart.Mapped"));
+				assertNull(p.getAddressFactory().getAddressSpace("CART_ROML"));
+				assertTrue(log.toString(), log.toString().contains("is banked"));
+			}
+			finally {
+				p.release(this);
+			}
+		}
+		finally {
+			closeAll(loaded);
 		}
 	}
 }

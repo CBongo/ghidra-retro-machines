@@ -1,0 +1,10 @@
+# Western Digital WD1770/WD1772 floppy controller registers as the 1571 ($2000) and
+# 1581 ($6000) decode them: four registers, A1:A0 = CPU A1:A0. The first is the status
+# register on read and the command register on write.
+
+size: 0x04
+fields:
+  - { offset: 0x00, name: STATUS_COMMAND, size: 1, comment: "status (read) / command (write)" }
+  - { offset: 0x01, name: TRACK, size: 1, comment: "track register" }
+  - { offset: 0x02, name: SECTOR, size: 1, comment: "sector register" }
+  - { offset: 0x03, name: DATA, size: 1, comment: "data register" }

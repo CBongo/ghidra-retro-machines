@@ -1,2 +1,5 @@
 id	title	sha256	mapper	board	golden	loader_opts	member
 marb_0600	marb_0600.vsf	0a8c90df485f699edc041a4c014f1b60fcd8a95815607867923bbeb25ce6e77f	-	c64	marb_0600.dump		
+pecl_units	pecl_units8-11_1541_1571_1581_1541ii_ready.vsf	5619fade973023b837cfa950d30a3f32978d4c4f9a654e1ab6bfeae24b8a6e55	-	c64	pecl_units.dump		
+pecl_cart16k_gorf	pecl_cart16k_gorf.vsf	7aee559698a42a331407115adb7dfe7568655e9b6bcd6d75126e8896396a50c7	-	c64	pecl_cart16k_gorf.dump		
+vicemcp_bt2_game	vicemcp_bt2_game.vsf	e2e0cb971c70bfb1989d3b35ebab2050ab8310a6f67c5f6571e75eb53d127e41	-	c64	vicemcp_bt2_game.dump		

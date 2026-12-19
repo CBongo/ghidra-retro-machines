@@ -1,0 +1,22 @@
+# MOS 6526 CIA register shape as used inside the 1570/1571/1581 drives ($4000-$400F:
+# serial-bus handshake and, on the 1571, fast-serial shift register). Offsets follow the
+# 6526 data sheet; the C64's own stub register set (c64ref-cia.yaml) lists only four.
+
+size: 0x10
+fields:
+  - { offset: 0x00, name: PRA, size: 1, comment: "port A data register" }
+  - { offset: 0x01, name: PRB, size: 1, comment: "port B data register" }
+  - { offset: 0x02, name: DDRA, size: 1, comment: "port A data-direction register" }
+  - { offset: 0x03, name: DDRB, size: 1, comment: "port B data-direction register" }
+  - { offset: 0x04, name: TA_LO, size: 1, comment: "timer A low byte" }
+  - { offset: 0x05, name: TA_HI, size: 1, comment: "timer A high byte" }
+  - { offset: 0x06, name: TB_LO, size: 1, comment: "timer B low byte" }
+  - { offset: 0x07, name: TB_HI, size: 1, comment: "timer B high byte" }
+  - { offset: 0x08, name: TOD_10THS, size: 1, comment: "time-of-day tenths of a second" }
+  - { offset: 0x09, name: TOD_SEC, size: 1, comment: "time-of-day seconds (BCD)" }
+  - { offset: 0x0A, name: TOD_MIN, size: 1, comment: "time-of-day minutes (BCD)" }
+  - { offset: 0x0B, name: TOD_HR, size: 1, comment: "time-of-day hours (BCD, bit 7 = PM)" }
+  - { offset: 0x0C, name: SDR, size: 1, comment: "serial data register" }
+  - { offset: 0x0D, name: ICR, size: 1, comment: "interrupt control / status register" }
+  - { offset: 0x0E, name: CRA, size: 1, comment: "control register A" }
+  - { offset: 0x0F, name: CRB, size: 1, comment: "control register B" }

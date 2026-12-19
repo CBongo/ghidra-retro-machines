@@ -1,0 +1,24 @@
+# CPU-visible memory map shared by the 1540, 1541 and 1541-II (1542) drives: a 6502 with
+# 2 KiB RAM, two 6522 VIAs and a 16 KiB DOS ROM. Sources: Commodore 1541 service manual
+# memory map; VICE src/drive/iecrom + drivemem (drive_mem 1541 setup: RAM $0000-$07FF,
+# VIA1 $1800, VIA2 $1C00, ROM $C000-$FFFF). The hardware also mirrors RAM through
+# $0800-$17FF and each VIA through its 1 KiB window; mirrors are noted, not modelled.
+# The project ships no DOS ROM, so the ROM block stays uninitialized.
+
+memory:
+  regions:
+    - { name: RAM, start: 0x0000, end: 0x07FF, kind: ram, comment: "2 KiB drive RAM (mirrored through $0800-$17FF, not modelled)" }
+    - { name: VIA1, start: 0x1800, end: 0x180F, kind: io, type: MOS6522_VIA, comment: "VIA1: IEC serial bus (mirrored through $1BFF)" }
+    - { name: VIA2, start: 0x1C00, end: 0x1C0F, kind: io, type: MOS6522_VIA, comment: "VIA2: disk controller, head, motor, LEDs (mirrored through $1FFF)" }
+    - { name: ROM, start: 0xC000, end: 0xFFFF, kind: rom, image: dos, comment: "16 KiB DOS ROM; not in a snapshot and not shipped" }
+  windows: []
+
+rom_images:
+  dos:
+    size: 0x4000
+    occupant: ROM
+
+types:
+  - name: MOS6522_VIA
+    kind: struct
+    source: generated/pet-6522-via.yaml

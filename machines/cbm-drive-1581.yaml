@@ -1,0 +1,34 @@
+# Commodore 1581 drive: the 6502 inside it, as a memory map for loaders
+# that import code a drive ran (bead grm-pecl; see cbm-drive-1541.yaml). 8 KiB RAM,
+# a 6526 CIA at $4000, a WD1772 at $6000 and a 32 KiB ROM at $8000-$FFFF (VICE drive
+# memory setup for the 1581; the 1581 has no VIAs). Mirrors are noted, not modelled.
+
+schema: 2
+
+system:
+  id: cbm1581
+  name: "Commodore 1581 drive"
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"
+
+memory:
+  regions:
+    - { name: RAM, start: 0x0000, end: 0x1FFF, kind: ram, comment: "8 KiB drive RAM" }
+    - { name: CIA, start: 0x4000, end: 0x400F, kind: io, type: MOS6526_CIA, comment: "6526 CIA: IEC serial bus, LED, disk change" }
+    - { name: WD1772, start: 0x6000, end: 0x6003, kind: io, type: WD177X, comment: "WD1772 floppy controller" }
+    - { name: ROM, start: 0x8000, end: 0xFFFF, kind: rom, image: dos, comment: "32 KiB DOS ROM; not in a snapshot and not shipped" }
+  windows: []
+
+rom_images:
+  dos:
+    size: 0x8000
+    occupant: ROM
+
+types:
+  - name: MOS6526_CIA
+    kind: struct
+    source: generated/cbm-drive-cia6526.yaml
+  - name: WD177X
+    kind: struct
+    source: generated/cbm-drive-wd177x.yaml

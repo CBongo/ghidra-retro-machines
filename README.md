@@ -30,6 +30,7 @@ model underneath is also proposed upstream as
 | Machine | Loader (import dialog name) | Input | Descriptors |
 |---|---|---|---|
 | Commodore 64 | `Commodore 64 PRG` | `.prg`, also from inside `.d64` disk images (a file system is registered, so members appear in Ghidra's file system browser); early EA boot disks are recovered too | [`c64.yaml`](machines/c64.yaml) |
+| Commodore 64 snapshot | `VICE C64 Snapshot (.vsf)` | VICE 3.x `.vsf`: the C64 Program plus one Program per active disk drive (units 8-11), generic cartridge ROM | [`c64.yaml`](machines/c64.yaml), `machines/cbm-drive-<model>.yaml` |
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
@@ -40,6 +41,13 @@ model underneath is also proposed upstream as
 The C64 loader also names the KERNAL, BASIC and zero-page symbols and detokenizes the
 embedded BASIC. The same detokenizer handles the PET (BASIC 4) and C128 (BASIC 7 with its
 two-byte prefix tokens) dialects.
+
+**VICE snapshots** record what a file import cannot: the banking and cartridge lines the CPU ran
+under, the registers and chip state. The loader writes them as machine-readable `VSF.*` Program
+Info keys (documented on `C64VsfSnapshotLoader`, read back with `VsfCaptureState`) so an analyzer
+can use them; the memory map itself does not change with the banking. Each drive is memory-mapped
+from a descriptor chosen by VICE's drive type number, `machines/cbm-drive-<model>.yaml` (1540,
+1541, 1542 = 1541-II, 1570, 1571, 1581 ship); a new Commodore drive is a new descriptor, not code.
 
 **NES boards** (the board registry is keyed by iNES mapper number): NROM
 ([`nes-nrom.yaml`](machines/nes-nrom.yaml)), UxROM, CNROM, AxROM, GxROM, BNROM, Bandai

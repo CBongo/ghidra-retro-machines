@@ -1,0 +1,101 @@
+=== REALROM BEGIN ===
+REALROM program vicemcp_bt2_game.vsf
+REALROM sha256 e2e0cb971c70bfb1989d3b35ebab2050ab8310a6f67c5f6571e75eb53d127e41
+REALROM language 6510:LE:16:default
+REALROM format VICE C64 Snapshot (.vsf)
+REALROM block P6510 0000-0001 overlay=false init=true x=false
+REALROM block PRG_0002 0002-00ff overlay=false init=true x=true
+REALROM block PRG_0100 0100-01ff overlay=false init=true x=true
+REALROM block PRG_0200 0200-03ff overlay=false init=true x=true
+REALROM block PRG_0400 0400-07ff overlay=false init=true x=true
+REALROM block PRG_0800 0800-9fff overlay=false init=true x=true
+REALROM block BASIC a000-bfff overlay=false init=false x=true
+REALROM block PRG_C000 c000-cfff overlay=false init=true x=true
+REALROM block VIC d000-d3ff overlay=false init=false x=false
+REALROM block SID d400-d7ff overlay=false init=false x=false
+REALROM block COLOR_RAM d800-dbff overlay=false init=false x=false
+REALROM block CIA1 dc00-dcff overlay=false init=false x=false
+REALROM block CIA2 dd00-ddff overlay=false init=false x=false
+REALROM block IO1 de00-deff overlay=false init=false x=false
+REALROM block IO2 df00-dfff overlay=false init=false x=false
+REALROM block KERNAL e000-ffff overlay=false init=false x=true
+REALROM block CHARGEN d000-dfff overlay=true init=false x=false
+REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
+REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
+REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
+REALROM info Banking = %101/NONE
+REALROM info Banking.Windows = $8000=RAM $A000=RAM $D000=IO $E000=RAM
+REALROM info CIA1.CRA = $01
+REALROM info CIA1.CRB = $09
+REALROM info CIA1.DDRA = $FF
+REALROM info CIA1.DDRB = $00
+REALROM info CIA1.IER = $01
+REALROM info CIA1.LatchA = $4025
+REALROM info CIA1.LatchB = $04FF
+REALROM info CIA1.ORA = $00
+REALROM info CIA1.ORB = $00
+REALROM info CIA1.TA = $26C7
+REALROM info CIA1.TB = $04FF
+REALROM info CIA2.CRA = $01
+REALROM info CIA2.CRB = $08
+REALROM info CIA2.DDRA = $3F
+REALROM info CIA2.DDRB = $00
+REALROM info CIA2.IER = $00
+REALROM info CIA2.LatchA = $1010
+REALROM info CIA2.LatchB = $0809
+REALROM info CIA2.ORA = $63
+REALROM info CIA2.ORB = $00
+REALROM info CIA2.TA = $0A20
+REALROM info CIA2.TB = $0809
+REALROM info CPU.A = $00
+REALROM info CPU.CLK = 82460974
+REALROM info CPU.P = $22
+REALROM info CPU.PC = $0CE2
+REALROM info CPU.SP = $D5
+REALROM info CPU.X = $00
+REALROM info CPU.Y = $0A
+REALROM info Cart.EXROM = 0
+REALROM info Cart.GAME = 0
+REALROM info Cart.Mapped = no
+REALROM info Cart.Mode = NONE
+REALROM info Cart.Module = none
+REALROM info Cart.Regs = 
+REALROM info Cart.RomBytes = 0
+REALROM info Cart.Type = none
+REALROM info Drive8.A = $01
+REALROM info Drive8.CLK = 83695318
+REALROM info Drive8.Model = 1542
+REALROM info Drive8.P = $24
+REALROM info Drive8.PC = $0406
+REALROM info Drive8.RamBytes = 2048
+REALROM info Drive8.SP = $3D
+REALROM info Drive8.X = $82
+REALROM info Drive8.Y = $FF
+REALROM info Drives = 8
+REALROM info Glue.Raw = 010000
+REALROM info Machine = C64SC
+REALROM info Modules = MAINC64CPU,C64MEMHACKS,C64MEM,C64CART,CIA1,CIA2,SID,SIDEXTENDED,DRIVE8,DRIVE9,DRIVE10,DRIVE11,DRIVECPU0,1541VIA1D0,VIA2D0,FSDRIVE,VIC-IISC,C64GLUE,TAPEPORT,DATASETTE,KEYBOARD,JOYPORT0,JOYSTICK0,JOYPORT1,JOYSTICK1,USERPORT
+REALROM info Port.DDR = $0F
+REALROM info Port.Data = $35
+REALROM info Port.Effective = $05
+REALROM info VIC.Bank = $0000
+REALROM info VIC.D011 = $3B
+REALROM info VIC.D016 = $D0
+REALROM info VIC.D018 = $18
+REALROM info VIC.Regs = 00000000000000000000000000000000003B01000000D00018000000000000000000010A0304000F0203040506070C
+REALROM info VICE.Version = 3.10.0
+REALROM entry 0ce2 fn=true op=LDA
+REALROM plate VICE snapshot of a C64SC (VICE 3.10.0)
+REALROM plate PC=$0CE2 A=00 X=00 Y=0A SP=D5 P=22 CLK=82460974
+REALROM plate $00 (DDR)=0F $01 (data)=35
+REALROM plate Banked in at capture: port %101: $A000=RAM $D000=IO $E000=RAM
+REALROM plate The RAM image below ROM and I/O is what the program wrote there; ROM contents are not in a snapshot (supply ROM images to see them).
+REALROM plate CIA1: TA=26C7 (latch 4025) TB=04FF (latch 04FF) CRA=01 CRB=09 IER=01
+REALROM plate CIA2: TA=0A20 (latch 1010) TB=0809 (latch 0809) CRA=01 CRB=08 IER=00
+REALROM plate $DD00&3=3: VIC bank $0000
+REALROM plate VIC-II: $D011=3B $D016=D0 $D018=18
+REALROM count instructions 33
+REALROM count functions 40
+REALROM count symbols 43
+REALROM count bookmarks.error 0
+=== REALROM END ===

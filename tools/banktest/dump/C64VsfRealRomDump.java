@@ -40,8 +40,6 @@ import ghidra.program.model.symbol.Symbol;
 public class C64VsfRealRomDump extends GhidraScript {
 
 	private static final String P = "VSF.";
-	private static final String[] KEYS = { "Machine", "VICE version", "CLK", "PC", "Banking",
-		"Drive module", "Drive PC" };
 
 	@Override
 	protected void run() throws Exception {
@@ -55,8 +53,12 @@ public class C64VsfRealRomDump extends GhidraScript {
 				"-" + RealRomDumpSupport.fmt(b.getEnd(), 4) + " overlay=" + b.isOverlay() +
 				" init=" + b.isInitialized() + " x=" + b.isExecute());
 		}
-		for (String k : KEYS) {
-			println("REALROM info " + k + " = " + info.getString(P + k, "NONE"));
+		// Every VSF.* key, sorted: the capture state is machine-readable (grm-pecl) and the
+		// drive Programs are visible here only through the VSF.Drive<unit>.* keys.
+		for (String k : new java.util.TreeSet<>(info.getOptionNames())) {
+			if (k.startsWith(P)) {
+				println("REALROM info " + k.substring(P.length()) + " = " + info.getString(k, "NONE"));
+			}
 		}
 		Address entry = null;
 		for (Symbol s : currentProgram.getSymbolTable().getSymbols("entry")) {

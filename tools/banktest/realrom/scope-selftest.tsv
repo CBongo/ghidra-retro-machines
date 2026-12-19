@@ -49,6 +49,8 @@ data/languages/6510.slaspec	c64-prg c64-vsf
 machines/nes-mmc3.yaml	nes
 machines/snes.yaml	snes
 machines/c64.yaml	c64-prg c64-vsf
+machines/cbm-drive-1571.yaml	c64-vsf
+machines/fragments/cbm-drive-1541-map.yaml	c64-vsf
 src/main/java/retromachines/banking/BankContext.java	all
 src/main/java/retromachines/dispatch/JumpTableBoundAnalyzer.java	all
 src/main/java/retromachines/dispatch/BadDataCapSwitchRecoveryAnalyzer.java	all

@@ -1,0 +1,15 @@
+# Commodore 1571 drive: the 6502 inside it, as a memory map for loaders that import code a
+# drive ran (bead grm-pecl; the VICE snapshot loader reads it, and grm-8ahd reuses it to
+# place M-W/M-E uploads). Loaders find it by the VICE drive-type number, so adding a
+# drive model is adding a descriptor named cbm-drive-<model>.yaml. Map: cbm-drive-1571-map.yaml.
+
+schema: 2
+
+include: fragments/cbm-drive-1571-map.yaml
+
+system:
+  id: cbm1571
+  name: "Commodore 1571 drive"
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"

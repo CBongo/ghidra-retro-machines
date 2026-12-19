@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Parser for the parts of a VICE 3.x {@code .vsf} snapshot of a Commodore 64 that
@@ -43,8 +44,9 @@ final class VsfSnapshot {
 	private static final int MODULE_HEADER = 22;
 
 	static final int RAM_SIZE = 0x10000;
-	static final int DRIVE_RAM_SIZE = 0x800;
 	private static final int DRIVE_RAM_OFFSET = 92;
+	private static final int DRIVE_TRAILER = 12;
+	private static final int DRIVE_TYPE_OFFSET = 40;
 
 	/** One module: its version and the span of its body in the file. */
 	record Module(String name, int major, int minor, int bodyOffset, int bodyLength) {
@@ -170,12 +172,24 @@ final class VsfSnapshot {
 		return modules.containsKey(module);
 	}
 
-	private Module need(String name, int major, int minMinor, int minBody) throws IOException {
-		Module m = modules.get(name);
-		if (m == null) {
-			throw new IOException("snapshot has no " + name + " module (modules present: " +
-				String.join(", ", modules.keySet()) + ")");
+	/** The first present module among {@code names} (a module renamed between VICE builds). */
+	private Module find(String... names) {
+		for (String n : names) {
+			Module m = modules.get(n);
+			if (m != null) {
+				return m;
+			}
 		}
+		return null;
+	}
+
+	private Module need(int major, int minMinor, int minBody, String... names) throws IOException {
+		Module m = find(names);
+		if (m == null) {
+			throw new IOException("snapshot has no " + String.join(" or ", names) +
+				" module (modules present: " + String.join(", ", modules.keySet()) + ")");
+		}
+		String name = m.name();
 		if (m.major() != major || m.minor() < minMinor) {
 			throw new IOException("unsupported " + name + " module version " + m.major() + "." +
 				m.minor() + " (this loader knows " + major + "." + minMinor +
@@ -210,13 +224,14 @@ final class VsfSnapshot {
 	}
 
 	/**
-	 * The main CPU registers (MAINCPU 1.4 or later in major 1: an 8-byte clock).
+	 * The main CPU registers (MAINCPU 1.4 or later in major 1: an 8-byte clock; builds after VICE
+	 * 3.10 name it MAINC64CPU, 1.5, with the same layout).
 	 *
 	 * @return the registers
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
 	Cpu mainCpu() throws IOException {
-		return cpu(need("MAINCPU", 1, 4, 15));
+		return cpu(need(1, 4, 15, "MAINCPU", "MAINC64CPU"));
 	}
 
 	/**
@@ -226,7 +241,7 @@ final class VsfSnapshot {
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
 	byte[] ram() throws IOException {
-		Module m = need("C64MEM", 0, 0, 4 + RAM_SIZE);
+		Module m = need(0, 0, 4 + RAM_SIZE, "C64MEM");
 		byte[] ram = new byte[RAM_SIZE];
 		System.arraycopy(data, m.bodyOffset() + 4, ram, 0, RAM_SIZE);
 		return ram;
@@ -234,51 +249,116 @@ final class VsfSnapshot {
 
 	/** The 6510 port data register ($01 as written). */
 	int portData() throws IOException {
-		return u8(need("C64MEM", 0, 0, 4 + RAM_SIZE), 0);
+		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 0);
 	}
 
 	/** The 6510 port direction register ($00). */
 	int portDdr() throws IOException {
-		return u8(need("C64MEM", 0, 0, 4 + RAM_SIZE), 1);
+		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 1);
 	}
 
 	/** The EXROM line (1 = no cartridge pulling it low). */
 	int exrom() throws IOException {
-		return u8(need("C64MEM", 0, 0, 4 + RAM_SIZE), 2);
+		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 2);
 	}
 
 	/** The GAME line. */
 	int game() throws IOException {
-		return u8(need("C64MEM", 0, 0, 4 + RAM_SIZE), 3);
+		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 3);
 	}
 
 	/**
-	 * The drive CPU registers of drive {@code unit} (DRIVECPU0 is drive 8).
+	 * The drive CPU registers of drive {@code index} (DRIVECPU0 is unit 8).
 	 *
-	 * @param unit the drive index, 0 for drive 8
+	 * @param index the drive index, 0 for unit 8
 	 * @return the registers, or null when the snapshot has no such drive module
 	 * @throws IOException if the module is present but of an unknown version
 	 */
-	Cpu driveCpu(int unit) throws IOException {
-		String name = "DRIVECPU" + unit;
+	Cpu driveCpu(int index) throws IOException {
+		String name = "DRIVECPU" + index;
 		if (!has(name)) {
 			return null;
 		}
-		return cpu(need(name, 1, 3, DRIVE_RAM_OFFSET + DRIVE_RAM_SIZE));
+		return cpu(need(1, 3, DRIVE_RAM_OFFSET + DRIVE_TRAILER, name));
 	}
 
 	/**
-	 * The 2 KiB 1541 RAM of drive {@code unit}.
+	 * The VICE drive type of unit {@code 8 + index}: the decimal model number (1541, 1571, 1581,
+	 * 1542 for the 1541-II), 0 for no drive or a drive without true emulation.
 	 *
-	 * @param unit the drive index
-	 * @return 2048 bytes
+	 * @param index the drive index, 0 for unit 8
+	 * @return the model number, or 0
+	 */
+	int driveType(int index) {
+		Module m = modules.get("DRIVE" + (8 + index));
+		if (m == null || m.major() != 2 || m.bodyLength() < DRIVE_TYPE_OFFSET + 4) {
+			return 0;
+		}
+		return u8(m, DRIVE_TYPE_OFFSET) | u8(m, DRIVE_TYPE_OFFSET + 1) << 8 |
+			u8(m, DRIVE_TYPE_OFFSET + 2) << 16 | u8(m, DRIVE_TYPE_OFFSET + 3) << 24;
+	}
+
+	/**
+	 * The RAM of the drive CPU {@code index}: the body from offset 92, its length the body length
+	 * less the 92 leading and 12 trailing state bytes (2 KiB for a 1541, 8 KiB for a 1581).
+	 *
+	 * @param index the drive index
+	 * @return the RAM bytes
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
-	byte[] driveRam(int unit) throws IOException {
-		Module m = need("DRIVECPU" + unit, 1, 3, DRIVE_RAM_OFFSET + DRIVE_RAM_SIZE);
-		byte[] ram = new byte[DRIVE_RAM_SIZE];
-		System.arraycopy(data, m.bodyOffset() + DRIVE_RAM_OFFSET, ram, 0, DRIVE_RAM_SIZE);
+	byte[] driveRam(int index) throws IOException {
+		Module m = need(1, 3, DRIVE_RAM_OFFSET + DRIVE_TRAILER, "DRIVECPU" + index);
+		int len = m.bodyLength() - DRIVE_RAM_OFFSET - DRIVE_TRAILER;
+		byte[] ram = new byte[len];
+		System.arraycopy(data, m.bodyOffset() + DRIVE_RAM_OFFSET, ram, 0, len);
 		return ram;
+	}
+
+	/** What {@code C64CART} and the cartridge's own module say about the expansion port. */
+	@SuppressWarnings("ArrayRecordComponent") // immutable by use: the bytes are copied out once and only read
+	record Cart(boolean present, int typeId, int game, int exrom, String romModule, byte[] rom) {
+	}
+
+	/**
+	 * The cartridge, if any: {@code C64CART} (1 byte 0 = none; else byte 0 = 1, the int32 type id
+	 * at [1:5], GAME [5], EXROM [6]) and the body of the first other {@code CART*} module, which
+	 * holds the ROM (raw for CARTGENERIC; register bytes first for CARTGS and CARTSUPERGAMES).
+	 *
+	 * @return the cartridge description (never null; {@code present} false for none)
+	 */
+	Cart cart() {
+		Module c = modules.get("C64CART");
+		if (c == null || c.bodyLength() < 7 || u8(c, 0) == 0) {
+			return new Cart(false, 0, 0, 0, null, null);
+		}
+		int id = u8(c, 1) | u8(c, 2) << 8 | u8(c, 3) << 16 | u8(c, 4) << 24;
+		for (Module m : modules.values()) {
+			if (m.name().startsWith("CART") && !m.name().equals("C64CART")) {
+				byte[] rom = new byte[m.bodyLength()];
+				System.arraycopy(data, m.bodyOffset(), rom, 0, rom.length);
+				return new Cart(true, id, u8(c, 5), u8(c, 6), m.name(), rom);
+			}
+		}
+		return new Cart(true, id, u8(c, 5), u8(c, 6), null, null);
+	}
+
+	/** Names of the modules in file order. */
+	Set<String> moduleNames() {
+		return modules.keySet();
+	}
+
+	/**
+	 * The raw body of the machine glue module ({@code GLUE}, named {@code C64GLUE} in newer
+	 * builds), or null when absent.
+	 */
+	byte[] glue() {
+		Module m = find("GLUE", "C64GLUE");
+		if (m == null) {
+			return null;
+		}
+		byte[] b = new byte[m.bodyLength()];
+		System.arraycopy(data, m.bodyOffset(), b, 0, b.length);
+		return b;
 	}
 
 	/**
@@ -298,13 +378,14 @@ final class VsfSnapshot {
 	}
 
 	/**
-	 * VIC-II registers {@code $D000-$D02E} (module 1.x, body offset 1), or null if absent or of an
+	 * VIC-II registers {@code $D000-$D02E} (module 1.x, body offset 1; builds after VICE 3.10 name
+	 * it VIC-IISC, 1.4, with the same leading layout), or null if absent or of an
 	 * unknown major version.
 	 *
 	 * @return 47 bytes or null
 	 */
 	byte[] vicRegisters() {
-		Module m = modules.get("VIC-II");
+		Module m = find("VIC-II", "VIC-IISC");
 		if (m == null || m.major() != 1 || m.bodyLength() < 48) {
 			return null;
 		}

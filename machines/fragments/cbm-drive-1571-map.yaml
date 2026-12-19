@@ -1,0 +1,30 @@
+# CPU-visible memory map of the 1570 and 1571 drives: the 1541 map plus a 6526 CIA at
+# $4000 (fast serial), a WD1770 floppy controller at $2000 and a 32 KiB ROM at
+# $8000-$FFFF. Sources: VICE drive memory setup for the 1571 (drivemem: CIA $4000,
+# WD1770 $2000) and the 1571 service manual. Mirrors are noted, not modelled.
+
+memory:
+  regions:
+    - { name: RAM, start: 0x0000, end: 0x07FF, kind: ram, comment: "2 KiB drive RAM (mirrored through $0800-$17FF, not modelled)" }
+    - { name: VIA1, start: 0x1800, end: 0x180F, kind: io, type: MOS6522_VIA, comment: "VIA1: IEC serial bus (mirrored through $1BFF)" }
+    - { name: VIA2, start: 0x1C00, end: 0x1C0F, kind: io, type: MOS6522_VIA, comment: "VIA2: disk controller, head, motor, LEDs (mirrored through $1FFF)" }
+    - { name: WD1770, start: 0x2000, end: 0x2003, kind: io, type: WD177X, comment: "WD1770 floppy controller (MFM side)" }
+    - { name: CIA, start: 0x4000, end: 0x400F, kind: io, type: MOS6526_CIA, comment: "6526 CIA: fast serial bus" }
+    - { name: ROM, start: 0x8000, end: 0xFFFF, kind: rom, image: dos, comment: "32 KiB DOS ROM; not in a snapshot and not shipped" }
+  windows: []
+
+rom_images:
+  dos:
+    size: 0x8000
+    occupant: ROM
+
+types:
+  - name: MOS6522_VIA
+    kind: struct
+    source: generated/pet-6522-via.yaml
+  - name: MOS6526_CIA
+    kind: struct
+    source: generated/cbm-drive-cia6526.yaml
+  - name: WD177X
+    kind: struct
+    source: generated/cbm-drive-wd177x.yaml
