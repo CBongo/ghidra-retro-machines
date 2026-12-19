@@ -868,7 +868,7 @@ deletes a descriptor label, replaces another with a `USER_DEFINED` one, and re-r
 analyzer one-shot with the recorded choice both declining and then absent
 (`tools/banktest/verify/AssertDescriptorReanalysis.java`).
 
-## Types: struct, flags, and enum kinds
+## Types: struct, union, flags, and enum kinds
 
 `types[]` entries become `DataTypeManager` data types, built at Gradle time by
 `GdtBuilder` (`tools/gdtbuilder`) into the machine's `.gdt` archive — see "Resolved
@@ -880,6 +880,14 @@ decisions" below. Every entry has `name:` and `kind:`; `kind:` selects one of:
   see `MOS6526_CIA` in `machines/c64.yaml` / `machines/generated/c64ref-cia.yaml`. A
   field's `type:` may reference another `types[]` entry by name (cross-references are
   topologically ordered, so declaration order doesn't matter).
+- **`union`** — one register under several views, every member at offset 0
+  (`members: [{name, size|type|fields, comment}]`). A member is a primitive of `size:` 1 or 2, a
+  `type:` naming another `types[]` entry, or an inline nested struct (`fields:` as for a struct,
+  built as `<Union>_<member>`). All members must be the same length or the build fails. The SNES
+  descriptor types each 16-bit register pair as `{ w: word, b: { <REG>L, <REG>H } }`
+  (`SNES_A1T`, `SNES_VMADD`, ...; `machines/fragments/snes-common.yaml`): the 65816 no-wrap
+  analyzer treats a union with a 2-byte member starting at the access as a typed word register,
+  and the decompiler's union resolution picks the word or the byte member per access.
 - **`flags`** — a bitmask enum. `bits: [{bit, name, comment}]`; each member's value is
   derived as `1 << bit`, so members are inherently non-overlapping single-bit flags. See
   `R6510_PORT_BITS`.

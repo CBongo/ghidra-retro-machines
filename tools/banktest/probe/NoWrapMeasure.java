@@ -22,6 +22,10 @@
 //   NWM refs total=N offset=N defbyte=N defword=N defother=N undef=N
 //                                       non-flow data refs from instructions; OffsetReference count
 //                                       (IndexedDataRangeAnalyzer output); what datum sits at targets
+//   NWM io wide=N word=N split=N [reason=N ...]
+//                                       (grm-9nxj.88) 16-bit accesses whose operand-0 data reference may
+//                                       touch I/O per retromachines.descriptor.IoMap: how many took the
+//                                       word form (typed 2-byte register) and why the rest stayed split
 //   NWM stats funcs=N
 //   NWM decomp <addr> <name> lines=N concat=N    for GRM_NW_FUNCS (default 4) functions picked
 //   NWMULTI <addr> <insn> nw=<bit> <refs>   with GRM_NW_MULTI=1: every instruction with >1 memory
@@ -41,6 +45,7 @@ import java.util.Set;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
+import retromachines.descriptor.IoMap;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Function;
@@ -79,6 +84,9 @@ public class NoWrapMeasure extends GhidraScript {
 				cands.add(f);
 			}
 		}
+		IoMap io = IoMap.of(currentProgram);
+		long ioWide = 0, ioWord = 0, ioSplit = 0;
+		java.util.TreeMap<String, Integer> ioWhy = new java.util.TreeMap<>();
 		for (Instruction ins : currentProgram.getListing().getInstructions(true)) {
 			insns++;
 			if (isWide(ins, mf, xf)) {
@@ -88,6 +96,33 @@ public class NoWrapMeasure extends GhidraScript {
 				BigInteger v = ins.getValue(nw, false);
 				if (v != null && v.signum() != 0) {
 					nw1++;
+				}
+			}
+			if (isWide(ins, mf, xf)) {
+				for (Reference r : ins.getReferencesFrom()) {
+					if (!r.isMemoryReference() || r.getReferenceType().isFlow() ||
+						r.getOperandIndex() != 0) {
+						continue;
+					}
+					long a = r.getToAddress().getOffset();
+					if (!io.mayTouchIo(a, a + 1)) {
+						continue;
+					}
+					ioWide++;
+					BigInteger v = nw == null ? null : ins.getValue(nw, false);
+					if (v != null && v.signum() != 0) {
+						ioWord++;
+					}
+					else {
+						ioSplit++;
+						String repr = ins.getDefaultOperandRepresentation(0);
+						Data d = currentProgram.getListing().getDataContaining(r.getToAddress());
+						String why = repr.contains(",X") || repr.contains(",Y") ? "indexed" :
+							d == null || !d.isDefined() ? "untyped" :
+							d.getNumComponents() > 0 || d.getLength() != 1 ? "typed-other" : "typed-byte";
+						ioWhy.merge(why, 1, Integer::sum);
+					}
+					break;
 				}
 			}
 			for (PcodeOp op : ins.getPcode()) {
@@ -153,6 +188,7 @@ public class NoWrapMeasure extends GhidraScript {
 		println("NWM pcode LOAD1=" + l1 + " LOAD2=" + l2 + " STORE1=" + s1 + " STORE2=" + s2);
 		println("NWM refs total=" + refs + " offset=" + offs + " defbyte=" + dbyte + " defword=" +
 			dword + " defother=" + dother + " undef=" + undef);
+		println("NWM io wide=" + ioWide + " word=" + ioWord + " split=" + ioSplit + " " + ioWhy);
 		println("NWM stats funcs=" + currentProgram.getFunctionManager().getFunctionCount() +
 			" candidates=" + cands.size());
 

@@ -119,9 +119,13 @@ public class SnesDescriptorTest extends AbstractGenericTest {
 		assertNotNull(cpuDma);
 		JsonArray subregions = cpuDma.getAsJsonArray("subregions");
 		assertNotNull("CPU_DMA_IO should carry the DMA channel block", subregions);
-		assertEquals(1, subregions.size());
-
-		JsonObject channels = subregions.get(0).getAsJsonObject();
+		JsonObject channels = null;
+		for (JsonElement sr : subregions) {
+			if ("DMA_CHANNELS".equals(sr.getAsJsonObject().get("name").getAsString())) {
+				channels = sr.getAsJsonObject();
+			}
+		}
+		assertNotNull(channels);
 		assertEquals(0x004300, channels.get("start").getAsLong());
 		assertEquals("16 bytes per channel", 0x10, channels.get("size").getAsLong());
 		assertEquals("repeated through channel 7", 0x00437F, channels.get("repeat_to").getAsLong());

@@ -36,6 +36,8 @@ memory:
       kind: io
       mirror_banks: "00-3F,80-BF"
       comment: "PPU registers, APU communication ports, and WRAM access registers"
+      subregions:
+        - { name: VMADD, start: 0x002116, size: 2, type: SNES_VMADD, comment: "VRAM address, low byte then high byte" }
     - name: IO_GAP_2400
       start: 0x002400
       end: 0x003FFF
@@ -56,6 +58,11 @@ memory:
       mirror_banks: "00-3F,80-BF"
       comment: "CPU control, timers, multiply/divide, and the eight DMA/HDMA channel blocks"
       subregions:
+        - { name: WRDIV, start: 0x004204, size: 2, type: SNES_WRDIV, comment: "dividend (write)" }
+        - { name: HTIME, start: 0x004207, size: 2, type: SNES_HTIME, comment: "H-count timer (write)" }
+        - { name: VTIME, start: 0x004209, size: 2, type: SNES_VTIME, comment: "V-count timer (write)" }
+        - { name: RDDIV, start: 0x004214, size: 2, type: SNES_RDDIV, comment: "quotient (read)" }
+        - { name: RDMPY, start: 0x004216, size: 2, type: SNES_RDMPY, comment: "product or remainder (read)" }
         # The eight DMA/HDMA channels share one 16-byte layout, repeated from $4300 to $437F.
         # Typing it once and repeating beats naming 112 registers by hand: the repeat cannot
         # drift out of step the way a hand-written list can, and it is how c64/c128 already
@@ -232,16 +239,109 @@ types:
     fields:
       - { offset: 0x0, name: DMAP, size: 1, type: SNES_DMAP_BITS, comment: "transfer parameters" }
       - { offset: 0x1, name: BBAD, size: 1, comment: "B-bus destination register ($21xx)" }
-      - { offset: 0x2, name: A1TL, size: 1, comment: "A-bus source address low" }
-      - { offset: 0x3, name: A1TH, size: 1, comment: "A-bus source address high" }
+      - { offset: 0x2, name: A1T, type: SNES_A1T, comment: "A-bus source address (16-bit register pair, low byte first)" }
       - { offset: 0x4, name: A1B, size: 1, comment: "A-bus source bank" }
-      - { offset: 0x5, name: DASL, size: 1, comment: "transfer size low / HDMA indirect address low" }
-      - { offset: 0x6, name: DASH, size: 1, comment: "transfer size high / HDMA indirect address high" }
+      - { offset: 0x5, name: DAS, type: SNES_DAS, comment: "transfer size / HDMA indirect address (16-bit register pair)" }
       - { offset: 0x7, name: DASB, size: 1, comment: "HDMA indirect address bank" }
-      - { offset: 0x8, name: A2AL, size: 1, comment: "HDMA table address low" }
-      - { offset: 0x9, name: A2AH, size: 1, comment: "HDMA table address high" }
+      - { offset: 0x8, name: A2A, type: SNES_A2A, comment: "HDMA table address (16-bit register pair)" }
       - { offset: 0xA, name: NTRL, size: 1, comment: "HDMA line counter" }
       - { offset: 0xB, name: UNUSED, size: 1, comment: "unused (readable/writable scratch)" }
+  # A 16-bit register pair the hardware takes or gives as two consecutive bytes, low byte
+  # first, with no side effect between them, typed as a union of the word and its two byte
+  # halves (grm-9nxj.88). The word member is what lets the 65816 analyzer present a 16-bit
+  # access as one word access; the b member keeps the standard L/H register names for
+  # 8-bit code. A lone byte register, a write-twice register or a read-sensitive one is never
+  # typed this way.
+  - name: SNES_A1T
+    kind: union
+    comment: "A-bus source address"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: A1TL, size: 1 }
+          - { offset: 0x1, name: A1TH, size: 1 }
+  - name: SNES_DAS
+    kind: union
+    comment: "transfer size / HDMA indirect address"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: DASL, size: 1 }
+          - { offset: 0x1, name: DASH, size: 1 }
+  - name: SNES_A2A
+    kind: union
+    comment: "HDMA table address"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: A2AL, size: 1 }
+          - { offset: 0x1, name: A2AH, size: 1 }
+  - name: SNES_VMADD
+    kind: union
+    comment: "VRAM address"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: VMADDL, size: 1 }
+          - { offset: 0x1, name: VMADDH, size: 1 }
+  - name: SNES_WRDIV
+    kind: union
+    comment: "dividend (write)"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: WRDIVL, size: 1 }
+          - { offset: 0x1, name: WRDIVH, size: 1 }
+  - name: SNES_HTIME
+    kind: union
+    comment: "H-count timer (write)"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: HTIMEL, size: 1 }
+          - { offset: 0x1, name: HTIMEH, size: 1 }
+  - name: SNES_VTIME
+    kind: union
+    comment: "V-count timer (write)"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: VTIMEL, size: 1 }
+          - { offset: 0x1, name: VTIMEH, size: 1 }
+  - name: SNES_RDDIV
+    kind: union
+    comment: "quotient (read)"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: RDDIVL, size: 1 }
+          - { offset: 0x1, name: RDDIVH, size: 1 }
+  - name: SNES_RDMPY
+    kind: union
+    comment: "product or remainder (read)"
+    members:
+      - { name: w, size: 2, comment: "as one 16-bit register (low byte first)" }
+      - name: b
+        comment: "as two 8-bit registers"
+        fields:
+          - { offset: 0x0, name: RDMPYL, size: 1 }
+          - { offset: 0x1, name: RDMPYH, size: 1 }
   - name: SNES_DMAP_BITS
     kind: flags
     bits:

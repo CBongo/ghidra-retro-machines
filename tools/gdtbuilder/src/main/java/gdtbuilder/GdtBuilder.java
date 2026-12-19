@@ -38,6 +38,7 @@ import ghidra.program.model.data.Enum;
 import ghidra.program.model.data.EnumDataType;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.StructureDataType;
+import ghidra.program.model.data.UnionDataType;
 import ghidra.program.model.data.WordDataType;
 
 /**
@@ -176,6 +177,10 @@ public class GdtBuilder {
 		for (Map<String, Object> typeDef : typeDefs) {
 			String name = (String) typeDef.get("name");
 			byName.put(name, typeDef);
+			if ("union".equals(typeDef.get("kind"))) {
+				// a union's members take the place of fields for dependency ordering
+				fieldsByName.put(name, unionDeps(typeDef));
+			}
 			if ("struct".equals(typeDef.get("kind"))) {
 				StructSource src = resolveFields(typeDef, descriptorDir);
 				fieldsByName.put(name, src.fields);
@@ -202,6 +207,9 @@ public class GdtBuilder {
 				dt = buildStruct(typeDef, fieldsByName.get(name), explicitSizeByName.get(name),
 					built);
 			}
+			else if ("union".equals(kind)) {
+				dt = buildUnion(typeDef, built);
+			}
 			else {
 				throw new IllegalArgumentException(
 					"Unknown types[] kind '" + kind + "' for type '" + name + "'");
@@ -210,6 +218,86 @@ public class GdtBuilder {
 			built.put(name, resolved);
 		}
 		return built.size();
+	}
+
+	/**
+	 * The type references of a union's members, for dependency ordering: each member's own
+	 * {@code type:} and the {@code type:} of every field of an inline nested struct.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> unionDeps(Map<String, Object> typeDef) {
+		List<Map<String, Object>> deps = new ArrayList<>();
+		List<Map<String, Object>> members = (List<Map<String, Object>>) typeDef.get("members");
+		if (members != null) {
+			for (Map<String, Object> m : members) {
+				deps.add(m);
+				if (m.get("fields") != null) {
+					deps.addAll((List<Map<String, Object>>) m.get("fields"));
+				}
+			}
+		}
+		return deps;
+	}
+
+	/**
+	 * Builds a {@code kind: union}: {@code members: [{name, size|type|fields, comment}]}, every
+	 * member starting at offset 0. A member is a primitive of {@code size:} 1 or 2, a
+	 * {@code type:} naming another archive type, or an inline nested struct ({@code fields:}
+	 * as for a struct, built as {@code <Union>_<member>}). Every member must have the same
+	 * length: a union here overlays one register under several views, so a size mismatch is
+	 * an authoring error and fails the build.
+	 */
+	@SuppressWarnings("unchecked")
+	private static UnionDataType buildUnion(Map<String, Object> typeDef,
+			Map<String, DataType> built) {
+		String name = (String) typeDef.get("name");
+		List<Map<String, Object>> members = (List<Map<String, Object>>) typeDef.get("members");
+		if (members == null || members.isEmpty()) {
+			throw new IllegalArgumentException("union '" + name + "' has no members:");
+		}
+		UnionDataType union = new UnionDataType(name);
+		int length = -1;
+		java.util.Set<String> seen = new HashSet<>();
+		for (Map<String, Object> m : members) {
+			String memberName = (String) m.get("name");
+			if (memberName == null || !seen.add(memberName)) {
+				throw new IllegalArgumentException("union '" + name + "' member name missing or "
+					+ "duplicated: " + memberName);
+			}
+			DataType dt;
+			if (m.get("fields") != null) {
+				Map<String, Object> nested = new LinkedHashMap<>();
+				nested.put("name", name + "_" + memberName);
+				nested.put("kind", "struct");
+				dt = buildStruct(nested, (List<Map<String, Object>>) m.get("fields"),
+					m.containsKey("size") ? intValue(m.get("size")) : null, built);
+			}
+			else if (m.get("type") != null) {
+				dt = built.get((String) m.get("type"));
+				if (dt == null) {
+					throw new IllegalArgumentException("union '" + name + "' member '" +
+						memberName + "' references unknown type '" + m.get("type") + "'");
+				}
+			}
+			else if (m.get("size") != null) {
+				dt = primitiveForSize(name, memberName, intValue(m.get("size")));
+			}
+			else {
+				throw new IllegalArgumentException("union '" + name + "' member '" + memberName +
+					"' has none of size:, type: or fields:");
+			}
+			if (length >= 0 && dt.getLength() != length) {
+				throw new IllegalArgumentException("union '" + name + "' member '" + memberName +
+					"' is " + dt.getLength() + " bytes but earlier members are " + length);
+			}
+			length = dt.getLength();
+			union.add(dt, memberName, (String) m.get("comment"));
+		}
+		String comment = (String) typeDef.get("comment");
+		if (comment != null) {
+			union.setDescription(comment);
+		}
+		return union;
 	}
 
 	/** Holds a struct's field list plus an optional explicit `size:` override. */

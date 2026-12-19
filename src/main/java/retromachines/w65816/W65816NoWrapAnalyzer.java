@@ -32,6 +32,7 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.Union;
 import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CodeUnit;
@@ -42,12 +43,12 @@ import ghidra.program.model.listing.Data;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
-import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceManager;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.descriptor.IoMap;
 import retromachines.support.AnalyzerLog;
 import retromachines.w65816.W65816OperandReferenceAnalyzer.Mode;
 
@@ -74,12 +75,17 @@ import retromachines.w65816.W65816OperandReferenceAnalyzer.Mode;
  * access is {@code lo + 1} but its target is a runtime pointer, so the I/O exclusion cannot be
  * proved); DP unknown.</li>
  * </ul>
- * <b>I/O exclusion</b> (a register read must stay two reads): the access, widened by the largest
- * index the index register can hold, must not overlap a block the loader marked volatile (the
- * descriptor's io blocks) when its bank is known, and must not touch {@code $2000-$5FFF} of a
- * system bank ({@code bank & $7F <= $3F}), the backstop that also covers an unknown bank. A 16-bit
- * index can carry the effective address into the next bank, so such an access is proved only when
- * its bank and the next are both non-system.
+ * <b>I/O exclusion</b> (a register read must stay two reads unless the machine says it is one
+ * 16-bit register): every I/O test goes through the descriptor's {@link IoMap}, with no machine
+ * constant here. The access, widened by the largest index the index register can hold (a 16-bit
+ * index carries into the next bank), must not {@code mayTouchIo}; an unknown data bank uses
+ * {@code mayTouchIoAnyBank}. The one exception (grm-9nxj.88): a plain, unindexed access in a
+ * known bank whose two bytes are exactly one 2-byte field the descriptor types at the register's
+ * {@code IoMap.home} address (a typed Data, or a 2-byte component of a typed struct such as the
+ * SNES DMA channel's A1T, or the word member of a word/byte-pair union) takes the word form.
+ * Lone bytes, untyped I/O, a word straddling two byte registers, and any I/O in an unknown bank
+ * stay split. The typed word gets one reference, at its
+ * low address.
  *
  * <p><b>Cost.</b> The re-decode runs with auto-analysis change events ignored
  * ({@code AutoAnalysisManager.setIgnoreChanges}): a re-decoded instruction would otherwise re-queue
@@ -232,12 +238,9 @@ public class W65816NoWrapAnalyzer extends AbstractAnalyzer {
 					if (dp == null) {
 						return "dp-unknown";
 					}
-					String why = W65816NoWrapProof.directPage(dp.longValue(), ins.getByte(1));
-					if (why != null) {
-						return why;
-					}
-					long lo = (dp.longValue() + (ins.getByte(1) & 0xff)) & 0xffff;
-					return volatileOverlaps(program, lo, lo + 1) ? "volatile-block" : "MARK";
+					String why = W65816NoWrapProof.directPage(dp.longValue(), ins.getByte(1),
+							IoMap.of(program), typing(program));
+					return why != null ? why : "MARK";
 				}
 				case ABS, LONG -> {
 					if (optionA) {
@@ -271,27 +274,47 @@ public class W65816NoWrapAnalyzer extends AbstractAnalyzer {
 
 	/** The I/O tests for a data-bank or long access at bank:off (+index); bank -1 is unknown. */
 	private static String abs(long off, boolean indexed, boolean x16, long bank, Program program) {
-		String why = W65816NoWrapProof.linear(off, indexed, x16, bank, ASSUME_INDEX);
-		if (why != null) {
-			return why;
-		}
-		if (bank >= 0) {
-			long span = indexed && !ASSUME_INDEX ? (x16 ? 0x1ffffL : 0x100L) : 1;
-			if (volatileOverlaps(program, bank << 16 | off, (bank << 16 | off) + span)) {
-				return "volatile-block";
-			}
-		}
-		return "MARK";
+		String why = W65816NoWrapProof.linear(off, indexed, x16, bank, ASSUME_INDEX,
+			IoMap.of(program), typing(program));
+		return why != null ? why : "MARK";
 	}
 
-	/** Whether any block the loader marked volatile (hardware registers) overlaps [from, to]. */
-	private static boolean volatileOverlaps(Program program, long from, long to) {
-		for (MemoryBlock b : program.getMemory().getBlocks()) {
-			if (b.isVolatile() && b.getStart().getOffset() <= to && b.getEnd().getOffset() >= from) {
-				return true;
+	/** Whether the data at an address is one 2-byte field (Data or struct component) starting there. */
+	private static W65816NoWrapProof.WordTyping typing(Program program) {
+		return home24 -> {
+			Address a = program.getAddressFactory().getDefaultAddressSpace().getAddress(home24);
+			Data d = a == null ? null : program.getListing().getDataContaining(a);
+			if (d == null || !d.isDefined()) {
+				return false;
 			}
+			return isWordField(d, a);
+		};
+	}
+
+	/**
+	 * Whether {@code d} (or a component below it) is a defined 2-byte field starting exactly at
+	 * {@code a}. A struct is entered through the component containing {@code a}; a union through
+	 * any member, since each overlays the same bytes (a word/byte-pair union counts as a word
+	 * because its word member starts at {@code a}).
+	 */
+	private static boolean isWordField(Data d, Address a) {
+		if (d == null || !d.isDefined()) {
+			return false;
 		}
-		return false;
+		if (d.getNumComponents() <= 0) {
+			return d.getAddress().equals(a) && d.getLength() == 2;
+		}
+		if (d.getDataType() instanceof Union) {
+			for (int i = 0; i < d.getNumComponents(); i++) {
+				Data c = d.getComponent(i);
+				if (c != null && c.getMinAddress().compareTo(a) <= 0 &&
+					c.getMaxAddress().compareTo(a) >= 0 && isWordField(c, a)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return isWordField(d.getComponentContaining((int) a.subtract(d.getAddress())), a);
 	}
 
 	/**
@@ -373,7 +396,8 @@ public class W65816NoWrapAnalyzer extends AbstractAnalyzer {
 		Address t = only.getToAddress();
 		var listing = program.getListing();
 		Data d = listing.getDataAt(t);
-		if (d == null || !isPlainByte(d) || volatileOverlaps(program, t.getOffset(), t.getOffset() + 1)) {
+		if (d == null || !isPlainByte(d) ||
+			IoMap.of(program).mayTouchIo(t.getOffset(), t.getOffset() + 1)) {
 			return;
 		}
 		Address t1 = t.next();
