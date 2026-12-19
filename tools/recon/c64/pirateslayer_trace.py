@@ -2,7 +2,7 @@
 
 Bead grm-i5zg.  Usage:
   python -I tools/recon/c64/pirateslayer_trace.py <image.d64> [--kernal F] [--basic F] [--steps N]
-                                                  [--dump DIR] [--first-file EA]
+                                                  [--dump DIR] [--first-file EA] [--sys HEX] [--key HEX]
                                                   [--timer-phase N] [--dis ADDR:LEN[,ADDR:LEN]]  (hex; disassemble final memory)
   --timer-phase N (default 2 = the 6526 start delay: a timer counts from 2 cycles after the control write) shifts when a started CIA timer begins counting; other values show how
   sensitive a timer-keyed decryption is to the exact start delay; never use it to fix a result.
@@ -433,6 +433,16 @@ class C64(Machine):
         if self.prev_in_rom and not rom and not stub:
             self.on_leave_rom(pc)
         self.prev_in_rom = rom
+        if pc == 0xFFE4 and self.key is not None and self.ram[0xC6] == 0:
+            # GETIN with an empty buffer: after enough polls, "press" the key once
+            # (KERNAL keyboard buffer $0277, count $C6), as a user at a crack intro would.
+            self.getin_polls += 1
+            if self.getin_polls == 2000:
+                self.ram[0x0277] = self.key
+                self.ram[0xC6] = 1
+                print("  key $%02X pressed (keyboard buffer) after %d empty GETIN polls, PC=$%04X"
+                      % (self.key, self.getin_polls, self.ring[-2] if len(self.ring) > 1 else pc))
+                self.key = None
         if not rom and not stub and not self.in_kernal(pc):
             self.note_loaded_pc(pc)
         if self.in_kernal(pc):
@@ -707,7 +717,7 @@ def main(argv):
     args = list(argv[1:])
     opts = {"--kernal": None,
             "--basic": None,
-            "--steps": "20000000", "--dump": None, "--dis": None, "--timer-phase": "2", "--first-file": "EA"}
+            "--steps": "20000000", "--dump": None, "--dis": None, "--timer-phase": "2", "--first-file": "EA", "--sys": None, "--key": None}
     for k in list(opts):
         if k in args:
             i = args.index(k)
@@ -723,9 +733,14 @@ def main(argv):
     with open(opts["--basic"] or rom_path("basic.c64"), "rb") as f:
         basic = f.read()
     m = C64(img, kernal, basic, opts["--dump"])
+    m.key = int(opts["--key"], 16) if opts["--key"] else None
+    m.getin_polls = 0
     for c in m.cia.values():
         c.phase = int(opts["--timer-phase"])
     name = opts["--first-file"].encode()
+    # --sys HEX: after the first LOAD, jump there as BASIC's SYS would (a crack intro's
+    # "SYS 2064" line); otherwise the stub's end marker, which an autostart never reaches.
+    after = int(opts["--sys"], 16) if opts["--sys"] else STUB_DONE
     m.ram[NAME_AT:NAME_AT + len(name)] = name
     stub = bytes([
         0x20, 0x15, 0xFD,                      # JSR RESTOR
@@ -734,11 +749,12 @@ def main(argv):
         0xA9, len(name), 0xA2, NAME_AT & 0xFF, 0xA0, NAME_AT >> 8,
         0x20, 0xBD, 0xFF,                      # JSR SETNAM
         0xA9, 0x00, 0x20, 0xD5, 0xFF,          # LDA #0 JSR LOAD
-        0x4C, STUB_DONE & 0xFF, STUB_DONE >> 8])
+        0x4C, after & 0xFF, after >> 8])
     m.ram[STUB:STUB + len(stub)] = stub
     m.pc = STUB
     m.s = 0xFF
-    print("start: KERNAL LOAD of %r from a stub at $%04X (SA=1, dev 8)" % (name.decode(), STUB))
+    print("start: KERNAL LOAD of %r from a stub at $%04X (SA=1, dev 8)%s" % (
+        name.decode(), STUB, ", then SYS $%04X" % after if opts["--sys"] else ""))
     why = m.run(int(opts["--steps"]))
     print("STOP after %d steps: %s" % (m.steps, why))
     print("registers: A=%02X X=%02X Y=%02X S=%02X PC=%04X  port=$%02X ddr=$%02X (cfg %d)" %
