@@ -59,6 +59,48 @@ public class VerifyAppleCriteria extends VerifyBase {
 	private static final String PROGRAM_HEAD = "a9 00 60 01 02 03 04 05";
 
 	/**
+	 * grm-1.10.11: the Applesoft BAS fixture is detokenized by MsBasicAnalyzer (mkappletest.py
+	 * basic_program): each line's PRE comment, a function at the in-image CALL target, the ROM
+	 * CALL -936 noted and not marked, the BRUN bookmark, and every byte of the program typed.
+	 */
+	protected void checkAppleBasic() {
+		criterion("AB1:0801", "10 HOME:CALL-936".equals(preComment(0x0801)),
+			"line 10: \"" + preComment(0x0801) + "\"");
+		criterion("AB1:080d", "20 CALL2103".equals(preComment(0x080D)),
+			"line 20: \"" + preComment(0x080D) + "\"");
+		criterion("AB1:0817", "30 PRINTCHR$(4)\"BRUN GAME\"".equals(preComment(0x0817)),
+			"line 30: \"" + preComment(0x0817) + "\"");
+		criterion("AB1:082c", "40 REM HI".equals(preComment(0x082C)),
+			"line 40: \"" + preComment(0x082C) + "\"");
+		criterion("AB2:funcAtCall", hasFunctionAt(0x0837), "function at CALL 2103 = $0837");
+		criterion("AB2:noFuncAtLoad", !hasFunctionAt(0x0801), "no function at the load address");
+		String romPlate = currentProgram.getListing().getComment(
+			ghidra.program.model.listing.CommentType.PLATE, addr(0xFC58));
+		criterion("AB2:noMarkAtRom", romPlate == null || !romPlate.contains("CALL target"),
+			"CALL -936 ($FC58) is not marked as a CALL target: " + romPlate);
+		criterion("AB3:romCallNote", hasBookmarkContaining(0x0801, "outside the program image"),
+			"Note on line 10 for the ROM call");
+		criterion("AB3:brunNote", hasBookmarkContaining(0x0817, "BRUN GAME"),
+			"Note on line 30 naming the BRUN target");
+		boolean typed = true;
+		for (long a = 0x0801; a < 0x0837 && typed; ) {
+			var d = currentProgram.getListing().getDefinedDataContaining(addr(a));
+			typed = d != null;
+			a = typed ? d.getMaxAddress().getOffset() + 1 : a;
+		}
+		criterion("AB4:regionDefined", typed, "every byte of $0801-$0836 carries defined data");
+	}
+
+	private boolean hasBookmarkContaining(long offset, String text) {
+		for (var bm : currentProgram.getBookmarkManager().getBookmarks(addr(offset))) {
+			if (bm.getComment().contains(text)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * One program placed by AppleProgramLoader: the block at its load address, the first bytes,
 	 * the ProDOS type recorded in Program Info, and the entry label ({@code entry} with an
 	 * external entry point and a function for BIN/SYS, {@code load_start} only for BAS and raw).

@@ -35,15 +35,19 @@ import com.google.gson.JsonObject;
  * @param entryKeyword the keyword that calls machine code: {@code SYS} or {@code CALL}
  * @param signedEntry whether that keyword's argument may be negative, as in Applesoft
  *            {@code CALL -936} for $FC58
+ * @param entryInImageOnly whether only an entry keyword argument inside the program's own image
+ *            is acted on (Applesoft: {@code CALL -936} names a ROM routine, so it is noted and
+ *            skipped, and a later {@code CALL} into the image is still found)
  */
 record BasicDialect(String tokenEnum, List<BasicDescriptorTokenLookup.PrefixDefinition> prefixEnums,
-		BasicTextEncoding encoding, String entryKeyword, boolean signedEntry) {
+		BasicTextEncoding encoding, String entryKeyword, boolean signedEntry,
+		boolean entryInImageOnly) {
 
 	private static final String CONTEXT = "formats.prg.basic";
 
 	/** CBM BASIC V2, which is also what every omitted optional key defaults to. */
 	static final BasicDialect CBM_V2 = new BasicDialect("BASIC_V2_TOKEN", List.of(),
-		BasicTextEncoding.PETSCII_UNSHIFTED, "SYS", false);
+		BasicTextEncoding.PETSCII_UNSHIFTED, "SYS", false, false);
 
 	BasicDialect {
 		prefixEnums = List.copyOf(prefixEnums);
@@ -78,7 +82,7 @@ record BasicDialect(String tokenEnum, List<BasicDescriptorTokenLookup.PrefixDefi
 		String entryKeyword = basic.has("entry_keyword")
 				? requiredString(basic, "entry_keyword", CONTEXT) : CBM_V2.entryKeyword();
 		return new BasicDialect(requiredString(basic, "token_enum", CONTEXT), prefixes,
-			parseEncoding(basic), entryKeyword, parseSignedEntry(basic));
+			parseEncoding(basic), entryKeyword, parseSignedEntry(basic), parseEntryScope(basic));
 	}
 
 	private static BasicTextEncoding parseEncoding(JsonObject basic) {
@@ -112,6 +116,16 @@ record BasicDialect(String tokenEnum, List<BasicDescriptorTokenLookup.PrefixDefi
 			case "signed" -> true;
 			default -> throw new IllegalArgumentException(
 				CONTEXT + " has unknown entry_argument '" + argument + "'");
+		};
+	}
+
+	private static boolean parseEntryScope(JsonObject basic) {
+		String scope = optionalString(basic, "entry_scope", "any");
+		return switch (scope) {
+			case "any" -> false;
+			case "image" -> true;
+			default -> throw new IllegalArgumentException(
+				CONTEXT + " has unknown entry_scope '" + scope + "'");
 		};
 	}
 

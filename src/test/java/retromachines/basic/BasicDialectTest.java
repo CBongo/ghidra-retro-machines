@@ -59,6 +59,14 @@ public class BasicDialectTest {
 		assertEquals(BasicTextEncoding.ASCII, d.encoding());
 		assertEquals("CALL", d.entryKeyword());
 		assertTrue(d.signedEntry());
+		assertFalse(d.entryInImageOnly());
+	}
+
+	@Test
+	public void entryScopeImageParses() {
+		assertTrue(parse("{token_enum: T, entry_scope: image}").entryInImageOnly());
+		assertFalse(parse("{token_enum: T, entry_scope: any}").entryInImageOnly());
+		assertRejected("{token_enum: T, entry_scope: rom}");
 	}
 
 	@Test

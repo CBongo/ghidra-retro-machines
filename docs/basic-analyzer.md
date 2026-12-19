@@ -4,7 +4,7 @@
 
 `MsBasicAnalyzer` (the "Microsoft BASIC Detokenizer" analyzer, bookmark category
 `MsBasicAnalyzer`) recognizes a program in any Microsoft 6502 BASIC dialect whose selected descriptor declares
-`formats.prg.basic`. CBM BASIC 2, 4 and 7 are declared today; Applesoft is grm-1.10.11.
+`formats.prg.basic`. CBM BASIC 2, 4 and 7 and Applesoft are declared today.
 It walks the line-link chain, types the per-line link/line-number fields, writes
 petcat-compatible detokenized comments, and marks a real machine-language entry point from a
 `SYS <decimal>` line.
@@ -37,6 +37,7 @@ The dialect keys, of which only `token_enum` is required:
 | `petscii_variant` | `unshifted_graphics`, `shifted_lowercase`; an error with `ascii` | `unshifted_graphics` |
 | `entry_keyword` | the keyword that calls machine code, such as `SYS` or `CALL` | `SYS` |
 | `entry_argument` | `unsigned`, or `signed` to accept `CALL -936` as `$FC58` | `unsigned` |
+| `entry_scope` | `any`, or `image` to act only on an entry inside the program's own bytes (a ROM `CALL -936` gets a Note bookmark and a later in-image `CALL` is still found) | `any` |
 
 An unknown value makes the analyzer decline the program. The usual program start (TXTTAB) is not
 a key, because the load address is always taken as the start; see "Loader/analyzer split".
@@ -199,3 +200,13 @@ lines are rendered normally but not inspected.
   real-world patterns are not recognized (they fall into the `Note`-bookmark path).
 - **Zero first link:** a payload starting `$00 $00` is an empty BASIC program only when nothing
   follows those two bytes; otherwise it is treated as machine code (grm-pl6).
+
+## Applesoft (grm-1.10.11)
+
+`machines/fragments/apple2-common.yaml` declares `formats.prg.basic` (ASCII text, `CALL`, signed,
+`entry_scope: image`) over the `APPLESOFT_TOKEN` enum ($80-$EA, `machines/generated/applesoft-tokens.yaml`).
+The analyzer runs only when the loader recorded a `BAS` file type (`AppleProgramLoader.FILE_TYPE_PROPERTY`):
+BIN and SYS files start with code. A line reads like `10 HOME:CALL-936`: the renderer does not respace,
+and Applesoft crunches spaces out of a line, so only text inside strings and REM keeps them. A
+`PRINT CHR$(4)"BRUN NAME"` line (also BLOAD, RUN, LOAD, EXEC) gets a Note bookmark naming the file.
+Integer BASIC (DOS 3.3 type I) is a different format and is not covered.

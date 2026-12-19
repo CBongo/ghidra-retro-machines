@@ -54,11 +54,12 @@ src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking ana
 src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/banking/strategy/*|src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
 src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
-data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/basic/*|src/main/java/retromachines/text/Petscii*	c64-prg	C64/CBM loaders, BASIC and Forth analyzers
+data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/text/Petscii*	c64-prg	C64/CBM loaders and Forth analyzers
+src/main/java/retromachines/basic/*	c64-prg apple2	Microsoft BASIC layer: CBM and Applesoft programs (grm-1.10.11)
 # --- machine descriptors compiled into the extension ------------------------------------------------------
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
-machines/generated/apple2*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
+machines/generated/apple2*|machines/generated/applesoft*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg	C64/CBM machine and game descriptors
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
 src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them

@@ -387,7 +387,7 @@ What lives under `formats.prg` today, and who reads it:
 | key | consumer |
 | --- | --- |
 | `placement: load_address` | `MapCompiler.usesLoadAddressPlacement` — gates the PRG/RAM placement-coverage check |
-| `basic.token_enum`, `basic.prefix_enums`, `basic.text_encoding`, `basic.petscii_variant`, `basic.entry_keyword`, `basic.entry_argument` | `BasicDialect`, for `MsBasicAnalyzer` (all three CBM machines); see [basic-analyzer.md](basic-analyzer.md) |
+| `basic.token_enum`, `basic.prefix_enums`, `basic.text_encoding`, `basic.petscii_variant`, `basic.entry_keyword`, `basic.entry_argument`, `basic.entry_scope` | `BasicDialect`, for `MsBasicAnalyzer` (the CBM machines and the Apple II family); see [basic-analyzer.md](basic-analyzer.md) |
 | `comment` | documentation |
 
 `extensions` and `header` keys used to sit here and were never read — `AbstractCbmPrgLoader`

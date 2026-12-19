@@ -52,6 +52,7 @@ import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
+import retromachines.apple2.AppleProgramLoader;
 import retromachines.basic.BasicLineRenderer.LineRender;
 import retromachines.basic.BasicLineRenderer.Segment;
 import retromachines.basic.BasicLineRenderer.SegmentKind;
@@ -232,6 +233,15 @@ public class MsBasicAnalyzer extends AbstractAnalyzer {
 			return true;
 		}
 		BasicDialect dialect = config.dialect();
+		// A loader that also places machine-code files records what the file is; only a BASIC
+		// one is walked (an Apple BIN/SYS file starts with code, never a line chain).
+		// (contains() first: getString with a default would register the option as a side effect.)
+		var info = program.getOptions(Program.PROGRAM_INFO);
+		String fileType = info.contains(AppleProgramLoader.FILE_TYPE_PROPERTY)
+				? info.getString(AppleProgramLoader.FILE_TYPE_PROPERTY, null) : null;
+		if (fileType != null && !fileType.isBlank() && !fileType.endsWith(" BAS")) {
+			return true;
+		}
 
 		AddressSpace baseSpace = program.getAddressFactory().getDefaultAddressSpace();
 		// One read of the one persisted fact, then derive (grm-hap item 4). This used to be
@@ -372,7 +382,19 @@ public class MsBasicAnalyzer extends AbstractAnalyzer {
 				typeText(program, baseSpace, loadedSlices, line, rendered, dialect.encoding(),
 					enumCache, log);
 
-				if (!entryHandled && (rendered.entryTarget() != null || rendered.entryNonLiteral())) {
+				noteDosCommand(program, lineAddr, line.lineNumber(), rendered.text());
+
+				boolean outside = dialect.entryInImageOnly() && rendered.entryTarget() != null &&
+					(rendered.entryTarget() < imageLoadAddr ||
+						rendered.entryTarget() >= imageLimitAddr);
+				if (outside && !entryHandled) {
+					program.getBookmarkManager().setBookmark(lineAddr, BookmarkType.NOTE,
+						CATEGORY, dialect.entryKeyword() + " target 0x" +
+							Integer.toHexString(rendered.entryTarget()) + " on line " +
+							line.lineNumber() + " is outside the program image; not marking a function");
+				}
+				else if (!entryHandled &&
+					(rendered.entryTarget() != null || rendered.entryNonLiteral())) {
 					entryHandled = true;
 					if (rendered.entryTarget() != null) {
 						markEntry(program, monitor, baseSpace, loadedSlices, dialect.entryKeyword(),
@@ -589,6 +611,19 @@ public class MsBasicAnalyzer extends AbstractAnalyzer {
 			return ByteDataType.dataType;
 		}
 		return program.getDataTypeManager().resolve(e, DataTypeConflictHandler.KEEP_HANDLER);
+	}
+
+	/** {@code PRINT CHR$(4)"BRUN NAME"} is how an Applesoft program runs the real one:
+	 *  bookmark the file it names. */
+	private static final java.util.regex.Pattern DOS_COMMAND = java.util.regex.Pattern.compile(
+		"CHR\\$\\s*\\(\\s*4\\s*\\)\\s*;?\\s*\"\\s*(BRUN|BLOAD|RUN|LOAD|EXEC)\\s+([^\",]+)");
+
+	private void noteDosCommand(Program program, Address lineAddr, int lineNumber, String text) {
+		java.util.regex.Matcher m = DOS_COMMAND.matcher(text);
+		if (m.find()) {
+			program.getBookmarkManager().setBookmark(lineAddr, BookmarkType.NOTE, CATEGORY,
+				"BASIC line " + lineNumber + " does " + m.group(1) + " " + m.group(2).trim());
+		}
 	}
 
 	private void markEntry(Program program, TaskMonitor monitor, AddressSpace baseSpace,

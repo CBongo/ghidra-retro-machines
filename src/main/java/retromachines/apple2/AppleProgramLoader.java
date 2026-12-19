@@ -96,7 +96,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	static final String LOAD_ADDRESS_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-loadAddress";
 
 	/** Program Info properties recording what the file said about itself. */
-	static final String FILE_TYPE_PROPERTY = "Retro Machines.Apple File Type";
+	public static final String FILE_TYPE_PROPERTY = "Retro Machines.Apple File Type";
 	static final String AUX_TYPE_PROPERTY = "Retro Machines.Apple Aux Type";
 	/** Which evidence rule (or the Machine option) picked the machine, see AppleMachineEvidence. */
 	static final String MACHINE_EVIDENCE_PROPERTY = "Retro Machines.Apple Machine Evidence";

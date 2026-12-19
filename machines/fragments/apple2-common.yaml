@@ -298,6 +298,14 @@ symbols:
     provenance: "6502bench SourceGen Applesoft.sym65 (Apache-2.0); Applesoft zero page; off by default, programs reuse it"
 
 types:
+  # Applesoft tokens $80-$EA (grm-1.10.11); the BASIC analyzer reads this through formats.prg.basic.
+  - name: APPLESOFT_TOKEN
+    kind: enum
+    size: 1
+    source: generated/applesoft-tokens.yaml
+    lists: [applesoft]
+    comment: "Applesoft BASIC tokens ($80-$EA); keyword text is the member name"
+
   # The Monitor's page-3 vector block $03F0-$03FF (not applied to a region: low RAM is windowed).
   - name: APPLE2_PAGE3_VECTORS
     kind: struct
@@ -593,3 +601,16 @@ inline_calls:
           READ_BLOCK: ProdosReadBlockParams
           WRITE_BLOCK: ProdosWriteBlockParams
           GET_TIME: ProdosGetTimeParams
+
+formats:
+  prg:
+    # Applesoft BAS files (ProDOS type $FC, loaded at their aux type, normally $0801). The BASIC
+    # analyzer runs only on BAS files; BIN and SYS are code. No `placement` key: BAS is placed
+    # by the Apple loader, not by a PRG load address.
+    basic:
+      dialect: "Applesoft BASIC"
+      token_enum: APPLESOFT_TOKEN
+      text_encoding: ascii
+      entry_keyword: CALL
+      entry_argument: signed
+      entry_scope: image

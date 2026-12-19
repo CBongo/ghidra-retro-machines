@@ -6,7 +6,8 @@ Usage: mkappletest.py <output-dir>
 Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
   - applebintest#060900     ProDOS BIN, aux type $0900: a 16-byte program, loaded at $0900
   - applesystest#FF0000     ProDOS SYS: loads and starts at $2000 whatever its aux type says
-  - applebastest#FC0801     ProDOS BAS (Applesoft): bytes at $0801, no entry point
+  - applebastest#FC0801     ProDOS BAS (Applesoft) at $0801: four lines (HOME, CALL -936, CALL 2103, BRUN, REM) then
+                            code at $0837 (grm-1.10.11); no machine-code entry point at load
   - applemlitest#FF0000     ProDOS SYS at $2000 making three ProDOS MLI calls (JSR $BF00 / command / params):
                             OPEN ($C8), READ ($CA) and a command byte the MLI enum lacks ($E7) (grm-1.10.9)
   - applebanktest#FF0000    ProDOS SYS at $2000 exercising the soft-switch bank strategy (grm-1.10.8): language card
@@ -44,6 +45,34 @@ PROGRAM = bytes((0xA9, 0x00, 0x60)) + bytes(range(1, 14))
 def program(tag):
     """PROGRAM with byte 8 (past the 8 bytes the checks read, before the last) set to `tag`."""
     return PROGRAM[:8] + bytes((tag,)) + PROGRAM[9:]
+
+
+def basic_program():
+    """A ProDOS BAS (Applesoft) program at $0801 with real tokens and two CALLs (grm-1.10.11).
+
+        10 HOME : CALL -936          ($FC58, ROM: noted, not marked)
+        20 CALL 2103                 (inside the image: a function there)
+        30 PRINT CHR$(4)"BRUN GAME"  (the real program, bookmarked)
+        40 REM HI
+
+    Tokens are stored without spaces, as Applesoft crunches them, except inside the string and
+    the REM. After the $0000 end link comes LDA #0 / RTS at $0837 (2103).
+    """
+    lines = [
+        (10, bytes.fromhex("97" "3a" "8c" "c9") + b"936"),
+        (20, bytes.fromhex("8c") + b"2103"),
+        (30, bytes.fromhex("ba" "e7") + b'(4)"BRUN GAME"'),
+        (40, bytes.fromhex("b2") + b" HI"),
+    ]
+    out = bytearray()
+    at = 0x0801
+    for number, text in lines:
+        nxt = at + 4 + len(text) + 1
+        out += nxt.to_bytes(2, "little") + number.to_bytes(2, "little") + text + b"\x00"
+        at = nxt
+    out += b"\x00\x00"
+    assert 0x0801 + len(out) == 0x0837
+    return bytes(out) + bytes.fromhex("a90060")
 
 
 def mli_program():
@@ -143,7 +172,7 @@ def main():
     bankgen.write_bytes(outdir, "applemlitest#FF0000", mli_program())
     bankgen.write_bytes(outdir, "applebanktest#FF0000", banking_program())
     bankgen.write_bytes(outdir, "applestrtest#FF0000", string_program())
-    bankgen.write_bytes(outdir, "applebastest#FC0801", program(0x42))
+    bankgen.write_bytes(outdir, "applebastest#FC0801", basic_program())
     bankgen.write_bytes(outdir, "applesingletest.as", apple_single(0x06, 0x4000, program(0x08)))
     bankgen.write_bytes(outdir, "appleromtest#060900", program(0x52))
     bankgen.write_bytes(outdir, "applegstest#060900", bytes.fromhex("18fbc23060") + PROGRAM[5:15] + b"\x0d")

@@ -1,0 +1,119 @@
+# Applesoft BASIC token list ($80-$EA, 107 tokens), for the `enum` type kind's `source:` + `lists:`
+# mechanism (see docs/SCHEMA.md and APPLESOFT_TOKEN in machines/fragments/apple2-common.yaml).
+# Bead grm-1.10.11.
+#
+# Provenance: the Applesoft II BASIC Programming Reference Manual, Appendix (token table), and
+# the keyword table at $D0D0 in the Applesoft ROM, which lists the keywords in token order.
+# Member names are the literal keyword; the exact keyword is repeated in `comment:`. The
+# arithmetic operators are tokens too, and the minus is named exactly "-" because the BASIC
+# analyzer looks it up by that name to read `CALL -936` (entry_argument: signed).
+
+lists:
+  applesoft:
+    - { value: 0x80, name: "END", comment: "END" }
+    - { value: 0x81, name: "FOR", comment: "FOR" }
+    - { value: 0x82, name: "NEXT", comment: "NEXT" }
+    - { value: 0x83, name: "DATA", comment: "DATA" }
+    - { value: 0x84, name: "INPUT", comment: "INPUT" }
+    - { value: 0x85, name: "DEL", comment: "DEL" }
+    - { value: 0x86, name: "DIM", comment: "DIM" }
+    - { value: 0x87, name: "READ", comment: "READ" }
+    - { value: 0x88, name: "GR", comment: "GR" }
+    - { value: 0x89, name: "TEXT", comment: "TEXT" }
+    - { value: 0x8A, name: "PR#", comment: "PR#" }
+    - { value: 0x8B, name: "IN#", comment: "IN#" }
+    - { value: 0x8C, name: "CALL", comment: "CALL" }
+    - { value: 0x8D, name: "PLOT", comment: "PLOT" }
+    - { value: 0x8E, name: "HLIN", comment: "HLIN" }
+    - { value: 0x8F, name: "VLIN", comment: "VLIN" }
+    - { value: 0x90, name: "HGR2", comment: "HGR2" }
+    - { value: 0x91, name: "HGR", comment: "HGR" }
+    - { value: 0x92, name: "HCOLOR=", comment: "HCOLOR=" }
+    - { value: 0x93, name: "HPLOT", comment: "HPLOT" }
+    - { value: 0x94, name: "DRAW", comment: "DRAW" }
+    - { value: 0x95, name: "XDRAW", comment: "XDRAW" }
+    - { value: 0x96, name: "HTAB", comment: "HTAB" }
+    - { value: 0x97, name: "HOME", comment: "HOME" }
+    - { value: 0x98, name: "ROT=", comment: "ROT=" }
+    - { value: 0x99, name: "SCALE=", comment: "SCALE=" }
+    - { value: 0x9A, name: "SHLOAD", comment: "SHLOAD" }
+    - { value: 0x9B, name: "TRACE", comment: "TRACE" }
+    - { value: 0x9C, name: "NOTRACE", comment: "NOTRACE" }
+    - { value: 0x9D, name: "NORMAL", comment: "NORMAL" }
+    - { value: 0x9E, name: "INVERSE", comment: "INVERSE" }
+    - { value: 0x9F, name: "FLASH", comment: "FLASH" }
+    - { value: 0xA0, name: "COLOR=", comment: "COLOR=" }
+    - { value: 0xA1, name: "POP", comment: "POP" }
+    - { value: 0xA2, name: "VTAB", comment: "VTAB" }
+    - { value: 0xA3, name: "HIMEM:", comment: "HIMEM:" }
+    - { value: 0xA4, name: "LOMEM:", comment: "LOMEM:" }
+    - { value: 0xA5, name: "ONERR", comment: "ONERR" }
+    - { value: 0xA6, name: "RESUME", comment: "RESUME" }
+    - { value: 0xA7, name: "RECALL", comment: "RECALL" }
+    - { value: 0xA8, name: "STORE", comment: "STORE" }
+    - { value: 0xA9, name: "SPEED=", comment: "SPEED=" }
+    - { value: 0xAA, name: "LET", comment: "LET" }
+    - { value: 0xAB, name: "GOTO", comment: "GOTO" }
+    - { value: 0xAC, name: "RUN", comment: "RUN" }
+    - { value: 0xAD, name: "IF", comment: "IF" }
+    - { value: 0xAE, name: "RESTORE", comment: "RESTORE" }
+    - { value: 0xAF, name: "&", comment: "&" }
+    - { value: 0xB0, name: "GOSUB", comment: "GOSUB" }
+    - { value: 0xB1, name: "RETURN", comment: "RETURN" }
+    - { value: 0xB2, name: "REM", comment: "REM" }
+    - { value: 0xB3, name: "STOP", comment: "STOP" }
+    - { value: 0xB4, name: "ON", comment: "ON" }
+    - { value: 0xB5, name: "WAIT", comment: "WAIT" }
+    - { value: 0xB6, name: "LOAD", comment: "LOAD" }
+    - { value: 0xB7, name: "SAVE", comment: "SAVE" }
+    - { value: 0xB8, name: "DEF", comment: "DEF" }
+    - { value: 0xB9, name: "POKE", comment: "POKE" }
+    - { value: 0xBA, name: "PRINT", comment: "PRINT" }
+    - { value: 0xBB, name: "CONT", comment: "CONT" }
+    - { value: 0xBC, name: "LIST", comment: "LIST" }
+    - { value: 0xBD, name: "CLEAR", comment: "CLEAR" }
+    - { value: 0xBE, name: "GET", comment: "GET" }
+    - { value: 0xBF, name: "NEW", comment: "NEW" }
+    - { value: 0xC0, name: "TAB(", comment: "TAB(" }
+    - { value: 0xC1, name: "TO", comment: "TO" }
+    - { value: 0xC2, name: "FN", comment: "FN" }
+    - { value: 0xC3, name: "SPC(", comment: "SPC(" }
+    - { value: 0xC4, name: "THEN", comment: "THEN" }
+    - { value: 0xC5, name: "AT", comment: "AT" }
+    - { value: 0xC6, name: "NOT", comment: "NOT" }
+    - { value: 0xC7, name: "STEP", comment: "STEP" }
+    - { value: 0xC8, name: "+", comment: "+" }
+    - { value: 0xC9, name: "-", comment: "-" }
+    - { value: 0xCA, name: "*", comment: "*" }
+    - { value: 0xCB, name: "/", comment: "/" }
+    - { value: 0xCC, name: "^", comment: "^" }
+    - { value: 0xCD, name: "AND", comment: "AND" }
+    - { value: 0xCE, name: "OR", comment: "OR" }
+    - { value: 0xCF, name: ">", comment: ">" }
+    - { value: 0xD0, name: "=", comment: "=" }
+    - { value: 0xD1, name: "<", comment: "<" }
+    - { value: 0xD2, name: "SGN", comment: "SGN" }
+    - { value: 0xD3, name: "INT", comment: "INT" }
+    - { value: 0xD4, name: "ABS", comment: "ABS" }
+    - { value: 0xD5, name: "USR", comment: "USR" }
+    - { value: 0xD6, name: "FRE", comment: "FRE" }
+    - { value: 0xD7, name: "SCRN(", comment: "SCRN(" }
+    - { value: 0xD8, name: "PDL", comment: "PDL" }
+    - { value: 0xD9, name: "POS", comment: "POS" }
+    - { value: 0xDA, name: "SQR", comment: "SQR" }
+    - { value: 0xDB, name: "RND", comment: "RND" }
+    - { value: 0xDC, name: "LOG", comment: "LOG" }
+    - { value: 0xDD, name: "EXP", comment: "EXP" }
+    - { value: 0xDE, name: "COS", comment: "COS" }
+    - { value: 0xDF, name: "SIN", comment: "SIN" }
+    - { value: 0xE0, name: "TAN", comment: "TAN" }
+    - { value: 0xE1, name: "ATN", comment: "ATN" }
+    - { value: 0xE2, name: "PEEK", comment: "PEEK" }
+    - { value: 0xE3, name: "LEN", comment: "LEN" }
+    - { value: 0xE4, name: "STR$", comment: "STR$" }
+    - { value: 0xE5, name: "VAL", comment: "VAL" }
+    - { value: 0xE6, name: "ASC", comment: "ASC" }
+    - { value: 0xE7, name: "CHR$", comment: "CHR$" }
+    - { value: 0xE8, name: "LEFT$", comment: "LEFT$" }
+    - { value: 0xE9, name: "RIGHT$", comment: "RIGHT$" }
+    - { value: 0xEA, name: "MID$", comment: "MID$" }
