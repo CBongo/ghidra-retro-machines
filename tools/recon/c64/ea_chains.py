@@ -7,6 +7,8 @@ Usage:
         (data XOR $EA, without its load address); --ram compares it with a 64K RAM dump (vsf.py ram)
   python -I tools/recon/c64/ea_chains.py calls <image> T/S                  decode the stage and list its
         loader calls LDY #t / LDX #s / LDA #cmd / JSR $0200 (A, Y=track, X=sector, any order)
+  python -I tools/recon/c64/ea_chains.py start <image>                      PirateBusters 2.0: derive the first
+        chain's T/S from the drive stages on disk (35/13, then each stage it loads and runs)
 
 The drive code of both loader versions streams a chain by the ordinary T/S links, unencrypted on the wire:
 the first sector's bytes 2/3 are the load address and the data starts at byte 4, later sectors at byte 2; a
@@ -15,6 +17,15 @@ The C64 side XORs address and data with $EA.  Where a chain starts is set by the
 uploads from timer-keyed encrypted bytes (see pirateslayer_trace.py): PirateSlayer 3/0, PirateBusters 2.0
 (Bard's Tale I original) 1/1.  The first stage ($C000 on both Bard's Tales) then asks for the rest through
 the C64 entry $0200 with A = command, Y = track, X = sector.
+
+PirateBusters 2.0 start (`start`): the uploaded drive code reads 35/13, XORs bytes 4..259 with $AA into drive
+$0700 and runs it.  That stage checks a raw signature (track 37 on Bard's Tale I) and on a pass sets
+LDA #t STA $18 LDA #s STA $19 and JMP $0203 (load and run the next stage at t/s: 35/14), or, in the last stage,
+RTS with the start T/S in $18/$19 (fail paths load $18/$19 from memory instead: 33/0).  Back in the resident
+code, Ultimate Wizard's $0348 is INC $19 (start = pass T/S + 1 sector: 1/0 -> 1/1); Bard's Tale I's is
+LDA #1 STA $18 STA $19 (1/1 whatever the check said).  Both give pass T/S + 1 sector.  The resident code
+itself is not readable statically (LOADER uploads it from CIA-timer-keyed bytes).  A crack that replaces 35/13
+with LDA #1 STA $18 LDA #0 STA $19 RTS (uwizrd1p.d64) reads as the same start.
 """
 import os
 import sys
@@ -82,8 +93,29 @@ def calls(stage, load):
     return found
 
 
+def drive_start(img, t=35, s=13, depth=4):
+    """(start T/S, [stage T/S ...]) from the PirateBusters 2.0 drive stages; None when the pattern is absent."""
+    path = []
+    for _ in range(depth):
+        path.append((t, s))
+        code = bytes(b ^ 0xAA for b in d64.sector(img, t, s)[4:])
+        nxt = None
+        for i in range(len(code) - 10):
+            c = code[i:i + 11]
+            if c[0] == 0xA9 and c[2:4] == b"\x85\x18" and c[4] == 0xA9 and c[6:8] == b"\x85\x19":
+                if c[8:11] == b"\x4C\x03\x02":
+                    nxt = (c[1], c[5])
+                    break
+                if c[8] == 0x60:
+                    return (c[1], c[5] + 1), path
+        if nxt is None:
+            return None, path
+        t, s = nxt
+    return None, path
+
+
 def main(argv):
-    if len(argv) < 4:
+    if len(argv) < 3 or (len(argv) < 4 and argv[1] != "start"):
         print(__doc__)
         return 2
     cmd, img = argv[1], load_image(argv[2])
@@ -114,6 +146,13 @@ def main(argv):
                 except ValueError as e:
                     line += "   -> %s" % e
             print(line)
+    elif cmd == "start":
+        st, path = drive_start(img)
+        print("stages %s -> start %s" % (" ".join("%d/%d" % p for p in path),
+                                         "%d/%d" % st if st else "not found"))
+        if st:
+            load, data, cp = chain(img, *st)
+            print("chain %d/%d: %d blocks, load $%04X, %d bytes" % (*st, len(cp), load, len(data)))
     else:
         print(__doc__)
         return 2
