@@ -36,7 +36,9 @@ import ghidra.util.task.TaskMonitor;
  * one member {@code BOOT0#060800}: the sectors the Disk II boot ROM loads at {@code $0800}, see
  * {@link AppleBootImage}. Most commercial games boot their own loader and have no catalog, so
  * {@code dos33} and {@code prodos} show nothing for them. The member is a BIN at {@code $0800};
- * the Apple program loader starts it at {@code $0801}. Later stages are per-game.
+ * the Apple program loader starts it at {@code $0801}. When the boot sectors are a loader that
+ * {@link AppleBootStages} knows, the stage they read next is also a member, named
+ * {@code BOOT1_<entry>#06<load>} (grm-1.10.41).
  * <p>
  * The order is {@code .po} = ProDOS, anything else DOS, as {@code dos33} prefers. Track 0
  * sector 0 is the same sector in both orders, so a one-sector boot never depends on it.
@@ -56,12 +58,17 @@ public class AppleBootFileSystem extends AbstractFileSystem<byte[]> {
 			throws IOException {
 		super(fsFSRL, fsService);
 		this.provider = provider;
-		byte[] boot = AppleBootImage.recover(imageOf(provider));
+		AppleDskImage image = imageOf(provider);
+		byte[] boot = AppleBootImage.recover(image);
 		if (boot == null) {
 			throw new IOException("No Disk II boot sector on track 0");
 		}
 		sectors = boot.length / AppleDskImage.SECTOR_SIZE;
 		fsIndex.storeFile(AppleBootImage.MEMBER_NAME, 0, false, boot.length, boot);
+		int index = 1;
+		for (AppleBootStages.Stage s : AppleBootStages.recover(image, boot)) {
+			fsIndex.storeFile(s.name(), index++, false, s.data().length, s.data());
+		}
 	}
 
 	/** The image under the order its name implies, or null when it is not 140K. */
@@ -95,10 +102,18 @@ public class AppleBootFileSystem extends AbstractFileSystem<byte[]> {
 		FileAttributes result = new FileAttributes();
 		byte[] data = fsIndex.getMetadata(file);
 		if (data != null) {
-			result.add(NAME_ATTR, AppleBootImage.MEMBER_NAME);
+			String name = file.getName();
+			boolean stage = !AppleBootImage.MEMBER_NAME.equals(name);
+			result.add(NAME_ATTR, name);
 			result.add(SIZE_ATTR, (long) data.length);
 			result.add(FILE_TYPE_ATTR, FileType.FILE);
-			result.add("Boot sectors", sectors + " (track 0, physical 0-" + (sectors - 1) + ")");
+			if (!stage) {
+				result.add("Boot sectors",
+					sectors + " (track 0, physical 0-" + (sectors - 1) + ")");
+			}
+			else {
+				result.add("Boot stage", "read by the boot sectors' own loader (EA)");
+			}
 		}
 		return result;
 	}

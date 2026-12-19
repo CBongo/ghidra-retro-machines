@@ -1,0 +1,108 @@
+=== REALROM BEGIN ===
+REALROM program apple2_archon_boot1.bin
+REALROM sha256 f4b333e3417fbefe50ff6323d88e0f3ded51b1eb311ec25315b2f40e3aeefa53
+REALROM map machines/apple2e-enhanced.map
+REALROM block HIRES1_AUX 2000-3fff overlay=true file=false
+REALROM block HIRES1_MAIN 2000-3fff overlay=false file=false
+REALROM block INT_C3 c300-c3ff overlay=false file=false
+REALROM block INT_C8 c800-cfff overlay=true file=false
+REALROM block INT_CX_HI c400-c7ff overlay=true file=false
+REALROM block INT_CX_LO c100-c2ff overlay=true file=false
+REALROM block IO_PAGE c000-c0ff overlay=false file=false
+REALROM block LC1_AUX d000-dfff overlay=true file=false
+REALROM block LC1_MAIN d000-dfff overlay=true file=false
+REALROM block LC2_AUX d000-dfff overlay=true file=false
+REALROM block LC2_MAIN d000-dfff overlay=true file=false
+REALROM block LC_E_AUX e000-ffff overlay=true file=false
+REALROM block LC_E_MAIN e000-ffff overlay=true file=false
+REALROM block PRG_A000 a000-bfff overlay=false file=true
+REALROM block RAM_0200_AUX 0200-03ff overlay=true file=false
+REALROM block RAM_0200_MAIN 0200-03ff overlay=false file=false
+REALROM block RAM_0800_AUX 0800-1fff overlay=true file=false
+REALROM block RAM_0800_MAIN 0800-1fff overlay=false file=false
+REALROM block RAM_4000_AUX 4000-bfff overlay=true file=false
+REALROM block RAM_4000_MAIN_4000 4000-9fff overlay=false file=false
+REALROM block ROM_D000 d000-dfff overlay=false file=false
+REALROM block ROM_E000 e000-ffff overlay=false file=false
+REALROM block SLOTS_CX_HI c400-c7ff overlay=false file=false
+REALROM block SLOTS_CX_LO c100-c2ff overlay=false file=false
+REALROM block SLOT_C3 c300-c3ff overlay=true file=false
+REALROM block SLOT_C8 c800-cfff overlay=false file=false
+REALROM block TEXT1_AUX 0400-07ff overlay=true file=false
+REALROM block TEXT1_MAIN 0400-07ff overlay=false file=false
+REALROM block ZP_AUX 0000-01ff overlay=true file=false
+REALROM block ZP_MAIN 0000-01ff overlay=false file=false
+REALROM count blocks.total 30
+REALROM count blocks.overlay 16
+REALROM count instructions 336
+REALROM count functions 121
+REALROM count loaded.bytes 8192
+REALROM count loaded.undefinedBytes 6194
+REALROM count strings 131
+REALROM count softswitch.refs 18
+REALROM count bankComments 0
+REALROM count warnings 1
+REALROM count notes 0
+REALROM count symbols 288
+REALROM sample.entry a806
+REALROM sample.softswitch bc37 -> c0ec READ
+REALROM sample.softswitch bc41 -> c0ec READ
+REALROM sample.softswitch bc4b -> c0ec READ
+REALROM sample.softswitch bc5a -> c0ec READ
+REALROM sample.softswitch bc71 -> c0ec READ
+REALROM sample.softswitch bc87 -> c0ec READ
+REALROM sample.softswitch bc9b -> c0ec READ
+REALROM sample.softswitch bcb0 -> c0ec READ
+REALROM sample.softswitch bcc2 -> c0ec READ
+REALROM sample.softswitch bcf9 -> c080 DATA
+REALROM sample.softswitch bd0d -> c081 DATA
+REALROM sample.softswitch bd2c -> c0ec READ
+REALROM sample.softswitch bd36 -> c0ec READ
+REALROM sample.softswitch bd41 -> c0ec READ
+REALROM sample.softswitch bd4e -> c0ec READ
+REALROM sample.softswitch bd56 -> c0ec READ
+REALROM sample.softswitch bd68 -> c0ec READ
+REALROM sample.softswitch bd72 -> c0ec READ
+REALROM sample.warn 0000 [no bank-switch write observed] Board declares 2 bank-switch mechanism(s) [soft-switch] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
+REALROM sample.symbol 03d0 DOS_WRM IMPORTED primary=true
+REALROM sample.symbol 03d3 DOS_CLD IMPORTED primary=true
+REALROM sample.symbol 03d6 DOS_FM IMPORTED primary=true
+REALROM sample.symbol 03d9 DOS_RWTS IMPORTED primary=true
+REALROM sample.symbol 03dc DOS_LOCFPL IMPORTED primary=true
+REALROM sample.symbol 03e3 DOS_LOCRPL IMPORTED primary=true
+REALROM sample.symbol 03ea DOS_CHARIO IMPORTED primary=true
+REALROM sample.symbol 03f0 BRKV IMPORTED primary=true
+REALROM sample.symbol 03f2 SOFTEV IMPORTED primary=true
+REALROM sample.symbol 03f4 PWREDUP IMPORTED primary=true
+REALROM sample.symbol 03f5 AMPERV IMPORTED primary=true
+REALROM sample.symbol 03f8 USRADR IMPORTED primary=true
+REALROM sample.symbol 03fb NMI_JMP IMPORTED primary=true
+REALROM sample.symbol 03fe IRQLOC IMPORTED primary=true
+REALROM sample.symbol 05f8 DOS_BOOT_SLOT IMPORTED primary=true
+REALROM sample.symbol a806 entry IMPORTED primary=true
+REALROM sample.symbol aa60 DOS_FILE_LENGTH IMPORTED primary=true
+REALROM sample.symbol aa72 DOS_FILE_ADDRESS IMPORTED primary=true
+REALROM sample.symbol b7b5 RWTS_ENTRY IMPORTED primary=true
+REALROM sample.symbol b7e8 RWTS_PARAM_BLOCK IMPORTED primary=true
+REALROM sample.symbol b7e9 RWTS_SLOT_NUM IMPORTED primary=true
+REALROM sample.symbol b7ea RWTS_DRIVE_NUM IMPORTED primary=true
+REALROM sample.symbol b7eb RWTS_VOL_EXP IMPORTED primary=true
+REALROM sample.symbol b7ec RWTS_TRACK_NUM IMPORTED primary=true
+REALROM sample.symbol b7ed RWTS_SECTOR_NUM IMPORTED primary=true
+REALROM sample.symbol b7ee RWTS_DCT IMPORTED primary=true
+REALROM sample.symbol b7f0 RWTS_BUF IMPORTED primary=true
+REALROM sample.symbol b7f3 RWTS_PARTIAL_COUNT IMPORTED primary=true
+REALROM sample.symbol b7f4 RWTS_CMD_CODE IMPORTED primary=true
+REALROM sample.symbol b7f5 RWTS_ERR_CODE IMPORTED primary=true
+REALROM sample.symbol b7f6 RWTS_VOL_FOUND IMPORTED primary=true
+REALROM sample.symbol b7f7 RWTS_SLOT_FOUND IMPORTED primary=true
+REALROM sample.symbol b7f8 RWTS_DRIVE_FOUND IMPORTED primary=true
+REALROM sample.symbol bf00 MLI IMPORTED primary=true
+REALROM sample.symbol bf03 P8_JSPARE IMPORTED primary=true
+REALROM sample.symbol bf06 P8_DATETIME IMPORTED primary=true
+REALROM sample.symbol bf09 P8_SYSERR IMPORTED primary=true
+REALROM sample.symbol bf0c P8_SYSDEATH IMPORTED primary=true
+REALROM sample.symbol bf0f P8_SERR IMPORTED primary=true
+REALROM sample.symbol bf10 P8_DEVADR01 IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 288
+=== REALROM END ===

@@ -243,9 +243,8 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		int length = (int) Math.min(file.dataLength(), RAW_MAX_LENGTH);
 		byte[] data = provider.readBytes(file.dataOffset(), length);
 		int entry = file.kind() == AppleProgramFile.Kind.SYS ? (int) AppleProgramFile.SYS_ADDRESS
-				: AppleBootImage.isBootMember(AppleProgramFile.nameOf(provider)) &&
-					file.loadAddress() == AppleBootImage.LOAD_ADDRESS ? AppleBootImage.ENTRY
-							: (int) file.loadAddress();
+				: bootEntry(AppleProgramFile.nameOf(provider), file.loadAddress(),
+					file.dataLength());
 		return AppleMachineEvidence.classify(data, (int) file.loadAddress(), entry, container,
 			type);
 	}
@@ -526,14 +525,16 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				log.appendMsg("zero-length Apple program: built the memory map; no bytes to place");
 			}
 			else {
-				boolean boot = file != null && file.kind() == AppleProgramFile.Kind.BIN &&
-					loadAddr == AppleBootImage.LOAD_ADDRESS &&
-					AppleBootImage.isBootMember(AppleProgramFile.nameOf(provider));
-				if (boot) {
+				boolean bin = file != null && file.kind() == AppleProgramFile.Kind.BIN;
+				String name = AppleProgramFile.nameOf(provider);
+				boolean boot = bin && AppleBootStages.isStageMember(name);
+				if (boot && loadAddr == AppleBootImage.LOAD_ADDRESS &&
+					AppleBootImage.isBootMember(name)) {
 					markBootCount(program, loaded, log);
 				}
-				labelEntry(program, file, boot ? AppleBootImage.ENTRY : loadAddr, loaded, log);
-				if (!boot && file != null && file.kind() == AppleProgramFile.Kind.BIN) {
+				labelEntry(program, file,
+					boot ? bootEntry(name, loadAddr, dataLength) : loadAddr, loaded, log);
+				if (!boot && bin) {
 					noteBetterLoadAddress(program, provider.readBytes(dataOffset, dataLength),
 						loadAddr, loaded, log);
 				}
@@ -545,6 +546,15 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				gdtMgr.close();
 			}
 		}
+	}
+
+	/**
+	 * Where a boot member starts (grm-1.10.7, grm-1.10.41): the entry its name gives when that
+	 * lies inside the data, else the load address.
+	 */
+	static int bootEntry(String name, long loadAddress, long length) {
+		int entry = AppleBootStages.entryOf(name);
+		return entry >= loadAddress && entry < loadAddress + length ? entry : (int) loadAddress;
 	}
 
 	/**
