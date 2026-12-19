@@ -367,15 +367,7 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-*(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push and 6.8 vice-mcp are answered; see `## Answered`.)*
-
-- [ ] **6.7 Image your original Bard's Tale as a `.g64`** (`grm-i5zg`). The C64 PirateSlayer boot
-      (the `EA` + `LOADER` pair, banner "PIRATESLAYER BOOT PROGRAMMED BY KRIS HATLELID") is on
-      the cracks in `H:/emulators/c64/d64`, but a crack may have rewritten the protection, and
-      Bard's Tale I there (`BTI.D64`) is a file crack with no loader left at all. A `.g64` of the
-      original disk keeps the track format the protection checks. Put it in a directory listed in
-      `GRM_C64_ROM_DIR` (or say where it is). Work on Bard's Tale II disk 1 (`BT2-1.D64`) goes
-      ahead meanwhile.
+*(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 
 ---
 
@@ -548,3 +540,4 @@ Agents don't write into your ROM library or other personal directories.
 | Approve the project hierarchy layout (4.x): the 17 Java packages, the size caps, the tools/banktest layout? | **Approved (owner, 2026-12-17), with two adjustments.** Packages and caps (Java aim 10-25, cap 30; scripts aim 10-20) stand as proposed. Tests live in a parallel test tree mirroring the main packages (the usual Java idiom): no test-only package, so the shared test bases go to the test tree's `retromachines.support`. `dis6502.py` moves into `tools/banktest/py/` with its citations updated. **Do not re-propose the grouping or the caps.** | `grm-isaz` |
 | Let the game-music-extraction submodule push without a login prompt (6.5)? | **Done (owner, 2026-12-19).** `git config --global url."git@github.com:CBongo/".pushInsteadOf "https://github.com/CBongo/"` is set: pushes go over SSH, fetches stay HTTPS, and the committed `.gitmodules` keeps its HTTPS URL for anonymous clones. **Do not change `.gitmodules` to the SSH URL.** | `grm-1.10.22.1` |
 | Install vice-mcp so an agent can drive VICE live (6.8)? | **Installed (owner, 2026-12-19)** in the machine-local `HeadlessVICE-windows-x86_64` folder. No Claude harness config is needed: the agent starts it on demand (`tools/recon/c64/vice_mcp.py start`, 127.0.0.1 only, empty config) and calls it over HTTP. Checked on Bard's Tale II: it boots through the UCF intro to the game with the registers the trace gives. Its snapshots use post-3.10 module names (MAINC64CPU 1.5, VIC-IISC 1.4), and it exposes no drive CPU, so drive code still comes from snapshots. Research only: **do not make the importer or the real-ROM tier depend on it.** | `grm-e9uf` |
+| Image your original Bard's Tale as a `.g64` (6.7)? | **Done (owner, 2026-12-19):** side 1 as the machine-local `bardstale1boot.g64` in the C64 folder. It carries **PirateBusters 2.0** (Hatlelid and Pickell; same `EA` as Ultimate Wizard), a later version than the PirateSlayer on Marble Madness and Bard's Tale II, so it is not the uncracked PirateSlayer the item hoped for. Boot status in VICE is being checked. | `grm-i5zg` |
