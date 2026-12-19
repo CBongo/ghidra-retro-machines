@@ -2,13 +2,15 @@
 
 Bead grm-i5zg.  Usage:
   python -I tools/recon/c64/pirateslayer_trace.py <image.d64> [--kernal F] [--basic F] [--steps N]
-                                                  [--dump DIR] [--first-file EA] [--sys HEX] [--key HEX]
+                                                  [--dump DIR] [--first-file EA] [--sys HEX] [--key HEX] [--stop-at HEX]
                                                   [--serve-sectors [--loader-fix]] [--timer-phase N] [--dis ADDR:LEN[,ADDR:LEN]]  (hex; disassemble final memory)
   --serve-sectors: after the drive code is uploaded, do not stop at the custom loader's serial bit-bang;
   the C64 routines that clock bytes on the bus ($FD85/$FD87 receive, $FDE3 send, entered by PC) are replaced
   by tools/recon/c64/ea_drive.py, a model of the uploaded drive program that serves T/S chains from the .d64
   (protocol: see that file's docstring).  Each transfer is logged; the run goes on until the next
   unhandled stop.  Addresses are those of EA's loader in $FB00-$FFFF (MARBMAD1, BT2-1 share them).
+  --stop-at HEX: stop (before executing it) the first time the CPU is at that PC outside the KERNAL;
+  --dump then holds the machine as a VICE snapshot taken at the same PC would (grm-hqa cross-check).
   --loader-fix: also overwrite the five bytes of the loader this CIA model decrypts wrongly (LOADER_FIX
   below) with what WinVICE 2.4 x64sc holds there when the loader first writes $DD00 (PC=$FC71).  The model
   gets 5 of ~4000 bytes wrong, all at a CIA timer reload (latch $504B) straddling the loop's two timer
@@ -186,6 +188,8 @@ def petscii_name(b):
 
 
 class C64(Machine):
+    stop_at = None
+
     def __init__(self, img, kernal, basic, dump):
         super().__init__(None)
         self.ram = bytearray(0x10000)
@@ -442,6 +446,8 @@ class C64(Machine):
     def before_exec(self, pc):
         self.cur_pc = pc
         self.cur_op = self.peek(pc)
+        if pc == self.stop_at and self.steps > 1 and not self.in_kernal(pc):
+            raise Stop("--stop-at: about to execute PC=$%04X" % pc)
         self.ring.append(pc)
         if len(self.ring) > 40:
             del self.ring[0]
@@ -805,7 +811,7 @@ def main(argv):
         args.remove("--loader-fix")
     opts = {"--kernal": None,
             "--basic": None,
-            "--steps": "20000000", "--dump": None, "--dis": None, "--timer-phase": "2", "--first-file": "EA", "--sys": None, "--key": None}
+            "--steps": "20000000", "--dump": None, "--dis": None, "--timer-phase": "2", "--first-file": "EA", "--sys": None, "--key": None, "--stop-at": None}
     for k in list(opts):
         if k in args:
             i = args.index(k)
@@ -822,6 +828,7 @@ def main(argv):
         basic = f.read()
     m = C64(img, kernal, basic, opts["--dump"])
     m.key = int(opts["--key"], 16) if opts["--key"] else None
+    m.stop_at = int(opts["--stop-at"], 16) if opts["--stop-at"] else None
     m.serve_enabled = serve
     m.loader_fix = loader_fix
     m.getin_polls = 0
