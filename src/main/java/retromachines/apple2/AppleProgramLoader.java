@@ -37,6 +37,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.lang.LanguageCompilerSpecPair;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
@@ -83,7 +84,10 @@ import retromachines.support.RetroAnalysisDefaults;
  * as DOS 3.3 and ProDOS {@code BLOAD}/{@code BRUN name,A$addr} do. A game that names every
  * address in its load commands can leave stale ones in its headers: Ultima IV's {@code BOOT}
  * runs {@code BRUN ULT4,A$4000} on a file whose header says {@code $2800} (grm-1.10.35). Any
- * other kind (SYS, BAS) refuses the option rather than ignoring it.
+ * other kind (SYS, BAS) refuses the option rather than ignoring it. When a BIN's own call
+ * targets fit another base far better than where it is placed, the import says so in a Warning
+ * bookmark at the entry and in the log, naming this option; it never moves the image itself
+ * (grm-1.10.37, {@link AppleLoadAddressFit}).
  */
 public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 
@@ -519,6 +523,10 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			}
 			else {
 				labelEntry(program, file, loadAddr, loaded, log);
+				if (file != null && file.kind() == AppleProgramFile.Kind.BIN) {
+					noteBetterLoadAddress(program, provider.readBytes(dataOffset, dataLength),
+						loadAddr, loaded, log);
+				}
 			}
 			saveRomPreferences(settings);
 		}
@@ -526,6 +534,33 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			if (gdtMgr != null) {
 				gdtMgr.close();
 			}
+		}
+	}
+
+	/** Bookmark category of the load-address note. */
+	static final String LOAD_ADDRESS_FIT_CATEGORY = "Apple Load Address";
+
+	/**
+	 * A BIN whose own call targets fit another base far better than where it was placed gets a
+	 * note (grm-1.10.37), as a Warning bookmark at the entry and in the log. The image is never
+	 * moved: the {@code Load address} option does that, like {@code BRUN name,A$addr}.
+	 */
+	private static void noteBetterLoadAddress(Program program, byte[] data, long loadAddr,
+			List<LoadedSlice> loaded, MessageLog log) {
+		AppleLoadAddressFit.Better fit = AppleLoadAddressFit.better(data, (int) loadAddr);
+		if (fit == null) {
+			return;
+		}
+		String text = String.format("This file's call targets fit load address $%04X (%d of %d " +
+			"follow an RTS) far better than $%04X (%d of %d); a loader may run it there. To " +
+			"place it so, reimport with %s %04X (%s %04X).", fit.best().base(), fit.best().hits(),
+			fit.best().inRange(), loadAddr, fit.placed().hits(), fit.placed().inRange(),
+			LOAD_ADDRESS_OPTION_NAME, fit.best().base(), LOAD_ADDRESS_CMD_ARG, fit.best().base());
+		log.appendMsg(text);
+		Address addr = resolvePrgAddress(program, loadAddr, loaded);
+		if (addr != null) {
+			program.getBookmarkManager()
+					.setBookmark(addr, BookmarkType.WARNING, LOAD_ADDRESS_FIT_CATEGORY, text);
 		}
 	}
 

@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Test;
@@ -31,7 +32,11 @@ import org.junit.Test;
 import ghidra.app.util.Option;
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
+import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loader.ImporterSettings;
+import ghidra.program.database.ProgramDB;
+import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractBundledLanguageTest;
 /** Recognition of Apple II program files (bead grm-1.10.4): name suffix, AppleSingle, claims. */
@@ -234,5 +239,52 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertTrue(validateWithAddress("U_LT4#062800", 16, "zz").contains("not a hex address"));
 		assertTrue(validateWithAddress("PRODOS#FF2000", 16, "4000").contains("BIN file's address only"));
 		assertTrue(validateWithAddress("HELLO#FC0801", 16, "4000").contains("BIN file's address only"));
+	}
+
+	/** A BIN assembled for $4000: 32 routines of JSR next / NOPs / RTS. */
+	private static byte[] codeFor(int base) {
+		byte[] d = new byte[1 + 32 * 8];
+		d[0] = 0x60;
+		for (int r = 0; r < 32; r++) {
+			int at = 1 + r * 8;
+			int next = base + 1 + ((r + 1) % 32) * 8;
+			d[at] = 0x20;
+			d[at + 1] = (byte) next;
+			d[at + 2] = (byte) (next >> 8);
+			Arrays.fill(d, at + 3, at + 7, (byte) 0xEA);
+			d[at + 7] = 0x60;
+		}
+		return d;
+	}
+
+	private List<String> loadAddressNotes(String name, byte[] bytes) throws Exception {
+		ProgramDB program =
+			newBuilder("Test", "6502:LE:16:nmos").getProgram();
+		MessageLog log = new MessageLog();
+		var settings = new ImporterSettings(provider(name, bytes),
+			name, null, null, false, null, new ArrayList<>(), new Object(), log,
+			TaskMonitor.DUMMY);
+		inTxCommitOnSuccess(program, "load", () -> new AppleProgramLoader().load(program, settings));
+		List<String> notes = new ArrayList<>();
+		program.getBookmarkManager()
+				.getBookmarksIterator()
+				.forEachRemaining(bm -> {
+					if (AppleProgramLoader.LOAD_ADDRESS_FIT_CATEGORY.equals(bm.getCategory())) {
+						notes.add(String.format("%04X %s", bm.getAddress().getOffset(),
+							bm.getComment()));
+					}
+				});
+		return notes;
+	}
+
+	/** grm-1.10.37: a stale BIN header is noted at the entry, naming the better base; never moved. */
+	@Test
+	public void staleBinHeaderGetsALoadAddressNote() throws Exception {
+		List<String> notes = loadAddressNotes("GAME#062800", codeFor(0x4000));
+		assertEquals(notes.toString(), 1, notes.size());
+		assertTrue(notes.get(0), notes.get(0).startsWith("2800 "));
+		assertTrue(notes.get(0), notes.get(0).contains("$4000 (32 of 32"));
+		assertTrue(notes.get(0), notes.get(0).contains("-loader-loadAddress 4000"));
+		assertTrue(loadAddressNotes("GAME#064000", codeFor(0x4000)).isEmpty());
 	}
 }

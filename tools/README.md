@@ -36,6 +36,7 @@ hardcoded.
 | Where is a pinned row's ROM image; decode its bytes | `banktest/py/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
 | What file system and sector order is an Apple II disk image | `recon/apple2/apple2_images.py <dir>` |
 | List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
+| Does an Apple II binary run somewhere other than its header says (score load bases by JSR/JMP targets after an RTS); corpus-wide check of the loader's note | `recon/apple2/load_base_fit.py <bin> <base> \| --dsk <img> \| --corpus <dir...>` |
 | Which JSR print routines take an inline zero-terminated PETSCII string, across a C64/PET corpus | `recon/inline_string_scan.py [--min-sites N] <dirs>` |
 | Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/apple2/ea_apple_sector_xor.py decrypt\|keys` |
 | Decode the Apple ACS song bytecode (speaker or Mockingboard) in playback order | `recon/apple2/acs_apple_song.py <img@base> [song ...]` |
