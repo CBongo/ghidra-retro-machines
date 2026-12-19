@@ -377,6 +377,16 @@ Agents don't write into your ROM library or other personal directories.
       `GRM_C64_ROM_DIR` (or say where it is). Work on Bard's Tale II disk 1 (`BT2-1.D64`) goes
       ahead meanwhile.
 
+- [ ] **6.8 Install vice-mcp and register it as an MCP server** (`grm-e9uf`). It is a fork of VICE
+      with an MCP server built in (https://github.com/barryw/vice-mcp, GPL v2), so an agent can
+      drive the emulator live (memory, checkpoints, stepping, key input, snapshots) instead of only
+      the scripted break/dump/quit of `tools/recon/c64/vice_snap.py`. It is an opt-in research
+      harness only, never a dependency of the importer or the real-ROM tier. (1) Download its
+      Windows release (headless) to a machine-local folder of your choice. (2) Start it with
+      its MCP server on `127.0.0.1` (default port 6520; keep it off `0.0.0.0`, since it has no
+      TLS and the token is optional), and add the server to your Claude MCP config. (3) Tell the
+      agent where it is and how it is started; the bead lists the first checks.
+
 - [ ] **6.5 Let the game-music-extraction submodule push without a login prompt** (`grm-1.10.22.1`).
       `.gitmodules` gives it an HTTPS URL, and this machine has no HTTPS credentials for GitHub,
       so `git push` in `external/game-music-extraction` fails (2026-12-13; the agent pushed to the
