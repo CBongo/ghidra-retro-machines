@@ -3,7 +3,16 @@
 Bead grm-i5zg.  Usage:
   python -I tools/recon/c64/pirateslayer_trace.py <image.d64> [--kernal F] [--basic F] [--steps N]
                                                   [--dump DIR] [--first-file EA] [--sys HEX] [--key HEX]
-                                                  [--timer-phase N] [--dis ADDR:LEN[,ADDR:LEN]]  (hex; disassemble final memory)
+                                                  [--serve-sectors [--loader-fix]] [--timer-phase N] [--dis ADDR:LEN[,ADDR:LEN]]  (hex; disassemble final memory)
+  --serve-sectors: after the drive code is uploaded, do not stop at the custom loader's serial bit-bang;
+  the C64 routines that clock bytes on the bus ($FD85/$FD87 receive, $FDE3 send, entered by PC) are replaced
+  by tools/recon/c64/ea_drive.py, a model of the uploaded drive program that serves T/S chains from the .d64
+  (protocol: see that file's docstring).  Each transfer is logged; the run goes on until the next
+  unhandled stop.  Addresses are those of EA's loader in $FB00-$FFFF (MARBMAD1, BT2-1 share them).
+  --loader-fix: also overwrite the five bytes of the loader this CIA model decrypts wrongly (LOADER_FIX
+  below) with what WinVICE 2.4 x64sc holds there when the loader first writes $DD00 (PC=$FC71).  The model
+  gets 5 of ~4000 bytes wrong, all at a CIA timer reload (latch $504B) straddling the loop's two timer
+  reads; they make the loader skip its own command store, so nothing is transferred without them.
   --timer-phase N (default 2 = the 6526 start delay: a timer counts from 2 cycles after the control write) shifts when a started CIA timer begins counting; other values show how
   sensitive a timer-keyed decryption is to the exact start delay; never use it to fix a result.
 
@@ -32,6 +41,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "apple2"))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "banktest", "py"))
 import dis6502 as D  # noqa: E402
 import d64  # noqa: E402
+import ea_drive  # noqa: E402
 from ea_boot_trace import Machine, Stop  # noqa: E402
 
 KERNAL_NAMES = {
@@ -146,6 +156,11 @@ class Cia:
             self.ctl[t] = v & ~0x10
 
 
+# addr -> byte: x64sc 2.4 memory at the first $DD00 write (PC=$FC71) differs from this trace's
+# decryption at exactly these places (outside runtime state): LDA/STA at $FC3F, BVS at $FDDB, $FE10
+# operand, JSR at $FE3A, a table byte at $F9A0.
+LOADER_FIX = {0xFC3F: 0x8D, 0xFDDB: 0x70, 0xFE10: 0xFB, 0xFE3A: 0x20, 0xF9A0: 0x03}
+SERVE_PCS = (0xFC3E, 0x0073, 0xFD85, 0xFD87, 0xFDE3)
 STUB = 0xC000
 STUB_END = 0xC200
 STUB_DONE = 0xC0F0
@@ -222,6 +237,11 @@ class C64(Machine):
         self.low_stores = {}
         self.drive_uploads = []     # (addr, bytes)
         self.prev_in_rom = False
+        self.spin = 0
+        self.serve_enabled = False
+        self.loader_fix = False
+        self.serve = None           # ea_drive.EADrive when --serve-sectors
+        self.xfer_log = []
 
     # ---- logging
     def say(self, msg):
@@ -332,7 +352,7 @@ class C64(Machine):
                     self.say("  CIA write $%04X = $%02X at PC=$%04X (cycle %d)" % (a, v, self.cur_pc, self.cycles))
             if 0xDD00 <= a < 0xDE00 and (a & 0x0F) == 0:
                 # bits 3-5 are the serial lines (ATN/CLK/DATA out); bits 0-1 are the VIC bank
-                if v & 0x38 and (v & 0x38) != self.dd00_last & 0x38:
+                if v & 0x38 and (v & 0x38) != self.dd00_last & 0x38 and self.serve is None:
                     raise Stop("serial bit-bang: write of $%02X to $DD00 at PC=$%04X" % (v, self.cur_pc))
                 self.dd00_last = v
             return
@@ -428,6 +448,16 @@ class C64(Machine):
         if pc == STUB_DONE:
             raise Stop("LOAD returned into the stub: the autostart model is wrong "
                        "(a=$%02X x=$%02X y=$%02X)" % (self.a, self.x, self.y))
+        if self.serve is not None and not self.in_kernal(pc) and pc in SERVE_PCS:
+            if self.serve_hook(pc):
+                return True
+        if len(self.ring) >= 3 and self.ring[-3] == pc:
+            self.spin += 1
+            if self.spin > 200000:
+                raise Stop("two-instruction wait loop at PC=$%04X for %d rounds (a RAM flag that an "
+                           "interrupt or the drive would set; IRQs are not modelled)" % (pc, self.spin))
+        else:
+            self.spin = 0
         rom = self.rom_visible(pc)
         stub = STUB <= pc < STUB_END
         if self.prev_in_rom and not rom and not stub:
@@ -560,6 +590,56 @@ class C64(Machine):
         return "  name=%r SA=$%02X dev=%d A=%d X/Y=$%04X" % (
             self.fname, self.ram[0xB9], self.ram[0xBA], self.a, self.x | self.y << 8)
 
+    def start_drive_model(self):
+        mem = bytearray(0x800)
+        for addr, body in self.drive_uploads:
+            mem[addr:addr + len(body)] = body
+        # the start T/S the (cracked) protection routine leaves: LDA #t STA $06 LDA #s STA $07 at $060B
+        k = bytes(mem[0x60B:0x613])
+        if k[0] != 0xA9 or k[2:4] != b"\x85\x06" or k[4] != 0xA9 or k[6:8] != b"\x85\x07":
+            raise Stop("drive model: uploaded drive code does not match the known layout at $060B: %s" % k.hex(" "))
+        if self.loader_fix:
+            for a, b in LOADER_FIX.items():
+                self.say("  loader fix: $%04X $%02X -> $%02X" % (a, self.ram[a], b))
+                self.ram[a] = b
+        self.serve = ea_drive.EADrive(self.d64, self.say, (k[1], k[5]))
+        self.say("  drive model started: chain from track %d sector %d, %d blocks queued, %d bytes"
+                 % (k[1], k[5], len(self.serve.blocks), len(self.serve.out)))
+
+    # ---- --serve-sectors: replace the loader's bit-bang routines by PC
+    def serve_hook(self, pc):
+        drv = self.serve
+        try:
+            if pc == 0xFC3E:
+                self.say("  loader call: A=$%02X X=$%02X Y=$%02X  (cmd/mode A, sector X, track Y)" % (self.a, self.x, self.y))
+                return False
+            if pc == 0x0073 and self.peek(0x73) == 0xA9:
+                self.say("  loader jumps to $%04X (after $0073 stub: LDA #$37 STA $01 JMP)" %
+                         (self.peek(0x78) | self.peek(0x79) << 8))
+                return False
+            if pc in (0xFD85, 0xFD87):
+                y = 0 if pc == 0xFD85 else self.y
+                n = 256 - y
+                data = drv.recv(n)
+                for i, b in enumerate(data):
+                    self.ram[0xFB3E + y + i] = b
+                    self.written[0xFB3E + y + i] = 1
+                self.xfer_log.append(("recv", n, data[:4].hex(" ")))
+                if n > 1:
+                    self.say("  C64 receives %d bytes: %s ..." % (n, data[:8].hex(" ")))
+                self.y = 0
+                return self.ret(data[-1])
+            if pc == 0xFDE3:
+                n = 256 - self.y
+                data = bytes(self.ram[0xFB3E + self.y + i] for i in range(n))
+                self.say("  C64 sends %d byte(s): %s" % (n, data[:8].hex(" ")))
+                drv.send(data)
+                self.y = 0
+                return self.ret(data[-1])
+        except ea_drive.DriveStop as e:
+            raise Stop("drive model: %s" % e) from None
+        return False
+
     # ---- serial bus
     def ret(self, a=None):
         if a is not None:
@@ -633,6 +713,8 @@ class C64(Machine):
             self.say("  DRIVE M-W $%04X count %d: %s" % (addr, cnt, body.hex(" ")))
         elif data[:3] == b"M-E" and len(data) >= 5:
             self.say("  DRIVE M-E $%04X" % (data[3] | data[4] << 8))
+            if self.serve_enabled and (data[3] | data[4] << 8) == 0x0300:
+                self.start_drive_model()
         elif data[:3] == b"M-R" and len(data) >= 5:
             self.say("  DRIVE M-R $%04X count %s" % (data[3] | data[4] << 8,
                                                      data[5] if len(data) > 5 else "?"))
@@ -715,6 +797,12 @@ def rom_path(name):
 
 def main(argv):
     args = list(argv[1:])
+    serve = "--serve-sectors" in args
+    if serve:
+        args.remove("--serve-sectors")
+    loader_fix = "--loader-fix" in args
+    if loader_fix:
+        args.remove("--loader-fix")
     opts = {"--kernal": None,
             "--basic": None,
             "--steps": "20000000", "--dump": None, "--dis": None, "--timer-phase": "2", "--first-file": "EA", "--sys": None, "--key": None}
@@ -734,6 +822,8 @@ def main(argv):
         basic = f.read()
     m = C64(img, kernal, basic, opts["--dump"])
     m.key = int(opts["--key"], 16) if opts["--key"] else None
+    m.serve_enabled = serve
+    m.loader_fix = loader_fix
     m.getin_polls = 0
     for c in m.cia.values():
         c.phase = int(opts["--timer-phase"])
