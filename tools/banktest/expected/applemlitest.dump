@@ -1,4 +1,7 @@
 CALL 2000 fall=2006 command=byte/1 pointer=pointer16/2 decodedOver=false comment=MLI OPEN ref=true block=ProdosOpenParams/len6/MLI OPEN parameter block
 CALL 2008 fall=200e command=byte/1 pointer=pointer16/2 decodedOver=false comment=MLI READ ref=true block=ProdosReadParams/len8/MLI READ parameter block
 CALL 200E fall=2014 command=byte/1 pointer=pointer16/2 decodedOver=false comment=MLI $E7 ref=true block=byte/len1/MLI $E7 parameter block
-RESUME 2006=code 2008=code 200E=code 2014=code 2018=code
+CALL 2060 fall=2066 command=byte/1 pointer=pointer16/2 decodedOver=false comment=SmartPort STATUS ref=true block=SmartportStatusParams/len5/SmartPort STATUS parameter block
+CALL 2066 fall=206c command=byte/1 pointer=pointer16/2 decodedOver=false comment=SmartPort CONTROL ref=true block=SmartportControlParams/len5/SmartPort CONTROL parameter block
+CALL 206C fall=2072 command=byte/1 pointer=pointer16/2 decodedOver=false comment=SmartPort READ_BLOCK ref=true block=SmartportBlockParams/len7/SmartPort READ_BLOCK parameter block
+RESUME 2006=code 2008=code 200E=code 2014=code 2018=code 2060=code 2072=code

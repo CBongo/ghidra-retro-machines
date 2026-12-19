@@ -104,3 +104,26 @@ symbols:
       - { addr: 0xC028, name: ROMBANK, kind: label, comment: "ANY ACCESS: toggle between the two 16 KiB ROM banks ($C100-$FFFF)" }
       # Not in apple2-common's apple2-io: the IIgs has STATEREG at $C068 (grm-1.10.36).
       - { addr: 0xC068, name: TAPEIN_MIRROR, kind: label, comment: "$C068-$C06F repeat $C060-$C067" }
+
+# SmartPort (grm-1.10.39). The IIc's built-in SmartPort is slot 5, entered at $C50D: JSR $C50D,
+# then .byte command / .word parameter-list, returning to JSR+6. Owner ruling 2026-12-18: IIc only.
+# Elsewhere the entry is $Cn00 + ($CnFF) + 3 and is per card, so modelling every slot at $Cn0D
+# would misread an ordinary JSR on a machine whose card differs. Types are in apple2-common.
+inline_calls:
+  - addr: 0xC50D
+    name: SmartPort
+    args:
+      - { name: command, type: byte, enum: SmartportCommand }
+      - name: params
+        type: pointer
+        target_types:
+          STATUS: SmartportStatusParams
+          CONTROL: SmartportControlParams
+          READ_BLOCK: SmartportBlockParams
+          WRITE_BLOCK: SmartportBlockParams
+          FORMAT: SmartportUnitParams
+          INIT: SmartportUnitParams
+          OPEN: SmartportUnitParams
+          CLOSE: SmartportUnitParams
+          READ: SmartportCharParams
+          WRITE: SmartportCharParams

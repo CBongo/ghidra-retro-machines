@@ -956,7 +956,11 @@ inline_calls:
   `JSL $E100A8` entry (2-byte command, 4-byte pointer) adds type names and nothing else.
 - `enum:` (byte or word args only) names a `types:` entry of `kind: enum` with inline `values:`;
   `MapCompiler` resolves it into the compiled entry's `names` (value to member), so the analyzer
-  needs no type archive. Enums built from `source:`/`lists:` are not supported here yet.
+  needs no type archive. The enum may instead be built from `source: <file>.yaml` + `lists: [...]`
+  like any `kind: enum` (grm-1.10.39): `MapCompiler` reads the source file (path relative to the
+  descriptor's directory) and concatenates the named lists, so a SmartPort-style shared command table
+  needs no inline copy. A missing source file, a source with no `lists:` map, a `source:` without
+  `lists:`, or an unknown list name is a compile error.
 - `target_types:` (pointer args only) maps a member name of the call's first enum argument to a
   `kind: struct` entry of `types:`. `MapCompiler` rejects it on a non-pointer, with no earlier enum
   argument, with a key that is not a member of that enum, or naming a type that is not a struct;
@@ -964,6 +968,13 @@ inline_calls:
   ProDOS 8 fragment declares one struct per MLI command (`ProdosOpenParams` ... `ProdosGetTimeParams`,
   each starting `param_count`; 3-byte fields such as the mark and EOF are `size: 3`, which
   `GdtBuilder` builds as `byte[3]`).
+- SmartPort (grm-1.10.39) is the same form: a `JSR` to the slot firmware's SmartPort entry
+  (`$Cn00` + the offset in `$CnFF` + 3), `.byte command`, `.word parameter-list`, returning to
+  `JSR+6`. The entry offset is per card and slot ROMs are rarely loaded, so only `machines/apple2c.yaml`
+  declares it, at `$C50D` (the IIc's built-in SmartPort, slot 5; owner ruling 2026-12-18). Other
+  machines wait for a rule that reads `$CnFF` from a loaded slot ROM. The command enum `SmartportCommand` comes from
+  `machines/generated/apple2-smartport.yaml` via `source:`/`lists:`; the five parameter-list structs
+  (`SmartportStatusParams` ... `SmartportCharParams`) bind through `target_types`.
 - The call instruction is any `JSR` whose target is `addr` (not a `JMP`).
 - Compile errors: a missing, out-of-range or duplicate `addr`; empty or missing `args`; an unknown
   `type`; an `enum:` that names no `types:` entry, a non-enum entry, or a pointer argument.
@@ -977,7 +988,7 @@ an EOL comment (`MLI OPEN`, or `MLI $E7` for a value the enum lacks), a `pointer
 and an undefined target in initialized memory is typed and commented (`MLI OPEN parameter block`):
 with the command's `target_types` struct (read from the descriptor's `.gdt`) when every byte of it
 is free initialized memory, otherwise, and for commands without an entry, just the first byte
-(`param_count`). Not yet done: enums from `source:`/`lists:`, and SmartPort calls. With no descriptor or
+(`param_count`). With no descriptor or
 no `inline_calls` it does nothing. The Apple IIe/IIc fragment declares the MLI entry on the assumption
 that ProDOS is the running OS.
 

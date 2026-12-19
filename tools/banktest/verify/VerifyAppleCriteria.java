@@ -278,17 +278,20 @@ public class VerifyAppleCriteria extends VerifyBase {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Three {@code JSR $BF00 / command / params} calls at $2000, $2008 and $200E: OPEN ($C8), READ
+	 * Three {@code JSR $BF00 / command / params} calls at $2000, $2008 and $200E, then three SmartPort
+	 * calls ({@code JSR $Cn0D}, grm-1.10.39) at $2060, $2066 and $206C (STATUS, CONTROL, READ_BLOCK): OPEN ($C8), READ
 	 * ($CA) and an unknown command ($E7), their parameter lists at $2020, $2028 and $2038.
 	 */
 	protected void checkAppleMli() {
 		var listing = currentProgram.getListing();
-		long[] jsr = { 0x2000, 0x2008, 0x200E };
-		String[] comment = { "MLI OPEN", "MLI READ", "MLI $E7" };
-		long[] block = { 0x2020, 0x2028, 0x2038 };
+		long[] jsr = { 0x2000, 0x2008, 0x200E, 0x2060, 0x2066, 0x206C };
+		String[] comment = { "MLI OPEN", "MLI READ", "MLI $E7", "SmartPort STATUS",
+			"SmartPort CONTROL", "SmartPort READ_BLOCK" };
+		long[] block = { 0x2020, 0x2028, 0x2038, 0x2080, 0x2090, 0x20A0 };
 		// grm-1.10.31: a known command's block gets its struct; the unknown one keeps the first byte
-		String[] blockType = { "ProdosOpenParams", "ProdosReadParams", "byte" };
-		int[] blockLen = { 6, 8, 1 };
+		String[] blockType = { "ProdosOpenParams", "ProdosReadParams", "byte",
+			"SmartportStatusParams", "SmartportControlParams", "SmartportBlockParams" };
+		int[] blockLen = { 6, 8, 1, 5, 5, 7 };
 
 		println("=== BANKDUMP BEGIN ===");
 		boolean flow = true;
@@ -298,6 +301,7 @@ public class VerifyAppleCriteria extends VerifyBase {
 		boolean refs = true;
 		boolean blocks = true;
 		boolean structs = true;
+		boolean smartport = true;
 		for (int i = 0; i < jsr.length; i++) {
 			var call = listing.getInstructionAt(addr(jsr[i]));
 			var fall = call == null ? null : call.getFallThrough();
@@ -330,10 +334,15 @@ public class VerifyAppleCriteria extends VerifyBase {
 			structs &= first != null && blockType[i].equals(first.getDataType().getName()) &&
 				first.getLength() == blockLen[i];
 			blocks &= first != null && (comment[i] + " parameter block").equals(blockComment);
+			if (i >= 3) {
+				smartport &= flow && refs && first != null &&
+					blockType[i].equals(first.getDataType().getName()) &&
+					first.getLength() == blockLen[i] && comment[i].equals(eol);
+			}
 		}
 		boolean resume = true;
 		StringBuilder resumeDetail = new StringBuilder();
-		for (long a : new long[] { 0x2006, 0x2008, 0x200E, 0x2014, 0x2018 }) {
+		for (long a : new long[] { 0x2006, 0x2008, 0x200E, 0x2014, 0x2018, 0x2060, 0x2072 }) {
 			boolean ok = listing.getInstructionAt(addr(a)) != null;
 			resume &= ok;
 			resumeDetail.append(String.format("%04X=%s ", a, ok ? "code" : "MISSING"));
@@ -341,7 +350,7 @@ public class VerifyAppleCriteria extends VerifyBase {
 		println("RESUME " + resumeDetail.toString().trim());
 		println("=== BANKDUMP END ===");
 
-		criterion("mli-flow-resumes-past-inline", flow, "fall-through is JSR+6 at all three calls");
+		criterion("mli-flow-resumes-past-inline", flow, "fall-through is JSR+6 at all six calls");
 		criterion("mli-inline-bytes-are-data", inlineData, "command byte and pointer word typed");
 		criterion("mli-nothing-decoded-over-inline", noDecode, "no instruction covers a call's 3 bytes");
 		criterion("mli-resume-is-code", resume, resumeDetail.toString().trim());
@@ -350,6 +359,8 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("mli-param-block-marked", blocks, "block typed and commented");
 		criterion("mli-param-block-struct", structs,
 			"OPEN ProdosOpenParams/6, READ ProdosReadParams/8, unknown $E7 byte/1");
+		criterion("smartport-call-struct", smartport,
+			"IIc JSR $C50D: STATUS 5, CONTROL 5, READ_BLOCK 7 bytes, command named, pointer referenced");
 	}
 
 	// ------------------------------------------------------------------

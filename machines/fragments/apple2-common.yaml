@@ -561,6 +561,57 @@ types:
     fields:
       - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (0)" }
 
+  # SmartPort (Apple IIc Technical Reference ch. 8; Apple IIgs Firmware Reference ch. 7): the
+  # command numbers, built from a shared source: file to exercise enums from source:/lists:
+  # (grm-1.10.39). Named in the comment on each SmartPort JSR below.
+  - name: SmartportCommand
+    kind: enum
+    size: 1
+    source: generated/apple2-smartport.yaml
+    lists: [commands]
+
+  # SmartPort parameter lists, one per command; bound by inline_calls target_types below.
+  # Every list starts param_count, unit. Block I/O blocks are a 3-byte block number.
+  - name: SmartportStatusParams
+    kind: struct
+    comment: "SmartPort STATUS parameter list"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: unit, size: 1, comment: "0 = the SmartPort host itself" }
+      - { offset: 0x02, name: status_list, size: 2, comment: "pointer to the status buffer" }
+      - { offset: 0x04, name: status_code, size: 1 }
+  - name: SmartportControlParams
+    kind: struct
+    comment: "SmartPort CONTROL parameter list"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: unit, size: 1 }
+      - { offset: 0x02, name: control_list, size: 2, comment: "pointer to the control list" }
+      - { offset: 0x04, name: control_code, size: 1 }
+  - name: SmartportBlockParams
+    kind: struct
+    comment: "SmartPort READ_BLOCK / WRITE_BLOCK parameter list"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (3)" }
+      - { offset: 0x01, name: unit, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to the 512 byte buffer" }
+      - { offset: 0x04, name: block_num, size: 3 }
+  - name: SmartportUnitParams
+    kind: struct
+    comment: "SmartPort FORMAT / INIT / OPEN / CLOSE parameter list"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (1)" }
+      - { offset: 0x01, name: unit, size: 1 }
+  - name: SmartportCharParams
+    kind: struct
+    comment: "SmartPort character-device READ / WRITE parameter list"
+    fields:
+      - { offset: 0x00, name: param_count, size: 1, comment: "number of parameters that follow (4)" }
+      - { offset: 0x01, name: unit, size: 1 }
+      - { offset: 0x02, name: data_buffer, size: 2, comment: "pointer to the buffer" }
+      - { offset: 0x04, name: byte_count, size: 2 }
+      - { offset: 0x06, name: address, size: 3, comment: "device address (block-style devices)" }
+
 # Calls whose target is followed by inline argument bytes (grm-1.10.9; docs/SCHEMA.md "inline_calls").
 # A ProDOS MLI call is JSR $BF00 / .byte command / .word parameter-list, and the MLI returns to
 # JSR+6. This assumes ProDOS is the running OS: a DOS 3.3 program does not JSR $BF00 in practice,

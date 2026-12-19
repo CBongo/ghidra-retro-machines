@@ -1213,7 +1213,9 @@ if selected apple-loader; then
 	# $C0xx labels and the six still-empty ROM slots (grm-1.10.3's deferred acceptance).
 	run_one applebintest "$WORK/apple/applebintest#060900" AppleProgramLoader
 	run_one applesystest "$WORK/apple/applesystest#FF0000" AppleProgramLoader
-	run_one applemlitest "$WORK/apple/applemlitest#FF0000" AppleProgramLoader
+	# grm-1.10.39: SmartPort is modelled on the IIc only (slot 5, $C50D), so this row imports as a IIc.
+	run_one applemlitest "$WORK/apple/applemlitest#FF0000" AppleProgramLoader \
+		"-processor 6502:LE:16:65c02 -loader-machine iic"
 	# grm-1.10.8: soft-switch bank state; references resolve to the live language-card/aux occupant.
 	run_one applebanktest "$WORK/apple/applebanktest#FF0000" AppleProgramLoader
 	# grm-1.10.12: Apple II high-bit text (zero-terminated, DCI, bare, ProDOS pathname) beside code.

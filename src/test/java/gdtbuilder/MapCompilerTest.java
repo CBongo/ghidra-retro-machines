@@ -1218,4 +1218,61 @@ public class MapCompilerTest {
 			"  - { addr: 0x100, name: Y, args: [{ name: a, type: byte }] }\n")
 				.contains("duplicate addr"));
 	}
+
+	@Test
+	public void inlineCallEnumFromSourceAndLists() throws Exception {
+		Files.writeString(tmp.getRoot().toPath().resolve("cmds.yaml"), """
+			lists:
+			  base:
+			    - { value: 0, name: STATUS }
+			    - { value: 1, name: CONTROL }
+			  ext:
+			    - { value: 4, name: INIT }
+			""");
+		JsonObject doc = compileInline("""
+			  - name: SrcCmd
+			    kind: enum
+			    source: cmds.yaml
+			    lists: [base, ext]
+			inline_calls:
+			  - addr: 0xC50D
+			    name: SP
+			    args:
+			      - { name: command, type: byte, enum: SrcCmd }
+			      - { name: params, type: pointer }
+			""".replace("inline_calls:", "inline_calls:"));
+		JsonObject names = doc.getAsJsonArray("inline_calls").get(0).getAsJsonObject()
+				.getAsJsonArray("args").get(0).getAsJsonObject().getAsJsonObject("names");
+		assertEquals("STATUS", names.get("0").getAsString());
+		assertEquals("INIT", names.get("4").getAsString());
+	}
+
+	@Test
+	public void inlineCallEnumFromSourceRejectsBadInput() {
+		String call = "inline_calls:\n  - { addr: 0x100, name: X, args: [{ name: a, type: byte, enum: E }] }\n";
+		assertTrue(inlineError("  - { name: E, kind: enum, source: nope.yaml, lists: [a] }\n" + call)
+			.contains("does not exist"));
+	}
+	/** grm-1.10.39 owner ruling: SmartPort ($C50D) is an inline call on the IIc only. */
+	@Test
+	public void smartPortInlineCallIsIicOnly() throws Exception {
+		Path temp = tmp.getRoot().toPath();
+		for (String m : List.of("apple2c", "apple2e", "apple2e-enhanced", "apple2gs")) {
+			Path map = temp.resolve(m + ".map");
+			MapCompiler.main(new String[] { Path.of("machines", m + ".yaml").toString(), map.toString() });
+			JsonObject doc = JsonParser.parseString(Files.readString(map)).getAsJsonObject();
+			int smartPort = 0;
+			if (doc.has("inline_calls")) {
+				for (var e : doc.getAsJsonArray("inline_calls")) {
+					int addr = e.getAsJsonObject().get("addr").getAsInt();
+					assertTrue(m + ": unexpected inline call at slot ROM 0x" + Integer.toHexString(addr),
+						(addr & 0xF0FF) != 0xC00D || addr == 0xC50D);
+					if (addr == 0xC50D) {
+						smartPort++;
+					}
+				}
+			}
+			assertEquals(m + ": SmartPort $C50D inline calls", m.equals("apple2c") ? 1 : 0, smartPort);
+		}
+	}
 }

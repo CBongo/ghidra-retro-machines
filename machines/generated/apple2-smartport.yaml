@@ -1,0 +1,15 @@
+# SmartPort command numbers (Apple IIc Technical Reference ch. 8; Apple IIgs Firmware Reference
+# ch. 7). Hand transcription; used by apple2-common's SmartportCommand enum via source:/lists:
+# (grm-1.10.39). $0A-$FF are reserved; $40-$49 are the extended (IIgs 24-bit pointer) calls.
+lists:
+  commands:
+    - { value: 0, name: STATUS }
+    - { value: 1, name: READ_BLOCK }
+    - { value: 2, name: WRITE_BLOCK }
+    - { value: 3, name: FORMAT }
+    - { value: 4, name: CONTROL }
+    - { value: 5, name: INIT }
+    - { value: 6, name: OPEN }
+    - { value: 7, name: CLOSE }
+    - { value: 8, name: READ }
+    - { value: 9, name: WRITE }

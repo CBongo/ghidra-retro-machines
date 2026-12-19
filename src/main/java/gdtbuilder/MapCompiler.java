@@ -232,7 +232,7 @@ public class MapCompiler {
 			buildSymbols(descriptor, descriptorFile.getParentFile());
 		validateUniqueNames(symbols, "set", "symbols[] set");
 		mapDoc.put("symbols", symbols);
-		List<Map<String, Object>> inlineCalls = buildInlineCalls(descriptor);
+		List<Map<String, Object>> inlineCalls = buildInlineCalls(descriptor, descriptorFile.getParentFile());
 		if (!inlineCalls.isEmpty()) {
 			mapDoc.put("inline_calls", inlineCalls);
 		}
@@ -2531,7 +2531,8 @@ public class MapCompiler {
 	 * (value to member name) so the analyzer needs no type archive.
 	 */
 	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> buildInlineCalls(Map<String, Object> descriptor) {
+	private static List<Map<String, Object>> buildInlineCalls(Map<String, Object> descriptor,
+			File descriptorDir) {
 		Object raw = descriptor.get("inline_calls");
 		List<Map<String, Object>> out = new ArrayList<>();
 		if (raw == null) {
@@ -2589,7 +2590,7 @@ public class MapCompiler {
 							"': 'enum:' needs type byte or word, not '" + type + "'");
 					}
 					a.put("enum", enumName);
-					a.put("names", inlineEnumNames(descriptor, enumName, argSize,
+					a.put("names", inlineEnumNames(descriptor, descriptorDir, enumName, argSize,
 						ctx + " arg '" + argName + "'"));
 					if (commandNames == null) {
 						commandNames = (Map<String, Object>) a.get("names");
@@ -2664,10 +2665,52 @@ public class MapCompiler {
 		return out;
 	}
 
-	/** Value-to-name table of the inline-valued {@code kind: enum} entry named {@code enumName}. */
+	/**
+	 * The value entries of an enum built from {@code source:} + {@code lists:} (bead grm-1.10.39):
+	 * the named lists of the source file's top-level {@code lists:} map, concatenated in order, as
+	 * {@code GdtBuilder} resolves them. The path is relative to the descriptor's directory.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> enumSourceValues(Map<String, Object> type,
+			File descriptorDir, String enumName, String ctx) {
+		File sourceFile = new File(descriptorDir, String.valueOf(type.get("source")));
+		if (!sourceFile.isFile()) {
+			throw new IllegalArgumentException(ctx + ": enum '" + enumName +
+				"' references source file that does not exist: " + sourceFile);
+		}
+		Map<String, Object> doc;
+		try {
+			doc = YamlSupport.load(sourceFile);
+		}
+		catch (IOException e) {
+			throw new IllegalArgumentException(ctx + ": cannot read " + sourceFile, e);
+		}
+		Object lists = doc.get("lists");
+		if (!(lists instanceof Map)) {
+			throw new IllegalArgumentException(ctx + ": source file has no top-level 'lists:' map: " +
+				sourceFile);
+		}
+		Object names = type.get("lists");
+		if (!(names instanceof List) || ((List<Object>) names).isEmpty()) {
+			throw new IllegalArgumentException(
+				ctx + ": enum '" + enumName + "' has source: but no lists: [...]");
+		}
+		List<Map<String, Object>> combined = new ArrayList<>();
+		for (Object n : (List<Object>) names) {
+			Object list = ((Map<Object, Object>) lists).get(n);
+			if (!(list instanceof List)) {
+				throw new IllegalArgumentException(ctx + ": enum '" + enumName +
+					"' references unknown list '" + n + "' in " + sourceFile);
+			}
+			combined.addAll((List<Map<String, Object>>) list);
+		}
+		return combined;
+	}
+
+	/** Value-to-name table of the {@code kind: enum} entry named {@code enumName}: inline {@code values:} or {@code source:} + {@code lists:}. */
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> inlineEnumNames(Map<String, Object> descriptor,
-			String enumName, int argSize, String ctx) {
+			File descriptorDir, String enumName, int argSize, String ctx) {
 		List<Map<String, Object>> types = (List<Map<String, Object>>) descriptor.get("types");
 		if (types != null) {
 			for (Map<String, Object> t : types) {
@@ -2679,9 +2722,12 @@ public class MapCompiler {
 						ctx + ": enum '" + enumName + "' names a types: entry that is not kind: enum");
 				}
 				Object values = t.get("values");
+				if (values == null && t.get("source") != null) {
+					values = enumSourceValues(t, descriptorDir, enumName, ctx);
+				}
 				if (!(values instanceof List)) {
 					throw new IllegalArgumentException(ctx + ": enum '" + enumName +
-						"' must list inline 'values:' to be named in a call comment");
+						"' must list 'values:' (or 'source:' + 'lists:') to be named in a call comment");
 				}
 				Map<String, Object> names = new LinkedHashMap<>();
 				long limit = 1L << (8 * argSize);

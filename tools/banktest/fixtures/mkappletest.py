@@ -8,7 +8,8 @@ Writes into <output-dir> (all entirely synthetic, no real disk or ROM content):
   - applesystest#FF0000     ProDOS SYS: loads and starts at $2000 whatever its aux type says
   - applebastest#FC0801     ProDOS BAS (Applesoft) at $0801: four lines (HOME, CALL -936, CALL 2103, BRUN, REM) then
                             code at $0837 (grm-1.10.11); no machine-code entry point at load
-  - applemlitest#FF0000     ProDOS SYS at $2000 making three ProDOS MLI calls (JSR $BF00 / command / params):
+  - applemlitest#FF0000     ProDOS SYS at $2000 making three ProDOS MLI calls (JSR $BF00 / command / params),
+                            then three IIc SmartPort calls (JSR $C50D, grm-1.10.39; imported as a IIc):
                             OPEN ($C8), READ ($CA) and a command byte the MLI enum lacks ($E7) (grm-1.10.9)
   - applebanktest#FF0000    ProDOS SYS at $2000 exercising the soft-switch bank strategy (grm-1.10.8): language card
                             RAM bank 2 and bank 1, ROM, and a write through RAMWRT to auxiliary RAM
@@ -82,7 +83,7 @@ def mli_program():
     JSR $BF00 / $E7 / .word $2038 (a command the enum lacks); RTS; padding; $2018 RTS (the error
     exit); then the three parameter lists at $2020, $2028 and $2038 and a pathname at $2040.
     """
-    code = bytes.fromhex("2000bf" "c8" "2020" "b010" "2000bf" "ca" "2820" "2000bf" "e7" "3820" "60")
+    code = bytes.fromhex("2000bf" "c8" "2020" "b010" "2000bf" "ca" "2820" "2000bf" "e7" "3820" "4c6020")
     code += bytes((0xEA,)) * (0x18 - len(code)) + bytes((0x60,))
     code += bytes((0xEA,)) * (0x20 - len(code))
     code += bytes.fromhex("03" "4020" "0030" "00")  # OPEN: count 3, pathname $2040, buffer $3000, ref
@@ -92,6 +93,17 @@ def mli_program():
     code += bytes.fromhex("01" "5a")  # the unknown call's list: count 1
     code += bytes((0x00,)) * (0x40 - len(code))
     code += bytes((4,)) + b"TEST"
+    # IIc SmartPort calls (grm-1.10.39; the row imports as -loader-machine iic), reached by the JMP that ends the MLI calls: $2060 JSR $C50D / $00
+    # (STATUS) / .word $2080; $2066 JSR $C50D / $04 (CONTROL) / .word $2090; $206C JSR $C50D / $01
+    # (READ_BLOCK) / .word $20A0; $2072 RTS. Their parameter lists follow.
+    code += bytes((0xEA,)) * (0x60 - len(code))
+    code += bytes.fromhex("200dc5" "00" "8020" "200dc5" "04" "9020" "200dc5" "01" "a020" "60")
+    code += bytes((0x00,)) * (0x80 - len(code))
+    code += bytes.fromhex("03" "01" "0030" "00")  # STATUS: count 3, unit 1, status list $3000, code 0
+    code += bytes((0x00,)) * (0x90 - len(code))
+    code += bytes.fromhex("03" "01" "0040" "02")  # CONTROL: count 3, unit 1, control list $4000, code 2
+    code += bytes((0x00,)) * (0xA0 - len(code))
+    code += bytes.fromhex("03" "01" "0050" "070000")  # READ_BLOCK: count 3, unit 1, buffer $5000, block 7
     return code
 
 
