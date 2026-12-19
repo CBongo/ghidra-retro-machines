@@ -111,6 +111,14 @@ public final class DescriptorMemory {
 		return block != null && STOCK_ROM_SOURCE.equals(block.getSourceName());
 	}
 
+	/**
+	 * Whether a compiled region becomes a memory block: false only for {@code materialize: false}
+	 * (bead grm-9nxj.87), an I/O fact analyzers read but the loader does not model.
+	 */
+	public static boolean isMaterialized(JsonObject region) {
+		return !region.has("materialize") || region.get("materialize").getAsBoolean();
+	}
+
 	/** IO-kind blocks have side effects on access; mark them volatile so Ghidra doesn't cache
 	 *  or fold reads/writes to them. Never applied to ram/rom (e.g. C64 COLOR_RAM inside the
 	 *  IO window is kind:ram and stays non-volatile). */
@@ -162,6 +170,9 @@ public final class DescriptorMemory {
 	public static void createRegionBlock(Program program, AddressSpace baseSpace, JsonObject region,
 			String source, FileDataTypeManager gdtMgr, MessageLog log) {
 
+		if (!isMaterialized(region)) {
+			return;   // a descriptor fact only (docs/SCHEMA.md "materialize:"); no block
+		}
 		String name = region.get("name").getAsString();
 		long start = region.get("start").getAsLong();
 		long end = region.get("end").getAsLong();

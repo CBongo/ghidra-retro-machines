@@ -26,6 +26,7 @@ memory:
       start: 0x002200
       end: 0x0023FF
       kind: io
+      mirror_banks: "00-3F,80-BF"
       comment: "SA-1 registers: control, Super MMC, DMA, arithmetic, bit processing"
 
 symbols:

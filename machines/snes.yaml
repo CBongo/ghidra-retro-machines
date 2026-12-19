@@ -41,3 +41,15 @@ system:
     # The vendored 65816 (bead grm-9nxj.1). The "retro" variant id deliberately differs from
     # the upstream ghidra-snes project's 65816:LE:24:snes so both can be installed together.
     language: "65816:LE:24:retro"
+
+# The plain SNES leaves $2200-$23FF unmapped; snes-sa1.yaml declares the SA-1's registers there
+# instead, so this gap is not in the shared fragment (grm-9nxj.87).
+memory:
+  regions:
+    - name: IO_GAP_2200
+      start: 0x002200
+      end: 0x0023FF
+      kind: io
+      materialize: false
+      mirror_banks: "00-3F,80-BF"
+      comment: "unmapped/expansion space between the PPU registers and $2400 (SA-1 registers on an SA-1 cartridge)"

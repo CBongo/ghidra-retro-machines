@@ -85,7 +85,7 @@ public class SnesDescriptorTest extends AbstractGenericTest {
 		for (JsonElement e : descriptor().getAsJsonArray("regions")) {
 			regions.put(e.getAsJsonObject().get("name").getAsString(), e.getAsJsonObject());
 		}
-		assertEquals("WRAM, PPU/APU, joypad, CPU/DMA", 4, regions.size());
+		assertEquals("WRAM, PPU/APU, joypad, CPU/DMA, and four materialize:false I/O gaps (grm-9nxj.87)", 8, regions.size());
 
 		JsonObject wram = regions.get("WRAM");
 		assertNotNull(wram);

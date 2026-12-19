@@ -990,6 +990,9 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 				if (!"io".equals(region.get("kind").getAsString())) {
 					continue;   // WRAM is created above, with its mirrors
 				}
+				if (!DescriptorMemory.isMaterialized(region)) {
+					continue;   // mirror/gap I/O facts for analyzers (grm-9nxj.87)
+				}
 				DescriptorMemory.createRegionBlock(program, space, region, NAME, gdtMgr, log);
 				// The region's block already covers its subregions, so they are typed inside it
 				// rather than given blocks of their own, which would overlap (grm-9nxj.70).

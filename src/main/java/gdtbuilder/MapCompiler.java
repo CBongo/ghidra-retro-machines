@@ -487,6 +487,7 @@ public class MapCompiler {
 			// descriptor-declared "the one region PRGs land in" has no reader left and
 			// carrying it through the compiler only advertised a policy nothing honoured.
 			copyIfPresent(region, r, "prg_placeable");
+			buildMirrorAndMaterialize(region, r, name, start, end);
 
 			// Typed sub-structure on a PLAIN REGION, not only inside a window occupant
 			// (grm-9nxj.9). Until the SNES there was no machine that needed it: every
@@ -508,7 +509,113 @@ public class MapCompiler {
 			}
 			out.add(r);
 		}
+		validateMirrorsAndMaterialize(out);
 		return out;
+	}
+
+	/**
+	 * Validates and copies a region's {@code mirror_banks:} and {@code materialize:} keys
+	 * (bead grm-9nxj.87; docs/SCHEMA.md "Mirror banks and non-materialized I/O"). Per-region
+	 * checks only; the cross-region ones are {@link #validateMirrorsAndMaterialize}.
+	 */
+	private static void buildMirrorAndMaterialize(Map<String, Object> region,
+			Map<String, Object> out, String name, int start, int end) {
+		String ctx = "memory.regions[] '" + name + "'";
+		if (region.containsKey("mirror_banks")) {
+			Object v = region.get("mirror_banks");
+			if (!(v instanceof String)) {
+				throw new IllegalArgumentException(
+					ctx + ": 'mirror_banks' must be a quoted string such as \"00-3F,80-BF\"");
+			}
+			try {
+				BankRanges.parse((String) v);
+			}
+			catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException(ctx + ": mirror_banks: " + e.getMessage());
+			}
+			if ((start >> 16) != (end >> 16)) {
+				throw new IllegalArgumentException(ctx +
+					": mirror_banks needs a region inside one bank (it repeats the 16-bit " +
+					"offsets), but this one spans banks $" + String.format("%02X", start >> 16) +
+					"-$" + String.format("%02X", end >> 16));
+			}
+			out.put("mirror_banks", ((String) v).trim());
+		}
+		if (region.containsKey("materialize")) {
+			Object v = region.get("materialize");
+			if (!(v instanceof Boolean)) {
+				throw new IllegalArgumentException(ctx + ": 'materialize' must be true or false");
+			}
+			if (!((Boolean) v)) {
+				// Only io: a loader has no bytes to place for it, and nothing else depends on it
+				// being a block. A non-materialized ram/rom would be unbacked storage that PRG
+				// placement, rom_images targets and RAM coverage all assume a block for.
+				if (!"io".equals(out.get("kind"))) {
+					throw new IllegalArgumentException(ctx +
+						": 'materialize: false' is only valid on kind: io (ram and rom regions " +
+						"are targets of PRG placement and rom_images and must be blocks)");
+				}
+				for (String k : new String[] { "image", "type", "subregions", "copied_from",
+					"prg_placeable" }) {
+					if (region.containsKey(k)) {
+						throw new IllegalArgumentException(ctx +
+							": a 'materialize: false' region has no block, so '" + k +
+							"' cannot apply to it");
+					}
+				}
+				out.put("materialize", false);
+			}
+		}
+	}
+
+	/**
+	 * Cross-region checks for {@code materialize:} and {@code mirror_banks:}: a non-materialized
+	 * region is a pure fact, so it must not overlap any other region (it would double-state the
+	 * range); and a mirror's other-bank copies must not land on a materialized non-io region
+	 * (the mirror would contradict a real block there).
+	 */
+	private static void validateMirrorsAndMaterialize(List<Map<String, Object>> regions) {
+		for (Map<String, Object> a : regions) {
+			boolean ghost = Boolean.FALSE.equals(a.get("materialize"));
+			boolean mirrored = a.containsKey("mirror_banks");
+			if (!ghost && !mirrored) {
+				continue;
+			}
+			int aStart = (Integer) a.get("start");
+			int aEnd = (Integer) a.get("end");
+			for (Map<String, Object> b : regions) {
+				if (a.get("name").equals(b.get("name"))) {   // names are unique
+					continue;
+				}
+				int bStart = (Integer) b.get("start");
+				int bEnd = (Integer) b.get("end");
+				if (ghost && aStart <= bEnd && bStart <= aEnd) {
+					throw new IllegalArgumentException("non-materialized region '" + a.get("name") +
+						"' overlaps region '" + b.get("name") + "' at $" +
+						String.format("%06X", Math.max(aStart, bStart)));
+				}
+				if (mirrored && !"io".equals(b.get("kind")) &&
+					!Boolean.FALSE.equals(b.get("materialize"))) {
+					boolean[] banks = BankRanges.parse((String) a.get("mirror_banks"));
+					int home = aStart >> 16;
+					int lo = aStart & 0xFFFF;
+					int hi = aEnd & 0xFFFF;
+					for (int bank = 0; bank < 256; bank++) {
+						if (!banks[bank] || bank == home) {
+							continue;
+						}
+						int mLo = bank << 16 | lo;
+						int mHi = bank << 16 | hi;
+						if (mLo <= bEnd && bStart <= mHi) {
+							throw new IllegalArgumentException("mirror_banks of region '" +
+								a.get("name") + "' puts a copy at $" + String.format("%06X", mLo) +
+								"-$" + String.format("%06X", mHi) + " over materialized " +
+								b.get("kind") + " region '" + b.get("name") + "'");
+						}
+					}
+				}
+			}
+		}
 	}
 
 	// ---- boot-copy hints (copied_from, grm-1.7.1.2) ----

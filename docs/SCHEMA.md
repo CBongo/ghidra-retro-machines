@@ -733,6 +733,58 @@ address resolution hook must be *access-type-aware* — `(context, address, acce
 block` — because even perfect per-context overlay selection cannot represent
 write-under-ROM.
 
+## Mirror banks and non-materialized I/O (bead `grm-9nxj.87`)
+
+Two optional keys on a `memory.regions[]` entry state I/O facts that an analyzer needs but that
+a loader need not turn into blocks. They follow the same principle as `repeat_to`: a mirror is a
+declared fact, and whether the loader models it is a separate choice.
+
+```yaml
+- name: PPU_APU_IO
+  start: 0x002100
+  end: 0x0021FF
+  kind: io
+  mirror_banks: "00-3F,80-BF"       # the offsets $2100-$21FF repeat in banks $00-$3F and $80-$BF
+- name: IO_GAP_4400
+  start: 0x004400
+  end: 0x005FFF
+  kind: io
+  materialize: false                # no block: expansion / open bus / cartridge-chip space
+  mirror_banks: "00-3F,80-BF"
+```
+
+**`mirror_banks:`** is a quoted string of comma-separated hex banks or inclusive ranges
+(`"00-3F,80-BF"`, `"7E"`; one or two hex digits, `00`-`FF`, ranges ascending, never empty). It says
+the region's 16-bit offsets repeat in each listed bank. It creates no block and the loader's
+choice of what to map is unchanged. The region's **home bank** (`start >> 16`) is always implied,
+so a region at `$E0C000` needs no list to mean bank `$E0`, and listing the home bank is harmless.
+The region must lie in one bank (it repeats offsets). MapCompiler rejects an unparsable list, a
+non-hex or out-of-range bank, a backwards range, a multi-bank region, and a mirror copy that would
+land on a materialized non-`io` region.
+
+**`materialize: false`** keeps the region in the compiled descriptor (analyzers see it) but makes
+the loaders create no block for it (`DescriptorMemory.createRegionBlock` returns early; the SNES
+loader skips it). Only `kind: io` may be non-materialized: ram and rom regions are the targets of
+PRG placement, `rom_images` and RAM coverage, which all assume a block, and an unbacked ram/rom
+would silently break them. A non-materialized region may carry none of `image`, `type`,
+`subregions`, `copied_from` or `prg_placeable`, and may not overlap any other region.
+
+**`retromachines.descriptor.IoMap`** reads these facts at analysis time (`IoMap.of(program)`,
+cached per program; `IoMap.fromMap(json)` for a bare compiled descriptor):
+
+| Method | Meaning |
+|---|---|
+| `mayTouchIo(lo24, hi24)` | the 24-bit range may touch I/O in a known bank (mirrors included; bank-crossing ranges checked across the boundary) |
+| `mayTouchIoAnyBank(off16lo, off16hi)` | the offset range hits I/O in ANY bank, for an access whose data bank is unknown |
+| `home(addr24)` | the declared home address of a mirrored I/O address (where the loader's block and the types live), else the address itself |
+
+The map is built from every `kind: io` region plus, conservatively, the whole range of any
+banked window with an `io` occupant. A program with no descriptor, or a descriptor without I/O
+facts, falls back to the memory blocks the loader marked volatile, read live. Machine-specific
+I/O knowledge therefore lives in the descriptor: the SNES declares `$2000-$5FFF` of banks
+`$00-$3F`/`$80-$BF` this way (registers plus `materialize: false` gaps), the Apple IIgs's per-bank
+I/O regions (`IO_E0`, `SLOT_01`, ...) are already exact and declare no mirrors.
+
 ## Boot copies (`copied_from`)
 
 Some code is not where it runs. The C64 KERNAL copies the CHRGET byte-fetch routine out of

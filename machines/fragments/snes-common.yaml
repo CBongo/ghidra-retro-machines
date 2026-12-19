@@ -13,22 +13,47 @@ memory:
       kind: ram
       comment: "128 KiB work RAM; $7E:0000-$1FFF is also mirrored into every system bank"
 
-    # The IO windows, in their bank $00 home. They are likewise mirrored across the system
-    # banks by the loader.
+    # The IO windows, in their bank $00 home. The hardware repeats them in every system bank
+    # ($00-$3F and $80-$BF); mirror_banks declares that as a fact for analyzers, and the loader
+    # still materializes the registers in bank $00 only (grm-9nxj.87).
+    #
+    # The gaps between them, $2000-$5FFF of a system bank, are not RAM or ROM either:
+    # expansion port, open bus and cartridge-chip space (the SA-1 / Super FX / DSP-n registers
+    # live there). They are declared materialize: false, so analyzers treat an access there as
+    # possible I/O but no block is made. Together with the registers below they cover
+    # $2000-$5FFF exactly. snes.yaml adds the $2200-$23FF gap; snes-sa1.yaml puts the SA-1's
+    # registers there instead.
+    - name: IO_GAP_2000
+      start: 0x002000
+      end: 0x0020FF
+      kind: io
+      materialize: false
+      mirror_banks: "00-3F,80-BF"
+      comment: "unmapped/expansion space below the PPU registers"
     - name: PPU_APU_IO
       start: 0x002100
       end: 0x0021FF
       kind: io
+      mirror_banks: "00-3F,80-BF"
       comment: "PPU registers, APU communication ports, and WRAM access registers"
+    - name: IO_GAP_2400
+      start: 0x002400
+      end: 0x003FFF
+      kind: io
+      materialize: false
+      mirror_banks: "00-3F,80-BF"
+      comment: "unmapped/expansion space between $2400 and the legacy controller ports (cartridge chips)"
     - name: JOYPAD_IO
       start: 0x004000
       end: 0x0041FF
       kind: io
+      mirror_banks: "00-3F,80-BF"
       comment: "Legacy (bit-banged) controller ports"
     - name: CPU_DMA_IO
       start: 0x004200
       end: 0x0043FF
       kind: io
+      mirror_banks: "00-3F,80-BF"
       comment: "CPU control, timers, multiply/divide, and the eight DMA/HDMA channel blocks"
       subregions:
         # The eight DMA/HDMA channels share one 16-byte layout, repeated from $4300 to $437F.
@@ -41,6 +66,13 @@ memory:
           repeat_to: 0x00437F
           type: SNES_DMA_CHANNEL
           comment: "DMA/HDMA channels 0-7, 16 bytes each"
+    - name: IO_GAP_4400
+      start: 0x004400
+      end: 0x005FFF
+      kind: io
+      materialize: false
+      mirror_banks: "00-3F,80-BF"
+      comment: "unmapped/expansion space above the DMA registers (cartridge chips)"
 
   # EXPLICITLY EMPTY, and the emptiness is the point (bead grm-9nxj.6). MapCompiler requires the
   # key, which is right: for every other machine here a missing windows[] would be an authoring
