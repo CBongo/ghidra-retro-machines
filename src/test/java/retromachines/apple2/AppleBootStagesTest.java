@@ -140,4 +140,76 @@ public class AppleBootStagesTest {
 		assertEquals(0xA000, AppleProgramLoader.bootEntry("BOOT1_C806#06A000", 0xA000, 0x2000));
 		assertEquals(0x0801, AppleProgramLoader.bootEntry(AppleBootImage.MEMBER_NAME, 0x800, 256));
 	}
+
+	private static final int[] STAGE_PROGRAM = { 0xA9, 0x40, 0x85, 0x3E, 0xA9, 0x05, 0x20, 0xD4, 0xBC,
+		0x20, 0x11, 0xBD, 0x20, 0x1F, 0xBF, 0xA9, 0x60, 0x85, 0x3E, 0xA9, 0x06, 0x20, 0xD4, 0xBC,
+		0x20, 0x1F, 0xBF, 0x4C, 0x03, 0x40 };
+
+	private static void put(byte[] img, int track, int dos, int offset, int... bytes) {
+		for (int i = 0; i < bytes.length; i++) {
+			img[(track * 16 + dos) * 256 + offset + i] = (byte) bytes[i];
+		}
+	}
+
+	/**
+	 * A DOS-order disk whose stage (track 1 at $A000, track 2 at $B000, as the EA calls load them)
+	 * has the three routines the hooks replace, the stage's page table and a small program that
+	 * reads tracks 5 and 6 to $4000 and $6000 and jumps to {@code $4003}.
+	 */
+	private static byte[] stageDisk(int[] program, int delayFirstByte) {
+		byte[] img = new byte[AppleDskImage.SIZE];
+		Arrays.fill(img, (byte) 0xEA);
+		put(img, 1, 7, 6, program);
+		put(img, 2, 0, 0x1F, 0xA0, 0x0F, 0xB9, 0x64, 0xBF, 0x18, 0x65, 0x3E);
+		int[] table = reverseDosTable();
+		put(img, 2, 0, 0x64, table);
+		put(img, 2, 3, 0xD4, 0x0A, 0x85, 0x4A, 0xAD, 0x0C, 0xBC);
+		put(img, 2, 2, 0x11, delayFirstByte, 0x28, 0x38, 0x48, 0xE9, 0x01, 0xD0, 0xFC, 0x68, 0xE9,
+			0x01, 0xD0, 0xF6, 0x60);
+		put(img, 5, 15, 0, 0xEA, 0xEA, 0xEA, 0x4C, 0x03, 0x40);
+		put(img, 6, 15, 0, 0xEA, 0xEA, 0xEA, 0xEA);
+		return img;
+	}
+
+	private static List<AppleBootStages.Stage> boot2(byte[] img) {
+		byte[] boot = boot0(EA_CALLS, reverseDosTable());
+		return AppleBootStages.recoverBoot2(AppleDskImage.of(img, Order.DOS), boot,
+			AppleBootStages.routinesSha256(boot));
+	}
+
+	@Test
+	public void runningTheLoaderGivesThePagesTheStageReads() {
+		List<AppleBootStages.Stage> stages = boot2(stageDisk(STAGE_PROGRAM, 0xA9));
+		assertEquals(2, stages.size());
+		assertEquals("BOOT2_4003#064000", stages.get(0).name());
+		assertEquals(0x4003, stages.get(0).entry());
+		assertEquals(0x1000, stages.get(0).data().length);
+		assertEquals(0x4C, stages.get(0).data()[3]);
+		assertEquals("BOOT2#066000", stages.get(1).name());
+		assertEquals(-1, stages.get(1).entry());
+		assertEquals(0xEA, stages.get(1).data()[0] & 0xFF);
+		assertEquals(0xEA, stages.get(1).data()[0xFFF] & 0xFF);
+		assertEquals(0x4003, AppleBootStages.entryOf(stages.get(0).name()));
+		assertEquals(-1, AppleBootStages.entryOf(stages.get(1).name()));
+	}
+
+	@Test
+	public void aHookSiteWithOtherBytesIsRefused() {
+		assertTrue(boot2(stageDisk(STAGE_PROGRAM, 0xA8)).isEmpty());
+	}
+
+	@Test
+	public void aRunThatHitsBrkIsRefused() {
+		int[] program = STAGE_PROGRAM.clone();
+		program[program.length - 1] = 0x03; // JMP $0303: zero bytes, BRK
+		assertTrue(boot2(stageDisk(program, 0xA9)).isEmpty());
+	}
+
+	@Test
+	public void unknownRoutinesGiveNoBoot2() {
+		byte[] boot = boot0(EA_CALLS, reverseDosTable());
+		assertTrue(AppleBootStages
+				.recoverBoot2(AppleDskImage.of(stageDisk(STAGE_PROGRAM, 0xA9), Order.DOS), boot)
+				.isEmpty());
+	}
 }

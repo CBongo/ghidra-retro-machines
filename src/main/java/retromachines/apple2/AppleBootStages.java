@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import retromachines.cpu.Nmos6502;
+
 /**
  * The stage a recognized boot loader reads after {@code BOOT0} (bead grm-1.10.41). Pure logic.
  * <p>
@@ -45,7 +47,11 @@ import java.util.regex.Pattern;
  * {@code $A000}, entered at {@code $A806}.</li>
  * </ul>
  * What the stage at {@code $A806} loads next is driven by a byte list after its code (from
- * {@code $A851}) and is not decoded.
+ * {@code $A851}). That list is not decoded: the stage is <i>run</i> (grm-1.10.42), on
+ * {@link Nmos6502}, from {@code $0801} with only the hardware-facing routines replaced
+ * (the track readers, seeks and delay loops of {@code BOOT0} and of the stage, and the monitor
+ * ROM, see {@link #recoverBoot2}). The pages its own track reader fills, at the moment it jumps
+ * out of the loader into the game, are the {@code BOOT2} members.
  */
 final class AppleBootStages {
 
@@ -64,6 +70,23 @@ final class AppleBootStages {
 	private static final int PAGE_TABLE = 0x0C48;
 	private static final int CALLS_START = 0x0804;
 	private static final int PAGE_POINTER = 0x3E;
+
+	private static final int STAGE_ENTRY = 0xA806;
+	private static final int BOOT0_SEEK = 0x09C8;
+	private static final int BOOT0_DELAY = 0x0A05;
+	private static final int STAGE_READ = 0xBF1F;
+	private static final int STAGE_SEEK = 0xBCD4;
+	private static final int STAGE_DELAY = 0xBD11;
+	private static final int STAGE_PAGE_TABLE = 0xBF64;
+	private static final int STAGE_HALF_TRACK = 0xBC0C;
+	private static final int STAGE_BUSY = 0xBC0D;
+	private static final int STEP_BUDGET = 5_000_000;
+	/** The routine bytes the stage hooks stand in for, checked before they are installed. */
+	private static final int[][] STAGE_ROUTINES = {
+		{ STAGE_READ, 0xA0, 0x0F, 0xB9, 0x64, 0xBF, 0x18, 0x65, 0x3E },
+		{ STAGE_SEEK, 0x0A, 0x85, 0x4A, 0xAD, 0x0C, 0xBC },
+		{ STAGE_DELAY, 0xA9, 0x28, 0x38, 0x48, 0xE9, 0x01, 0xD0, 0xFC, 0x68, 0xE9, 0x01, 0xD0, 0xF6,
+			0x60 } };
 
 	private static final int LDA_IMM = 0xA9;
 	private static final int STA_ZP = 0x85;
@@ -148,7 +171,145 @@ final class AppleBootStages {
 			}
 		}
 		int entry = pushes.size() == 2 ? ((pushes.get(0) << 8 | pushes.get(1)) + 1) & 0xFFFF : -1;
-		return stages(memory, loaded, entry);
+		return stages(memory, loaded, entry, "BOOT1");
+	}
+
+	/**
+	 * The later stage, by running the loader (grm-1.10.42): {@code BOOT0} runs from {@code $0801}
+	 * with its disk routines hooked (track read {@code $0C00}, seek {@code $09C8}, delay
+	 * {@code $0A05}); once it enters the stage at {@code $A806}, the stage's own routines are
+	 * hooked instead (read the current track {@code $BF1F}, seek {@code $BCD4}, delay
+	 * {@code $BD11}) after their bytes are checked, and monitor ROM calls return at once. The run
+	 * ends when the PC leaves {@code $A000-$BFFF} into a page a stage read filled, which is the
+	 * game's entry. The members are the contiguous page runs the <i>stage's</i> reads filled, as
+	 * they stand then, named {@code BOOT2_<entry>#06<load>} for the run holding the entry and
+	 * {@code BOOT2#06<load>} for the others. Empty when the loader is unknown, a hook site
+	 * differs, the run hits BRK, an undocumented opcode or {@value #STEP_BUDGET} steps, or the
+	 * entry is not inside a filled run.
+	 */
+	static List<Stage> recoverBoot2(AppleDskImage image, byte[] boot0) {
+		return recoverBoot2(image, boot0, EA_ROUTINES_SHA256);
+	}
+
+	/** {@link #recoverBoot2(AppleDskImage, byte[])} against another routines hash: the test seam. */
+	static List<Stage> recoverBoot2(AppleDskImage image, byte[] boot0, String routinesSha256) {
+		if (boot0 == null || boot0.length < ROUTINES_END - AppleBootImage.LOAD_ADDRESS ||
+			!routinesSha256.equals(routinesSha256(boot0))) {
+			return List.of();
+		}
+		BootMachine m = new BootMachine(image);
+		System.arraycopy(boot0, 0, m.memory, AppleBootImage.LOAD_ADDRESS, boot0.length);
+		m.memory[0x2B] = 0x60;
+		m.cpu.setS(0xFF);
+		m.cpu.setPc(AppleBootImage.ENTRY);
+		for (int steps = 0; steps < STEP_BUDGET; steps++) {
+			int pc = m.cpu.pc();
+			if (pc == STAGE_ENTRY && !m.stageEntered) {
+				if (!m.enterStage()) {
+					return List.of();
+				}
+			}
+			if (m.hook(pc)) {
+				if (m.failed) {
+					return List.of();
+				}
+				continue;
+			}
+			if (m.stageEntered && pc < 0xA000 &&
+				m.stageFilled[pc >> 8]) {
+				return stages(m.memory, m.stageFilled, pc, "BOOT2");
+			}
+			if (!m.cpu.step()) {
+				return List.of();
+			}
+		}
+		return List.of();
+	}
+
+	/** Memory, the {@link Nmos6502} on it, and the loader's hooks. */
+	private static final class BootMachine implements Nmos6502.Bus {
+		final AppleDskImage image;
+		final byte[] memory = new byte[0x10000];
+		final boolean[] stageFilled = new boolean[0x100];
+		final Nmos6502 cpu = new Nmos6502(this);
+		boolean stageEntered;
+		boolean failed;
+		private boolean keyGiven;
+
+		BootMachine(AppleDskImage image) {
+			this.image = image;
+		}
+
+		@Override
+		public int read(int addr) {
+			if (addr >= 0xC000 && addr < 0xC100) {
+				boolean key = addr == 0xC000 && !keyGiven;
+				keyGiven |= key;
+				return key ? 0x8D : 0;
+			}
+			return memory[addr] & 0xFF;
+		}
+
+		@Override
+		public void write(int addr, int value) {
+			if (addr < 0xC000 || addr >= 0xC100) {
+				memory[addr] = (byte) value;
+			}
+		}
+
+		/** The stage is entered: its routines must be the ones the hooks stand in for. */
+		boolean enterStage() {
+			for (int[] r : STAGE_ROUTINES) {
+				for (int i = 1; i < r.length; i++) {
+					if ((memory[r[0] + i - 1] & 0xFF) != r[i]) {
+						return false;
+					}
+				}
+			}
+			stageEntered = true;
+			return true;
+		}
+
+		/** Replace the routine at {@code pc} if it is a hooked one; true when it was. */
+		boolean hook(int pc) {
+			if (pc >= 0xD000) {
+				cpu.rts();
+				return true;
+			}
+			if (!stageEntered && pc == AppleBootStages.READ_TRACK) {
+				readTrack(cpu.a(), AppleBootStages.PAGE_TABLE, false);
+			}
+			else if (stageEntered && pc == STAGE_READ) {
+				readTrack(read(STAGE_HALF_TRACK) >> 1, STAGE_PAGE_TABLE, true);
+				memory[STAGE_BUSY] = 0;
+			}
+			else if (stageEntered && pc == STAGE_SEEK) {
+				memory[STAGE_HALF_TRACK] = (byte) (cpu.a() * 2);
+			}
+			else if ((!stageEntered && (pc == BOOT0_SEEK || pc == BOOT0_DELAY)) ||
+				(stageEntered && pc == STAGE_DELAY)) {
+				// Nothing to do: just return (BOOT0's delay pops the address it pushed).
+			}
+			else {
+				return false;
+			}
+			cpu.rts();
+			return true;
+		}
+
+		private void readTrack(int track, int table, boolean fromStage) {
+			if (track >= AppleDskImage.TRACKS) {
+				failed = true;
+				return;
+			}
+			int base = memory[PAGE_POINTER] & 0xFF;
+			for (int p = 0; p < AppleDskImage.SECTORS_PER_TRACK; p++) {
+				int page = (base + (memory[table + p] & 0xFF)) & 0xFF;
+				byte[] s = image.sector(track, AppleBootImage.dosSectorOf(p));
+				System.arraycopy(s, 0, memory, page << 8, AppleDskImage.SECTOR_SIZE);
+				stageFilled[page] |= fromStage;
+			}
+		}
 	}
 
 	private static void readTrack(AppleDskImage image, byte[] boot0, int track, int base,
@@ -162,7 +323,7 @@ final class AppleBootStages {
 		}
 	}
 
-	private static List<Stage> stages(byte[] memory, boolean[] loaded, int entry) {
+	private static List<Stage> stages(byte[] memory, boolean[] loaded, int entry, String prefix) {
 		List<Stage> out = new ArrayList<>();
 		int p = 0;
 		while (p < loaded.length) {
@@ -179,7 +340,7 @@ final class AppleBootStages {
 			byte[] data = new byte[end - start];
 			System.arraycopy(memory, start, data, 0, data.length);
 			boolean inside = entry >= start && entry < end;
-			String name = "BOOT1" + (inside ? String.format(Locale.ROOT, "_%04X", entry) : "") +
+			String name = prefix + (inside ? String.format(Locale.ROOT, "_%04X", entry) : "") +
 				String.format(Locale.ROOT, "#06%04X", start);
 			out.add(new Stage(name, start, data, inside ? entry : -1));
 		}

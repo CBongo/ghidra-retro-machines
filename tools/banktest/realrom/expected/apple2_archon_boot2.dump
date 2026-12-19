@@ -1,0 +1,116 @@
+=== REALROM BEGIN ===
+REALROM program apple2_archon_boot2.bin
+REALROM sha256 770f302f5704c8cf4579c724cb18ebc5547195c4d3d694a70cc01919f1d1a1e5
+REALROM map machines/apple2e.map
+REALROM block HIRES1_AUX 2000-3fff overlay=true file=false
+REALROM block INT_C3 c300-c3ff overlay=false file=false
+REALROM block INT_C8 c800-cfff overlay=true file=false
+REALROM block INT_CX_HI c400-c7ff overlay=true file=false
+REALROM block INT_CX_LO c100-c2ff overlay=true file=false
+REALROM block IO_PAGE c000-c0ff overlay=false file=false
+REALROM block LC1_AUX d000-dfff overlay=true file=false
+REALROM block LC1_MAIN d000-dfff overlay=true file=false
+REALROM block LC2_AUX d000-dfff overlay=true file=false
+REALROM block LC2_MAIN d000-dfff overlay=true file=false
+REALROM block LC_E_AUX e000-ffff overlay=true file=false
+REALROM block LC_E_MAIN e000-ffff overlay=true file=false
+REALROM block PRG_0800 0800-1fff overlay=false file=true
+REALROM block PRG_2000 2000-3fff overlay=false file=true
+REALROM block PRG_4000 4000-95ff overlay=false file=true
+REALROM block RAM_0200_AUX 0200-03ff overlay=true file=false
+REALROM block RAM_0200_MAIN 0200-03ff overlay=false file=false
+REALROM block RAM_0800_AUX 0800-1fff overlay=true file=false
+REALROM block RAM_4000_AUX 4000-bfff overlay=true file=false
+REALROM block RAM_4000_MAIN_9600 9600-bfff overlay=false file=false
+REALROM block ROM_D000 d000-dfff overlay=false file=false
+REALROM block ROM_E000 e000-ffff overlay=false file=false
+REALROM block SLOTS_CX_HI c400-c7ff overlay=false file=false
+REALROM block SLOTS_CX_LO c100-c2ff overlay=false file=false
+REALROM block SLOT_C3 c300-c3ff overlay=true file=false
+REALROM block SLOT_C8 c800-cfff overlay=false file=false
+REALROM block TEXT1_AUX 0400-07ff overlay=true file=false
+REALROM block TEXT1_MAIN 0400-07ff overlay=false file=false
+REALROM block ZP_AUX 0000-01ff overlay=true file=false
+REALROM block ZP_MAIN 0000-01ff overlay=false file=false
+REALROM count blocks.total 30
+REALROM count blocks.overlay 16
+REALROM count instructions 730
+REALROM count functions 127
+REALROM count loaded.bytes 36352
+REALROM count loaded.undefinedBytes 34635
+REALROM count strings 8
+REALROM count softswitch.refs 23
+REALROM count bankComments 4
+REALROM count warnings 0
+REALROM count notes 0
+REALROM count symbols 219
+REALROM sample.entry 5ff8
+REALROM sample.softswitch 610a -> c061 READ
+REALROM sample.softswitch 610f -> c000 READ
+REALROM sample.softswitch 6114 -> c010 READ
+REALROM sample.softswitch 6120 -> c050 READ
+REALROM sample.softswitch 6123 -> c055 READ
+REALROM sample.softswitch 6126 -> c052 READ
+REALROM sample.softswitch 6129 -> c057 READ
+REALROM sample.softswitch 6139 -> c0e9 READ
+REALROM sample.softswitch 613e -> c081 READ
+REALROM sample.softswitch 616c -> c0e8 READ
+REALROM sample.softswitch 6610 -> c030 WRITE
+REALROM sample.softswitch 6615 -> c030 WRITE
+REALROM sample.softswitch 6714 -> c030 WRITE
+REALROM sample.softswitch 671e -> c030 WRITE
+REALROM sample.softswitch 6740 -> c030 WRITE
+REALROM sample.softswitch 6812 -> c030 WRITE
+REALROM sample.softswitch 6821 -> c030 WRITE
+REALROM sample.softswitch 6843 -> c030 WRITE
+REALROM sample.softswitch 6912 -> c030 WRITE
+REALROM sample.softswitch 6926 -> c030 WRITE
+REALROM sample.softswitch 6948 -> c030 WRITE
+REALROM sample.softswitch 6960 -> c030 WRITE
+REALROM sample.softswitch 6987 -> c030 WRITE
+REALROM sample.bankcomment 6000 bank -> 386? LCRAM=0,LCWRITE=1,LCBANK1=0,PAGE2=1,HIRES=1 via FUN_6120 [assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.bankcomment 6123 bank -> 130? PAGE2=1 [assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.bankcomment 6129 bank -> 386? HIRES=1 [assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.bankcomment 613e bank -> 386? LCRAM=0,LCWRITE=1,LCBANK1=0 [assumed from initial: INTCXROM,SLOTC3ROM,INTC8ROM]
+REALROM sample.symbol 03f0 BRKV IMPORTED primary=true
+REALROM sample.symbol 03f2 SOFTEV IMPORTED primary=true
+REALROM sample.symbol 03f4 PWREDUP IMPORTED primary=true
+REALROM sample.symbol 03f5 AMPERV IMPORTED primary=true
+REALROM sample.symbol 03f8 USRADR IMPORTED primary=true
+REALROM sample.symbol 03fb NMI_JMP IMPORTED primary=true
+REALROM sample.symbol 03fe IRQLOC IMPORTED primary=true
+REALROM sample.symbol 5ff8 entry IMPORTED primary=true
+REALROM sample.symbol c000 KBD IMPORTED primary=true
+REALROM sample.symbol c001 SET80STORE IMPORTED primary=true
+REALROM sample.symbol c002 RDMAINRAM IMPORTED primary=true
+REALROM sample.symbol c003 RDCARDRAM IMPORTED primary=true
+REALROM sample.symbol c004 WRMAINRAM IMPORTED primary=true
+REALROM sample.symbol c005 WRCARDRAM IMPORTED primary=true
+REALROM sample.symbol c006 SETSLOTCXROM IMPORTED primary=true
+REALROM sample.symbol c007 SETINTCXROM IMPORTED primary=true
+REALROM sample.symbol c008 SETSTDZP IMPORTED primary=true
+REALROM sample.symbol c009 SETALTZP IMPORTED primary=true
+REALROM sample.symbol c00a SETINTC3ROM IMPORTED primary=true
+REALROM sample.symbol c00b SETSLOTC3ROM IMPORTED primary=true
+REALROM sample.symbol c00c CLR80VID IMPORTED primary=true
+REALROM sample.symbol c00d SET80VID IMPORTED primary=true
+REALROM sample.symbol c00e CLRALTCHAR IMPORTED primary=true
+REALROM sample.symbol c00f SETALTCHAR IMPORTED primary=true
+REALROM sample.symbol c010 KBDSTRB IMPORTED primary=true
+REALROM sample.symbol c011 RDLCBNK2 IMPORTED primary=true
+REALROM sample.symbol c012 RDLCRAM IMPORTED primary=true
+REALROM sample.symbol c013 RDRAMRD IMPORTED primary=true
+REALROM sample.symbol c014 RDRAMWRT IMPORTED primary=true
+REALROM sample.symbol c015 RDCXROM IMPORTED primary=true
+REALROM sample.symbol c016 RDALTZP IMPORTED primary=true
+REALROM sample.symbol c017 RDC3ROM IMPORTED primary=true
+REALROM sample.symbol c018 RD80STORE IMPORTED primary=true
+REALROM sample.symbol c019 RDVBLBAR IMPORTED primary=true
+REALROM sample.symbol c01a RDTEXT IMPORTED primary=true
+REALROM sample.symbol c01b RDMIXED IMPORTED primary=true
+REALROM sample.symbol c01c RDPAGE2 IMPORTED primary=true
+REALROM sample.symbol c01d RDHIRES IMPORTED primary=true
+REALROM sample.symbol c01e RDALTCHAR IMPORTED primary=true
+REALROM sample.symbol c01f RD80VID IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 219
+=== REALROM END ===
