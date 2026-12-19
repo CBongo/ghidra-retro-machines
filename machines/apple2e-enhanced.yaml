@@ -6,6 +6,7 @@ schema: 2
 
 include:
   - fragments/apple2-common.yaml
+  - fragments/apple2-lc.yaml
   - fragments/apple2e-slots.yaml
 
 system:

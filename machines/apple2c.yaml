@@ -3,9 +3,11 @@
 # No slots, so $C100-$CFFF is a fixed internal ROM: window IIC_CX holds bank 0 (home) and
 # bank 1 (overlay). The 32 KiB ROM is two 16 KiB banks and any access to $C028 toggles between
 # them (IIc Technical Reference Manual, appendix F p. 364). A toggle sets no fixed target state,
-# so no mechanism is declared and programs do not rely on it. Bank 1 of $D000-$FFFF is not
-# modelled: the shared language-card windows carry one ROM occupant each, and include: cannot add
-# one. The slot therefore needs the 32 KiB dump; a 16 KiB IIc ROM (Apple's ROM 255) does not load.
+# so no mechanism is declared and programs do not rely on it. Bank 1 of $D000-$FFFF is the
+# overlays ROM_D000_B1 and ROM_E000_B1 (grm-1.10.28). include: cannot add occupants to a window, so
+# LC_D000 and LC_E000 are restated below (copies of fragments/apple2-lc.yaml, which the IIe and IIgs
+# include) with one extra, never-selected occupant each; keep the select rows in step. The slot needs
+# the 32 KiB dump; a 16 KiB IIc ROM (Apple's ROM 255) does not load.
 
 schema: 2
 
@@ -26,6 +28,52 @@ system:
 
 memory:
   windows:
+    # Language card, $D000-$DFFF: ROM or one of two RAM banks, main or aux (ALTZP).
+    # LCRAM: reads see RAM; LCWRITE: writes reach RAM; LCBANK1: bank 1 (1) or bank 2 (0).
+    # Reset reads ROM and writes bank-2 RAM (TRM ch. 4 p. 81).
+    - name: LC_D000
+      start: 0xD000
+      end: 0xDFFF
+      occupants:
+        - { name: ROM_D000, kind: rom }
+        - { name: ROM_D000_B1, kind: rom }
+        - { name: LC2_MAIN, kind: ram }
+        - { name: LC1_MAIN, kind: ram }
+        - { name: LC2_AUX,  kind: ram }
+        - { name: LC1_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_D000, write: none }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 0 }, read: ROM_D000, write: LC2_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 0 }, read: ROM_D000, write: LC1_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 1 }, read: ROM_D000, write: LC2_AUX }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 1 }, read: ROM_D000, write: LC1_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX,  write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX,  write: none }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX }
+
+    # Language card, $E000-$FFFF: ROM or RAM (one bank only), main or aux.
+    - name: LC_E000
+      start: 0xE000
+      end: 0xFFFF
+      occupants:
+        - { name: ROM_E000,  kind: rom }
+        - { name: ROM_E000_B1, kind: rom }
+        - { name: LC_E_MAIN, kind: ram }
+        - { name: LC_E_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_E000, write: none }
+        - { when: { LCRAM: 0, ALTZP: 0 }, read: ROM_E000, write: LC_E_MAIN }
+        - { when: { LCRAM: 0, ALTZP: 1 }, read: ROM_E000, write: LC_E_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 0 }, read: LC_E_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 1 }, read: LC_E_AUX,  write: none }
+        - { when: { LCRAM: 1, ALTZP: 0 }, read: LC_E_MAIN }
+        - { when: { LCRAM: 1, ALTZP: 1 }, read: LC_E_AUX }
+
     - name: IIC_CX               # $C100-$CFFF, internal ROM only
       start: 0xC100
       end: 0xCFFF
@@ -44,6 +92,8 @@ rom_images:
       - { occupant: ROM_CX_B0, offset: 0x0100 }
       - { occupant: ROM_D000,  offset: 0x1000 }
       - { occupant: ROM_E000,  offset: 0x2000 }
+      - { occupant: ROM_D000_B1, offset: 0x5000 }
+      - { occupant: ROM_E000_B1, offset: 0x6000 }
       - { occupant: ROM_CX_B1, offset: 0x4100 }
 
 symbols:

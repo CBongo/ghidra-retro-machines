@@ -265,7 +265,8 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		ProgramDB program = load("apple2c", "6502:LE:16:65c02", null, log);
 		List<String> blocks = blocks(program);
 		assertHas(blocks, "ROM_CX_B0 C100-CFFF", "ROM_CX_B1* C100-CFFF", "IO_PAGE C000-C0FF",
-			"ROM_D000 D000-DFFF", "ROM_E000 E000-FFFF");
+			"ROM_D000 D000-DFFF", "ROM_E000 E000-FFFF", "ROM_D000_B1* D000-DFFF",
+			"ROM_E000_B1* E000-FFFF");
 		assertTrue(blocks.toString(), blocks.stream().noneMatch(b -> b.startsWith("SLOT")));
 		assertFalse(program.getMemory().getBlock("ROM_CX_B1").isInitialized());
 		assertEquals("ROMBANK", labelAt(program, 0xC028));
@@ -285,6 +286,8 @@ public class AppleDescriptorLoadTest extends AbstractBundledLanguageTest {
 		assertSlice(program, "ROM_D000", file, 0x1000, log);
 		assertSlice(program, "ROM_E000", file, 0x2000, log);
 		assertSlice(program, "ROM_CX_B1", file, 0x4100, log);
+		assertSlice(program, "ROM_D000_B1", file, 0x5000, log);
+		assertSlice(program, "ROM_E000_B1", file, 0x6000, log);
 	}
 
 	@Test

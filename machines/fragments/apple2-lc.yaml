@@ -1,0 +1,52 @@
+# The Apple IIe / IIgs language-card windows, $D000-$FFFF: one ROM occupant each. Split out of
+# apple2-common.yaml (grm-1.10.28) because the IIc cannot reuse them: it carries a second ROM bank
+# at $D000-$FFFF, and include: appends list entries but never extends a window's occupants. apple2c.yaml
+# therefore restates these two windows with the bank-1 occupants added; keep the select rows in step.
+
+schema: 2
+
+memory:
+  windows:
+    # Language card, $D000-$DFFF: ROM or one of two RAM banks, main or aux (ALTZP).
+    # LCRAM: reads see RAM; LCWRITE: writes reach RAM; LCBANK1: bank 1 (1) or bank 2 (0).
+    # Reset reads ROM and writes bank-2 RAM (TRM ch. 4 p. 81).
+    - name: LC_D000
+      start: 0xD000
+      end: 0xDFFF
+      occupants:
+        - { name: ROM_D000, kind: rom }
+        - { name: LC2_MAIN, kind: ram }
+        - { name: LC1_MAIN, kind: ram }
+        - { name: LC2_AUX,  kind: ram }
+        - { name: LC1_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_D000, write: none }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 0 }, read: ROM_D000, write: LC2_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 0 }, read: ROM_D000, write: LC1_MAIN }
+        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 1 }, read: ROM_D000, write: LC2_AUX }
+        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 1 }, read: ROM_D000, write: LC1_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX,  write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX,  write: none }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN }
+        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX }
+        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX }
+
+    # Language card, $E000-$FFFF: ROM or RAM (one bank only), main or aux.
+    - name: LC_E000
+      start: 0xE000
+      end: 0xFFFF
+      occupants:
+        - { name: ROM_E000,  kind: rom }
+        - { name: LC_E_MAIN, kind: ram }
+        - { name: LC_E_AUX,  kind: ram }
+      select:
+        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_E000, write: none }
+        - { when: { LCRAM: 0, ALTZP: 0 }, read: ROM_E000, write: LC_E_MAIN }
+        - { when: { LCRAM: 0, ALTZP: 1 }, read: ROM_E000, write: LC_E_AUX }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 0 }, read: LC_E_MAIN, write: none }
+        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 1 }, read: LC_E_AUX,  write: none }
+        - { when: { LCRAM: 1, ALTZP: 0 }, read: LC_E_MAIN }
+        - { when: { LCRAM: 1, ALTZP: 1 }, read: LC_E_AUX }

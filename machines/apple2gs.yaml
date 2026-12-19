@@ -37,7 +37,9 @@
 
 schema: 2
 
-include: fragments/apple2-common.yaml
+include:
+  - fragments/apple2-common.yaml
+  - fragments/apple2-lc.yaml
 
 system:
   id: apple2gs

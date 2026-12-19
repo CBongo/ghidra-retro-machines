@@ -1,5 +1,5 @@
 # Shared CPU-visible Apple IIe / IIc platform: display-aware RAM windows, the $C000-$C0FF I/O page,
-# the language-card windows and their select rows, and the Monitor/ProDOS symbols. Machine
+# the language-card select-row state fields (the windows are in apple2-lc.yaml), and the Monitor/ProDOS symbols. Machine
 # identity, CPU, the $C100-$CFFF slot/ROM arrangement and the ROM slot live in the including
 # descriptor (machines/apple2e.yaml, apple2e-enhanced.yaml, apple2c.yaml).
 #
@@ -103,50 +103,6 @@ memory:
         - { when: { RAMRD: 0, RAMWRT: 1 }, read: RAM_4000_MAIN, write: RAM_4000_AUX }
         - { when: { RAMRD: 1, RAMWRT: 0 }, read: RAM_4000_AUX,  write: RAM_4000_MAIN }
         - { when: { RAMRD: 1, RAMWRT: 1 }, read: RAM_4000_AUX,  write: RAM_4000_AUX }
-
-    # Language card, $D000-$DFFF: ROM or one of two RAM banks, main or aux (ALTZP).
-    # LCRAM: reads see RAM; LCWRITE: writes reach RAM; LCBANK1: bank 1 (1) or bank 2 (0).
-    # Reset reads ROM and writes bank-2 RAM (TRM ch. 4 p. 81).
-    - name: LC_D000
-      start: 0xD000
-      end: 0xDFFF
-      occupants:
-        - { name: ROM_D000, kind: rom }
-        - { name: LC2_MAIN, kind: ram }
-        - { name: LC1_MAIN, kind: ram }
-        - { name: LC2_AUX,  kind: ram }
-        - { name: LC1_AUX,  kind: ram }
-      select:
-        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_D000, write: none }
-        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 0 }, read: ROM_D000, write: LC2_MAIN }
-        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 0 }, read: ROM_D000, write: LC1_MAIN }
-        - { when: { LCRAM: 0, LCBANK1: 0, ALTZP: 1 }, read: ROM_D000, write: LC2_AUX }
-        - { when: { LCRAM: 0, LCBANK1: 1, ALTZP: 1 }, read: ROM_D000, write: LC1_AUX }
-        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN, write: none }
-        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN, write: none }
-        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX,  write: none }
-        - { when: { LCRAM: 1, LCWRITE: 0, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX,  write: none }
-        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 0 }, read: LC2_MAIN }
-        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 0 }, read: LC1_MAIN }
-        - { when: { LCRAM: 1, LCBANK1: 0, ALTZP: 1 }, read: LC2_AUX }
-        - { when: { LCRAM: 1, LCBANK1: 1, ALTZP: 1 }, read: LC1_AUX }
-
-    # Language card, $E000-$FFFF: ROM or RAM (one bank only), main or aux.
-    - name: LC_E000
-      start: 0xE000
-      end: 0xFFFF
-      occupants:
-        - { name: ROM_E000,  kind: rom }
-        - { name: LC_E_MAIN, kind: ram }
-        - { name: LC_E_AUX,  kind: ram }
-      select:
-        - { when: { LCRAM: 0, LCWRITE: 0 }, read: ROM_E000, write: none }
-        - { when: { LCRAM: 0, ALTZP: 0 }, read: ROM_E000, write: LC_E_MAIN }
-        - { when: { LCRAM: 0, ALTZP: 1 }, read: ROM_E000, write: LC_E_AUX }
-        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 0 }, read: LC_E_MAIN, write: none }
-        - { when: { LCRAM: 1, LCWRITE: 0, ALTZP: 1 }, read: LC_E_AUX,  write: none }
-        - { when: { LCRAM: 1, ALTZP: 0 }, read: LC_E_MAIN }
-        - { when: { LCRAM: 1, ALTZP: 1 }, read: LC_E_AUX }
 
 banking:
   # Bank-switch state, bit 0 first. The IIe/IIc switch fields of docs/apple2-memory-map.md
