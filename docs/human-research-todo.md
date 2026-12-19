@@ -367,7 +367,7 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-*(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c and 6.4 candidate 25 are answered; see `## Answered`.)*
+*(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25 and 6.5 submodule push are answered; see `## Answered`.)*
 
 - [ ] **6.7 Image your original Bard's Tale as a `.g64`** (`grm-i5zg`). The C64 PirateSlayer boot
       (the `EA` + `LOADER` pair, banner "PIRATESLAYER BOOT PROGRAMMED BY KRIS HATLELID") is on
@@ -386,15 +386,6 @@ Agents don't write into your ROM library or other personal directories.
       its MCP server on `127.0.0.1` (default port 6520; keep it off `0.0.0.0`, since it has no
       TLS and the token is optional), and add the server to your Claude MCP config. (3) Tell the
       agent where it is and how it is started; the bead lists the first checks.
-
-- [ ] **6.5 Let the game-music-extraction submodule push without a login prompt** (`grm-1.10.22.1`).
-      `.gitmodules` gives it an HTTPS URL, and this machine has no HTTPS credentials for GitHub,
-      so `git push` in `external/game-music-extraction` fails (2026-12-13; the agent pushed to the
-      SSH URL by hand instead). Recommended, on your machine only:
-      `git config --global url."git@github.com:CBongo/".pushInsteadOf "https://github.com/CBongo/"`.
-      Pushes then go over SSH while fetches stay HTTPS, and the committed `.gitmodules` keeps the
-      HTTPS URL that anonymous clones of this public repo need. The other option, changing
-      `.gitmodules` to the SSH URL, breaks `git submodule update` for anyone without your SSH key.
 
 ---
 
@@ -565,3 +556,4 @@ Agents don't write into your ROM library or other personal directories.
 | w_ff2 (1.22): do the aliased switch values (`A = (k+i)^0x80`) ever reach `FUN_01ee12`, `FUN_02c031` or `FUN_02c8a5`? | **No (owner, 2026-12-06).** All three are guarded by a `CMP`/`BCC` sequence at `02bf4f`, so they are never called with alias values. Candidate 23c's alias labels (`case 0x29: case 0xa9:`) are noise here. Follow-up: a rule that keeps only the window starting at `k`, the one that does not wrap, is `grm-hf5h.40`. **Do not breakpoint these three for alias values again.** | `grm-hf5h.39` |
 | RAM-vector `JMP (zp)`/`JMP (abs)` (1.21, partial): callback or table, for metroid_u, kicarus and wizwarr? | **All tables, none callbacks (owner, 2026-12-06).** metroid_u `JMP ($e2)`: CheckSFXFlag (`b4bd`) fills `$e2/$e3` from a sound-engine slot table (nmikstas/metroid-disassembly `Bank00.asm` L6044). kicarus `JMP ($eb)` appears to be the same code. wizwarr `8a40`: table `8a72`, set by `8a07`. wizwarr `d95d`: sparse split table `da87`/`daf9`, set by `d7b7`. These go to recognizer bead `grm-gipk.42`. wizwarr `ff83` is a far-call trampoline (`bc02/5/8/d`: A = bank, Y = offset into a per-bank jump table at `$8000`), which goes to `grm-gipk.43`. The remaining sites stay open in 1.21. | `grm-gipk.29` |
 | Approve the project hierarchy layout (4.x): the 17 Java packages, the size caps, the tools/banktest layout? | **Approved (owner, 2026-12-17), with two adjustments.** Packages and caps (Java aim 10-25, cap 30; scripts aim 10-20) stand as proposed. Tests live in a parallel test tree mirroring the main packages (the usual Java idiom): no test-only package, so the shared test bases go to the test tree's `retromachines.support`. `dis6502.py` moves into `tools/banktest/py/` with its citations updated. **Do not re-propose the grouping or the caps.** | `grm-isaz` |
+| Let the game-music-extraction submodule push without a login prompt (6.5)? | **Done (owner, 2026-12-19).** `git config --global url."git@github.com:CBongo/".pushInsteadOf "https://github.com/CBongo/"` is set: pushes go over SSH, fetches stay HTTPS, and the committed `.gitmodules` keeps its HTTPS URL for anonymous clones. **Do not change `.gitmodules` to the SSH URL.** | `grm-1.10.22.1` |
