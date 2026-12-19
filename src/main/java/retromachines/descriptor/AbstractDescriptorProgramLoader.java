@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -437,6 +438,16 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 	/** Applies the descriptor symbol sets the per-set import options (or defaults) enable. */
 	protected final void applySymbolSets(Program program, AddressSpace baseSpace, JsonObject map,
 			ImporterSettings settings, MessageLog log) {
+		applySymbolSets(program, baseSpace, map, settings, log, set -> null);
+	}
+
+	/**
+	 * As {@link #applySymbolSets(Program, AddressSpace, JsonObject, ImporterSettings, MessageLog)},
+	 * but {@code veto} may turn off an enabled set for this program: it returns why (logged, and
+	 * recorded as not applied so re-analysis agrees), or null to keep it.
+	 */
+	protected final void applySymbolSets(Program program, AddressSpace baseSpace, JsonObject map,
+			ImporterSettings settings, MessageLog log, Function<JsonObject, String> veto) {
 		JsonArray symbolSets = map.getAsJsonArray("symbols");
 		for (JsonElement se : symbolSets) {
 			JsonObject set = se.getAsJsonObject();
@@ -451,6 +462,11 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 			boolean isDefault = set.has("default") && set.get("default").getAsBoolean();
 			boolean enabled = OptionUtils.getOption(symbolOptionName(setName),
 				settings.options(), Boolean.valueOf(isDefault));
+			String vetoed = enabled ? veto.apply(set) : null;
+			if (vetoed != null) {
+				log.appendMsg("Symbol set '" + setName + "' not applied: " + vetoed);
+				enabled = false;
+			}
 			// Record the decision (applied or not) so DescriptorAnnotationAnalyzer honours it
 			// on re-analysis: import options are not program state (grm-hb6.14).
 			DescriptorAnnotationAnalyzer.recordSymbolSetChoice(program, setName, enabled);
@@ -462,6 +478,18 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 		}
 	}
 
+
+	/**
+	 * A set's {@code resident:} range as {start, end} inclusive, or null when it declares none:
+	 * the memory its operating system occupies while resident (grm-1.10.41).
+	 */
+	protected static int[] residentRange(JsonObject set) {
+		if (!set.has("resident")) {
+			return null;
+		}
+		JsonObject r = set.getAsJsonObject("resident");
+		return new int[] { r.get("start").getAsInt(), r.get("end").getAsInt() };
+	}
 
 	/** Window-occupant placement targets that actually have PRG bytes to place (grm-z15).
 	 *  Lets {@link #load} tell, before it decides to skip banked-window setup, whether the

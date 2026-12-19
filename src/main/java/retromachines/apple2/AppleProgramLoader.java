@@ -511,7 +511,13 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			List<PrgSlice> slices = planSlices(map, spans, "Apple II program");
 			List<LoadedSlice> loaded = buildImage(program, provider, map, gdtMgr, romPaths,
 				slices, dataLength != 0, log);
-			applySymbolSets(program, baseSpace, map, settings, log);
+			boolean bin = file != null && file.kind() == AppleProgramFile.Kind.BIN;
+			String name = AppleProgramFile.nameOf(provider);
+			boolean boot = bin && AppleBootStages.isStageMember(name);
+			long placedAt = loadAddr;
+			long placedLength = dataLength;
+			applySymbolSets(program, baseSpace, map, settings, log,
+				set -> residentVeto(set, boot, placedAt, placedLength));
 
 			program.getOptions(Program.PROGRAM_INFO).setString(MACHINE_EVIDENCE_PROPERTY,
 				machine.display + ": " + rule);
@@ -525,9 +531,6 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				log.appendMsg("zero-length Apple program: built the memory map; no bytes to place");
 			}
 			else {
-				boolean bin = file != null && file.kind() == AppleProgramFile.Kind.BIN;
-				String name = AppleProgramFile.nameOf(provider);
-				boolean boot = bin && AppleBootStages.isStageMember(name);
 				if (boot && loadAddr == AppleBootImage.LOAD_ADDRESS &&
 					AppleBootImage.isBootMember(name)) {
 					markBootCount(program, loaded, log);
@@ -546,6 +549,29 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 				gdtMgr.close();
 			}
 		}
+	}
+
+	/**
+	 * Why an operating system's symbol set (one with a {@code resident:} range, DOS 3.3 or the
+	 * ProDOS global page) does not describe this program, or null when it may (grm-1.10.41): a
+	 * boot stage runs before any operating system is loaded, and a program whose bytes cover the
+	 * system's memory has replaced it there.
+	 */
+	static String residentVeto(JsonObject set, boolean bootStage, long loadAddress, long length) {
+		int[] r = residentRange(set);
+		if (r == null) {
+			return null;
+		}
+		if (bootStage) {
+			return "a boot stage runs before any operating system is loaded";
+		}
+		long last = loadAddress + length - 1;
+		if (length > 0 && loadAddress <= r[1] && last >= r[0]) {
+			return String.format(Locale.ROOT,
+				"the program's bytes $%04X-$%04X cover the system's memory $%04X-$%04X",
+				loadAddress, last, r[0], r[1]);
+		}
+		return null;
 	}
 
 	/**

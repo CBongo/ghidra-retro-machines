@@ -2415,6 +2415,22 @@ public class MapCompiler {
 			s.put("set", setName);
 			s.put("default", parseDefault(set));
 			copyIfPresent(set, s, "region");
+			// The memory the set's owner (an operating system) occupies when it is resident; a
+			// loader may skip the set when the program's own bytes cover it (grm-1.10.41).
+			@SuppressWarnings("unchecked")
+			Map<String, Object> resident = (Map<String, Object>) set.get("resident");
+			if (resident != null) {
+				String ctx = "symbols set '" + setName + "' resident";
+				int start = requireAddr(resident, "start", ctx);
+				int end = requireAddr(resident, "end", ctx);
+				if (end < start) {
+					throw new IllegalArgumentException(ctx + ": end below start");
+				}
+				Map<String, Object> r = new LinkedHashMap<>();
+				r.put("start", start);
+				r.put("end", end);
+				s.put("resident", r);
+			}
 
 			// Entries come from an inline: list (hand-curated seed) and/or a source: file
 			// (bulk symbols generated from mist64/c64ref -- see machines/generated). Inline

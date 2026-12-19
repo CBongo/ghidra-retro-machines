@@ -268,6 +268,12 @@ Blocked on judgment, not effort.
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
 
+- [ ] **How should a DOS 3.3 or ProDOS disk show its boot sectors?** (`grm-1.10.43` P3). Ghidra
+      opens one file system per disk, so today a disk with a catalog never shows `BOOT0#060800`.
+      Pick one: (a) a `BOOT0#060800` member beside the catalog's files, (b) the same in a
+      `<boot>` folder, (c) an opt-in choice of the boot file system over the catalog, or (d) only
+      when the boot sectors are not the stock DOS 3.3 / ProDOS boot. The bead has the trade-offs.
+
 ---
 
 ## 5. Upstream (needs your GitHub identity)
@@ -363,6 +369,14 @@ Agents don't write into your ROM library or other personal directories.
 
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c and 6.4 candidate 25 are answered; see `## Answered`.)*
 
+- [ ] **6.7 Image your original Bard's Tale as a `.g64`** (`grm-i5zg`). The C64 PirateSlayer boot
+      (the `EA` + `LOADER` pair, banner "PIRATESLAYER BOOT PROGRAMMED BY KRIS HATLELID") is on
+      the cracks in `H:/emulators/c64/d64`, but a crack may have rewritten the protection, and
+      Bard's Tale I there (`BTI.D64`) is a file crack with no loader left at all. A `.g64` of the
+      original disk keeps the track format the protection checks. Put it in a directory listed in
+      `GRM_C64_ROM_DIR` (or say where it is). Work on Bard's Tale II disk 1 (`BT2-1.D64`) goes
+      ahead meanwhile.
+
 - [ ] **6.5 Let the game-music-extraction submodule push without a login prompt** (`grm-1.10.22.1`).
       `.gitmodules` gives it an HTTPS URL, and this machine has no HTTPS credentials for GitHub,
       so `git push` in `external/game-music-extraction` fails (2026-12-13; the agent pushed to the
@@ -378,6 +392,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Where is a C64 Bard's Tale image (the later EA "PirateBusters" loader)? | **`H:/emulators/c64/d64` (owner, 2026-12-19):** `BTI.D64` is disk 1 (with `BTIC.D64`, `BTID.D64`), plus Bard's Tale II `BT2-1`..`BT2-4.D64` and III `BARD3A`..`BARD3D.D64`, among 397 D64s. That directory is not in `GRM_C64_ROM_DIR` yet; a real-ROM row needs it added there (machine-local `.claude/settings.local.json`). | `grm-i5zg` |
 | Ultima IV (4am crack side A): where does `U_LT4` really load? | **At `$4000` (owner, 2026-12-14; reference https://u4a2.com/DISK_01/overview.html).** The boot chain is INIT at `$4000` -> `BRUN B^AOOT,A$6000` -> BOOT -> `BRUN U^ALT4,A$4000`. Every load names its address with `,A$xxxx`, overriding the DOS header (`U_LT4` says `$2800`, BOOT says `$0800`), and every catalog name has a Ctrl-A after its first letter (our `_`). The original disk uses a custom DOS 3.3 with an altered encoding; the 4am crack is standard DOS 3.3. Verified on the pinned image: at `$4000`, 445/1017 internal JSR/JMP targets follow an RTS, against 9/599 at `$27FD`. **The `$27FD` shift was a false fit; do not chase it.** Fix (agent work): import the row at `$4000`. | `grm-1.10.35` |
 | Does the Mockingboard ACS play 11 semitones above the speaker one? | **No: a semitone BELOW it (owner's AppleWin ear check, 2026-12-13).** The speaker build ends Endless Fantasy on G#4, 415 Hz, exactly as modelled (note n = MIDI n+12). The Mockingboard opens on E4, 329 Hz, where the textbook AY rate 1022727 / (16 * period) predicts E5: it plays one octave below that formula, so note n = MIDI n+11. `apple2/acs/acs2midi.pl` now applies that octave (GME 78a1f73); why the octave exists is unexplained. **The C64 version is canonical** (owner, 2026-12-13: it opens on F4, 349 Hz, like the speaker build), so the tool raises the Mockingboard a semitone to that key by default; `-a` writes the flat pitch it really plays (GME 0b6d43d). | `grm-1.10.22` |
 | Where should the Apple ACS music-to-MIDI tool live? | **In the game-music-extraction submodule, at `apple2/acs/` (owner, 2026-12-13), a new directory beside `c64/acs/` and its `acs2midi.pl`.** It lands as a commit in that repo plus a submodule pointer bump here. | `grm-1.10.22.1` |

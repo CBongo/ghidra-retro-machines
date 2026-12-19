@@ -29,6 +29,8 @@ import java.util.List;
 
 import org.junit.Test;
 
+import com.google.gson.JsonObject;
+
 import ghidra.app.util.Option;
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
@@ -322,5 +324,50 @@ public class AppleProgramLoaderTest extends AbstractBundledLanguageTest {
 			program.getSymbolTable().getPrimarySymbol(space.getAddress(0x0801)).getName());
 		assertNotNull(program.getFunctionManager().getFunctionAt(space.getAddress(0x0801)));
 		assertNull(program.getFunctionManager().getFunctionAt(space.getAddress(0x0800)));
+	}
+	/** Primary symbol names at each address after a full load of {@code name}. */
+	private String symbolAt(String name, byte[] bytes, int addr) throws Exception {
+		ProgramDB program = newBuilder("Test", "6502:LE:16:nmos").getProgram();
+		MessageLog log = new MessageLog();
+		var settings = new ImporterSettings(provider(name, bytes), name, null, null, false, null,
+			new ArrayList<>(), new Object(), log, TaskMonitor.DUMMY);
+		inTxCommitOnSuccess(program, "load", () -> new AppleProgramLoader().load(program, settings));
+		var sym = program.getSymbolTable()
+				.getPrimarySymbol(program.getAddressFactory().getDefaultAddressSpace().getAddress(addr));
+		return sym == null ? null : sym.getName();
+	}
+
+	@Test
+	public void systemLabelsStayOffWhereTheProgramOrABootStageIs() throws Exception {
+		byte[] stage = new byte[0x2000];
+		stage[0x0806] = 0x60; // RTS at the entry
+		// A boot stage: no system is loaded yet, so neither DOS 3.3 ($B7B5, $03D0) nor ProDOS
+		// ($BF00) labels; the Monitor's page-3 vectors stay.
+		assertNull(symbolAt("BOOT1_A806#06A000", stage, 0xB7B5));
+		assertNull(symbolAt("BOOT1_A806#06A000", stage, 0x03D0));
+		assertNull(symbolAt("BOOT1_A806#06A000", stage, 0xBF00));
+		assertEquals("SOFTEV", symbolAt("BOOT1_A806#06A000", stage, 0x03F2));
+		// An ordinary BIN over $A000-$BFFF replaces DOS and the ProDOS global page.
+		assertNull(symbolAt("GAME#06A000", stage, 0xB7B5));
+		assertNull(symbolAt("GAME#06A000", stage, 0xBF00));
+		// A BIN below $9600 runs under DOS: its labels stay.
+		byte[] low = new byte[0x100];
+		low[0] = 0x60;
+		assertEquals("RWTS_ENTRY", symbolAt("LOW#060800", low, 0xB7B5));
+		assertEquals("MLI", symbolAt("LOW#060800", low, 0xBF00));
+	}
+
+	@Test
+	public void residentVetoNeedsARangeAndAnOverlap() {
+		var set = new JsonObject();
+		assertNull(AppleProgramLoader.residentVeto(set, true, 0x800, 0x100));
+		var r = new JsonObject();
+		r.addProperty("start", 0x9600);
+		r.addProperty("end", 0xBFFF);
+		set.add("resident", r);
+		assertNull(AppleProgramLoader.residentVeto(set, false, 0x0800, 0x8E00));
+		assertNotNull(AppleProgramLoader.residentVeto(set, false, 0x0800, 0x8E01));
+		assertNotNull(AppleProgramLoader.residentVeto(set, true, 0x0800, 0x100));
+		assertNull(AppleProgramLoader.residentVeto(set, false, 0xA000, 0));
 	}
 }

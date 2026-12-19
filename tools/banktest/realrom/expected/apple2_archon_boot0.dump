@@ -43,7 +43,7 @@ REALROM count softswitch.refs 19
 REALROM count bankComments 0
 REALROM count warnings 1
 REALROM count notes 0
-REALROM count symbols 289
+REALROM count symbols 220
 REALROM sample.entry 0801
 REALROM sample.softswitch 0818 -> c0e9 READ
 REALROM sample.softswitch 0929 -> c0ec READ
@@ -65,13 +65,6 @@ REALROM sample.softswitch 0a4a -> c0ec READ
 REALROM sample.softswitch 0a5c -> c0ec READ
 REALROM sample.softswitch 0a66 -> c0ec READ
 REALROM sample.warn 0000 [no bank-switch write observed] Board declares 2 bank-switch mechanism(s) [soft-switch] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
-REALROM sample.symbol 03d0 DOS_WRM IMPORTED primary=true
-REALROM sample.symbol 03d3 DOS_CLD IMPORTED primary=true
-REALROM sample.symbol 03d6 DOS_FM IMPORTED primary=true
-REALROM sample.symbol 03d9 DOS_RWTS IMPORTED primary=true
-REALROM sample.symbol 03dc DOS_LOCFPL IMPORTED primary=true
-REALROM sample.symbol 03e3 DOS_LOCRPL IMPORTED primary=true
-REALROM sample.symbol 03ea DOS_CHARIO IMPORTED primary=true
 REALROM sample.symbol 03f0 BRKV IMPORTED primary=true
 REALROM sample.symbol 03f2 SOFTEV IMPORTED primary=true
 REALROM sample.symbol 03f4 PWREDUP IMPORTED primary=true
@@ -79,31 +72,38 @@ REALROM sample.symbol 03f5 AMPERV IMPORTED primary=true
 REALROM sample.symbol 03f8 USRADR IMPORTED primary=true
 REALROM sample.symbol 03fb NMI_JMP IMPORTED primary=true
 REALROM sample.symbol 03fe IRQLOC IMPORTED primary=true
-REALROM sample.symbol 05f8 DOS_BOOT_SLOT IMPORTED primary=true
 REALROM sample.symbol 0800 boot_sector_count IMPORTED primary=true
 REALROM sample.symbol 0801 entry IMPORTED primary=true
-REALROM sample.symbol aa60 DOS_FILE_LENGTH IMPORTED primary=true
-REALROM sample.symbol aa72 DOS_FILE_ADDRESS IMPORTED primary=true
-REALROM sample.symbol b7b5 RWTS_ENTRY IMPORTED primary=true
-REALROM sample.symbol b7e8 RWTS_PARAM_BLOCK IMPORTED primary=true
-REALROM sample.symbol b7e9 RWTS_SLOT_NUM IMPORTED primary=true
-REALROM sample.symbol b7ea RWTS_DRIVE_NUM IMPORTED primary=true
-REALROM sample.symbol b7eb RWTS_VOL_EXP IMPORTED primary=true
-REALROM sample.symbol b7ec RWTS_TRACK_NUM IMPORTED primary=true
-REALROM sample.symbol b7ed RWTS_SECTOR_NUM IMPORTED primary=true
-REALROM sample.symbol b7ee RWTS_DCT IMPORTED primary=true
-REALROM sample.symbol b7f0 RWTS_BUF IMPORTED primary=true
-REALROM sample.symbol b7f3 RWTS_PARTIAL_COUNT IMPORTED primary=true
-REALROM sample.symbol b7f4 RWTS_CMD_CODE IMPORTED primary=true
-REALROM sample.symbol b7f5 RWTS_ERR_CODE IMPORTED primary=true
-REALROM sample.symbol b7f6 RWTS_VOL_FOUND IMPORTED primary=true
-REALROM sample.symbol b7f7 RWTS_SLOT_FOUND IMPORTED primary=true
-REALROM sample.symbol b7f8 RWTS_DRIVE_FOUND IMPORTED primary=true
-REALROM sample.symbol bf00 MLI IMPORTED primary=true
-REALROM sample.symbol bf03 P8_JSPARE IMPORTED primary=true
-REALROM sample.symbol bf06 P8_DATETIME IMPORTED primary=true
-REALROM sample.symbol bf09 P8_SYSERR IMPORTED primary=true
-REALROM sample.symbol bf0c P8_SYSDEATH IMPORTED primary=true
-REALROM sample.symbol bf0f P8_SERR IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 289
+REALROM sample.symbol c000 KBD IMPORTED primary=true
+REALROM sample.symbol c001 SET80STORE IMPORTED primary=true
+REALROM sample.symbol c002 RDMAINRAM IMPORTED primary=true
+REALROM sample.symbol c003 RDCARDRAM IMPORTED primary=true
+REALROM sample.symbol c004 WRMAINRAM IMPORTED primary=true
+REALROM sample.symbol c005 WRCARDRAM IMPORTED primary=true
+REALROM sample.symbol c006 SETSLOTCXROM IMPORTED primary=true
+REALROM sample.symbol c007 SETINTCXROM IMPORTED primary=true
+REALROM sample.symbol c008 SETSTDZP IMPORTED primary=true
+REALROM sample.symbol c009 SETALTZP IMPORTED primary=true
+REALROM sample.symbol c00a SETINTC3ROM IMPORTED primary=true
+REALROM sample.symbol c00b SETSLOTC3ROM IMPORTED primary=true
+REALROM sample.symbol c00c CLR80VID IMPORTED primary=true
+REALROM sample.symbol c00d SET80VID IMPORTED primary=true
+REALROM sample.symbol c00e CLRALTCHAR IMPORTED primary=true
+REALROM sample.symbol c00f SETALTCHAR IMPORTED primary=true
+REALROM sample.symbol c010 KBDSTRB IMPORTED primary=true
+REALROM sample.symbol c011 RDLCBNK2 IMPORTED primary=true
+REALROM sample.symbol c012 RDLCRAM IMPORTED primary=true
+REALROM sample.symbol c013 RDRAMRD IMPORTED primary=true
+REALROM sample.symbol c014 RDRAMWRT IMPORTED primary=true
+REALROM sample.symbol c015 RDCXROM IMPORTED primary=true
+REALROM sample.symbol c016 RDALTZP IMPORTED primary=true
+REALROM sample.symbol c017 RDC3ROM IMPORTED primary=true
+REALROM sample.symbol c018 RD80STORE IMPORTED primary=true
+REALROM sample.symbol c019 RDVBLBAR IMPORTED primary=true
+REALROM sample.symbol c01a RDTEXT IMPORTED primary=true
+REALROM sample.symbol c01b RDMIXED IMPORTED primary=true
+REALROM sample.symbol c01c RDPAGE2 IMPORTED primary=true
+REALROM sample.symbol c01d RDHIRES IMPORTED primary=true
+REALROM sample.symbol c01e RDALTCHAR IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 220
 === REALROM END ===

@@ -39,6 +39,8 @@ hardcoded.
 | Does an Apple II binary run somewhere other than its header says (score load bases by JSR/JMP targets after an RTS); corpus-wide check of the loader's note | `recon/apple2/load_base_fit.py <bin> <base> \| --dsk <img> \| --corpus <dir...>` |
 | Which JSR print routines take an inline zero-terminated PETSCII string, across a C64/PET corpus | `recon/inline_string_scan.py [--min-sites N] <dirs>` |
 | Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/apple2/ea_apple_sector_xor.py decrypt\|keys` |
+| Where does an EA Apple II disk's boot load each track (BOOT0 and the $A806 stage run in a 6502 interpreter with disk hooks), and where is the game entered | `recon/apple2/ea_boot_trace.py <img[.zip::member]> [--steps N] [--dump DIR]` |
+| List a C64 .d64 directory with load addresses, pull a file, dump a sector, or find used sectors no file reaches (raw-sector loaders) | `recon/c64/d64.py dir\|file\|sector\|used <img.d64> ...` |
 | Decode the Apple ACS song bytecode (speaker or Mockingboard) in playback order | `recon/apple2/acs_apple_song.py <img@base> [song ...]` |
 | Where does each C64 ACS song land in an Apple memory grab, and how do the streams differ | `recon/apple2/acs_song_compare.py <m-dec.bin> <img@base>` |
 | Map one Forth build's definitions (and a descriptor's names) onto another build of the same program | `recon/apple2/forth_xmap.py --src --dst --handlers` |
