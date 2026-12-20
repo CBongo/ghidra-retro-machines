@@ -4,6 +4,8 @@ Usage:
   python -I tools/recon/c64/dis_bin.py drive <dumpdir> START LEN     join <dumpdir>/drive_*.bin (the
         trace's --dump output; block address in the name) into one image and disassemble START..+LEN
   python -I tools/recon/c64/dis_bin.py ram <dumpdir>/ram.bin START LEN   disassemble a 64K RAM dump
+  python -I tools/recon/c64/dis_bin.py prg <file.prg> START LEN     a PRG placed at its own load address
+        (first two bytes), e.g. a loader pulled off a disk with d64.py `file` (grm-xmd8)
 START and LEN are hex.  Undocumented opcodes print as .byte.
 """
 import glob
@@ -20,6 +22,15 @@ def drive_image(d):
         a = int(os.path.basename(f)[6:10], 16)
         b = open(f, "rb").read()
         img[a:a + len(b)] = b
+    return img
+
+
+def prg_image(path):
+    b = open(path, "rb").read()
+    img = bytearray(0x10000)
+    a = b[0] | b[1] << 8
+    body = b[2:2 + 0x10000 - a]
+    img[a:a + len(body)] = body
     return img
 
 
@@ -46,5 +57,10 @@ def dis(img, start, n):
 
 if __name__ == "__main__":
     kind, src, s, n = sys.argv[1:5]
-    image = drive_image(src) if kind == "drive" else open(src, "rb").read()
+    if kind == "drive":
+        image = drive_image(src)
+    elif kind == "prg":
+        image = prg_image(src)
+    else:
+        image = open(src, "rb").read()
     dis(image, int(s, 16), int(n, 16))
