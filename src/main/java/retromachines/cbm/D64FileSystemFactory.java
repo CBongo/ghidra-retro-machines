@@ -44,6 +44,11 @@ public class D64FileSystemFactory
 	public boolean probe(ByteProvider byteProvider, FileSystemService fsService,
 			TaskMonitor monitor) throws IOException, CancelledException {
 		long length = byteProvider.length();
+		if (length >= 20 && length < (1L << 26) &&
+			G64Image.isG64(byteProvider.readBytes(0, 20))) {
+			byte[] d64 = G64Image.toD64(byteProvider.readBytes(0, length));
+			return d64 != null && D64Image.looksLikeD64(d64);
+		}
 		if (length != D64Image.SIZE_35 && length != D64Image.SIZE_35_ERRORS &&
 			length != D64Image.SIZE_40 && length != D64Image.SIZE_40_ERRORS) {
 			return false;

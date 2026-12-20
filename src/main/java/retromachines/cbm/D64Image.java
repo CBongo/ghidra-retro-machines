@@ -170,6 +170,15 @@ public final class D64Image {
 	// Parse / probe
 	// ------------------------------------------------------------------
 
+	/**
+	 * The {@code .d64} bytes for a container: a {@code .g64} raw-track image is decoded to the
+	 * d64 layout (bead grm-i5zg), anything else is returned unchanged. Null when the bytes carry
+	 * the g64 magic but are malformed.
+	 */
+	public static byte[] asD64Bytes(byte[] bytes) {
+		return G64Image.isG64(bytes) ? G64Image.toD64(bytes) : bytes;
+	}
+
 	/** Cheap strict check used by the filesystem probe. */
 	public static boolean looksLikeD64(byte[] bytes) {
 		return parseOrNull(bytes, false) != null;
@@ -291,6 +300,26 @@ public final class D64Image {
 			members.add(new Member(uniqueName(base, k, used), k, data));
 		}
 		addEaBootImage(used);
+		addEaChains(used);
+	}
+
+	/**
+	 * grm-i5zg: when the disk carries the EA PirateSlayer / PirateBusters fast loader, exposes the
+	 * sector chains it streams (the game's main program among them) as PRG members named
+	 * {@code EA_CHAIN_T<track>S<sector>}. Chains that fail validation add a problem, no member.
+	 */
+	private void addEaChains(Set<String> used) {
+		EaFastLoader.Outcome o = EaFastLoader.recover(this);
+		if (o == null) {
+			return;
+		}
+		for (String p : o.problems()) {
+			problems.add(EaFastLoader.MEMBER_PREFIX + "*: " + p);
+		}
+		for (EaFastLoader.Chain c : o.chains()) {
+			members.add(new Member(uniqueName(c.memberBaseName(), Kind.PRG, used), Kind.PRG,
+				c.prg()));
+		}
 	}
 
 	/**

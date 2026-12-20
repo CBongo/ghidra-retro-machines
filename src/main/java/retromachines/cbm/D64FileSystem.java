@@ -32,9 +32,9 @@ import ghidra.util.Msg;
 import ghidra.util.task.TaskMonitor;
 
 /**
- * Exposes the files of a Commodore 1541 {@code .d64} image as a flat Ghidra container (bead
- * grm-t3n.2). PRG members are named {@code <NAME>.prg} so {@link C64PrgLoader} (which keys on that
- * suffix) imports each; SEQ and USR members get {@code .seq}/{@code .usr}. All parsing lives in
+ * Exposes the files of a Commodore 1541 {@code .d64} (or raw-track {@code .g64}, bead grm-i5zg)
+ * image as a flat Ghidra container (bead grm-t3n.2). PRG members are named {@code <NAME>.prg} so
+ * {@link C64PrgLoader} (which keys on that suffix) imports each; SEQ and USR members get {@code .seq}/{@code .usr}. All parsing lives in
  * {@link D64Image}; this class is the adapter.
  */
 @FileSystemInfo(
@@ -51,7 +51,8 @@ public class D64FileSystem extends AbstractFileSystem<D64Image.Member> {
 			throws IOException {
 		super(fsFSRL, fsService);
 		this.provider = provider;
-		D64Image image = D64Image.parse(provider.readBytes(0, provider.length()));
+		byte[] bytes = D64Image.asD64Bytes(provider.readBytes(0, provider.length()));
+		D64Image image = bytes == null ? null : D64Image.parse(bytes);
 		if (image == null) {
 			throw new IOException("Not a valid d64 image");
 		}
