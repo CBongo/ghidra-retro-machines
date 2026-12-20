@@ -338,6 +338,17 @@ public final class D64Image {
 		}
 		members.add(new Member(uniqueName(EaBootImage.MEMBER_BASE_NAME, Kind.PRG, used), Kind.PRG,
 			o.result().prg()));
+		// grm-xmd8: directory files the kernel decrypts after loading them (ACS's music driver).
+		for (EaKernelStages.Outcome s : EaKernelStages.recover(o.result().prg(),
+			List.copyOf(members))) {
+			if (s.prg() == null) {
+				problems.add(s.baseName() + ": " + s.problem());
+			}
+			else {
+				members.add(
+					new Member(uniqueName(s.baseName(), Kind.PRG, used), Kind.PRG, s.prg()));
+			}
+		}
 	}
 
 	/**
