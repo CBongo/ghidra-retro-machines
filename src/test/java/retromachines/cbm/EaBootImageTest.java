@@ -17,6 +17,7 @@ package retromachines.cbm;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -30,9 +31,25 @@ import org.junit.Test;
  */
 public class EaBootImageTest {
 
-	/** A 2562-byte loader PRG with the three machine-code anchors and a header. */
+	/**
+	 * The key-setup bytecode at $C47C as the original loader has it (ldwork.txt ops; operands XOR
+	 * $292D / $6B): sum $C008+$2E6, ADC ($C004), ST $C6BF; sum $C309+$227; point $2C/$2D at
+	 * $0800; JSRML $C4D3.
+	 */
+	static final int[] KEY_SETUP_BYTECODE = { 0x05, 0x8F, 0x29, 0x01, 0x64, 0x03, 0xB5, 0xE8, 0x04,
+		0x63, 0x07, 0x01, 0x29, 0x05, 0xCF, 0xE0, 0x07, 0x2E, 0xF4, 0x04, 0xAB, 0x07, 0x00, 0x29,
+		0x04, 0x8D, 0x07, 0x03, 0x29, 0x04, 0x69, 0x07, 0x02, 0x29, 0x03, 0xC6, 0xED, 0x0E, 0x29,
+		0xE9, 0x07, 0x92, 0xEF, 0x04, 0x62, 0x07, 0x01, 0x29, 0x04, 0xA8, 0x07, 0x00, 0x29, 0x04,
+		0x4C, 0x07, 0x03, 0x29, 0x04, 0x69, 0x07, 0x02, 0x29, 0x03, 0xC6, 0xED, 0x04, 0x6B, 0x07,
+		0x01, 0x29, 0x04, 0x63, 0x07, 0x00, 0x29, 0x03, 0xFE, 0xED };
+
+	/** A 2562-byte loader PRG with the anchors, the key-setup bytecode and a header. */
 	static byte[] syntheticLoader(int startPage, int endPage, int checksum) {
-		byte[] prg = new byte[EaBootImage.LOADER_LENGTH];
+		return syntheticLoader(startPage, endPage, checksum, EaBootImage.LOADER_LENGTH);
+	}
+
+	static byte[] syntheticLoader(int startPage, int endPage, int checksum, int length) {
+		byte[] prg = new byte[length];
 		prg[1] = (byte) 0xC0;
 		for (int i = 2; i < prg.length; i++) {
 			prg[i] = (byte) (i * 31 + 7);
@@ -44,6 +61,7 @@ public class EaBootImageTest {
 		put(prg, 0xC4D3, 0xEE, 0xBF, 0xC6, 0xAD, 0xBF, 0xC6);
 		put(prg, 0xC4E0, 0xFF);
 		put(prg, 0xC4EB, 0xA0, 0x00, 0x98, 0x0A, 0x71, 0x2C);
+		put(prg, EaBootImage.KEY_SETUP, KEY_SETUP_BYTECODE);
 		return prg;
 	}
 
@@ -74,8 +92,10 @@ public class EaBootImageTest {
 		D64ImageTest.Builder b = new D64ImageTest.Builder(D64Image.SIZE_35);
 		b.nextTrack = 5;
 		b.file(0x82, D64ImageTest.name("EA2"), loader);
-		int[] key = EaBootImage.deriveKey(loader);
-		byte[] enc = EaBootImage.decrypt(plain, startPage << 8, key[0], key[1]);
+		EaBootImage.Key key = EaBootImage.runKeySetup(loader);
+		assertNull(key.problem());
+		byte[] enc = EaBootImage.decrypt(plain, startPage << 8, key.streamStart(), key.c6bf(),
+			key.c6c0());
 		int track = 1;
 		int sector = 0;
 		for (int p = 0; p < enc.length / 256; p++) {
@@ -136,6 +156,76 @@ public class EaBootImageTest {
 		System.arraycopy(prg, 2, body, 0, body.length);
 		assertArrayEquals(plain, body);
 		assertNotNull(D64ImageTest.find(d, "EA2.prg"));
+	}
+
+	@Test
+	public void keySetupRunsTheLoaderBytecode() {
+		byte[] loader = syntheticLoader(0x08, 0x0D, 0);
+		EaBootImage.Key key = EaBootImage.runKeySetup(loader);
+		assertNull(key.problem());
+		assertEquals(0x0800, key.streamStart());
+		// The recipe the bytecode spells out, computed directly.
+		byte[] mem = java.util.Arrays.copyOfRange(loader, 2, loader.length);
+		mem[0xC4D3 - 0xC000] = (byte) 0xCE;
+		mem[0xC4E0 - 0xC000] = (byte) 0xF1;
+		assertEquals((EaBootImage.rotSum(mem, 0x008, 0x2E6) + 0x0D) & 0xff, key.c6bf());
+		assertEquals(EaBootImage.rotSum(mem, 0x309, 0x227), key.c6c0());
+	}
+
+	/** Mail Order Monsters' shape: the image loads at $3F00 but the key stream starts at $0800. */
+	@Test
+	public void recoversImageLoadedAboveTheStreamStart() {
+		byte[] plain = plainImage(4);
+		byte[] loader = syntheticLoader(0x3F, 0x43, sum(plain));
+		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x3F));
+		assertNotNull(d);
+		assertTrue(d.problems().toString(), d.problems().isEmpty());
+		byte[] prg = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg").data();
+		assertEquals(0x3F, prg[1]);
+		assertArrayEquals(plain, java.util.Arrays.copyOfRange(prg, 2, prg.length));
+		// Encrypting from the load page instead would give different sector bytes.
+		EaBootImage.Key key = EaBootImage.runKeySetup(loader);
+		assertFalse(java.util.Arrays.equals(
+			EaBootImage.decrypt(plain, 0x3F00, key.c6bf(), key.c6c0()),
+			EaBootImage.decrypt(plain, 0x3F00, 0x0800, key.c6bf(), key.c6c0())));
+	}
+
+	@Test
+	public void streamStopsAtPage7F() {
+		// Racing Destruction Set's image runs past $7F00: those bytes are stored in the clear.
+		byte[] out = EaBootImage.decrypt(new byte[0x200], 0x7E00, 0x0800, 0x73, 0x14);
+		assertEquals(0, out[0x100]);
+		assertEquals(0, out[0x1FF]);
+		assertTrue(out[0xFF] != 0);
+	}
+
+	/** Racing Destruction Set's crack: DEC already patched in, key loaded from $CA00/$CA01. */
+	@Test
+	public void crackedLoaderWithLiteralKey() {
+		// $7000-$81FF: past the stream's $7F00 stop and the old $80 page cap.
+		byte[] plain = plainImage(0x12);
+		byte[] loader = syntheticLoader(0x70, 0x82, sum(plain), EaBootImage.CRACKED_LOADER_LENGTH);
+		put(loader, 0xC4D3, 0xCE);
+		put(loader, 0xC4E0, 0xF1);
+		put(loader, 0xC4A1, 0x05, 0x2D, 0xE3); // LD $CA00 (then ST $C6BF)
+		put(loader, 0xC4B8, 0x05, 0x2C, 0xE3, 0x07, 0xED, 0xEF); // LD $CA01; ST $C6C0
+		put(loader, 0xCA00, 0xD9, 0x14);
+		assertTrue(EaBootImage.looksLikeLoader(loader));
+		EaBootImage.Key key = EaBootImage.runKeySetup(loader);
+		assertEquals(0xD9, key.c6bf());
+		assertEquals(0x14, key.c6c0());
+		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x70));
+		assertTrue(d.problems().toString(), d.problems().isEmpty());
+		byte[] prg = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg").data();
+		assertArrayEquals(plain, java.util.Arrays.copyOfRange(prg, 2, prg.length));
+	}
+
+	@Test
+	public void unknownBytecodeIsReported() {
+		byte[] plain = plainImage(2);
+		byte[] loader = syntheticLoader(0x08, 0x0A, sum(plain));
+		put(loader, 0xC4A1, 0x13, 0x00, 0x00); // SETXY: not in the straight-line block
+		assertTrue(EaBootImage.runKeySetup(loader).problem().contains("op $13"));
 	}
 
 	@Test

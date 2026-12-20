@@ -32,19 +32,34 @@ import java.io.ByteArrayOutputStream;
  * <li>The sectors are read in the loader's own order: track 1 sector 0..19, then track 2
  * sector 0..19, and so on (20 per track although the zone has 21; the sector counter rolls at
  * 20).</li>
- * <li>The key's initial state is two checksums of the loader's own code ({@code $C4A1..}):
- * {@code C6BF = rotsum($C008, $2E6 bytes) + $C004} and {@code C6C0 = rotsum($C309, $227
- * bytes)}, where rotsum is the loader's {@code ASL; ADC (ptr),Y} loop. The loader measures
- * itself AFTER two self-modifications (the copy-protection success path turns the {@code INC}
- * at {@code $C4D3} into {@code DEC}; the sector loader stores {@code $F1} into the
- * {@code $FF} operand at {@code $C4E0}), so those two patches are applied before summing.</li>
+ * <li>The key's initial state and the address the decryption starts at are set by a short run of
+ * the loader's own threaded bytecode at {@code $C47C}, up to its first call of the key step
+ * {@code $C4D3} (ops: owner's ldwork.txt; operands are stored XOR {@code $292D} for addresses,
+ * XOR {@code $6B} for immediates). {@link #runKeySetup} interprets exactly that straight-line
+ * block, so the recipe is read from the loader rather than assumed. On the original loader it
+ * computes {@code C6BF = rotsum($C008, $2E6 bytes) + ($C004)} and {@code C6C0 = rotsum($C309,
+ * $227 bytes)}, where rotsum is the native {@code ASL; ADC (ptr),Y} loop at {@code $C4EB}, and
+ * points the decryption at a fixed {@code $0800}. The loader measures itself AFTER two
+ * self-modifications (the copy-protection success path turns the {@code INC} at {@code $C4D3}
+ * into {@code DEC}; the sector loader stores {@code $F1} into the {@code $FF} operand at
+ * {@code $C4E0}), so those two patches are applied first; a cracked file saved after the loader
+ * ran already holds them.</li>
+ * <li>The decryption starts at that fixed address, NOT at the image's load page, and runs until
+ * the page key {@code (page ^ $7F)} reaches zero at {@code $7F00} (grm-xmd8). ACS loads at
+ * {@code $0800}, so the two readings agree there; Mail Order Monsters loads at {@code $3F00},
+ * where the key stream has already advanced {@code $6E0} steps, and Racing Destruction Set's
+ * image runs to {@code $8C00}, so its pages from {@code $7F00} are stored in the clear.</li>
  * <li>{@code $C293} accepts the image when the plain sum of all decrypted bytes minus
  * {@code $C005} is zero. We apply the same test, so a loader variant with a different key
  * derivation fails loudly (no member) instead of yielding garbage.</li>
  * </ul>
+ * A known crack (Racing Destruction Set, 2564 bytes) replaces the two sums with loads of a literal
+ * key it appended at {@code $CA00}; the interpreter follows that form like any other.
+ * <p>
  * Derived from the owner's disassembly (game-music-extraction c64/acs: ripsectors.pl, ldwork.txt,
  * ea2.txt) and checked byte for byte against ACS1.D64: NEXT at {@code $08C4}, DOCOL at
- * {@code $08E2}, sum {@code $F9} = {@code $C005}.
+ * {@code $08E2}, sum {@code $F9} = {@code $C005}. The fixed stream start was found against a VICE
+ * run of mailmons.d64 (grm-xmd8): RAM at the loader's jump into the image matches.
  */
 public final class EaBootImage {
 
@@ -52,7 +67,16 @@ public final class EaBootImage {
 	public static final String MEMBER_BASE_NAME = "EA_BOOT_IMAGE";
 
 	static final int LOADER_LENGTH = 2562;
+	/** A crack's copy with a 2-byte literal key appended at {@code $CA00} (class comment). */
+	static final int CRACKED_LOADER_LENGTH = LOADER_LENGTH + 2;
 	static final int LOADER_ADDRESS = 0xC000;
+	/** Where the key-setup bytecode starts, and the two native routines it calls. */
+	static final int KEY_SETUP = 0xC47C;
+	static final int KEY_STEP = 0xC4D3;
+	static final int ROT_SUM = 0xC4EB;
+	private static final int VM_ADDR_XOR = 0x292D;
+	private static final int VM_IMM_XOR = 0x6B;
+	private static final int VM_MAX_OPS = 64;
 	static final int SECTORS_PER_TRACK_USED = 20;
 	/** Key-step wrap value the loader stores at {@code $C4E0} before decrypting. */
 	static final int WRAP_KEY = 0xF1;
@@ -107,7 +131,8 @@ public final class EaBootImage {
 		int endPage = loader[2 + 4] & 0xff;
 		int checksum = loader[2 + 5] & 0xff;
 		int pages = endPage - startPage;
-		if (pages <= 0 || endPage > 0x80) {
+		// The image may not overlap the loader that reads it (Racing Destruction Set ends at $8C).
+		if (pages <= 0 || endPage > LOADER_ADDRESS >> 8) {
 			return new Outcome(null, "EA loader header has an implausible page range $" +
 				hex2(startPage) + "-$" + hex2(endPage));
 		}
@@ -126,9 +151,13 @@ public final class EaBootImage {
 				track++;
 			}
 		}
-		int[] key = deriveKey(loader);
+		Key key = runKeySetup(loader);
+		if (key.problem() != null) {
+			return new Outcome(null, key.problem());
+		}
 		int loadAddress = startPage << 8;
-		byte[] data = decrypt(raw.toByteArray(), loadAddress, key[0], key[1]);
+		byte[] data =
+			decrypt(raw.toByteArray(), loadAddress, key.streamStart(), key.c6bf(), key.c6c0());
 		int sum = 0;
 		for (byte b : data) {
 			sum += b & 0xff;
@@ -146,19 +175,21 @@ public final class EaBootImage {
 	}
 
 	/**
-	 * True for the loader PRG: {@code $C000}, 2562 bytes, and the three machine-code anchors the
-	 * key derivation depends on (the checksum routine at {@code $C293}, the key step at
-	 * {@code $C4D3}, the rotating sum at {@code $C4EB}). The mandatory checksum in
-	 * {@link #recover} is the real guard; this only keeps unrelated files from being tried.
+	 * True for the loader PRG: {@code $C000}, 2562 bytes (2564 for the cracked copy), and the
+	 * three machine-code anchors the key derivation depends on (the checksum routine at
+	 * {@code $C293}, the key step at {@code $C4D3} in its INC or already-patched DEC form, the
+	 * rotating sum at {@code $C4EB}). The mandatory checksum in {@link #recover} is the real guard;
+	 * this only keeps unrelated files from being tried.
 	 */
 	static boolean looksLikeLoader(byte[] prg) {
-		if (prg.length != LOADER_LENGTH || (prg[0] & 0xff) != 0 ||
-			(prg[1] & 0xff) != 0xC0) {
+		if ((prg.length != LOADER_LENGTH && prg.length != CRACKED_LOADER_LENGTH) ||
+			(prg[0] & 0xff) != 0 || (prg[1] & 0xff) != 0xC0) {
 			return false;
 		}
 		return at(prg, 0xC293, 0xA9, 0x00, 0x85, 0x2C, 0xAD, 0x03, 0xC0) &&
-			at(prg, 0xC4D3, INC_ABS, 0xBF, 0xC6, 0xAD, 0xBF, 0xC6) &&
-			at(prg, 0xC4EB, 0xA0, 0x00, 0x98, 0x0A, 0x71, 0x2C);
+			(at(prg, KEY_STEP, INC_ABS, 0xBF, 0xC6, 0xAD, 0xBF, 0xC6) ||
+				at(prg, KEY_STEP, DEC_ABS, 0xBF, 0xC6, 0xAD, 0xBF, 0xC6)) &&
+			at(prg, ROT_SUM, 0xA0, 0x00, 0x98, 0x0A, 0x71, 0x2C);
 	}
 
 	private static boolean at(byte[] prg, int addr, int... bytes) {
@@ -181,28 +212,80 @@ public final class EaBootImage {
 		return a;
 	}
 
-	/** {@code {C6BF, C6C0}} for the loader PRG (file bytes, load address included). */
-	static int[] deriveKey(byte[] prg) {
-		byte[] mem = new byte[prg.length - 2];
-		System.arraycopy(prg, 2, mem, 0, mem.length);
-		int endPage = mem[4] & 0xff;
-		// The two run-time self-modifications that precede the self-checksum (class comment).
-		mem[0xC4D3 - LOADER_ADDRESS] = (byte) DEC_ABS;
-		mem[0xC4E0 - LOADER_ADDRESS] = (byte) WRAP_KEY;
-		int c6bf = (rotSum(mem, 0xC008 - LOADER_ADDRESS, 0x2E6) + endPage) & 0xff;
-		int c6c0 = rotSum(mem, 0xC309 - LOADER_ADDRESS, 0x227);
-		return new int[] { c6bf, c6c0 };
+	/**
+	 * The key state at the first key step: {@code C6BF}, {@code C6C0} and the address the
+	 * decryption starts at ({@code $2C/$2D}), or {@code problem} when the bytecode is not the
+	 * straight-line shape {@link #runKeySetup} understands.
+	 */
+	record Key(int c6bf, int c6c0, int streamStart, String problem) {
 	}
 
 	/**
-	 * The loader's decrypt loop ({@code $C4BE}): per key step ({@code $C4D3}, DEC form) four
-	 * {@code EOR2C} operations, each XORing two bytes with the current key and then re-keying
-	 * with {@code (next address high byte) ^ $7F}. Stops at the end of {@code raw} (the real loop
-	 * runs on into whatever follows in RAM) or, like the loader, when the key reaches zero after
-	 * a group.
+	 * Runs the loader's key-setup bytecode from {@link #KEY_SETUP} until it calls the key step,
+	 * on a 64K memory holding the loader (with its two run-time patches applied) and zeros
+	 * elsewhere. Only straight-line ops occur there; anything else is reported, not guessed.
 	 */
+	static Key runKeySetup(byte[] prg) {
+		byte[] m = new byte[0x10000];
+		System.arraycopy(prg, 2, m, LOADER_ADDRESS, prg.length - 2);
+		// The two run-time self-modifications that precede the self-checksum (class comment).
+		m[KEY_STEP] = (byte) DEC_ABS;
+		m[0xC4E0] = (byte) WRAP_KEY;
+		int a = 0;
+		int pc = KEY_SETUP;
+		for (int n = 0; n < VM_MAX_OPS; n++) {
+			int op = m[pc] & 0xff;
+			int imm = (m[pc + 1] & 0xff) ^ VM_IMM_XOR;
+			int addr = ((m[pc + 1] & 0xff) | (m[pc + 2] & 0xff) << 8) ^ VM_ADDR_XOR;
+			switch (op) {
+				case 0x01 -> a &= imm; // AND #
+				case 0x04 -> a = imm; // LD #
+				case 0x05 -> a = m[addr] & 0xff; // LD abs
+				case 0x07 -> m[addr] = (byte) a; // ST abs
+				case 0x0E -> a = (a + (m[addr] & 0xff)) & 0xff; // ADC abs
+				case 0x03 -> { // JSRML: call a native routine
+					if (addr == KEY_STEP) {
+						int start = (m[0x2C] & 0xff) | (m[0x2D] & 0xff) << 8;
+						return new Key(m[0xC6BF] & 0xff, m[0xC6C0] & 0xff, start, null);
+					}
+					if (addr == ROT_SUM) {
+						int start = (m[0x2C] & 0xff) | (m[0x2D] & 0xff) << 8;
+						int count = (m[0x2F] & 0xff) * 256 + (m[0x2E] & 0xff);
+						if (start + count > m.length) {
+							return new Key(0, 0, 0, "EA loader key setup sums past $FFFF");
+						}
+						a = rotSum(m, start, count);
+						m[0xC6C0] = (byte) a; // the routine keeps its running sum there
+					}
+					// Any other call ($C198, a delay) leaves the key state alone.
+				}
+				default -> {
+					return new Key(0, 0, 0, "EA loader key setup has bytecode op $" + hex2(op) +
+						" at $" + String.format("%04X", pc) +
+						" that is not modelled (unknown loader variant?)");
+				}
+			}
+			pc += (op == 0x01 || op == 0x04) ? 2 : 3;
+		}
+		return new Key(0, 0, 0, "EA loader key setup never reaches the key step $C4D3");
+	}
+
+	/** The loader's decrypt loop for an image loaded where the key stream itself starts. */
 	static byte[] decrypt(byte[] raw, int loadAddress, int c6bf, int c6c0) {
+		return decrypt(raw, loadAddress, loadAddress, c6bf, c6c0);
+	}
+
+	/**
+	 * The loader's decrypt loop ({@code $C4BE}): from {@code streamStart}, per key step
+	 * ({@code $C4D3}, DEC form) four {@code EOR2C} operations, each XORing two bytes with the
+	 * current key and then re-keying with {@code (next address high byte) ^ $7F}. Like the
+	 * loader it stops when the key reaches zero after a group ({@code $7F00}); bytes of
+	 * {@code raw} (loaded at {@code loadAddress}) outside the stream are left as they are. Also
+	 * stops at the end of {@code raw} (the real loop runs on into whatever follows in RAM).
+	 */
+	static byte[] decrypt(byte[] raw, int loadAddress, int streamStart, int c6bf, int c6c0) {
 		byte[] out = raw.clone();
+		int end = loadAddress + raw.length;
 		int idx = 0;
 		int key;
 		do {
@@ -218,15 +301,16 @@ public final class EaBootImage {
 			}
 			for (int op = 0; op < 4; op++) {
 				for (int b = 0; b < 2; b++) {
-					if (idx < out.length) {
-						out[idx] ^= (byte) key;
+					int i = streamStart + idx - loadAddress;
+					if (i >= 0 && i < out.length) {
+						out[i] ^= (byte) key;
 					}
 					idx++;
 				}
-				key = (((loadAddress + idx) >> 8) & 0xff) ^ PAGE_XOR;
+				key = (((streamStart + idx) >> 8) & 0xff) ^ PAGE_XOR;
 			}
 		}
-		while (key != 0 && idx < out.length);
+		while (key != 0 && streamStart + idx < end);
 		return out;
 	}
 
