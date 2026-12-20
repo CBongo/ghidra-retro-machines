@@ -42,7 +42,7 @@ import static retromachines.dataflow.SaveSlotForwarding.RETURN_DISPATCH_LOOKBACK
 import static retromachines.dataflow.CrossBlockStackPairing.crossBlockMatchingPush;
 import static retromachines.dataflow.CrossBlockStackPairing.findMatchingPush;
 import static retromachines.dataflow.LocalStoreForwarding.forwardedStoreScan;
-import static retromachines.dataflow.LocalStoreForwarding.operandByte;
+import static retromachines.dataflow.LocalStoreForwarding.operandPartial;
 import static retromachines.dataflow.CrossBlockStackPairing.pairedArms;
 import static retromachines.dataflow.SaveSlotForwarding.saveSlotForwarded;
 
@@ -67,6 +67,14 @@ import retromachines.dispatch.SplitDispatchTableAnalyzer;
  * <ul>
  * <li>{@code AND #imm} (register A only) composes {@code aAcc = imm & aAcc}.</li>
  * <li>{@code ORA #imm} (register A only) composes {@code oAcc = (imm & aAcc) | oAcc}.</li>
+ * <li>A non-immediate {@code AND}/{@code ORA} operand composes the same way when all eight of its
+ * bits are known ({@link LocalStoreForwarding#operandPartial}). When only SOME are (bead
+ * grm-hsv.14: Metroid's {@code ORA $00} with {@code $00 = (arg >> 3) & 1}), its known bits
+ * compose as an immediate's would and each unknown bit the result still depends on is dropped
+ * from the walk's wanted {@code mask} (and cleared from {@code aAcc}), so it is reported unknown
+ * whatever the base turns out to be. A wholly unknown operand still ends the walk. A walk that
+ * dropped bits this way and ends knowing nothing reports {@code ANALYZER_LIMIT}, never a
+ * base-describing reason.</li>
  * <li>{@code LDA/LDX/LDY #imm} into the matching register fully resolves {@code x}, so
  * the scan folds it through the accumulator and stops.</li>
  * <li>A non-immediate {@code LD<reg>} is offered to the strategy's
@@ -77,7 +85,9 @@ import retromachines.dispatch.SplitDispatchTableAnalyzer;
  * bank-invariant ROM byte to that byte. When no strategy claims the load,
  * {@link LocalStoreForwarding#forwardedStoreValue} tries local store-to-load forwarding (below), and only if
  * THAT comes back empty is the load offered to {@link Hooks#resolveMirrorLoad} (bead
- * grm-mej.2). An otherwise unresolved load leaves {@code x} wholly unknown.</li>
+ * grm-mej.2). An otherwise unresolved load leaves {@code x} wholly unknown -- except for the
+ * bits {@link ShadowBits} says every store to a RAM cell leaves fixed (bead grm-hsv.14),
+ * consulted as the very last resort and unioned into any mirror answer.</li>
  * <li><b>Local store-to-load forwarding</b> (grm-mej.1): a load, or a non-immediate
  * {@code AND}/{@code ORA} operand, whose target is statically certain is answered from the
  * nearest preceding store to that same cell <em>within the same basic block</em>, by
@@ -376,6 +386,25 @@ public final class StoredValueScanner {
 		 */
 		default boolean isIdentityTableLoad(Instruction loadInstr, Address base,
 				ReadBack idxReadBack) {
+			return false;
+		}
+
+		/**
+		 * Whether the walk should END at this non-immediate load, before any strategy, forwarding
+		 * or mirror is asked about it (bead grm-hsv.14; {@code false}, the default, everywhere but
+		 * {@link ShadowBits}'s store census). The hook sees the accumulators as they stand at the
+		 * load -- the stored value is {@code (loaded & aAcc) | oAcc}, with the bits outside
+		 * {@code mask} unknown -- which is exactly the "read-modify-write of the same cell" form
+		 * the census needs ({@code LDA cell / AND #m / ORA x / STA cell}) and which no
+		 * {@link PartialByte}-valued answer can express. A {@code true} answer stops the walk with
+		 * a wholly unknown base, so the returned value carries the bits the accumulators pinned.
+		 *
+		 * @param depth the query tree depth: 0 for the walk asked about, deeper for a store a
+		 *              forwarding lookup recursed into (whose accumulators are not the outer
+		 *              store's)
+		 */
+		default boolean endsAtLoad(Instruction loadInstr, Address resolvedTarget, int aAcc,
+				int oAcc, int mask, int depth) {
 			return false;
 		}
 
@@ -828,6 +857,28 @@ public final class StoredValueScanner {
 	public static Scan resolveStoredValue(Program program, Instruction storeInstr, char reg,
 			MechanismState inStateAtStore, int mask, Hooks hooks, RegisterEnv env, Budget budget,
 			int depth, int startStep) {
+		int[] narrowed = { 0 };
+		Scan scan = walk(program, storeInstr, reg, inStateAtStore, mask, hooks, env, budget, depth,
+			startStep, narrowed);
+		// bead grm-hsv.14: a partially known AND/ORA operand made some bits unknown on the way
+		// (see the AND/ORA branches). A stop reason is a claim about the BASE's bits; when the
+		// result knows nothing and some of the wanted bits were lost to an operand rather than to
+		// the base, "helper argument" / "runtime source" would overstate what was found, so the
+		// stop is the scanner's own limit. Never fires on a walk that met no partial operand.
+		if (narrowed[0] != 0 && scan.value().knownMask() == 0 &&
+			scan.stop() != BankSwitchStrategy.ValueStop.ANALYZER_LIMIT) {
+			return new Scan(scan.value(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+		}
+		return scan;
+	}
+
+	/**
+	 * {@link #resolveStoredValue}'s walk; {@code narrowed[0]} collects the wanted bits a partially
+	 * known AND/ORA operand made unknown (bead grm-hsv.14).
+	 */
+	private static Scan walk(Program program, Instruction storeInstr, char reg,
+			MechanismState inStateAtStore, int mask, Hooks hooks, RegisterEnv env, Budget budget,
+			int depth, int startStep, int[] narrowed) {
 		Listing listing = program.getListing();
 
 		// The in-state is a LOCAL from here on, because crossing a mechanism write WITHDRAWS it
@@ -921,13 +972,26 @@ public final class StoredValueScanner {
 			}
 
 			if (reg == 'A' && MosOperands.isAndOnAccumulator(prev)) {
-				Integer imm = operandByte(program, prev, inState, hooks, env, budget, depth);
-				if (imm == null) {
+				PartialByte op = operandPartial(program, prev, inState, hooks, env, budget, depth);
+				if (op == null || op.knownMask() == 0) {
 					// an operand we couldn't pull a scalar out of, and couldn't forward a store
 					// to either, is an opaque modifier of A.
 					return stopped(aAcc, oAcc, mask, PartialByte.unknown(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 				}
-				aAcc = imm & aAcc;
+				if (op.isFullyKnown()) {
+					aAcc = op.bits() & aAcc;
+				}
+				else {
+					// bead grm-hsv.14, partially known operand (x = y & p): a known-0 bit of p
+					// clears the result bit, a known-1 bit passes y through, and an UNKNOWN bit
+					// the result still depends on (aAcc keeps it, oAcc does not force it) is
+					// unknown whatever y is -- dropped from the wanted mask for the rest of the
+					// walk, with aAcc cleared there so no later step reads it as passing through.
+					int lost = ~op.knownMask() & aAcc & ~oAcc & mask & PartialByte.BYTE_MASK;
+					aAcc &= op.knownMask() & op.bits();
+					mask &= ~lost;
+					narrowed[0] |= lost;
+				}
 				if (fullyDeterminedByAccumulator(aAcc, oAcc, mask)) {
 					return stopped(aAcc, oAcc, mask, PartialByte.unknown(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 				}
@@ -936,11 +1000,24 @@ public final class StoredValueScanner {
 			}
 
 			if (reg == 'A' && MosOperands.isOrOnAccumulator(prev)) {
-				Integer imm = operandByte(program, prev, inState, hooks, env, budget, depth);
-				if (imm == null) {
+				PartialByte op = operandPartial(program, prev, inState, hooks, env, budget, depth);
+				if (op == null || op.knownMask() == 0) {
 					return stopped(aAcc, oAcc, mask, PartialByte.unknown(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 				}
-				oAcc = (imm & aAcc) | oAcc;
+				if (op.isFullyKnown()) {
+					oAcc = (op.bits() & aAcc) | oAcc;
+				}
+				else {
+					// bead grm-hsv.14, partially known operand (x = y | p): a known-1 bit of p
+					// forces the result bit to 1, a known-0 bit passes y through, and an UNKNOWN
+					// bit the result still depends on is unknown whatever y is (see the AND case).
+					oAcc = (op.knownMask() & op.bits() & aAcc) | oAcc;
+					int unknownBits = ~op.knownMask() & PartialByte.BYTE_MASK;
+					int lost = unknownBits & aAcc & ~oAcc & mask;
+					aAcc &= ~unknownBits;
+					mask &= ~lost;
+					narrowed[0] |= lost;
+				}
 				if (fullyDeterminedByAccumulator(aAcc, oAcc, mask)) {
 					return stopped(aAcc, oAcc, mask, PartialByte.unknown(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 				}
@@ -967,11 +1044,19 @@ public final class StoredValueScanner {
 				}
 			}
 
+			// bead grm-hsv.14: the load's target when nothing below answered it -- the fixed-bits
+			// fallback at the end of the opaque-modifier path consults ShadowBits for it.
+			Address shadowTarget = null;
 			if (MosOperands.loadsInto(prev, reg)) {
 				// The target is resolved here, not in the hook: an absolute-indexed load's
 				// target needs the whole constant-index evaluator, and doing it once keeps
 				// every strategy's hook a pure "do I understand this address" question.
 				Address target = effectiveOperandTarget(program, prev, hooks, env);
+				if (hooks.endsAtLoad(prev, target, aAcc, oAcc, mask, depth)) {
+					// bead grm-hsv.14: ShadowBits' store census wants the accumulators AT this load.
+					return stopped(aAcc, oAcc, mask, PartialByte.unknown(),
+						BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+				}
 				PartialByte base = hooks.resolveLoad(prev, target, inState);
 				if (base != null) {
 					// grm-mej.8: a read-back of a live-bank mirror stays a read-back when the strategy
@@ -990,8 +1075,8 @@ public final class StoredValueScanner {
 				}
 				// No strategy claims this address; try to forward a store to it from earlier in
 				// this same block (grm-mej.1). A partial answer is fine here -- combine() folds
-				// a partially known base per bit -- unlike the AND/ORA operand case, which needs
-				// all eight bits to compose into the accumulator.
+				// a partially known base per bit (and, since grm-hsv.14, a partially known AND/ORA
+				// operand composes too).
 				Scan forwardedScan = forwardedStoreScan(program, prev, target, inState,
 					hooks, env, budget, depth);
 				PartialByte forwarded = forwardedScan.value();
@@ -1007,6 +1092,14 @@ public final class StoredValueScanner {
 				// forwarding -- see Hooks.resolveMirrorLoad for the cv2 case that ordering exists
 				// for. A non-null answer is authoritative even when wholly unknown.
 				PartialByte mirrored = hooks.resolveMirrorLoad(prev, target, inState);
+				if (mirrored != null) {
+					// bead grm-hsv.14: the cell's fixed bits (ShadowBits) are a fact about the cell
+					// wherever it is read, and so is the mirror's answer: both are true, so their
+					// known bits are unioned. Without a mirror answer the fixed bits are consulted
+					// only as the walk's very last resort, below.
+					mirrored = ShadowBits.unionKnown(mirrored,
+						ShadowBits.fixedBitsFor(program, target, hooks));
+				}
 				// A plain, UNMODIFIED read-back of a live-bank mirror is a RESTORE of the bank
 				// live at that read, not an argument we failed to pin down (bead grm-yflf):
 				// megaman2's `LDA $29 / PHA / JSR c96b / PLA / JSR c000` re-commits whatever the
@@ -1035,6 +1128,7 @@ public final class StoredValueScanner {
 						readBack ? new ReadBack(target, prev.getMinAddress(), carriedAcross,
 								crossBlockPush, crossBlockPull) : null);
 				}
+				shadowTarget = target;
 				// IDENTITY-TABLE INDEX HELPER (bead grm-ld68): an ABSOLUTE-INDEXED load whose
 				// index register is provably the SAME caller-supplied value `env` describes --
 				// not just "some caller register", but the one env has a ReadBack for -- and
@@ -1276,6 +1370,15 @@ public final class StoredValueScanner {
 					if (viaSlot != null) {
 						return viaSlot;
 					}
+				}
+				// LAST RESORT (bead grm-hsv.14): the bits of the loaded RAM cell that every store in
+				// the image leaves fixed (ShadowBits: inferred from the store census, or stated by a
+				// banking.shadow_bits hint that census does not contradict). Below every other
+				// source, so it can only turn this wholly unknown base into a partly known one.
+				PartialByte fixed = shadowTarget == null ? null
+						: ShadowBits.fixedBitsFor(program, shadowTarget, hooks);
+				if (fixed != null) {
+					return stopped(aAcc, oAcc, mask, fixed, BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 				}
 				return stopped(aAcc, oAcc, mask, PartialByte.unknown(), BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
 			}
@@ -2529,7 +2632,7 @@ public final class StoredValueScanner {
 	 * javadoc warns, {@code OperandType.INDIRECT} does not work for this: it tests for indirect
 	 * <em>flow</em>, so both indirect data modes report false.
 	 */
-	private static boolean isAbsoluteIndexed(Instruction instr) {
+	static boolean isAbsoluteIndexed(Instruction instr) {
 		try {
 			return (instr.getByte(0) & 0x1F) >= 0x18;
 		}

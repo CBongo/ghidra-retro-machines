@@ -406,7 +406,9 @@ public class GameDescriptorExportRoundTripTest extends AbstractBundledLanguageTe
 				    "provenance": "p-pair" } ],
 				  "live_bank_sets": [ { "field": "r6", "valueset": [0, 1, 5],
 				    "request": { "cell": 36, "decode": "value - 1", "idle": [0] },
-				    "applied": 35, "provenance": "p-live" } ] } }
+				    "applied": 35, "provenance": "p-live" } ],
+				  "shadow_bits": [ { "cell": 37, "mask": 254, "value": 14,
+				    "provenance": "p-bits" } ] } }
 				""").getAsJsonObject();
 		ProgramBuilder b = newBuilder();
 		ProgramDB src = b.getProgram();

@@ -809,6 +809,10 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 		for (String hintWarning : LiveBankSets.report(program, liveBankSets, liveSiteWarnings)) {
 			AnalyzerLog.info(this, tag + ": " + hintWarning);
 		}
+		// Bead grm-hsv.14: banking.shadow_bits -- applied (with census counts) or refused.
+		for (String line : retromachines.dataflow.ShadowBits.report(program)) {
+			AnalyzerLog.info(this, tag + ": " + line);
+		}
 
 		// Retract bookmarks an EARLIER round placed at sites this round did not bookmark (bead
 		// grm-mej.26) -- the bookmark twin of the comment sweep above. alreadyWarned now holds

@@ -105,6 +105,16 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		};
 	}
 
+	/**
+	 * Bead grm-hsv.14: a second, unresolvable writer of {@code cell}, never reached ({@code LDA
+	 * $40 / STA cell / RTS} at {@code $F000}). In these fixtures the cell's only other store is
+	 * a constant, so {@link ShadowBits} would otherwise infer the cell's whole value from the
+	 * image and answer the load as its last resort; this keeps the test about the walk it pins.
+	 */
+	private void defeatShadowBitsInference(int cell) throws Exception {
+		put(0xf000, String.format("a5 40 85 %02x 60", cell));
+	}
+
 	private StoredValueScanner.Hooks oracle() {
 		return oracleHooks(builder.addr("0xdb"), true);
 	}
@@ -429,6 +439,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		put("0xc042", "f0 01"); // BEQ $C045
 		put("0xc044", "00"); // BRK
 		put("0xc045", "60"); // RTS
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan(site, oracle()));
 	}
 
@@ -508,6 +519,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 	public void indirectJumpInCalleeDeclines() throws Exception {
 		String site = saveCallRestore("a9 05");
 		put("0xc040", "6c 20 00"); // JMP ($0020)
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan(site, oracle()));
 	}
 
@@ -520,6 +532,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		put("0xc043", "a9 5f"); // LDA #$5F
 		put("0xc045", "48"); // PHA
 		put("0xc046", "60"); // RTS        -- "returns" to $C060
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan(site, oracle()));
 	}
 
@@ -573,6 +586,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 		put("0xc012", "a5 d3"); // LDA $D3
 		put("0xc014", "8d 00 80"); // STA $8000
 		put("0xc040", "60"); // RTS
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan("0xc014", oracle()));
 	}
 
@@ -614,6 +628,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 
 	@Test
 	public void spanOverTheNodeCapDeclines() throws Exception {
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan(nopChain(383), oracle()));
 	}
 
@@ -647,6 +662,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 	public void noStateAtTheStoreDeclines() throws Exception {
 		String site = saveCallRestore("a9 05");
 		put("0xc040", "60"); // RTS
+		defeatShadowBitsInference(0xd3);
 		assertDeclined(scan(site, oracleHooks(builder.addr("0xdb"), false)));
 	}
 
@@ -908,6 +924,7 @@ public class CrossCallSaveSlotProgramTest extends AbstractProgramTest {
 	@Test
 	public void helperStoringAnImmediateKeepsTodaysAnswer() throws Exception {
 		trampolines("a9 05 85 22 60", "85 10 60", true); // LDA #$05 / STA $22
+		defeatShadowBitsInference(0x22);
 		assertDeclined(helperScan());
 	}
 

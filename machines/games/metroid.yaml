@@ -48,3 +48,22 @@ banking:
         c4e8 DEY; cleared at c4ea; c4ed STY $23 is the only fixed-bank writer of $23 (bank 0
         writes $24 at 9322/9356 and $23 at 9ee0). Bank 6 is transient only (c7c1..c7d2, no
         banked call between)."
+  shadow_bits:
+    - cell: 0x25
+      mask: 0xFE
+      value: 0x0E
+      provenance: "MMC1 Control shadow. c06d LDA #$0E / c06f STA $25 at reset (after the c060
+        STA ($00),Y RAM clear); the only other fixed-bank writer is c4c3 in the helper at c4b6:
+        LDA $25 / AND #$FE / ORA $00 / STA $25, with $00 = (A >> 3) & 1, so only bit 0
+        (mirroring) ever changes and prg_mode stays 3. Indexed and indirect stores, and stores
+        in the switchable banks, are stated, not checked (grm-hsv.14; agent byte check with
+        tools/banktest/py/dis6502.py, 2026-12-20)."
+    - cell: 0x28
+      mask: 0x18
+      value: 0x00
+      provenance: "MMC1 PRG shadow. c071 LDA #$00 / c073 STA $28 at reset; the only other
+        fixed-bank writer is c4f8 in the helper at c4e8: LDA $28 / AND #$18 / ORA $00 / STA $28
+        with $00 = Y, the bank (0..6 per live_bank_sets above, so bits 3-4 of Y are 0). Bits 3-4
+        therefore stay 0. The analyzer cannot check c4f8 (Y is the caller's), so it is stated,
+        not checked (grm-hsv.14; agent byte check with tools/banktest/py/dis6502.py,
+        2026-12-20)."

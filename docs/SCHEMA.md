@@ -1305,6 +1305,68 @@ carries the key verbatim. With the key absent nothing changes. First users:
 `machines/games/dragonpower.yaml` (one entry; the relay case) and `machines/games/smb3.yaml` (four
 entries over three helpers; the several-hints, any-committing-helper, tail-jump and thin-wrapper cases).
 
+### `banking.shadow_bits` (bead `grm-hsv.14`)
+
+```yaml
+banking:
+  shadow_bits:
+    - cell: 0x25        # 16-bit CPU address of a RAM cell
+      mask: 0xFE        # nonzero byte: the bits whose value is fixed
+      value: 0x0E       # their value (no bit outside mask)
+      provenance: "who writes the cell and why those bits never change"           # required
+```
+
+A hand-stated fact about a RAM cell: **wherever the cell is read (after the game's own
+initialization), its `mask` bits hold `value`**. It is a fact about the CELL, independent of any
+helper or bank state, and the shape `shadow_commits` cannot express: a shadow re-committed by
+READ-MODIFY-WRITE that preserves bits the program never changes. Metroid's MMC1 Control shadow
+`$25` is `#$0E` at reset and is re-committed only by `c4bd LDA $25 / AND #$FE / ORA $00 /
+STA $25`, so bits 1-7 (prg_mode 3, mirroring bit 1) never change; its PRG shadow `$28` keeps bits
+3-4 at 0 because the helper ORs in a bank number below 8. Consumed at analysis time (the loader
+publishes the `Retro Machines.Shadow Bits` program property) by `retromachines.dataflow.ShadowBits`.
+
+**The same facts are also INFERRED with no hint.** `ShadowBits` takes a census of every write to
+a cell (plain absolute / zero-page stores, write references, and absolute-indexed stores whose
+constant index places them on the cell) and evaluates each direct store with `StoredValueScanner`,
+classifying it per bit as CONSTANT, PRESERVED (an `LDA cell ... AND #m ... ORA x ... STA cell`
+read-modify-write passing the cell's own bit through) or UNKNOWN. A bit is fixed when every store
+is constant or preserving on it, the constants agree, and at least one store is constant on it.
+Which instruction writes the cell is decided by the save-slot proof's own writer test
+(`StoredValueScanner.classifySlotWrite`). A memory read-modify-write of the cell
+(`INC`/`DEC`/`ASL`/`LSR`/`ROL`/`ROR`), an indexed store that test places on it, a memory write it
+cannot place at all, or a store-shaped byte sequence naming the cell OUTSIDE every disassembled
+instruction (code the census cannot see: ff1's `fb00 STX $99` in the undisassembled fixed-bank
+routine at `fafc` reuses a cell every disassembled writer sets to `#$0B`) declines the cell
+outright; a store with unknown bits costs those bits. Only writable, non-I/O RAM outside the
+stack page a push could alias, and only on 8-bit 6502-family programs (a 65816 word store to
+`$24` writes `$25` with no reference to it). Owner-accepted premises: an indirect store, and an
+indexed store with an unknown index whose base is not the cell (a RAM-clear loop), do not reach
+the cell (the save-slot proof's two named assumptions), and the power-on content before the
+first constant store is outside the claim.
+
+**Consumption.** `StoredValueScanner` consults the fixed bits as the very LAST resort for a load
+nothing else resolves (below the strategy, forwarding, the constant evaluator and save-slot
+proofs), unions them into a mirror answer when the strategy's mirror hook answers, and uses them
+for a non-immediate `AND`/`ORA` operand. Since the same bead a PARTLY known `AND`/`ORA` operand
+composes into the mask algebra (its unknown bits are reported unknown) instead of ending the walk,
+which is what lets Metroid's `ORA $00` (seven known bits) reach the load of `$25` at all.
+
+**Validation (refuse + warn, like `shadow_commits`):** the hint is checked against the census and
+NOT applied when a direct (or placed indexed) store provably writes a masked bit with the other
+value, or an `INC`/`DEC` of the cell meets a mask including bit 0 (they always flip it). The
+refusal raises a WARNING bookmark at the offending instruction in category
+`Game descriptor shadow bits`, naming the descriptor and the check; it participates in the same
+retraction sweep as the other hint categories. A store whose masked bits cannot be resolved,
+any other read-modify-write, and every unplaceable store are "stated, not checked": counted in
+the hint's one analyzer log line, carried by the provenance. An applied hint's bits are unioned
+with the inferred ones.
+
+Shape validation (non-empty list, 16-bit `cell` unique across entries, `mask` in 1..0xFF, `value`
+a byte with no bit outside `mask`, `provenance` present, no other keys) is `GameCompiler`'s;
+`ExportGameDescriptor.java` carries the key verbatim. With the key absent, inference still
+applies. First user: `machines/games/metroid.yaml` (`$25` mask `0xFE` value `0x0E`; `$28` mask
+`0x18` value `0x00`, which inference cannot reach because the helper ORs in the caller's Y).
+
 ### `banking.live_bank_sets` (bead `grm-5tl.20.5`)
 
 ```yaml

@@ -82,6 +82,16 @@ public class StoreForwardingProgramTest extends AbstractProgramTest {
 	}
 
 	/**
+	 * Bead grm-hsv.14: a second, unresolvable writer of {@code cell}, never reached ({@code LDA
+	 * $40 / STA cell / RTS} at {@code $F000}). In these fixtures the cell's only other store is
+	 * a constant, so {@link ShadowBits} would otherwise infer the cell's whole value from the
+	 * image and answer the load as its last resort; this keeps the test about the walk it pins.
+	 */
+	private void defeatShadowBitsInference(int cell) throws Exception {
+		put(0xf000, String.format("a5 40 85 %02x 60", cell));
+	}
+
+	/**
 	 * An AxROM-shaped latch: the whole ROM area, no address decode, and a 3-bit field so the
 	 * Ironsword fixture's {@code AND #$18} lands entirely outside the tracked bits, exactly as it
 	 * does on the real board.
@@ -325,6 +335,7 @@ public class StoreForwardingProgramTest extends AbstractProgramTest {
 		builder.setBytes("0x8007", "a5 c3", true); // LDA $C3
 		builder.setBytes("0x8009", "8d 00 80", true); // STA $8000
 
+		defeatShadowBitsInference(0xc3);
 		assertUnresolved(axromLatch().computeSwitch(program, instructionAt("0x8009"),
 			MechanismState.unknown()));
 	}
@@ -371,6 +382,7 @@ public class StoreForwardingProgramTest extends AbstractProgramTest {
 		builder.setBytes("0x8007", "a5 c3", true); // LDA $C3
 		builder.setBytes("0x8009", "8d 00 80", true); // STA $8000
 
+		defeatShadowBitsInference(0xc3);
 		assertUnresolved(axromLatch().computeSwitch(program, instructionAt("0x8009"),
 			MechanismState.unknown()));
 	}

@@ -856,9 +856,54 @@ public class GameCompiler {
 		Set.of("field", "valueset", "request", "applied", "provenance"),
 		GameCompiler::liveBankSetEntry);
 
+	private static final HintSpec SHADOW_BITS = new HintSpec("shadow_bits",
+		"cell, mask, value and provenance",
+		Set.of("cell", "mask", "value", "provenance"),
+		GameCompiler::shadowBitsEntry);
+
 	/** The list-shaped hints in output order (mirrors {@code retromachines.banking.BankingHintKind}). */
 	private static final List<HintSpec> HINT_SPECS = List.of(BANK_IDENTIFYING_OFFSETS,
-		SWITCH_SITES, SAVE_CELLS, BANK_STACKS, SHADOW_COMMITS, PAIRED_FIELDS, LIVE_BANK_SETS);
+		SWITCH_SITES, SAVE_CELLS, BANK_STACKS, SHADOW_COMMITS, PAIRED_FIELDS, LIVE_BANK_SETS,
+		SHADOW_BITS);
+
+	/**
+	 * {@code banking.shadow_bits:} (bead grm-hsv.14): a non-empty list of {@code { cell, mask,
+	 * value, provenance }} entries, each stating that the bits {@code mask} of the RAM cell
+	 * {@code cell} always hold {@code value} wherever the cell is read (after the game's own
+	 * initialization). {@code cell} is a 16-bit CPU address, {@code mask} a nonzero byte and
+	 * {@code value} a byte with no bit outside {@code mask}; one entry per cell. SHAPE only here;
+	 * whether every store to the cell in the image agrees is checked at analysis time
+	 * ({@code retromachines.dataflow.ShadowBits}).
+	 */
+	private static Map<String, Object> shadowBitsEntry(Map<String, Object> entry, String where,
+			Set<Object> seen) {
+		int cell = MapCompiler.requireAddr(entry, "cell", where);
+		if (cell < 0 || cell > 0xFFFF) {
+			throw new IllegalArgumentException(where + ": cell must be a 16-bit CPU address");
+		}
+		if (!seen.add(cell)) {
+			throw new IllegalArgumentException(where + ": cell " + cell + " listed twice");
+		}
+		int mask = MapCompiler.requireAddr(entry, "mask", where);
+		if (mask < 1 || mask > 0xFF) {
+			throw new IllegalArgumentException(where + ": mask must be a nonzero byte (1..0xFF)");
+		}
+		int value = MapCompiler.requireAddr(entry, "value", where);
+		if (value < 0 || value > 0xFF) {
+			throw new IllegalArgumentException(where + ": value must be a byte (0..0xFF)");
+		}
+		if ((value & ~mask) != 0) {
+			throw new IllegalArgumentException(where + ": value 0x" + Integer.toHexString(value) +
+				" sets bits outside mask 0x" + Integer.toHexString(mask));
+		}
+		String provenance = MapCompiler.requireString(entry, "provenance", where);
+		Map<String, Object> e = new LinkedHashMap<>();
+		e.put("cell", cell);
+		e.put("mask", mask);
+		e.put("value", value);
+		e.put("provenance", provenance);
+		return e;
+	}
 
 	/**
 	 * {@code banking.live_bank_sets:} (bead grm-5tl.20.5): a non-empty list of {@code { field,

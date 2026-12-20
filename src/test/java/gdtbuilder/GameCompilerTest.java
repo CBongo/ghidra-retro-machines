@@ -644,6 +644,48 @@ public class GameCompilerTest {
 			"      provenance: \"again\"\n", "listed twice");
 	}
 
+	// ---- banking.shadow_bits (bead grm-hsv.14) ----
+
+	private static final String SHADOW_BITS = """
+		  shadow_bits:
+		    - cell: 0x25
+		      mask: 0xFE
+		      value: 0x0E
+		      provenance: "MMC1 Control shadow"
+		""";
+
+	@Test
+	public void compilesShadowBits() throws Exception {
+		JsonObject banking =
+			compile("sbits", validYaml() + SHADOW_BITS).getAsJsonObject("banking");
+		JsonObject e = banking.getAsJsonArray("shadow_bits").get(0).getAsJsonObject();
+		assertEquals(0x25, e.get("cell").getAsInt());
+		assertEquals(0xFE, e.get("mask").getAsInt());
+		assertEquals(0x0E, e.get("value").getAsInt());
+		assertEquals("MMC1 Control shadow", e.get("provenance").getAsString());
+	}
+
+	@Test
+	public void malformedShadowBitsAreRejected() throws Exception {
+		expectError("sbempty", validYaml() + "  shadow_bits: []\n", "non-empty list");
+		expectError("sbnoprov", validYaml() + SHADOW_BITS.replace(
+			"      provenance: \"MMC1 Control shadow\"\n", ""), "provenance");
+		expectError("sbnomask", validYaml() + SHADOW_BITS.replace("      mask: 0xFE\n", ""),
+			"mask");
+		expectError("sbzeromask", validYaml() + SHADOW_BITS.replace("mask: 0xFE", "mask: 0"),
+			"nonzero byte");
+		expectError("sbwidemask", validYaml() + SHADOW_BITS.replace("mask: 0xFE", "mask: 0x100"),
+			"nonzero byte");
+		expectError("sboutside", validYaml() + SHADOW_BITS.replace("value: 0x0E", "value: 0x0F"),
+			"outside mask");
+		expectError("sbwidecell", validYaml() + SHADOW_BITS.replace("cell: 0x25", "cell: 0x10000"),
+			"16-bit");
+		expectError("sbextra", validYaml() + SHADOW_BITS.replace("cell: 0x25",
+			"cell: 0x25\n      field: prg_mode"), "unknown key 'field'");
+		expectError("sbdup", validYaml() + SHADOW_BITS + SHADOW_BITS.replace(
+			"  shadow_bits:\n", ""), "listed twice");
+	}
+
 	// ---- banking.live_bank_sets (bead grm-5tl.20.5) ----
 
 	private static final String LIVE_BANK_SETS = """

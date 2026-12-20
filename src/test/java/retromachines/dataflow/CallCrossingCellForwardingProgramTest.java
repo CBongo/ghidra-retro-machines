@@ -76,6 +76,16 @@ public class CallCrossingCellForwardingProgramTest extends AbstractProgramTest {
 			MechanismState.unknown(), 0xFF, hooks(oracle), env);
 	}
 
+	/**
+	 * Bead grm-hsv.14: a second, unresolvable writer of {@code cell}, never reached ({@code LDA
+	 * $40 / STA cell / RTS} at {@code $F000}). In these fixtures the cell's only other store is
+	 * a constant, so {@link ShadowBits} would otherwise infer the cell's whole value from the
+	 * image and answer the load as its last resort; this keeps the test about the walk it pins.
+	 */
+	private void defeatShadowBitsInference(int cell) throws Exception {
+		put(0xf000, String.format("a5 40 85 %02x 60", cell));
+	}
+
 	/** {@code <source> / STA $69 / JSR $C040 / LDA $69 / STA $8000}; the site is $C009. */
 	private void spillAcrossCall(String sourceHex) throws Exception {
 		put("0xc000", sourceHex);
@@ -116,6 +126,7 @@ public class CallCrossingCellForwardingProgramTest extends AbstractProgramTest {
 	public void calleeWithAComputedJumpDeclines() throws Exception {
 		spillAcrossCall("a9 05");
 		put("0xc040", "6c 00 02"); // JMP ($0200)
+		defeatShadowBitsInference(0x69);
 		assertEquals(0, scan("0xc009", RegisterEnv.NONE, true).value().knownMask());
 	}
 

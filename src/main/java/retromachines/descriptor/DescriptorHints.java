@@ -324,6 +324,14 @@ public final class DescriptorHints {
 	public static final String LIVE_BANK_SETS_PROPERTY = "Retro Machines.Live Bank Sets";
 
 	/**
+	 * Program-info property carrying the game descriptor's {@code banking.shadow_bits} hint
+	 * (bead grm-hsv.14): JSON {@code {"source": ..., "bits": [{cell, mask, value,
+	 * provenance}]}}. Read at analysis time by {@code retromachines.dataflow.ShadowBits}, which
+	 * checks each entry against the image's stores to the cell before applying it.
+	 */
+	public static final String SHADOW_BITS_PROPERTY = "Retro Machines.Shadow Bits";
+
+	/**
 	 * Program-info property carrying the bit mask (decimal, in the board's packed state layout)
 	 * of the state fields a game descriptor's {@code banking.fixed_after_init} hint (bead
 	 * grm-mej.12) declares never change after initialization. Written by the loader, which

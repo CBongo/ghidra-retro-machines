@@ -69,7 +69,11 @@ public enum BankingHintKind {
 	 * them structurally rather than key by key ({@link #structured}).
 	 */
 	LIVE_BANK_SETS("live_bank_sets", DescriptorHints.LIVE_BANK_SETS_PROPERTY, "sets",
-		new String[0], new String[0], new String[0], true);
+		new String[0], new String[0], new String[0], true),
+
+	/** Fixed masked bits of a RAM shadow cell (bead grm-hsv.14); consumer {@code ShadowBits}. */
+	SHADOW_BITS("shadow_bits", DescriptorHints.SHADOW_BITS_PROPERTY, "bits",
+		new String[] { "cell", "mask", "value" }, new String[0], new String[0]);
 
 	/** One entry of the array, plus the property's root object (for the {@code source}). */
 	@FunctionalInterface

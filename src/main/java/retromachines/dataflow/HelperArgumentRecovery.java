@@ -623,14 +623,20 @@ public final class HelperArgumentRecovery {
 			}
 			else {
 				local = valueSuppliedInsideHelper(program, helper, reg, byteMask);
-				if (local.knownMask() == 0 && helper.strategy() != null && switchSite != null) {
+				if ((local.knownMask() & byteMask) != byteMask && helper.strategy() != null &&
+					switchSite != null) {
 					// bead grm-hsv.15: the byte may be derived from the caller's OTHER registers
 					// by a transfer or a scratch-cell spill inside the helper (TYA / STA $00 /
 					// ... ORA $00) -- scan the value site again with the caller's A/X/Y adopted
 					// at the entry, the same mini-inline the memory-latch and select-data
-					// strategies run. Only ever ADDS knowledge to an unknown answer.
-					local = valueFromCallerRegisters(program, helper, reg, byteMask,
-						callerRegsOf.get());
+					// strategies run. Only ever ADDS knowledge.
+					// bead grm-hsv.14: asked whenever the helper's own answer is incomplete, not
+					// only when it is empty, and the two are unioned per bit -- both are true of
+					// this call. Metroid's c4b2 is the case: shadow_bits fix $25's bits 1-7 inside
+					// the helper, but bit 0 comes from ORA $00, which only the caller-register
+					// scan resolves; asking it only on an empty answer lost that bit.
+					local = ShadowBits.unionKnown(local, valueFromCallerRegisters(program, helper,
+						reg, byteMask, callerRegsOf.get()));
 				}
 			}
 		}

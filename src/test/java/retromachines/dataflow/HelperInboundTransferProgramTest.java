@@ -236,6 +236,27 @@ public class HelperInboundTransferProgramTest extends AbstractProgramTest {
 		assertTrue(effect.noInboundArgument());
 	}
 
+	/**
+	 * bead grm-hsv.14: the same c4b2 helper once {@code $25}'s bits 1-7 are fixed (a second,
+	 * constant writer {@code LDA #$0E / STA $25}). The scan bounded at the helper's entry now
+	 * knows bits 1-7 from the shadow but not bit 0 -- {@code ORA $00} resolves only in the
+	 * caller-register scan, because the {@code JMP} at c4d9 makes the LSRs a join -- and the two answers must be unioned, not the first one taken
+	 * because it is no longer empty. Before the union, field bit 0 (mirroring.0 on the real
+	 * control register) went from known to assumed on metroid_u c099.
+	 */
+	@Test
+	public void helperConstantBitJoinsTheShadowBits() throws Exception {
+		put(0xc000, "a5 10 20 00 c1 60"); // LDA $10 : caller A unknown
+		put(0xc100, "ea ea a9 47 4a 4a 4a 29 01 85 00 a5 25 29 fe 05 00 85 25 8d 00 80 " +
+			SERIAL_TAIL);
+		put(0xc300, "a9 0e 85 25 60"); // the cell's only other writer: a constant
+		put(0xc400, "a5 fa 4c 04 c1"); // LDA $fa / JMP $c104 : Metroid c4d9, a join at the LSRs
+		CallEffect effect = callAt(0xc002, model(0xc100, 0xc113));
+		assertEquals("all five field bits are known", 0x1F << 4,
+			effect.state().knownMask() & (0x1F << 4));
+		assertEquals(0x0E << 4, effect.state().bits() & (0x1F << 4));
+	}
+
 	/** The taint walk itself: constants the helper supplies never read as inbound. */
 	@Test
 	public void aHelperThatLoadsAConstantTakesNoInboundRegister() throws Exception {

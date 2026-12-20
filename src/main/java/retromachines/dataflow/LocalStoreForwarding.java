@@ -54,53 +54,50 @@ public final class LocalStoreForwarding {
 	// ------------------------------------------------------------------
 
 	/**
-	 * The fully known byte an {@code AND}/{@code ORA} operand contributes: its immediate value, or
-	 * -- when the operand names memory whose address is statically certain -- the value forwarded
-	 * from a store to that cell earlier in the same basic block. {@code null} when neither
-	 * applies, which is the pre-grm-mej.1 behavior for every non-immediate operand.
+	 * The byte an {@code AND}/{@code ORA} operand contributes, PARTLY known where that is all
+	 * that can be said (bead grm-hsv.14): its immediate value, or -- when the operand names memory
+	 * whose address is statically certain -- the value forwarded from a store to that cell earlier
+	 * in the same basic block; failing that, {@link Hooks#resolveMirrorLoad}'s answer and the
+	 * cell's fixed bits ({@link ShadowBits}), their known bits unioned. {@code null} only for an
+	 * immediate whose scalar cannot be read; {@link PartialByte#unknown()} when nothing is known.
 	 * <p>
-	 * <b>All-or-nothing, deliberately.</b> The mask algebra composes an operand into
-	 * {@code (aAcc, oAcc)} as if it were an immediate, and that composition has no way to say
-	 * "this bit of the operand was unknown" -- expressing it would need a third accumulator for
-	 * bits forced unknown, perturbing the algebra that
-	 * {@code src/test/java/retromachines/dataflow/BitAlgebraEquivalenceTest.java} proves exhaustively.
-	 * Requiring all eight bits keeps that proof untouched and costs nothing on the measured case
-	 * (Ironsword's {@code $C3} holds either the caller's fully known {@code A} or nothing). This
-	 * is the same reasoning {@link StoredValueScanner#constantRegisterValue} already records for itself.
+	 * <b>Partial answers are now used.</b> Until grm-hsv.14 this returned a fully known byte or
+	 * nothing, because the mask algebra composed an operand into {@code (aAcc, oAcc)} as if it
+	 * were an immediate and could not say "this bit of the operand was unknown". The scanner now
+	 * can: a partially known operand's unknown bits are dropped from the walk's wanted mask
+	 * ({@link StoredValueScanner#resolveStoredValue}'s AND/ORA branches), and its known bits
+	 * compose exactly as an immediate's do. Metroid's {@code c4b6} helper is the case:
+	 * {@code ORA $00}, where {@code $00 = (arg >> 3) & 1}, knows seven bits of eight. A fully
+	 * known answer takes the old immediate path unchanged, and a wholly unknown one still ends
+	 * the walk, so {@code BitAlgebraEquivalenceTest}'s algebra is untouched.
 	 * <p>
-	 * <b>{@link Hooks#resolveMirrorLoad} IS consulted, below forwarding</b> (grm-mej.2), in the
+	 * <b>{@link Hooks#resolveMirrorLoad} is consulted below forwarding</b> (grm-mej.2), in the
 	 * same order and for the same reason as the {@code LD<reg>} branch of
-	 * {@link StoredValueScanner#resolveStoredValue}: a bank spliced into an {@code ORA} operand is the same claim
-	 * about the same cell, and letting the two branches disagree about precedence would be a bug
-	 * waiting to be found by whichever board splices rather than loads. The all-or-nothing rule
-	 * above still applies afterwards, so a mirror narrower than the whole byte -- every board
-	 * whose latch field is not eight bits wide -- contributes nothing here and declines exactly as
-	 * before.
+	 * {@link StoredValueScanner#resolveStoredValue}: a bank spliced into an {@code ORA} operand is
+	 * the same claim about the same cell, and letting the two branches disagree about precedence
+	 * would be a bug waiting to be found by whichever board splices rather than loads.
 	 * <p>
-	 * <b>{@link Hooks#resolveLoad} is still deliberately NOT consulted here</b>, only forwarding
-	 * and mirrors. A strategy resolving an {@code ORA} operand to a bank-invariant ROM byte is a
-	 * separate further capability with its own blast radius across every pinned title, and unlike
-	 * the mirror path it is not needed by anything measured. Adding it is one line at the top of
-	 * this method.
+	 * <b>{@link Hooks#resolveLoad} is still deliberately NOT consulted here</b>, only forwarding,
+	 * mirrors and fixed bits. A strategy resolving an {@code ORA} operand to a bank-invariant ROM
+	 * byte is a separate further capability with its own blast radius across every pinned title,
+	 * and unlike the mirror path it is not needed by anything measured.
 	 */
-	static Integer operandByte(Program program, Instruction instr, MechanismState inStateAtStore,
-			Hooks hooks, RegisterEnv env, Budget budget, int depth) {
+	static PartialByte operandPartial(Program program, Instruction instr,
+			MechanismState inStateAtStore, Hooks hooks, RegisterEnv env, Budget budget, int depth) {
 		if (MosOperands.isImmediate(instr)) {
-			return MosOperands.immediateOperandValue(instr);
+			Integer imm = MosOperands.immediateOperandValue(instr);
+			return imm == null ? null : PartialByte.fullyKnown(imm);
 		}
 		Address target = effectiveOperandTarget(program, instr, hooks, env);
 		PartialByte forwarded =
 			forwardedStoreValue(program, instr, target, inStateAtStore, hooks, env, budget, depth);
-		if (forwarded.isFullyKnown()) {
-			return forwarded.exact();
+		if (forwarded.knownMask() != 0) {
+			return forwarded;
 		}
-		if (forwarded.knownMask() == 0) {
-			PartialByte mirrored = hooks.resolveMirrorLoad(instr, target, inStateAtStore);
-			if (mirrored != null && mirrored.isFullyKnown()) {
-				return mirrored.exact();
-			}
-		}
-		return null;
+		PartialByte mirrored = hooks.resolveMirrorLoad(instr, target, inStateAtStore);
+		PartialByte value = ShadowBits.unionKnown(mirrored,
+			ShadowBits.fixedBitsFor(program, target, hooks));
+		return value == null ? PartialByte.unknown() : value;
 	}
 
 	/**

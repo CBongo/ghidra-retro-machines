@@ -22,15 +22,16 @@ REALROM count blocks.overlay 7
 REALROM count refs.intoOverlay.retargeted 39
 REALROM count refs.intoOverlay.intraOverlay 1650
 REALROM count instrs.inOverlay 5053
-REALROM count bankComments 7
-REALROM count warnings 5
+REALROM count bankComments 8
+REALROM count warnings 3
 REALROM count notes 7
 REALROM count symbols 28
 REALROM count jumptable.wordArrays 2
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment c03a bank -> mirroring=0,prg_mode=3,prg_bank=0? via FUN_c4fa [known: prg_mode.0=1,prg_mode.1=1,prg_bank.0=0,prg_bank.1=0,prg_bank.2=0,prg_bank.3=0,prg_bank.4=0; assumed from initial: mirroring.0,mirroring.1] [switch-value flow]
-REALROM sample.bankcomment c099 bank -> mirroring=0,prg_mode=3,prg_bank=0? via FUN_c4b2 [known: mirroring.0=0,prg_bank.0=0,prg_bank.1=0,prg_bank.2=0,prg_bank.3=0,prg_bank.4=0; assumed from initial: mirroring.1,prg_mode.0,prg_mode.1] [switch-value flow]
-REALROM sample.bankcomment c56f bank -> mirroring=0,prg_mode=3,prg_bank=0? via FUN_c4ef [known: mirroring.0=0,prg_bank.0=0,prg_bank.1=0,prg_bank.2=0; assumed from initial: mirroring.1,prg_mode.0,prg_mode.1,prg_bank.3,prg_bank.4] [switch-value flow]
+REALROM sample.bankcomment c099 bank -> mirroring=2,prg_mode=3,prg_bank=0 via FUN_c4b2 [switch-value flow]
+REALROM sample.bankcomment c4d5 bank -> mirroring=2,prg_mode=3,prg_bank=0? [known: mirroring.1=1,prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
+REALROM sample.bankcomment c56f bank -> mirroring=0,prg_mode=3,prg_bank=0? via FUN_c4ef [known: mirroring.0=0,prg_mode.0=1,prg_mode.1=1,prg_bank.0=0,prg_bank.1=0,prg_bank.2=0,prg_bank.3=0,prg_bank.4=0; assumed from initial: mirroring.1] [switch-value flow]
 REALROM sample.bankcomment ffc6 bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
 REALROM sample.bankcomment ffc9 bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
 REALROM sample.bankcomment ffcc bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
@@ -61,8 +62,6 @@ REALROM sample.ref 80bf -> W8000_B1::80c7 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80c1 -> W8000_B1::81fc UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 80c4 -> W8000_B1::80f6 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref.truncated 25 of 1689
-REALROM sample.warn c4c5 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn c4d5 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn c4e2 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c4e8 whose bank argument could not be recovered at this call site
 REALROM sample.warn c7c1 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c4ef whose bank argument could not be recovered at this call site
 REALROM sample.warn c7d2 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c4ef whose bank argument could not be recovered at this call site
