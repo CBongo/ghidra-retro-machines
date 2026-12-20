@@ -42,12 +42,12 @@ REALROM block WC000 c000-dfff overlay=false
 REALROM block WE000 e000-ffff overlay=false
 REALROM count blocks.total 38
 REALROM count blocks.overlay 30
-REALROM count refs.intoOverlay.retargeted 52
-REALROM count refs.intoOverlay.intraOverlay 2492
-REALROM count instrs.inOverlay 11972
-REALROM count bankComments 82
+REALROM count refs.intoOverlay.retargeted 58
+REALROM count refs.intoOverlay.intraOverlay 2739
+REALROM count instrs.inOverlay 13048
+REALROM count bankComments 90
 REALROM count warnings 10
-REALROM count notes 9
+REALROM count notes 20
 REALROM count symbols 108
 REALROM count jumptable.wordArrays 5
 REALROM count jumptable.planarArrays 1
@@ -91,9 +91,12 @@ REALROM sample.bankcomment fa72 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fe
 REALROM sample.bankcomment fa7c bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fa83 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment faa0 bank -> select=7,prg_mode=0,r6=8,r7=9 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment faaf bank -> select=7,prg_mode=0,r6=8,r7=9 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fabe bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment facd bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fae0 bank -> select=7,prg_mode=0,r6=0,r7=1 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment faef bank -> select=7,prg_mode=0,r6=0,r7=1 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fafe bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb0d bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb1c bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb2b bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
@@ -102,6 +105,7 @@ REALROM sample.bankcomment fb49 bank -> select=7,prg_mode=0,r6=10,r7=11 via FUN_
 REALROM sample.bankcomment fb58 bank -> select=7,prg_mode=0,r6=10,r7=11 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb67 bank -> select=7,prg_mode=0,r6=10,r7=11 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb76 bank -> select=7,prg_mode=0,r6=8,r7=9 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fb88 bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fb98 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fba7 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fbb6 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fed1 [switch-value flow]
@@ -109,8 +113,12 @@ REALROM sample.bankcomment fbc5 bank -> select=7,prg_mode=0,r6=2,r7=3 via FUN_fe
 REALROM sample.bankcomment fbd4 bank -> select=7,prg_mode=0,r6=12,r7=13 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fbe3 bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fbf2 bank -> select=7,prg_mode=0,r6=10,r7=11 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fc01 bank -> select=7,prg_mode=0,r6=12,r7=13 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fc0b bank -> select=7,prg_mode=0,r6=0,r7=1 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fc18 bank -> select=7,prg_mode=0,r6=10,r7=11 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fc2e bank -> select=7,prg_mode=0,r6=4,r7=5 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fc3f bank -> select=7,prg_mode=0,r6=8,r7=9 via FUN_fed1 [switch-value flow]
+REALROM sample.bankcomment fc48 bank -> select=7,prg_mode=0,r6=0,r7=1 via FUN_fed1 [switch-value flow]
 REALROM sample.bankcomment fe5b bank -> select=0,prg_mode=0,r6=0,r7=1? [known: select.0=0,select.1=0,select.2=0,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
 REALROM sample.bankcomment fe67 bank -> select=1,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=0,select.2=0,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
 REALROM sample.bankcomment fe76 bank -> select=2,prg_mode=0,r6=0,r7=1? [known: select.0=0,select.1=1,select.2=0,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
@@ -140,8 +148,11 @@ REALROM sample.ref 8000 -> W8000_B8::8018 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B10::8146 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B2::9c24 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B4::8bb0 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8003 -> WA000_B9::a000 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8006 -> W8000_B2::9e9d UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8006 -> W8000_B8::8933 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8006 -> WA000_B11::b800 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8006 -> WA000_B5::b76e UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8009 -> W8000_B8::9240 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8009 -> WA000_B11::b833 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8009 -> WA000_B3::a31d UNCONDITIONAL_JUMP primary=true
@@ -150,15 +161,12 @@ REALROM sample.ref 800c -> WA000_B3::bd82 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 800c -> WA000_B5::bb5a UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 800d -> W8000_B12::8026 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 800f -> WA000_B11::b88d UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 800f -> WA000_B5::b900 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8011 -> W8000_B12::8019 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> W8000_B4::9b53 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> WA000_B11::b8d2 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> WA000_B3::ae3f UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 8013 -> W8000_B12::802f UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8015 -> WA000_B3::abd0 UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 8016 -> W8000_B12::8026 UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 801a -> W8000_B8::91e4 DATA primary=true
-REALROM sample.ref.truncated 25 of 2544
+REALROM sample.ref.truncated 25 of 2797
 REALROM sample.warn c2ac [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site
 REALROM sample.warn c418 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site
 REALROM sample.warn c452 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site
@@ -178,6 +186,17 @@ REALROM sample.note ef85 [NesBankingAnalyzer] Bank value is RESTORED here, not r
 REALROM sample.note f807 [CopyLoopAnalyzer] copy-shaped loop RAM:f813 -> RAM:065d (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note f82d [CopyLoopAnalyzer] copy-shaped loop RAM:f839 -> RAM:0672 (10 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note fa61 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fa54 from bank-identifying ROM byte bfff -- a byte that ENCODES the bank it is read from as an index in units of 2 banks (byte = (bank-1)/2 on odd banks, i.e. bank = 2*byte+1), which this call's helper re-commits through that same encoding, so the bank committed is the bank live at the read -- that the live bank is one this encoding was verified on is HINTED, not derived: stated by the game descriptor games/rcransom.gmap (bank_identifying_offsets), carried on the stack across the call at fa5a -- the save/restore idiom. The bank after this call is the bank bfff identified at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_fa54 (nothing switches between its entry and the read), so it is the bank live on entry: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
+REALROM sample.note fa65 [Far-call stub run] far-call stub of a run (bank $3, slot $bff8, selector $fed1)
+REALROM sample.note fa76 [Far-call stub run] far-call stub of a run (bank $1, slot $800c, selector $fed1)
+REALROM sample.note faa9 [Far-call stub run] far-call stub of a run (bank $4, slot $8003, selector $fed1)
+REALROM sample.note fac7 [Far-call stub run] far-call stub of a run (bank $2, slot $8006, selector $fed1)
+REALROM sample.note faf8 [Far-call stub run] far-call stub of a run (bank $2, slot $800c, selector $fed1)
+REALROM sample.note fb34 [Far-call stub run] far-call stub of a run (bank $4, slot $bffc, selector $fed1)
+REALROM sample.note fb7f [Far-call stub run] far-call stub of a run (bank $2, slot $800f, selector $fed1)
+REALROM sample.note fbce [Far-call stub run] far-call stub of a run (bank $6, slot $b659, selector $fed1)
+REALROM sample.note fbfb [Far-call stub run] far-call stub of a run (bank $6, slot $b868, selector $fed1)
+REALROM sample.note fc25 [Far-call stub run] far-call stub of a run (bank $2, slot $8012, selector $fed1)
+REALROM sample.note fc38 [Far-call stub run] far-call stub of a run (bank $4, slot $8006, selector $fed1)
 REALROM sample.symbol 82b3 switch USER_DEFINED primary=true
 REALROM sample.symbol 82ec case_0 USER_DEFINED primary=true
 REALROM sample.symbol 82ef case_1 USER_DEFINED primary=true

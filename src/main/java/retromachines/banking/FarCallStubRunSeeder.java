@@ -49,8 +49,8 @@ import ghidra.util.task.TaskMonitor;
  * overlay exactly as they do for the reached stubs of the same region.
  *
  * <p>Guards, beyond the recognition rules in {@link FarCallStubRun}: the selector must be an
- * already-disassembled LEAF bank-switch helper per {@link BankContext#isLeafBankSwitchHelper}
- * (shape alone never confirms it); the bank immediate must name a bank the program has an overlay
+ * already-disassembled bank-select routine per {@link BankContext#isBankSwitchSelector} (a leaf
+ * helper, or one that branches only after its bank write; shape alone never confirms it); the bank immediate must name a bank the program has an overlay
  * for; the stub's bytes must be undefined or exactly the linear decode (no instruction straddles
  * a boundary, no defined data); and an entry inside an existing function body is never seeded.
  */
@@ -101,7 +101,7 @@ final class FarCallStubRunSeeder {
 		Map<Integer, Boolean> selectors = new HashMap<>();
 		IntPredicate isSelector = sel -> selectors.computeIfAbsent(sel, s -> {
 			Address a = space.getAddress(s);
-			return listing.getInstructionAt(a) != null && ctx.isLeafBankSwitchHelper(a);
+			return listing.getInstructionAt(a) != null && ctx.isBankSwitchSelector(a);
 		});
 
 		List<FarCallStubRun.Stub> stubs = new ArrayList<>();

@@ -768,6 +768,54 @@ public final class BankContext {
 		return false;
 	}
 
+	/**
+	 * Whether {@code entry} is a bank-select routine for a far-call stub run (grm-5fa1): a
+	 * {@link #isLeafBankSwitchHelper leaf helper}, or a routine whose MAIN path -- the
+	 * fall-through run from {@code entry}, taking no branch -- reaches a bank-mechanism write
+	 * before its first conditional branch and then falls through to {@code RTS} with no call or
+	 * computed jump. The branches after the write are checks the routine makes once the bank is
+	 * switched, whose taken path this does not follow: rcransom's {@code $FED1} writes R6/R7 and
+	 * then compares A with {@code $BFFF}, the new bank's id byte, branching to a retry when they
+	 * differ. A routine that branches BEFORE any write (a conditional switch) is still declined.
+	 * A direct {@code JMP} is followed: ff1's {@code $FE03} and Bionic Commando's {@code $D7CC}
+	 * are thunks ({@code JMP}, or {@code STA $65 / JMP}) in front of a leaf serial-write chain.
+	 */
+	boolean isBankSwitchSelector(Address entry) {
+		Listing listing = program.getListing();
+		boolean writes = false;
+		Instruction cur = listing.getInstructionAt(entry);
+		for (int i = 0; cur != null && i < MAX_WALK; i++) {
+			for (ConfiguredMechanism cm : mechanisms) {
+				if (cm.strategy().computeSwitchOutcome(program, cur, MechanismState.unknown()) != null) {
+					writes = true;
+				}
+			}
+			var ft = cur.getFlowType();
+			if (ft.isTerminal()) {
+				return writes && "RTS".equals(cur.getMnemonicString());
+			}
+			if (ft.isConditional() && !ft.isComputed() && !ft.isCall()) {
+				if (!writes) {
+					return false;
+				}
+			}
+			else if (ft.isJump() && !ft.isComputed() && !ft.isCall()) {
+				Address[] flows = cur.getFlows();
+				if (flows.length != 1) {
+					return false;
+				}
+				cur = listing.getInstructionAt(flows[0]);
+				continue;
+			}
+			else if (ft.isJump() || ft.isCall() || ft.isComputed()) {
+				return false;
+			}
+			Address next = cur.getFallThrough();
+			cur = next == null ? null : listing.getInstructionAt(next);
+		}
+		return false;
+	}
+
 	/** Which analyzer (if any) would claim the program: a pure gate probe for tests. */
 	public static boolean isBankedImport(Program program) {
 		return forProgram(program) != null;

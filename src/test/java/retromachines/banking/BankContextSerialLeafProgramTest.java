@@ -16,8 +16,10 @@
 package retromachines.banking;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
@@ -156,5 +158,61 @@ public class BankContextSerialLeafProgramTest extends AbstractProgramTest {
 		BankState state = ctx.stateBefore(use);
 		assertEquals(0, state.knownMask() & PRG_BANK_MASK);
 		assertNull(ctx.resolve(use, addr(0x8100)));
+	}
+
+	private static final String CHAIN =
+		STA + "4a " + STA + "4a " + STA + "4a " + STA + "4a " + STA;
+
+	private BankContext selectorContext(String helper) throws Exception {
+		put(0xc100, helper);
+		BankContext ctx = BankContext.forProgram(program);
+		assertNotNull(ctx);
+		return ctx;
+	}
+
+	/** grm-5fa1: a leaf helper is a stub-run selector, as before. */
+	@Test
+	public void aLeafHelperIsASelector() throws Exception {
+		BankContext ctx = selectorContext(CHAIN + "60");
+		assertTrue(ctx.isLeafBankSwitchHelper(addr(0xc100)));
+		assertTrue(ctx.isBankSwitchSelector(addr(0xc100)));
+	}
+
+	/**
+	 * grm-5fa1, rcransom {@code $FED1}'s shape: switch, then check the new bank and branch, the
+	 * main path falling through to RTS. Not a leaf, but a selector.
+	 */
+	@Test
+	public void aHelperThatBranchesAfterItsWriteIsASelector() throws Exception {
+		// chain / CMP #2 / BNE +1 / RTS / RTS
+		BankContext ctx = selectorContext(CHAIN + "c9 02 d0 01 60 60");
+		assertFalse(ctx.isLeafBankSwitchHelper(addr(0xc100)));
+		assertTrue(ctx.isBankSwitchSelector(addr(0xc100)));
+	}
+
+	/** grm-5fa1, Bionic Commando {@code $D7CC}'s shape: JMP thunks in front of the chain. */
+	@Test
+	public void aJmpThunkIntoALeafChainIsASelector() throws Exception {
+		put(0xc200, CHAIN + "60");
+		// JMP $c180 ; $c180: STA $65 / JMP $c200
+		put(0xc180, "85 65 4c 00 c2");
+		BankContext ctx = selectorContext("4c 80 c1");
+		assertFalse(ctx.isLeafBankSwitchHelper(addr(0xc100)));
+		assertTrue(ctx.isBankSwitchSelector(addr(0xc100)));
+	}
+
+	/** A conditional switch (branch before any write) is not confirmed. */
+	@Test
+	public void aHelperThatBranchesBeforeItsWriteIsNotASelector() throws Exception {
+		// CMP #0 / BNE over the chain to the RTS / chain / RTS
+		BankContext ctx = selectorContext("c9 00 d0 13 " + CHAIN + "60");
+		assertFalse(ctx.isBankSwitchSelector(addr(0xc100)));
+	}
+
+	/** A call on the main path is not followed: declined. */
+	@Test
+	public void aHelperThatCallsOutIsNotASelector() throws Exception {
+		BankContext ctx = selectorContext(CHAIN + "20 00 c2 60");
+		assertFalse(ctx.isBankSwitchSelector(addr(0xc100)));
 	}
 }
