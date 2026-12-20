@@ -351,8 +351,18 @@ public class VerifyCbmCriteria extends VerifyBase {
 		criterion("d64-last-byte", "00".equals(tail), tail);
 	}
 
+	private boolean hasSymbolNamed(long offset, String name) {
+		for (ghidra.program.model.symbol.Symbol sym : currentProgram.getSymbolTable()
+				.getSymbols(addr(offset))) {
+			if (sym.getName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// grm-t3n.6: synthetic EA boot disk; mkeabootd64test.py's plain image is
-	// (i*13 + (i>>8) + 5) & 0xFF over 5 pages at $0800.
+	// (i*13 + (i>>8) + 5) & 0xFF over 5 pages at $0800, entered at $0810 (grm-z4va).
 	protected void checkEaBootImage() {
 		MemoryBlock b = currentProgram.getMemory().getBlock(addr(0x0800));
 		String head = bytesAt(null, 0x0800, 4);
@@ -364,11 +374,17 @@ public class VerifyCbmCriteria extends VerifyBase {
 		println("0900 BYTES " + page1);
 		println("=== BANKDUMP END ===");
 
-		criterion("eaboot-member-name", "EA_BOOT_IMAGE.prg".equals(currentProgram.getName()),
+		criterion("eaboot-member-name", "EA_BOOT_0810.prg".equals(currentProgram.getName()),
 			currentProgram.getName());
 		// i=0..3: 5, 18, 31, 44 ; i=256,257: 13*256+1+5 = 3334 -> 0x06, 0x13
 		criterion("eaboot-head-bytes", "05 12 1f 2c".equals(head), head);
 		criterion("eaboot-page1-bytes", "06 13".equals(page1), page1);
+		// The name's entry, not the load address, is the entry point and function.
+		boolean entry0810 = currentProgram.getSymbolTable().isExternalEntryPoint(addr(0x0810));
+		boolean entry0800 = currentProgram.getSymbolTable().isExternalEntryPoint(addr(0x0800));
+		criterion("eaboot-entry-at-name", entry0810 && !entry0800 && hasFunctionAt(0x0810) &&
+			hasSymbolNamed(0x0810, "entry") && hasSymbolNamed(0x0800, "load_start"),
+			"ext0810=" + entry0810 + " ext0800=" + entry0800);
 		criterion("eaboot-length", b != null && b.isInitialized() && size >= 0x500,
 			describeBlock(b));
 	}

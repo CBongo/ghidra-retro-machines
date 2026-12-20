@@ -62,6 +62,10 @@ public class EaBootImageTest {
 		put(prg, 0xC4E0, 0xFF);
 		put(prg, 0xC4EB, 0xA0, 0x00, 0x98, 0x0A, 0x71, 0x2C);
 		put(prg, EaBootImage.KEY_SETUP, KEY_SETUP_BYTECODE);
+		// The JMP operand at $C2EF: the loader decrements it by the end page and the checksum, so
+		// store entry (load + $10) + both.
+		int word = ((startPage << 8) + 0x10 + endPage + checksum) & 0xFFFF;
+		put(prg, EaBootImage.ENTRY_WORD, word & 0xff, word >> 8);
 		return prg;
 	}
 
@@ -108,6 +112,64 @@ public class EaBootImageTest {
 		return b.img;
 	}
 
+	/** The synthetic boot member, whatever its entry-bearing name. */
+	static D64Image.Member bootMember(D64Image d) {
+		for (D64Image.Member m : d.members()) {
+			if (m.fileName().startsWith(EaBootImage.MEMBER_PREFIX)) {
+				return m;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void memberNameCarriesTheEntry() {
+		byte[] plain = plainImage(5);
+		byte[] loader = syntheticLoader(0x08, 0x0D, sum(plain));
+		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x08));
+		assertEquals("EA_BOOT_0810.prg", bootMember(d).fileName());
+		assertTrue(d.problems().toString(), d.problems().isEmpty());
+	}
+
+	@Test
+	public void entryComputationMatchesTheRealDisks() {
+		// word - end page - checksum, 16-bit: ACS1, mailmons, racdesa (grm-z4va).
+		assertEquals(0x0880, entryFromWord(0x099F, 0x26, 0xF9));
+		assertEquals(0x3FE3, entryFromWord(0x40C3, 0x49, 0x97));
+		assertEquals(0x7000, entryFromWord(0x70E2, 0x8C, 0x56));
+		// Wraps at 16 bits.
+		assertEquals(0xFFF0, entryFromWord(0x0000, 0x08, 0x08));
+	}
+
+	private static int entryFromWord(int word, int endPage, int checksum) {
+		byte[] loader = syntheticLoader(0x08, endPage, checksum);
+		put(loader, EaBootImage.ENTRY_WORD, word & 0xff, word >> 8);
+		return EaBootImage.loaderEntry(loader);
+	}
+
+	@Test
+	public void outOfRangeEntryFallsBackToTheLoadAddressWithANote() {
+		byte[] plain = plainImage(5);
+		byte[] loader = syntheticLoader(0x08, 0x0D, sum(plain));
+		put(loader, EaBootImage.ENTRY_WORD, 0x34, 0x12); // entry far below/above the image
+		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x08));
+		assertEquals("EA_BOOT_0800.prg", bootMember(d).fileName());
+		assertEquals(1, d.problems().size());
+		assertTrue(d.problems().get(0), d.problems().get(0).contains("outside the image"));
+	}
+
+	@Test
+	public void entryOfParsesNames() {
+		assertEquals(0x3FE3, EaBootImage.entryOf("EA_BOOT_3FE3.prg"));
+		assertEquals(0x3FE3, EaBootImage.entryOf("dir/sub\\ea_boot_3fe3"));
+		assertEquals(0x0880, EaBootImage.entryOf("C:/x/EA_BOOT_0880.PRG"));
+		assertEquals(-1, EaBootImage.entryOf("EA_BOOT_IMAGE.prg"));
+		assertEquals(-1, EaBootImage.entryOf("EA_BOOT_380.prg"));
+		assertEquals(-1, EaBootImage.entryOf("XEA_BOOT_3FE3.prg"));
+		assertEquals(-1, EaBootImage.entryOf(null));
+		assertEquals("EA_BOOT_7000.prg", EaBootImage.memberName(0x7000));
+	}
+
 	@Test
 	public void keyStepAcsPair() {
 		// First key is C6BF-1 = $72 for the first pair, then (page ^ $7F) = $77 for the rest.
@@ -146,7 +208,7 @@ public class EaBootImageTest {
 		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x08));
 		assertNotNull(d);
 		assertTrue(d.problems().toString(), d.problems().isEmpty());
-		D64Image.Member m = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg");
+		D64Image.Member m = bootMember(d);
 		assertNotNull(m);
 		byte[] prg = m.data();
 		assertEquals(plain.length + 2, prg.length);
@@ -180,7 +242,7 @@ public class EaBootImageTest {
 		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x3F));
 		assertNotNull(d);
 		assertTrue(d.problems().toString(), d.problems().isEmpty());
-		byte[] prg = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg").data();
+		byte[] prg = bootMember(d).data();
 		assertEquals(0x3F, prg[1]);
 		assertArrayEquals(plain, java.util.Arrays.copyOfRange(prg, 2, prg.length));
 		// Encrypting from the load page instead would give different sector bytes.
@@ -216,7 +278,7 @@ public class EaBootImageTest {
 		assertEquals(0x14, key.c6c0());
 		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x70));
 		assertTrue(d.problems().toString(), d.problems().isEmpty());
-		byte[] prg = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg").data();
+		byte[] prg = bootMember(d).data();
 		assertArrayEquals(plain, java.util.Arrays.copyOfRange(prg, 2, prg.length));
 	}
 
@@ -234,7 +296,7 @@ public class EaBootImageTest {
 		byte[] loader = syntheticLoader(0x08, 0x0D, sum(plain) + 1);
 		D64Image d = D64Image.parse(syntheticDisk(loader, plain, 0x08));
 		assertNotNull(d);
-		assertNull(D64ImageTest.find(d, "EA_BOOT_IMAGE.prg"));
+		assertNull(bootMember(d));
 		assertEquals(1, d.problems().size());
 		assertTrue(d.problems().get(0), d.problems().get(0).contains("checksum mismatch"));
 	}
@@ -254,8 +316,9 @@ public class EaBootImageTest {
 		org.junit.Assume.assumeTrue(found != null);
 		D64Image d = D64Image.parse(java.nio.file.Files.readAllBytes(found));
 		assertNotNull(d);
-		D64Image.Member m = D64ImageTest.find(d, "EA_BOOT_IMAGE.prg");
+		D64Image.Member m = bootMember(d);
 		assertNotNull(d.problems().toString(), m);
+		assertEquals("EA_BOOT_0880.prg", m.fileName());
 		byte[] prg = m.data();
 		assertEquals(0x1E00 + 2, prg.length);
 		// NEXT at $08C4 and DOCOL at $08E2.

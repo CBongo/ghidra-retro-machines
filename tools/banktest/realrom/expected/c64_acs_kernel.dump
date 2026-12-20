@@ -1,6 +1,6 @@
 === REALROM BEGIN ===
 REALROM program c64_acs_kernel.prg
-REALROM sha256 719d9167b9abde7eef4f57dc1b6a328c2044e2021132835828cf790e1b469695
+REALROM sha256 cefe476bce5ba159205dc04b4d63afe9dd58887cb635bbc2dbafb0c93523a435
 REALROM prgsha256 NONE
 REALROM map machines/c64.map
 REALROM placement NONE
@@ -16,17 +16,17 @@ REALROM block ZEROPAGE 0002-00ff overlay=false
 REALROM count blocks.total 21
 REALROM count blocks.overlay 4
 REALROM count spaces.overlay 4
-REALROM count instructions 986
+REALROM count instructions 1003
 REALROM count instrs.inOverlay 0
 REALROM count functions 191
 REALROM count loaded.bytes 7680
-REALROM count loaded.undefinedBytes 518
+REALROM count loaded.undefinedBytes 475
 REALROM count bit.carriers 0
 REALROM count bit.entered 0
 REALROM count bankComments 45
 REALROM count warnings 1
 REALROM count notes 3
-REALROM count symbols 44
+REALROM count symbols 45
 REALROM count decrypt.materialized 0
 REALROM count decrypt.suspect 0
 REALROM count decrypt.candidate 0
@@ -135,8 +135,9 @@ REALROM sample.warn 0c5e [C64DecryptLoopAnalyzer] decrypt-shaped loop (key=ROLLI
 REALROM sample.note 08e0 [ForthAnalyzer] rejected colon candidate $08E0: cell $7FA5 at $08E2 is not a word
 REALROM sample.note 1834 [ForthAnalyzer] rejected colon candidate $1834: cell $1FBA at $1866 is not a word
 REALROM sample.note 1fba [ForthAnalyzer] rejected colon candidate $1FBA: cell $707A at $1FE2 is not a word
-REALROM sample.symbol 0800 entry IMPORTED primary=true
-REALROM sample.symbol 099f acs_kernel_start IMPORTED primary=true
+REALROM sample.symbol 0800 load_start IMPORTED primary=true
+REALROM sample.symbol 0880 acs_kernel_start IMPORTED primary=false
+REALROM sample.symbol 0880 entry IMPORTED primary=true
 REALROM sample.symbol ff87 RAMTAS IMPORTED primary=true
 REALROM sample.symbol ff8a RESTOR IMPORTED primary=true
 REALROM sample.symbol ff8d VECTOR IMPORTED primary=true
@@ -159,6 +160,5 @@ REALROM sample.symbol ffc9 CHKOUT IMPORTED primary=true
 REALROM sample.symbol ffcc CLRCHN IMPORTED primary=true
 REALROM sample.symbol ffcf CHRIN IMPORTED primary=true
 REALROM sample.symbol ffd8 SAVE IMPORTED primary=true
-REALROM sample.symbol ffdb SETTIM IMPORTED primary=true
-REALROM sample.symbol.truncated 25 of 35
+REALROM sample.symbol.truncated 25 of 36
 === REALROM END ===

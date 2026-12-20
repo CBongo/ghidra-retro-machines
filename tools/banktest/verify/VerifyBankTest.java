@@ -148,7 +148,7 @@ public class VerifyBankTest extends GhidraScript {
 		focused("c64hintentryctltest", () -> cbm.checkC64HintEntry(false));
 		focused("prgstraddletest", cbm::checkPrgStraddle);
 		focused("D64FSTEST", cbm::checkD64Member);
-		focused("EA_BOOT_IMAGE", cbm::checkEaBootImage);
+		focused("EA_BOOT_0810", cbm::checkEaBootImage);
 		// grm-1.10.5: Dos33FileSystem members, imported by BinaryLoader; the program is NAME#TTAAAA.
 		focused("DOS33FSTEST#062000", () -> apple.checkDos33Member("DOS33FSTEST#062000"));
 		focused("DOS33FSTESTPO#062000", () -> apple.checkDos33Member("DOS33FSTESTPO#062000"));

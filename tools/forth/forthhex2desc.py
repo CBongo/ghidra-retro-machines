@@ -81,11 +81,13 @@ MEMBERS = [
 ]
 
 # Members that are not ACS1 directory files: (name, sha256, load address, entries).
-# EA_BOOT_IMAGE.prg is the synthetic D64 member grm-t3n.6 decrypts from ACS1.D64's boot sectors
-# (the Forth kernel, $0800-$25FF); its entry is the EA loader's JMP $099F at $C2EE.
+# EA_BOOT_0880.prg is the synthetic D64 member grm-t3n.6 decrypts from ACS1.D64's boot sectors
+# (the Forth kernel, $0800-$25FF); its entry is the EA loader's JMP $099F at $C2EE minus the end
+# page $26 and checksum $F9 = $0880 (grm-z4va), which the member's name carries.
 EXTRA_MEMBERS = [
-    ("EA_BOOT_IMAGE.prg", "719d9167b9abde7eef4f57dc1b6a328c2044e2021132835828cf790e1b469695",
-     0x0800, [(0x099F, "acs_kernel_start", "EA loader JMP $099F at $C2EE")]),
+    ("EA_BOOT_0880.prg", "719d9167b9abde7eef4f57dc1b6a328c2044e2021132835828cf790e1b469695",
+     0x0800, [(0x0880, "acs_kernel_start",
+                "EA loader entry: JMP $099F at $C2EE minus end page $26 and checksum $F9")]),
 ]
 
 HAND_NAMES = {0x08C4: "NEXT", 0x08E2: "DOCOL", 0x08BD: "PUSH", 0x0B2E: "EXIT"}

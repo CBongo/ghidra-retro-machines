@@ -1081,9 +1081,10 @@ if selected c64-loader; then
 	run_one D64FSTEST "$WORK/prg/d64fstest.d64" C64PrgLoader "-recursive"
 
 	# grm-t3n.6: a synthetic EA-style boot disk. The loader is a USR member (not imported); the
-	# only program is the synthetic "EA_BOOT_IMAGE.prg" -- raw T1S0.. sectors decrypted with the
-	# key the loader implies, checksum-verified, placed at $0800.
-	run_one "EA_BOOT_IMAGE" "$WORK/prg/eabootd64test.d64" C64PrgLoader "-recursive"
+	# only program is the synthetic "EA_BOOT_0810.prg" -- raw T1S0.. sectors decrypted with the
+	# key the loader implies, checksum-verified, placed at $0800 and entered at $0810 (named by
+	# the entry the loader computes, grm-z4va).
+	run_one "EA_BOOT_0810" "$WORK/prg/eabootd64test.d64" C64PrgLoader "-recursive"
 
 	cp -f "$WORK/prg/romload.prg" "$WORK/prg/copyhintnorom.prg"
 	run_one copyhintnorom "$WORK/prg/copyhintnorom.prg" C64PrgLoader

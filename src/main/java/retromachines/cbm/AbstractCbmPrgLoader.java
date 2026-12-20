@@ -25,6 +25,7 @@ import java.util.Map;
 import com.google.gson.JsonObject;
 
 import ghidra.app.util.bin.ByteProvider;
+import ghidra.app.util.bin.ByteProviderWrapper;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
 import ghidra.program.model.address.Address;
@@ -49,6 +50,11 @@ import retromachines.support.RetroAnalysisDefaults;
  * compiled descriptor and data-type archive. The descriptor-driven part lives in
  * {@link AbstractDescriptorProgramLoader}; machine-specific behavior is confined to small
  * subclass hooks.
+ * <p>
+ * A PC64 {@code .P00} container ({@link P00File}, detected by its magic) is accepted too: the
+ * 26-byte header is stripped and its file name stands in for the provider's name. A program named
+ * {@code EA_BOOT_<XXXX>} ({@link EaBootImage#entryOf}) is entered at that address, inside the
+ * loaded range, rather than at the load address (grm-z4va).
  */
 // Public (rather than package-private, as it was until grm-hap item 4) so the banktest
 // harness can reach getPrgPlacement. Its three concrete subclasses -- C64PrgLoader,
@@ -93,12 +99,45 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 	protected void afterPrgPlacement(Program program, List<PrgSlice> slices, MessageLog log) {
 	}
 
+	/** A provider's identity once any P00 wrapping is stripped: its bytes and its program name. */
+	private record Unwrapped(ByteProvider provider, String name, String problem, boolean p00) {
+	}
+
+	/**
+	 * Strips a {@code .P00} header (grm-z4va): the returned provider starts at the PRG's 2-byte
+	 * load address and the name is the header's. Any other provider is returned as it is. A
+	 * rejected P00 comes back with {@code problem} set.
+	 */
+	private static Unwrapped unwrapP00(ByteProvider provider) throws IOException {
+		long length = provider.length();
+		if (length >= 8) {
+			byte[] head = provider.readBytes(0, 8);
+			if (P00File.hasMagic(head)) {
+				byte[] header = provider.readBytes(0, Math.min(length, P00File.HEADER_LENGTH));
+				P00File.Header h = P00File.parse(header, length);
+				if (h.problem() != null) {
+					return new Unwrapped(null, null, h.problem(), true);
+				}
+				return new Unwrapped(new ByteProviderWrapper(provider, P00File.HEADER_LENGTH,
+					length - P00File.HEADER_LENGTH), h.name(), null, true);
+			}
+		}
+		return new Unwrapped(provider, provider.getName(), null, false);
+	}
+
 	@Override
-	public Collection<LoadSpec> findSupportedLoadSpecs(ByteProvider provider) throws IOException {
+	public Collection<LoadSpec> findSupportedLoadSpecs(ByteProvider original)
+			throws IOException {
 		List<LoadSpec> loadSpecs = new ArrayList<>();
 
-		String name = provider.getName();
-		if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".prg")) {
+		Unwrapped u = unwrapP00(original);
+		if (u.problem() != null) {
+			return loadSpecs;
+		}
+		ByteProvider provider = u.provider();
+		boolean p00 = u.p00();
+		String name = u.name();
+		if (!p00 && (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".prg"))) {
 			return loadSpecs;
 		}
 		if (provider.length() < 2) {
@@ -119,8 +158,14 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 	public void load(Program program, ImporterSettings settings)
 			throws CancelledException, IOException {
 
-		ByteProvider provider = settings.provider();
 		MessageLog log = settings.log();
+		Unwrapped unwrapped = unwrapP00(settings.provider());
+		if (unwrapped.problem() != null) {
+			log.appendMsg(unwrapped.problem());
+			throw new IOException(unwrapped.problem());
+		}
+		ByteProvider provider = unwrapped.provider();
+		String programName = unwrapped.name();
 
 		Map<String, RomSource> romPaths = readRomPaths(settings);
 
@@ -179,8 +224,8 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 			applySymbolSets(program, baseSpace, map, settings, log);
 
 			// --- Program entry point ---
-			labelEntryPoint(program, baseSpace, provider, loadAddr, prgLength, wrapped,
-				loadedSlices, log);
+			labelEntryPoint(program, baseSpace, provider, programName, loadAddr, prgLength,
+				wrapped, loadedSlices, log);
 
 			labelAutostartEntries(program, baseSpace, kernalLoad.image(), map, prgLength,
 				loadedSlices, log);
@@ -199,7 +244,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 
 	/** Labels the program entry point (and marks a function there when it is honest to). */
 	private void labelEntryPoint(Program program, AddressSpace baseSpace, ByteProvider provider,
-			long loadAddr, long prgLength, boolean wrapped, List<LoadedSlice> loadedSlices,
+			String programName, long loadAddr, long prgLength, boolean wrapped, List<LoadedSlice> loadedSlices,
 			MessageLog log) {
 		// A BASIC-start PRG's bytes at the load address are the first BASIC line's
 		// link, not machine code -- marking a function there (the unconditional
@@ -239,6 +284,20 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 				if (entryAddr == null) {
 					throw new IOException("No placed PRG slice contains load address $" +
 						Long.toHexString(loadAddr));
+				}
+				// grm-z4va: a program named EA_BOOT_<XXXX> is entered at XXXX when that lies in
+				// the loaded range; the load address then only gets a load_start label.
+				int named = EaBootImage.entryOf(programName);
+				if (!basicStart && !wrapped && named >= loadAddr && named < loadAddr + prgLength) {
+					Address namedAddr = resolvePrgAddress(program, named, loadedSlices);
+					if (namedAddr != null) {
+						program.getSymbolTable().createLabel(entryAddr, "load_start",
+							SourceType.IMPORTED);
+						log.appendMsg("entry $" + Long.toHexString(named) + " taken from the " +
+							"program name " + programName + " (load address $" +
+							Long.toHexString(loadAddr) + ")");
+						entryAddr = namedAddr;
+					}
 				}
 				program.getSymbolTable().createLabel(entryAddr,
 					entryAddr.getAddressSpace().equals(baseSpace) ? "entry" : "load_start",

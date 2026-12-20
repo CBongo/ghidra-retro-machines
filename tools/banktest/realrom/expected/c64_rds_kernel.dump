@@ -1,6 +1,6 @@
 === REALROM BEGIN ===
 REALROM program c64_rds_kernel.prg
-REALROM sha256 571512d9a27c67d73cef5af0128ce14d4ad618ca3881f35105d9482946571ba2
+REALROM sha256 75c3a7ca457df67d1151083752d25a3c51b8f681d748bd7c111f5040cc86cf8d
 REALROM prgsha256 NONE
 REALROM map machines/c64.map
 REALROM placement NONE
@@ -27,7 +27,7 @@ REALROM count bit.entered 0
 REALROM count bankComments 10
 REALROM count warnings 0
 REALROM count notes 0
-REALROM count symbols 43
+REALROM count symbols 44
 REALROM count decrypt.materialized 0
 REALROM count decrypt.suspect 0
 REALROM count decrypt.candidate 0
@@ -57,6 +57,7 @@ REALROM sample.bankcomment 712e bank -> 6 (RAM_A000/IO/KERNAL)
 REALROM sample.bankcomment 7289 bank -> 4 (RAM_A000/RAM_D000/RAM_E000)
 REALROM sample.bankcomment 7296 bank -> 6 (RAM_A000/IO/KERNAL)
 REALROM sample.symbol 7000 entry IMPORTED primary=true
+REALROM sample.symbol 7000 load_start IMPORTED primary=false
 REALROM sample.symbol ff87 RAMTAS IMPORTED primary=true
 REALROM sample.symbol ff8a RESTOR IMPORTED primary=true
 REALROM sample.symbol ff8d VECTOR IMPORTED primary=true
@@ -80,6 +81,5 @@ REALROM sample.symbol ffcc CLRCHN IMPORTED primary=true
 REALROM sample.symbol ffcf CHRIN IMPORTED primary=true
 REALROM sample.symbol ffd8 SAVE IMPORTED primary=true
 REALROM sample.symbol ffdb SETTIM IMPORTED primary=true
-REALROM sample.symbol ffde RDTIM IMPORTED primary=true
-REALROM sample.symbol.truncated 25 of 34
+REALROM sample.symbol.truncated 25 of 35
 === REALROM END ===

@@ -1,6 +1,6 @@
 === REALROM BEGIN ===
 REALROM program c64_mom_kernel.prg
-REALROM sha256 9eac101fd0c0f2537fb86f7e947b501d1a1bc6f24eea9091a222e654e2a38ad7
+REALROM sha256 54609240be71b684a95f35ebb21f36a0e7459c6dd81c346fc101e404529c123e
 REALROM prgsha256 NONE
 REALROM map machines/c64.map
 REALROM placement NONE
@@ -17,17 +17,17 @@ REALROM block ZEROPAGE 0002-00ff overlay=false
 REALROM count blocks.total 22
 REALROM count blocks.overlay 4
 REALROM count spaces.overlay 4
-REALROM count instructions 0
+REALROM count instructions 280
 REALROM count instrs.inOverlay 0
-REALROM count functions 40
+REALROM count functions 58
 REALROM count loaded.bytes 2560
-REALROM count loaded.undefinedBytes 2236
+REALROM count loaded.undefinedBytes 1575
 REALROM count bit.carriers 0
 REALROM count bit.entered 0
-REALROM count bankComments 0
-REALROM count warnings 0
+REALROM count bankComments 2
+REALROM count warnings 1
 REALROM count notes 0
-REALROM count symbols 43
+REALROM count symbols 44
 REALROM count decrypt.materialized 0
 REALROM count decrypt.suspect 0
 REALROM count decrypt.candidate 0
@@ -46,7 +46,11 @@ REALROM count forth.data 0
 REALROM count forth.does 0
 REALROM count forth.vector 0
 REALROM count forth.rejected 0
-REALROM sample.symbol 3f00 entry IMPORTED primary=true
+REALROM sample.bankcomment 4616 bank -> 7 (BASIC/IO/KERNAL)
+REALROM sample.bankcomment 46c3 bank -> 7 (BASIC/IO/KERNAL) via FUN_460f
+REALROM sample.warn 4688 [C64BankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
+REALROM sample.symbol 3f00 load_start IMPORTED primary=true
+REALROM sample.symbol 3fe3 entry IMPORTED primary=true
 REALROM sample.symbol ff87 RAMTAS IMPORTED primary=true
 REALROM sample.symbol ff8a RESTOR IMPORTED primary=true
 REALROM sample.symbol ff8d VECTOR IMPORTED primary=true
@@ -70,6 +74,5 @@ REALROM sample.symbol ffcc CLRCHN IMPORTED primary=true
 REALROM sample.symbol ffcf CHRIN IMPORTED primary=true
 REALROM sample.symbol ffd8 SAVE IMPORTED primary=true
 REALROM sample.symbol ffdb SETTIM IMPORTED primary=true
-REALROM sample.symbol ffde RDTIM IMPORTED primary=true
-REALROM sample.symbol.truncated 25 of 34
+REALROM sample.symbol.truncated 25 of 35
 === REALROM END ===

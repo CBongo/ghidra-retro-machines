@@ -63,8 +63,14 @@ import java.io.ByteArrayOutputStream;
  */
 public final class EaBootImage {
 
-	/** Host name of the synthetic member (becomes {@code EA_BOOT_IMAGE.prg}). */
+	/** Host name of the synthetic member's problem notes (the member itself is named by entry). */
 	public static final String MEMBER_BASE_NAME = "EA_BOOT_IMAGE";
+	/** Member name prefix; the member is {@code EA_BOOT_<XXXX>.prg}, XXXX the entry (grm-z4va). */
+	public static final String MEMBER_PREFIX = "EA_BOOT_";
+	private static final java.util.regex.Pattern MEMBER_NAME = java.util.regex.Pattern
+			.compile("EA_BOOT_([0-9A-F]{4})(?:\\.PRG)?", java.util.regex.Pattern.CASE_INSENSITIVE);
+	/** The operand of the loader's {@code JMP} into the image ({@code $C2EF}), pre-decrement. */
+	static final int ENTRY_WORD = 0xC2EF;
 
 	static final int LOADER_LENGTH = 2562;
 	/** A crack's copy with a 2-byte literal key appended at {@code $CA00} (class comment). */
@@ -87,14 +93,64 @@ public final class EaBootImage {
 	private EaBootImage() {
 	}
 
+	/**
+	 * The entry address a boot member's name carries ({@code EA_BOOT_XXXX[.prg]}, directories and
+	 * case ignored), or -1 when {@code name} is not such a name. Mirrors the Apple side's
+	 * {@code AppleBootStages.entryOf}.
+	 */
+	public static int entryOf(String name) {
+		if (name == null) {
+			return -1;
+		}
+		String base = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+		java.util.regex.Matcher m = MEMBER_NAME.matcher(base);
+		return m.matches() ? Integer.parseInt(m.group(1), 16) : -1;
+	}
+
+	/** The member name (with {@code .prg}) for an entry address. */
+	public static String memberName(int entry) {
+		return String.format("%s%04X.prg", MEMBER_PREFIX, entry & 0xFFFF);
+	}
+
+	/**
+	 * Where the loader enters the image: after the checksum passes its bytecode decrements the
+	 * operand of the {@code JMP} at {@code $C2EE} first by the end page ({@code $C004}) then by
+	 * the checksum ({@code $C005}), 16-bit (grm-z4va). ACS $099F-$26-$F9 = $0880, Mail Order
+	 * Monsters $40C3-$49-$97 = $3FE3, Racing Destruction Set $70E2-$8C-$56 = $7000.
+	 */
+	static int loaderEntry(byte[] loader) {
+		int word = (loader[2 + ENTRY_WORD - LOADER_ADDRESS] & 0xff) |
+			(loader[2 + ENTRY_WORD - LOADER_ADDRESS + 1] & 0xff) << 8;
+		return (word - (loader[2 + 4] & 0xff) - (loader[2 + 5] & 0xff)) & 0xFFFF;
+	}
+
 	/** A recovered image: {@code data} is the 2-byte load address followed by the decrypted bytes. */
 	public static final class Result {
 		private final byte[] prg;
 		private final int loadAddress;
+		private final int entry;
+		private final String note;
 
-		Result(byte[] prg, int loadAddress) {
+		Result(byte[] prg, int loadAddress, int entry, String note) {
 			this.prg = prg;
 			this.loadAddress = loadAddress;
+			this.entry = entry;
+			this.note = note;
+		}
+
+		/** Where the loader enters the image (the load address when the computed one is outside). */
+		public int entry() {
+			return entry;
+		}
+
+		/** A problem note about the entry (it fell outside the image), or null. */
+		public String note() {
+			return note;
+		}
+
+		/** The synthetic member's name, {@code EA_BOOT_<entry>} without extension. */
+		public String memberBaseName() {
+			return memberName(entry).substring(0, memberName(entry).length() - 4);
 		}
 
 		public byte[] prg() {
@@ -171,7 +227,15 @@ public final class EaBootImage {
 		prg[0] = (byte) loadAddress;
 		prg[1] = (byte) (loadAddress >> 8);
 		System.arraycopy(data, 0, prg, 2, data.length);
-		return new Outcome(new Result(prg, loadAddress), null);
+		int entry = loaderEntry(loader);
+		String note = null;
+		if (entry < loadAddress || entry >= loadAddress + data.length) {
+			note = "EA boot entry $" + String.format("%04X", entry) + " is outside the image $" +
+				String.format("%04X-$%04X", loadAddress, loadAddress + data.length - 1) +
+				"; using the load address";
+			entry = loadAddress;
+		}
+		return new Outcome(new Result(prg, loadAddress, entry, note), null);
 	}
 
 	/**

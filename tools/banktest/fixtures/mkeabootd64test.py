@@ -6,8 +6,10 @@ Usage: mkeabootd64test.py <output-dir>
 Writes eabootd64test.d64: a 35-track image holding a synthetic 2562-byte "EA loader" (a USR file
 so the PRG loader does not import it; the real one is a PRG) and, in raw sectors T1 S0.., a
 5-page boot image encrypted with the key the loader's own bytes imply. D64FileSystem must expose
-it as the synthetic member "EA_BOOT_IMAGE.prg" at $0800. Entirely synthetic; the loader carries
-only the few machine-code anchor bytes the recognizer keys on.
+it as the synthetic member "EA_BOOT_0810.prg" loaded at $0800 and entered at $0810: the name
+carries the entry the loader computes from the JMP operand at $C2EF minus the end page and the
+checksum (grm-z4va). Entirely synthetic; the loader carries only the few machine-code anchor
+bytes the recognizer keys on.
 """
 
 import os
@@ -19,6 +21,7 @@ from mkd64test import SECTORS, offset  # noqa: E402
 
 START_PAGE = 0x08
 END_PAGE = 0x0D
+ENTRY = 0x0810  # inside the image and not the load address, so the name rule is exercised
 # The loader's key-setup bytecode at $C47C (EaBootImage.runKeySetup interprets it, grm-xmd8): the
 # two rotating sums, ADC ($C004), and the key stream pointed at $0800 (= START_PAGE here, so crypt()
 # can start the stream at the load address). Same bytes as EaBootImageTest.KEY_SETUP_BYTECODE.
@@ -58,6 +61,8 @@ def make_loader(checksum):
     put(prg, 0xC4D3, 0xEE, 0xBF, 0xC6, 0xAD, 0xBF, 0xC6)
     put(prg, 0xC4E0, 0xFF)
     put(prg, 0xC4EB, 0xA0, 0x00, 0x98, 0x0A, 0x71, 0x2C)
+    word = (ENTRY + END_PAGE + checksum) & 0xFFFF
+    put(prg, 0xC2EF, word & 0xFF, word >> 8)
     put(prg, 0xC47C, *KEY_SETUP_BYTECODE)
     return bytes(prg)
 

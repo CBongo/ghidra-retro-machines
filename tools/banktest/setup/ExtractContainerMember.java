@@ -19,7 +19,7 @@
 //
 // The container is mounted through D64FileSystem (the same adapter `analyzeHeadless -import
 // x.d64 -recursive` uses), so the bytes are exactly what the loader would have been handed,
-// including the synthetic EA_BOOT_IMAGE.prg member (grm-t3n.6). The shell side then pins the
+// including the synthetic EA_BOOT_<entry>.prg member (grm-t3n.6). The shell side then pins the
 // extracted bytes by their own sha256 and imports them as a plain file named after the row id.
 // Nested members (bead grm-1.10.18): a member of the form `outer::inner[::inner...]` walks Ghidra's
 // FSRL nesting instead -- the container is opened with whatever file system probes it (a .zip),
@@ -42,6 +42,8 @@ import ghidra.formats.gfilesystem.FileSystemService;
 import ghidra.formats.gfilesystem.GFile;
 import ghidra.formats.gfilesystem.GFileSystem;
 import retromachines.cbm.D64FileSystem;
+import retromachines.cbm.EaBootImage;
+import retromachines.cbm.P00File;
 
 public class ExtractContainerMember extends GhidraScript {
 
@@ -63,7 +65,7 @@ public class ExtractContainerMember extends GhidraScript {
 				if (f == null) {
 					throw new IllegalArgumentException("no member '" + a[1] + "' in " + a[0]);
 				}
-				write(fs, f, a[2], null);
+				write(fs, f, a[2], a[1]);
 			}
 			return;
 		}
@@ -98,7 +100,10 @@ public class ExtractContainerMember extends GhidraScript {
 	 * Writes the member. When {@code name} ends {@code #TTAAAA} (a ProDOS type and aux type, as the
 	 * Apple file systems here name their files) the bytes are wrapped as AppleSingle, because the
 	 * runner imports a plain file named after the row id and the load address would otherwise be
-	 * lost; the manifest's member_sha256 then pins that wrapped form.
+	 * lost; the manifest's member_sha256 then pins that wrapped form. A member named
+	 * {@code EA_BOOT_<XXXX>.prg} (the early EA boot image, entry XXXX, grm-z4va) is wrapped as a
+	 * PC64 P00 named without the extension, for the same reason: the loader enters the image at the
+	 * name's address.
 	 */
 	private void write(GFileSystem fs, GFile f, String out, String name) throws Exception {
 		try (InputStream in = fs.getInputStream(f, monitor)) {
@@ -119,6 +124,12 @@ public class ExtractContainerMember extends GhidraScript {
 				b.putInt(1).putInt(dataAt).putInt(data.length);
 				b.putShort((short) 0xC3).putShort((short) type).putInt(aux).put(real).put(data);
 				data = b.array();
+			}
+			else if (name != null && EaBootImage.entryOf(name) >= 0 &&
+				name.toLowerCase(java.util.Locale.ROOT).endsWith(".prg")) {
+				String base = name.substring(name.lastIndexOf('/') + 1);
+				data = P00File.wrap(base.substring(0, base.length() - 4).toUpperCase(
+					java.util.Locale.ROOT), data);
 			}
 			Files.write(new File(out).toPath(), data);
 			println("EXTRACT OK " + data.length);
