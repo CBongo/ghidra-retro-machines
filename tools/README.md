@@ -59,6 +59,7 @@ hardcoded.
 | Where are runs of same-shape stubs (JMP tables, far-call trampolines) and which members have no caller | `recon/stubrunscan.py nes --pinned [--farcall]` |
 | Who reads or writes a RAM cell, who calls a routine | `recon/cellxref.py` |
 | Where does each unresolved "Bank state becomes unknown here" warning's bank value come from (addr - class - detail table, def-use one level into the source cell) | `recon/bankwarn_defuse.py --find <row> [--dump F] [--summary]` (NES; reads the golden's `sample.warn` lines; grm-2a2a.10) |
+| Which NES routines expand one RAM index byte through parallel ROM tables into bank-register shadows (smb3 `LDY $070a` / 94bb shape), table fixed vs switchable, constant stores to the index | `recon/bankset_index_scan.py [--all\|--file F]` (grm-mej.5) |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
 | Where is each Error bookmark, and which instruction's flow caused it | `banktest/probe/ErrorBookmarkProbe.java` |
 | Which SPC700 code writes the P flag, and is it in a called routine | `GRM_SPC_PWRITERS=1` on `realrom-test.sh check snes-spc-analysis spc-snap` (`PWRITER` lines from `RealRomDumpSupport.spcPWriters`; the rows then differ from their goldens by those lines only; grm-c9d.11) |
@@ -164,6 +165,10 @@ Detail and worked examples: `recon/README.md`.
 - `bankdiff.py` - is a fixed-bank call target the same code in every switchable bank?
 - `inlinejtscan.py`, `twolevelscan.py`, `popretscan.py` - byte-shape scans: inline jump tables,
   two-level ZP pointer dispatch, pop-return helpers.
+- `popretcond.py` - for popretscan's 'cond' pop-return helpers, does the caller's straight-line
+  run fix which path (pop or return) the helper takes at each JSR (`grm-1lk7`; measured near zero).
+- `bankset_index_scan.py` - RAM index byte expanded through parallel ROM tables into bank shadows
+  (smb3 `$070a`), table fixed vs switchable, constant stores to the index (`grm-mej.5`).
 - `aslcarryscan.py` - byte-shape scan for `ASL A / TAX|TAY / BCC|BCS` choosing between two tables
   (the carry picks the table; `$100` apart = one 9-bit table), with a dispatch flag (`grm-hf5h.19`).
 - `farcall_shadow_scan.py` - byte-shape scan for a far-call entry `STA shadow / JSR helper /
