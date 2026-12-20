@@ -34,8 +34,8 @@ import ghidra.util.task.TaskMonitor;
 /**
  * Exposes the files of a Commodore 1541 {@code .d64} (or raw-track {@code .g64}, bead grm-i5zg)
  * image as a flat Ghidra container (bead grm-t3n.2). PRG members are named {@code <NAME>.prg} so
- * {@link C64PrgLoader} (which keys on that suffix) imports each; SEQ and USR members get {@code .seq}/{@code .usr}. All parsing lives in
- * {@link D64Image}; this class is the adapter.
+ * {@link C64PrgLoader} (which keys on that suffix) imports each; SEQ and USR members get
+ * {@code .seq}/{@code .usr}. All parsing lives in {@link D64Image}; this class is the adapter.
  */
 @FileSystemInfo(
 	type = "d64",
