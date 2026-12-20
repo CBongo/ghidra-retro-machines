@@ -12,8 +12,10 @@ immediate of a far-call stub is one).
 Byte-level only: no disassembly, no Ghidra. For NES and C64 a member counts as "referenced" when
 some other JMP/JSR abs in the image names its address, or a little-endian word at its address or
 address-1 (RTS dispatch) occurs outside the run. "unreached" members have neither; a banked image's
-16K-bank ambiguity makes this approximate (a reference from any bank counts). SNES reports run
-shape only (no reach count).
+16K-bank ambiguity makes this approximate (a reference from any bank counts). Relative branches
+are not counted, so a member reached only by a branch inside a longer routine reads "unreached"
+(Zelda $E967/$EB22, grm-5fa1): confirm with SiteStateProbe before acting on a count. SNES reports
+run shape only (no reach count).
 
 USAGE (from the repo root; dirs come from the env vars, never hardcoded)
     python -I tools/recon/stubrunscan.py nes              # every .nes under $GRM_ROM_DIR
@@ -23,6 +25,9 @@ USAGE (from the repo root; dirs come from the env vars, never hardcoded)
     python -I tools/recon/stubrunscan.py nes --pinned --farcall   # far-call regions, pinned rows only
 --farcall finds VARIABLE-length far-call stubs instead (LDA #bank; JSR sel, then a JSR/JMP into
 $8000-$BFFF, sites clustered within 96 bytes): dodge's $FA00-$FBF1 stubs are not one fixed stride.
+A site counts only when it starts a stub by the seeder's rule (FarCallStubRun.entryBefore: right
+after an RTS/RTI/JMP within 16 bytes); inline far calls inside longer routines are left out
+(grm-5fa1: they made smb2, ff1 and Bionic Commando look like stub runs). --verbose lists them.
 On Windows set PYTHONIOENCODING=utf-8 for C64 file names.
 Output: one TSV line per run (image, address range, stride, class, members, unreached, anchors).
 """
@@ -33,6 +38,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'banktest', 'py'))
 import romlib  # noqa: E402  (path set up just above)
+import dis6502  # noqa: E402  (opcode table; same path)
 
 ANCH6502 = {0x4C: 'JMP', 0x20: 'JSR'}
 ANCH65816 = {0x4C: 'JMP', 0x20: 'JSR', 0x5C: 'JML', 0x22: 'JSL'}
@@ -151,11 +157,46 @@ def scan_image(name, prg, base_of, cpu_of, anch, minrun, maxdiff, verbose, reach
     return lines
 
 
-def farcall_regions(prg, cpu_of, minsites=3, gap=96, window=10):
+MAX_PREFIX = 16  # FarCallStubRun.MAX_PREFIX
+
+
+def _oplen(op):
+    """Length of a documented NMOS opcode (dis6502's table), 0 for an undocumented one."""
+    e = dis6502.OPS.get(op)
+    return dis6502.MODES[e[1]] if e else 0
+
+
+def _is_flow(op):
+    """FarCallStubRun.isFlow: branches, JMP/JSR/RTS/RTI, BRK."""
+    return (op & 0x1f) == 0x10 or op in (0x00, 0x20, 0x40, 0x4c, 0x60, 0x6c)
+
+
+def entry_before(prg, load):
+    """FarCallStubRun.entryBefore (grm-5fa1): the stub entry for a `LDA #bank` at `load`, i.e. the
+    nearest e <= load within MAX_PREFIX bytes right after an RTS/RTI/JMP abs, from which a linear
+    decode reaches `load` with no flow instruction. None when there is none: the site is an INLINE
+    far call inside a longer routine (smb2's main loop, ff1 $C143), not a member of a stub run."""
+    for back in range(MAX_PREFIX + 1):
+        e = load - back
+        if e < 3 or not (prg[e - 1] in (0x60, 0x40) or prg[e - 3] == 0x4c):
+            continue
+        pos = e
+        while pos < load:
+            n = _oplen(prg[pos])
+            if n == 0 or _is_flow(prg[pos]):
+                break
+            pos += n
+        if pos == load:
+            return e
+    return None
+
+
+def farcall_regions(prg, cpu_of, minsites=3, gap=96, window=10, inline=None):
     """Far-call wrapper sites: `LDA #bank ; JSR sel` then, within `window` bytes, a JSR/JMP abs into
     $8000-$BFFF (the switched window). sel is any target seen with >= 3 distinct bank immediates.
-    Sites closer than `gap` bytes form a region. Stub entry = byte after the preceding RTS/RTI/JMP
-    (within 32 bytes), else the LDA itself. Returns [(sel, [(entry, bank, slot)...])]."""
+    Sites closer than `gap` bytes form a region. Stub entry per entry_before, the seeder's rule; a
+    site with none is an inline far call, counted per selector in `inline` (a dict) and left out.
+    Returns [(sel, [(entry, bank, slot)...])]."""
     n = len(prg)
     cand = {}
     for i in range(n - 5):
@@ -174,12 +215,12 @@ def farcall_regions(prg, cpu_of, minsites=3, gap=96, window=10):
                 if prg[j] in (0x20, 0x4C):
                     t = prg[j + 1] | prg[j + 2] << 8
                     if 0x8000 <= t < 0xC000 and t != sel:
-                        e = i
-                        for k in range(i - 1, max(i - 32, 0), -1):
-                            if prg[k] in (0x60, 0x40):
-                                e = k + 1
-                                break
-                        rows.append((e, prg[i + 1], t))
+                        e = entry_before(prg, i)
+                        if e is None:
+                            if inline is not None:
+                                inline[sel] = inline.get(sel, 0) + 1
+                        else:
+                            rows.append((e, prg[i + 1], t))
                         break
         rows.sort()
         reg = []
@@ -223,13 +264,17 @@ def main():
             cpu = (lambda o, ln=ln: romlib.cpu_of(ln, o) if o >= ln - 0x4000 else 0x8000 + o % 0x4000)
             if a.farcall:
                 r = refs_in(prg, ANCH6502, 3, None, 0, 0)
-                for sel, g in farcall_regions(prg, cpu, a.minrun):
+                inline = {}
+                for sel, g in farcall_regions(prg, cpu, a.minrun, inline=inline):
                     un = sum(1 for e, b, t in g if cpu(e) not in r)
                     slots = {(b, t) for e, b, t in g}
                     print('%s\t%x-%x\tsel=%x\tstubs=%d\tpairs=%d\tunreached=%d\tbanks=%s' % (
                         name, cpu(g[0][0]), cpu(g[-1][0]), sel, len(g), len(slots), un,
                         ','.join(str(x) for x in sorted({b for e, b, t in g}))))
                     total += 1
+                if a.verbose:
+                    for sel, k in sorted(inline.items()):
+                        print('%s\tinline\tsel=%x\tsites=%d' % (name, sel, k))
                 continue
             lines = scan_image(name, prg, None, cpu, ANCH6502, a.minrun, a.maxdiff, a.verbose, True, 0x8000)
         elif a.platform == 'c64':
