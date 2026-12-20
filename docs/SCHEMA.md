@@ -1337,7 +1337,14 @@ Which instruction writes the cell is decided by the save-slot proof's own writer
 cannot place at all, or a store-shaped byte sequence naming the cell OUTSIDE every disassembled
 instruction (code the census cannot see: ff1's `fb00 STX $99` in the undisassembled fixed-bank
 routine at `fafc` reuses a cell every disassembled writer sets to `#$0B`) declines the cell
-outright; a store with unknown bits costs those bits. Only writable, non-I/O RAM outside the
+outright; a store with unknown bits costs those bits. Two refinements of the byte-sequence rule
+(grm-hb6.33): a position whose file bytes another block maps with an instruction starting on them
+is not unseen (cv2's fixed bank, also mapped in the `$8000` window), and on a documented-only NMOS
+language (`2a03`, `nmos`, `6510`, stock) the bytes must be code-plausible -- a straight-line decode
+reaching a branch, `RTS`, `RTI` or `JMP` before any `BRK` or undocumented opcode, and either a
+documented instruction ending just before them or a `JSR`/`JMP` byte pattern naming them -- so
+text and tables that merely look like stores are taken as data. The accepted gap is a real store
+just past non-code bytes that is entered only through an address table. Only writable, non-I/O RAM outside the
 stack page a push could alias, and only on 8-bit 6502-family programs (a 65816 word store to
 `$24` writes `$25` with no reference to it). Owner-accepted premises: an indirect store, and an
 indexed store with an unknown index whose base is not the cell (a RAM-clear loop), do not reach

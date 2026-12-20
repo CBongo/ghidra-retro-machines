@@ -17,13 +17,16 @@ package retromachines.dataflow;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
+import ghidra.program.database.mem.FileBytes;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.listing.Bookmark;
@@ -33,10 +36,12 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.mem.MemoryBlockSourceInfo;
 import ghidra.program.model.symbol.Reference;
 
 import retromachines.banking.BankingHintKind;
 import retromachines.banking.MechanismState;
+import retromachines.cpu.Nmos6502;
 import retromachines.flow.MosOperands;
 import retromachines.support.AnalyzerGates;
 
@@ -92,9 +97,14 @@ import retromachines.support.AnalyzerGates;
  * {@code c060 STA ($00),Y}) would be declined. (2) The power-on content, and anything such a
  * clear loop writes, BEFORE the first constant store is outside the claim: the fixed bits
  * describe the cell from its initialization on. (3) Code the listing does not hold is NOT
- * assumed away: a store-shaped byte sequence naming the cell outside every disassembled
- * instruction declines inference (see {@link #undisassembledWriters} for the ff1 case that
- * made this necessary); a hint counts it as stated, not checked.
+ * assumed away: a CODE-PLAUSIBLE store-shaped byte sequence naming the cell outside every
+ * disassembled instruction declines inference (see {@link #undisassembledWriters} for the ff1
+ * case that made this necessary); a hint counts it as stated, not checked. On a
+ * documented-only NMOS language, bytes that would run into {@code BRK} or an undocumented
+ * opcode, or that no instruction could fall into and no {@code JSR}/{@code JMP} names, are
+ * taken as data ({@link #codePlausible}; owner ruling 2026-12-20, grm-hb6.33). The accepted
+ * gap is a real store just past non-code bytes that is entered only through an address table.
+ * Indexed writes keep premise (1) unchanged, read-modify-writes included (same ruling).
  * <p>
  * <b>Scope.</b> Only writable, non-volatile memory (never memory-mapped I/O, so never a
  * mechanism register that reads back hardware), never a stack-page cell a push could alias
@@ -332,9 +342,23 @@ public final class ShadowBits {
 	}
 
 	/**
+	 * Languages whose every executed opcode is a documented NMOS one, so a straight-line run that
+	 * meets {@code BRK} or an undocumented opcode is not code (bead grm-hb6.33). The {@code undoc}
+	 * variants and the 65C02 are absent: there such an opcode can be real code, and every
+	 * store-shaped position keeps counting.
+	 */
+	private static final Set<String> DOCUMENTED_ONLY = Set.of(
+		"6502:LE:16:default", "6502:LE:16:nmos", "6502:LE:16:2a03", "6510:LE:16:default");
+
+	/** Most instructions a forward decode reads before calling the run code-shaped. */
+	private static final int FORWARD_LIMIT = 32;
+
+	/**
 	 * Every position in initialized, non-volatile memory whose bytes would, if executed, store to
 	 * (or read-modify-write) a cell, by that cell's offset -- the plain and indexed forms whose
-	 * operand names it. A pure function of the image's bytes, so computed once per program.
+	 * operand names it. On a documented-only language a position counts only when its bytes are
+	 * CODE-PLAUSIBLE ({@link #codePlausible}). A pure function of the image's bytes, so computed
+	 * once per program.
 	 */
 	private static final Map<Program, Map<Long, List<Address>>> RAW = new WeakHashMap<>();
 
@@ -344,7 +368,10 @@ public final class ShadowBits {
 			if (cached != null) {
 				return cached;
 			}
-			Map<Long, List<Address>> out = new HashMap<>();
+			boolean filter = DOCUMENTED_ONLY.contains(program.getLanguageID().getIdAsString());
+			List<MemoryBlock> blocks = new ArrayList<>();
+			List<byte[]> images = new ArrayList<>();
+			Set<Long> entries = new HashSet<>();
 			for (MemoryBlock block : program.getMemory().getBlocks()) {
 				if (!block.isInitialized() || block.isVolatile() || block.getSize() > (1 << 24)) {
 					continue;
@@ -356,6 +383,19 @@ public final class ShadowBits {
 				catch (ghidra.program.model.mem.MemoryAccessException | RuntimeException e) {
 					continue;
 				}
+				blocks.add(block);
+				images.add(bytes);
+				for (int i = 0; filter && i + 2 < bytes.length; i++) {
+					int op = bytes[i] & 0xFF;
+					if (op == 0x20 || op == 0x4C) { // JSR abs / JMP abs
+						entries.add((long) ((bytes[i + 1] & 0xFF) | ((bytes[i + 2] & 0xFF) << 8)));
+					}
+				}
+			}
+			Map<Long, List<Address>> out = new HashMap<>();
+			for (int b = 0; b < blocks.size(); b++) {
+				MemoryBlock block = blocks.get(b);
+				byte[] bytes = images.get(b);
 				for (int i = 0; i + 1 < bytes.length; i++) {
 					int op = bytes[i] & 0xFF;
 					long cell;
@@ -368,7 +408,11 @@ public final class ShadowBits {
 					else {
 						continue;
 					}
-					out.computeIfAbsent(cell, k -> new ArrayList<>()).add(block.getStart().add(i));
+					Address at = block.getStart().add(i);
+					if (filter && !codePlausible(bytes, i, entries.contains(at.getOffset()))) {
+						continue;
+					}
+					out.computeIfAbsent(cell, k -> new ArrayList<>()).add(at);
 				}
 			}
 			RAW.put(program, out);
@@ -377,23 +421,106 @@ public final class ShadowBits {
 	}
 
 	/**
+	 * Whether the store-shaped bytes at {@code bytes[p]} could be code (bead grm-hb6.33, owner
+	 * ruling 2026-12-20). Both must hold:
+	 * <ol>
+	 * <li><b>forward</b>: a straight-line decode from {@code p} reaches a branch, {@code RTS},
+	 * {@code RTI} or {@code JMP} (or {@value #FORWARD_LIMIT} instructions, or the block's end)
+	 * before any {@code BRK} or undocumented opcode -- executing {@code p} would otherwise run
+	 * into it;</li>
+	 * <li><b>predecessor</b>: a documented, non-{@code BRK} instruction ends exactly at
+	 * {@code p-1} (fall-through, or a routine boundary after an {@code RTS}), {@code p} is the
+	 * block's first byte, or a {@code JSR}/{@code JMP} byte pattern anywhere names it
+	 * ({@code entry}).</li>
+	 * </ol>
+	 * Measured cases: cv2's bank-3 text ({@code 0e 00 01}, "N A") fails the forward test, and its
+	 * bank-2 table at {@code 91f9} decodes cleanly to an {@code RTI} but nothing can precede it;
+	 * ff1's real, undisassembled {@code fb00 STX $99} / {@code fb08 STY $99} pass both. The
+	 * accepted gap: a real store just after non-code bytes, entered only through an address table,
+	 * is dismissed.
+	 */
+	static boolean codePlausible(byte[] bytes, int p, boolean entry) {
+		int i = p;
+		for (int n = 0; n < FORWARD_LIMIT && i < bytes.length; n++) {
+			int op = bytes[i] & 0xFF;
+			int len = Nmos6502.length(op);
+			if (len == 0) {
+				return false; // BRK or undocumented: executing p would run into it
+			}
+			if (Nmos6502.isBranch(op) || op == 0x60 || op == 0x40 || op == 0x4C || op == 0x6C) {
+				break;
+			}
+			i += len;
+		}
+		if (entry || p == 0) {
+			return true;
+		}
+		for (int k = 1; k <= 3 && p - k >= 0; k++) {
+			if (Nmos6502.length(bytes[p - k] & 0xFF) == k) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * How many byte positions could store to {@code cell} but lie in no instruction the listing
 	 * holds -- neither an instruction starting there nor one covering it (bead grm-hsv.14). A
 	 * store in code no analyzer has disassembled yet is invisible to the census, so INFERENCE
-	 * declines a cell with any such position; data that merely looks like a store is counted
-	 * too, which only costs an inference. Measured case: ff1's {@code $99} is set to {@code #$0B}
-	 * by every disassembled writer, but {@code fb00 STX $99} / {@code fb08 STY $99} in the fixed
-	 * bank (called from the undisassembled {@code fb4a}) reuse it as a temporary.
+	 * declines a cell with any such position. Two refinements (bead grm-hb6.33, owner ruling
+	 * 2026-12-20): on a documented-only NMOS language a position counts only when its bytes are
+	 * code-plausible ({@link #codePlausible}; elsewhere every one counts, and data that merely
+	 * looks like a store only costs an inference); and a position whose file bytes another block
+	 * maps with an instruction starting on them is not unseen -- the census classified that
+	 * instruction. Measured cases: ff1's {@code $99} is set to {@code #$0B} by every disassembled
+	 * writer, but {@code fb00 STX $99} / {@code fb08 STY $99} in the fixed bank (called from the
+	 * undisassembled {@code fb4a}) reuse it as a temporary; cv2's only {@code $0100} writer
+	 * {@code c033} was counted a second time as {@code W8000_B7::8033}, the fixed bank's
+	 * never-disassembled copy in the switchable window.
 	 */
 	private static int undisassembledWriters(Program program, Address cell) {
-		Listing listing = program.getListing();
 		int count = 0;
 		for (Address at : rawWriters(program).getOrDefault(cell.getOffset(), List.of())) {
-			if (listing.getInstructionAt(at) == null && listing.getInstructionContaining(at) == null) {
+			if (unseen(program, at)) {
 				count++;
 			}
 		}
 		return count;
+	}
+
+	/**
+	 * Whether the store-shaped bytes at {@code at} are code the census cannot see: no instruction
+	 * starts at or covers {@code at}, and no other block mapping the same file bytes has an
+	 * instruction starting on them.
+	 */
+	private static boolean unseen(Program program, Address at) {
+		Listing listing = program.getListing();
+		if (listing.getInstructionAt(at) != null || listing.getInstructionContaining(at) != null) {
+			return false;
+		}
+		MemoryBlock home = program.getMemory().getBlock(at);
+		if (home == null) {
+			return true;
+		}
+		for (MemoryBlockSourceInfo src : home.getSourceInfos()) {
+			if (!src.contains(at) || src.getFileBytes().isEmpty()) {
+				continue;
+			}
+			FileBytes fb = src.getFileBytes().get();
+			long fileOffset = src.getFileBytesOffset(at);
+			for (MemoryBlock other : program.getMemory().getBlocks()) {
+				for (MemoryBlockSourceInfo o : other.getSourceInfos()) {
+					if (o.getFileBytes().filter(fb::equals).isEmpty()) {
+						continue;
+					}
+					Address alias = o.locateAddressForFileOffset(fileOffset);
+					if (alias != null && !alias.equals(at) && listing.getInstructionAt(alias) != null) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
 	}
 
 	private static boolean isCpuSpace(Address a) {
@@ -588,6 +715,36 @@ public final class ShadowBits {
 	private static boolean isIncOrDec(Instruction instr) {
 		String m = instr.getMnemonicString().toUpperCase(Locale.ROOT);
 		return m.equals("INC") || m.equals("DEC");
+	}
+
+	/**
+	 * One line naming why inference fixes what it does at {@code cell}: eligibility, every
+	 * decline count, each direct store's constant/preserved/unknown bits, and the raw positions
+	 * counted against it. For {@code ShadowBitsProbe.java} (bead grm-hb6.33).
+	 */
+	public static String diagnose(Program program, Address cell) {
+		if (!eligible(program, cell)) {
+			return cell + " not eligible";
+		}
+		Census c = census(program, cell);
+		StringBuilder sb = new StringBuilder(cell + " inferred=" + infer(c) + " direct=" +
+			c.direct().size() + " placedIndexed=" + c.placedIndexed().size() + " rmw=" +
+			c.rmw().size() + " assumed=" + c.assumed() + " unplaceable=" + c.unplaceable() +
+			" undisassembled=" + c.undisassembled());
+		for (StoreFact f : c.direct()) {
+			sb.append(" | ").append(f.at()).append(" const=").append(f.constant())
+					.append(" pres=0x").append(hex2(f.preserved())).append(" unk=0x")
+					.append(hex2(f.unknown()));
+		}
+		for (Instruction r : c.rmw()) {
+			sb.append(" | rmw ").append(r.getMinAddress());
+		}
+		for (Address at : rawWriters(program).getOrDefault(cell.getOffset(), List.of())) {
+			if (unseen(program, at)) {
+				sb.append(" | raw ").append(at);
+			}
+		}
+		return sb.toString();
 	}
 
 	private static String censusSummary(Census census, Hint hint) {

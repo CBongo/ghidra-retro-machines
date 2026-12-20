@@ -16,6 +16,7 @@
 package retromachines.dataflow;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -146,10 +147,101 @@ public class ShadowBitsProgramTest extends AbstractProgramTest {
 	@Test
 	public void undisassembledStoreBytesDeclineInference() throws Exception {
 		builder.setBytes("0x8000", "a9 0e 85 25 60", true); // LDA #$0E / STA $25
-		builder.setBytes("0x8040", "86 25", false); // STX $25, never disassembled
+		builder.setBytes("0x8040", "a2 03 86 25 60", false); // LDX #3 / STX $25 / RTS, never disassembled
 		assertNull(fixed(0x25));
 		setHint("{\"cell\":37,\"mask\":254,\"value\":14,\"provenance\":\"test\"}");
 		assertKnown(0xFE, 0x0E, fixed(0x25));
+	}
+
+	/**
+	 * On a documented-only language, store-shaped bytes that would run into an undocumented
+	 * opcode are data and do not decline the cell (grm-hb6.33: cv2's bank-3 text).
+	 */
+	@Test
+	public void storeShapedDataBytesDoNotDeclineInference() throws Exception {
+		builder.setBytes("0x8000", "a9 0e 85 25 60", true); // LDA #$0E / STA $25
+		builder.setBytes("0x8040", "09 12 06 25 17 01", false); // ... ASL $25 then $17: undocumented
+		assertKnown(0xFF, 0x0E, fixed(0x25));
+	}
+
+	/**
+	 * A clean forward decode with nothing that could fall into it, and no JSR/JMP naming it, is
+	 * data (cv2's bank-2 table at 91f9); a JSR naming the same bytes makes them code again.
+	 */
+	@Test
+	public void storeShapedBytesNeedAPredecessorOrAnEntry() throws Exception {
+		builder.setBytes("0x8000", "a9 0e 85 25 60", true); // LDA #$0E / STA $25
+		builder.setBytes("0x8040", "1e 00 06 25 2a 2a 40", false); // ? / ASL $25 / ROL A x2 / RTI
+		assertKnown(0xFF, 0x0E, fixed(0x25));
+	}
+
+	@Test
+	public void aJsrPatternNamingTheBytesMakesThemCode() throws Exception {
+		builder.setBytes("0x8000", "a9 0e 85 25 60", true); // LDA #$0E / STA $25
+		builder.setBytes("0x8040", "1e 00 06 25 2a 2a 40", false);
+		builder.setBytes("0x8060", "20 42 80", false); // JSR $8042, never disassembled
+		assertNull(fixed(0x25));
+	}
+
+	/** The plausibility test on the measured bytes (grm-hb6.33). */
+	@Test
+	public void codePlausibleOnMeasuredBytes() {
+		// cv2 bank 3 8e9f: ORA $12,X / "ASL $0100" / $17 -- text
+		assertFalse(ShadowBits.codePlausible(bytes("15 12 0e 00 01 17 01 19"), 2, false));
+		// cv2 bank 3 903c: ASL $0100 / ASL $0ffe / ORA ($0b,X) / BRK -- text
+		assertFalse(ShadowBits.codePlausible(bytes("0e 00 01 0e fe 0f 01 0b 00 13"), 0, false));
+		// cv2 bank 2 91f8: BRK / "ASL $0100,X" / ORA ($2a,X) / ROL A ... RTI -- no predecessor
+		byte[] table = bytes("00 1e 00 01 01 2a 2a 2a 2a 40");
+		assertFalse(ShadowBits.codePlausible(table, 1, false));
+		assertTrue(ShadowBits.codePlausible(table, 1, true));
+		// ff1 fafc..fb0e: LDA #0 / STA $98 / STX $99 / LDA $96 / SEC / SBC $99 / PHA / STY $99 / ... BMI
+		byte[] ff1 = bytes("a9 00 85 98 86 99 a5 96 38 e5 99 48 84 99 a5 97 e5 99 30 0a");
+		assertTrue(ShadowBits.codePlausible(ff1, 4, false));
+		assertTrue(ShadowBits.codePlausible(ff1, 12, false));
+	}
+
+	/**
+	 * A never-disassembled copy of a disassembled store, mapped from the same file bytes by an
+	 * overlay window, is not unseen code (grm-hb6.33: cv2 {@code c033} / {@code W8000_B7::8033}).
+	 */
+	@Test
+	public void overlayCopyOfADisassembledStoreIsNotUnseen() throws Exception {
+		builder = newBuilder("Alias", "6502:LE:16:default");
+		MemoryBlock zp = builder.createMemory(".zp", "0x0", 0x100);
+		program = builder.getProgram();
+		makeWritable(zp);
+		byte[] rom = bytes("a9 0e 85 25 60"); // LDA #$0E / STA $25 / RTS
+		inTx(program, "aliased rom", () -> {
+			ghidra.program.model.mem.Memory mem = program.getMemory();
+			ghidra.program.database.mem.FileBytes fb = mem.createFileBytes("rom", 0, rom.length,
+				new java.io.ByteArrayInputStream(rom), ghidra.util.task.TaskMonitor.DUMMY);
+			mem.createInitializedBlock("FIXED", addr(0xC000), fb, 0, rom.length, false);
+			mem.createInitializedBlock("W8000_B7", addr(0x8000), fb, 0, rom.length, true);
+		});
+		builder.disassemble("0xc000", rom.length);
+		assertKnown(0xFF, 0x0E, fixed(0x25));
+	}
+
+	/** On a language with undocumented opcodes every store-shaped position still counts. */
+	@Test
+	public void undocLanguageCountsEveryStoreShapedPosition() throws Exception {
+		builder = newBuilder("Undoc", "6502:LE:16:undoc");
+		MemoryBlock zp = builder.createMemory(".zp", "0x0", 0x100);
+		builder.createMemory("PRG", "0x8000", 0x8000);
+		program = builder.getProgram();
+		makeWritable(zp);
+		builder.setBytes("0x8000", "a9 0e 85 25 60", true); // LDA #$0E / STA $25
+		builder.setBytes("0x8040", "09 12 06 25 17 01", false);
+		assertNull(fixed(0x25));
+	}
+
+	private static byte[] bytes(String hex) {
+		String[] parts = hex.split(" ");
+		byte[] out = new byte[parts.length];
+		for (int i = 0; i < parts.length; i++) {
+			out[i] = (byte) Integer.parseInt(parts[i], 16);
+		}
+		return out;
 	}
 
 	// ------------------------------------------------------------------

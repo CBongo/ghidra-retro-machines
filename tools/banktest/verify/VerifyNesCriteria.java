@@ -1093,13 +1093,19 @@ public class VerifyNesCriteria extends VerifyBase {
 		criterion("IRQ1", c.contains("bank -> ") && c.contains("1") && !c.contains("?"),
 			"CONTROL: RESET-path shadow read-back still resolves bank 1 at c010: \"" + c + "\"");
 
-		// IRQ2 (THE FIX): the same read-back inside the NMI/IRQ handler must claim no bank.
-		// Pre-grm-913 this read "bank -> 0", inheriting the entry seed's false confidence --
-		// the megaman d571 / wizwarr ffa6 defect, in miniature.
+		// IRQ2 (THE FIX): the same read-back inside the NMI/IRQ handler must claim no bank
+		// CONFIDENTLY. Pre-grm-913 this read "bank -> 0", inheriting the entry seed's false
+		// confidence -- the megaman d571 / wizwarr ffa6 defect, in miniature. Since grm-hb6.33 a
+		// partial claim is allowed (owner ruling 2026-12-20): ShadowBits proves $42's bits 2-7 are
+		// 0 (every store writes #1 or #2), so "bank -> 0? [known: bank.2=0,bank.3=0; assumed from
+		// initial: bank.0,bank.1]" is honest -- but bank.0/bank.1, the bits the interrupted
+		// mainline varies, must never be claimed known here.
 		c = eol(0xC022);
-		criterion("IRQ2", !c.contains("bank -> "),
-			"interrupt-exit restore at c022 claims NO bank (entry state is unknown): \"" +
-				c + "\"");
+		boolean noClaim = !c.contains("bank -> ");
+		boolean honestPartial = c.contains("?") && !c.contains("bank.0=") && !c.contains("bank.1=");
+		criterion("IRQ2", noClaim || honestPartial,
+			"interrupt-exit restore at c022 claims no bank, or only a '?' partial one that does " +
+				"not know bank.0/bank.1 (entry state is unknown): \"" + c + "\"");
 
 		// IRQ3: the handler really is its own function reached only through the vectors -- i.e.
 		// the fixture exercises an interrupt entry rather than ordinary mainline code.

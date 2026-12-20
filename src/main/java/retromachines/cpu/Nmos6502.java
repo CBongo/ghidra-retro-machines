@@ -166,6 +166,17 @@ public final class Nmos6502 {
 		return MODE[opcode & 0xFF] >= 0;
 	}
 
+	/** Byte length of a documented opcode (not BRK), 0 for BRK and every undocumented one. */
+	public static int length(int opcode) {
+		int mode = MODE[opcode & 0xFF];
+		return mode < 0 ? 0 : SIZE[mode];
+	}
+
+	/** True for the eight conditional relative branches. */
+	public static boolean isBranch(int opcode) {
+		return MODE[opcode & 0xFF] == REL;
+	}
+
 	/** Execute one instruction. False, with nothing changed, for BRK or an undocumented opcode. */
 	public boolean step() {
 		int at = pc;

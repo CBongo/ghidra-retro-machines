@@ -20,13 +20,12 @@ COMMENT c03a bank ? via FUN_c140 [WARNING: analyzer limit]
 COMMENT c102 bank ? [WARNING: analyzer limit]
 COMMENT c107 bank ? [NOTE: runtime source]
 COMMENT c10c bank -> 1 (bank=1)
-COMMENT c122 bank ? [NOTE: restored bank]
+COMMENT c122 bank -> 1? (bank=1) [known: bank.0=1,bank.2=0,bank.3=0; assumed from initial: bank.1]
 COMMENT c135 bank -> 1 (bank=1)
 COMMENT c142 bank ? [NOTE: runtime source]
 COMMENT c145 bank -> 1 (bank=1) via FUN_c130
 BOOKMARK Note c034
 BOOKMARK Note c107
-BOOKMARK Note c122
 BOOKMARK Note c142
 BOOKMARK Warning c03a
 BOOKMARK Warning c102
