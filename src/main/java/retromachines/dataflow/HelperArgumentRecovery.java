@@ -97,6 +97,29 @@ public final class HelperArgumentRecovery {
 	}
 
 	/**
+	 * {@code GRM_HAR_CALL_TRACE=1}: log, to application.log, every place this class gives up
+	 * because of a call (beads grm-mej.16, grm-mej.30, both deferred on these traces).
+	 * {@code GRM_HAR_CALL} lines: a register walk stopped at a call while the argument was still
+	 * live, with whether {@link CalleeRegisterSummary} proves the callee preserves that register
+	 * ({@code preserves=true} is grm-mej.16's trigger). {@code GRM_HLW_CALL} lines: a last-writer
+	 * fold over a body that makes calls, with the bits it claims and the bits it would claim if
+	 * those calls wrote no mechanism bit (a difference is grm-mej.30's trigger).
+	 */
+	private static final boolean CALL_TRACE = System.getenv("GRM_HAR_CALL_TRACE") != null;
+
+	/** One {@code GRM_HAR_CALL} line, when tracing and {@code call} really is a call. */
+	private static void traceCallStop(Program program, String site, Address entry,
+			Instruction call, char reg) {
+		if (!CALL_TRACE || call == null || !call.getFlowType().isCall()) {
+			return;
+		}
+		boolean preserves = StoredValueScanner.calleePreserves(program, call, reg);
+		ghidra.util.Msg.info(HelperArgumentRecovery.class,
+			String.format("GRM_HAR_CALL site=%s prog=%s entry=%s call=%s reg=%c preserves=%b",
+				site, program.getName(), entry, call.getMinAddress(), reg, preserves));
+	}
+
+	/**
 	 * Recovers the bank argument at a helper call site by running the shared backward scan
 	 * for an immediate value in the register the helper actually reads ({@code LDA #bank /
 	 * JSR SelectBank}, or the X/Y equivalent). The argument register is taken from the
@@ -1046,6 +1069,26 @@ public final class HelperArgumentRecovery {
 			}
 		}
 		long[] writers = HelperLastWriters.writersAtExits(cfg, sites, masks, exact, stateMask);
+		if (CALL_TRACE && !cfg.calls().isEmpty()) { // GRM_HLW_CALL, see CALL_TRACE
+			HelperLastWriters.Cfg noCalls = new HelperLastWriters.Cfg(cfg.entry(), cfg.succs(),
+				cfg.preds(), cfg.exits(), Set.of(), cfg.leaves());
+			long[] alt = HelperLastWriters.writersAtExits(noCalls, sites, masks, exact, stateMask);
+			int now = 0;
+			int could = 0;
+			for (int b = 0; b < 32; b++) {
+				if (Long.bitCount(writers[b]) == 1 && (writers[b] & 3L) == 0 &&
+					exact[Long.numberOfTrailingZeros(writers[b]) - 2]) {
+					now |= 1 << b;
+				}
+				if (Long.bitCount(alt[b]) == 1 && (alt[b] & 3L) == 0 &&
+					exact[Long.numberOfTrailingZeros(alt[b]) - 2]) {
+					could |= 1 << b;
+				}
+			}
+			ghidra.util.Msg.info(HelperArgumentRecovery.class, String.format(
+				"GRM_HLW_CALL prog=%s helper=%s calls=%s claimedNow=%x claimedIfCallsClean=%x",
+				program.getName(), cfg.entry(), cfg.calls(), now, could));
+		}
 		int owned = 0;
 		int[] claimed = new int[n];
 		for (int b = 0; b < 32; b++) {
@@ -1494,6 +1537,9 @@ public final class HelperArgumentRecovery {
 				if (holdsArgument || !straightLine || argumentCells.isEmpty() ||
 					saved.contains(Boolean.TRUE) ||
 					!argumentCellsSurviveCall(program, listing, instr, argumentCells)) {
+					if (holdsArgument) {
+						traceCallStop(program, "prologue", entry, instr, reg);
+					}
 					return PrologueOutcome.INDETERMINATE;
 				}
 				cursor = instr.getMaxAddress().next();
@@ -1842,6 +1888,9 @@ public final class HelperArgumentRecovery {
 			Instruction instr = listing.getInstructionAt(cursor);
 			if (instr == null || instr.getFlowType().isCall() || instr.getFlowType().isTerminal() ||
 				instr.getFlows().length > 0 || MosOperands.touchesStack(instr)) {
+				if (instr != null && tainted.contains(Character.toUpperCase(reg))) {
+					traceCallStop(program, "inboundReaches", entry, instr, reg);
+				}
 				return false;
 			}
 			Address target = MosOperands.plainAbsoluteTarget(instr);
@@ -2228,6 +2277,9 @@ public final class HelperArgumentRecovery {
 			}
 			Instruction instr = listing.getInstructionAt(cursor);
 			if (instr == null || instr.getFlowType().isCall() || instr.getFlows().length > 0) {
+				if (aIsArgument) {
+					traceCallStop(program, "reload", entry, instr, 'A');
+				}
 				return null;
 			}
 			MosOperands.StackOp stackOp = MosOperands.stackOp(instr);
@@ -2545,6 +2597,9 @@ public final class HelperArgumentRecovery {
 			Instruction instr = listing.getInstructionAt(cursor);
 			if (instr == null || instr.getFlows().length > 0 || instr.getFlowType().isCall() ||
 				!instr.getFlowType().isFallthrough()) {
+				if (holds) {
+					traceCallStop(program, "loadedReaches", from, instr, reg);
+				}
 				return false;
 			}
 			if (StoredValueScanner.classifySlotWrite(program, instr, cell) !=
@@ -2712,6 +2767,9 @@ public final class HelperArgumentRecovery {
 			Instruction instr = listing.getInstructionAt(cursor);
 			if (instr == null || instr.getFlowType().isCall() || instr.getFlowType().isTerminal() ||
 				instr.getFlows().length > 0) {
+				if (cell != null) {
+					traceCallStop(program, "inboundCell", entry, instr, reg);
+				}
 				return null;
 			}
 			Address fallThrough = instr.getFallThrough();
