@@ -1234,6 +1234,68 @@ public final class HelperDiscovery {
 		return atRelay[regIdx];
 	}
 
+	/**
+	 * The 1-based ordinal of the stack pull ({@code PLA}) that supplies {@code A} at {@code sink},
+	 * when {@code A}'s value there is a byte PULLED from the stack by {@code fn} beneath the
+	 * two-byte return address a {@code JSR} leaves (ordinal 3 or more) -- a STACK-PASSED
+	 * argument, supplied by whoever pushed it before calling (bead grm-m95.7); {@code null}
+	 * otherwise.
+	 * <p>
+	 * Dragon Power's far-call thunk is the shape: {@code ffdc PLA / CLC / ADC #1 / STA $17 / PLA /
+	 * ADC #0 / STA $18 / PLA / STA $F2 ...}. Its first two pulls take the return address of the
+	 * {@code JSR $FFDC}, so the third takes the byte the caller pushed first. Where
+	 * {@link #inboundRegisterOrigin} sees only "A is redefined here", this says WHERE the new value
+	 * comes from: not computed in the function, supplied by the caller.
+	 * <p>
+	 * <b>Straight line only, and strict.</b> The walk runs from the function's entry along
+	 * fall-through to {@code sink} and declines on a call, a flow instruction, a flow override, a
+	 * terminal, a gap, any other stack-pointer movement ({@code PHA}/{@code PHP}/{@code TXS}/...),
+	 * a {@code PLP} (it would shift the ordinals), or a write to {@code A} by anything but the
+	 * final {@code PLA}. Every decline falls back to the existing "A is defined here" answer.
+	 */
+	public static Integer stackPassedPullOrdinal(Program program, Function fn, Address sink) {
+		Listing listing = program.getListing();
+		Register acc = program.getLanguage().getRegister("A");
+		if (acc == null) {
+			return null;
+		}
+		int pulls = 0;
+		int accPull = 0; // the ordinal of the PLA that last wrote A; 0 = A never written
+		Address cursor = fn.getEntryPoint();
+		for (int steps = 0; steps < MAX_ORIGIN_TRACE; steps++) {
+			if (cursor.equals(sink)) {
+				return accPull > 2 ? Integer.valueOf(accPull) : null;
+			}
+			Instruction instr = listing.getInstructionAt(cursor);
+			if (instr == null || instr.getFlowOverride() != FlowOverride.NONE ||
+				instr.getFlowType().isCall() || instr.getFlowType().isTerminal() ||
+				instr.getFlowType().isJump() || instr.getFlows().length != 0) {
+				return null;
+			}
+			Address next = instr.getMaxAddress().next();
+			if (next == null || !next.equals(instr.getFallThrough())) {
+				return null;
+			}
+			String mnemonic = instr.getMnemonicString();
+			switch (mnemonic) {
+				case "PLA" -> {
+					pulls++;
+					accPull = pulls;
+				}
+				case "PLP", "PHA", "PHP", "TXS" -> {
+					return null;
+				}
+				default -> {
+					if (MosOperands.writesRegister(instr, acc)) {
+						accPull = 0;
+					}
+				}
+			}
+			cursor = next;
+		}
+		return null;
+	}
+
 	/** The abstract "defined inside this function" label of {@link #inboundRegisterOrigin}. */
 	private static final char LOCAL = 'L';
 

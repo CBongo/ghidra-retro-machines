@@ -284,6 +284,14 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 				StoredValueScanner.ReadBack idxReadBack) {
 			return isIdentityTable(loadInstr, base, idxReadBack);
 		}
+
+		/* Answers the composite-index rule (bead grm-m95.7); see isCompositeIdentityTable. */
+		@Override
+		public LatchField compositeIdentityTable(Instruction loadInstr, Address base,
+				int shiftBits) {
+			return isCompositeIdentityTable(loadInstr, base, shiftBits)
+					? new LatchField(shift, mask) : null;
+		}
 	};
 
 	/**
@@ -552,6 +560,7 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 		LatchEvaluation atEntry = evaluateLatchScan(program, switchSite,
 			RegisterEnv.entryStopOnly(helperEntry), inState, hooks);
 		return atEntry.stop() == ValueStop.HELPER_ARGUMENT ? ValueStop.HELPER_ARGUMENT
+				: atEntry.stop() == ValueStop.HELPER_CELL_ARGUMENT ? ValueStop.HELPER_CELL_ARGUMENT
 				: ValueStop.ANALYZER_LIMIT;
 	}
 
@@ -1139,6 +1148,52 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 			int extracted = (romByte >> shift) & mask;
 			if (extracted != v) {
 				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The check behind {@link #hooks}' {@code compositeIdentityTable} override (bead grm-m95.7):
+	 * whether the table based at {@code base} is an identity over this mechanism's field when
+	 * indexed COMPOSITELY, {@code idx = (h << shiftBits) | l} -- the entry at {@code base + idx}
+	 * carries {@code h} in the latch field for every {@code h} in {@code [0, mask]} and every
+	 * {@code l} in {@code [0, 2^shiftBits)}. Dragon Power's table
+	 * ({@code $FFCC..$FFDB = 00 01 02 03 10 11 12 13 20 .. 33}, field bits 4-5, {@code k = 2}) is
+	 * entry {@code i = ((i >> 2) << 4) | (i & 3)}: the PRG field is {@code h}, the low two bits
+	 * ride along in the CHR field.
+	 * <p>
+	 * <b>The range of {@code h} is the field's family-wide range {@code [0, mask]}</b>, deliberately
+	 * not a realized-bank set: no mirror names the index here, so nothing narrower is proved, and
+	 * the wider range is the STRONGER check (a table shorter than the family fails). {@code l}
+	 * ranges over every value its {@code k} bits allow; that it cannot exceed them is the
+	 * SCANNER's proof ({@code CompositeIndex.Parts.lowBounded}), not assumed here. An index that
+	 * could pass 255 (the one-byte index register) is refused.
+	 * <p>
+	 * <b>The bus-conflict AND degrades to a no-op by the same argument as {@link #isIdentityTable}:</b>
+	 * it holds for the {@code LDA base,idx / STA base,idx} shape this scanner reaches, where the
+	 * driven byte is ANDed with the ROM byte at the very cell it was read from. This method is
+	 * only reached from that load, so the identity holds by construction of the shape, and (as
+	 * there) is not independently re-derived from the store.
+	 */
+	private boolean isCompositeIdentityTable(Instruction loadInstr, Address base, int shiftBits) {
+		if (base == null || shiftBits < 1 || shiftBits > 7 || ((mask << shiftBits) | ((1 << shiftBits) - 1)) > 0xFF) {
+			return false;
+		}
+		Program program = loadInstr.getProgram();
+		for (int h = 0; h <= mask; h++) {
+			for (int l = 0; l < (1 << shiftBits); l++) {
+				Address entry;
+				try {
+					entry = base.add((h << shiftBits) | l);
+				}
+				catch (AddressOutOfBoundsException e) {
+					return false;
+				}
+				Integer romByte = bankInvariantRomByte(program, entry);
+				if (romByte == null || ((romByte >> shift) & mask) != h) {
+					return false;
+				}
 			}
 		}
 		return true;

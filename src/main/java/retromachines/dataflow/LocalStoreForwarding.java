@@ -250,6 +250,36 @@ public final class LocalStoreForwarding {
 	static Scan forwardedStoreScan(Program program, Instruction useInstr,
 			Address target, MechanismState inStateAtStore, Hooks hooks, RegisterEnv env, Budget budget,
 			int depth) {
+		return forwardedStoreScan(program, useInstr, target, inStateAtStore, hooks, env, budget,
+			depth, PartialByte.BYTE_MASK, false);
+	}
+
+	/**
+	 * The value of the ZERO-PAGE (or any RAM) cell {@code cell} at the call {@code callInstr},
+	 * for a helper that reads that cell as its argument (bead grm-m95.5): {@link
+	 * #forwardedStoreScan} at {@code mask} that ALSO keeps a {@code RESTORED_BANK} stop and its
+	 * read-back, which the value-only forwarding discards. The caller-side dual of
+	 * {@code HelperArgumentRecovery.inboundArgumentLoad}'s proof that the helper reaches its load
+	 * of {@code cell} with the caller's byte untouched.
+	 * <p>
+	 * Same walk, same guards (the store must be in the call's own basic block with no join, no
+	 * unplaceable write and no clobbering call between it and the call), so a store to the cell
+	 * between the setup and the call, or an incoming flow edge, ends the walk unresolved.
+	 *
+	 * @param mask the bits of the stored byte the consumer reads; narrowing here (rather than at
+	 *             0xFF) is what lets a bank read back from a ROM-identifying mirror classify as
+	 *             {@code RESTORED_BANK} instead of being demoted by the mirror's known-zero high
+	 *             bits (see {@code HelperArgumentRecovery.readBackFor})
+	 */
+	static Scan callerCellScan(Program program, Instruction callInstr, Address cell,
+			MechanismState inStateAtStore, int mask, Hooks hooks, RegisterEnv env) {
+		return forwardedStoreScan(program, callInstr, cell, inStateAtStore, hooks, env,
+			new Budget(MAX_RESOLVE_STEPS), 0, mask, true);
+	}
+
+	private static Scan forwardedStoreScan(Program program, Instruction useInstr,
+			Address target, MechanismState inStateAtStore, Hooks hooks, RegisterEnv env, Budget budget,
+			int depth, int storeMask, boolean keepRestored) {
 		if (target == null || depth >= MAX_RESOLVE_DEPTH) {
 			return NO_FORWARD;
 		}
@@ -333,7 +363,11 @@ public final class LocalStoreForwarding {
 						}
 					}
 					Scan stored = resolveStoredValue(program, prev, storeReg, inState,
-						PartialByte.BYTE_MASK, hooks, env, budget, depth + 1);
+						storeMask, hooks, env, budget, depth + 1);
+					if (keepRestored && stored.stop() == BankSwitchStrategy.ValueStop.RESTORED_BANK
+							&& stored.readBack() != null) {
+						return stored;
+					}
 					return stored.stop() == BankSwitchStrategy.ValueStop.HELPER_ARGUMENT
 							|| stored.value().knownMask() != 0 ? stored : NO_FORWARD;
 				}

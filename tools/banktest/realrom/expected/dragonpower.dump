@@ -15,8 +15,8 @@ REALROM count refs.intoOverlay.retargeted 30
 REALROM count refs.intoOverlay.intraOverlay 1332
 REALROM count instrs.inOverlay 5765
 REALROM count bankComments 0
-REALROM count warnings 6
-REALROM count notes 4
+REALROM count warnings 0
+REALROM count notes 10
 REALROM count symbols 256
 REALROM count jumptable.wordArrays 15
 REALROM count jumptable.planarArrays 0
@@ -46,16 +46,16 @@ REALROM sample.ref 801b -> PRG_ALL_B3::9854 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801e -> PRG_ALL_B3::f040 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8021 -> PRG_ALL_B3::9422 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref.truncated 25 of 1362
-REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn ffc8 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn ffea [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_PRG_ALL_B1__ffbe, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn ffea [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_PRG_ALL_B2__ffbe, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.note 82ba [CopyLoopAnalyzer] copy-shaped loop RAM:ffcc -> RAM:014b (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note e420 [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:0432 (10 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note ffc8 [NesBankingAnalyzer] Bank value is this helper's ARGUMENT, passed in a RAM cell: the backward scan reached a load of a cell that nothing between the helper's entry and that load writes, so the cell holds whatever the caller left there and the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
+REALROM sample.note ffc8 [NesBankingAnalyzer] Bank value is this helper's ARGUMENT, passed in a RAM cell: the backward scan reached a load of a cell that nothing between the helper's entry and that load writes, so the cell holds whatever the caller left there and the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
+REALROM sample.note ffc8 [NesBankingAnalyzer] Bank value is this helper's ARGUMENT, passed in a RAM cell: the backward scan reached a load of a cell that nothing between the helper's entry and that load writes, so the cell holds whatever the caller left there and the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
+REALROM sample.note ffc8 [NesBankingAnalyzer] Bank value is this helper's ARGUMENT, passed in a RAM cell: the backward scan reached a load of a cell that nothing between the helper's entry and that load writes, so the cell holds whatever the caller left there and the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.note ffea [NesBankingAnalyzer] Bank value is the inbound argument of FUN_PRG_ALL_B3__ffe8: the shadow cell $00F2 is stored from register A, which this function never defines; each caller supplies it (a far-call / relay), so it is resolved at the callers, not here.
 REALROM sample.note ffea [NesBankingAnalyzer] Bank value is the inbound argument of FUN_ffe8: the shadow cell $00F2 is stored from register A, which this function never defines; each caller supplies it (a far-call / relay), so it is resolved at the callers, not here.
+REALROM sample.note ffea [NesBankingAnalyzer] Bank value is the stack-passed argument of FUN_PRG_ALL_B1__ffdc: the shadow cell $00F2 is stored from register A, which this function pulls from the stack (pull #3 from its entry, beneath the 2-byte return address of its call); each caller pushes it before the call (a far-call), so it is resolved at the callers, not here.
+REALROM sample.note ffea [NesBankingAnalyzer] Bank value is the stack-passed argument of FUN_PRG_ALL_B2__ffdc: the shadow cell $00F2 is stored from register A, which this function pulls from the stack (pull #3 from its entry, beneath the 2-byte return address of its call); each caller pushes it before the call (a far-call), so it is resolved at the callers, not here.
 REALROM sample.symbol 800b NMI IMPORTED primary=true
 REALROM sample.symbol 803b switch USER_DEFINED primary=true
 REALROM sample.symbol 8096 IRQ IMPORTED primary=true

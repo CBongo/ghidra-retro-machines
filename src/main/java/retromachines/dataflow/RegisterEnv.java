@@ -123,10 +123,24 @@ import retromachines.banking.strategy.BankSwitchStrategy;
  *                      {@link HelperArgumentRecovery#callSiteRegisters} built. See
  *                      {@link HelperArgumentRecovery#entryPathJoins} for the proof and
  *                      {@link #mayCrossJoinAt} for how it is spent.
+ * @param callerCellLoads per load instruction INSIDE the helper, what the CALLER's code put in
+ *                      the RAM cell that load reads (bead grm-m95.5): a helper such as
+ *                      {@code LDA $59 / STA $8008 / RTS} takes its argument in a zero-page
+ *                      cell, not a register, and a backward scan reaching that load would
+ *                      otherwise stop at an opaque RAM read. Populated only by
+ *                      {@link HelperArgumentRecovery#callSiteRegisters}, and only for a load
+ *                      that {@code HelperArgumentRecovery.inboundArgumentLoad} proved is the
+ *                      helper's LAST definition of its argument register on a straight line
+ *                      from the entry, with no write to the cell anywhere on that line -- so
+ *                      at that load the cell still holds what the caller left. Keyed by the
+ *                      load's address so no OTHER load of the same cell (reached on some other
+ *                      path, after a write) can borrow it. Like every env field it describes
+ *                      one call site and is never attributed to the switch site itself.
  */
 public record RegisterEnv(Address entryAddr, Address crossableJoin, PartialByte a, PartialByte x,
 		PartialByte y, Map<Address, Address> armPredecessors,
-		Map<Character, StoredValueScanner.ReadBack> readBacks, Set<Address> entryPathJoins) {
+		Map<Character, StoredValueScanner.ReadBack> readBacks, Set<Address> entryPathJoins,
+		Map<Address, StoredValueScanner.Scan> callerCellLoads) {
 
 	/** The empty environment: no entry stop, no crossable join, nothing known. */
 	public static final RegisterEnv NONE =
@@ -136,6 +150,26 @@ public record RegisterEnv(Address entryAddr, Address crossableJoin, PartialByte 
 		armPredecessors = armPredecessors == null ? Map.of() : Map.copyOf(armPredecessors);
 		readBacks = readBacks == null ? Map.of() : Map.copyOf(readBacks);
 		entryPathJoins = entryPathJoins == null ? Set.of() : Set.copyOf(entryPathJoins);
+		callerCellLoads = callerCellLoads == null ? Map.of() : Map.copyOf(callerCellLoads);
+	}
+
+	/** The pre-grm-m95.5 eight-argument form: no caller cell loads. */
+	public RegisterEnv(Address entryAddr, Address crossableJoin, PartialByte a, PartialByte x,
+			PartialByte y, Map<Address, Address> armPredecessors,
+			Map<Character, StoredValueScanner.ReadBack> readBacks, Set<Address> entryPathJoins) {
+		this(entryAddr, crossableJoin, a, x, y, armPredecessors, readBacks, entryPathJoins, Map.of());
+	}
+
+	/** This env with {@code loads} as its caller-cell loads (replacing any it had); see the class
+	 * javadoc's {@code callerCellLoads} param (bead grm-m95.5). */
+	public RegisterEnv withCallerCellLoads(Map<Address, StoredValueScanner.Scan> loads) {
+		return new RegisterEnv(entryAddr, crossableJoin, a, x, y, armPredecessors, readBacks,
+			entryPathJoins, loads);
+	}
+
+	/** What the caller left in the cell read by the helper load at {@code loadAt}, or {@code null}. */
+	public StoredValueScanner.Scan callerCellLoad(Address loadAt) {
+		return callerCellLoads.get(loadAt);
 	}
 
 	/** An env that crosses no join and knows nothing, but follows {@code arms} at each join it names. */
@@ -156,7 +190,8 @@ public record RegisterEnv(Address entryAddr, Address crossableJoin, PartialByte 
 	 * field carries over unchanged. See the class javadoc's {@code entryPathJoins} param (bead
 	 * grm-dos9.2). */
 	public RegisterEnv withEntryPathJoins(Set<Address> joins) {
-		return new RegisterEnv(entryAddr, crossableJoin, a, x, y, armPredecessors, readBacks, joins);
+		return new RegisterEnv(entryAddr, crossableJoin, a, x, y, armPredecessors, readBacks, joins,
+			callerCellLoads);
 	}
 
 	/** The {@link StoredValueScanner.ReadBack} named for {@code reg} ({@code 'A'}/{@code 'X'}/

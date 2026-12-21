@@ -710,6 +710,7 @@ public final class BankDataflowEngine {
 					// argument made per entry.
 					if (sr.stop() != BankSwitchStrategy.ValueStop.NO_DEPOSIT &&
 						sr.stop() != BankSwitchStrategy.ValueStop.HELPER_ARGUMENT &&
+						sr.stop() != BankSwitchStrategy.ValueStop.HELPER_CELL_ARGUMENT &&
 						sr.stop() != BankSwitchStrategy.ValueStop.ENTRY_SUPPLIED) {
 						recordModeWrite(modeWrites, addr, sr.effectMask() & modeMask, sr.effect(),
 							sr.stop(), site.implicit());

@@ -575,7 +575,22 @@ public final class ShadowCommits {
 		Character origin = HelperDiscovery.inboundRegisterOrigin(program, fn,
 			store.getMinAddress(), reg, Map.of());
 		if (origin == null) {
-			return null;
+			// grm-m95.7: the register may be defined here by a PLA that takes a byte the CALLER
+			// pushed beneath the return address -- still an argument each caller supplies, just
+			// passed on the stack. Dragon Power's far-call thunk (ffdc) in the banks where
+			// analysis made that thunk, not ffe8, the function entry.
+			Integer ordinal = reg == 'A'
+					? HelperDiscovery.stackPassedPullOrdinal(program, fn, store.getMinAddress())
+					: null;
+			if (ordinal == null) {
+				return null;
+			}
+			return "Bank value is the stack-passed argument of " + fn.getName() +
+				": the shadow cell " + String.format("$%04X", hint.cell()) +
+				" is stored from register A, which this function pulls from the stack (pull #" +
+				ordinal + " from its entry, beneath the 2-byte return address of its call); " +
+				"each caller pushes it before the call (a far-call), so it is resolved at the " +
+				"callers, not here.";
 		}
 		return "Bank value is the inbound argument of " + fn.getName() + ": the shadow cell " +
 			String.format("$%04X", hint.cell()) + " is stored from register " + reg +

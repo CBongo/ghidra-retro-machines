@@ -390,6 +390,32 @@ public final class StoredValueScanner {
 		}
 
 		/**
+		 * Where the mechanism's field sits in the BYTE the latch stores: {@code shift} and the
+		 * field-local {@code mask} ({@code (byte >> shift) & mask}).
+		 */
+		record LatchField(int shift, int mask) {
+		}
+
+		/**
+		 * The COMPOSITE-index identity-table rule (bead grm-m95.7), the generalization of
+		 * {@link #isIdentityTableLoad}: {@code loadInstr} reads {@code base[idx]} where
+		 * {@code idx = (h << shiftBits) | l} was built by {@link CompositeIndex}. Answers the
+		 * mechanism's field position when the table is an identity over it -- for EVERY
+		 * {@code h} in the field's range and EVERY {@code l} below {@code 2^shiftBits}, the entry
+		 * {@code base[(h << shiftBits) | l]} carries {@code h} in the latch field -- else
+		 * {@code null} (the default, so nothing changes for a strategy that does not override it).
+		 * <p>
+		 * The scanner establishes the SHAPE and the bound on {@code l} ({@link
+		 * CompositeIndex.Parts#lowBounded}); this hook establishes the TABLE. Both are needed:
+		 * the table check ranges over {@code l} below {@code 2^shiftBits}, so it only describes
+		 * the lookup when {@code l} cannot exceed that.
+		 */
+		default LatchField compositeIdentityTable(Instruction loadInstr, Address base,
+				int shiftBits) {
+			return null;
+		}
+
+		/**
 		 * Whether the walk should END at this non-immediate load, before any strategy, forwarding
 		 * or mirror is asked about it (bead grm-hsv.14; {@code false}, the default, everywhere but
 		 * {@link ShadowBits}'s store census). The hook sees the accumulators as they stand at the
@@ -1088,6 +1114,25 @@ public final class StoredValueScanner {
 					return stopped(aAcc, oAcc, mask, forwarded,
 						BankSwitchStrategy.ValueStop.HELPER_ARGUMENT);
 				}
+				// ZERO-PAGE-CELL ARGUMENT (bead grm-m95.5): this very load is the one a helper call
+				// site's env proved reads a caller-supplied RAM cell untouched -- see
+				// HelperArgumentRecovery.callerCellLoads for the two-sided proof -- so the value is
+				// what the CALLER left there. A resolved value composes through the accumulators
+				// like any other load; an unresolved read-back of a live-bank mirror keeps its
+				// RESTORED_BANK classification only under identity accumulators, as the plain
+				// mirror branch below requires.
+				Scan viaCaller = env.callerCellLoad(prev.getMinAddress());
+				if (viaCaller != null) {
+					if (viaCaller.value().knownMask() != 0) {
+						return stopped(aAcc, oAcc, mask, viaCaller.value(),
+							BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+					}
+					if (aAcc == 0xFF && oAcc == 0x00 && viaCaller.readBack() != null &&
+						viaCaller.stop() == BankSwitchStrategy.ValueStop.RESTORED_BANK) {
+						return stopped(aAcc, oAcc, mask, PartialByte.unknown(),
+							BankSwitchStrategy.ValueStop.RESTORED_BANK, viaCaller.readBack());
+					}
+				}
 				// Last resort (grm-mej.2): does this address MIRROR the live bank? Strictly below
 				// forwarding -- see Hooks.resolveMirrorLoad for the cv2 case that ordering exists
 				// for. A non-null answer is authoritative even when wholly unknown.
@@ -1185,6 +1230,13 @@ public final class StoredValueScanner {
 								// this load) is the right thing to report.
 								return stopped(aAcc, oAcc, mask, PartialByte.unknown(),
 									BankSwitchStrategy.ValueStop.RESTORED_BANK, idxReadBack);
+							}
+						}
+						else {
+							Scan composite = compositeIdentityLoad(program, prev, idxBase, idxChar,
+								inState, hooks, env, budget, depth, aAcc, oAcc, mask);
+							if (composite != null) {
+								return composite;
 							}
 						}
 					}
@@ -2273,6 +2325,64 @@ public final class StoredValueScanner {
 			STORE_CENSUS.put(program, census);
 			return census;
 		}
+	}
+
+	/**
+	 * The composite-index identity-table rule's scan (bead grm-m95.7), or {@code null} when it
+	 * does not apply and the walk goes on as before. {@code load} is an absolute-indexed load of
+	 * {@code idxBase} through {@code idxChar} reached under identity accumulators.
+	 * <p>
+	 * <b>What it claims.</b> {@link CompositeIndex} proved the index is {@code (cellA << k) | low}
+	 * and the strategy proved the table is an identity over the latch field for every
+	 * {@code cellA} in the field's range and every {@code low} below {@code 2^k}
+	 * ({@link Hooks#compositeIdentityTable}). The byte the load reads back is therefore the
+	 * latch field {@code cellA} -- on the assumption that {@code cellA} is in the field's range
+	 * (outside it, the lookup runs off the table and reads unrelated bytes, which no bank-number
+	 * variable of a working game does) -- so recovery CONTINUES from {@code cellA}: its own scan,
+	 * from the instruction after {@code LDA cellA}.
+	 * <p>
+	 * <b>What bounds {@code low}.</b> The table check covers {@code low < 2^k} only; a larger
+	 * {@code low} would carry into the high part and change the field. So the VALUE of a
+	 * recovered {@code cellA} is used only when {@link CompositeIndex.Parts#lowBounded} PROVES
+	 * the bound (no {@code ORA}, an immediate below {@code 2^k}, or a cell whose upper bits
+	 * {@link ShadowBits} fixes to zero) AND {@code cellA} resolves to ONE fully known value inside
+	 * the field's range; a partly known or out-of-range value is dropped. When nothing proves the
+	 * bound (Dragon Power's {@code ORA $F9}: stores of unknown registers), the rule answers a
+	 * CLASSIFICATION only -- the value stays unknown and only an honest
+	 * {@link BankSwitchStrategy.ValueStop#HELPER_CELL_ARGUMENT} is returned, when {@code cellA}'s
+	 * own scan says so. It never places a bank on an unbounded {@code low}.
+	 */
+	private static Scan compositeIdentityLoad(Program program, Instruction load, Address idxBase,
+			char idxChar, MechanismState inState, Hooks hooks, RegisterEnv env, Budget budget,
+			int depth, int aAcc, int oAcc, int mask) {
+		CompositeIndex.Parts parts = CompositeIndex.parse(program, load, idxChar, env);
+		if (parts == null) {
+			return null;
+		}
+		Hooks.LatchField field = hooks.compositeIdentityTable(load, idxBase, parts.shiftBits());
+		if (field == null) {
+			return null;
+		}
+		Scan high = resolveStoredValue(program, parts.afterHighLoad(), 'A', inState,
+			PartialByte.BYTE_MASK, hooks, env, budget, depth + 1);
+		PartialByte hv = high.value();
+		if (parts.lowBounded(program, hooks) && hv.isFullyKnown() && hv.bits() <= field.mask()) {
+			return stopped(aAcc, oAcc, mask,
+				PartialByte.fullyKnown(hv.bits() << field.shift()),
+				BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+		}
+		// CELL ARGUMENT: the cell's own load is the one a helper entered at env.entryAddr reaches
+		// with nothing having written the cell, so it still holds the caller's byte. Asked only
+		// here, NOT for a plain `LDA cell / STA latch`: that shape deliberately stays an
+		// ANALYZER_LIMIT warning (grm-rr5p: a parameter latch is recoverable in principle and
+		// stays visible as work -- nesmirrortest's c102 criterion pins it).
+		if (env.entryAddr() != null && hv.knownMask() == 0 &&
+			HelperArgumentRecovery.cellUntouchedFromEntry(program, env.entryAddr(),
+				parts.highLoad().getMinAddress(), parts.highCell())) {
+			return stopped(aAcc, oAcc, mask, PartialByte.unknown(),
+				BankSwitchStrategy.ValueStop.HELPER_CELL_ARGUMENT);
+		}
+		return null;
 	}
 
 	/**

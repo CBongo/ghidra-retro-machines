@@ -2753,6 +2753,22 @@ public final class HelperArgumentRecovery {
 	 * @param valueSite where the mechanism consumes the byte -- {@link #helperValueSite}
 	 */
 	static Address inboundArgumentCell(Program program, Address entry, Address valueSite, char reg) {
+		InboundLoad load = inboundArgumentLoad(program, entry, valueSite, reg);
+		return load == null ? null : load.cell();
+	}
+
+	/**
+	 * The RAM cell {@link #inboundArgumentCell} proved, together with the address of the helper
+	 * instruction that loads it (bead grm-m95.5). The load address is what lets a caller-side
+	 * value be attached to exactly that load ({@link RegisterEnv#callerCellLoad}) rather than to
+	 * every read of the cell.
+	 */
+	record InboundLoad(Address cell, Address loadAt) {
+	}
+
+	/** {@link #inboundArgumentCell}'s proof, naming the load it rests on; null when unproved. */
+	static InboundLoad inboundArgumentLoad(Program program, Address entry, Address valueSite,
+			char reg) {
 		if (entry == null || valueSite == null || entry.compareTo(valueSite) > 0) {
 			return null;
 		}
@@ -2764,6 +2780,7 @@ public final class HelperArgumentRecovery {
 		// The cell reg was LAST plainly loaded from, or null when reg's current value came from
 		// anywhere else. Set and cleared by the same statement, which is the whole trick.
 		Address cell = null;
+		Address cellLoadAt = null;
 		// Every address this walk saw written, accumulated over the WHOLE range rather than tested
 		// as we go: in FUN_ffc2 the STA $0721 precedes the LDA $0720 that names the cell, so a
 		// check applied only after the load would miss a store in the same position.
@@ -2793,6 +2810,7 @@ public final class HelperArgumentRecovery {
 			}
 			if (MosOperands.writesRegister(instr, register)) {
 				cell = argumentReloadSource(instr, reg);
+				cellLoadAt = cell == null ? null : instr.getMinAddress();
 			}
 			cursor = next;
 		}
@@ -2802,7 +2820,47 @@ public final class HelperArgumentRecovery {
 		// (The null-cell case reaches mayAliasStack's "unplaceable reads as unsafe" answer and
 		// would be rejected by the cell != null test below regardless -- same verdict either way.)
 		return cursor.equals(valueSite) && cell != null && !written.contains(cell) &&
-			!StackFloor.mayAliasStack(program, cell) ? cell : null;
+			!StackFloor.mayAliasStack(program, cell) ? new InboundLoad(cell, cellLoadAt) : null;
+	}
+
+	/**
+	 * Whether {@code cell} still holds what the CALLER left in it when control reaches the load at
+	 * {@code loadAt}, entered at {@code entry} (bead grm-m95.7): the straight fall-through line
+	 * {@code [entry, loadAt)} has no call, no flow instruction, no terminal, and no write that
+	 * could land on {@code cell} -- an unplaceable write counts as one, exactly as in
+	 * {@link #inboundArgumentLoad} -- and {@code cell} is below the stack floor. Same discipline
+	 * as that proof, over an arbitrary load instead of the helper's last definition of its
+	 * argument register.
+	 */
+	public static boolean cellUntouchedFromEntry(Program program, Address entry, Address loadAt,
+			Address cell) {
+		if (entry == null || loadAt == null || cell == null || entry.compareTo(loadAt) > 0 ||
+			StackFloor.mayAliasStack(program, cell)) {
+			return false;
+		}
+		Listing listing = program.getListing();
+		Address cursor = entry;
+		while (cursor.compareTo(loadAt) < 0) {
+			Instruction instr = listing.getInstructionAt(cursor);
+			if (instr == null || instr.getFlowType().isCall() || instr.getFlowType().isTerminal() ||
+				instr.getFlows().length > 0) {
+				return false;
+			}
+			Address next = instr.getMaxAddress().next();
+			Address fallThrough = instr.getFallThrough();
+			if (next == null || fallThrough == null || !fallThrough.equals(next)) {
+				return false;
+			}
+			if (LocalStoreForwarding.writesMemory(instr)) {
+				Address target = StoredValueScanner.effectiveOperandTarget(program, instr,
+					StoredValueScanner.Hooks.INERT, RegisterEnv.NONE);
+				if (target == null || target.equals(cell)) {
+					return false;
+				}
+			}
+			cursor = next;
+		}
+		return cursor.equals(loadAt);
 	}
 
 	/** {@link #inboundArgumentCell} asked of a helper model; null for a call-edge wrapper. */
@@ -2935,7 +2993,59 @@ public final class HelperArgumentRecovery {
 			callerHooks, byteMask);
 		return new RegisterEnv(entryAddr, crossableJoin, aScan.value(), xScan.value(),
 			yScan.value()).withReadBacks(readBacks)
-				.withEntryPathJoins(entryPathJoins(program, entryAddr, helper.sites()));
+				.withEntryPathJoins(entryPathJoins(program, entryAddr, helper.sites()))
+				.withCallerCellLoads(callerCellLoads(program, callInstr, helper, localIn, path,
+					callerHooks, byteMask));
+	}
+
+	/**
+	 * The ZERO-PAGE-CELL ARGUMENT channel (bead grm-m95.5): for a helper whose bank arrives in a
+	 * RAM cell rather than a register ({@code LDA $59 / STA $8008 / RTS}), what the CALL SITE's own
+	 * straight-line code left in that cell, keyed by the helper's load of it.
+	 * <p>
+	 * It exists because a strategy that re-derives the latch value INSIDE the helper
+	 * ({@link BankSwitchStrategy#consumesHelperArgument} false: memory-latch) never takes the
+	 * {@link #inboundArgumentCell} branch of {@link #recoverCallArgument}, and its mini-inline scan
+	 * reaches the helper's {@code LDA $59} and stops at an opaque RAM read. This hands that scan the
+	 * caller's value for exactly that load, the way {@link #callSiteRegisters} hands it the caller's
+	 * A/X/Y at the entry -- the same context-sensitive argument, extended from registers to the one
+	 * cell the helper provably reads untouched.
+	 * <p>
+	 * <b>Soundness</b> is the conjunction of two proofs. Inside the helper,
+	 * {@link #inboundArgumentLoad}: the helper's last definition of its argument register before
+	 * the value site is a plain load of the cell, on one straight line from the entry, with no
+	 * write to that cell (nor any unplaceable write) anywhere on it. In the caller,
+	 * {@link LocalStoreForwarding#callerCellScan}: the last store to the cell is in the call's own
+	 * basic block, with no join, no unplaceable write and no call that may write it between that
+	 * store and the call. A store to the cell between the setup and the call therefore hides the
+	 * setup (the walk meets the later store first and resolves THAT), and an incoming edge or an
+	 * opaque write ends the walk unresolved -- never a stale earlier value. The result is an
+	 * unresolved {@code RESTORED_BANK}/{@code ANALYZER_LIMIT} scan in every case but a proven one.
+	 * The helper's argument register is the one its mechanism write stores
+	 * ({@link HelperModel#argReg}); a call-edge wrapper declines, as {@link #inboundArgumentCell}
+	 * does.
+	 */
+	private static Map<Address, StoredValueScanner.Scan> callerCellLoads(Program program,
+			Instruction callInstr, HelperModel helper, MechanismState localIn, RegisterEnv path,
+			StoredValueScanner.Hooks callerHooks, int byteMask) {
+		Character reg = helper.argReg();
+		if (reg == null || helper.relay() != null || helper.strategy() == null ||
+			helper.strategy().consumesHelperArgument()) {
+			return Map.of();
+		}
+		InboundLoad load = inboundArgumentLoad(program, insideHelperEntry(helper),
+			helperValueSite(helper), reg);
+		if (load == null) {
+			return Map.of();
+		}
+		StoredValueScanner.Scan scan = LocalStoreForwarding.callerCellScan(program, callInstr,
+			load.cell(), localIn, byteMask, callerHooks, path);
+		scan = new StoredValueScanner.Scan(scan.value().restrict(byteMask), scan.stop(),
+			scan.readBack());
+		boolean resolved = scan.value().knownMask() != 0;
+		boolean restored = scan.stop() == BankSwitchStrategy.ValueStop.RESTORED_BANK &&
+			scan.readBack() != null;
+		return resolved || restored ? Map.of(load.loadAt(), scan) : Map.of();
 	}
 
 	/**

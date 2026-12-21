@@ -24,16 +24,25 @@ REALROM block PRG_LO_B9 8000-bfff overlay=true
 REALROM block RAM 0000-07ff overlay=false
 REALROM count blocks.total 20
 REALROM count blocks.overlay 15
-REALROM count refs.intoOverlay.retargeted 94
+REALROM count refs.intoOverlay.retargeted 110
 REALROM count refs.intoOverlay.intraOverlay 4054
 REALROM count instrs.inOverlay 27894
-REALROM count bankComments 10
-REALROM count warnings 32
+REALROM count bankComments 19
+REALROM count warnings 23
 REALROM count notes 7
 REALROM count symbols 35
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment d164 bank -> 4 (prg_bank=4) via FUN_c9ec
+REALROM sample.bankcomment d268 bank -> 10 (prg_bank=10) | 11 (prg_bank=11) via FUN_cc28 [path fork: 2 arms]
+REALROM sample.bankcomment d2f9 bank -> 9 (prg_bank=9) via FUN_cc28
+REALROM sample.bankcomment d313 bank -> 10 (prg_bank=10) | 11 (prg_bank=11) via FUN_cc28 [path fork: 2 arms]
+REALROM sample.bankcomment d3ef bank -> 9 (prg_bank=9) via FUN_cc28
+REALROM sample.bankcomment d405 bank -> 6 (prg_bank=6) via FUN_cc28
+REALROM sample.bankcomment d451 bank -> 8 (prg_bank=8) via FUN_cc28
+REALROM sample.bankcomment d45c bank -> 6 (prg_bank=6) via FUN_cc28
+REALROM sample.bankcomment d4a6 bank -> 8 (prg_bank=8) via FUN_cc28
+REALROM sample.bankcomment d4cd bank -> 12 (prg_bank=12) via FUN_cc28
 REALROM sample.bankcomment d5df bank -> 12 (prg_bank=12)
 REALROM sample.bankcomment d688 bank -> 12 (prg_bank=12)
 REALROM sample.bankcomment d71c bank -> 12 (prg_bank=12)
@@ -68,7 +77,7 @@ REALROM sample.ref 803a -> PRG_LO_B14::8041 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 803b -> PRG_LO_B6::802d CONDITIONAL_JUMP primary=true
 REALROM sample.ref 803f -> PRG_LO_B14::8044 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8042 -> PRG_LO_B4::9d2f COMPUTED_CALL primary=true
-REALROM sample.ref.truncated 25 of 4148
+REALROM sample.ref.truncated 25 of 4164
 REALROM sample.warn 85f4 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d0ed, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn 881e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d5bd, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 8d3a [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d668, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
@@ -84,15 +93,6 @@ REALROM sample.warn d0fc [NesBankingAnalyzer] Bank state becomes unknown here: c
 REALROM sample.warn d134 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c9ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d1b6 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn d1d4 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c9ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d268 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d2f9 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d313 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d3ef [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d405 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d451 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d45c [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d4a6 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn d4cd [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d52b [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d660 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn d6f6 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)

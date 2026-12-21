@@ -570,6 +570,7 @@ public final class BankAnnotationAdapter {
 		return switch (stop) {
 			case RUNTIME_SOURCE -> "runtime source";
 			case HELPER_ARGUMENT -> "helper argument";
+			case HELPER_CELL_ARGUMENT -> "helper cell argument";
 			case ENTRY_SUPPLIED -> "entry-supplied";
 			case SECOND_TIER_ARGUMENT -> "second-tier argument";
 			case RESTORED_BANK -> "restored bank";
@@ -609,6 +610,11 @@ public final class BankAnnotationAdapter {
 				"reached the helper's entry, where the register holds whatever the caller " +
 				"supplied, so the bank cannot be known from inside the helper body. Each CALL " +
 				"SITE is resolved separately; see the call sites' own annotations.";
+			case HELPER_CELL_ARGUMENT -> "Bank value is this helper's ARGUMENT, passed in a RAM " +
+				"cell: the backward scan reached a load of a cell that nothing between the " +
+				"helper's entry and that load writes, so the cell holds whatever the caller " +
+				"left there and the bank cannot be known from inside the helper body. Each " +
+				"CALL SITE is resolved separately; see the call sites' own annotations.";
 			case ENTRY_SUPPLIED -> "Bank value is supplied at each ENTRY: this code is reached " +
 				"from several entries into the helper, and on every path the value is fixed at " +
 				"the entry -- either the caller's argument, or a bank the entry's own prologue " +

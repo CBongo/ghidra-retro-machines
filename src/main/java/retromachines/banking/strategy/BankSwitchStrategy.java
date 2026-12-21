@@ -105,6 +105,22 @@ public interface BankSwitchStrategy extends ExtensionPoint {
 		 */
 		HELPER_ARGUMENT,
 		/**
+		 * As {@link #HELPER_ARGUMENT}, for a helper that takes its argument in a RAM CELL rather
+		 * than a register (bead grm-m95.7): the scan inside the helper reached a plain load of a
+		 * cell that nothing between the helper's entry and that load writes, so the cell still
+		 * holds what the CALLER left there and the bank cannot be known from inside the body.
+		 * Dragon Power's {@code LDA $F2 / ASL / ASL / ORA $F9 / TAY / LDA $FFCC,Y / STA $FFCC,Y}
+		 * (through the composite identity-table rule) is the shape. A PLAIN
+		 * {@code LDA cell / STA latch} is deliberately NOT this: it stays an
+		 * {@link #ANALYZER_LIMIT} warning, visible as work (grm-rr5p). Honest -- a NOTE -- and not a layout-mode
+		 * census vote, for {@code HELPER_ARGUMENT}'s reason: the census judges each CALL SITE
+		 * (which reads the cell at the call, {@code HelperArgumentRecovery.callerCellLoads}).
+		 * <p>
+		 * Its own member because the {@code HELPER_ARGUMENT} sentence says "the register holds
+		 * whatever the caller supplied", which is not what was established here.
+		 */
+		HELPER_CELL_ARGUMENT,
+		/**
 		 * The site is inside a recognized helper, and its register scan stops at a JOIN of several
 		 * helper ENTRIES, each of whose values is judged at that entry's own call sites (bead
 		 * grm-dos9.14). Honest -- report as a NOTE -- and, like {@link #HELPER_ARGUMENT}, not a
