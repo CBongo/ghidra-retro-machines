@@ -24,12 +24,12 @@ REALROM block PRG_LO_B9 8000-bfff overlay=true
 REALROM block RAM 0000-07ff overlay=false
 REALROM count blocks.total 20
 REALROM count blocks.overlay 15
-REALROM count refs.intoOverlay.retargeted 81
-REALROM count refs.intoOverlay.intraOverlay 841
-REALROM count instrs.inOverlay 6565
-REALROM count bankComments 7
-REALROM count warnings 25
-REALROM count notes 5
+REALROM count refs.intoOverlay.retargeted 94
+REALROM count refs.intoOverlay.intraOverlay 4054
+REALROM count instrs.inOverlay 27894
+REALROM count bankComments 10
+REALROM count warnings 32
+REALROM count notes 7
 REALROM count symbols 35
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
@@ -39,39 +39,44 @@ REALROM sample.bankcomment d688 bank -> 12 (prg_bank=12)
 REALROM sample.bankcomment d71c bank -> 12 (prg_bank=12)
 REALROM sample.bankcomment d7b0 bank -> 12 (prg_bank=12)
 REALROM sample.bankcomment d869 bank -> 12 (prg_bank=12)
+REALROM sample.bankcomment d8fa bank -> 5 (prg_bank=5)
+REALROM sample.bankcomment d95c bank -> 12 (prg_bank=12)
+REALROM sample.bankcomment d983 bank -> 5 (prg_bank=5)
 REALROM sample.bankcomment d9c6 bank -> 12 (prg_bank=12)
-REALROM sample.ref 819b -> PRG_LO_B8::8189 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 819f -> PRG_LO_B8::b5e8 READ primary=true
-REALROM sample.ref 81a4 -> PRG_LO_B8::b5e9 READ primary=true
-REALROM sample.ref 81a9 -> PRG_LO_B8::b5de READ primary=true
-REALROM sample.ref 81ae -> PRG_LO_B8::b5df READ primary=true
-REALROM sample.ref 81b8 -> PRG_LO_B8::819f CONDITIONAL_JUMP primary=true
-REALROM sample.ref 81e8 -> PRG_LO_B8::8223 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 81ee -> PRG_LO_B8::8224 READ primary=true
-REALROM sample.ref 81fa -> PRG_LO_B8::8201 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 820b -> PRG_LO_B8::8224 READ primary=true
-REALROM sample.ref 820e -> PRG_LO_B8::8214 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8211 -> PRG_LO_B8::8224 READ primary=true
-REALROM sample.ref 8218 -> PRG_LO_B8::81ee CONDITIONAL_JUMP primary=true
-REALROM sample.ref 821b -> PRG_LO_B8::8223 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 822b -> PRG_LO_B8::824d CONDITIONAL_JUMP primary=true
-REALROM sample.ref 822f -> PRG_LO_B8::824e CONDITIONAL_JUMP primary=true
-REALROM sample.ref 823b -> PRG_LO_B8::824d CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8258 -> PRG_LO_B8::826a CONDITIONAL_JUMP primary=true
-REALROM sample.ref 826f -> PRG_LO_B8::827c CONDITIONAL_JUMP primary=true
-REALROM sample.ref 827c -> PRG_LO_B8::8227 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8283 -> PRG_LO_B8::82b4 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 828a -> PRG_LO_B8::828e CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8299 -> PRG_LO_B8::829d CONDITIONAL_JUMP primary=true
-REALROM sample.ref 82aa -> PRG_LO_B8::8292 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 82b0 -> PRG_LO_B8::82b4 CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 922
+REALROM sample.ref 800e -> PRG_LO_B13::8077 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8012 -> PRG_LO_B13::801a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8014 -> PRG_LO_B13::8659 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8016 -> PRG_LO_B9::801b CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8017 -> PRG_LO_B13::8077 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8018 -> PRG_LO_B9::814e UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 801c -> PRG_LO_B13::8024 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 801e -> PRG_LO_B13::807c UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 801e -> PRG_LO_B14::8045 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8020 -> PRG_LO_B6::848a DATA primary=true
+REALROM sample.ref 8020 -> PRG_LO_B9::802f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8021 -> PRG_LO_B13::8077 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8025 -> PRG_LO_B14::802b CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8026 -> PRG_LO_B13::8048 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8028 -> PRG_LO_B13::80bf UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8029 -> PRG_LO_B14::802f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802b -> PRG_LO_B6::803d CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802d -> PRG_LO_B14::8031 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802e -> PRG_LO_B13::8045 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802f -> PRG_LO_B9::890a UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8034 -> PRG_LO_B13::8045 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 803a -> PRG_LO_B14::8041 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 803b -> PRG_LO_B6::802d CONDITIONAL_JUMP primary=true
+REALROM sample.ref 803f -> PRG_LO_B14::8044 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8042 -> PRG_LO_B4::9d2f COMPUTED_CALL primary=true
+REALROM sample.ref.truncated 25 of 4148
 REALROM sample.warn 85f4 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d0ed, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn 881e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d5bd, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 8d3a [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d668, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 8eb9 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d6fc, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 900e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d790, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 9d92 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d849, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn ba64 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d8da, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn ba97 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d0ed, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn c099 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn cc11 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn cc2a [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
@@ -79,6 +84,10 @@ REALROM sample.warn d0fc [NesBankingAnalyzer] Bank state becomes unknown here: c
 REALROM sample.warn d134 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c9ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d1b6 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn d1d4 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c9ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn d268 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn d2f9 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn d313 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
+REALROM sample.warn d3ef [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d405 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d451 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn d45c [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_cc28, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
@@ -90,11 +99,14 @@ REALROM sample.warn d6f6 [NesBankingAnalyzer] Bank state becomes unknown here: m
 REALROM sample.warn d78a [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn d843 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn d8bb [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
+REALROM sample.warn d994 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn da00 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.note 8330 [CopyLoopAnalyzer] copy-shaped loop RAM:d54a -> RAM:020a (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8366 [CopyLoopAnalyzer] copy-shaped loop RAM:d544 -> RAM:0204 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8371 [CopyLoopAnalyzer] copy-shaped loop RAM:d550 -> RAM:0210 (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8486 [CopyLoopAnalyzer] copy-shaped loop RAM:d540 -> RAM:0200 (25 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note bd06 [CopyLoopAnalyzer] copy-shaped loop RAM:03da -> RAM:056d (7 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note bd51 [CopyLoopAnalyzer] copy-shaped loop RAM:056d -> RAM:03d6 (7 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note c9ec [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
 REALROM sample.symbol c001 RESET IMPORTED primary=true
 REALROM sample.symbol c115 NMI IMPORTED primary=true

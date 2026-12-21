@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.IntPredicate;
@@ -66,6 +67,9 @@ public final class PartialInterpreter6502 {
 	/** Deepest nesting of {@code JSR} the run follows before abandoning the path. */
 	static final int MAX_CALL_DEPTH = 8;
 
+	/** Most window reads remembered per path as provenance. */
+	static final int MAX_WINDOW_READS = 64;
+
 	/** What a run found. {@code words} are the 16-bit values the pointer cell held at the site over
 	 *  every path that reached it with both bytes known; {@code declined} says a cap was exceeded
 	 *  and the set must not be used; {@code reached} counts the paths that arrived at the site. */
@@ -90,6 +94,10 @@ public final class PartialInterpreter6502 {
 		boolean romReadAfterMech;
 		/** Which addresses are a switchable window (null: every ROM address, {@code >= $8000}). */
 		IntPredicate window;
+		/** Window addresses read exactly since the mechanism write (provenance; not in {@link #key}). */
+		ArrayList<Integer> windowReads = new ArrayList<>();
+		/** Every {@code JSR} target the run executes (shared by all paths; null when not collected). */
+		Set<Integer> called;
 
 		State copy() {
 			State s = new State();
@@ -111,6 +119,8 @@ public final class PartialInterpreter6502 {
 			s.mechValue = mechValue;
 			s.romReadAfterMech = romReadAfterMech;
 		s.window = window;
+		s.windowReads = new ArrayList<>(windowReads);
+		s.called = called;
 			return s;
 		}
 
@@ -200,11 +210,16 @@ public final class PartialInterpreter6502 {
 	 * after reading the switchable window (even at an unknown index) following the mechanism write: the
 	 * zero-page-parameter gate's evidence that the target comes from the NEW bank's table, which
 	 * a plain bank-switch helper that jumps through a RAM pointer does not show.
+	 * {@code windowReads} maps each hit to the window addresses its paths read exactly after the
+	 * mechanism write (at most {@link #MAX_WINDOW_READS} per path): where the target word may have
+	 * come from (grm-m95.4). {@code calledTargets} is every {@code JSR} target any path executed:
+	 * how a wrapper that merely CALLS a far-call thunk is told from the thunk (grm-m95.4).
 	 */
 	public record FarCallOutcome(Set<FarCallHit> hits, boolean declined, boolean indirectAfterMech,
-			boolean unknownBank, Set<FarCallHit> readAfterMech, boolean bankedWordRead) {
+			boolean unknownBank, Set<FarCallHit> readAfterMech, boolean bankedWordRead,
+			Map<FarCallHit, Set<Integer>> windowReads, Set<Integer> calledTargets) {
 		public FarCallOutcome(Set<FarCallHit> hits, boolean declined) {
-			this(hits, declined, false, false, Set.of(), false);
+			this(hits, declined, false, false, Set.of(), false, Map.of(), Set.of());
 		}
 	}
 
@@ -261,6 +276,8 @@ public final class PartialInterpreter6502 {
 		boolean indirectAfterMech = false;
 		boolean unknownBank = false;
 		boolean bankedWordRead = false;
+		Map<FarCallHit, Set<Integer>> reads = new HashMap<>();
+		Set<Integer> called = new HashSet<>();
 		Set<Object> seen = new HashSet<>();
 		ArrayDeque<State> work = new ArrayDeque<>();
 		State start = new State();
@@ -268,6 +285,7 @@ public final class PartialInterpreter6502 {
 		start.cell = -1;
 		start.mech = mechanismWriteAt;
 		start.window = window;
+		start.called = called;
 		if (pushedReturn >= 0) {
 			start.data.add((pushedReturn >> 8) & 0xff);
 			start.data.add(pushedReturn & 0xff);
@@ -280,7 +298,8 @@ public final class PartialInterpreter6502 {
 					break;
 				}
 				if (seen.size() > maxStates) {
-					return new FarCallOutcome(Set.of(), true, false, false, Set.of(), false);
+					return new FarCallOutcome(Set.of(), true, false, false, Set.of(), false, Map.of(),
+				Set.of());
 				}
 				if (stopAt >= 0 && s.pc == stopAt && s.calls.isEmpty()) {
 					break;
@@ -306,6 +325,7 @@ public final class PartialInterpreter6502 {
 						if (tl >= 0 && th >= 0 && s.mechPc >= 0) {
 							FarCallHit hit = new FarCallHit(s.mechPc, s.mechValue, tl | th << 8);
 							hits.add(hit);
+							reads.computeIfAbsent(hit, k -> new TreeSet<>()).addAll(s.windowReads);
 							if (s.romReadAfterMech) {
 								readAfter.add(hit);
 							}
@@ -319,7 +339,7 @@ public final class PartialInterpreter6502 {
 			}
 		}
 		return new FarCallOutcome(hits, false, indirectAfterMech, unknownBank, readAfter,
-				bankedWordRead);
+				bankedWordRead, reads, called);
 	}
 
 	private static int u8(int v) {
@@ -437,6 +457,9 @@ public final class PartialInterpreter6502 {
 				}
 				s.calls.add((pc + 3) & 0xffff);
 				s.pc = lo | hi << 8;
+				if (s.called != null) {
+					s.called.add(s.pc);
+				}
 				return Flow.CONTINUE;
 			}
 			case 0x60:
@@ -640,6 +663,9 @@ public final class PartialInterpreter6502 {
 	private static int read(IntUnaryOperator rom, State s, Ea ea) {
 		if (s.mechPc >= 0 && readsWindow(s, ea)) {
 			s.romReadAfterMech = true; // even a range read: the gate needs the fact, not the byte
+			if (ea.exact() && s.windowReads.size() < MAX_WINDOW_READS) {
+				s.windowReads.add(ea.lo());
+			}
 		}
 		if (!ea.exact()) {
 			return UNKNOWN;

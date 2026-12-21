@@ -56,6 +56,7 @@ import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -175,40 +176,70 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		Listing listing = program.getListing();
 		Predicate<Address> discards = PopReturnHelperAnalyzer.discardsReturnAddress(program);
 		Map<Address, Boolean> memo = new HashMap<>();
-		Map<Address, Boolean> zpMemo = new HashMap<>();
-		Map<Long, BankState> stateMemo = new HashMap<>();
+		Map<Address, Gate> gates = new HashMap<>();
+		Set<Address> thunks = new HashSet<>();
+		ZpPass zp = new ZpPass();
 		int placed = 0;
 		int declined = 0;
 		Map<Address, List<Address>> anchors = new LinkedHashMap<>();
-		for (Instruction jsr : listing.getInstructions(true)) {
-			monitor.checkCancelled();
-			if (!MosOperands.isJsr(jsr)) {
-				continue;
+		// Seeding a far-call table disassembles new code, and callers in it are placed only by
+		// another sweep; sweep again here until a round seeds nothing new (bounded), rather than
+		// rely on the framework re-running this analyzer on its own additions (grm-m95.4).
+		for (int round = 0; round < MAX_ROUNDS; round++) {
+			int entriesBefore = zp.entries;
+			anchors.clear();
+			// The zero-page-parameter thunks: gated callees that do not themselves CALL another
+			// gated callee (a wrapper that sets $58/$59 and JSRs the thunk passes the gate through
+			// its nested call, but its own JSR is not the far call; the inner one is).
+			Set<Integer> gatedOffsets = new HashSet<>();
+			for (Instruction jsr : listing.getInstructions(true)) {
+				Address callee = MosOperands.isJsr(jsr) ? calleeOf(jsr) : null;
+				if (callee != null && !memo.computeIfAbsent(callee, a -> discards.test(a)) &&
+					gates.computeIfAbsent(callee, a -> gate(program, ctx, jsr, a)).passes()) {
+					gatedOffsets.add((int) callee.getOffset());
+				}
 			}
-			Address[] flows = jsr.getFlows();
-			if (flows.length != 1) {
-				continue;
+			thunks.clear();
+			for (Map.Entry<Address, Gate> g : gates.entrySet()) {
+				if (g.getValue().passes() &&
+					g.getValue().calls().stream().noneMatch(gatedOffsets::contains)) {
+					thunks.add(g.getKey());
+				}
 			}
-			if (!memo.computeIfAbsent(flows[0], a -> discards.test(a))) {
-				if (zpMemo.computeIfAbsent(flows[0], a -> isZeroPageThunk(program, ctx, jsr, a))) {
-					switch (resolveZeroPage(program, ctx, jsr, stateMemo, monitor)) {
-						case PLACED -> placed++;
-						case DECLINED -> declined++;
-						default -> {
+			for (Instruction jsr : listing.getInstructions(true)) {
+				monitor.checkCancelled();
+				if (!MosOperands.isJsr(jsr)) {
+					continue;
+				}
+				Address callee = calleeOf(jsr);
+				if (callee == null) {
+					continue;
+				}
+				Address[] flows = { callee };
+				if (!memo.computeIfAbsent(flows[0], a -> discards.test(a))) {
+					if (thunks.contains(flows[0])) {
+						switch (resolveZeroPage(program, ctx, jsr, flows[0], zp, monitor)) {
+							case PLACED -> placed++;
+							case DECLINED -> declined++;
+							default -> {
+							}
 						}
 					}
+					continue;
 				}
-				continue;
-			}
-			Result r = resolve(program, ctx, jsr, flows[0], monitor);
-			switch (r) {
-				case PLACED -> placed++;
-				case DECLINED -> declined++;
-				default -> {
+				Result r = resolve(program, ctx, jsr, flows[0], monitor);
+				switch (r) {
+					case PLACED -> placed++;
+					case DECLINED -> declined++;
+					default -> {
+					}
+				}
+				if (r == Result.PLACED || (r == Result.NONE && hasComputedCall(jsr))) {
+					anchors.computeIfAbsent(flows[0], t -> new ArrayList<>()).add(jsr.getMinAddress());
 				}
 			}
-			if (r == Result.PLACED || (r == Result.NONE && hasComputedCall(jsr))) {
-				anchors.computeIfAbsent(flows[0], t -> new ArrayList<>()).add(jsr.getMinAddress());
+			if (zp.entries == entriesBefore) {
+				break;
 			}
 		}
 		// Stub runs (grm-m95.2): the unreached members of a run an accepted stub anchors.
@@ -229,11 +260,13 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 				}
 			}
 		}
-		if (placed > 0 || declined > 0) {
+		if (placed > 0 || declined > 0 || zp.tables > 0) {
 			AnalyzerLog.info(this, "placed " + placed + " inline-argument far call(s), declined " +
-				declined + "; " + seeded + " unreached stub(s) of an anchored run seeded");
+				declined + "; " + seeded + " unreached stub(s) of an anchored run seeded; " +
+				zp.tables + " zero-page-parameter table(s) seeded, " + zp.entries + " entr(ies); " +
+				zp.visited + " zero-page site(s) visited, silent: " + zp.silent);
 		}
-		return placed > 0;
+		return placed > 0 || zp.entries > 0;
 	}
 
 	/** Fewest stubs in a run before its unreached members are seeded (as {@link FarCallStubRun}). */
@@ -331,6 +364,24 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		return jsr;
 	}
 
+	/**
+	 * The one address a {@code JSR} calls directly (its non-computed call reference), or null.
+	 * Not {@code getFlows()}: a placed far call carries its computed target there as well.
+	 */
+	private static Address calleeOf(Instruction jsr) {
+		Address callee = null;
+		for (Reference ref : jsr.getReferencesFrom()) {
+			RefType t = ref.getReferenceType();
+			if (t.isCall() && !t.isComputed()) {
+				if (callee != null && !callee.equals(ref.getToAddress())) {
+					return null;
+				}
+				callee = ref.getToAddress();
+			}
+		}
+		return callee;
+	}
+
 	private static AddressSpace spaceOf(Instruction i) {
 		return i.getMinAddress().getAddressSpace();
 	}
@@ -343,20 +394,54 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 	 * {@code via} is the first {@code JSR} to it, only to pick the address space and block the
 	 * ROM reads are seen from.
 	 */
-	private static boolean isZeroPageThunk(Program program, BankContext ctx, Instruction via,
-			Address thunk) {
+	private static Gate gate(Program program, BankContext ctx, Instruction via, Address thunk) {
 		MemoryBlock block = program.getMemory().getBlock(via.getMinAddress());
 		if (block == null) {
-			return false;
+			return new Gate(false, Set.of());
 		}
 		Listing listing = program.getListing();
 		AddressSpace space = spaceOf(via);
 		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
 		PartialInterpreter6502.FarCallOutcome out = PartialInterpreter6502.runFarCallFrom(
-			CalleeFilledJumpPointerAnalyzer.romOf(program, space, block), null,
+			homeAndFixedRom(program, space, block), null,
 			(int) thunk.getOffset(), -1, mechanismTest(ctx, listing, space, dflt),
 			windowTest(program, dflt), GATE_STATES);
-		return !out.declined() && out.indirectAfterMech() && out.bankedWordRead();
+		return new Gate(!out.declined() && out.indirectAfterMech() && out.bankedWordRead(),
+			out.calledTargets());
+	}
+
+	/** A callee's gate outcome and every {@code JSR} target its all-unknown run executed. */
+	private record Gate(boolean passes, Set<Integer> calls) {}
+
+	/**
+	 * The ROM view of a caller at {@code space}/{@code block}: its own block's bytes in the
+	 * switchable window, and the FIXED bank (and anything else outside every window) from the
+	 * default space. {@link CalleeFilledJumpPointerAnalyzer#romOf} alone answers unknown for the
+	 * fixed bank when the caller sits in a banked overlay (the overlay space's address resolves to
+	 * another block), which hides the thunk from every caller in unreached banked code.
+	 */
+	private static IntUnaryOperator homeAndFixedRom(Program program, AddressSpace space,
+			MemoryBlock block) {
+		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
+		IntUnaryOperator home = CalleeFilledJumpPointerAnalyzer.romOf(program, space, block);
+		IntPredicate window = windowTest(program, dflt);
+		Memory memory = program.getMemory();
+		return addr -> {
+			int a = addr & 0xffff;
+			if (window.test(a)) {
+				return home.applyAsInt(a);
+			}
+			MemoryBlock b = memory.getBlock(dflt.getAddress(a));
+			if (b == null || !b.isInitialized() || b.isVolatile() || b.isWrite()) {
+				return -1;
+			}
+			try {
+				return memory.getByte(dflt.getAddress(a)) & 0xff;
+			}
+			catch (MemoryAccessException e) {
+				return -1;
+			}
+		};
 	}
 
 	/**
@@ -495,8 +580,148 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		return false;
 	}
 
-	private Result resolveZeroPage(Program program, BankContext ctx, Instruction jsr,
-			Map<Long, BankState> stateMemo, TaskMonitor monitor) throws CancelledException {
+	/** One pass's shared state for the zero-page shape: memoized bank states, tables already
+	 *  seeded (per thunk and bank), and what was seeded. */
+	private static final class ZpPass {
+		final Map<Long, BankState> stateMemo = new HashMap<>();
+		final Set<Long> seeded = new HashSet<>();
+		int tables;
+		int entries;
+		/** Sites left silent (not placed, no NOTE), by reason: diagnostics for the log line. */
+		final Map<String, Integer> silent = new java.util.TreeMap<>();
+		/** Zero-page sites visited (gated callee), placed or not. */
+		int visited;
+	}
+
+	/** The most entries one far-call table is allowed to have (a runaway bound; dbz's is 19). */
+	static final int MAX_TABLE_ENTRIES = 128;
+	/** Most sweeps of one {@code added} call (each seeds tables the previous round's placements found). */
+	static final int MAX_ROUNDS = 8;
+
+	/**
+	 * Seeds the far-call table the placed site {@code hit} read its target from (bead grm-m95.4).
+	 * Provenance: among the window addresses the run read after the switch, the entry address E
+	 * whose word in the switched bank is the target; used only when unique. The table's bounds
+	 * are then found from E alone: walk back in steps of 2 while the previous entry is 0 or a
+	 * pointer into the window (and in E's block), then walk forward from there while the address is
+	 * below the lowest nonzero pointer seen (the first routine starts where the table ends), stopping
+	 * at the first nonzero entry outside the window. Every nonzero entry whose target decodes as
+	 * code in that bank is disassembled and made a function, its entry typed as a word with a DATA
+	 * reference to it and an EOL comment. Once per (thunk, bank) and pass; idempotent over passes.
+	 */
+	private void seedTable(Program program, BankContext ctx, Address thunk, ZpPass zp,
+			PartialInterpreter6502.FarCallHit hit, Set<Integer> reads,
+			PartialInterpreter6502.BankedRom banked, IntPredicate window, BankState state,
+			AddressSpace dflt) {
+		if (reads == null) {
+			return;
+		}
+		int lo = hit.target() & 0xff;
+		int hi = hit.target() >> 8;
+		Integer e = null;
+		for (int r : reads) {
+			if (reads.contains(r + 1) && banked.read(hit.mechPc(), hit.mechValue(), r) == lo &&
+				banked.read(hit.mechPc(), hit.mechValue(), r + 1) == hi) {
+				if (e != null) {
+					return; // ambiguous provenance: no seeding evidence from this site
+				}
+				e = r;
+			}
+		}
+		if (e == null) {
+			return;
+		}
+		long key = thunk.getOffset() << 16 | hit.mechValue();
+		if (!zp.seeded.add(key)) {
+			return;
+		}
+		MemoryBlock home = program.getMemory().getBlock(dflt.getAddress(e));
+		java.util.function.IntFunction<Integer> word = a -> {
+			int l = banked.read(hit.mechPc(), hit.mechValue(), a);
+			int h = banked.read(hit.mechPc(), hit.mechValue(), a + 1);
+			return l < 0 || h < 0 ? null : l | h << 8;
+		};
+		int min = hit.target();
+		int base = e;
+		while (true) {
+			int prev = base - 2;
+			if (prev < 0 || !window.test(prev) || !window.test(prev + 1) ||
+				!java.util.Objects.equals(home,
+					program.getMemory().getBlock(dflt.getAddress(prev)))) {
+				break;
+			}
+			Integer w = word.apply(prev);
+			if (w == null || (w != 0 && !window.test(w))) {
+				break;
+			}
+			base = prev;
+			if (w != 0) {
+				min = Math.min(min, w);
+			}
+		}
+		List<int[]> entries = new ArrayList<>();
+		for (int a = base; a + 1 < min && window.test(a) && entries.size() < MAX_TABLE_ENTRIES; a += 2) {
+			Integer w = word.apply(a);
+			if (w == null || (w != 0 && !window.test(w))) {
+				break;
+			}
+			entries.add(new int[] { a, w });
+			if (w != 0) {
+				min = Math.min(min, w);
+			}
+		}
+		boolean hasE = false;
+		for (int[] en : entries) {
+			hasE |= en[0] == e;
+		}
+		if (!hasE) {
+			return;
+		}
+		zp.tables++;
+		Listing listing = program.getListing();
+		for (int k = 0; k < entries.size(); k++) {
+			int[] en = entries.get(k);
+			Address at = ctx.resolveUnder(state, dflt.getAddress(en[0]));
+			if (at == null || en[1] == 0) {
+				continue;
+			}
+			Address target = ctx.resolveUnder(state, dflt.getAddress(en[1]));
+			if (target == null || !decodesAsCode(program, target)) {
+				continue;
+			}
+			try {
+				if (listing.getInstructionContaining(at) == null &&
+					listing.getDefinedDataContaining(at) == null) {
+					DataUtilities.createData(program, at, WordDataType.dataType, 2,
+						ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+				}
+			}
+			catch (Exception ex) {
+				// something else owns the entry's bytes: leave it
+			}
+			boolean has = false;
+			for (Reference ref : program.getReferenceManager().getReferencesFrom(at)) {
+				has |= ref.getToAddress().equals(target);
+			}
+			if (!has) {
+				program.getReferenceManager().addMemoryReference(at, target, RefType.DATA,
+					SourceType.ANALYSIS, 0);
+			}
+			AnalyzerCommentRecord.append(program, at, CommentType.EOL, "far-call table entry " + k +
+				" of bank $" + Integer.toHexString(hit.mechValue()) + " via " + thunk + " (grm-m95.4)",
+				"far-call table entry ");
+			if (listing.getInstructionAt(target) == null) {
+				AddressSet one = new AddressSet(target, target);
+				new DisassembleCommand(one, null, true).applyTo(program);
+				AutoAnalysisManager.getAnalysisManager(program).createFunction(target, false);
+				zp.entries++;
+			}
+		}
+	}
+
+	private Result resolveZeroPage(Program program, BankContext ctx, Instruction jsr, Address thunk,
+			ZpPass zp, TaskMonitor monitor) throws CancelledException {
+		Map<Long, BankState> stateMemo = zp.stateMemo;
 		Listing listing = program.getListing();
 		AddressSpace space = spaceOf(jsr);
 		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
@@ -506,17 +731,22 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			return Result.NONE;
 		}
 		monitor.checkCancelled();
-		IntUnaryOperator plain = CalleeFilledJumpPointerAnalyzer.romOf(program, space, block);
+		zp.visited++;
+		IntUnaryOperator plain = homeAndFixedRom(program, space, block);
 		Instruction start = preambleStart(program, jsr);
+		PartialInterpreter6502.BankedRom banked =
+			bankedReader(program, ctx, listing, space, dflt, plain, stateMemo);
+		IntPredicate window = windowTest(program, dflt);
 		PartialInterpreter6502.FarCallOutcome out = PartialInterpreter6502.runFarCallFrom(plain,
-			bankedReader(program, ctx, listing, space, dflt, plain, stateMemo),
-			(int) start.getMinAddress().getOffset(), (int) after.getOffset(),
-			mechanismTest(ctx, listing, space, dflt), windowTest(program, dflt), SITE_STATES);
+			banked, (int) start.getMinAddress().getOffset(), (int) after.getOffset(),
+			mechanismTest(ctx, listing, space, dflt), window, SITE_STATES);
 		if (out.declined()) {
 			return declineZp(program, jsr, "the thunk run exceeded its state cap");
 		}
 		Set<Address> targets = new LinkedHashSet<>();
 		Integer bank = null;
+		PartialInterpreter6502.FarCallHit placedHit = null;
+		BankState placedState = null;
 		String failure = null;
 		// Only a failure that says the site IS this shape and cannot be placed is worth a NOTE:
 		// the gate is a shape test, and an ordinary bank-switch helper that reads a table in the
@@ -553,14 +783,21 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			}
 			targets.add(target);
 			bank = hit.mechValue();
+			placedHit = hit;
+			placedState = state;
 		}
 		if (targets.isEmpty()) {
 			if (failure == null) {
 				if (!out.unknownBank()) {
+					zp.silent.merge(out.indirectAfterMech() ? "no hit (target word unknown)" : "no jump reached", 1,
+						Integer::sum);
 					return Result.NONE;
 				}
 				failure = "the bank is not known at this site (the preamble leaves it unknown)";
 				noteWorthy = true;
+			}
+			if (!noteWorthy) {
+				zp.silent.merge(failure, 1, Integer::sum);
 			}
 			return noteWorthy ? declineZp(program, jsr, failure) : Result.NONE;
 		}
@@ -568,6 +805,8 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			return declineZp(program, jsr, "the thunk reaches " + targets.size() + " targets " + targets);
 		}
 		Address target = targets.iterator().next();
+		seedTable(program, ctx, thunk, zp, placedHit, out.windowReads().get(placedHit), banked,
+			window, placedState, dflt);
 		if (hasComputedRef(jsr, target)) {
 			return Result.NONE;
 		}

@@ -348,4 +348,122 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 		assertEquals(Set.of(bankAddr(2, 0x800e)), computedTargets(0xc8f8));
 		assertTrue(!declinedZp(0xc8d8) && !declinedZp(0xc8f8));
 	}
+
+	// ---- far-call table seeding (bead grm-m95.4) ----------------------------------------------
+
+	private static final String CODE = "a9 01 85 10 a5 10 60";
+
+	/**
+	 * Bank 2's table at $8001: {@code $8020, $0000 (hole), $8030, $8009}; the last entry is the
+	 * lowest pointer, so the table ends at $8009. Bank 3's: {@code $8020, $C100 (outside the
+	 * window), $8030}. Bank 1 has the same words as bank 2 but no site. One site per bank 2 and 3
+	 * places a target (c830: bank 2 offset 4 = entry 2; c850: bank 3 offset 0 = entry 0); every
+	 * target holds code in every bank.
+	 */
+	private void buildZpTables() throws Exception {
+		injectStrategies();
+		builder = newBuilder("Test", "6502:LE:16:default");
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory("PRG_LO", "0x8000", 0x4000);
+		builder.createMemory("PRG_HI", "0xC000", 0x4000);
+		for (int b = 1; b <= 3; b++) {
+			builder.createOverlayMemory("PRG_LO_B" + b, "0x8000", 0x4000);
+		}
+		program = builder.getProgram();
+		builder.setBytes(hex(0xd100), "20 30 d1 a4 58 b9 01 80 85 5a b9 02 80 85 5b 20 40 d1 60", true);
+		builder.setBytes(hex(0xd130), "a5 59 8d 08 80 60", true);
+		builder.setBytes(hex(0xd140), "6c 5a 00", true);
+		builder.setBytes(hex(0xc830), "a9 04 85 58 a9 02 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc850), "a9 00 85 58 a9 03 85 59 20 00 d1 60", true);
+		for (int b = 1; b <= 3; b++) {
+			String table = b == 3 ? "20 80 00 c1 30 80" : "20 80 00 00 30 80 09 80";
+			builder.setBytes(bankAddr(b, 0x8001).toString(), table, false);
+			for (long at : new long[] { 0x8020, 0x8030, 0x8009 }) {
+				builder.setBytes(bankAddr(b, at).toString(), CODE, false);
+			}
+		}
+		builder.setBytes(bankAddr(1, 0x9000).toString(), "a9 04 85 58 a9 02 85 59 20 00 d1 60", true);
+		// a wrapper that sets the parameters and calls the thunk, and a caller of the wrapper
+		builder.setBytes(hex(0xd200), "a9 04 85 58 a9 02 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc8a0), "20 00 d2 60", true);
+		inTx(program, "describe import", () -> {
+			program.setExecutableFormat(NesRomLoader.NAME);
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/nes-bandai-fcg.map");
+		});
+	}
+
+	@Test
+	public void aPlacedSiteSeedsTheRestOfItsBanksTable() throws Exception {
+		buildZpTables();
+		analyze();
+		assertEquals(Set.of(bankAddr(2, 0x8030)), computedTargets(0xc838));
+		for (long entry : new long[] { 0x8020, 0x8030, 0x8009 }) {
+			assertTrue("bank 2 $" + Long.toHexString(entry), isCode(bankAddr(2, entry)));
+		}
+		// the entries are words with a DATA reference to their targets and a comment naming them
+		assertEquals("word", program.getListing().getDataAt(bankAddr(2, 0x8001)).getDataType().getName());
+		boolean ref = false;
+		for (Reference r : program.getReferenceManager().getReferencesFrom(bankAddr(2, 0x8001))) {
+			ref |= r.getToAddress().equals(bankAddr(2, 0x8020)) && RefType.DATA.equals(r.getReferenceType());
+		}
+		assertTrue(ref);
+		String note = program.getListing().getComment(CommentType.EOL, bankAddr(2, 0x8007));
+		assertNotNull(note);
+		assertTrue(note, note.contains("entry 3 of bank $2"));
+	}
+
+	@Test
+	public void theHoleIsSkippedAndTheTableEndsAtItsLowestPointer() throws Exception {
+		buildZpTables();
+		analyze();
+		assertNull("the $0000 hole is not typed as a pointer to anything",
+			program.getListing().getComment(CommentType.EOL, bankAddr(2, 0x8003)));
+		// the table ends at $8009 (the lowest pointer): bytes from there on are code, not entries
+		assertTrue(isCode(bankAddr(2, 0x8009)));
+		assertNull(program.getListing().getDataAt(bankAddr(2, 0x8009)));
+	}
+
+	@Test
+	public void anEntryOutsideTheWindowEndsTheTable() throws Exception {
+		buildZpTables();
+		analyze();
+		assertEquals(Set.of(bankAddr(3, 0x8020)), computedTargets(0xc858));
+		assertTrue(!isCode(bankAddr(3, 0x8030)));
+	}
+
+	@Test
+	public void aBankWithNoEvidenceIsNotSeeded() throws Exception {
+		buildZpTables();
+		analyze();
+		for (long entry : new long[] { 0x8020, 0x8030, 0x8009 }) {
+			assertTrue("bank 1 $" + Long.toHexString(entry), !isCode(bankAddr(1, entry)));
+		}
+	}
+
+	/** A caller inside a banked overlay (dbz_datach's unreached banks) is placed like a fixed one. */
+	@Test
+	public void placesACallerThatLivesInABankedOverlay() throws Exception {
+		buildZpTables();
+		analyze();
+		Instruction jsr = program.getListing().getInstructionAt(bankAddr(1, 0x9008));
+		assertNotNull(jsr);
+		Set<Address> targets = new HashSet<>();
+		for (Reference ref : jsr.getReferencesFrom()) {
+			if (RefType.COMPUTED_CALL.equals(ref.getReferenceType())) {
+				targets.add(ref.getToAddress());
+			}
+		}
+		assertEquals(Set.of(bankAddr(2, 0x8030)), targets);
+	}
+
+	/** A wrapper that calls the thunk is not the thunk: its own caller gets no far-call reference. */
+	@Test
+	public void aWrapperOfTheThunkIsNotItself() throws Exception {
+		buildZpTables();
+		analyze();
+		assertTrue(computedTargets(0xc8a0).isEmpty());
+		assertEquals("the call inside the wrapper is the far call", Set.of(bankAddr(2, 0x8030)),
+			computedTargets(0xd208));
+	}
 }
