@@ -18,6 +18,7 @@ package retromachines.dispatch;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,7 @@ import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressIterator;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.listing.CommentType;
@@ -93,6 +95,12 @@ import retromachines.dataflow.PartialInterpreter6502;
  * A word outside the block the jump runs from is dropped: only that block's bytes are known to be
  * mapped (the SplitDispatch rule).
  *
+ * <p><b>Later arrivals</b>: code can be disassembled after a site was resolved (kicarus's six
+ * stubs into one {@code JMP ($00eb)} arrive in an order the analyzer does not control). When
+ * newly added instructions fall in a resolved site's backward walk, the run is repeated over the
+ * larger start set and the targets not yet referenced are added; nothing already added is
+ * removed, so the under-approximation contract holds (every target still comes from a run).
+ *
  * <p><b>Priority</b>: {@code CODE_ANALYSIS.after().after()}, after {@link
  * SplitDispatchTableAnalyzer} (which also skips a jump that already carries a computed
  * reference, so the order only matters for the sites each owns, never both).
@@ -103,6 +111,9 @@ public class CalleeFilledJumpPointerAnalyzer extends AbstractAnalyzer {
 	private static final String DESCRIPTION =
 		"Resolves a JMP (P) whose pointer a called routine fills from ROM data selected by " +
 			"constant register arguments, by running the code with unknown RAM (grm-gipk.42.2).";
+
+	/** Start of this analyzer's EOL comment on a site it resolved; also the revisit marker. */
+	private static final String OWN_PREFIX = "callee-filled pointer";
 
 	/** How many instructions back the reverse walk goes from the jump before a node is a start. */
 	static final int BACK_DEPTH = 10;
@@ -151,11 +162,88 @@ public class CalleeFilledJumpPointerAnalyzer extends AbstractAnalyzer {
 					IndirectJumpConstantPointer.pointerCell(site) + " (grm-gipk.42.2)",
 				"callee-filled pointer");
 		}
+		int extended = extendResolvedSites(program, set, monitor);
 		if (resolvedSites > 0) {
 			AnalyzerLog.info(this, "resolved " + resolvedTargets + " target(s) at " +
 				resolvedSites + " callee-filled indirect jump site(s)");
 		}
+		if (extended > 0) {
+			AnalyzerLog.info(this, "added " + extended + " target(s) to previously resolved " +
+				"callee-filled indirect jump site(s) reached by newly added code");
+		}
 		return true;
+	}
+
+	/**
+	 * Re-resolves the sites THIS analyzer resolved earlier (their EOL comment carries
+	 * {@link #OWN_PREFIX}) when {@code set} holds an instruction their backward walk now visits.
+	 * A stub that reaches the shared tail (kicarus's {@code a210}) can be disassembled after the
+	 * jump was first resolved from the stubs known then, and nothing else would ever look at the
+	 * site again: {@code added} skips a jump that carries a computed reference. Only targets the
+	 * site does not already reference are added, so an earlier answer is never lost, and a rerun
+	 * that is declined or finds nothing leaves the site as it was. A site whose computed
+	 * references came from another analyzer carries no such comment and is not touched.
+	 *
+	 * @return the number of references added
+	 */
+	private int extendResolvedSites(Program program, AddressSetView set, TaskMonitor monitor)
+			throws CancelledException {
+		Listing listing = program.getListing();
+		List<Address> prior = new ArrayList<>();
+		AddressIterator ci = listing.getCommentAddressIterator(CommentType.EOL, program.getMemory(),
+			true);
+		while (ci.hasNext()) {
+			monitor.checkCancelled();
+			Address a = ci.next();
+			String eol = listing.getComment(CommentType.EOL, a);
+			if (eol != null && eol.contains(OWN_PREFIX)) {
+				prior.add(a);
+			}
+		}
+		int added = 0;
+		for (Address a : prior) {
+			Instruction site = listing.getInstructionAt(a);
+			if (site == null || !IndirectJumpConstantPointer.isIndirectJumpSite(site) ||
+				!hasComputedReference(site)) {
+				continue;
+			}
+			List<Integer> starts = backwardStarts(listing, site);
+			if (starts == null || !anyIn(site.getMinAddress().getAddressSpace(), starts, set)) {
+				continue;
+			}
+			Set<Address> have = new HashSet<>();
+			for (Reference ref : site.getReferencesFrom()) {
+				if (ref.getReferenceType().isComputed()) {
+					have.add(ref.getToAddress());
+				}
+			}
+			Set<Address> targets = resolve(program, site);
+			int fresh = 0;
+			for (Address target : targets) {
+				if (!have.contains(target)) {
+					IndirectJumpConstantPointerAnalyzer.applyTarget(program, listing, site, target,
+						monitor);
+					fresh++;
+				}
+			}
+			if (fresh > 0) {
+				added += fresh;
+				AnalyzerCommentRecord.replaceOwn(program, a, CommentType.EOL,
+					"callee-filled pointer: " + (have.size() + fresh) + " target(s) of " +
+						IndirectJumpConstantPointer.pointerCell(site) + " (grm-gipk.42.2)",
+					OWN_PREFIX);
+			}
+		}
+		return added;
+	}
+
+	private static boolean anyIn(AddressSpace space, List<Integer> starts, AddressSetView set) {
+		for (int start : starts) {
+			if (set.contains(space.getAddress(start))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The targets {@code site}'s pointer can hold when it executes, plausible code in the jump's

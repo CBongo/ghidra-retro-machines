@@ -243,6 +243,13 @@ public final class DescriptorHints {
 	public static final String CELL_VALUES_PROPERTY = "Retro Machines.Cell Values";
 
 	/**
+	 * Program-info property carrying the game descriptor's top-level {@code pointer_tables} hint
+	 * (bead grm-hb6.29): JSON {@code {"source": <descriptor path>, "tables": [{start, block?,
+	 * count, stride, width, kind}]}}. Read by {@code PointerTableAnalyzer}.
+	 */
+	public static final String POINTER_TABLES_PROPERTY = "Retro Machines.Pointer Tables";
+
+	/**
 	 * Program-info property listing the entry points a loader knows are reached
 	 * <em>asynchronously</em> -- on this hardware family, the 6502 {@code NMI} and {@code IRQ}
 	 * vector targets. Space-separated {@link Address#toString()} tokens (space-qualified, so
@@ -619,6 +626,83 @@ public final class DescriptorHints {
 			problems.add(CELL_VALUES_PROPERTY + " is malformed (" + e.getMessage() +
 				"); no cell_values hint applied");
 			return new HashMap<>();
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------------
+	// Game-descriptor code-pointer tables (bead grm-hb6.29)
+	// ------------------------------------------------------------------
+
+	/** One {@code pointer_tables} entry: {@code count} words at {@code start + i*stride}. */
+	public record PointerTable(long start, String block, int count, int stride, int width,
+			String kind) {
+	}
+
+	/** The {@link #POINTER_TABLES_PROPERTY} value for {@code gameDescriptor}, or null when none. */
+	public static String formatPointerTables(JsonObject gameDescriptor, String source) {
+		if (gameDescriptor == null || !gameDescriptor.has("pointer_tables") ||
+			!gameDescriptor.get("pointer_tables").isJsonArray()) {
+			return null;
+		}
+		com.google.gson.JsonArray tables = new com.google.gson.JsonArray();
+		for (JsonElement el : gameDescriptor.getAsJsonArray("pointer_tables")) {
+			JsonObject in = el.getAsJsonObject();
+			JsonObject out = new JsonObject();
+			for (String k : new String[] { "start", "block", "count", "stride", "width", "kind" }) {
+				if (in.has(k)) {
+					out.add(k, in.get(k).deepCopy());
+				}
+			}
+			tables.add(out);
+		}
+		JsonObject root = new JsonObject();
+		root.addProperty("source", source);
+		root.add("tables", tables);
+		return root.toString();
+	}
+
+	/** Publishes {@code pointer_tables} when the resolved descriptor carries it. Both ROM loaders call this. */
+	public static void publishPointerTables(Options info, GameDescriptorRegistry.GameDescriptor gd,
+			MessageLog log) {
+		String hints = formatPointerTables(gd.doc(), gd.gmapPath());
+		if (hints != null) {
+			info.setString(POINTER_TABLES_PROPERTY, hints);
+			log.appendMsg("game descriptor " + gd.gmapPath() +
+				" asserts code-pointer tables (pointer_tables)");
+		}
+	}
+
+	/** The recorded pointer tables, or empty; malformed input is reported and ignored. */
+	public static List<PointerTable> parsePointerTables(Program program, List<String> problems) {
+		return parsePointerTables(programInfoString(program, POINTER_TABLES_PROPERTY), problems);
+	}
+
+	/** {@link #parsePointerTables(Program, List)} over the property text itself (pure; for tests). */
+	public static List<PointerTable> parsePointerTables(String spec, List<String> problems) {
+		List<PointerTable> out = new java.util.ArrayList<>();
+		if (spec == null || spec.isBlank()) {
+			return out;
+		}
+		try {
+			JsonObject root = JsonParser.parseString(spec).getAsJsonObject();
+			for (JsonElement el : root.getAsJsonArray("tables")) {
+				JsonObject o = el.getAsJsonObject();
+				int count = o.get("count").getAsInt();
+				int width = o.get("width").getAsInt();
+				int stride = o.has("stride") ? o.get("stride").getAsInt() : width;
+				if (count < 1 || width != 2 || stride < width) {
+					throw new IllegalArgumentException("bad count/width/stride");
+				}
+				out.add(new PointerTable(o.get("start").getAsLong(),
+					o.has("block") ? o.get("block").getAsString() : null, count, stride, width,
+					o.get("kind").getAsString()));
+			}
+		}
+		catch (RuntimeException e) {
+			problems.add(POINTER_TABLES_PROPERTY + " is malformed (" + e.getMessage() +
+				"); no pointer_tables hint applied");
+			return new java.util.ArrayList<>();
 		}
 		return out;
 	}

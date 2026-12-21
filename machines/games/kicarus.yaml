@@ -1,0 +1,49 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/kicarus.gmap.
+# docs/per-game-descriptors-design.md; bead grm-hb6.29 (hint), grm-gipk.6 (owner RE).
+#
+# WHY THIS FILE EXISTS. Kid Icarus (MMC1) bank 4 reaches its menu/input handlers only through a
+# two-level table: six stubs (a210/a217/a21e/a225/a232/a23a) call a3d7, which copies a 5-byte
+# record from $A17E.. into zero page and picks a word from an 8-word bit-handler table by the
+# first set bit of A; JMP ($00eb) at a22f dispatches. That is not statically resolvable, so the
+# handler set was never disassembled. The tables are pure code pointers, stated here.
+
+schema: 2
+
+game:
+  id: kicarus
+  title: "Kid Icarus (UE) (V1.0) [!]"
+  board: nes_mmc1
+  identity:
+    # PRG-slice SHA-256 (iNES header excluded), from the "REALROM prgsha256" line of
+    # tools/banktest/realrom/expected/kicarus.dump.
+    prg_sha256: "56f1fe3a7881b2e9d69cd33a0971b2f26247e964c3c7dd4a6019715425ff2256"
+    # Whole-file SHA-256, from the kicarus row of tools/banktest/realrom/manifest-gme.tsv.
+    file_sha256: "931786d6920dea7f9e183d907d3c4cff123197fcd14ae4066f1e817df32fd02f"
+  provenance: "Owner hand RE 2026-11-01 (human TODO 1.3), bytes re-checked against the pinned
+    image; bead grm-gipk.6."
+
+pointer_tables:
+  # Six 8-word bit-handler tables, bit 7 first: A1B0..A20F, one contiguous 48-word run.
+  - start: 0xA1B0
+    block: W8000_B4
+    count: 48
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "owner hand RE 2026-11-01, human TODO 1.3, bead grm-gipk.6: bit-handler tables rec0..rec5"
+  # Three more 8-word bit-handler tables: ABB7..ABE6 (24 words).
+  - start: 0xABB7
+    block: W8000_B4
+    count: 24
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "owner hand RE 2026-11-01, human TODO 1.3, bead grm-gipk.6: bit-handler tables rec6..rec9"
+  # Record defaults: 10 five-byte records at $A17E; the word at +2 is the default code target.
+  - start: 0xA180
+    block: W8000_B4
+    count: 10
+    stride: 5
+    width: 2
+    kind: code
+    provenance: "owner hand RE 2026-11-01, human TODO 1.3, bead grm-gipk.6: record default targets (+2 of each 5-byte record at $A17E)"

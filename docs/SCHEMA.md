@@ -1487,6 +1487,37 @@ forward value-set evaluation at the hinted set instead of every value. First use
 `00853b` runs with `X = $9f & $7f` in `{1,3}`, so its table reference moves to `$855e`, i.e.
 `table-1`). `ExportGameDescriptor.java` does not carry the key yet.
 
+### `pointer_tables` (bead `grm-hb6.29`)
+
+A top-level, processor-independent claim that a run of little-endian words holds CODE entry
+points (a dispatch table the analysis cannot resolve itself). First user:
+`machines/games/kicarus.yaml` (bank-4 bit-handler tables reached via `JMP ($00eb)`).
+
+```yaml
+pointer_tables:
+  - start: 0xA1B0          # first word, an offset in the block's space (or the base space)
+    block: W8000_B4        # optional; omitted = base space
+    count: 48              # words in the run, >= 1
+    stride: 2              # optional, default = width, must be >= width (5 = word in a record)
+    width: 2               # must be 2 for now
+    kind: code             # must be code for now
+    provenance: "owner hand RE ..."
+```
+
+Validation (`GameCompiler`): non-empty list; `start` `0..0xFFFFFF`; `block` the same grammar check
+as `symbols`; `count` `1..65535`; `stride` `width..255`; `width` and `kind` other than `2`/`code`
+are rejected with a message naming `grm-hb6.28` (the intended future shape is one hint with
+`kind: code|data` and `width: 2|3`); `provenance` non-blank; no other keys; unique `(block, start)`.
+Published by both ROM loaders as the `Retro Machines.Pointer Tables` program-info property
+(`DescriptorHints.publishPointerTables`).
+
+Consumer: `PointerTableAnalyzer` (priority just after `DISASSEMBLY`, re-applies on re-analysis; words or word arrays another analyzer already laid over an element are accepted).
+Per element it lays a `word`, adds a DATA reference to the target (resolved in the entry's block
+when the target is in that block's range, else the base space), disassembles the target and
+creates a function there unless one exists. The hint wins over existing instructions on the table
+bytes (cleared, logged). An unresolvable block or unmapped target is logged once and skipped.
+`ExportGameDescriptor.java` does not carry the key yet.
+
 ### Annotation layer and export (bead `grm-hb6.5`)
 
 A game descriptor may carry `symbols:` -- the machine-descriptor set shape (`set`, `default`,

@@ -16,6 +16,7 @@
 package retromachines.dispatch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -57,11 +58,24 @@ public class CalleeFilledJumpPointerAnalyzerTest extends AbstractBundledLanguage
 	}
 
 	private ProgramDB build(boolean gapStore) throws Exception {
+		return build(gapStore, false);
+	}
+
+	/** {@code deferEntry2}: the {@code LDX #$10 / BNE} entry (which jumps over the other one, so no
+	 *  run falls into it) is bytes, not yet code. */
+	private ProgramDB build(boolean gapStore, boolean deferEntry2) throws Exception {
 		builder = newBuilder("Test", LANG);
 		uninitializedRam(builder, ".ram", "0x0", 0x800);
 		builder.createMemory(".text", "0x8000", 0x8000);
 		String jump = gapStore ? "91 f0 6c e2 00" : "6c e2 00";
-		builder.setBytes("0x8000", "a2 10 d0 04 a2 20 d0 00 20 00 81 " + jump, true);
+		if (deferEntry2) {
+			builder.setBytes("0x8000", "a2 10 d0 04", false);
+			builder.setBytes("0x8004", "a2 20 d0 00", true);
+			builder.setBytes("0x8008", "20 00 81 " + jump, true);
+		}
+		else {
+			builder.setBytes("0x8000", "a2 10 d0 04 a2 20 d0 00 20 00 81 " + jump, true);
+		}
 		builder.setBytes("0x8100", "8d 4d 06 86 e4 a0 90 84 e5 a0 00 b1 e4 99 e0 00 c8 98 c9 04 d0 " +
 			"f5 a0 00 ad 4d 06 48 0e 4d 06 b0 0c c8 c8 98 c9 10 d0 f4 68 8d 4d 06 60 b1 e0 85 e2 c8 " +
 			"b1 e0 85 e3 4c 28 81", true);
@@ -132,5 +146,46 @@ public class CalleeFilledJumpPointerAnalyzerTest extends AbstractBundledLanguage
 		run(program);
 		assertTrue(targets(program, SITE + 2).isEmpty());
 		assertNull(program.getListing().getComment(CommentType.EOL, addr(SITE + 2)));
+	}
+
+	/** An entry disassembled after the jump was resolved adds its targets and keeps the earlier
+	 *  ones; the comment count is refreshed. */
+	@Test
+	public void revisitsResolvedSiteWhenLaterEntryArrives() throws Exception {
+		ProgramDB program = build(false, true);
+		run(program);
+		List<Long> first = targets(program, SITE);
+		assertEquals(9, first.size());
+		assertTrue(first.contains(0xa100L));
+		assertFalse(first.contains(0xa000L));
+		builder.disassemble("0x8000", 4, true);
+		CalleeFilledJumpPointerAnalyzer analyzer = new CalleeFilledJumpPointerAnalyzer();
+		inTx(program, "analyze2", () -> {
+			analyzer.added(program, new AddressSet(addr(0x8000), addr(0x8003)), TaskMonitor.DUMMY,
+				new MessageLog());
+		});
+		List<Long> expected = new ArrayList<>(first);
+		expected.add(0xa000L);
+		for (int i = 0; i < 8; i++) {
+			expected.add(0xa010L + 0x10 * i);
+		}
+		expected.sort(null);
+		assertEquals(expected, targets(program, SITE));
+		String eol = program.getListing().getComment(CommentType.EOL, addr(SITE));
+		assertTrue(eol, eol.startsWith("callee-filled pointer: 18 target(s)"));
+	}
+
+	/** Code added elsewhere does not rerun a resolved site. */
+	@Test
+	public void unrelatedAdditionLeavesResolvedSiteAlone() throws Exception {
+		ProgramDB program = build(false);
+		run(program);
+		List<Long> before = targets(program, SITE);
+		CalleeFilledJumpPointerAnalyzer analyzer = new CalleeFilledJumpPointerAnalyzer();
+		inTx(program, "analyze2", () -> {
+			analyzer.added(program, new AddressSet(addr(0xa000), addr(0xa000)), TaskMonitor.DUMMY,
+				new MessageLog());
+		});
+		assertEquals(before, targets(program, SITE));
 	}
 }

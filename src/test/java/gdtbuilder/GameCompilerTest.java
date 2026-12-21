@@ -173,6 +173,54 @@ public class GameCompilerTest {
 			"  - cell: 1\n    values: [2]" + p + "\n", "listed twice");
 	}
 
+	private static final String PTRS_OK = """
+		pointer_tables:
+		  - start: 0xA180
+		    block: W8000_B4
+		    count: 10
+		    stride: 5
+		    width: 2
+		    kind: code
+		    provenance: "owner RE"
+		""";
+
+	@Test
+	public void compilesPointerTables() throws Exception {
+		JsonObject doc = compile("ptrs", validYaml() + PTRS_OK);
+		JsonObject e = doc.getAsJsonArray("pointer_tables").get(0).getAsJsonObject();
+		assertEquals(0xA180, e.get("start").getAsInt());
+		assertEquals("W8000_B4", e.get("block").getAsString());
+		assertEquals(10, e.get("count").getAsInt());
+		assertEquals(5, e.get("stride").getAsInt());
+		assertEquals("code", e.get("kind").getAsString());
+		JsonObject d = compile("ptrs2", validYaml() + "pointer_tables:\n  - { start: 0x9000, count: 3, " +
+			"width: 2, kind: code, provenance: p }\n").getAsJsonArray("pointer_tables").get(0)
+			.getAsJsonObject();
+		assertEquals(2, d.get("stride").getAsInt());
+		assertTrue(!d.has("block"));
+	}
+
+	@Test
+	public void pointerTablesRejections() throws Exception {
+		String v = validYaml();
+		String ok = "start: 1, count: 2, width: 2, kind: code, provenance: p";
+		expectError("pempty", v + "pointer_tables: []\n", "non-empty list");
+		expectError("punk", v + "pointer_tables:\n  - { " + ok + ", extra: 1 }\n", "unknown key");
+		expectError("pnostart", v + "pointer_tables:\n  - { count: 2, width: 2, kind: code, provenance: p }\n",
+			"missing required 'start:'");
+		expectError("pcount0", v + "pointer_tables:\n  - { start: 1, count: 0, width: 2, kind: code, provenance: p }\n",
+			"'count:'");
+		expectError("pwidth3", v + "pointer_tables:\n  - { start: 1, count: 2, width: 3, kind: code, provenance: p }\n",
+			"grm-hb6.28");
+		expectError("pkinddata", v + "pointer_tables:\n  - { start: 1, count: 2, width: 2, kind: data, provenance: p }\n",
+			"grm-hb6.28");
+		expectError("pstride1", v + "pointer_tables:\n  - { " + ok + ", stride: 1 }\n", "at least the width");
+		expectError("pblock", v + "pointer_tables:\n  - { " + ok + ", block: W8000_B05 }\n", "overlay suffix");
+		expectError("pnoprov", v + "pointer_tables:\n  - { start: 1, count: 2, width: 2, kind: code }\n",
+			"provenance");
+		expectError("pdup", v + "pointer_tables:\n  - { " + ok + " }\n  - { " + ok + " }\n", "listed twice");
+	}
+
 	@Test
 	public void emptyFixedAfterInitIsRejected() throws Exception {
 		expectError("fixedempty", validYaml().replace("initial_state: { prg_mode: 1 }",

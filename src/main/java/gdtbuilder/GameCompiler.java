@@ -165,6 +165,10 @@ public class GameCompiler {
 		if (cellValues != null) {
 			gameDoc.put("cell_values", cellValues);
 		}
+		List<Map<String, Object>> pointerTables = buildPointerTables(descriptor);
+		if (pointerTables != null) {
+			gameDoc.put("pointer_tables", pointerTables);
+		}
 		List<Map<String, Object>> symbols = buildSymbols(descriptor);
 		if (symbols != null) {
 			gameDoc.put("symbols", symbols);
@@ -712,6 +716,110 @@ public class GameCompiler {
 			Map<String, Object> e = new LinkedHashMap<>();
 			e.put("cell", cell);
 			e.put("values", new ArrayList<>(values));
+			e.put("provenance", prov);
+			out.add(e);
+		}
+		return out;
+	}
+
+	// ---- pointer_tables: code-pointer word tables (bead grm-hb6.29) ----
+
+	/**
+	 * {@code pointer_tables: [{start, [block], count, [stride], width, kind, provenance}]} -- a
+	 * run of {@code count} little-endian pointer words at {@code start + i*stride}, each a code
+	 * entry. Only {@code width: 2} and {@code kind: code} exist today; the intended future shape
+	 * (kind code|data, width 2|3) is grm-hb6.28, so other values are rejected naming it.
+	 * {@code stride} defaults to {@code width} and must be at least that. Unique per
+	 * (block, start). Processor-independent, like {@code cell_values:}.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildPointerTables(Map<String, Object> descriptor) {
+		Object obj = descriptor.get("pointer_tables");
+		if (obj == null) {
+			return null;
+		}
+		if (!(obj instanceof List) || ((List<Object>) obj).isEmpty()) {
+			throw new IllegalArgumentException("descriptor 'pointer_tables:' must be a non-empty list");
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		Set<String> seen = new LinkedHashSet<>();
+		for (Object eo : (List<Object>) obj) {
+			if (!(eo instanceof Map)) {
+				throw new IllegalArgumentException("each 'pointer_tables:' item must be a mapping");
+			}
+			Map<String, Object> entry = (Map<String, Object>) eo;
+			String ctx = "pointer_tables item";
+			for (String key : entry.keySet()) {
+				if (!Set.of("start", "block", "count", "stride", "width", "kind", "provenance")
+					.contains(key)) {
+					throw new IllegalArgumentException(ctx + " has unknown key '" + key +
+						"' (start, block, count, stride, width, kind, provenance)");
+				}
+			}
+			Object startObj = entry.get("start");
+			if (startObj == null) {
+				throw new IllegalArgumentException(ctx + " is missing required 'start:'");
+			}
+			if (!(startObj instanceof Integer) && !(startObj instanceof Long)) {
+				throw new IllegalArgumentException(
+					ctx + ": 'start:' must be an integer address, got: " + startObj);
+			}
+			long start = ((Number) startObj).longValue();
+			if (start < 0 || start > 0xFFFFFFL) {
+				throw new IllegalArgumentException(
+					ctx + ": 'start:' " + start + " is outside 0..0xFFFFFF");
+			}
+			ctx = "pointer_tables item (start " + start + ")";
+			String block = optionalBlock(entry, ctx);
+			Object countObj = entry.get("count");
+			if (!(countObj instanceof Integer) && !(countObj instanceof Long)) {
+				throw new IllegalArgumentException(ctx + ": 'count:' must be an integer >= 1");
+			}
+			long count = ((Number) countObj).longValue();
+			if (count < 1 || count > 0xFFFF) {
+				throw new IllegalArgumentException(ctx + ": 'count:' " + count + " is outside 1..65535");
+			}
+			Object widthObj = entry.get("width");
+			if (!(widthObj instanceof Integer) || (Integer) widthObj != 2) {
+				throw new IllegalArgumentException(ctx + ": 'width:' must be 2 (3-byte long " +
+					"pointers are not supported yet; see grm-hb6.28), got: " + widthObj);
+			}
+			int width = 2;
+			Object kindObj = entry.get("kind");
+			if (!"code".equals(kindObj)) {
+				throw new IllegalArgumentException(ctx + ": 'kind:' must be 'code' (data " +
+					"pointer tables are not supported yet; see grm-hb6.28), got: " + kindObj);
+			}
+			long stride = width;
+			if (entry.containsKey("stride")) {
+				Object so = entry.get("stride");
+				if (!(so instanceof Integer) && !(so instanceof Long)) {
+					throw new IllegalArgumentException(ctx + ": 'stride:' must be an integer");
+				}
+				stride = ((Number) so).longValue();
+				if (stride < width || stride > 0xFF) {
+					throw new IllegalArgumentException(ctx + ": 'stride:' " + stride +
+						" must be at least the width (" + width + ") and at most 255");
+				}
+			}
+			if (!seen.add((block != null ? block : "") + "@" + start)) {
+				throw new IllegalArgumentException(
+					"pointer_tables: (block, start) " + (block != null ? block : "<base>") +
+						"@" + start + " listed twice");
+			}
+			Object prov = entry.get("provenance");
+			if (!(prov instanceof String) || ((String) prov).isBlank()) {
+				throw new IllegalArgumentException(ctx + " needs a non-empty string 'provenance:'");
+			}
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("start", start);
+			if (block != null) {
+				e.put("block", block);
+			}
+			e.put("count", count);
+			e.put("stride", stride);
+			e.put("width", width);
+			e.put("kind", "code");
 			e.put("provenance", prov);
 			out.add(e);
 		}

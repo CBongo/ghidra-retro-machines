@@ -18,8 +18,8 @@ REALROM block WC000 c000-ffff overlay=false
 REALROM count blocks.total 13
 REALROM count blocks.overlay 7
 REALROM count refs.intoOverlay.retargeted 2
-REALROM count refs.intoOverlay.intraOverlay 217
-REALROM count instrs.inOverlay 685
+REALROM count refs.intoOverlay.intraOverlay 330
+REALROM count instrs.inOverlay 974
 REALROM count bankComments 10
 REALROM count warnings 3
 REALROM count notes 4
@@ -42,8 +42,11 @@ REALROM sample.ref a02f -> W8000_B4::a02b CONDITIONAL_JUMP primary=true
 REALROM sample.ref a0fd -> W8000_B4::a2cd UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref a215 -> W8000_B4::a22c CONDITIONAL_JUMP primary=true
 REALROM sample.ref a21c -> W8000_B4::a22c CONDITIONAL_JUMP primary=true
+REALROM sample.ref a223 -> W8000_B4::a22c CONDITIONAL_JUMP primary=true
+REALROM sample.ref a22a -> W8000_B4::a22c CONDITIONAL_JUMP primary=true
 REALROM sample.ref a22c -> W8000_B4::a3d7 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref a22f -> W8000_B4::a217 COMPUTED_CALL primary=true
+REALROM sample.ref a22f -> W8000_B4::a217 COMPUTED_CALL primary=false
+REALROM sample.ref a22f -> W8000_B4::a225 COMPUTED_CALL primary=true
 REALROM sample.ref a22f -> W8000_B4::a404 COMPUTED_CALL primary=false
 REALROM sample.ref a22f -> W8000_B4::a423 COMPUTED_CALL primary=false
 REALROM sample.ref a22f -> W8000_B4::a42a COMPUTED_CALL primary=false
@@ -58,10 +61,7 @@ REALROM sample.ref a22f -> W8000_B4::a4a9 COMPUTED_CALL primary=false
 REALROM sample.ref a22f -> W8000_B4::a4b8 COMPUTED_CALL primary=false
 REALROM sample.ref a22f -> W8000_B4::a4be COMPUTED_CALL primary=false
 REALROM sample.ref a22f -> W8000_B4::a4c4 COMPUTED_CALL primary=false
-REALROM sample.ref a237 -> W8000_B4::a22c UNCONDITIONAL_CALL primary=true
-REALROM sample.ref a247 -> W8000_B4::a3d7 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref a24a -> W8000_B4::ac0d UNCONDITIONAL_CALL primary=true
-REALROM sample.ref.truncated 25 of 219
+REALROM sample.ref.truncated 25 of 332
 REALROM sample.warn c134 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c17f whose bank argument could not be recovered at this call site
 REALROM sample.warn c143 [CopyLoopAnalyzer] copy RAM:0000 -> RAM:7f00 not materialized: the source is RAM, whose contents exist only at runtime, so there is nothing static to place
 REALROM sample.warn c872 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c17f whose bank argument could not be recovered at this call site

@@ -317,6 +317,7 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		log.appendMsg("game descriptor resolved: " + gd.gmapPath() + " ('" + gd.id() + "')");
 		publishW65816Hints(info, gd, log);
 		DescriptorHints.publishCellValues(info, gd, log); // grm-9nxj.41.6
+		DescriptorHints.publishPointerTables(info, gd, log); // grm-hb6.29
 	}
 
 	/** Publishes {@code w65816.dp_page_aligned} (a claim, so only a literal true counts). */
