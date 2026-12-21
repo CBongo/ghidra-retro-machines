@@ -32,6 +32,8 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.FlowType;
 
+import retromachines.w65816.dispatch.W65816FarCall;
+
 /**
  * What a stretch of 65816 code does with the M and X width flags, read off the listing (bead
  * grm-9nxj.5.3). The 65816 decodes an accumulator immediate as one or two bytes depending on M,
@@ -284,7 +286,13 @@ public final class W65816WidthEffects {
 				continue;
 			}
 			FlowType ft = in.getFlowType();
-			if (ft.isCall() && !ft.isComputed() && ft.isTerminal() && W65816Shapes.pushesNothing(in)) {
+			// A far call not yet overridden into a call (grm-9nxj.33): PHK / PER r / JML f is a
+			// call returning to r + 1, not a jump into f. F-Zero $00:D1F0 PHP / SEP #$30 / PHK /
+			// PER / JML, then PLP / RTS at the pushed return: walked as a jump, the callee's RTL
+			// at M=1 became D1F0's exit. Until the continuation is decoded the path ends there.
+			Address farReturn = ft.isComputed() ? null : W65816FarCall.pendingContinuation(in);
+			if (farReturn == null && ft.isCall() && !ft.isComputed() && ft.isTerminal() &&
+				W65816Shapes.pushesNothing(in)) {
 				// A JMP a CALL_RETURN override made terminal is still a jump: walk on with this
 				// path's PHP stack (grm-9nxj.54). F-Zero $03:94D8 PHP / ... / JMP $95D6 into a
 				// PLP / RTL that, summarized alone, pulled a status it never saw.
@@ -293,7 +301,7 @@ public final class W65816WidthEffects {
 				}
 				continue;
 			}
-			if (ft.isCall() && !ft.isComputed() && ft.isTerminal()) {
+			if (farReturn == null && ft.isCall() && !ft.isComputed() && ft.isTerminal()) {
 				// A tail call: this path returns wherever the callee does, with what it leaves.
 				for (Address t : in.getFlows()) {
 					Effect ce = inProgress.contains(t) ? null : effect(t);
@@ -315,10 +323,11 @@ public final class W65816WidthEffects {
 			// A computed jump whose targets analysis resolved is followed into them like a direct
 			// one (grm-9nxj.53: F-Zero's far-call callees dispatch through JMP ($8077,X) into
 			// handlers that each return); unresolved, the path ends here.
-			if (ft.isTerminal() || (ft.isComputed() && ft.isJump() && in.getFlows().length == 0)) {
+			if (farReturn == null &&
+				(ft.isTerminal() || (ft.isComputed() && ft.isJump() && in.getFlows().length == 0))) {
 				continue;
 			}
-			if (ft.isCall() && !ft.isComputed()) {
+			if (farReturn != null || (ft.isCall() && !ft.isComputed())) {
 				// A direct call: what the callee needs counts while the flag is still inherited
 				// here, and the flag afterwards is what the callee leaves (CT $C1:03F1 starts
 				// with JSR $104E, which needs M=1 -- the continuation needs it through the call).
@@ -341,7 +350,7 @@ public final class W65816WidthEffects {
 							ce.x().exit() + ") leaves unknown", m, x);
 					}
 				}
-				Address next = in.getFallThrough();
+				Address next = farReturn != null ? farReturn : in.getFallThrough();
 				if (next != null) {
 					for (int mv : states(mAfter)) {
 						for (int xv : states(xAfter)) {

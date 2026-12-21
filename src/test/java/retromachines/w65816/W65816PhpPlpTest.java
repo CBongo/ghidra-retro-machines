@@ -177,6 +177,37 @@ public class W65816PhpPlpTest extends AbstractProgramTest {
 		assertEquals(W65816WidthEffects.INHERITED, e.m().exit());
 	}
 
+	/**
+	 * F-Zero {@code $00:D1F0} (grm-9nxj.33): {@code PHP / SEP #$30 / PHK / PER / JML f}, then
+	 * {@code PLP / RTS} at the pushed return. Before the far-call override the JML is a terminal
+	 * (CALL_RETURN) jump, and walked as one the callee's RTL at M=1 was taken as this routine's
+	 * exit. As a call returning to the PER's target + 1, the PLP restores the caller's width.
+	 */
+	@Test
+	public void farCallThroughAPushedReturnIsACallNotAJump() throws Exception {
+		builder.createMemory("bank1", "0x18000", 0x100);
+		setContext("0x18000", "0x180ff", "ctx_EF", 0);
+		// $8100: PHP ; SEP #$30 ; PHK ; PER $810A ; JML $01:8000    $810B: PLP ; RTS
+		builder.setBytes("0x8100", "08 e2 30 4b 62 03 00 5c 00 80 01 28 60", false);
+		builder.setBytes("0x18000", "6b", false);                  // RTL
+		builder.disassemble("0x8100", 11, true);
+		builder.disassemble("0x18000", 1, true);
+		inTx(program, "override", () -> program.getListing().getInstructionAt(addr("0x8107"))
+				.setFlowOverride(ghidra.program.model.listing.FlowOverride.CALL_RETURN));
+		assertNull("precondition: the continuation is not decoded yet",
+			program.getListing().getInstructionAt(addr("0x810b")));
+
+		W65816WidthEffects fx = new W65816WidthEffects(program);
+		assertEquals("undecoded continuation: the path ends, the callee's RTL is not our exit",
+			W65816WidthEffects.NO_RETURN, fx.effect(addr("0x8100")).m().exit());
+
+		builder.disassemble("0x810b", 2, true);
+		fx.invalidate();
+		W65816WidthEffects.Effect e = fx.effect(addr("0x8100"));
+		assertEquals(W65816WidthEffects.INHERITED, e.m().exit());
+		assertEquals(W65816WidthEffects.INHERITED, e.x().exit());
+	}
+
 	/** The pairing walks back over an inner bracket to the PHP the outer PLP pulls. */
 	@Test
 	public void pairingSkipsAnInnerBracket() throws Exception {

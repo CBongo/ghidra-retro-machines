@@ -126,6 +126,22 @@ public final class W65816FarCall {
 		return m.equalsIgnoreCase("PEA") || m.equalsIgnoreCase("PER");
 	}
 
+	/**
+	 * The continuation of {@code ins} when it has the far-call shape but no fall-through yet --
+	 * the terminal jump it is before {@link W65816FarCallContinuationAnalyzer} overrides it, or
+	 * runs at all -- else null. For a walker that must treat the jump as a call returning there
+	 * even in an analysis pass that precedes the override (grm-9nxj.33: the width effect walk
+	 * otherwise took the far callee's {@code RTL} as the caller's own exit). Shape only, like
+	 * {@link #shape}: the address may not be decoded yet.
+	 */
+	public static Address pendingContinuation(Instruction ins) {
+		if (ins.getFallThrough() != null) {
+			return null;
+		}
+		Shape s = shape(ins.getProgram().getListing(), ins);
+		return s == null ? null : s.fall();
+	}
+
 	/** Whether {@code ins} is a far-call jump the continuation analyzer turned into a call. */
 	public static boolean isOverridden(Instruction ins) {
 		return ins.getFlowOverride() == FlowOverride.CALL &&
