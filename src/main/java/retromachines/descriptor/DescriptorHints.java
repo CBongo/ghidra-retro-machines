@@ -235,7 +235,8 @@ public final class DescriptorHints {
 
 	/**
 	 * Program-info property carrying the game descriptor's top-level {@code cell_values} hint
-	 * (bead grm-9nxj.41.6): JSON {@code {"source": <descriptor path>, "cells": [{cell, values}]}},
+	 * (bead grm-9nxj.41.6): JSON {@code {"source": <descriptor path>, "cells": [{cell, values,
+	 * provenance}]}} (provenance for the exporter only, grm-hb6.34),
 	 * each entry the claim "RAM cell {@code cell} only ever holds a value in {@code values}"
 	 * program-wide. Processor-independent (a byte cell per entry); written by both ROM loaders,
 	 * read by {@link #parseCellValues}. Absent when the descriptor states none.
@@ -245,7 +246,8 @@ public final class DescriptorHints {
 	/**
 	 * Program-info property carrying the game descriptor's top-level {@code pointer_tables} hint
 	 * (bead grm-hb6.29): JSON {@code {"source": <descriptor path>, "tables": [{start, block?,
-	 * count, stride, width, kind}]}}. Read by {@code PointerTableAnalyzer}.
+	 * count, stride, width, kind, provenance}]}}. Read by {@code PointerTableAnalyzer}; provenance is
+	 * carried for the exporter only (grm-hb6.34).
 	 */
 	public static final String POINTER_TABLES_PROPERTY = "Retro Machines.Pointer Tables";
 
@@ -570,6 +572,9 @@ public final class DescriptorHints {
 			JsonObject out = new JsonObject();
 			out.add("cell", in.get("cell"));
 			out.add("values", in.get("values").deepCopy());
+			if (in.has("provenance")) {
+				out.add("provenance", in.get("provenance")); // for export (grm-hb6.34)
+			}
 			cells.add(out);
 		}
 		JsonObject root = new JsonObject();
@@ -649,7 +654,8 @@ public final class DescriptorHints {
 		for (JsonElement el : gameDescriptor.getAsJsonArray("pointer_tables")) {
 			JsonObject in = el.getAsJsonObject();
 			JsonObject out = new JsonObject();
-			for (String k : new String[] { "start", "block", "count", "stride", "width", "kind" }) {
+			for (String k : new String[] { "start", "block", "count", "stride", "width", "kind",
+				"provenance" }) {
 				if (in.has(k)) {
 					out.add(k, in.get(k).deepCopy());
 				}

@@ -95,6 +95,9 @@ import retromachines.nes.NesBoardRegistry;
  * <li><b>{@code banking.switch_sites}:</b> the site hints the descriptor in force stated, copied
  * verbatim (bead grm-hb6.4), including the optional {@code bank:} value hint (grm-hb6.20). Bank-switch sites the analysis itself recovered are NOT exported:
  * they are analysis output, not a human fact.</li>
+ * <li><b>{@code cell_values}, {@code pointer_tables}:</b> the top-level hints the descriptor in
+ * force stated, copied verbatim with provenance from their program properties (bead
+ * grm-hb6.34). A property recorded before provenance was carried is reported, not exported.</li>
  * </ul>
  *
  * <p>The consumer ({@code DescriptorAnnotationAnalyzer}) applies entries as {@code IMPORTED},
@@ -347,6 +350,12 @@ public final class GameDescriptorExporter {
 		if (!banking.isEmpty()) {
 			doc.put("banking", banking);
 		}
+		// grm-hb6.34: the top-level, processor-independent hints, carried verbatim like
+		// banking.switch_sites (an overlay shadows the curated file wholesale).
+		putVerbatimTopLevel(doc, skipped, program, DescriptorHints.CELL_VALUES_PROPERTY,
+			"cell_values", "cells", "cell");
+		putVerbatimTopLevel(doc, skipped, program, DescriptorHints.POINTER_TABLES_PROPERTY,
+			"pointer_tables", "tables", "start");
 		if (!entries.isEmpty()) {
 			Map<String, Object> set = new LinkedHashMap<>();
 			set.put("set", SET_NAME);
@@ -436,6 +445,50 @@ public final class GameDescriptorExporter {
 			return new ArrayList<>();
 		}
 		return out;
+	}
+
+	/**
+	 * Copies a top-level hint list ({@code cell_values}, {@code pointer_tables}; bead grm-hb6.34)
+	 * verbatim from the program property the loader recorded: each entry's keys in recorded
+	 * order, {@code hexKey} as a hex address, numbers as ints, lists recursively. Every entry
+	 * must carry its {@code provenance} (properties written before grm-hb6.34 do not, and the
+	 * compiler requires it); otherwise, or when the property is malformed, nothing is carried and
+	 * the reason goes to {@code skipped} -- never a partial list.
+	 */
+	private static void putVerbatimTopLevel(Map<String, Object> doc, List<String> skipped,
+			Program program, String property, String yamlKey, String arrayKey, String hexKey) {
+		String spec = DescriptorHints.programInfoString(program, property);
+		if (spec == null || spec.isBlank()) {
+			return;
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		try {
+			JsonObject root = JsonParser.parseString(spec).getAsJsonObject();
+			for (JsonElement el : root.getAsJsonArray(arrayKey)) {
+				JsonObject o = el.getAsJsonObject();
+				if (!o.has("provenance")) {
+					skipped.add(yamlKey + " not carried: the " + property + " property predates " +
+						"recorded provenance (re-import to record it)");
+					return;
+				}
+				Map<String, Object> e = new LinkedHashMap<>();
+				for (Map.Entry<String, JsonElement> member : o.entrySet()) {
+					String k = member.getKey();
+					e.put(k, k.equals(hexKey)
+							? new HexInt(member.getValue().getAsLong())
+							: structuredValue(k, member.getValue()));
+				}
+				out.add(e);
+			}
+		}
+		catch (RuntimeException e) {
+			skipped.add(yamlKey + " not carried: the " + property + " property is malformed (" +
+				e.getMessage() + ")");
+			return;
+		}
+		if (!out.isEmpty()) {
+			doc.put(yamlKey, out);
+		}
 	}
 
 	/**

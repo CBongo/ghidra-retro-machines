@@ -48,8 +48,8 @@ public class DescriptorCellValuesTest {
 		assertEquals("games/x.gmap", root.get("source").getAsString());
 		JsonArray cells = root.getAsJsonArray("cells");
 		assertEquals(2, cells.size());
-		assertTrue("provenance is not carried into the property",
-			!cells.get(0).getAsJsonObject().has("provenance"));
+		assertTrue("provenance rides along for the exporter (grm-hb6.34)",
+			cells.get(0).getAsJsonObject().has("provenance"));
 
 		List<String> problems = new ArrayList<>();
 		Map<Long, Set<Integer>> parsed = DescriptorHints.parseCellValues(spec, problems);

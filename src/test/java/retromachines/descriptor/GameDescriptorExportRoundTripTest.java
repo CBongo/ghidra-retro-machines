@@ -318,6 +318,66 @@ public class GameDescriptorExportRoundTripTest extends AbstractBundledLanguageTe
 		assertEquals(published, DescriptorHints.formatShadowCommits(curated, "curated.gmap"));
 	}
 
+	/**
+	 * grm-hb6.34: the top-level {@code cell_values} and {@code pointer_tables} hints survive
+	 * export -> compile (both dispositions) -> the loader's own re-publication, provenance included.
+	 */
+	@Test
+	public void cellValuesAndPointerTablesSurviveTheRoundTrip() throws Exception {
+		JsonObject descriptor = JsonParser.parseString("""
+				{ "schema": 2,
+				  "cell_values": [ { "cell": 159, "values": [0, 1, 129], "provenance": "census" } ],
+				  "pointer_tables": [
+				    { "start": 32784, "block": "PRG_LO_B1", "count": 4, "stride": 5, "width": 2,
+				      "kind": "code", "provenance": "hand RE" },
+				    { "start": 4096, "count": 1, "stride": 2, "width": 2, "kind": "code",
+				      "provenance": "p" } ] }
+				""").getAsJsonObject();
+		String cells = DescriptorHints.formatCellValues(descriptor, "curated.gmap");
+		String tables = DescriptorHints.formatPointerTables(descriptor, "curated.gmap");
+		ProgramBuilder b = newBuilder();
+		ProgramDB src = b.getProgram();
+		edit(src, () -> {
+			var info = src.getOptions(ghidra.program.model.listing.Program.PROGRAM_INFO);
+			info.setString(DescriptorHints.CELL_VALUES_PROPERTY, cells);
+			info.setString(DescriptorHints.POINTER_TABLES_PROPERTY, tables);
+		});
+
+		GameDescriptorExporter.Result result =
+			GameDescriptorExporter.export(src, request(Map.of("prg_mode", 0)));
+		assertTrue(result.yaml(), result.yaml().contains("cell: 0x009F"));
+		assertTrue(result.yaml(), result.yaml().contains("start: 0x8010"));
+		assertTrue(result.skipped().toString(), result.skipped().isEmpty());
+
+		File overlay = new File(tmp.getRoot(), "toplevel.yaml");
+		Files.writeString(overlay.toPath(), result.yaml());
+		GameCompiler.CompileResult overlayResult = GameCompiler.compileOverlay(overlay);
+		assertTrue(overlayResult.errors().toString(), overlayResult.ok());
+		File gmap = new File(tmp.getRoot(), "toplevel.gmap");
+		GameCompiler.main(new String[] { overlay.getPath(), gmap.getPath() });
+		JsonObject curated = JsonParser.parseString(Files.readString(gmap.toPath()))
+				.getAsJsonObject();
+		assertEquals(curated, new Gson().toJsonTree(overlayResult.gameDoc()).getAsJsonObject());
+
+		assertEquals(cells, DescriptorHints.formatCellValues(curated, "curated.gmap"));
+		assertEquals(tables, DescriptorHints.formatPointerTables(curated, "curated.gmap"));
+	}
+
+	/** A property recorded before grm-hb6.34 has no provenance: reported, never exported invalid. */
+	@Test
+	public void topLevelHintWithoutProvenanceIsReportedNotExported() throws Exception {
+		ProgramBuilder b = newBuilder();
+		ProgramDB src = b.getProgram();
+		edit(src, () -> src.getOptions(ghidra.program.model.listing.Program.PROGRAM_INFO)
+				.setString(DescriptorHints.CELL_VALUES_PROPERTY,
+					"{\"source\":\"old.gmap\",\"cells\":[{\"cell\":159,\"values\":[1]}]}"));
+		GameDescriptorExporter.Result result =
+			GameDescriptorExporter.export(src, request(Map.of("prg_mode", 0)));
+		assertFalse(result.yaml(), result.yaml().contains("cell_values"));
+		assertEquals(result.skipped().toString(), 1, result.skipped().size());
+		assertTrue(result.skipped().get(0).contains("re-import"));
+	}
+
 	/** No recorded hint, no exported key -- the exporter never derives one. */
 	@Test
 	public void noRecordedHintExportsNoIdentifyingOffsets() throws Exception {

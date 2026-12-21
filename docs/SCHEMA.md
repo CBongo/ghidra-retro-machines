@@ -1477,7 +1477,7 @@ Validation (`GameCompiler`): a non-empty list; `cell` an integer `0..0xFFFFFF`, 
 entries; `values` a non-empty list of integers `0..255` (byte cells only), emitted sorted and
 de-duplicated; `provenance` a non-blank string; no other keys. Both `NesRomLoader` and
 `SnesRomLoader` publish it as the `Retro Machines.Cell Values` program-info property
-(`DescriptorHints.publishCellValues` / `parseCellValues`; provenance stays in the descriptor).
+(`DescriptorHints.publishCellValues` / `parseCellValues`; provenance rides along for the exporter only).
 
 It is a claim, not a checked fact: nothing cross-checks it against the cell's writers (per-game
 hints win over autodetection). Today's consumer is `IndexLoopRange`'s nonzero-init proof (the
@@ -1485,7 +1485,7 @@ lo-only re-anchor of `IndexedDataRangeAnalyzer`): a byte load from a hinted cell
 forward value-set evaluation at the hinted set instead of every value. First user:
 `machines/games/w_fzero.yaml` (F-Zero, `$9f` in `{0,1,2,3,$81,$83}`: the second loop at
 `00853b` runs with `X = $9f & $7f` in `{1,3}`, so its table reference moves to `$855e`, i.e.
-`table-1`). `ExportGameDescriptor.java` does not carry the key yet.
+`table-1`). `ExportGameDescriptor.java` carries the key verbatim, provenance included (`grm-hb6.34`).
 
 ### `pointer_tables` (bead `grm-hb6.29`)
 
@@ -1509,14 +1509,14 @@ as `symbols`; `count` `1..65535`; `stride` `width..255`; `width` and `kind` othe
 are rejected with a message naming `grm-hb6.28` (the intended future shape is one hint with
 `kind: code|data` and `width: 2|3`); `provenance` non-blank; no other keys; unique `(block, start)`.
 Published by both ROM loaders as the `Retro Machines.Pointer Tables` program-info property
-(`DescriptorHints.publishPointerTables`).
+(`DescriptorHints.publishPointerTables`; provenance rides along for the exporter only).
 
 Consumer: `PointerTableAnalyzer` (priority just after `DISASSEMBLY`, re-applies on re-analysis; words or word arrays another analyzer already laid over an element are accepted).
 Per element it lays a `word`, adds a DATA reference to the target (resolved in the entry's block
 when the target is in that block's range, else the base space), disassembles the target and
 creates a function there unless one exists. The hint wins over existing instructions on the table
 bytes (cleared, logged). An unresolvable block or unmapped target is logged once and skipped.
-`ExportGameDescriptor.java` does not carry the key yet.
+`ExportGameDescriptor.java` carries the key verbatim, provenance included (`grm-hb6.34`).
 
 ### Annotation layer and export (bead `grm-hb6.5`)
 
