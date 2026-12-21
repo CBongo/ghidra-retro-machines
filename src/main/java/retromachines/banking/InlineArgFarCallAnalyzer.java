@@ -15,17 +15,25 @@
  */
 package retromachines.banking;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
+import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOverflowException;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.ByteDataType;
@@ -33,10 +41,13 @@ import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.model.listing.CodeUnit;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.exception.CancelledException;
@@ -88,6 +99,8 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			"(grm-m95.1).";
 
 	static final String BOOKMARK_CATEGORY = "Inline-arg far call";
+	/** A seeded run member's note, apart from {@link #BOOKMARK_CATEGORY} so a decline still lands. */
+	static final String RUN_CATEGORY = "Inline-arg far-call stub run";
 	static final String COMMENT_PREFIX = "far call -> ";
 	/**
 	 * Inline bytes laid as data per site: {@code .byte bank / .word target}, the dbz layout. Fixed
@@ -121,6 +134,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		Map<Address, Boolean> memo = new HashMap<>();
 		int placed = 0;
 		int declined = 0;
+		Map<Address, List<Address>> anchors = new LinkedHashMap<>();
 		for (Instruction jsr : listing.getInstructions(true)) {
 			monitor.checkCancelled();
 			if (!MosOperands.isJsr(jsr)) {
@@ -131,18 +145,144 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 				!memo.computeIfAbsent(flows[0], a -> discards.test(a))) {
 				continue;
 			}
-			switch (resolve(program, ctx, jsr, flows[0], monitor)) {
+			Result r = resolve(program, ctx, jsr, flows[0], monitor);
+			switch (r) {
 				case PLACED -> placed++;
 				case DECLINED -> declined++;
 				default -> {
 				}
 			}
+			if (r == Result.PLACED || (r == Result.NONE && hasComputedCall(jsr))) {
+				anchors.computeIfAbsent(flows[0], t -> new ArrayList<>()).add(jsr.getMinAddress());
+			}
+		}
+		// Stub runs (grm-m95.2): the unreached members of a run an accepted stub anchors.
+		int seeded = 0;
+		for (Map.Entry<Address, List<Address>> e : anchors.entrySet()) {
+			for (Address member : runMembers(program, e.getKey(), e.getValue())) {
+				monitor.checkCancelled();
+				Instruction jsr = seedMember(program, member);
+				if (jsr == null) {
+					continue;
+				}
+				seeded++;
+				switch (resolve(program, ctx, jsr, e.getKey(), monitor)) {
+					case PLACED -> placed++;
+					case DECLINED -> declined++;
+					default -> {
+					}
+				}
+			}
 		}
 		if (placed > 0 || declined > 0) {
 			AnalyzerLog.info(this, "placed " + placed + " inline-argument far call(s), declined " +
-				declined);
+				declined + "; " + seeded + " unreached stub(s) of an anchored run seeded");
 		}
 		return placed > 0;
+	}
+
+	/** Fewest stubs in a run before its unreached members are seeded (as {@link FarCallStubRun}). */
+	static final int MIN_RUN = 3;
+	/** A stub: the 3-byte {@code JSR thunk} and its inline bytes. */
+	static final int STUB_STRIDE = 3 + INLINE_BYTES;
+
+	/**
+	 * The members of every run of stubs {@code JSR thunk / inline bytes} at a fixed
+	 * {@link #STUB_STRIDE} that contains one of {@code anchors}, each run read off the bytes of
+	 * its anchor's block in both directions until the pattern breaks; runs shorter than
+	 * {@link #MIN_RUN} give nothing. dbz2 {@code $C830-$CA99} is one run of 103, of which static
+	 * flow reaches 36 (grm-m95.2): the rest are entered from banked code and tables nothing
+	 * reaches yet, so a run is the evidence that they are stubs, as in {@link FarCallStubRun}.
+	 */
+	static Set<Address> runMembers(Program program, Address thunk, List<Address> anchors) {
+		Set<Address> members = new LinkedHashSet<>();
+		Set<Address> done = new HashSet<>();
+		for (Address anchor : anchors) {
+			if (!done.add(anchor)) {
+				continue;
+			}
+			MemoryBlock block = program.getMemory().getBlock(anchor);
+			if (block == null) {
+				continue;
+			}
+			List<Address> run = new ArrayList<>();
+			run.add(anchor);
+			for (int dir : new int[] { -1, 1 }) {
+				Address a = anchor;
+				while (true) {
+					Address next;
+					try {
+						next = a.addNoWrap(dir * (long) STUB_STRIDE);
+					}
+					catch (AddressOverflowException ex) {
+						break;
+					}
+					if (!isStub(block, next, thunk)) {
+						break;
+					}
+					run.add(next);
+					done.add(next);
+					a = next;
+				}
+			}
+			if (run.size() >= MIN_RUN) {
+				members.addAll(run);
+			}
+		}
+		return members;
+	}
+
+	private static boolean isStub(MemoryBlock block, Address at, Address thunk) {
+		if (!block.contains(at) || !block.contains(at.add(STUB_STRIDE - 1))) {
+			return false;
+		}
+		try {
+			return (block.getByte(at) & 0xff) == 0x20 &&
+				(block.getByte(at.add(1)) & 0xff) == (thunk.getOffset() & 0xff) &&
+				(block.getByte(at.add(2)) & 0xff) == ((thunk.getOffset() >> 8) & 0xff);
+		}
+		catch (MemoryAccessException ex) {
+			return false;
+		}
+	}
+
+	/**
+	 * Disassembles the {@code JSR} of an unreached run member and makes it a function, when all
+	 * of its bytes are undefined and no function body holds it; returns the {@code JSR}, or null
+	 * when the member is already reached or its bytes are taken (never cleared: a member something
+	 * else decoded is left to that decode).
+	 */
+	private static Instruction seedMember(Program program, Address member) {
+		Listing listing = program.getListing();
+		if (listing.getInstructionAt(member) != null ||
+			listing.getFunctionContaining(member) != null) {
+			return null;
+		}
+		for (int k = 0; k < STUB_STRIDE; k++) {
+			CodeUnit cu = listing.getCodeUnitContaining(member.add(k));
+			if (cu == null || cu instanceof Instruction || (cu instanceof Data d && d.isDefined())) {
+				return null;
+			}
+		}
+		AddressSet jsrBytes = new AddressSet(member, member.add(2));
+		new DisassembleCommand(jsrBytes, jsrBytes, false).applyTo(program);
+		Instruction jsr = listing.getInstructionAt(member);
+		if (jsr == null || !MosOperands.isJsr(jsr)) {
+			return null;
+		}
+		AutoAnalysisManager.getAnalysisManager(program).createFunction(member, false);
+		program.getBookmarkManager().setBookmark(member, BookmarkType.NOTE, RUN_CATEGORY,
+			"stub of an inline-argument far-call run, seeded from the run (no static caller)");
+		return jsr;
+	}
+
+	private static boolean hasComputedCall(Instruction site) {
+		for (Reference ref : site.getReferencesFrom()) {
+			if (ref.getReferenceType().isComputed() && ref.getReferenceType().isCall()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private enum Result { PLACED, DECLINED, NONE }

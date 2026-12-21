@@ -26,18 +26,20 @@ REALROM block RAM 0000-0676 overlay=false
 REALROM block RAM_067D 067d-07ff overlay=false
 REALROM count blocks.total 22
 REALROM count blocks.overlay 15
-REALROM count refs.intoOverlay.retargeted 35
-REALROM count refs.intoOverlay.intraOverlay 5144
-REALROM count instrs.inOverlay 24417
+REALROM count refs.intoOverlay.retargeted 99
+REALROM count refs.intoOverlay.intraOverlay 5648
+REALROM count instrs.inOverlay 26820
 REALROM count bankComments 1
 REALROM count warnings 28
-REALROM count notes 59
+REALROM count notes 131
 REALROM count symbols 67
 REALROM count jumptable.wordArrays 3
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment dc48 bank -> 4 (prg_bank=4)
 REALROM sample.ref 8001 -> PRG_LO_B11::8334 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8001 -> PRG_LO_B12::8229 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8001 -> PRG_LO_B3::8169 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8001 -> PRG_LO_B4::8156 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8001 -> PRG_LO_B5::815a UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8001 -> PRG_LO_B6::8130 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8001 -> PRG_LO_B7::8142 UNCONDITIONAL_CALL primary=true
@@ -52,16 +54,14 @@ REALROM sample.ref 8004 -> PRG_LO_B7::8247 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8004 -> PRG_LO_B8::82da UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8004 -> PRG_LO_B9::84cd UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8007 -> PRG_LO_B11::94f2 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8007 -> PRG_LO_B12::a470 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8007 -> PRG_LO_B3::b356 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> PRG_LO_B5::96b4 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8007 -> PRG_LO_B6::8436 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> PRG_LO_B7::8f31 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8007 -> PRG_LO_B8::8f4b UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> PRG_LO_B9::a0fd UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800a -> PRG_LO_B11::9608 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800a -> PRG_LO_B5::993d UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800a -> PRG_LO_B7::9140 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800a -> PRG_LO_B9::a635 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800d -> PRG_LO_B7::942d UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 800d -> PRG_LO_B8::a68d UNCONDITIONAL_CALL primary=true
-REALROM sample.ref.truncated 25 of 5179
+REALROM sample.ref.truncated 25 of 5747
 REALROM sample.warn 8238 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d67e, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 8343 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d67e, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 855a [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d71a, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
@@ -103,13 +103,17 @@ REALROM sample.note 86e0 [CopyLoopAnalyzer] copy-shaped loop RAM:050b -> RAM:00b
 REALROM sample.note 86fd [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B9:8717 -> RAM:0509 (48 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8708 [CopyLoopAnalyzer] copy-shaped loop RAM:0533 -> RAM:00be (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8739 [CopyLoopAnalyzer] copy-shaped loop RAM:050b -> RAM:00be (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 879d [CopyLoopAnalyzer] copy-shaped loop RAM:0105 -> RAM:011e (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 87c4 [CopyLoopAnalyzer] copy-shaped loop RAM:0048 -> RAM:006d (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 87d4 [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B9:87fa -> RAM:0509 (24 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 87df [CopyLoopAnalyzer] copy-shaped loop RAM:011a -> RAM:0101 (25 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 87fc [CopyLoopAnalyzer] copy-shaped loop RAM:011e -> RAM:0105 (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8916 [CopyLoopAnalyzer] copy-shaped loop RAM:051b -> RAM:00be (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8982 [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B9:8990 -> RAM:0509 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 89d2 [CopyLoopAnalyzer] copy-shaped loop RAM:0105 -> RAM:011e (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 89f9 [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B9:8a17 -> RAM:0511 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8a4a [CopyLoopAnalyzer] copy-shaped loop RAM:00be -> RAM:050b (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 8a6e [CopyLoopAnalyzer] copy-shaped loop RAM:011e -> RAM:0105 (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8c9e [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B8:8d75 -> RAM:030e (96 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8d51 [CopyLoopAnalyzer] copy-shaped loop RAM:014e -> RAM:0133 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 8f2f [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B5:9056 -> RAM:0521 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
@@ -131,6 +135,7 @@ REALROM sample.note 9b0a [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B12:9e71 -> 
 REALROM sample.note 9b1e [CopyLoopAnalyzer] copy-shaped loop RAM:014e -> RAM:0154 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 9b9e [CopyLoopAnalyzer] copy-shaped loop RAM:0137 -> RAM:0158 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note a21f [CopyLoopAnalyzer] copy-shaped loop RAM:0133 -> RAM:0154 (9 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note a2d9 [CopyLoopAnalyzer] copy-shaped loop RAM:011e -> RAM:0105 (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note a2fd [CopyLoopAnalyzer] copy-shaped loop RAM:014e -> RAM:0133 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note a3e0 [CopyLoopAnalyzer] copy-shaped loop RAM:0212 -> RAM:02a2 (18 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note a6a6 [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B8:a77d -> RAM:0677 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
@@ -142,6 +147,73 @@ REALROM sample.note ae7a [CopyLoopAnalyzer] copy-shaped loop RAM:014e -> RAM:013
 REALROM sample.note af90 [CopyLoopAnalyzer] copy-shaped loop PRG_LO_B8:b39a -> RAM:0677 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note aff8 [CopyLoopAnalyzer] copy-shaped loop RAM:014e -> RAM:013c (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note b356 [CopyLoopAnalyzer] copy-shaped loop RAM:02a2 -> RAM:0212 (18 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note c830 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c83c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c842 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c848 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c854 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c85a [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c860 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c86c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c872 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c88a [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c890 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8ae [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8c0 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8c6 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8cc [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8d2 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8d8 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8de [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8e4 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8ea [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8f0 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8f6 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c8fc [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c902 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c908 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c90e [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c914 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c91a [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c920 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c926 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c92c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c932 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c938 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c96e [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c974 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c97a [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c980 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c986 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c98c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c992 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c998 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c99e [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9a4 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9aa [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9b0 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9b6 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9bc [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9c2 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9c8 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9ce [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9e0 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note c9e6 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca28 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca46 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca4c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca52 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca58 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca5e [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca64 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca6a [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca70 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca76 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca7c [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca82 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca88 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca8e [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
+REALROM sample.note ca94 [Inline-arg far-call stub run] stub of an inline-argument far-call run, seeded from the run (no static caller)
 REALROM sample.note cbcb [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at cb40 from bank-identifying ROM byte 8000 -- a byte whose value is the bank it is read from, so the byte read is the bank live at the read, carried on the stack across control flow cb43..cbca -- the save/restore idiom. The bank after this call is whatever 8000 held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of NMI (nothing switches between its entry and the read), so it is the bank live on entry -- and that entry is an INTERRUPT entry, whose bank is the interrupted code's: arbitrary mainline context, no number on any path. The bank is unchanged from handler entry. A property of the game, not a gap in analysis.
 REALROM sample.note cd79 [CopyLoopAnalyzer] copy-shaped loop RAM:0133 -> RAM:8000 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note cd85 [CopyLoopAnalyzer] copy-shaped loop RAM:013c -> RAM:8000 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.

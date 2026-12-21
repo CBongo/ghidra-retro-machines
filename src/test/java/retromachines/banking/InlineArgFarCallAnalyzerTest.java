@@ -102,6 +102,14 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 	}
 
 	private void build(boolean bank3SlotIsAJump) throws Exception {
+		build(bank3SlotIsAJump, false);
+	}
+
+	/**
+	 * {@code unreachedRun}: two more stubs continue the run at $C83C and $C842 with no static
+	 * caller (never disassembled), and a lone stub sits apart at $C850 (grm-m95.2).
+	 */
+	private void build(boolean bank3SlotIsAJump, boolean unreachedRun) throws Exception {
 		injectStrategies();
 		builder = newBuilder("Test", "6502:LE:16:default");
 		uninitializedRam(builder, ".ram", "0x0", 0x800);
@@ -117,6 +125,11 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 		builder.setBytes(hex(0xd040), "6c 1b 00", true);
 		builder.setBytes(hex(0xc830), "20 00 d0 03 01 80", true);
 		builder.setBytes(hex(0xc836), "20 00 d0 01 04 80", true);
+		if (unreachedRun) {
+			builder.setBytes(hex(0xc83c), "20 00 d0 02 04 80", false);
+			builder.setBytes(hex(0xc842), "20 00 d0 01 01 80", false);
+			builder.setBytes(hex(0xc850), "20 00 d0 02 01 80", false);
+		}
 		for (int b = 1; b <= 3; b++) {
 			String slot = b == 3 && !bank3SlotIsAJump ? "ea ea ea" : "4c 00 a4";
 			builder.setBytes(bankAddr(b, 0x8001).toString(), slot, false);
@@ -192,5 +205,24 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 			BookmarkType.NOTE, InlineArgFarCallAnalyzer.BOOKMARK_CATEGORY));
 		assertNull(program.getBookmarkManager().getBookmark(builder.addr(hex(0xc836)),
 			BookmarkType.NOTE, InlineArgFarCallAnalyzer.BOOKMARK_CATEGORY));
+	}
+
+	/** grm-m95.2: an anchored run's unreached members are seeded and resolved; a lone stub is not. */
+	@Test
+	public void seedsTheUnreachedMembersOfAnAnchoredRun() throws Exception {
+		build(true, true);
+		assertTrue("precondition: unreached", !isCode(builder.addr(hex(0xc83c))));
+		analyze();
+		assertEquals(Set.of(bankAddr(2, 0x8004)), computedTargets(0xc83c));
+		assertEquals(Set.of(bankAddr(1, 0x8001)), computedTargets(0xc842));
+		// The function is only scheduled (AutoAnalysisManager.createFunction), as by
+		// FarCallStubRunSeeder; the seed is marked with a NOTE.
+		assertNotNull(program.getBookmarkManager().getBookmark(builder.addr(hex(0xc83c)),
+			BookmarkType.NOTE, InlineArgFarCallAnalyzer.RUN_CATEGORY));
+		assertNull("accepted, so no decline note", program.getBookmarkManager().getBookmark(
+			builder.addr(hex(0xc83c)), BookmarkType.NOTE, InlineArgFarCallAnalyzer.BOOKMARK_CATEGORY));
+		assertTrue("a stub apart from the run is not seeded", !isCode(builder.addr(hex(0xc850))));
+		analyze();
+		assertEquals("idempotent", 1, computedTargets(0xc83c).size());
 	}
 }
