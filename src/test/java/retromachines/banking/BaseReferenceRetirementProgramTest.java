@@ -558,4 +558,82 @@ public class BaseReferenceRetirementProgramTest extends AbstractBundledLanguageT
 		assertEquals("only the pin's reference", 1, refs.length);
 		assertEquals(b1.getAddress(TARGET), refs[0].getToAddress());
 	}
+
+	// ------------------------------------------------------------------
+	// grm-88re: a COMPUTED overlay reference this pass did not place is not a seed
+	// ------------------------------------------------------------------
+
+	/** Replaces the stock reference at the call with one into {@code PRG_LO_B1::8010}. */
+	private void foreignOverlayRef(RefType type, SourceType source) {
+		AddressSpace b1 = program.getAddressFactory().getAddressSpace("PRG_LO_B1");
+		int tx = program.startTransaction("another analyzer's reference");
+		try {
+			refMgr.removeAllReferencesFrom(call.getMinAddress());
+			refMgr.addMemoryReference(call.getMinAddress(), b1.getAddress(TARGET), type, source, 0);
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
+	}
+
+	/**
+	 * rygar c190: SplitDispatchTableAnalyzer placed a COMPUTED_JUMP into the slot's own bank; the
+	 * state live at the jump says another. Re-resolving the reference added a twin in that bank.
+	 */
+	@Test
+	public void computedOverlayReferenceAnotherAnalyzerPlacedIsNotReseeded() throws Exception {
+		foreignOverlayRef(RefType.COMPUTED_CALL, SourceType.ANALYSIS);
+		assertTrue(BankAnnotationAdapter.seeds(call, base, Set.of()).isEmpty());
+
+		BankAnnotationAdapter.Retargeted result = retargetTracked(bank(2));
+
+		assertEquals(new BankAnnotationAdapter.Retargeted(0, 0), result);
+		assertNull("no bank-2 twin", overlayRef("PRG_LO_B2"));
+		assertNotNull("the other analyzer's reference stays", overlayRef("PRG_LO_B1"));
+	}
+
+	@Test
+	public void userDefinedComputedOverlayReferenceIsNotReseeded() throws Exception {
+		foreignOverlayRef(RefType.COMPUTED_CALL, SourceType.USER_DEFINED);
+
+		retargetTracked(bank(2));
+
+		assertNull(overlayRef("PRG_LO_B2"));
+		assertNotNull(overlayRef("PRG_LO_B1"));
+	}
+
+	/** Only COMPUTED references are the other analyzer's per-entry answer; a plain call is unchanged. */
+	@Test
+	public void nonComputedOverlayReferenceIsStillReseeded() throws Exception {
+		foreignOverlayRef(RefType.UNCONDITIONAL_CALL, SourceType.ANALYSIS);
+
+		retargetTracked(bank(2));
+
+		assertNotNull(overlayRef("PRG_LO_B2"));
+	}
+
+	/**
+	 * The pass's own computed placements stay seeds across rounds (nesskiptest): round one places
+	 * the bank-1 reference and retires the base one, round two must still re-resolve the site.
+	 */
+	@Test
+	public void computedReferenceThisPassPlacedIsReseededNextRound() throws Exception {
+		int tx = program.startTransaction("computed base reference");
+		try {
+			refMgr.removeAllReferencesFrom(call.getMinAddress());
+			refMgr.addMemoryReference(call.getMinAddress(), addr(TARGET), RefType.COMPUTED_CALL,
+				SourceType.ANALYSIS, 0);
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
+		retargetTracked(bank(1));
+		assertNotNull(overlayRef("PRG_LO_B1"));
+		assertTrue("the base reference was retired", baseRefsTo(TARGET).isEmpty());
+
+		retargetTracked(bank(2));
+
+		assertNotNull("round two re-resolved the site", overlayRef("PRG_LO_B2"));
+		assertNull("and retracted round one's reference", overlayRef("PRG_LO_B1"));
+	}
 }

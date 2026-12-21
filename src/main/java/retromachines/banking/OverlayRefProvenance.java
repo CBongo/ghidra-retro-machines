@@ -227,6 +227,11 @@ final class OverlayRefProvenance {
 	// Applying it
 	// ------------------------------------------------------------------
 
+	/** The overlay references an earlier round recorded as this pass's own out of {@code instr}. */
+	Set<Placed> recorded(Instruction instr) {
+		return decode(map.getString(instr.getMinAddress()));
+	}
+
 	/**
 	 * Settles {@code instr} after this round's retargeting placed {@code now}: retracts every
 	 * recorded reference the round did not place (restoring a base-space reference where that

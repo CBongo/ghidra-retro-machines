@@ -511,44 +511,44 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 		});
 	}
 
+	/** Another analyzer's computed references from the dispatch jump {@code c93a} (grm-88re). */
+	private void preplaceDispatchRefs(Address... targets) {
+		inTx(program, "split-dispatch references", () -> {
+			for (Address t : targets) {
+				program.getReferenceManager().addMemoryReference(builder.addr(hex(0xc93a)), t,
+					RefType.COMPUTED_CALL, ghidra.program.model.symbol.SourceType.ANALYSIS, 0);
+			}
+		});
+	}
+
 	@Test
-	public void placesATableDispatchOneReferencePerLiveSlot() throws Exception {
+	public void aDispatchAnotherAnalyzerResolvedIsNeitherPlacedNorDeclined() throws Exception {
 		buildDispatch(1, true);
+		Set<Address> theirs = Set.of(bankAddr(1, 0x8000), bankAddr(2, 0x8010), bankAddr(3, 0x8020));
+		preplaceDispatchRefs(theirs.toArray(new Address[0]));
 		analyze();
-		assertEquals(Set.of(bankAddr(1, 0x8000), bankAddr(2, 0x8010), bankAddr(3, 0x8020)),
-			computedTargets(0xc93a));
-		assertTrue(isCode(bankAddr(2, 0x8010)));
-		assertTrue("the null slot's home-bank pointer is not code", !isCode(builder.addr(hex(0x8000))));
+		assertEquals("the references are theirs, untouched", theirs, computedTargets(0xc93a));
 		assertTrue("nothing is placed on the call that runs the dispatcher",
 			computedTargets(0xc800).isEmpty());
 		assertTrue("and it is not declined either", !declinedZp(0xc800));
-		String eol = program.getListing().getComment(CommentType.EOL, builder.addr(hex(0xc93a)));
-		assertNotNull(eol);
-		assertTrue(eol, eol.contains("table dispatch -> 3 live slot(s)"));
-		assertEquals("byte", program.getListing().getDataAt(builder.addr(hex(0xd301)))
-				.getDataType().getName());
-		assertEquals("word", program.getListing().getDataAt(builder.addr(hex(0xd312)))
-				.getDataType().getName());
-		Set<Address> refs = new HashSet<>();
-		for (Reference r : program.getReferenceManager().getReferencesFrom(builder.addr(hex(0xd312)))) {
-			refs.add(r.getToAddress());
-		}
-		assertEquals(Set.of(bankAddr(2, 0x8010)), refs);
-		analyze();
-		assertEquals("idempotent", 3, computedTargets(0xc93a).size());
+		assertNull("this analyzer leaves no table typing of its own",
+			program.getListing().getDefinedDataAt(builder.addr(hex(0xd312))));
 	}
 
 	@Test
-	public void aTableDispatchWhoseIndexIsUnknownIsNotPlaced() throws Exception {
-		buildDispatch(1, false);
+	public void aDispatchNobodyResolvedIsDeclinedAndPlacesNothing() throws Exception {
+		buildDispatch(1, true);
 		analyze();
 		assertTrue(computedTargets(0xc93a).isEmpty());
+		assertTrue(declinedZp(0xc800));
 	}
 
 	@Test
-	public void aPointerIndexThatIsNotTheBankIndexIsNotPlaced() throws Exception {
-		buildDispatch(2, true); // pointers at a stride of 4: not the same slot index as the banks
+	public void aDispatchResolvedForOnlySomeSlotsIsStillDeclined() throws Exception {
+		buildDispatch(1, true);
+		preplaceDispatchRefs(bankAddr(1, 0x8000), bankAddr(2, 0x8010)); // slot 2's target missing
 		analyze();
-		assertTrue(computedTargets(0xc93b).isEmpty());
+		assertEquals(Set.of(bankAddr(1, 0x8000), bankAddr(2, 0x8010)), computedTargets(0xc93a));
+		assertTrue(declinedZp(0xc800));
 	}
 }

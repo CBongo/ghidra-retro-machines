@@ -24,7 +24,7 @@ REALROM block PRG_LO_B9 8000-bfff overlay=true
 REALROM block RAM 0000-07ff overlay=false
 REALROM count blocks.total 20
 REALROM count blocks.overlay 15
-REALROM count refs.intoOverlay.retargeted 110
+REALROM count refs.intoOverlay.retargeted 103
 REALROM count refs.intoOverlay.intraOverlay 4054
 REALROM count instrs.inOverlay 27894
 REALROM count bankComments 19
@@ -77,7 +77,7 @@ REALROM sample.ref 803a -> PRG_LO_B14::8041 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 803b -> PRG_LO_B6::802d CONDITIONAL_JUMP primary=true
 REALROM sample.ref 803f -> PRG_LO_B14::8044 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8042 -> PRG_LO_B4::9d2f COMPUTED_CALL primary=true
-REALROM sample.ref.truncated 25 of 4164
+REALROM sample.ref.truncated 25 of 4157
 REALROM sample.warn 85f4 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d0ed, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn 881e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d5bd, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn 8d3a [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_d668, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here

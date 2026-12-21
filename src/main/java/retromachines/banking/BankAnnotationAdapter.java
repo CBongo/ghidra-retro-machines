@@ -2132,6 +2132,30 @@ public final class BankAnnotationAdapter {
 	 * {@code PRG_ALL_B3::fc3c}, one of them a PPU mirror) and disassembled at them.
 	 */
 	static List<Seed> seeds(Instruction instr, AddressSpace baseSpace) {
+		return seeds(instr, baseSpace, null);
+	}
+
+	/**
+	 * {@link #seeds(Instruction, AddressSpace)} for the retargeting pass, which knows which
+	 * overlay references are its own ({@code owned}, from {@link OverlayRefProvenance}; null
+	 * keeps every overlay reference a candidate, for a caller with no record).
+	 * <p>
+	 * A COMPUTED overlay reference this pass does not own is not a seed (grm-88re). Another
+	 * analyzer placed it, and it placed it knowing which bank each entry belongs to -- rygar's
+	 * {@code c190 JMP ($0000)} carries eleven {@code SplitDispatchTableAnalyzer} references,
+	 * one per slot, into banks 3, 5 and 6 read from the slot's own bank table. Folding those back
+	 * to physical offsets and re-resolving them under the state at the jump (unknown there, so
+	 * {@code board.effective} filled it with the interrupt-exit fallback, bank 3)
+	 * added a bank-3 twin of every pointer that was right in another bank (ten of 21), and
+	 * disassembled bank-3 bytes as code. The same argument as grm-m52v, for a reference whose
+	 * author is not the instruction's own residence. The pass's own placements stay seeds: that
+	 * is what lets a later round re-resolve a site whose base reference was retired
+	 * (nesskiptest, see {@link Seed}). Ownership is the provenance record, so it survives a
+	 * re-run; a USER_DEFINED computed reference is nobody's placement and is likewise left
+	 * alone, and a non-computed overlay reference (data, a read, a call) is unchanged.
+	 */
+	static List<Seed> seeds(Instruction instr, AddressSpace baseSpace,
+			Set<OverlayRefProvenance.Placed> owned) {
 		Set<Seed> out = new LinkedHashSet<>();
 		List<Seed> fromOverlays = new ArrayList<>();
 		AddressSpace own = instr.getMinAddress().getAddressSpace();
@@ -2145,7 +2169,10 @@ public final class BankAnnotationAdapter {
 				out.add(seed);
 			}
 			else if (space.isOverlaySpace() && baseSpace.equals(space.getPhysicalSpace()) &&
-				!space.equals(own) && !insideOwnBlock(ownBlock, to.getOffset())) {
+				!space.equals(own) && !insideOwnBlock(ownBlock, to.getOffset()) &&
+				!(owned != null && ref.getReferenceType().isComputed() && !owned.contains(
+					new OverlayRefProvenance.Placed(ref.getOperandIndex(), space.getName(),
+						to.getOffset())))) {
 				fromOverlays.add(seed);
 			}
 		}
@@ -2237,12 +2264,14 @@ public final class BankAnnotationAdapter {
 		Set<BaseRefKey> replaced = new HashSet<>();
 		Set<BaseRefKey> keepBase = new HashSet<>();
 		OverlayRefProvenance.Placements placed = new OverlayRefProvenance.Placements();
+		Set<OverlayRefProvenance.Placed> owned =
+			refProvenance == null ? null : refProvenance.recorded(instr);
 		int added = 0;
 		boolean makePrimary = true;
 		for (BankState state : states) {
 			added += retargetForState(analyzer, program, refMgr, baseSpace, instr, board,
 				bankUniverse, state, placementOverride, monitor, log, provenance, makePrimary,
-				replaced, keepBase, placed);
+				replaced, keepBase, placed, owned);
 			makePrimary = false;
 		}
 		int retired = 0;
@@ -2377,7 +2406,8 @@ public final class BankAnnotationAdapter {
 			Map<String, Set<Integer>> bankUniverse, BankState inState,
 			Map<String, Integer> placementOverride, TaskMonitor monitor, MessageLog log,
 			BankCommentProvenance provenance, boolean makePrimary, Set<BaseRefKey> replaced,
-			Set<BaseRefKey> keepBase, OverlayRefProvenance.Placements placed) {
+			Set<BaseRefKey> keepBase, OverlayRefProvenance.Placements placed,
+			Set<OverlayRefProvenance.Placed> owned) {
 
 		int effective = board.effective(inState, board.mask());
 		Map<String, String> stateRow = board.occupantRow(effective);
@@ -2391,7 +2421,7 @@ public final class BankAnnotationAdapter {
 
 		int added = 0;
 		Set<BaseRefKey> primaryGiven = new HashSet<>();
-		for (Seed seed : seeds(instr, baseSpace)) {
+		for (Seed seed : seeds(instr, baseSpace, owned)) {
 			long offset = seed.offset();
 			RefType refType = seed.refType();
 			BaseRefKey key = seed.key();

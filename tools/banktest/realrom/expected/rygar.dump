@@ -17,9 +17,9 @@ REALROM block PRG_LO_B7 8000-bfff overlay=true
 REALROM block RAM 0000-07ff overlay=false
 REALROM count blocks.total 12
 REALROM count blocks.overlay 7
-REALROM count refs.intoOverlay.retargeted 39
-REALROM count refs.intoOverlay.intraOverlay 352
-REALROM count instrs.inOverlay 1924
+REALROM count refs.intoOverlay.retargeted 29
+REALROM count refs.intoOverlay.intraOverlay 348
+REALROM count instrs.inOverlay 1905
 REALROM count bankComments 6
 REALROM count warnings 3
 REALROM count notes 1
@@ -57,7 +57,7 @@ REALROM sample.ref 8044 -> PRG_LO_B5::8049 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8044 -> PRG_LO_B6::9875 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 804e -> PRG_LO_B5::8053 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8052 -> PRG_LO_B3::805a CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 391
+REALROM sample.ref.truncated 25 of 377
 REALROM sample.warn c0ef [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn c18d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn c549 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
