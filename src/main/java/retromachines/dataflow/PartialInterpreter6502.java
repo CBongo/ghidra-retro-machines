@@ -96,6 +96,10 @@ public final class PartialInterpreter6502 {
 		IntPredicate window;
 		/** Window addresses read exactly since the mechanism write (provenance; not in {@link #key}). */
 		ArrayList<Integer> windowReads = new ArrayList<>();
+		/** Exact data reads outside the window (the fixed bank), kept as provenance (grm-m95.6). */
+		ArrayList<Integer> fixedReads = new ArrayList<>();
+		/** The address the last mechanism write stored to (grm-m95.6). */
+		int mechAddr = UNKNOWN;
 		/** Every {@code JSR} target the run executes (shared by all paths; null when not collected). */
 		Set<Integer> called;
 
@@ -120,6 +124,8 @@ public final class PartialInterpreter6502 {
 			s.romReadAfterMech = romReadAfterMech;
 		s.window = window;
 		s.windowReads = new ArrayList<>(windowReads);
+		s.fixedReads = new ArrayList<>(fixedReads);
+		s.mechAddr = mechAddr;
 		s.called = called;
 			return s;
 		}
@@ -196,7 +202,7 @@ public final class PartialInterpreter6502 {
 	/** One path of an inline-argument thunk run: the mechanism write the thunk made (its
 	 *  instruction address and the value stored, {@code -1} if unknown) and the word its indirect
 	 *  jump then dereferenced. */
-	public record FarCallHit(int mechPc, int mechValue, int target) {}
+	public record FarCallHit(int mechPc, int mechValue, int target, int jumpPc) {}
 
 	/**
 	 * What {@link #runInlineThunk} / {@link #runFarCallFrom} found. {@code declined} says a cap was
@@ -214,12 +220,18 @@ public final class PartialInterpreter6502 {
 	 * mechanism write (at most {@link #MAX_WINDOW_READS} per path): where the target word may have
 	 * come from (grm-m95.4). {@code calledTargets} is every {@code JSR} target any path executed:
 	 * how a wrapper that merely CALLS a far-call thunk is told from the thunk (grm-m95.4).
+	 * {@code fixedReads} is, per hit, the exact data addresses its paths read OUTSIDE the window
+	 * (the fixed bank: where rygar's bank and pointer tables live), {@code mechAddrs} the address
+	 * its mechanism write stored to (grm-m95.6); both are provenance for recognising a table
+	 * dispatch and, like {@code windowReads}, not part of a state's identity.
 	 */
 	public record FarCallOutcome(Set<FarCallHit> hits, boolean declined, boolean indirectAfterMech,
 			boolean unknownBank, Set<FarCallHit> readAfterMech, boolean bankedWordRead,
-			Map<FarCallHit, Set<Integer>> windowReads, Set<Integer> calledTargets) {
+			Map<FarCallHit, Set<Integer>> windowReads, Set<Integer> calledTargets,
+			Map<FarCallHit, Set<Integer>> fixedReads, Map<FarCallHit, Integer> mechAddrs) {
 		public FarCallOutcome(Set<FarCallHit> hits, boolean declined) {
-			this(hits, declined, false, false, Set.of(), false, Map.of(), Set.of());
+			this(hits, declined, false, false, Set.of(), false, Map.of(), Set.of(), Map.of(),
+				Map.of());
 		}
 	}
 
@@ -277,6 +289,8 @@ public final class PartialInterpreter6502 {
 		boolean unknownBank = false;
 		boolean bankedWordRead = false;
 		Map<FarCallHit, Set<Integer>> reads = new HashMap<>();
+		Map<FarCallHit, Set<Integer>> fixed = new HashMap<>();
+		Map<FarCallHit, Integer> mechAddrs = new HashMap<>();
 		Set<Integer> called = new HashSet<>();
 		Set<Object> seen = new HashSet<>();
 		ArrayDeque<State> work = new ArrayDeque<>();
@@ -299,7 +313,7 @@ public final class PartialInterpreter6502 {
 				}
 				if (seen.size() > maxStates) {
 					return new FarCallOutcome(Set.of(), true, false, false, Set.of(), false, Map.of(),
-				Set.of());
+				Set.of(), Map.of(), Map.of());
 				}
 				if (stopAt >= 0 && s.pc == stopAt && s.calls.isEmpty()) {
 					break;
@@ -323,9 +337,11 @@ public final class PartialInterpreter6502 {
 						int tl = read(rom, s, ea);
 						int th = read(rom, s, new Ea((ea.lo() + 1) & 0xffff, (ea.lo() + 1) & 0xffff));
 						if (tl >= 0 && th >= 0 && s.mechPc >= 0) {
-							FarCallHit hit = new FarCallHit(s.mechPc, s.mechValue, tl | th << 8);
+							FarCallHit hit = new FarCallHit(s.mechPc, s.mechValue, tl | th << 8, s.pc);
 							hits.add(hit);
 							reads.computeIfAbsent(hit, k -> new TreeSet<>()).addAll(s.windowReads);
+							fixed.computeIfAbsent(hit, k -> new TreeSet<>()).addAll(s.fixedReads);
+							mechAddrs.put(hit, s.mechAddr);
 							if (s.romReadAfterMech) {
 								readAfter.add(hit);
 							}
@@ -339,7 +355,7 @@ public final class PartialInterpreter6502 {
 			}
 		}
 		return new FarCallOutcome(hits, false, indirectAfterMech, unknownBank, readAfter,
-				bankedWordRead, reads, called);
+				bankedWordRead, reads, called, fixed, mechAddrs);
 	}
 
 	private static int u8(int v) {
@@ -671,6 +687,9 @@ public final class PartialInterpreter6502 {
 			return UNKNOWN;
 		}
 		if (ea.lo() >= 0x8000) {
+			if (s.window != null && !s.window.test(ea.lo()) && s.fixedReads.size() < MAX_WINDOW_READS) {
+				s.fixedReads.add(ea.lo());
+			}
 			return rom.applyAsInt(ea.lo());
 		}
 		return s.mem.getOrDefault(ea.lo(), UNKNOWN);
@@ -687,6 +706,7 @@ public final class PartialInterpreter6502 {
 			if (s.mech != null && ea.exact() && s.mech.test(s.cur)) {
 				s.mechPc = s.cur;
 				s.mechValue = value;
+				s.mechAddr = ea.lo();
 				return true;
 			}
 			return false;

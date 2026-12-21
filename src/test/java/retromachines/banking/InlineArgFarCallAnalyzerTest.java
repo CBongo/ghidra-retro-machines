@@ -466,4 +466,89 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 		assertEquals("the call inside the wrapper is the far call", Set.of(bankAddr(2, 0x8030)),
 			computedTargets(0xd208));
 	}
+
+	// ---- the bank-table + pointer-table dispatch shape (bead grm-m95.6) ------------------------
+
+	/**
+	 * rygar-shaped (UxROM, bus conflicts): {@code c900} loops Y over 4 slots calling {@code c920},
+	 * which reads the slot's bank from {@code $D300,Y} and handler pointer from {@code $D310,2Y},
+	 * switches through {@code mech} ({@code LDA $D350,X / STA $D350,X}, the identity table) and
+	 * enters {@code JMP ($0000)} at {@code $C93A}. Slots 0-2 are live (banks 1-3); slot 3 is a null
+	 * pointer in bank 0. {@code c800} calls {@code c900}.
+	 *
+	 * @param scale extra {@code ASL}s on the pointer index (1 = word stride, the proper shape)
+	 * @param initY whether {@code c900} starts the index at 0 (otherwise it is unknown RAM)
+	 */
+	private void buildDispatch(int scale, boolean initY) throws Exception {
+		injectStrategies();
+		builder = newBuilder("Test", "6502:LE:16:default");
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory("PRG_LO", "0x8000", 0x4000);
+		builder.createMemory("PRG_HI", "0xC000", 0x4000);
+		for (int b = 1; b <= 3; b++) {
+			builder.createOverlayMemory("PRG_LO_B" + b, "0x8000", 0x4000);
+		}
+		program = builder.getProgram();
+		builder.setBytes(hex(0xc800), "20 00 c9 60", true);
+		builder.setBytes(hex(0xc900), (initY ? "a0 00 84 12" : "ea ea ea ea") +
+			" 20 20 c9 e6 12 a4 12 c0 04 90 f5 60", true);
+		String asls = "0a ".repeat(scale);
+		String body = "a4 12 be 00 03 f0 " + String.format("%02x", 0x16 + scale - 1) +
+			" be 00 d3 98 " + asls + "a8 b9 10 d3 85 00 b9 11 d3 85 01 20 40 d3 6c 00 00 60";
+		builder.setBytes(hex(0xc920), body, true);
+		builder.setBytes(hex(0xd340), "bd 50 d3 9d 50 d3 cd ff bf 60", true);
+		builder.setBytes(hex(0xd350), "00 01 02 03", false);
+		builder.setBytes(hex(0xd300), "01 02 03 00", false);
+		builder.setBytes(hex(0xd310), scale == 1 ? "00 80 10 80 20 80 00 00"
+				: "00 80 00 00 10 80 00 00 20 80 00 00 00 00 00 00", false);
+		for (int b = 1; b <= 3; b++) {
+			builder.setBytes(bankAddr(b, 0x8000 + 0x10 * (b - 1)).toString(), CODE, false);
+		}
+		inTx(program, "describe import", () -> {
+			program.setExecutableFormat(NesRomLoader.NAME);
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/nes-uxrom.map");
+		});
+	}
+
+	@Test
+	public void placesATableDispatchOneReferencePerLiveSlot() throws Exception {
+		buildDispatch(1, true);
+		analyze();
+		assertEquals(Set.of(bankAddr(1, 0x8000), bankAddr(2, 0x8010), bankAddr(3, 0x8020)),
+			computedTargets(0xc93a));
+		assertTrue(isCode(bankAddr(2, 0x8010)));
+		assertTrue("the null slot's home-bank pointer is not code", !isCode(builder.addr(hex(0x8000))));
+		assertTrue("nothing is placed on the call that runs the dispatcher",
+			computedTargets(0xc800).isEmpty());
+		assertTrue("and it is not declined either", !declinedZp(0xc800));
+		String eol = program.getListing().getComment(CommentType.EOL, builder.addr(hex(0xc93a)));
+		assertNotNull(eol);
+		assertTrue(eol, eol.contains("table dispatch -> 3 live slot(s)"));
+		assertEquals("byte", program.getListing().getDataAt(builder.addr(hex(0xd301)))
+				.getDataType().getName());
+		assertEquals("word", program.getListing().getDataAt(builder.addr(hex(0xd312)))
+				.getDataType().getName());
+		Set<Address> refs = new HashSet<>();
+		for (Reference r : program.getReferenceManager().getReferencesFrom(builder.addr(hex(0xd312)))) {
+			refs.add(r.getToAddress());
+		}
+		assertEquals(Set.of(bankAddr(2, 0x8010)), refs);
+		analyze();
+		assertEquals("idempotent", 3, computedTargets(0xc93a).size());
+	}
+
+	@Test
+	public void aTableDispatchWhoseIndexIsUnknownIsNotPlaced() throws Exception {
+		buildDispatch(1, false);
+		analyze();
+		assertTrue(computedTargets(0xc93a).isEmpty());
+	}
+
+	@Test
+	public void aPointerIndexThatIsNotTheBankIndexIsNotPlaced() throws Exception {
+		buildDispatch(2, true); // pointers at a stride of 4: not the same slot index as the banks
+		analyze();
+		assertTrue(computedTargets(0xc93b).isEmpty());
+	}
 }

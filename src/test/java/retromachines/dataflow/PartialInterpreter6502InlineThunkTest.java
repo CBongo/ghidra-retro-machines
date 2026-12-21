@@ -68,7 +68,7 @@ public class PartialInterpreter6502InlineThunkTest {
 		PartialInterpreter6502.FarCallOutcome out = PartialInterpreter6502.runInlineThunk(rom(),
 			THUNK, 0xc832, pc -> pc == MECH_PC);
 		assertFalse(out.declined());
-		assertEquals(Set.of(new PartialInterpreter6502.FarCallHit(MECH_PC, 5, 0x8001)), out.hits());
+		assertEquals(Set.of(new PartialInterpreter6502.FarCallHit(MECH_PC, 5, 0x8001, 0xd040)), out.hits());
 	}
 
 	@Test
@@ -137,7 +137,7 @@ public class PartialInterpreter6502InlineThunkTest {
 			PartialInterpreter6502.MAX_STATES);
 		assertFalse(out.declined());
 		// table words at $8003/$8004 of bank 5 = 00 91 -> $9100; the home view would give $8022
-		var hit = new PartialInterpreter6502.FarCallHit(ZP_MECH + 2, 5, 0x9100);
+		var hit = new PartialInterpreter6502.FarCallHit(ZP_MECH + 2, 5, 0x9100, ZP_THUNK + 15);
 		assertEquals(Set.of(hit), out.hits());
 		assertEquals(Set.of(hit), out.readAfterMech());
 		assertTrue(out.indirectAfterMech());

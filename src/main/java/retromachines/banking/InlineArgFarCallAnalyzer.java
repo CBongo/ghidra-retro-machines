@@ -747,6 +747,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		Integer bank = null;
 		PartialInterpreter6502.FarCallHit placedHit = null;
 		BankState placedState = null;
+		Map<Address, PartialInterpreter6502.FarCallHit> hitOfTarget = new LinkedHashMap<>();
 		String failure = null;
 		// Only a failure that says the site IS this shape and cannot be placed is worth a NOTE:
 		// the gate is a shape test, and an ordinary bank-switch helper that reads a table in the
@@ -782,6 +783,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			targets.add(target);
+			hitOfTarget.putIfAbsent(target, hit);
 			bank = hit.mechValue();
 			placedHit = hit;
 			placedState = state;
@@ -802,6 +804,11 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			return noteWorthy ? declineZp(program, jsr, failure) : Result.NONE;
 		}
 		if (targets.size() > 1) {
+			Result dispatched = placeTableDispatch(program, jsr, out, plain, hitOfTarget,
+				space, dflt, monitor);
+			if (dispatched != null) {
+				return dispatched;
+			}
 			return declineZp(program, jsr, "the thunk reaches " + targets.size() + " targets " + targets);
 		}
 		Address target = targets.iterator().next();
@@ -815,6 +822,159 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			COMMENT_PREFIX + "bank $" + Integer.toHexString(bank) + " " + target, COMMENT_PREFIX);
 		AnalyzerLog.debug(this, "zero-page-param far call at " + jsr.getMinAddress() + " -> " + target);
 		return Result.PLACED;
+	}
+
+	/** Prefix of the EOL comment a table dispatch leaves on its {@code JMP (P)} (grm-m95.6). */
+	static final String DISPATCH_PREFIX = "table dispatch -> ";
+
+	/** A hit's table provenance: the entry address read for its bank and for its pointer word. */
+	private record Slot(PartialInterpreter6502.FarCallHit hit, int bankAt, int pointerAt) {}
+
+	/**
+	 * The BANK-TABLE + POINTER-TABLE DISPATCH shape (bead grm-m95.6, rygar {@code $C15B}): one
+	 * {@code JMP (P)} that, over a loop of slots, is entered once per slot with that slot's bank
+	 * written to the mechanism and that slot's handler word in {@code P}. The run executes the
+	 * loop with a concrete index, so each hit's bank and pointer are the SAME iteration's, and the
+	 * loop's own compare bounds the index; what the run cannot say is where the two tables are, so
+	 * that is read off the fixed-bank addresses each path read: the pointer entry is the unique
+	 * word pair equal to the target, the bank entry the unique other byte equal to the bank (not the
+	 * mechanism's own bus-conflict read). The proof of one shared index is arithmetic: entry
+	 * offsets must satisfy {@code (pointerAt - pointerBase) / 2 == bankAt - bankBase} for every
+	 * slot. Anything ambiguous or inconsistent returns null (the caller then declines as before).
+	 * Places a computed reference from the {@code JMP (P)} to every live slot's target (a null
+	 * pointer is a skipped slot), a comment, and types the entries read as byte and word data
+	 * with a reference from each word to its handler. Returns null when the shape is not proven,
+	 * PLACED when something new was added, NONE when it was all there already.
+	 */
+	private Result placeTableDispatch(Program program, Instruction jsr,
+			PartialInterpreter6502.FarCallOutcome out, IntUnaryOperator plain,
+			Map<Address, PartialInterpreter6502.FarCallHit> hitOfTarget, AddressSpace space,
+			AddressSpace dflt, TaskMonitor monitor) throws CancelledException {
+		Listing listing = program.getListing();
+		Integer jumpPc = null;
+		for (PartialInterpreter6502.FarCallHit h : out.hits()) {
+			if (jumpPc != null && jumpPc != h.jumpPc()) {
+				return null;
+			}
+			jumpPc = h.jumpPc();
+		}
+		Instruction jump = jumpPc == null ? null : instructionAtOffset(listing, space, dflt, jumpPc);
+		if (jump == null || !"JMP".equals(jump.getMnemonicString()) ||
+			!jump.getFlowType().isComputed()) {
+			return null;
+		}
+		Set<PartialInterpreter6502.FarCallHit> live = new HashSet<>(hitOfTarget.values());
+		List<Slot> slots = new ArrayList<>();
+		for (PartialInterpreter6502.FarCallHit h : out.hits()) {
+			Slot slot = slotOf(h, out, plain);
+			if (slot == null) {
+				if (live.contains(h)) {
+					return null;
+				}
+				continue;
+			}
+			slots.add(slot);
+		}
+		int pointerBase = Integer.MAX_VALUE;
+		int bankBase = Integer.MAX_VALUE;
+		for (Slot sl : slots) {
+			pointerBase = Math.min(pointerBase, sl.pointerAt());
+			bankBase = Math.min(bankBase, sl.bankAt());
+		}
+		Set<Integer> indices = new HashSet<>();
+		for (Slot sl : slots) {
+			int p = sl.pointerAt() - pointerBase;
+			if ((p & 1) != 0 || p / 2 != sl.bankAt() - bankBase || !indices.add(p / 2)) {
+				return null;
+			}
+		}
+		if (!slots.stream().map(Slot::hit).collect(java.util.stream.Collectors.toSet())
+				.containsAll(live)) {
+			return null;
+		}
+		int added = 0;
+		for (Map.Entry<Address, PartialInterpreter6502.FarCallHit> e : hitOfTarget.entrySet()) {
+			monitor.checkCancelled();
+			if (!hasComputedRef(jump, e.getKey())) {
+				IndirectJumpConstantPointerAnalyzer.applyTarget(program, listing, jump, e.getKey(),
+					monitor);
+				added++;
+			}
+		}
+		for (Slot sl : slots) {
+			typeEntry(program, dflt, sl.bankAt(), ByteDataType.dataType, 1, null);
+			Address target = null;
+			for (Map.Entry<Address, PartialInterpreter6502.FarCallHit> e : hitOfTarget.entrySet()) {
+				if (e.getValue().equals(sl.hit())) {
+					target = e.getKey();
+				}
+			}
+			typeEntry(program, dflt, sl.pointerAt(), WordDataType.dataType, 2, target);
+		}
+		AnalyzerCommentRecord.append(program, jump.getMinAddress(), CommentType.EOL,
+			DISPATCH_PREFIX + hitOfTarget.size() + " live slot(s); bank table $" +
+				Integer.toHexString(bankBase) + ", pointer table $" + Integer.toHexString(pointerBase) +
+				" (grm-m95.6)",
+			DISPATCH_PREFIX);
+		AnalyzerLog.debug(this, "table dispatch at " + jump.getMinAddress() + ": " +
+			hitOfTarget.size() + " slot(s) from the call at " + jsr.getMinAddress());
+		return added > 0 ? Result.PLACED : Result.NONE;
+	}
+
+	/** The unique bank and pointer entries a hit's run read in the fixed bank, or null. */
+	private static Slot slotOf(PartialInterpreter6502.FarCallHit h,
+			PartialInterpreter6502.FarCallOutcome out, IntUnaryOperator plain) {
+		Set<Integer> reads = out.fixedReads().get(h);
+		Integer mechAddr = out.mechAddrs().get(h);
+		if (reads == null || mechAddr == null || h.mechValue() < 0) {
+			return null;
+		}
+		List<Integer> pointers = new ArrayList<>();
+		for (int r : reads) {
+			if (reads.contains(r + 1) && plain.applyAsInt(r) == (h.target() & 0xff) &&
+				plain.applyAsInt(r + 1) == (h.target() >> 8)) {
+				pointers.add(r);
+			}
+		}
+		if (pointers.size() != 1) {
+			return null;
+		}
+		int pointer = pointers.get(0);
+		List<Integer> banks = new ArrayList<>();
+		for (int r : reads) {
+			if (r != mechAddr && r != pointer && r != pointer + 1 &&
+				plain.applyAsInt(r) == h.mechValue()) {
+				banks.add(r);
+			}
+		}
+		return banks.size() == 1 ? new Slot(h, banks.get(0), pointer) : null;
+	}
+
+	/** Types a table entry as data (if nothing else owns its bytes) and refs a word to its handler. */
+	private static void typeEntry(Program program, AddressSpace dflt, int at,
+			ghidra.program.model.data.DataType type, int len, Address target) {
+		Listing listing = program.getListing();
+		Address a = dflt.getAddress(at);
+		try {
+			if (listing.getInstructionContaining(a) == null &&
+				listing.getDefinedDataContaining(a) == null) {
+				DataUtilities.createData(program, a, type, len,
+					ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
+			}
+		}
+		catch (Exception ex) {
+			return; // something else owns the entry's bytes: leave it
+		}
+		if (target == null) {
+			return;
+		}
+		for (Reference ref : program.getReferenceManager().getReferencesFrom(a)) {
+			if (ref.getToAddress().equals(target)) {
+				return;
+			}
+		}
+		program.getReferenceManager().addMemoryReference(a, target, RefType.DATA,
+			SourceType.ANALYSIS, 0);
 	}
 
 	private Result declineZp(Program program, Instruction jsr, String reason) {
