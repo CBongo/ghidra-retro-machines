@@ -622,6 +622,42 @@ public final class BankContext {
 		}
 	}
 
+	/** Whether some configured mechanism recognizes {@code instr} as a bank-register write. */
+	public boolean isMechanismWrite(Instruction instr) {
+		for (ConfiguredMechanism cm : mechanisms) {
+			if (cm.strategy().computeSwitchOutcome(program, instr, MechanismState.unknown()) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The bank state the mechanism write {@code write} sets when the register it stores holds
+	 * {@code storedValue} (grm-m95.1: an interpreter run found the value at a store the strategy
+	 * recognizes). As {@link #switchedByEntry}'s single-write case: the strategy deposits the
+	 * value, and the state knows only that mechanism's bits. {@code null} when no mechanism
+	 * recognizes the write or the deposit does not pin the mechanism's whole field.
+	 */
+	public BankState stateForMechanismWrite(Instruction write, int storedValue) {
+		RegisterEnv env = new RegisterEnv(write.getMinAddress(), null,
+			PartialByte.fullyKnown(storedValue), PartialByte.unknown(), PartialByte.unknown());
+		for (ConfiguredMechanism cm : mechanisms) {
+			MechanismState unknown = MechanismState.unknown();
+			if (cm.strategy().computeSwitchOutcome(program, write, unknown) == null) {
+				continue;
+			}
+			int width = cm.placement().widthMask();
+			BankSwitchStrategy.HelperDeposit deposit = cm.strategy().depositHelperArgument(program,
+				write, PartialByte.fullyKnown(storedValue), unknown, width, env);
+			if (deposit == null || (deposit.value().knownMask() & width) != width) {
+				return null;
+			}
+			return cm.placement().position(deposit.value());
+		}
+		return null;
+	}
+
 	/** The first mechanism write {@link #switchedByEntry} found, and the bank state it sets. */
 	public record EntrySwitch(Address writeSite, BankState state) {}
 

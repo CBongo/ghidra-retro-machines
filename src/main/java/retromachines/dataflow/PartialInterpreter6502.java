@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 import retromachines.recovery.EmulationRecovery;
@@ -79,6 +80,12 @@ public final class PartialInterpreter6502 {
 		HashMap<Integer, Integer> mem = new HashMap<>();
 		ArrayList<Integer> data = new ArrayList<>();
 		ArrayList<Integer> calls = new ArrayList<>();
+		/** Start address of the instruction being executed (for {@link #write}). */
+		int cur;
+		/** Far-call mode (grm-m95.1): a store at a pc this accepts is a bank-mechanism write. */
+		IntPredicate mech;
+		/** The last mechanism write: its instruction address and stored value (-1 unknown). */
+		int mechPc = UNKNOWN, mechValue = UNKNOWN;
 
 		State copy() {
 			State s = new State();
@@ -94,13 +101,17 @@ public final class PartialInterpreter6502 {
 			s.mem = new HashMap<>(mem);
 			s.data = new ArrayList<>(data);
 			s.calls = new ArrayList<>(calls);
+			s.cur = cur;
+			s.mech = mech;
+			s.mechPc = mechPc;
+			s.mechValue = mechValue;
 			return s;
 		}
 
 		/** The identity used to drop a fork state already explored: a snapshot of all of it. */
 		Object key() {
 			return List.of(pc, a, x, y, c, z, n, v, new HashMap<>(mem), new ArrayList<>(data),
-				new ArrayList<>(calls));
+				new ArrayList<>(calls), mechPc, mechValue);
 		}
 	}
 
@@ -166,6 +177,66 @@ public final class PartialInterpreter6502 {
 
 	private enum Flow { CONTINUE, END }
 
+	/** One path of an inline-argument thunk run: the mechanism write the thunk made (its
+	 *  instruction address and the value stored, {@code -1} if unknown) and the word its indirect
+	 *  jump then dereferenced. */
+	public record FarCallHit(int mechPc, int mechValue, int target) {}
+
+	/** What {@link #runInlineThunk} found. {@code declined} says a cap was exceeded. */
+	public record FarCallOutcome(Set<FarCallHit> hits, boolean declined) {}
+
+	/**
+	 * Runs the subroutine at {@code entry} as a call from a {@code JSR} whose last byte is at
+	 * {@code pushedReturn} (the address a 6502 {@code JSR} pushes: JSR address + 2), with every
+	 * register, flag and RAM cell unknown but the return address on the stack. That is how an
+	 * INLINE-ARGUMENT far-call thunk (dbz2 {@code d136}: {@code PLA/PLA}, read bank and target from
+	 * {@code (ret),Y}, switch, {@code JMP (P)}) is evaluated for one call site (bead grm-m95.1).
+	 * A store into the ROM window at an instruction {@code mechanismWriteAt} accepts is recorded
+	 * as the mechanism write instead of abandoning the path; the run ends a path at the first
+	 * indirect {@code JMP}, recording the word it reads. Under-approximating like {@link #run}.
+	 */
+	public static FarCallOutcome runInlineThunk(IntUnaryOperator rom, int entry, int pushedReturn,
+			IntPredicate mechanismWriteAt) {
+		Set<FarCallHit> hits = new HashSet<>();
+		Set<Object> seen = new HashSet<>();
+		ArrayDeque<State> work = new ArrayDeque<>();
+		State start = new State();
+		start.pc = entry & 0xffff;
+		start.cell = -1;
+		start.mech = mechanismWriteAt;
+		start.data.add((pushedReturn >> 8) & 0xff);
+		start.data.add(pushedReturn & 0xff);
+		work.add(start);
+		while (!work.isEmpty()) {
+			State s = work.poll();
+			while (true) {
+				if (!seen.add(s.key())) {
+					break;
+				}
+				if (seen.size() > MAX_STATES) {
+					return new FarCallOutcome(Set.of(), true);
+				}
+				if (rom.applyAsInt(s.pc) == 0x6c) {
+					int lo = rom.applyAsInt(s.pc + 1);
+					int hi = rom.applyAsInt(s.pc + 2);
+					if (lo >= 0 && hi >= 0) {
+						Ea ea = new Ea(lo | hi << 8, lo | hi << 8);
+						int tl = read(rom, s, ea);
+						int th = read(rom, s, new Ea((ea.lo() + 1) & 0xffff, (ea.lo() + 1) & 0xffff));
+						if (tl >= 0 && th >= 0 && s.mechPc >= 0) {
+							hits.add(new FarCallHit(s.mechPc, s.mechValue, tl | th << 8));
+						}
+					}
+					break;
+				}
+				if (step(rom, s, work) == Flow.END) {
+					break;
+				}
+			}
+		}
+		return new FarCallOutcome(hits, false);
+	}
+
 	private static int u8(int v) {
 		return v & 0xff;
 	}
@@ -184,6 +255,7 @@ public final class PartialInterpreter6502 {
 	/** One instruction. Forked arms are pushed on {@code work} (when not already seen). */
 	private static Flow step(IntUnaryOperator rom, State s, ArrayDeque<State> work) {
 		int pc = s.pc;
+		s.cur = pc;
 		int op = rom.applyAsInt(pc);
 		if (op < 0) {
 			return Flow.END;
@@ -484,6 +556,11 @@ public final class PartialInterpreter6502 {
 			return true;
 		}
 		if (ea.hi() >= 0x8000) {
+			if (s.mech != null && ea.exact() && s.mech.test(s.cur)) {
+				s.mechPc = s.cur;
+				s.mechValue = value;
+				return true;
+			}
 			return false;
 		}
 		if (ea.exact()) {

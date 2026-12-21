@@ -285,7 +285,7 @@ public class CalleeFilledJumpPointerAnalyzer extends AbstractAnalyzer {
 	/** The stable ROM byte at a 16-bit address, or -1: the site's own block (whose bytes are the
 	 *  ones mapped while it runs), or an initialized non-volatile non-writable block in the
 	 *  default space that no bank overlays. */
-	private static IntUnaryOperator romOf(Program program, AddressSpace home, MemoryBlock homeBlock) {
+	public static IntUnaryOperator romOf(Program program, AddressSpace home, MemoryBlock homeBlock) {
 		Memory memory = program.getMemory();
 		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
 		return addr -> {

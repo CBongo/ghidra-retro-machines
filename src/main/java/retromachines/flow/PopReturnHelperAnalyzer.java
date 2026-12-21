@@ -395,6 +395,18 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
+	/**
+	 * A memoizing test for "a {@code JSR} to this entry never falls through" (unwind level 1 or
+	 * more), for analyzers outside this package (grm-m95.1's inline-argument far calls).
+	 */
+	public static java.util.function.Predicate<Address> discardsReturnAddress(Program program) {
+		PopReturnHelper.Levels measure = new PopReturnHelper.Levels(program);
+		return entry -> {
+			PopReturnHelper.Unwind u = measure.of(entry);
+			return u != null && u.discards();
+		};
+	}
+
 	public static Iterable<Instruction> callsTo(Program program, Address entry) {
 		Set<Instruction> calls = new LinkedHashSet<>();
 		ReferenceIterator refs = program.getReferenceManager().getReferencesTo(entry);
