@@ -14,6 +14,7 @@ hardcoded.
 | Every symbol and namespace at a site | `banktest/probe/SymbolNamespaceProbe.java` |
 | How did disassembly reach a site (was it only a phantom seed?) | `banktest/probe/ReachProbe.java` |
 | Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/bankprobe/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |
+| Does an NES ROM route far calls through an inline-argument thunk (`JSR thunk / .byte bank / .word target`), and how many stubs call it | `recon/inline_arg_thunk_scan.py <rom.nes> \| --find <row-id>` |
 | Which references land in a different bank than the locally proven one | `banktest/bankprobe/BankContextProbe.java` |
 | Which computed jumps have no recovered table, and what are the targets | `banktest/probe/JumpTableProbe.java`, `DispatchTargetProbe.java` |
 | Switch-label kinds and counts across a run; diff two decompiler builds | `banktest/census/SwitchLabelCensus.java`, then `banktest/py/slc-summary.py` |
