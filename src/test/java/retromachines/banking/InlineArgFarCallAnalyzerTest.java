@@ -225,4 +225,127 @@ public class InlineArgFarCallAnalyzerTest extends AbstractBundledLanguageTest {
 		analyze();
 		assertEquals("idempotent", 1, computedTargets(0xc83c).size());
 	}
+
+	// ---- the zero-page-parameter shape (bead grm-m95.3) ----------------------------------------
+
+	/**
+	 * dbz_datach-shaped: callers {@code LDA #off / STA $58 / LDA #bank / STA $59 / JSR $D100}; the
+	 * thunk {@code JSR mech / LDY $58 / LDA $8001,Y / STA $5A / LDA $8002,Y / STA $5B / JSR jump / RTS}
+	 * ({@code mech: LDA $59 / STA $8008 / RTS}, {@code jump: JMP ($005A)}). Each bank's table holds
+	 * plain code pointers: offset 2 is $8100 in bank 2 (code) and $8200 in bank 3 (zeros, no code).
+	 *
+	 * <pre>
+	 *   c830  bank 2 offset 2: placed          c850  bank from RAM: declined (unknown)
+	 *   c870  bank 3 offset 2: declined (not code)
+	 *   c890  bank 2, label on the STA $59 (a jump into it): declined, not seeded across the label
+	 * </pre>
+	 */
+	private void buildZp() throws Exception {
+		injectStrategies();
+		builder = newBuilder("Test", "6502:LE:16:default");
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory("PRG_LO", "0x8000", 0x4000);
+		builder.createMemory("PRG_HI", "0xC000", 0x4000);
+		for (int b = 1; b <= 3; b++) {
+			builder.createOverlayMemory("PRG_LO_B" + b, "0x8000", 0x4000);
+		}
+		program = builder.getProgram();
+		builder.setBytes(hex(0xd100), "20 30 d1 a4 58 b9 01 80 85 5a b9 02 80 85 5b 20 40 d1 60", true);
+		builder.setBytes(hex(0xd130), "a5 59 8d 08 80 60", true);
+		builder.setBytes(hex(0xd140), "6c 5a 00", true);
+		builder.setBytes(hex(0xc830), "a9 02 85 58 a9 02 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc850), "a9 02 85 58 ad 00 02 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc870), "a9 02 85 58 a9 03 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc890), "a9 02 85 58 a9 02 85 59 20 00 d1 60", true);
+		builder.setBytes(hex(0xc8b0), "4c 96 c8", true); // a jump into the STA $59 at c896
+		builder.setBytes(hex(0xc8d0), "a9 04 85 58 a9 02 85 59 20 00 d1 60", true); // -> $800d: RTS
+		builder.setBytes(hex(0xc8f0), "a9 06 85 58 a9 02 85 59 20 00 d1 60", true); // -> $800e
+		for (int b = 2; b <= 3; b++) {
+			builder.setBytes(bankAddr(b, 0x8003).toString(), b == 2 ? "00 81" : "00 82", false);
+		}
+		builder.setBytes(bankAddr(2, 0x8100).toString(), "a9 01 85 10 a5 10 60", false);
+		builder.setBytes(bankAddr(2, 0x8005).toString(), "0d 80 0e 80", false);
+		// a lone RTS, and LDA $97 / JSR $C9F0 followed by an undocumented inline byte
+		builder.setBytes(bankAddr(2, 0x800d).toString(), "60 a5 97 20 f0 c9 13", false);
+		inTx(program, "describe import", () -> {
+			program.setExecutableFormat(NesRomLoader.NAME);
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/nes-bandai-fcg.map");
+		});
+	}
+
+	private boolean declinedZp(long jsrSite) {
+		return program.getBookmarkManager().getBookmark(builder.addr(hex(jsrSite)), BookmarkType.NOTE,
+			InlineArgFarCallAnalyzer.ZP_CATEGORY) != null;
+	}
+
+	@Test
+	public void placesAZeroPageParameterFarCallFromItsPreamble() throws Exception {
+		buildZp();
+		analyze();
+		assertEquals(Set.of(bankAddr(2, 0x8100)), computedTargets(0xc838));
+		assertTrue(isCode(bankAddr(2, 0x8100)));
+		String eol = program.getListing().getComment(CommentType.EOL, builder.addr(hex(0xc838)));
+		assertNotNull(eol);
+		assertTrue(eol, eol.contains("far call -> bank $2"));
+		assertTrue("no decline note at the placed site", !declinedZp(0xc838));
+		assertTrue("the JSR still falls through to the RTS", isCode(builder.addr(hex(0xc83b))));
+		assertNull("no inline bytes are laid", program.getListing().getDataAt(builder.addr(hex(0xc83b))));
+	}
+
+	@Test
+	public void declinesAZeroPageSiteWhoseBankCallerLeavesUnknown() throws Exception {
+		buildZp();
+		analyze();
+		assertTrue(computedTargets(0xc859).isEmpty());
+		assertTrue(declinedZp(0xc859));
+		String note = program.getBookmarkManager()
+				.getBookmark(builder.addr(hex(0xc859)), BookmarkType.NOTE,
+					InlineArgFarCallAnalyzer.ZP_CATEGORY)
+				.getComment();
+		assertTrue(note, note.contains("not known"));
+	}
+
+	@Test
+	public void declinesAZeroPageTargetThatDoesNotDecodeAsCode() throws Exception {
+		buildZp();
+		analyze();
+		assertTrue(computedTargets(0xc878).isEmpty());
+		assertTrue(declinedZp(0xc878));
+		assertTrue(!isCode(bankAddr(3, 0x8200)));
+	}
+
+	@Test
+	public void aLabelBetweenTheStoresAndTheJsrIsNotSeededAcross() throws Exception {
+		buildZp();
+		inTx(program, "xref into the STA $59", () -> program.getReferenceManager().addMemoryReference(
+			builder.addr(hex(0xc8b0)), builder.addr(hex(0xc896)), RefType.UNCONDITIONAL_JUMP,
+			ghidra.program.model.symbol.SourceType.ANALYSIS, 0));
+		Instruction jsr = program.getListing().getInstructionAt(builder.addr(hex(0xc898)));
+		assertEquals(builder.addr(hex(0xc896)),
+			InlineArgFarCallAnalyzer.preambleStart(program, jsr).getMinAddress());
+		analyze();
+		assertTrue(computedTargets(0xc898).isEmpty());
+		assertTrue(declinedZp(0xc898));
+		assertEquals("the unlabelled twin at c830 is still placed", Set.of(bankAddr(2, 0x8100)),
+			computedTargets(0xc838));
+	}
+
+	@Test
+	public void theZeroPageShapeIsIdempotent() throws Exception {
+		buildZp();
+		analyze();
+		analyze();
+		assertEquals(1, computedTargets(0xc838).size());
+	}
+
+	/** A target that is a lone RTS, or a JSR followed by inline data, is real code (grm-m95.3). */
+	@Test
+	public void placesATargetThatIsAnRtsOrAJsrFollowedByInlineData() throws Exception {
+		buildZp();
+		analyze();
+		assertEquals(Set.of(bankAddr(2, 0x800d)), computedTargets(0xc8d8));
+		assertEquals(Set.of(bankAddr(2, 0x800e)), computedTargets(0xc8f8));
+		assertTrue(!declinedZp(0xc8d8) && !declinedZp(0xc8f8));
+	}
 }

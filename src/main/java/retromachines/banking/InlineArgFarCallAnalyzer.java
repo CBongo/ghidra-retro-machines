@@ -23,6 +23,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
@@ -32,6 +34,7 @@ import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressOverflowException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
@@ -48,14 +51,19 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.mem.Memory;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.RefType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.cpu.Nmos6502;
 import retromachines.dataflow.PartialInterpreter6502;
 import retromachines.dispatch.CalleeFilledJumpPointerAnalyzer;
 import retromachines.dispatch.IndirectJumpConstantPointerAnalyzer;
+import retromachines.dispatch.SplitDispatchTableAnalyzer;
 import retromachines.flow.MosOperands;
 import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerCommentRecord;
@@ -89,6 +97,31 @@ import retromachines.support.AnalyzerLog;
  * {@code JMP (P)} would collect every target of the program), the target is disassembled, the
  * three inline bytes become data (byte, word), and the {@code JSR} gets an EOL comment.
  * Runs after the pop-return fix has stopped each {@code JSR}'s fall-through.
+ *
+ * <p><b>The second shape: a ZERO-PAGE-PARAMETER thunk (bead grm-m95.3).</b> dbz_datach ({@code
+ * $CC0B}, 249 sites) passes the far call's offset and bank in zero page: {@code LDA #off / STA $58 /
+ * LDA #bank / STA $59 / JSR thunk}. The thunk saves the live bank, switches ({@code STA $8008}),
+ * reads the target word from the NEW bank's table at {@code $8001,Y}, enters it with {@code JMP
+ * ($005A)} and returns normally, so it never discards its return address and the pop-return
+ * measurement does not select it. It is selected instead by a gate: an all-unknown run from the
+ * callee's entry reaches a mechanism write, reads the switchable window, and then takes an indirect {@code
+ * JMP (abs)}, with the bank and target unknown (memoized per callee, run under a small state cap). Each {@code JSR} to such
+ * a callee is seeded from its caller's straight-line preamble: {@link #preambleStart} walks back
+ * over fall-through-only instructions that nothing else flows into, and {@link
+ * PartialInterpreter6502#runFarCallFrom} runs from there through the {@code JSR} into the thunk,
+ * so the stores to {@code $58}/{@code $59} seed the cells the thunk reads and anything the
+ * preamble leaves unknown stays unknown (the site is then declined with a NOTE). After the
+ * thunk's mechanism write, ROM reads go through the bank that write selected ({@link
+ * #bankedReader}), so the table word is the destination bank's.
+ *
+ * <p>Corroboration differs, because the table holds plain code pointers, not {@code JMP} entries:
+ * the target must resolve into the window the write switched (not the fixed bank, RAM or
+ * {@code $0000}), the word must have been read after the switch, and the bytes there must decode
+ * documented NMOS instructions with no {@code BRK} or undocumented opcode, up to {@link
+ * #MIN_TARGET_INSTRUCTIONS} of them or the first {@code RTS}/{@code RTI}/{@code JMP}/{@code JSR}
+ * ({@link #decodesAsCode}). A single distinct target is required, as for the inline shape. What is placed
+ * is the same computed-call reference, target disassembly and EOL comment, but there are no inline
+ * bytes to lay as data and the {@code JSR}'s fall-through is left alone.
  */
 public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 
@@ -101,6 +134,16 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 	static final String BOOKMARK_CATEGORY = "Inline-arg far call";
 	/** A seeded run member's note, apart from {@link #BOOKMARK_CATEGORY} so a decline still lands. */
 	static final String RUN_CATEGORY = "Inline-arg far-call stub run";
+	/** A declined zero-page-parameter site's note (grm-m95.3). */
+	static final String ZP_CATEGORY = "Zero-page-param far call";
+	/** Most instructions walked back from a zero-page-parameter {@code JSR} to seed its run. */
+	static final int MAX_PREAMBLE = 16;
+	/** State cap of the zero-page-parameter selection gate (the real thunk needs a few dozen). */
+	static final int GATE_STATES = 2_000;
+	/** State cap of a per-site zero-page-parameter run. */
+	static final int SITE_STATES = 20_000;
+	/** Legal instructions a zero-page-parameter target must decode as. */
+	static final int MIN_TARGET_INSTRUCTIONS = 4;
 	static final String COMMENT_PREFIX = "far call -> ";
 	/**
 	 * Inline bytes laid as data per site: {@code .byte bank / .word target}, the dbz layout. Fixed
@@ -132,6 +175,8 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		Listing listing = program.getListing();
 		Predicate<Address> discards = PopReturnHelperAnalyzer.discardsReturnAddress(program);
 		Map<Address, Boolean> memo = new HashMap<>();
+		Map<Address, Boolean> zpMemo = new HashMap<>();
+		Map<Long, BankState> stateMemo = new HashMap<>();
 		int placed = 0;
 		int declined = 0;
 		Map<Address, List<Address>> anchors = new LinkedHashMap<>();
@@ -141,8 +186,18 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			Address[] flows = jsr.getFlows();
-			if (flows.length != 1 ||
-				!memo.computeIfAbsent(flows[0], a -> discards.test(a))) {
+			if (flows.length != 1) {
+				continue;
+			}
+			if (!memo.computeIfAbsent(flows[0], a -> discards.test(a))) {
+				if (zpMemo.computeIfAbsent(flows[0], a -> isZeroPageThunk(program, ctx, jsr, a))) {
+					switch (resolveZeroPage(program, ctx, jsr, stateMemo, monitor)) {
+						case PLACED -> placed++;
+						case DECLINED -> declined++;
+						default -> {
+						}
+					}
+				}
 				continue;
 			}
 			Result r = resolve(program, ctx, jsr, flows[0], monitor);
@@ -274,6 +329,263 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		program.getBookmarkManager().setBookmark(member, BookmarkType.NOTE, RUN_CATEGORY,
 			"stub of an inline-argument far-call run, seeded from the run (no static caller)");
 		return jsr;
+	}
+
+	private static AddressSpace spaceOf(Instruction i) {
+		return i.getMinAddress().getAddressSpace();
+	}
+
+	/**
+	 * The selection gate of the zero-page-parameter shape: a run from {@code thunk} with
+	 * everything unknown reaches a mechanism write, then reads the switchable window ({@link #windowTest}), then an indirect
+	 * {@code JMP (abs)} (a bank-switch helper whose table is in the fixed bank, or that jumps through a RAM pointer it
+	 * never loaded from the new bank, is not this shape).
+	 * {@code via} is the first {@code JSR} to it, only to pick the address space and block the
+	 * ROM reads are seen from.
+	 */
+	private static boolean isZeroPageThunk(Program program, BankContext ctx, Instruction via,
+			Address thunk) {
+		MemoryBlock block = program.getMemory().getBlock(via.getMinAddress());
+		if (block == null) {
+			return false;
+		}
+		Listing listing = program.getListing();
+		AddressSpace space = spaceOf(via);
+		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
+		PartialInterpreter6502.FarCallOutcome out = PartialInterpreter6502.runFarCallFrom(
+			CalleeFilledJumpPointerAnalyzer.romOf(program, space, block), null,
+			(int) thunk.getOffset(), -1, mechanismTest(ctx, listing, space, dflt),
+			windowTest(program, dflt), GATE_STATES);
+		return !out.declined() && out.indirectAfterMech() && out.bankedWordRead();
+	}
+
+	/**
+	 * Whether a 16-bit address is in a switchable window: its home block is overlapped by another
+	 * bank's overlay ({@link SplitDispatchTableAnalyzer#isBanked}). The fixed bank is not, so a
+	 * table there (MMC1's {@code $C51F}) is not "read from the new bank".
+	 */
+	private static IntPredicate windowTest(Program program, AddressSpace dflt) {
+		Map<MemoryBlock, Boolean> memo = new HashMap<>();
+		return addr -> {
+			MemoryBlock b = program.getMemory().getBlock(dflt.getAddress(addr & 0xffff));
+			return b != null &&
+				memo.computeIfAbsent(b, k -> SplitDispatchTableAnalyzer.isBanked(program, k));
+		};
+	}
+
+	private static IntPredicate mechanismTest(BankContext ctx, Listing listing,
+			AddressSpace space, AddressSpace dflt) {
+		return pc -> {
+			Instruction w = instructionAtOffset(listing, space, dflt, pc);
+			return w != null && ctx.isMechanismWrite(w);
+		};
+	}
+
+	/**
+	 * The first instruction of the straight-line run ending at {@code jsr}: walks back over
+	 * instructions in the same block that only fall through to their successor and that nothing
+	 * else flows into (the first instruction of the run may be a branch target; a label or
+	 * incoming jump into the middle ends it), at most {@link #MAX_PREAMBLE} of them.
+	 */
+	static Instruction preambleStart(Program program, Instruction jsr) {
+		MemoryBlock block = program.getMemory().getBlock(jsr.getMinAddress());
+		Instruction cur = jsr;
+		for (int n = 0; n < MAX_PREAMBLE && !hasIncomingFlow(cur); n++) {
+			Instruction prev = cur.getPrevious();
+			if (prev == null || block == null || !block.contains(prev.getMinAddress()) ||
+				!prev.getFlowType().isFallthrough() ||
+				!cur.getMinAddress().equals(prev.getFallThrough())) {
+				break;
+			}
+			cur = prev;
+		}
+		return cur;
+	}
+
+	private static boolean hasIncomingFlow(Instruction instr) {
+		ReferenceIterator refs = instr.getReferenceIteratorTo();
+		while (refs.hasNext()) {
+			RefType t = refs.next().getReferenceType();
+			if (t.isFlow() && !t.isFallthrough()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * ROM reads once the run has recorded a mechanism write ({@link
+	 * PartialInterpreter6502.BankedRom}): an address in a switchable window reads the byte of the
+	 * bank the write's value selected; anything the state does not place (the fixed bank, RAM)
+	 * reads as the plain home view; and a write of an unknown value reads the home view too (the
+	 * run then records an unknown bank and its result is declined, never used).
+	 */
+	private static PartialInterpreter6502.BankedRom bankedReader(Program program, BankContext ctx,
+			Listing listing, AddressSpace space, AddressSpace dflt, IntUnaryOperator plain,
+			Map<Long, BankState> stateMemo) {
+		Memory memory = program.getMemory();
+		return (mechPc, mechValue, addr) -> {
+			if (mechValue < 0) {
+				return plain.applyAsInt(addr);
+			}
+			long key = (long) (mechPc & 0xffff) << 16 | (mechValue & 0xff) | ((long) space.getSpaceID() << 32);
+			BankState state;
+			if (stateMemo.containsKey(key)) {
+				state = stateMemo.get(key);
+			}
+			else {
+				Instruction w = instructionAtOffset(listing, space, dflt, mechPc);
+				state = w == null ? null : ctx.stateForMechanismWrite(w, mechValue);
+				stateMemo.put(key, state);
+			}
+			if (state == null) {
+				return plain.applyAsInt(addr);
+			}
+			Address r = ctx.resolveUnder(state, dflt.getAddress(addr & 0xffff));
+			if (r == null) {
+				return plain.applyAsInt(addr);
+			}
+			MemoryBlock b = memory.getBlock(r);
+			if (b == null || !b.isInitialized() || b.isVolatile()) {
+				return -1;
+			}
+			try {
+				return memory.getByte(r) & 0xff;
+			}
+			catch (MemoryAccessException e) {
+				return -1;
+			}
+		};
+	}
+
+	/**
+	 * Whether the bytes at {@code target} decode as code: from the target, every instruction is a
+	 * documented NMOS one (no {@code BRK}, nothing undocumented), until either
+	 * {@link #MIN_TARGET_INSTRUCTIONS} instructions have decoded or an {@code RTS}/{@code RTI}/{@code
+	 * JMP}/{@code JSR} has (that instruction included, and its operand bytes not inspected: a
+	 * routine may be a lone {@code RTS}, or a {@code JSR} followed by inline data). At least one.
+	 */
+	static boolean decodesAsCode(Program program, Address target) {
+		Memory memory = program.getMemory();
+		MemoryBlock block = memory.getBlock(target);
+		if (block == null || !block.isInitialized()) {
+			return false;
+		}
+		Address at = target;
+		try {
+			for (int n = 1; n <= MIN_TARGET_INSTRUCTIONS; n++) {
+				int op = memory.getByte(at) & 0xff;
+				int len = Nmos6502.length(op);
+				if (len == 0) {
+					return false;
+				}
+				if (op == 0x60 || op == 0x40 || op == 0x4c || op == 0x6c || op == 0x20 ||
+					n == MIN_TARGET_INSTRUCTIONS) {
+					return true;
+				}
+				at = at.add(len);
+				if (!block.contains(at)) {
+					return false;
+				}
+			}
+		}
+		catch (MemoryAccessException | AddressOutOfBoundsException e) {
+			return false;
+		}
+		return false;
+	}
+
+	private Result resolveZeroPage(Program program, BankContext ctx, Instruction jsr,
+			Map<Long, BankState> stateMemo, TaskMonitor monitor) throws CancelledException {
+		Listing listing = program.getListing();
+		AddressSpace space = spaceOf(jsr);
+		AddressSpace dflt = program.getAddressFactory().getDefaultAddressSpace();
+		MemoryBlock block = program.getMemory().getBlock(jsr.getMinAddress());
+		Address after = jsr.getMaxAddress().next();
+		if (block == null || after == null) {
+			return Result.NONE;
+		}
+		monitor.checkCancelled();
+		IntUnaryOperator plain = CalleeFilledJumpPointerAnalyzer.romOf(program, space, block);
+		Instruction start = preambleStart(program, jsr);
+		PartialInterpreter6502.FarCallOutcome out = PartialInterpreter6502.runFarCallFrom(plain,
+			bankedReader(program, ctx, listing, space, dflt, plain, stateMemo),
+			(int) start.getMinAddress().getOffset(), (int) after.getOffset(),
+			mechanismTest(ctx, listing, space, dflt), windowTest(program, dflt), SITE_STATES);
+		if (out.declined()) {
+			return declineZp(program, jsr, "the thunk run exceeded its state cap");
+		}
+		Set<Address> targets = new LinkedHashSet<>();
+		Integer bank = null;
+		String failure = null;
+		// Only a failure that says the site IS this shape and cannot be placed is worth a NOTE:
+		// the gate is a shape test, and an ordinary bank-switch helper that reads a table in the
+		// new bank also passes it, so its "not determined" is silence, not a finding.
+		boolean noteWorthy = false;
+		for (PartialInterpreter6502.FarCallHit hit : out.hits()) {
+			Instruction write = instructionAtOffset(listing, space, dflt, hit.mechPc());
+			if (write == null || hit.mechValue() < 0) {
+				failure = "the bank is not known at this site (the preamble leaves it unknown)";
+				noteWorthy = true;
+				continue;
+			}
+			BankState state = ctx.stateForMechanismWrite(write, hit.mechValue());
+			if (state == null) {
+				failure = "bank value $" + Integer.toHexString(hit.mechValue()) +
+					" does not pin the mechanism's bank field";
+				continue;
+			}
+			if (!out.readAfterMech().contains(hit)) {
+				failure = "the target word was not read after the bank switch";
+				continue;
+			}
+			Address homeTarget = dflt.getAddress(hit.target());
+			Address target = hit.target() == 0 ? null : ctx.resolveUnder(state, homeTarget);
+			if (target == null) {
+				failure = "destination " + homeTarget + " is not in the switched window under " + state;
+				continue;
+			}
+			if (!decodesAsCode(program, target)) {
+				noteWorthy = true;
+				failure = "target " + target + " (bank $" + Integer.toHexString(hit.mechValue()) +
+					") does not decode as code";
+				continue;
+			}
+			targets.add(target);
+			bank = hit.mechValue();
+		}
+		if (targets.isEmpty()) {
+			if (failure == null) {
+				if (!out.unknownBank()) {
+					return Result.NONE;
+				}
+				failure = "the bank is not known at this site (the preamble leaves it unknown)";
+				noteWorthy = true;
+			}
+			return noteWorthy ? declineZp(program, jsr, failure) : Result.NONE;
+		}
+		if (targets.size() > 1) {
+			return declineZp(program, jsr, "the thunk reaches " + targets.size() + " targets " + targets);
+		}
+		Address target = targets.iterator().next();
+		if (hasComputedRef(jsr, target)) {
+			return Result.NONE;
+		}
+		IndirectJumpConstantPointerAnalyzer.applyTarget(program, listing, jsr, target, monitor);
+		AnalyzerCommentRecord.append(program, jsr.getMinAddress(), CommentType.EOL,
+			COMMENT_PREFIX + "bank $" + Integer.toHexString(bank) + " " + target, COMMENT_PREFIX);
+		AnalyzerLog.debug(this, "zero-page-param far call at " + jsr.getMinAddress() + " -> " + target);
+		return Result.PLACED;
+	}
+
+	private Result declineZp(Program program, Instruction jsr, String reason) {
+		if (program.getBookmarkManager().getBookmark(jsr.getMinAddress(), BookmarkType.NOTE,
+			ZP_CATEGORY) != null) {
+			return Result.NONE;
+		}
+		program.getBookmarkManager().setBookmark(jsr.getMinAddress(), BookmarkType.NOTE, ZP_CATEGORY,
+			"declined as a zero-page-parameter far call: " + reason);
+		return Result.DECLINED;
 	}
 
 	private static boolean hasComputedCall(Instruction site) {

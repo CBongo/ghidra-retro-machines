@@ -86,6 +86,10 @@ public final class PartialInterpreter6502 {
 		IntPredicate mech;
 		/** The last mechanism write: its instruction address and stored value (-1 unknown). */
 		int mechPc = UNKNOWN, mechValue = UNKNOWN;
+		/** A data read of the ROM window has happened since the last mechanism write. */
+		boolean romReadAfterMech;
+		/** Which addresses are a switchable window (null: every ROM address, {@code >= $8000}). */
+		IntPredicate window;
 
 		State copy() {
 			State s = new State();
@@ -105,13 +109,15 @@ public final class PartialInterpreter6502 {
 			s.mech = mech;
 			s.mechPc = mechPc;
 			s.mechValue = mechValue;
+			s.romReadAfterMech = romReadAfterMech;
+		s.window = window;
 			return s;
 		}
 
 		/** The identity used to drop a fork state already explored: a snapshot of all of it. */
 		Object key() {
 			return List.of(pc, a, x, y, c, z, n, v, new HashMap<>(mem), new ArrayList<>(data),
-				new ArrayList<>(calls), mechPc, mechValue);
+				new ArrayList<>(calls), mechPc, mechValue, romReadAfterMech);
 		}
 	}
 
@@ -182,8 +188,36 @@ public final class PartialInterpreter6502 {
 	 *  jump then dereferenced. */
 	public record FarCallHit(int mechPc, int mechValue, int target) {}
 
-	/** What {@link #runInlineThunk} found. {@code declined} says a cap was exceeded. */
-	public record FarCallOutcome(Set<FarCallHit> hits, boolean declined) {}
+	/**
+	 * What {@link #runInlineThunk} / {@link #runFarCallFrom} found. {@code declined} says a cap was
+	 * exceeded. {@code indirectAfterMech} says some path reached an indirect {@code JMP (abs)}
+	 * after a mechanism write (whether or not the bank value or the word was known: the
+	 * zero-page-parameter thunk's selection gate, grm-m95.3), and {@code unknownBank} that such a
+	 * path's mechanism write stored an unknown value. {@code readAfterMech} is the subset of
+	 * {@code hits} whose path had read the SWITCHABLE window after the mechanism write, i.e. whose
+	 * target word came from the switched bank (an approximation: the read is not tied to the
+	 * pointer cells it fed). {@code bankedWordRead} says some path reached the indirect jump
+	 * after reading the switchable window (even at an unknown index) following the mechanism write: the
+	 * zero-page-parameter gate's evidence that the target comes from the NEW bank's table, which
+	 * a plain bank-switch helper that jumps through a RAM pointer does not show.
+	 */
+	public record FarCallOutcome(Set<FarCallHit> hits, boolean declined, boolean indirectAfterMech,
+			boolean unknownBank, Set<FarCallHit> readAfterMech, boolean bankedWordRead) {
+		public FarCallOutcome(Set<FarCallHit> hits, boolean declined) {
+			this(hits, declined, false, false, Set.of(), false);
+		}
+	}
+
+	/**
+	 * Bank-aware ROM reads (grm-m95.3): the byte at 16-bit {@code addr} as seen AFTER the
+	 * mechanism write at {@code mechPc} stored {@code mechValue} ({@code -1} unknown), or
+	 * {@code -1} when it is not a stable ROM byte. Used in place of the plain reader once a run has
+	 * recorded a mechanism write; before one, the plain (home view) reader is used.
+	 */
+	@FunctionalInterface
+	public interface BankedRom {
+		int read(int mechPc, int mechValue, int addr);
+	}
 
 	/**
 	 * Runs the subroutine at {@code entry} as a call from a {@code JSR} whose last byte is at
@@ -197,15 +231,47 @@ public final class PartialInterpreter6502 {
 	 */
 	public static FarCallOutcome runInlineThunk(IntUnaryOperator rom, int entry, int pushedReturn,
 			IntPredicate mechanismWriteAt) {
+		return runFarCall(rom, null, entry, pushedReturn, -1, mechanismWriteAt, null, MAX_STATES);
+	}
+
+	/**
+	 * The ZERO-PAGE-PARAMETER far-call thunk's entry (bead grm-m95.3, dbz_datach {@code $CC0B}):
+	 * runs from {@code start}, an instruction of the CALLER's straight-line preamble, with every
+	 * register, flag and RAM cell unknown, so the preamble's stores ({@code LDA #bank / STA $59})
+	 * seed the cells the {@code JSR} then enters the thunk with. A path ends when control comes
+	 * back to {@code stopAt} (the address after that {@code JSR}). Once a mechanism write is
+	 * recorded, ROM reads go through {@code banked} instead of {@code rom}, so the table word the
+	 * thunk reads from the NEW bank is that bank's. {@code window} says which addresses are the
+	 * switchable window (null: every address from {@code $8000}); only a read there, after the
+	 * mechanism write, counts as a read of the new bank (a table in the FIXED bank does not).
+	 * {@code maxStates} bounds the exploration (the
+	 * selection gate runs with a small one); over it the outcome is declined. Otherwise as
+	 * {@link #runInlineThunk}.
+	 */
+	public static FarCallOutcome runFarCallFrom(IntUnaryOperator rom, BankedRom banked, int start,
+			int stopAt, IntPredicate mechanismWriteAt, IntPredicate window, int maxStates) {
+		return runFarCall(rom, banked, start, -1, stopAt, mechanismWriteAt, window, maxStates);
+	}
+
+	private static FarCallOutcome runFarCall(IntUnaryOperator plain, BankedRom banked, int entry,
+			int pushedReturn, int stopAt, IntPredicate mechanismWriteAt, IntPredicate window,
+			int maxStates) {
 		Set<FarCallHit> hits = new HashSet<>();
+		Set<FarCallHit> readAfter = new HashSet<>();
+		boolean indirectAfterMech = false;
+		boolean unknownBank = false;
+		boolean bankedWordRead = false;
 		Set<Object> seen = new HashSet<>();
 		ArrayDeque<State> work = new ArrayDeque<>();
 		State start = new State();
 		start.pc = entry & 0xffff;
 		start.cell = -1;
 		start.mech = mechanismWriteAt;
-		start.data.add((pushedReturn >> 8) & 0xff);
-		start.data.add(pushedReturn & 0xff);
+		start.window = window;
+		if (pushedReturn >= 0) {
+			start.data.add((pushedReturn >> 8) & 0xff);
+			start.data.add(pushedReturn & 0xff);
+		}
 		work.add(start);
 		while (!work.isEmpty()) {
 			State s = work.poll();
@@ -213,10 +279,24 @@ public final class PartialInterpreter6502 {
 				if (!seen.add(s.key())) {
 					break;
 				}
-				if (seen.size() > MAX_STATES) {
-					return new FarCallOutcome(Set.of(), true);
+				if (seen.size() > maxStates) {
+					return new FarCallOutcome(Set.of(), true, false, false, Set.of(), false);
+				}
+				if (stopAt >= 0 && s.pc == stopAt && s.calls.isEmpty()) {
+					break;
+				}
+				IntUnaryOperator rom = plain;
+				if (banked != null && s.mechPc >= 0) {
+					int mp = s.mechPc;
+					int mv = s.mechValue;
+					rom = a -> banked.read(mp, mv, a & 0xffff);
 				}
 				if (rom.applyAsInt(s.pc) == 0x6c) {
+					if (s.mechPc >= 0) {
+						indirectAfterMech = true;
+						unknownBank |= s.mechValue < 0;
+						bankedWordRead |= s.romReadAfterMech;
+					}
 					int lo = rom.applyAsInt(s.pc + 1);
 					int hi = rom.applyAsInt(s.pc + 2);
 					if (lo >= 0 && hi >= 0) {
@@ -224,7 +304,11 @@ public final class PartialInterpreter6502 {
 						int tl = read(rom, s, ea);
 						int th = read(rom, s, new Ea((ea.lo() + 1) & 0xffff, (ea.lo() + 1) & 0xffff));
 						if (tl >= 0 && th >= 0 && s.mechPc >= 0) {
-							hits.add(new FarCallHit(s.mechPc, s.mechValue, tl | th << 8));
+							FarCallHit hit = new FarCallHit(s.mechPc, s.mechValue, tl | th << 8);
+							hits.add(hit);
+							if (s.romReadAfterMech) {
+								readAfter.add(hit);
+							}
 						}
 					}
 					break;
@@ -234,7 +318,8 @@ public final class PartialInterpreter6502 {
 				}
 			}
 		}
-		return new FarCallOutcome(hits, false);
+		return new FarCallOutcome(hits, false, indirectAfterMech, unknownBank, readAfter,
+				bankedWordRead);
 	}
 
 	private static int u8(int v) {
@@ -538,7 +623,24 @@ public final class PartialInterpreter6502 {
 		return base + 255 > 0xffff ? Ea.ANY : new Ea(base, base + 255);
 	}
 
+	/** Whether a read at {@code ea} can touch the switchable window (the bytes the mechanism
+	 *  write changed), by the run's {@code window} predicate, else any address from $8000. */
+	private static boolean readsWindow(State s, Ea ea) {
+		if (ea.lo() < 0) {
+			return false;
+		}
+		for (int a = ea.lo(); a <= ea.hi() && a < 0x10000; a++) {
+			if (s.window == null ? a >= 0x8000 : s.window.test(a)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static int read(IntUnaryOperator rom, State s, Ea ea) {
+		if (s.mechPc >= 0 && readsWindow(s, ea)) {
+			s.romReadAfterMech = true; // even a range read: the gate needs the fact, not the byte
+		}
 		if (!ea.exact()) {
 			return UNKNOWN;
 		}

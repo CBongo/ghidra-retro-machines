@@ -22,6 +22,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 import org.junit.Test;
@@ -95,5 +96,90 @@ public class PartialInterpreter6502InlineThunkTest {
 		thunk(); // the inline bytes are not in the image: reads are unknown
 		var out = PartialInterpreter6502.runInlineThunk(rom(), THUNK, 0xc832, pc -> pc == MECH_PC);
 		assertTrue(out.hits().isEmpty());
+	}
+
+	// ---- the zero-page-parameter shape (bead grm-m95.3) ----------------------------------------
+
+	private static final int ZP_THUNK = 0xd100;
+	private static final int ZP_MECH = 0xd130;
+
+	/** {@code JSR mech / LDY $58 / LDA $8001,Y / STA $5A / LDA $8002,Y / STA $5B / JMP ($005A)};
+	 *  mech is {@code LDA $59 / STA $8008 / RTS}. */
+	private void zpThunk() {
+		put(ZP_THUNK, 0x20, 0x30, 0xd1, 0xa4, 0x58, 0xb9, 0x01, 0x80, 0x85, 0x5a, 0xb9, 0x02, 0x80,
+			0x85, 0x5b, 0x6c, 0x5a, 0x00);
+		put(ZP_MECH, 0xa5, 0x59, 0x8d, 0x08, 0x80, 0x60);
+		put(0x8001, 0x11, 0x80, 0x22, 0x80, 0x33, 0x80); // the home view's table: must not be read
+	}
+
+	private IntPredicate zpMech() {
+		return pc -> pc == ZP_MECH + 2;
+	}
+
+	/** Bank 5 only: its word at $8003 (offset 2) is $9100. */
+	private PartialInterpreter6502.BankedRom bank5() {
+		return (mechPc, mechValue, addr) -> {
+			if (addr >= 0x8000 && addr < 0xc000) {
+				int[] tab = { 0x00, 0x00, 0x00, 0x91 }; // $8001.. : the word at $8003 is 00 91
+				int off = addr - 0x8001;
+				return mechValue == 5 && off >= 0 && off < tab.length ? tab[off] : -1;
+			}
+			return rom().applyAsInt(addr);
+		};
+	}
+
+	@Test
+	public void bankedReadsSeeTheSwitchedBankNotTheHomeView() {
+		zpThunk();
+		// caller: LDA #2 / STA $58 / LDA #5 / STA $59 / JSR thunk
+		put(0xc800, 0xa9, 0x02, 0x85, 0x58, 0xa9, 0x05, 0x85, 0x59, 0x20, 0x00, 0xd1);
+		var out = PartialInterpreter6502.runFarCallFrom(rom(), bank5(), 0xc800, 0xc80b, zpMech(), null,
+			PartialInterpreter6502.MAX_STATES);
+		assertFalse(out.declined());
+		// table words at $8003/$8004 of bank 5 = 00 91 -> $9100; the home view would give $8022
+		var hit = new PartialInterpreter6502.FarCallHit(ZP_MECH + 2, 5, 0x9100);
+		assertEquals(Set.of(hit), out.hits());
+		assertEquals(Set.of(hit), out.readAfterMech());
+		assertTrue(out.indirectAfterMech());
+		assertTrue(out.bankedWordRead());
+		assertFalse(out.unknownBank());
+		// without the bank-aware reader the same run reads the home view
+		var plain = PartialInterpreter6502.runFarCallFrom(rom(), null, 0xc800, 0xc80b, zpMech(), null,
+			PartialInterpreter6502.MAX_STATES);
+		assertEquals(0x8022, plain.hits().iterator().next().target());
+	}
+
+	@Test
+	public void theGateSeesAMechanismWriteThenAnIndirectJumpWithEverythingUnknown() {
+		zpThunk();
+		var out = PartialInterpreter6502.runFarCallFrom(rom(), null, ZP_THUNK, -1, zpMech(), null, 2000);
+		assertFalse(out.declined());
+		assertTrue(out.hits().isEmpty());
+		assertTrue(out.indirectAfterMech());
+		assertTrue(out.bankedWordRead());
+		assertTrue(out.unknownBank());
+	}
+
+	@Test
+	public void aPreambleThatLeavesTheBankUnknownRecordsAnUnknownBank() {
+		zpThunk();
+		// a run that starts after the STA $59 (a label between it and the JSR): nothing is seeded
+		put(0xc800, 0xa9, 0x02, 0x85, 0x58, 0xa9, 0x05, 0x85, 0x59, 0x20, 0x00, 0xd1);
+		var out = PartialInterpreter6502.runFarCallFrom(rom(), bank5(), 0xc808, 0xc80b, zpMech(), null,
+			PartialInterpreter6502.MAX_STATES);
+		assertTrue(out.hits().isEmpty());
+		assertTrue(out.unknownBank());
+	}
+
+	@Test
+	public void aTableReadInTheFixedBankIsNotAReadOfTheNewBank() {
+		zpThunk();
+		// the window is $8000-$bfff only: a thunk that read its table at $c51f would not count
+		put(0xd200, 0xa4, 0x58, 0xb9, 0x1f, 0xc5, 0x85, 0x5a, 0x6c, 0x5a, 0x00); // LDY / LDA $c51f,Y ...
+		put(ZP_MECH, 0xa5, 0x59, 0x8d, 0x08, 0x80, 0x4c, 0x00, 0xd2);
+		var out = PartialInterpreter6502.runFarCallFrom(rom(), null, ZP_MECH, -1, zpMech(),
+			a -> a >= 0x8000 && a < 0xc000, 2000);
+		assertTrue(out.indirectAfterMech());
+		assertFalse(out.bankedWordRead());
 	}
 }

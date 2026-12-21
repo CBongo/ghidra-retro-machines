@@ -22,7 +22,7 @@ REALROM count refs.intoOverlay.intraOverlay 352
 REALROM count instrs.inOverlay 1924
 REALROM count bankComments 6
 REALROM count warnings 3
-REALROM count notes 1
+REALROM count notes 2
 REALROM count symbols 29
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
@@ -62,6 +62,7 @@ REALROM sample.warn c0ef [NesBankingAnalyzer] Bank state becomes unknown here: m
 REALROM sample.warn c18d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.warn c549 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.note c085 [CopyLoopAnalyzer] copy-shaped loop RAM:c0ab -> RAM:00c4 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note c132 [Zero-page-param far call] declined as a zero-page-parameter far call: the thunk reaches 11 targets [PRG_LO_B6::804c, PRG_LO_B6::90de, PRG_LO_B5::af66, PRG_LO_B3::9980, PRG_LO_B6::9875, PRG_LO_B6::ab0f, PRG_LO_B6::8000, PRG_LO_B6::9600, PRG_LO_B5::9900, PRG_LO_B6::9c51, PRG_LO_B5::ac00]
 REALROM sample.symbol c000 RESET IMPORTED primary=true
 REALROM sample.symbol c0f6 IRQ IMPORTED primary=false
 REALROM sample.symbol c0f6 NMI IMPORTED primary=true
