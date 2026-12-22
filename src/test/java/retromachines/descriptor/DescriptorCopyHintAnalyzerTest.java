@@ -165,6 +165,26 @@ public class DescriptorCopyHintAnalyzerTest extends AbstractBundledLanguageTest 
 		assertEquals(1, program.getMemory().getBlocks().length);
 	}
 
+	/**
+	 * The image of a machine that ran (a snapshot, a booted disk) has bytes at the destination
+	 * already, so the copy goes to an overlay. The analyzer used to throw there (grm-5c93.5).
+	 */
+	@Test
+	public void loadedDestinationGetsACommentedOverlay() throws Exception {
+		ProgramBuilder builder = newBuilder();
+		builder.createMemory("PRG_0002", "0x0002", 0xFE);
+		builder.createMemory("KERNAL", "0xE000", 0x2000);
+		setKernalPattern(builder);
+		ProgramDB program = builder.getProgram();
+
+		assertTrue(apply(program));
+
+		MemoryBlock copy = program.getMemory().getBlock("COPY_0073");
+		assertNotNull(copy);
+		assertTrue("the loaded bytes must stay as they are", copy.isOverlay());
+		assertTrue(copy.getComment(), copy.getComment().startsWith("CHRGET fetch routine -- "));
+	}
+
 	// ------------------------------------------------------------------
 	// 2. Readable source: an in-place carve at the declared range
 	// ------------------------------------------------------------------

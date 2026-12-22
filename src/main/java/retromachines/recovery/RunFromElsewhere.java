@@ -272,8 +272,12 @@ public final class RunFromElsewhere {
 		TransferPlacement placement =
 			TransferMaterializer.materialize(program, spec, category, monitor, log);
 
-		boolean nowPresent = RecoveredBlockNames.probeExistingBlock(program, blockName)
-				.sameSpaceAs(request.dstStart.getAddressSpace());
+		// An overlay placement has a space of its own, so a block this call made counts wherever it is.
+		RecoveredBlockNames.ExistingBlock made =
+			RecoveredBlockNames.probeExistingBlock(program, blockName);
+		boolean nowPresent = placement == TransferPlacement.SKIPPED
+				? made.sameSpaceAs(request.dstStart.getAddressSpace())
+				: !made.none();
 		String detail = placement == TransferPlacement.SKIPPED && !present
 				? "not materialized; see the analysis log for the reason"
 				: "";
