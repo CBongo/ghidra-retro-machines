@@ -107,6 +107,20 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"init_1 at $0600, entry at $2000");
 	}
 
+	/** BOOTSECTORS (grm-1.11.5): the member of a boot disk, placed and entered by its own header. */
+	protected void checkBoot() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		String first = bytesAt(null, 0x0700, 9);
+		criterion("ATD1:placed", "00 04 00 07 18 07 20 80 08".equals(first), first);
+		criterion("ATD2:continue", hasFunctionAt(0x0706) && hasSymbol(0x0706, "entry"),
+			"function and label entry at $0706");
+		criterion("ATD2:init", hasFunctionAt(0x0718) && hasSymbol(0x0718, "boot_init"),
+			"function and label boot_init at $0718");
+		criterion("ATD3:lastSector", hasFunctionAt(0x0880), "function at $0880, in sector 4");
+	}
+
 	private void dumpSites(long... sites) {
 		println("=== BANKDUMP BEGIN ===");
 		println("MACHINE " + info("Retro Machines.Atari Machine Evidence"));

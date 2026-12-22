@@ -13,6 +13,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - atarixebanktest.xex  130XE extended banks, and a DEC $D301 inside a called routine (grm-1.11.6)
   - atrtest.atr    a double-density Atari DOS 2 disk holding a text file and ATRTEST.XEX, the same
                    bytes as atarixextest.xex, in sectors that are not in order (grm-1.11.4)
+  - atrboot.atr    a single-density boot disk with no file system: four sectors at $0700, the last
+                   one reached only by a JSR from the boot continuation (grm-1.11.5)
   - atarineg.xex       the last segment is cut short: refused
 """
 
@@ -118,6 +120,21 @@ def atrdisk(files):
     return (b"\x96\x02" + word(size & 0xFFFF) + word(256) + bytes((size >> 16,))).ljust(16, b"\0") + body
 
 
+def bootdisk():
+    boot = bytearray(4 * 128)
+    boot[0:6] = bytes((0, 4)) + word(0x0700) + word(0x0718)
+    boot[0x06:0x13] = bytes.fromhex(
+        "208008"        # 0706 JSR $0880
+        "a920" "850a"   # 0709 DOSVEC = $0720
+        "a907" "850b"
+        "18" "60")      # 0711 CLC / RTS: the boot succeeded
+    boot[0x18] = 0x60   # 0718 RTS: nothing to initialize
+    boot[0x20:0x23] = bytes.fromhex("4c2007")          # 0720 JMP $0720
+    boot[0x180:0x186] = bytes.fromhex("a9008d2f0260")  # 0880 SDMCTL = 0: screen off
+    body = bytes(boot).ljust(720 * 128, b"\0")
+    return (b"\x96\x02" + word(len(body) // 16) + word(128)).ljust(16, b"\0") + body
+
+
 def main():
     outdir = bankgen.outdir_arg(__file__)
     bankgen.write_bytes(outdir, "atarixextest.xex", xextest())
@@ -126,6 +143,7 @@ def main():
     bankgen.write_bytes(outdir, "atarixebanktest.xex", xebanktest())
     bankgen.write_bytes(outdir, "atrtest.atr", atrdisk([
         ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
+    bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 
 

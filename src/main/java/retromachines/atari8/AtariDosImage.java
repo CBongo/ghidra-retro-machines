@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * Pure-logic reader for the Atari DOS 2 file system on an {@link AtrImage} (bead grm-1.11.4): DOS
  * 2.0, DOS 2.5 and the root directory of a MyDOS disk. Imports nothing from {@code ghidra.*};
- * {@link AtariDosFileSystem} is the thin Ghidra adapter.
+ * {@link AtariDiskFileSystem} is the thin Ghidra adapter.
  * <p>
  * <b>Directory.</b> Sectors 361 to 368, eight 16-byte entries in the first 128 bytes of each: flag,
  * sector count, first sector, 8 name and 3 extension bytes padded with spaces. A {@code $00} flag

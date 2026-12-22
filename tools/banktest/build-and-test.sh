@@ -72,7 +72,7 @@ apple-loader  Apple II program loader: ProDOS BIN/SYS/BAS, AppleSingle, DOS 3.3 
               raw image with a load address, synthetic IIe ROM slot, and refused inputs
 atari-loader  Atari binary load files (.xex): INIT and RUN entries, overlapping segments, RAM under
               the OS ROM, 130XE evidence, $D301 bank tracking, a program inside a DOS 2 .atr,
-              and a truncated file refused
+              the boot sectors of a boot disk, and a truncated file refused
 nes-banking   NES banking and MMC fixtures
 petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures

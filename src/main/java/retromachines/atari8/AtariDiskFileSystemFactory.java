@@ -26,23 +26,23 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 /**
- * Factory and probe for {@link AtariDosFileSystem} (bead grm-1.11.4). An {@code .atr} has a magic
- * number but may hold any file system or none, and an {@code .xfd} has only its size, so the probe
- * reads the directory and every file chain ({@link AtariDosImage#parse}).
+ * Factory and probe for {@link AtariDiskFileSystem} (beads grm-1.11.4 and grm-1.11.5). An
+ * {@code .atr} has a magic number but may hold any file system or none, and an {@code .xfd} has only
+ * its size, so the probe reads the contents ({@link AtariDiskContents#read}).
  */
-public class AtariDosFileSystemFactory implements GFileSystemFactoryByteProvider<AtariDosFileSystem>,
+public class AtariDiskFileSystemFactory implements GFileSystemFactoryByteProvider<AtariDiskFileSystem>,
 		GFileSystemProbeByteProvider {
 
-	/** Up to the last directory sector, in single density. */
-	private static final long MIN_SIZE = 368 * 128;
+	/** One sector. */
+	private static final long MIN_SIZE = 128;
 	/** 65535 sectors of 256 bytes, the most a 16-bit sector number reaches. */
 	private static final long MAX_SIZE = 16 + 65535 * 256L;
 
 	@Override
-	public AtariDosFileSystem create(FSRLRoot targetFSRL, ByteProvider byteProvider,
+	public AtariDiskFileSystem create(FSRLRoot targetFSRL, ByteProvider byteProvider,
 			FileSystemService fsService, TaskMonitor monitor)
 			throws IOException, CancelledException {
-		return new AtariDosFileSystem(targetFSRL, byteProvider, fsService);
+		return new AtariDiskFileSystem(targetFSRL, byteProvider, fsService);
 	}
 
 	@Override
@@ -52,6 +52,7 @@ public class AtariDosFileSystemFactory implements GFileSystemFactoryByteProvider
 		if (length < MIN_SIZE || length > MAX_SIZE) {
 			return false;
 		}
-		return AtariDosImage.parse(byteProvider.readBytes(0, length)) != null;
+		return AtariDiskContents.read(byteProvider.readBytes(0, length),
+			byteProvider.getName()) != null;
 	}
 }

@@ -42,6 +42,7 @@ import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 
+import retromachines.atari8.AtariBinaryFile.Segment;
 import retromachines.atari8.AtariLoadPlan.Init;
 import retromachines.atari8.AtariLoadPlan.Run;
 import retromachines.atari8.AtariLoadPlan.Superseded;
@@ -56,6 +57,11 @@ import retromachines.support.RetroAnalysisDefaults;
  * of the chosen Atari 8-bit machine (bead grm-1.11.3). {@link AtariBinaryFile} reads the segments,
  * {@link AtariLoadPlan} works out what they do to memory, and
  * {@link AbstractDescriptorProgramLoader} builds everything the descriptor describes.
+ * <p>
+ * It also loads the boot sectors of a disk, a {@value AtariBootSectors#EXTENSION} member of
+ * {@link AtariDiskFileSystem} (bead grm-1.11.5), whose own header gives the addresses: see
+ * {@link AtariBootSectors}. The boot continuation is {@code entry} and the initialization routine
+ * {@code boot_init}.
  * <p>
  * <b>Machine.</b> The 800XL unless the program shows a 130XE extended bank
  * ({@link AtariMachineEvidence}); the {@code Machine} option overrides that. The rule that decided is
@@ -140,15 +146,28 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		return CURRENT.orElse(Machine.XL).id;
 	}
 
-	/** A file read and worked out: its bytes, segments, load plan and default machine. */
+	/**
+	 * A file read and worked out: its bytes, segments, load plan and default machine. {@code boot} is
+	 * the header of boot sectors, null for a binary load file.
+	 */
 	@SuppressWarnings("ArrayRecordComponent") // never compared; the file's own bytes
 	private record Parsed(byte[] bytes, AtariBinaryFile file, AtariLoadPlan plan,
-			AtariMachineEvidence.Result evidence) {
+			AtariMachineEvidence.Result evidence, AtariBootSectors boot) {
 	}
 
-	/** Null when the provider does not open with the marker, or is far too long. */
+	/** Null when the provider is neither kind of file, or is far too long. */
 	private static Parsed parse(ByteProvider provider) throws IOException {
 		long length = provider.length();
+		if (lowerName(provider).endsWith(AtariBootSectors.EXTENSION) && length <= 0x10000) {
+			byte[] bytes = provider.readBytes(0, length);
+			AtariBootSectors boot = AtariBootSectors.parse(bytes);
+			if (boot != null) {
+				AtariLoadPlan plan = AtariLoadPlan.of(boot, bytes);
+				Segment all = new Segment(1, boot.load(), boot.load() + boot.length() - 1, 0);
+				return new Parsed(bytes, new AtariBinaryFile(List.of(all), null, null), plan,
+					AtariMachineEvidence.classify(plan, bytes), boot);
+			}
+		}
 		if (length < 2 || length > MAX_LENGTH ||
 			!AtariBinaryFile.hasMarker(provider.readBytes(0, 2))) {
 			return null;
@@ -156,13 +175,18 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		byte[] bytes = provider.readBytes(0, length);
 		AtariBinaryFile file = AtariBinaryFile.parse(bytes);
 		AtariLoadPlan plan = AtariLoadPlan.of(file.segments(), bytes);
-		return new Parsed(bytes, file, plan, AtariMachineEvidence.classify(plan, bytes));
+		return new Parsed(bytes, file, plan, AtariMachineEvidence.classify(plan, bytes), null);
+	}
+
+	private static String lowerName(ByteProvider provider) {
+		return provider.getName() == null ? "" : provider.getName().toLowerCase(Locale.ROOT);
 	}
 
 	/** Why the file or the options cannot be imported, or null when they can. */
 	private static String problem(Parsed parsed, List<Option> options) {
 		if (parsed == null) {
-			return "Not an Atari binary load file: no $FFFF marker at the start";
+			return "Not an Atari binary load file: no $FFFF marker at the start, and not a " +
+				AtariBootSectors.EXTENSION + " file with a disk boot header";
 		}
 		if (parsed.file().problem() != null) {
 			return "Malformed Atari binary load file: " + parsed.file().problem();
@@ -201,7 +225,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			return specs;
 		}
 		boolean sound = parsed.file().problem() == null;
-		String name = provider.getName() == null ? "" : provider.getName().toLowerCase(Locale.ROOT);
+		String name = lowerName(provider);
 		boolean named = name.endsWith(".xex") || name.endsWith(".com") || name.endsWith(".exe");
 		if (!sound && !named && parsed.file().segments().isEmpty()) {
 			return specs;
@@ -323,7 +347,12 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 				log.appendMsg("Ignored " + parsed.file().ignored());
 			}
 			noteRegisterWrites(parsed, log);
-			markEntries(program, plan, loaded, log);
+			if (parsed.boot() != null) {
+				markBootEntries(program, parsed.boot(), loaded, log);
+			}
+			else {
+				markEntries(program, plan, loaded, log);
+			}
 			if (choice.machine() == Machine.XE) {
 				warnBankedSegments(program, parsed, loaded, log);
 			}
@@ -342,6 +371,11 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 
 	/** One line per segment, with the INIT call that follows it. */
 	private static String describe(Parsed parsed) {
+		if (parsed.boot() != null) {
+			return String.format(Locale.ROOT, "Boot sectors $%04X-$%04X, continued at $%04X, INIT $%04X",
+				parsed.boot().load(), parsed.boot().load() + parsed.boot().length() - 1,
+				parsed.boot().entry(), parsed.boot().init());
+		}
 		StringBuilder text = new StringBuilder();
 		for (AtariBinaryFile.Segment s : parsed.file().segments()) {
 			text.append(text.length() == 0 ? "" : "; ")
@@ -400,6 +434,20 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 				r.segment(), r.start(), r.end(), values.toString().trim(),
 				r.length() > 16 ? " ..." : ""));
 		}
+	}
+
+	private void markBootEntries(Program program, AtariBootSectors boot, List<LoadedSlice> loaded,
+			MessageLog log) {
+		markEntry(program, resolvePrgAddress(program, boot.init(), loaded), "boot_init",
+			String.format(Locale.ROOT,
+				"Initialization $%04X, called by the OS after the boot and on every SYSTEM RESET",
+				boot.init()),
+			log);
+		markEntry(program, resolvePrgAddress(program, boot.entry(), loaded), "entry",
+			String.format(Locale.ROOT,
+				"Boot continuation $%04X, called by the OS when the boot sectors are loaded",
+				boot.entry()),
+			log);
 	}
 
 	private void markEntries(Program program, AtariLoadPlan plan, List<LoadedSlice> loaded,

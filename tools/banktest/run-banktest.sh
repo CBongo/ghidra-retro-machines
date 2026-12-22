@@ -1254,8 +1254,10 @@ if selected atari-loader; then
 	# grm-1.11.6: $D301 bank tracking on the 800XL, then on the 130XE.
 	run_one ataribanktest "$WORK/atari/ataribanktest.xex" AtariBinaryLoader
 	run_one atarixebanktest "$WORK/atari/atarixebanktest.xex" AtariBinaryLoader
-	# grm-1.11.4: the first row's program again, pulled out of an .atr by AtariDosFileSystem.
+	# grm-1.11.4: the first row's program again, pulled out of an .atr by AtariDiskFileSystem.
 	run_one ATRTEST "$WORK/atari/atrtest.atr" AtariBinaryLoader "-recursive"
+	# grm-1.11.5: a boot disk with no file system; its one member is the boot sectors.
+	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariBinaryLoader "-recursive"
 	run_reject atarineg "$WORK/atari/atarineg.xex" AtariBinaryLoader \
 		"Malformed Atari binary load file: segment 6"
 fi

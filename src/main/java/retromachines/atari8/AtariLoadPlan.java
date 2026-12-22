@@ -170,6 +170,18 @@ record AtariLoadPlan(List<Run> resident, List<Superseded> superseded, List<Init>
 			registers);
 	}
 
+	/** The plan for boot sectors: one run, entered at load address + 6, with one INIT routine. */
+	static AtariLoadPlan of(AtariBootSectors boot, byte[] file) {
+		short[] memory = new short[0x10000];
+		Arrays.fill(memory, (short) -1);
+		for (int i = 0; i < boot.length(); i++) {
+			memory[boot.load() + i] = (short) (file[i] & 0xFF);
+		}
+		return new AtariLoadPlan(
+			List.of(new Run(1, boot.load(), boot.load() + boot.length() - 1, 0)), List.of(),
+			List.of(new Init(1, boot.init(), 0, memory)), boot.entry(), false, List.of());
+	}
+
 	private static List<Run> residentRuns(List<Segment> segments, int[] owner) {
 		List<Run> runs = new ArrayList<>();
 		int a = 0;
