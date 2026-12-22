@@ -16,6 +16,7 @@ tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis
 tools/banktest/realrom/manifest-c64.tsv	c64-prg
 tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap
 tools/banktest/realrom/manifest-c64-vsf.tsv	c64-vsf
+tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot
 tools/banktest/realrom/scope-map.tsv	core
 tools/banktest/dump/RealRomDump.java	nes c64-prg
 tools/banktest/support/RealRomDumpSupport.java	all
@@ -25,7 +26,7 @@ tools/banktest/dump/SpcUploadRealRomDump.java	snes-spc
 tools/banktest/dump/W65816WidthDump.java	snes-analysis
 tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis
 tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap
-tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf
+tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot
 tools/banktest/verify/VerifyDumpCriteria.java	all
 tools/banktest/realrom-test.sh	core
 tools/banktest/lib/common.sh	core
@@ -42,15 +43,16 @@ src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2
 src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2
 src/main/java/retromachines/flow/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
 data/languages/6502core.sinc	nes c64-prg apple2
-src/main/java/retromachines/cbm/C64PrgLoader.java	c64-prg c64-vsf
-src/main/java/retromachines/cbm/VsfSnapshot.java	c64-vsf
+src/main/java/retromachines/cbm/C64PrgLoader.java	c64-prg c64-vsf c64-boot
+src/main/java/retromachines/cbm/VsfSnapshot.java	c64-vsf c64-boot
+src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot
 src/main/java/retromachines/basic/MsBasicWalker.java	c64-prg apple2
-data/languages/6510.slaspec	c64-prg c64-vsf
+data/languages/6510.slaspec	c64-prg c64-vsf c64-boot
 machines/nes-mmc3.yaml	nes
 machines/snes.yaml	snes
-machines/c64.yaml	c64-prg c64-vsf
-machines/cbm-drive-1571.yaml	c64-vsf
-machines/fragments/cbm-drive-1541-map.yaml	c64-vsf
+machines/c64.yaml	c64-prg c64-vsf c64-boot
+machines/cbm-drive-1571.yaml	c64-vsf c64-boot
+machines/fragments/cbm-drive-1541-map.yaml	c64-vsf c64-boot
 src/main/java/retromachines/banking/BankContext.java	all
 src/main/java/retromachines/dispatch/JumpTableBoundAnalyzer.java	all
 src/main/java/retromachines/dispatch/BadDataCapSwitchRecoveryAnalyzer.java	all
@@ -72,7 +74,7 @@ tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/dump/Apple2RealRomDump.java	apple2
 tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2
 src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
-src/main/java/retromachines/text/PetsciiMapper.java	c64-prg c64-vsf
+src/main/java/retromachines/text/PetsciiMapper.java	c64-prg c64-vsf c64-boot
 src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2
 src/main/java/retromachines/basic/BasicDialect.java	c64-prg apple2
 src/main/java/retromachines/text/TblStringAnalyzer.java	all

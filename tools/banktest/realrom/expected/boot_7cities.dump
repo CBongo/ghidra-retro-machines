@@ -1,0 +1,103 @@
+=== REALROM BEGIN ===
+REALROM program boot_7cities.d64
+REALROM sha256 38a3d40d2942565ba99f97149a15c15758494f67303ff9579cfaf9e318cab4f3
+REALROM language 6510:LE:16:default
+REALROM format Commodore 64 Disk Boot (.d64/.g64)
+REALROM block P6510 0000-0001 overlay=false init=true x=false
+REALROM block PRG_0002 0002-00ff overlay=false init=true x=true
+REALROM block PRG_0100 0100-01ff overlay=false init=true x=true
+REALROM block PRG_0200 0200-03ff overlay=false init=true x=true
+REALROM block PRG_0400 0400-07ff overlay=false init=true x=true
+REALROM block PRG_0800 0800-9fff overlay=false init=true x=true
+REALROM block BASIC a000-bfff overlay=false init=true x=true
+REALROM block PRG_C000 c000-cfff overlay=false init=true x=true
+REALROM block VIC d000-d3ff overlay=false init=false x=false
+REALROM block SID d400-d7ff overlay=false init=false x=false
+REALROM block COLOR_RAM d800-dbff overlay=false init=false x=false
+REALROM block CIA1 dc00-dcff overlay=false init=false x=false
+REALROM block CIA2 dd00-ddff overlay=false init=false x=false
+REALROM block IO1 de00-deff overlay=false init=false x=false
+REALROM block IO2 df00-dfff overlay=false init=false x=false
+REALROM block KERNAL e000-ffff overlay=false init=true x=true
+REALROM block CHARGEN d000-dfff overlay=true init=false x=false
+REALROM block COPY_0073 0073-008a overlay=true init=false x=false
+REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
+REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
+REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
+REALROM info Banking = %111/NONE
+REALROM info Banking.Windows = $8000=RAM $A000=BASIC $D000=IO $E000=KERNAL
+REALROM info Boot.Instructions = 1865538
+REALROM info Boot.Stage01 = stage 1: LOAD "*", went on at $02B8
+REALROM info Boot.Stage02 = stage 2: LOAD "EA"<9D>", went on at $02D0
+REALROM info Boot.Stage03 = stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
+REALROM info Boot.Stages = 3
+REALROM info Boot.Stop = stopped after stage 3 as asked
+REALROM info CIA1.CRA = $11
+REALROM info CIA1.CRB = $08
+REALROM info CIA1.DDRA = $FF
+REALROM info CIA1.DDRB = $00
+REALROM info CIA1.IER = $01
+REALROM info CIA1.LatchA = $4295
+REALROM info CIA1.LatchB = $0000
+REALROM info CIA1.ORA = $7F
+REALROM info CIA1.ORB = $00
+REALROM info CIA1.TA = $4295
+REALROM info CIA1.TB = $0000
+REALROM info CIA2.CRA = $08
+REALROM info CIA2.CRB = $08
+REALROM info CIA2.DDRA = $3F
+REALROM info CIA2.DDRB = $00
+REALROM info CIA2.IER = $00
+REALROM info CIA2.LatchA = $0000
+REALROM info CIA2.LatchB = $0000
+REALROM info CIA2.ORA = $D7
+REALROM info CIA2.ORB = $00
+REALROM info CIA2.TA = $0000
+REALROM info CIA2.TB = $0000
+REALROM info CPU.A = $C2
+REALROM info CPU.P = $B0
+REALROM info CPU.PC = $1000
+REALROM info CPU.SP = $FF
+REALROM info CPU.X = $09
+REALROM info CPU.Y = $03
+REALROM info Cart.EXROM = 0
+REALROM info Cart.GAME = 0
+REALROM info Cart.Mapped = no
+REALROM info Cart.Mode = NONE
+REALROM info Cart.Module = none
+REALROM info Cart.Regs = 
+REALROM info Cart.RomBytes = 0
+REALROM info Cart.Type = none
+REALROM info Drives = 
+REALROM info Machine = C64
+REALROM info Port.DDR = $2F
+REALROM info Port.Data = $37
+REALROM info Port.Effective = $07
+REALROM info Source = disk-boot
+REALROM info VIC.Bank = $0000
+REALROM info VIC.D011 = $9B
+REALROM info VIC.D016 = $08
+REALROM info VIC.D018 = $14
+REALROM info VIC.Regs = 00000000000000000000000000000000009B370000000800140F0000000000000F060102030400010203040506074C
+REALROM entry 1000 fn=true op=JMP
+REALROM plate C64 after booting this disk (LOAD"*",8,1 and RUN)
+REALROM plate stage 1: LOAD "*", went on at $02B8
+REALROM plate stage 2: LOAD "EA"<9D>", went on at $02D0
+REALROM plate stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
+REALROM plate Stopped: stopped after stage 3 as asked
+REALROM plate PC=$1000 A=C2 X=09 Y=03 SP=FF P=B0
+REALROM plate $00 (DDR)=2F $01 (data)=37
+REALROM plate Banked in at capture: port %111: $A000=BASIC $D000=IO $E000=KERNAL
+REALROM plate The RAM image is what the boot left there. Interrupts, timing and the drive's own CPU are not modelled.
+REALROM plate CIA1: TA=4295 (latch 4295) TB=0000 (latch 0000) CRA=11 CRB=08 IER=01
+REALROM plate CIA2: TA=0000 (latch 0000) TB=0000 (latch 0000) CRA=08 CRB=08 IER=00
+REALROM plate $DD00&3=3: VIC bank $0000
+REALROM plate VIC-II: $D011=9B $D016=08 $D018=14
+REALROM stage 02b8 LAB_02b8 stage 1: LOAD "*", went on at $02B8
+REALROM stage 02d0 - stage 2: LOAD "EA"<9D>", went on at $02D0
+REALROM stage 1000 entry stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
+REALROM count instructions 4015
+REALROM count functions 223
+REALROM count symbols 291
+REALROM count bookmarks.error 22
+=== REALROM END ===

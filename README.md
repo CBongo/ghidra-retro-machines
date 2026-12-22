@@ -31,6 +31,7 @@ model underneath is also proposed upstream as
 |---|---|---|---|
 | Commodore 64 | `Commodore 64 PRG` | `.prg`, also from inside `.d64` disk images (a file system is registered, so members appear in Ghidra's file system browser); early EA boot disks are recovered too | [`c64.yaml`](machines/c64.yaml) |
 | Commodore 64 snapshot | `VICE C64 Snapshot (.vsf)` | VICE 3.x `.vsf`: the C64 Program plus one Program per active disk drive (units 8-11), generic cartridge ROM | [`c64.yaml`](machines/c64.yaml), `machines/cbm-drive-<model>.yaml` |
+| Commodore 64 disk, booted | `Commodore 64 Disk Boot (.d64/.g64)` | `.d64`/`.g64`: the import boots the disk and stops after the stage you choose, so decrypted and relocated code is in place; code sent to the drive becomes a second Program. Needs your own KERNAL and BASIC ROM images | [`c64.yaml`](machines/c64.yaml), [`cbm-drive-1541.yaml`](machines/cbm-drive-1541.yaml) |
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
@@ -48,6 +49,15 @@ Info keys (documented on `AbstractC64StateLoader`, read back with `EmuState`) so
 can use them; the memory map itself does not change with the banking. Each drive is memory-mapped
 from a descriptor chosen by VICE's drive type number, `machines/cbm-drive-<model>.yaml` (1540,
 1541, 1542 = 1541-II, 1570, 1571, 1581 ship); a new Commodore drive is a new descriptor, not code.
+
+**Booting a disk.** Import a `.d64` as a single file with the disk boot loader, and it runs
+`LOAD"*",8,1` and `RUN` on an emulated 6502 before building the Program. Each finished LOAD, each jump
+into code the program wrote, and each piece of code given to the drive is a stage: a bookmark
+(category `Boot stage`) and an `EMUSTATE.Boot.*` Program Info key. `Boot stages` (headless:
+`-loader-bootStages <n>`) stops the run early; `0` goes on until something is not modelled, and
+`EMUSTATE.Boot.Stop` says what that was. Interrupts, timing and the drive's own CPU are not modelled,
+so a fast loader that talks to its own drive code ends the run. Checks for an original disk that move
+the drive head are assumed to pass. Browsing the disk as a file system works as before.
 
 **NES boards** (the board registry is keyed by iNES mapper number): NROM
 ([`nes-nrom.yaml`](machines/nes-nrom.yaml)), UxROM, CNROM, AxROM, GxROM, BNROM, Bandai

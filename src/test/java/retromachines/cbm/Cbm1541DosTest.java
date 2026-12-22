@@ -234,8 +234,10 @@ public class Cbm1541DosTest {
 		fillSector(20, 5);
 		open(2, "#0");
 		command("B-E:2 0 20 5");
-		assertEquals(new Delivery(DeliveryKind.BLOCK_EXECUTE, 0x300, "B-E:2 0 20 5"),
-			onlyDelivery());
+		assertEquals(DeliveryKind.BLOCK_EXECUTE, onlyDelivery().kind());
+		assertEquals(0x300, onlyDelivery().entry());
+		assertEquals("B-E:2 0 20 5", onlyDelivery().command());
+		assertEquals(0x5A, onlyDelivery().code()[0]);
 		assertEquals(0x5A, dos().ram()[0x300]);
 	}
 

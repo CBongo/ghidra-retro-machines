@@ -25,6 +25,7 @@ tools/banktest/realrom/manifest-snes-spc-analysis.tsv	snes-spc-analysis	the SPC7
 tools/banktest/realrom/manifest-c64.tsv	c64-prg	the C64 manifest
 tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest (opt-in)
 tools/banktest/realrom/manifest-c64-vsf.tsv	c64-vsf	the C64 .vsf snapshot manifest (opt-in)
+tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot	the C64 disk boot manifest (opt-in)
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
@@ -36,7 +37,7 @@ tools/banktest/dump/SpcUploadRealRomDump.java	snes-spc	the SPC upload dump scrip
 tools/banktest/dump/W65816WidthDump.java	snes-analysis	the 65816 width-census dump script
 tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
 tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
-tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf	the C64 .vsf snapshot dump script
+tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot	the C64 .vsf snapshot dump script
 tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
 tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2	container-member extractor (D64 and nested zip/.dsk rows)
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
@@ -56,15 +57,16 @@ src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking ana
 src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/banking/strategy/*|src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
 src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
-src/main/java/retromachines/cbm/C64VsfSnapshotLoader.java|src/main/java/retromachines/cbm/VsfSnapshot.java|src/main/java/retromachines/cbm/EmuState.java|src/main/java/retromachines/cbm/AbstractC64StateLoader.java|src/main/java/retromachines/cbm/C64MachineState.java	c64-vsf	the VICE .vsf snapshot loader and parser, and the stopped-machine loader under it (opt-in set, named explicitly)
-data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/text/Petscii*	c64-prg c64-vsf	C64/CBM loaders and Forth analyzers
+src/main/java/retromachines/cbm/C64VsfSnapshotLoader.java|src/main/java/retromachines/cbm/VsfSnapshot.java|src/main/java/retromachines/cbm/EmuState.java|src/main/java/retromachines/cbm/AbstractC64StateLoader.java|src/main/java/retromachines/cbm/C64MachineState.java	c64-vsf c64-boot	the VICE .vsf snapshot loader and parser, and the stopped-machine loader under it (opt-in set, named explicitly)
+src/main/java/retromachines/cbm/C64Boot*|src/main/java/retromachines/cbm/C64DiskBootLoader.java|src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot	the disk boot loader, its run and its 1541 model (opt-in set, named explicitly)
+data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/text/Petscii*	c64-prg c64-vsf c64-boot	C64/CBM loaders and Forth analyzers
 src/main/java/retromachines/basic/*	c64-prg apple2	Microsoft BASIC layer: CBM and Applesoft programs (grm-1.10.11)
 # --- machine descriptors compiled into the extension ------------------------------------------------------
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
 machines/generated/apple2*|machines/generated/applesoft*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
-machines/cbm-drive-*|machines/fragments/cbm-drive-*	c64-vsf	CBM drive memory-map descriptors (read by the .vsf loader; opt-in set, named explicitly)
-machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg c64-vsf	C64/CBM machine and game descriptors
+machines/cbm-drive-*|machines/fragments/cbm-drive-*	c64-vsf c64-boot	CBM drive memory-map descriptors (read by the .vsf loader; opt-in set, named explicitly)
+machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg c64-vsf c64-boot	C64/CBM machine and game descriptors
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
 src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------

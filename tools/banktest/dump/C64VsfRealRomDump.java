@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 // Read-only golden dump for the OPT-IN `c64-vsf` rows of the real-ROM tier
-// (tools/banktest/realrom-test.sh check c64-vsf), bead grm-hqa: VICE 3.x C64 snapshots (.vsf)
+// (tools/banktest/realrom-test.sh check c64-vsf; also used by `c64-boot`), bead grm-hqa: VICE 3.x C64 snapshots (.vsf)
 // imported by C64VsfSnapshotLoader with auto-analysis ON. One import yields TWO Programs when the
 // snapshot has a drive module (the C64 and "<file> (1541 drive 8)"); the headless runner runs
 // this postScript once per Program, so the dump holds one fenced block per Program.
@@ -77,6 +77,16 @@ public class C64VsfRealRomDump extends GhidraScript {
 				for (String line : plate.split("\n")) {
 					println("REALROM plate " + line);
 				}
+			}
+		}
+		// Where a disk boot went on after each stage (C64DiskBootLoader, grm-5c93.5).
+		var stages = currentProgram.getBookmarkManager().getBookmarksIterator("Note");
+		while (stages.hasNext()) {
+			var mark = stages.next();
+			if (mark.getCategory().equals("Boot stage")) {
+				Symbol s = getSymbolAt(mark.getAddress());
+				println("REALROM stage " + mark.getAddress() + " " + (s == null ? "-" : s.getName()) +
+					" " + mark.getComment());
 			}
 		}
 		int errors = 0;

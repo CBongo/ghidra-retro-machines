@@ -84,7 +84,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * <li>{@code Source} (what the state came from, {@link C64MachineState#source()}), {@code Machine},
  * {@code Drives} (active units, e.g. {@code 8,9}; empty for none), and whatever only this source
  * has ({@link C64MachineState#sourceInfo()}).
- * <li>{@code CPU.PC/A/X/Y/SP/P/CLK}: the main CPU at capture.
+ * <li>{@code CPU.PC/A/X/Y/SP/P/CLK}: the main CPU at capture; a value the source does not know
+ * has no key.
  * <li>{@code Port.DDR} ($00), {@code Port.Data} ($01), {@code Port.Effective}
  * ({@code (data | ~ddr) & 7}).
  * <li>{@code Banking} = {@code %<CHAREN><HIRAM><LORAM>/<mode>} with mode one of {@code NONE, 8K,
@@ -132,6 +133,32 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 	 */
 	protected abstract C64MachineState readState(ImporterSettings settings)
 			throws IOException, CancelledException;
+
+	/**
+	 * Adds what only this source knows to the finished C64 Program. Does nothing here.
+	 *
+	 * @param program the C64 Program
+	 * @param state the machine it was built from
+	 * @param loaded where the RAM was placed, for {@link #resolvePrgAddress}
+	 * @param log the import log
+	 */
+	protected void annotateMain(Program program, C64MachineState state, List<LoadedSlice> loaded,
+			MessageLog log) {
+		// nothing more to say
+	}
+
+	/**
+	 * Adds what only this source knows to a finished drive Program. Does nothing here.
+	 *
+	 * @param program the drive Program
+	 * @param state the machine it was built from
+	 * @param index the drive index, 0 for unit 8
+	 * @throws Exception if the Program cannot be changed; the drive is then skipped
+	 */
+	protected void annotateDrive(Program program, C64MachineState state, int index)
+			throws Exception {
+		// nothing more to say
+	}
 
 	/** Returns the compiled C64 memory-map descriptor. */
 	@Override
@@ -239,6 +266,7 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			labelEntry(program, baseSpace, loaded, cpu.pc(), windows, mapped, text, log);
 			recordState(program, state, cpu, data, ddr, port, exrom, game, mode, banking, windows,
 				cart, mapped);
+			annotateMain(program, state, loaded, log);
 		}
 		finally {
 			if (gdtMgr != null) {
@@ -370,12 +398,23 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 
 	private static void putCpu(Options info, String prefix, C64MachineState.Cpu c) {
 		info.setString(prefix + "PC", hex4(c.pc()));
-		info.setString(prefix + "A", hex2(c.a()));
-		info.setString(prefix + "X", hex2(c.x()));
-		info.setString(prefix + "Y", hex2(c.y()));
-		info.setString(prefix + "SP", hex2(c.sp()));
-		info.setString(prefix + "P", hex2(c.p()));
-		info.setString(prefix + "CLK", Long.toString(c.clk()));
+		if (c.a() >= 0) {
+			info.setString(prefix + "A", hex2(c.a()));
+			info.setString(prefix + "X", hex2(c.x()));
+			info.setString(prefix + "Y", hex2(c.y()));
+			info.setString(prefix + "SP", hex2(c.sp()));
+			info.setString(prefix + "P", hex2(c.p()));
+		}
+		if (c.clk() >= 0) {
+			info.setString(prefix + "CLK", Long.toString(c.clk()));
+		}
+	}
+
+	private static String cpuText(C64MachineState.Cpu c) {
+		return String.format("PC=$%04X", c.pc()) +
+			(c.a() < 0 ? "" : String.format(" A=%02X X=%02X Y=%02X SP=%02X P=%02X", c.a(), c.x(),
+				c.y(), c.sp(), c.p())) +
+			(c.clk() < 0 ? "" : " CLK=" + c.clk());
 	}
 
 	private void recordState(Program program, C64MachineState state, C64MachineState.Cpu cpu, int data,
@@ -481,8 +520,7 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			String mode, String[] w, C64MachineState.Cart cart) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(state.title());
-		sb.append(String.format("\nPC=$%04X A=%02X X=%02X Y=%02X SP=%02X P=%02X CLK=%d", c.pc(),
-			c.a(), c.x(), c.y(), c.sp(), c.p(), c.clk()));
+		sb.append('\n').append(cpuText(c));
 		sb.append(String.format("\n$00 (DDR)=%02X $01 (data)=%02X", ddr, data));
 		sb.append(String.format("\nBanked in at capture: port %%%s: $A000=%s $D000=%s $E000=%s",
 			Integer.toBinaryString(port | 8).substring(1), w[1], w[2], w[3]));
@@ -649,9 +687,7 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			info.setString(EmuState.PREFIX + "Unit", Integer.toString(unit));
 			recordDrive(info, state, index);
 			info.setString(EmuState.PREFIX + "Drive" + unit + ".Map", mapId);
-			String text = String.format("%s drive %d at capture: PC=$%04X A=%02X X=%02X Y=%02X " +
-				"SP=%02X P=%02X CLK=%d", label, unit, cpu.pc(), cpu.a(), cpu.x(), cpu.y(), cpu.sp(),
-				cpu.p(), cpu.clk());
+			String text = label + " drive " + unit + " at capture: " + cpuText(cpu);
 			if (cpu.pc() < ram.length) {
 				Address pc = space.getAddress(cpu.pc());
 				program.getSymbolTable().createLabel(pc, "entry", SourceType.IMPORTED);
@@ -664,6 +700,7 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 				program.getListing().setComment(ramStart, CommentType.PLATE,
 					text + "\nPC is in the (absent) ROM, so there is no entry point in RAM.");
 			}
+			annotateDrive(program, state, index);
 			ok = true;
 			return program;
 		}

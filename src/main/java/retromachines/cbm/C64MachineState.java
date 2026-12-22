@@ -22,14 +22,14 @@ import java.util.Map;
 /**
  * A C64 and its drives, stopped at some instruction: what {@link AbstractC64StateLoader} turns into
  * Programs (bead grm-5c93.2). Where the machine ran does not matter to it; a VICE snapshot is
- * {@link VsfSnapshot}.
+ * {@link VsfSnapshot}, a disk booted by the extension {@link C64BootState}.
  * <p>
  * A part the source should have but cannot be read throws an {@link IOException} naming it. For
  * the C64 itself that refuses the import; for a drive it only skips that drive.
  */
 interface C64MachineState {
 
-	/** The CPU registers of the C64 or of a drive. */
+	/** The CPU registers of the C64 or of a drive; a value below 0 is not known. */
 	record Cpu(long clk, int a, int x, int y, int sp, int pc, int p) {
 	}
 

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 import retromachines.cpu.Nmos6502;
 
@@ -54,8 +55,10 @@ final class C64BootRun implements Nmos6502.Bus {
 	 * @param description one line for a listing comment
 	 * @param entry where the C64 went on, or -1 for a stage that did not move it
 	 * @param ranges address ranges {start, end inclusive} the stage filled
+	 * @param code the first bytes at the entry then, empty when there is no entry
 	 */
-	record Stage(StageKind kind, String description, int entry, List<int[]> ranges) {
+	@SuppressWarnings("ArrayRecordComponent") // written once, only read
+	record Stage(StageKind kind, String description, int entry, List<int[]> ranges, byte[] code) {
 	}
 
 	/**
@@ -71,6 +74,9 @@ final class C64BootRun implements Nmos6502.Bus {
 	static final int KERNAL_SIZE = 0x2000;
 	static final int BASIC_SIZE = 0x2000;
 	static final long DEFAULT_STEPS = 200_000_000L;
+	/** How much code is kept at an entry, to tell later whether it is still there. */
+	static final int ENTRY_BYTES = 16;
+	private static final long CANCEL_CHECK = 0xFFFFF;
 
 	private static final int LISTEN = 0xED0C, TALK = 0xED09, SECOND = 0xEDB9, TKSA = 0xEDC7,
 			CIOUT = 0xEDDD, UNTLK = 0xEDEF, UNLSN = 0xEDFE, ACPTR = 0xEE13;
@@ -172,6 +178,18 @@ final class C64BootRun implements Nmos6502.Bus {
 	 * @return the stages reached and why the run ended
 	 */
 	Result run(int maxStages, long maxSteps) {
+		return run(maxStages, maxSteps, () -> false);
+	}
+
+	/**
+	 * As {@link #run(int, long)}, asking now and then whether to give up.
+	 *
+	 * @param maxStages stop after this many stages
+	 * @param maxSteps stop after this many instructions
+	 * @param cancelled whether to stop now
+	 * @return the stages reached and why the run ended
+	 */
+	Result run(int maxStages, long maxSteps, BooleanSupplier cancelled) {
 		cpu.setPc(read(0xFFFC) | read(0xFFFD) << 8);
 		cpu.setS(0xFF);
 		cpu.setP(0x20 | I);
@@ -191,6 +209,10 @@ final class C64BootRun implements Nmos6502.Bus {
 			if (steps >= maxSteps) {
 				stop = String.format(Locale.ROOT, "instruction budget (%d) used up at $%04X",
 					maxSteps, pc);
+				break;
+			}
+			if ((steps & CANCEL_CHECK) == 0 && cancelled.getAsBoolean()) {
+				stop = "cancelled";
 				break;
 			}
 			spin = pc == back1 || pc == back2 ? spin + 1 : 0;
@@ -248,7 +270,7 @@ final class C64BootRun implements Nmos6502.Bus {
 		return port;
 	}
 
-	/** The last value written to an I/O register {@code $D000-$DFFF}. */
+	/** The last value written to an I/O register {@code $D000-$DFFF}; the mask for a CIA's ICR. */
 	int ioRegister(int addr) {
 		return io[addr & 0xFFF] & 0xFF;
 	}
@@ -365,6 +387,10 @@ final class C64BootRun implements Nmos6502.Bus {
 	}
 
 	private void writeIo(int addr, int value) {
+		if ((addr & 0xFE0F) == 0xDC0D) { // the interrupt mask: bit 7 says set or clear the others
+			int mask = io[addr & 0xFFF] & 0x1F;
+			value = (value & 0x80) != 0 ? mask | (value & 0x1F) : mask & ~value;
+		}
 		io[addr & 0xFFF] = (byte) value;
 		if ((addr & 0xFF0F) == 0xDD00) {
 			int now = value & SERIAL_OUT;
@@ -486,7 +512,7 @@ final class C64BootRun implements Nmos6502.Bus {
 			String at = d.entry() < 0 ? "" : String.format(Locale.ROOT, " at drive $%04X", d.entry());
 			stages.add(new Stage(StageKind.DRIVE_CODE,
 				"drive 8 runs delivered code" + at + " (" + d.kind().label + ": " + d.command() + ")",
-				-1, List.of()));
+				-1, List.of(), new byte[0]));
 		}
 	}
 
@@ -503,7 +529,8 @@ final class C64BootRun implements Nmos6502.Bus {
 				}
 			}
 		}
-		stages.add(new Stage(kind, description, entry, List.copyOf(ranges)));
+		stages.add(new Stage(kind, description, entry, List.copyOf(ranges),
+			Arrays.copyOfRange(ram, entry, Math.min(entry + ENTRY_BYTES, ram.length))));
 		Arrays.fill(written, false);
 		Arrays.fill(loaded, false);
 	}

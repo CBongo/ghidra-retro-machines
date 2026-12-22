@@ -7,4 +7,5 @@ snes-spc-analysis	GRM_SNES_ROM_DIR	sfc,smc,fig,swc	.sfc	SnesRomLoader	SpcAnalysi
 c64	GRM_C64_ROM_DIR	prg,d64,g64	.prg	C64PrgLoader	C64RealRomDump.java	-	no	no	c64-loader
 spc-snap	GRM_SPC_SNAP_DIR	spc	.spc	SpcSnapshotLoader	SpcSnapRealRomDump.java	-	no	no	snes-loader
 c64-vsf	GRM_C64_VSF_DIR	vsf	.vsf	C64VsfSnapshotLoader	C64VsfRealRomDump.java	-	no	no	c64-loader
+c64-boot	GRM_C64_ROM_DIR	d64,g64	.d64	C64DiskBootLoader	C64VsfRealRomDump.java	-	no	no	c64-loader
 apple2	GRM_APPLE2_ROM_DIR	zip	.bin	AppleProgramLoader	Apple2RealRomDump.java	-	no	no	apple-loader

@@ -18,6 +18,7 @@ package retromachines.cbm;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -60,8 +61,10 @@ final class Cbm1541Dos {
 	 * @param kind the command that did it
 	 * @param entry the drive address it starts at, or -1 for a job-queue write (the job decides)
 	 * @param command the command as printable text
+	 * @param code the first bytes at the entry then, empty when there is no entry in RAM
 	 */
-	record Delivery(DeliveryKind kind, int entry, String command) {
+	@SuppressWarnings("ArrayRecordComponent") // written once, only read
+	record Delivery(DeliveryKind kind, int entry, String command, byte[] code) {
 	}
 
 	static final int RAM_SIZE = 0x800;
@@ -487,7 +490,9 @@ final class Cbm1541Dos {
 	}
 
 	private void deliver(DeliveryKind kind, int entry, byte[] text) {
-		deliveries.add(new Delivery(kind, entry, printable(text)));
+		byte[] code = entry < 0 || entry >= RAM_SIZE ? new byte[0]
+				: Arrays.copyOfRange(ram, entry, Math.min(entry + C64BootRun.ENTRY_BYTES, RAM_SIZE));
+		deliveries.add(new Delivery(kind, entry, printable(text), code));
 	}
 
 	private void block(byte[] text) {

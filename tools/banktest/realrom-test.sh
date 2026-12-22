@@ -1235,6 +1235,21 @@ platform_row_hash() {
 	printf '%s' "${_PLAT_ROWHASH[$PLATFORM]}"
 }
 
+# Prints the first @VAR option of $1 whose variable does not name a file (bead grm-5c93.5: a C64
+# disk boot needs the user's own KERNAL and BASIC images); fails when there is none.
+missing_opt_file() {
+	local word
+	for word in $1; do
+		case "$word" in
+			@*)
+				word="${word#@}"
+				[ -f "${!word:-}" ] || { printf '%s' "$word"; return 0; }
+				;;
+		esac
+	done
+	return 1
+}
+
 realrom_cache_key() {
 	# args: id rom_sha opts  ->  sha256 key on stdout, or empty if disabled
 	# (reads $PLATFORM/$ROM_DUMP_SCRIPT, so call use_platform first)
@@ -1251,6 +1266,13 @@ realrom_cache_key() {
 		printf 'id:%s\n' "$id"
 		printf 'rom:%s\n' "$rom_sha"
 		printf 'opts:%s\n' "$opts"
+		# A file named by an @VAR option shapes the import too: key its contents, not its path.
+		local word
+		for word in $opts; do
+			case "$word" in
+				@*) word="${word#@}"; sha256sum "${!word:-/dev/null}" 2>/dev/null | cut -d' ' -f1 ;;
+			esac
+		done
 		# Container rows (grm-t3n.3): the member and its own pin shape the imported bytes. Emitted
 		# only when set, so every existing (member-less) row keeps its exact key.
 		if [ -n "$member" ]; then
@@ -1523,16 +1545,21 @@ n_pass=0; n_fail=0; n_skip=0; n_bless=0; n_filtered=0
 # by the solo import and the batched import (bead grm-x4y1.3), so the two cannot drift: a batch
 # is "the solo invocation with several -import args", and nothing else may differ.
 rr_headless_args() {
-	local opts="$1"
+	local opts="$1" word
 	if [ -z "$ROM_LOADER" ] || [ -z "$ROM_DUMP_SCRIPT" ]; then
 		echo "ERROR: realrom-test.sh: empty loader/dump script for platform '$PLATFORM'" \
 			"(loader='$ROM_LOADER' dump='$ROM_DUMP_SCRIPT') -- a runner bug, aborting (grm-fumc)." >&2
 		exit 2
 	fi
 	RR_ARGS=(-loader "$ROM_LOADER" ${ROM_IMPORT_ARGS[@]+"${ROM_IMPORT_ARGS[@]}"})
-	# $opts is intentionally unquoted (multi-token loader options), as it always was.
-	# shellcheck disable=SC2206
-	RR_ARGS+=($opts)
+	# $opts is intentionally unquoted (multi-token loader options), as it always was. A word @VAR is
+	# the file that environment variable names (missing_opt_file has checked it).
+	for word in $opts; do
+		case "$word" in
+			@*) word="${word#@}"; RR_ARGS+=("$(native "${!word}")") ;;
+			*) RR_ARGS+=("$word") ;;
+		esac
+	done
 	RR_ARGS+=(-scriptPath "$(native "$SCRIPT_DIR")")
 	# shellcheck disable=SC2206
 	if [ -n "${REALROM_EXTRA_PRESCRIPT:-}" ]; then
@@ -2040,6 +2067,13 @@ while IFS=$'\t' read -r row_plat id title sha mapper board golden opts member me
 		ROW_ID+=("$id"); ROW_STATUS+=("SKIP"); ROW_DETAIL+=("no ROM with sha256=$sha")
 		n_skip=$((n_skip + 1))
 		echo "-- $id ($title): SKIP (ROM not supplied)"
+		continue
+	fi
+
+	if missing_var="$(missing_opt_file "$opts")"; then
+		ROW_ID+=("$id"); ROW_STATUS+=("SKIP"); ROW_DETAIL+=("$missing_var does not name a file")
+		n_skip=$((n_skip + 1))
+		echo "-- $id ($title): SKIP ($missing_var does not name a file)"
 		continue
 	fi
 
