@@ -90,6 +90,19 @@ public final class D64Image {
 		}
 	}
 
+	/**
+	 * A directory entry as stored.
+	 *
+	 * @param rawName the 16 PETSCII bytes, {@code $A0}-padded
+	 * @param type the type byte: bits 0-2 the kind, bit 7 closed
+	 * @param track first track
+	 * @param sector first sector
+	 * @param blocks the size the directory shows
+	 */
+	@SuppressWarnings("ArrayRecordComponent") // read-only view of the image; never compared
+	record DirEntry(byte[] rawName, int type, int track, int sector, int blocks) {
+	}
+
 	private final byte[] image;
 	private final int tracks;
 	private final boolean hasErrorInfo;
@@ -352,6 +365,46 @@ public final class D64Image {
 					new Member(uniqueName(s.baseName(), Kind.PRG, used), Kind.PRG, s.prg()));
 			}
 		}
+	}
+
+	/** The directory's entries in order, scratched ones left out. */
+	List<DirEntry> directory() {
+		List<DirEntry> out = new ArrayList<>();
+		List<int[]> entries = walkDirectory(image[offsetOf(BAM_TRACK, 0) + 1] & 0xff);
+		if (entries == null) {
+			return out;
+		}
+		for (int[] e : entries) {
+			int off = e[0];
+			byte[] name = new byte[NAME_LENGTH];
+			System.arraycopy(image, off + 3, name, 0, NAME_LENGTH);
+			out.add(new DirEntry(name, image[off] & 0xff, image[off + 1] & 0xff,
+				image[off + 2] & 0xff, (image[off + 28] & 0xff) | (image[off + 29] & 0xff) << 8));
+		}
+		return out;
+	}
+
+	/** The bytes of the file whose chain starts at track/sector, or null when it cannot be read. */
+	byte[] fileAt(int track, int sector) {
+		try {
+			return followChain(track, sector);
+		}
+		catch (IllegalStateException ex) {
+			return null;
+		}
+	}
+
+	/**
+	 * The DOS error reading a sector gives: 0 for none, 66 when track/sector is not on the disk,
+	 * else from the error-info table (its value 2 is DOS error 20, and so on; 15 is 74).
+	 */
+	int dosError(int track, int sector) {
+		int index = sectorIndex(track, sector, tracks);
+		if (index < 0) {
+			return 66;
+		}
+		int e = hasErrorInfo ? image[(tracks == 35 ? SIZE_35 : SIZE_40) + index] & 0xff : 1;
+		return e <= 1 ? 0 : e == 15 ? 74 : e + 18;
 	}
 
 	/**
