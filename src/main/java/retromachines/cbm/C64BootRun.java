@@ -1,0 +1,570 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.cbm;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+import retromachines.cpu.Nmos6502;
+
+/**
+ * Boots a C64 disk by running it (bead grm-5c93.4): the user's KERNAL and BASIC ROMs on
+ * {@link Nmos6502}, with the KERNAL's serial bus routines answered by {@link Cbm1541Dos}. Pure
+ * logic, no Ghidra types.
+ * <p>
+ * The machine starts at the reset vector and {@code LOAD"*",8,1} and {@code RUN} are typed into the
+ * keyboard buffer, so autostart vectors, zero page and the stack are what a real boot gives.
+ * <p>
+ * <b>Stages.</b> A {@link Stage} is an observable step of the boot: a KERNAL {@code LOAD} finished and
+ * control left the ROM, control entered code that the program itself wrote (a decrypted or
+ * relocated image, or raw sectors it read), or the drive was given code to run. The run stops after
+ * the number of stages asked for, or earlier at the first thing it cannot model; {@link
+ * Result#stop()} always says which.
+ * <p>
+ * <b>Not modelled:</b> interrupts, cycle timing (CIA timers return a rough count), and the drive's
+ * own CPU. A program that drives the serial lines itself needs that CPU, so the run ends there.
+ */
+@SuppressWarnings("OperatorPrecedence") // address and flag arithmetic, as in Nmos6502
+final class C64BootRun implements Nmos6502.Bus {
+
+	/** What made a stage. */
+	enum StageKind {
+		LOAD, WRITTEN_CODE, DRIVE_CODE
+	}
+
+	/**
+	 * One step of the boot.
+	 *
+	 * @param kind what happened
+	 * @param description one line for a listing comment
+	 * @param entry where the C64 went on, or -1 for a stage that did not move it
+	 * @param ranges address ranges {start, end inclusive} the stage filled
+	 */
+	record Stage(StageKind kind, String description, int entry, List<int[]> ranges) {
+	}
+
+	/**
+	 * The machine when the run ended.
+	 *
+	 * @param stages the stages in order
+	 * @param stop why the run ended
+	 * @param steps instructions executed
+	 */
+	record Result(List<Stage> stages, String stop, long steps) {
+	}
+
+	static final int KERNAL_SIZE = 0x2000;
+	static final int BASIC_SIZE = 0x2000;
+	static final long DEFAULT_STEPS = 200_000_000L;
+
+	private static final int LISTEN = 0xED0C, TALK = 0xED09, SECOND = 0xEDB9, TKSA = 0xEDC7,
+			CIOUT = 0xEDDD, UNTLK = 0xEDEF, UNLSN = 0xEDFE, ACPTR = 0xEE13;
+	private static final int LOAD_START = 0xF4A5;
+	private static final int LOAD_DONE = 0xF5A9;
+	private static final int KEY_WAIT = 0xE5CD;
+	private static final int GETIN = 0xF13E;
+	private static final int CHRGET_ROM = 0xE3A2;
+	private static final int CHRGET = 0x73;
+	private static final int CHRGET_LENGTH = 24;
+	/** The ROM bytes at each hooked address; the same in every KERNAL revision checked. */
+	private static final int[][] SITES = {
+		{ TALK, 0x09, 0x40, 0x2C, 0x09, 0x20, 0x20, 0xA4, 0xF0 },
+		{ SECOND, 0x85, 0x95, 0x20, 0x36, 0xED }, { TKSA, 0x85, 0x95, 0x20, 0x36, 0xED, 0x78 },
+		{ CIOUT, 0x24, 0x94, 0x30, 0x05, 0x38, 0x66, 0x94 }, { UNTLK, 0x78, 0x20, 0x8E, 0xEE },
+		{ UNLSN, 0xA9, 0x3F, 0x20, 0x11, 0xED }, { ACPTR, 0x78, 0xA9, 0x00, 0x85, 0xA5 },
+		{ LOAD_START, 0x85, 0x93, 0xA9, 0x00, 0x85, 0x90 },
+		{ LOAD_DONE, 0x18, 0xA6, 0xAE, 0xA4, 0xAF, 0x60 },
+		{ KEY_WAIT, 0xA5, 0xC6, 0x85, 0xCC }, { GETIN, 0xA5, 0x99, 0xD0, 0x08, 0xA5, 0xC6 },
+		{ CHRGET_ROM, 0xE6, 0x7A, 0xD0, 0x02, 0xE6, 0x7B } };
+
+	private static final int STATUS = 0x90;
+	private static final int KEY_COUNT = 0xC6;
+	private static final int KEY_BUFFER = 0x277;
+	private static final int SERIAL_OUT = 0x38;
+	private static final String TYPED = "LOAD\"*\",8,1\rRUN\r";
+	private static final int SPIN_LIMIT = 2_000_000;
+	private static final int KEY_POLL_LIMIT = 20_000;
+	/** Smaller written runs are a program patching itself, not a new piece of code. */
+	private static final int MIN_WRITTEN_RUN = 32;
+	private static final int C = 0x01, Z = 0x02, I = 0x04, N = 0x80;
+
+	private final byte[] kernal;
+	private final byte[] basic;
+	private final Cbm1541Dos dos;
+	private final Nmos6502 cpu = new Nmos6502(this, true);
+	private final byte[] ram = new byte[0x10000];
+	private final byte[] io = new byte[0x1000];
+	/** Written since the last stage; a KERNAL LOAD's bytes are {@link #loaded} instead. */
+	private final boolean[] written = new boolean[0x10000];
+	private final boolean[] loaded = new boolean[0x10000];
+	private final List<Stage> stages = new ArrayList<>();
+	private int ddr;
+	private int port;
+	private int serialLines;
+	private int raster;
+	private int typed;
+	private int keyPolls;
+	private int deliveriesSeen;
+	private boolean programStarted;
+	private boolean loading;
+	private boolean loadPending;
+	private String loadName = "";
+	private boolean inRom;
+	private int timerReadAt = -1;
+	private long steps;
+	private String stop;
+
+	/**
+	 * @param disk the disk in drive 8
+	 * @param kernal the 8K KERNAL ROM
+	 * @param basic the 8K BASIC ROM
+	 * @throws IllegalArgumentException when a ROM is not one the hooks fit
+	 */
+	C64BootRun(D64Image disk, byte[] kernal, byte[] basic) {
+		String problem = romProblem(kernal, basic);
+		if (problem != null) {
+			throw new IllegalArgumentException(problem);
+		}
+		this.kernal = kernal;
+		this.basic = basic;
+		this.dos = new Cbm1541Dos(disk);
+	}
+
+	/** Why these ROMs cannot be used, or null when they can. */
+	static String romProblem(byte[] kernal, byte[] basic) {
+		if (kernal == null || kernal.length != KERNAL_SIZE) {
+			return "the KERNAL ROM must be 8192 bytes";
+		}
+		if (basic == null || basic.length != BASIC_SIZE) {
+			return "the BASIC ROM must be 8192 bytes";
+		}
+		for (int[] site : SITES) {
+			for (int i = 1; i < site.length; i++) {
+				if ((kernal[site[0] - 0xE000 + i - 1] & 0xFF) != site[i]) {
+					return String.format(Locale.ROOT,
+						"the KERNAL ROM is not a stock one: unexpected bytes at $%04X", site[0]);
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Boots the disk. Call once.
+	 *
+	 * @param maxStages stop after this many stages
+	 * @param maxSteps stop after this many instructions
+	 * @return the stages reached and why the run ended
+	 */
+	Result run(int maxStages, long maxSteps) {
+		cpu.setPc(read(0xFFFC) | read(0xFFFD) << 8);
+		cpu.setS(0xFF);
+		cpu.setP(0x20 | I);
+		int back1 = -1;
+		int back2 = -1;
+		int spin = 0;
+		while (stop == null) {
+			int pc = cpu.pc();
+			beforeInstruction(pc);
+			if (stop != null) {
+				break;
+			}
+			if (stages.size() >= maxStages) {
+				stop = "stopped after stage " + maxStages + " as asked";
+				break;
+			}
+			if (steps >= maxSteps) {
+				stop = String.format(Locale.ROOT, "instruction budget (%d) used up at $%04X",
+					maxSteps, pc);
+				break;
+			}
+			spin = pc == back1 || pc == back2 ? spin + 1 : 0;
+			if (spin > SPIN_LIMIT) {
+				stop = String.format(Locale.ROOT, "waiting in a loop at $%04X for something not " +
+					"modelled (an interrupt, a key or the drive)", pc);
+				break;
+			}
+			back2 = back1;
+			back1 = pc;
+			steps++;
+			if (kernalVisible() && pc >= 0xE000 && serialHook(pc)) {
+				if (dos.unmodelled() != null) {
+					stop = "the drive was asked for something not modelled: " + dos.unmodelled();
+				}
+				driveCode();
+				continue;
+			}
+			if (!cpu.step()) {
+				stop = String.format(Locale.ROOT, "opcode $%02X at $%04X is BRK or not modelled",
+					read(pc), pc);
+			}
+		}
+		if (timerReadAt >= 0) {
+			stop += String.format(Locale.ROOT,
+				" (the program read a CIA timer at $%04X; timing is not modelled)", timerReadAt);
+		}
+		return new Result(List.copyOf(stages), stop, steps);
+	}
+
+	Nmos6502 cpu() {
+		return cpu;
+	}
+
+	Cbm1541Dos dos() {
+		return dos;
+	}
+
+	/** The 64K of RAM (shared, not copied). */
+	byte[] ram() {
+		return ram;
+	}
+
+	/** The port direction register, {@code $00}. */
+	int portDdr() {
+		return ddr;
+	}
+
+	/** The port data register, {@code $01}. */
+	int portData() {
+		return port;
+	}
+
+	/** The last value written to an I/O register {@code $D000-$DFFF}. */
+	int ioRegister(int addr) {
+		return io[addr & 0xFFF] & 0xFF;
+	}
+
+	// ------------------------------------------------------------------
+	// Memory
+	// ------------------------------------------------------------------
+
+	private int lines() {
+		return (port | ~ddr) & 7;
+	}
+
+	private boolean kernalVisible() {
+		return (lines() & 2) != 0;
+	}
+
+	private boolean basicVisible() {
+		return (lines() & 3) == 3;
+	}
+
+	private boolean ioVisible() {
+		int l = lines();
+		return (l & 3) != 0 && (l & 4) != 0;
+	}
+
+	@Override
+	public int read(int addr) {
+		if (addr < 2) {
+			return addr == 0 ? ddr : (port & ddr | ~ddr & 0x17) & 0xFF;
+		}
+		if (addr >= 0xE000 && kernalVisible()) {
+			return kernal[addr - 0xE000] & 0xFF;
+		}
+		if (addr >= 0xA000 && addr < 0xC000 && basicVisible()) {
+			return basic[addr - 0xA000] & 0xFF;
+		}
+		if (addr >= 0xD000 && addr < 0xE000 && (lines() & 3) != 0) {
+			return ioVisible() ? readIo(addr) : 0; // the character ROM is not supplied
+		}
+		return ram[addr] & 0xFF;
+	}
+
+	@Override
+	public void write(int addr, int value) {
+		if (addr >= 0xD000 && addr < 0xE000 && ioVisible()) {
+			writeIo(addr, value);
+			return;
+		}
+		ram[addr] = (byte) value;
+		if (addr == 0) {
+			ddr = value;
+		}
+		else if (addr == 1) {
+			port = value;
+		}
+		if (isLoadStore()) {
+			loaded[addr] = true;
+			written[addr] = false;
+		}
+		else {
+			written[addr] = true;
+		}
+	}
+
+	/** The running instruction is the KERNAL LOAD's {@code STA ($AE),Y}; PC is already past it. */
+	private boolean isLoadStore() {
+		int at = cpu.pc() - 2;
+		return loading && at >= 0xE000 && kernalVisible() && (kernal[at - 0xE000] & 0xFF) == 0x91 &&
+			(kernal[at - 0xE000 + 1] & 0xFF) == 0xAE;
+	}
+
+	private int readIo(int addr) {
+		int last = io[addr & 0xFFF] & 0xFF;
+		if (addr < 0xD400) {
+			switch (addr & 0x3F) {
+				case 0x11 -> {
+					return last & 0x7F | raster >> 1 & 0x80;
+				}
+				case 0x12 -> { // each read is a line later, so a wait for a line ends
+					raster = (raster + 1) % 312;
+					return raster & 0xFF;
+				}
+				case 0x19, 0x1E, 0x1F -> {
+					return 0;
+				}
+				default -> {
+					return last;
+				}
+			}
+		}
+		if (addr < 0xD800) {
+			return 0;
+		}
+		if (addr < 0xDC00) {
+			return last | 0xF0;
+		}
+		if (addr >= 0xDE00) {
+			return 0;
+		}
+		int reg = addr & 0x0F;
+		if (reg < 2) {
+			int out = io[addr & 0xFF0 | reg] & 0xFF;
+			int dir = io[addr & 0xFF0 | reg + 2] & 0xFF;
+			return (out & dir | ~dir) & 0xFF; // idle lines and no key pressed read high
+		}
+		if (reg >= 4 && reg < 8) {
+			if (cpu.pc() < 0xE000 || !kernalVisible()) {
+				timerReadAt = timerReadAt < 0 ? cpu.pc() : timerReadAt;
+			}
+			int count = (int) ~(steps * 3);
+			return (reg & 1) == 0 ? count & 0xFF : count >> 8 & 0xFF;
+		}
+		return reg == 0x0D ? 0 : last;
+	}
+
+	private void writeIo(int addr, int value) {
+		io[addr & 0xFFF] = (byte) value;
+		if ((addr & 0xFF0F) == 0xDD00) {
+			int now = value & SERIAL_OUT;
+			// The KERNAL sets the lines too (IOINIT does at reset); only other code is a custom loader.
+			boolean byKernal = cpu.pc() >= 0xE000 && kernalVisible();
+			if (!byKernal && now != 0 && now != serialLines) {
+				stop = String.format(Locale.ROOT, "the program drives the serial lines itself " +
+					"($%02X to $DD00 near $%04X): a custom loader talking to its own drive code",
+					value, cpu.pc());
+			}
+			serialLines = now;
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// Before each instruction: keyboard, LOAD, stages
+	// ------------------------------------------------------------------
+
+	private void beforeInstruction(int pc) {
+		boolean rom = pc >= 0xE000 ? kernalVisible()
+				: pc >= 0xA000 && pc < 0xC000 ? basicVisible() : isBasicChrget(pc);
+		if (rom) {
+			if (pc >= 0xE000) {
+				romHook(pc);
+			}
+			inRom = true;
+			return;
+		}
+		if (loading && loaded[pc]) { // the file overwrote a vector and took over during its own LOAD
+			loading = false;
+			loadPending = true;
+		}
+		if (loadPending) {
+			loadPending = false;
+			addStage(StageKind.LOAD, String.format(Locale.ROOT, "LOAD \"%s\"", loadName), pc, loaded);
+		}
+		else if (programStarted && written[pc]) {
+			enteredWritten(pc);
+		}
+		inRom = false;
+	}
+
+	/** BASIC's CHRGET runs in RAM; while it is the ROM's own copy it counts as ROM. */
+	private boolean isBasicChrget(int pc) {
+		return pc >= CHRGET && pc < CHRGET + CHRGET_LENGTH && basicVisible() &&
+			ram[pc] == kernal[CHRGET_ROM - 0xE000 + pc - CHRGET];
+	}
+
+	private void romHook(int pc) {
+		switch (pc) {
+			case KEY_WAIT -> {
+				if (ram[KEY_COUNT] != 0) {
+					return;
+				}
+				if (typed == TYPED.length()) {
+					stop = "back at the BASIC prompt";
+					return;
+				}
+				ram[KEY_BUFFER] = (byte) TYPED.charAt(typed++);
+				ram[KEY_COUNT] = 1;
+			}
+			case GETIN -> {
+				if (programStarted && !inRom && ram[KEY_COUNT] == 0 && ++keyPolls > KEY_POLL_LIMIT) {
+					stop = "the program waits for a key";
+				}
+			}
+			case LOAD_START -> {
+				if (!programStarted) {
+					programStarted = true;
+					Arrays.fill(written, false);
+				}
+				loading = true;
+				Arrays.fill(loaded, false);
+				loadName = fileName();
+			}
+			case LOAD_DONE -> {
+				loading = false;
+				loadPending = true;
+			}
+			default -> {
+				// not a place the run watches
+			}
+		}
+	}
+
+	private String fileName() {
+		int at = (ram[0xBB] & 0xFF) | (ram[0xBC] & 0xFF) << 8;
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < (ram[0xB7] & 0xFF); i++) {
+			int c = read(at + i & 0xFFFF);
+			sb.append(c >= 0x20 && c < 0x7F ? String.valueOf((char) c)
+					: String.format(Locale.ROOT, "<%02X>", c));
+		}
+		return sb.toString();
+	}
+
+	/** Control is on a byte the program wrote: a stage if the written run around it is code-sized. */
+	private void enteredWritten(int pc) {
+		int start = pc;
+		int end = pc;
+		while (start > 0 && written[start - 1]) {
+			start--;
+		}
+		while (end < 0xFFFF && written[end + 1]) {
+			end++;
+		}
+		if (end - start + 1 < MIN_WRITTEN_RUN) {
+			return;
+		}
+		addStage(StageKind.WRITTEN_CODE,
+			String.format(Locale.ROOT, "entered code the program wrote at $%04X-$%04X", start, end),
+			pc, written);
+	}
+
+	private void driveCode() {
+		List<Cbm1541Dos.Delivery> all = dos.deliveries();
+		while (deliveriesSeen < all.size()) {
+			Cbm1541Dos.Delivery d = all.get(deliveriesSeen++);
+			String at = d.entry() < 0 ? "" : String.format(Locale.ROOT, " at drive $%04X", d.entry());
+			stages.add(new Stage(StageKind.DRIVE_CODE,
+				"drive 8 runs delivered code" + at + " (" + d.kind().label + ": " + d.command() + ")",
+				-1, List.of()));
+		}
+	}
+
+	private void addStage(StageKind kind, String description, int entry, boolean[] filled) {
+		List<int[]> ranges = new ArrayList<>();
+		for (int a = 0; a < filled.length; a++) {
+			if (filled[a]) {
+				int start = a;
+				while (a + 1 < filled.length && filled[a + 1]) {
+					a++;
+				}
+				if (a - start + 1 >= MIN_WRITTEN_RUN || kind == StageKind.LOAD) {
+					ranges.add(new int[] { start, a });
+				}
+			}
+		}
+		stages.add(new Stage(kind, description, entry, List.copyOf(ranges)));
+		Arrays.fill(written, false);
+		Arrays.fill(loaded, false);
+	}
+
+	// ------------------------------------------------------------------
+	// The serial bus
+	// ------------------------------------------------------------------
+
+	private int device;
+
+	/** Stands in for the KERNAL routine at {@code pc}; true when it was one of the serial ones. */
+	private boolean serialHook(int pc) {
+		int a = cpu.a();
+		switch (pc) {
+			case LISTEN, TALK -> {
+				device = a & 0x1F;
+				if (device != 8) {
+					ram[STATUS] |= (byte) 0x80; // device not present
+				}
+			}
+			case SECOND -> {
+				if (device == 8) {
+					dos.listen(a);
+				}
+			}
+			case TKSA -> {
+				if (device == 8) {
+					dos.talk(a);
+				}
+			}
+			case CIOUT -> {
+				if (device == 8) {
+					dos.write(a);
+				}
+			}
+			case UNLSN -> {
+				if (device == 8) {
+					dos.unlisten();
+				}
+			}
+			case UNTLK -> {
+				if (device == 8) {
+					dos.untalk();
+				}
+			}
+			case ACPTR -> receive();
+			default -> {
+				return false;
+			}
+		}
+		cpu.setP(cpu.p() & ~(C | I));
+		cpu.rts();
+		return true;
+	}
+
+	private void receive() {
+		int v = device == 8 ? dos.read() : -1;
+		if (v < 0) {
+			ram[STATUS] |= 0x02; // read timeout
+			v = 0;
+		}
+		else if (dos.isLastByte()) {
+			ram[STATUS] |= 0x40; // EOI
+		}
+		cpu.setA(v);
+		cpu.setP(cpu.p() & ~(N | Z) | v & N | (v == 0 ? Z : 0));
+	}
+}

@@ -205,6 +205,11 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 | `65c02-vectors` | exhaustive 65C02 p-code vector regression for `6502:LE:16:65c02`, 10,000 cases/opcode (2,560,000 total) against the `synertek65c02/` set of the same clone (`gradle mos65c02VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See the 65C02 section below |
 | `all` | every chunk (the default when no chunk is given) — **except** `spc700-vectors`, `spc700-dis-corpus`, `spc-ipl-corpus`, `snes-rom-corpus`, `w65816-vectors`, `6502-vectors`, and `65c02-vectors`, which must be named explicitly |
 
+**The C64 boot run (`C64BootRunTest`, bead `grm-5c93.4`) needs real ROMs.** It runs in the `unit` chunk, but its
+runs skip unless `GRM_C64_KERNAL` and `GRM_C64_BASIC` name an 8K KERNAL and BASIC image (VICE ships both). The
+real-disk cases also look in `GRM_C64_ROM_DIR`. A skip is not a pass: set both after changing `C64BootRun`,
+`Cbm1541Dos` or `Nmos6502`.
+
 **The shipped `ghidra_scripts/` front-ends are regression-tested inside these chunks, and nowhere
 else.** The GUI plugins are untestable here (see below), so a headless fixture that drives the
 script as a `-preScript`/`-postScript` is the only coverage either one has — which also means the
