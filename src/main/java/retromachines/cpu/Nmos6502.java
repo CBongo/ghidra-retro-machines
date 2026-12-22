@@ -23,9 +23,11 @@ import java.util.Arrays;
  * disk routines hooked). Pure logic, no Ghidra types. It is shared so that other 6502 machines
  * can reuse it.
  * <p>
- * Only the documented opcodes run. {@link #step()} returns false, leaving {@code PC} on the
- * instruction, for {@code BRK} or an undocumented opcode: a caller treats that as the end of
- * the run. Decimal-mode {@code ADC}/{@code SBC} follow the NMOS flag behaviour, {@code JMP
+ * By default only the documented opcodes run. {@link #step()} returns false, leaving {@code PC} on
+ * the instruction, for {@code BRK} or an undocumented opcode: a caller treats that as the end of
+ * the run. {@link #Nmos6502(Bus, boolean)} can also run the undocumented opcodes whose result is
+ * predictable (C64 loaders use them, grm-5c93.1); {@code ANE} ($8B), {@code LXA} ($AB) and the
+ * {@code JAM} opcodes end the run even then. Decimal-mode {@code ADC}/{@code SBC} follow the NMOS flag behaviour, {@code JMP
  * ($xxFF)} reads its high byte from the start of the same page, and the stack wraps inside page 1.
  * There is no cycle counting and no interrupt. Bits 4 and 5 of {@code P} are kept as written.
  * <p>
@@ -50,6 +52,8 @@ public final class Nmos6502 {
 
 	/** Addressing mode per opcode, -1 for BRK and every undocumented opcode. */
 	private static final int[] MODE = new int[256];
+	/** {@link #MODE} plus the undocumented opcodes that can run. */
+	private static final int[] MODE_ALL;
 	private static final int[] SIZE = { 1, 2, 2, 2, 2, 3, 3, 3, 2, 2, 2, 3 };
 	private static final int[] ALU_MODES = { IZX, ZP, IMM, ABS, IZY, ZPX, ABY, ABX };
 
@@ -89,6 +93,37 @@ public final class Nmos6502 {
 		def(REL, 0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0);
 		def(IMP, 0x40, 0x60, 0x08, 0x28, 0x48, 0x68, 0x88, 0xA8, 0xC8, 0xE8, 0x18, 0x38, 0x58, 0x78,
 			0x98, 0xB8, 0xD8, 0xF8);
+		MODE_ALL = withUndocumented(MODE);
+	}
+
+	private static int[] withUndocumented(int[] documented) {
+		int[] all = documented.clone();
+		for (int aaa = 0; aaa < 8; aaa++) {
+			for (int bbb = 0; bbb < 8; bbb++) {
+				int mode = ALU_MODES[bbb];
+				if (aaa == 4 || aaa == 5) { // SAX and LAX index by Y, as STX and LDX do
+					mode = mode == ZPX ? ZPY : mode == ABX ? ABY : mode;
+				}
+				all[aaa << 5 | bbb << 2 | 3] = mode;
+			}
+		}
+		all[0x8B] = -1; // ANE and LXA: the result depends on the individual chip
+		all[0xAB] = -1;
+		all[0x9C] = ABX;
+		all[0x9E] = ABY;
+		all[0x0C] = ABS;
+		for (int op : new int[] { 0x80, 0x82, 0x89, 0xC2, 0xE2 }) {
+			all[op] = IMM;
+		}
+		for (int op : new int[] { 0x04, 0x44, 0x64 }) {
+			all[op] = ZP;
+		}
+		for (int row : new int[] { 0x10, 0x30, 0x50, 0x70, 0xD0, 0xF0 }) {
+			all[row | 0x04] = ZPX;
+			all[row | 0x0A] = IMP;
+			all[row | 0x0C] = ABX;
+		}
+		return all;
 	}
 
 	private static void def(int mode, int... ops) {
@@ -98,10 +133,23 @@ public final class Nmos6502 {
 	}
 
 	private final Bus bus;
+	private final int[] modes;
 	private int a, x, y, s, pc, p = 0x20;
 
+	/** A CPU that runs the documented opcodes only. */
 	public Nmos6502(Bus bus) {
+		this(bus, false);
+	}
+
+	/**
+	 * A CPU on {@code bus}.
+	 *
+	 * @param bus the memory it sees
+	 * @param undocumented whether to run the predictable undocumented opcodes too
+	 */
+	public Nmos6502(Bus bus, boolean undocumented) {
 		this.bus = bus;
+		this.modes = undocumented ? MODE_ALL : MODE;
 	}
 
 	public int a() {
@@ -177,11 +225,11 @@ public final class Nmos6502 {
 		return MODE[opcode & 0xFF] == REL;
 	}
 
-	/** Execute one instruction. False, with nothing changed, for BRK or an undocumented opcode. */
+	/** Execute one instruction. False, with nothing changed, for an opcode this CPU does not run. */
 	public boolean step() {
 		int at = pc;
 		int op = bus.read(at);
-		int mode = MODE[op];
+		int mode = modes[op];
 		if (mode < 0) {
 			return false;
 		}
@@ -206,7 +254,10 @@ public final class Nmos6502 {
 			default -> 0;
 		};
 		pc = next;
-		if ((op & 3) == 1) {
+		if (MODE[op] < 0) {
+			undocumented(op, mode, ea);
+		}
+		else if ((op & 3) == 1) {
 			alu(op >> 5, ea);
 		}
 		else if (mode == REL) {
@@ -298,6 +349,115 @@ public final class Nmos6502 {
 			case 0xE0, 0xE4, 0xEC -> compare(x, bus.read(ea));
 			default -> shiftOrStep(op, mode, ea);
 		}
+	}
+
+	/** The opcodes only {@link #MODE_ALL} has. */
+	private void undocumented(int op, int mode, int ea) {
+		switch (op) {
+			case 0x0B, 0x2B -> { // ANC
+				a = nz(a & bus.read(ea));
+				p = p & ~C | a >> 7;
+			}
+			case 0x4B -> { // ALR
+				int v = a & bus.read(ea);
+				p = p & ~C | v & 1;
+				a = nz(v >> 1);
+			}
+			case 0x6B -> arr(a & bus.read(ea));
+			case 0xCB -> { // SBX
+				int v = bus.read(ea);
+				int ax = a & x;
+				compare(ax, v);
+				x = (ax - v) & 0xFF;
+			}
+			case 0xEB -> sbc(bus.read(ea));
+			case 0xBB -> { // LAS
+				s &= bus.read(ea);
+				x = s;
+				a = nz(s);
+			}
+			case 0x9B -> { // TAS
+				s = a & x;
+				storeHigh(s, ea, y);
+			}
+			case 0x93, 0x9F -> storeHigh(a & x, ea, y); // SHA
+			case 0x9E -> storeHigh(x, ea, y); // SHX
+			case 0x9C -> storeHigh(y, ea, x); // SHY
+			default -> {
+				if ((op & 3) == 3) {
+					combined(op >> 5, ea);
+				}
+				else if (mode != IMP && mode != IMM) {
+					bus.read(ea); // NOP with an operand: the read happens
+				}
+			}
+		}
+	}
+
+	/** SLO RLA SRE RRA SAX LAX DCP ISC (op bits 5-7): a shift or step, then the ALU operation. */
+	private void combined(int aaa, int ea) {
+		if (aaa == 4) {
+			bus.write(ea, a & x);
+			return;
+		}
+		int v = bus.read(ea);
+		if (aaa == 5) {
+			a = nz(v);
+			x = a;
+			return;
+		}
+		int c = p & C;
+		int r = switch (aaa) {
+			case 0 -> v << 1;
+			case 1 -> v << 1 | c;
+			case 2 -> v >> 1;
+			case 3 -> v >> 1 | c << 7;
+			case 6 -> v - 1;
+			default -> v + 1;
+		} & 0xFF;
+		bus.write(ea, r);
+		if (aaa < 4) {
+			p = p & ~C | (aaa < 2 ? v >> 7 : v & 1);
+		}
+		switch (aaa) {
+			case 0 -> a = nz(a | r);
+			case 1 -> a = nz(a & r);
+			case 2 -> a = nz(a ^ r);
+			case 3 -> adc(r);
+			case 6 -> compare(a, r);
+			default -> sbc(r);
+		}
+	}
+
+	/**
+	 * SHA SHX SHY TAS: store {@code reg} AND the base address's high byte plus one. When indexing
+	 * crosses a page, the stored value also replaces the target's high byte.
+	 */
+	private void storeHigh(int reg, int ea, int index) {
+		int base = (ea - index) & 0xFFFF;
+		int v = reg & ((base >> 8) + 1) & 0xFF;
+		boolean crossed = (base & 0xFF) + index > 0xFF;
+		bus.write(crossed ? v << 8 | ea & 0xFF : ea, v);
+	}
+
+	/** ARR on {@code t}, the accumulator already ANDed with the operand. */
+	private void arr(int t) {
+		int r = t >> 1 | (p & C) << 7;
+		nz(r);
+		if ((p & D) == 0) {
+			p = p & ~(V | C) | r >> 6 & C | (r ^ r << 1) & V;
+			a = r;
+			return;
+		}
+		p = p & ~(V | C) | (t ^ r) & V;
+		if ((t & 0x0F) + (t & 0x01) > 0x05) {
+			r = r & 0xF0 | (r + 0x06) & 0x0F;
+		}
+		if ((t & 0xF0) + (t & 0x10) > 0x50) {
+			r = r & 0x0F | (r + 0x60) & 0xF0;
+			p |= C;
+		}
+		a = r;
 	}
 
 	/** ASL ROL LSR ROR (op bits 5-7 = 0-3) and DEC INC (6-7), memory or accumulator. */

@@ -36,12 +36,12 @@ import com.google.gson.JsonParser;
 
 /**
  * {@link Nmos6502}: focused cases, plus an opt-in run of the SingleStepTests/65x02 vectors
- * ({@code GRM_6502_VECTORS}, the first 200 cases of every documented opcode).
+ * ({@code GRM_6502_VECTORS}, the first 200 cases of every opcode the core runs).
  */
 public class Nmos6502Test {
 
 	private final byte[] ram = new byte[0x10000];
-	private final Nmos6502 cpu = new Nmos6502(new Nmos6502.Bus() {
+	private final Nmos6502.Bus bus = new Nmos6502.Bus() {
 		@Override
 		public int read(int addr) {
 			return ram[addr] & 0xFF;
@@ -51,7 +51,8 @@ public class Nmos6502Test {
 		public void write(int addr, int value) {
 			ram[addr] = (byte) value;
 		}
-	});
+	};
+	private Nmos6502 cpu = new Nmos6502(bus);
 
 	private void load(int at, int... bytes) {
 		for (int i = 0; i < bytes.length; i++) {
@@ -174,17 +175,60 @@ public class Nmos6502Test {
 		assertTrue(Nmos6502.isDocumented(0xEA));
 	}
 
+	@Test
+	public void undocumentedOpcodesRunOnlyWhenAsked() {
+		ram[0x10] = 0x5A;
+		load(0x200, 0xA7, 0x10); // LAX $10
+		cpu.setPc(0x200);
+		assertFalse(cpu.step());
+		cpu = new Nmos6502(bus, true);
+		run(1, 0xA7, 0x10);
+		assertEquals(0x5A, cpu.a());
+		assertEquals(0x5A, cpu.x());
+		run(2, 0xA9, 0x5A, 0xC7, 0x10); // LDA #$5A DCP $10
+		assertEquals(0x59, ram[0x10]);
+		assertTrue(flag(0x01));
+		assertFalse(flag(0x02));
+	}
+
+	@Test
+	public void unpredictableOpcodesAlwaysStop() {
+		cpu = new Nmos6502(bus, true);
+		int stopped = 0;
+		for (int op = 0; op < 256; op++) {
+			load(0x200, op, 0, 0);
+			cpu.setPc(0x200);
+			if (!cpu.step()) {
+				assertEquals(0x200, cpu.pc());
+				stopped++;
+			}
+		}
+		assertEquals("BRK, ANE, LXA and 12 JAMs", 15, stopped);
+	}
+
 	private static final String VECTORS_ENV = "GRM_6502_VECTORS";
 
 	@Test
 	public void singleStepVectorsFirst200PerDocumentedOpcode() throws IOException {
+		runVectors(true, 150);
+	}
+
+	@Test
+	public void singleStepVectorsFirst200PerUndocumentedOpcode() throws IOException {
+		cpu = new Nmos6502(bus, true);
+		runVectors(false, 91);
+	}
+
+	private void runVectors(boolean documented, int expectedOpcodes) throws IOException {
 		String dir = System.getenv(VECTORS_ENV);
 		Assume.assumeTrue(VECTORS_ENV + " unset", dir != null && !dir.isBlank());
 		int cases = 0;
 		int opcodes = 0;
 		StringBuilder fails = new StringBuilder();
 		for (int op = 0; op < 256; op++) {
-			if (!Nmos6502.isDocumented(op)) {
+			boolean stops = op == 0 || op == 0x8B || op == 0xAB ||
+				(op & 0x1F) == 0x12 || (op & 0x9F) == 0x02; // the last two are JAM
+			if (stops || Nmos6502.isDocumented(op) != documented) {
 				continue;
 			}
 			File f = new File(dir, String.format("6502/v1/%02x.json", op));
@@ -205,6 +249,7 @@ public class Nmos6502Test {
 		}
 		System.out.println("Nmos6502 vectors: " + opcodes + " opcodes, " + cases + " cases");
 		assertEquals(fails.toString(), 0, fails.length());
+		assertEquals(expectedOpcodes, opcodes);
 	}
 
 	private String runCase(JsonObject c) {
