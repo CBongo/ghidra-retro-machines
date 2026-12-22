@@ -4,7 +4,7 @@ paths:
   - "src/test/java/**"
 ---
 
-# Opt-in language tiers: SPC700 vectors, 6502 and 65C02 vectors, SPC700 .dis corpus
+# Opt-in language tiers: SPC700, W65816, 6502 and 65C02 vectors, SPC700 .dis corpus
 
 <!-- Moved verbatim from CLAUDE.md (grm-yaat). Loaded only when a file matching the paths above is read. -->
 
@@ -21,6 +21,16 @@ one opcode) that the full suite catches. Reach for `bash tools/banktest/build-an
 spc700-vectors` after any change touching `data/languages/spc700*.sinc`, not only before closing
 out work on it. See `docs/testing.md`'s p-code semantic vector harness section for the two test
 classes' baseline-regeneration switches.
+
+**The W65816 vector tier (`w65816-vectors` chunk) is the same shape, for the SNES CPU language**
+(`w65816.slaspec` + `658xx*.sinc`): needs `GRM_W65816_VECTORS`, a full clone of
+`https://github.com/SingleStepTests/65816` (~3 GB), refuses loudly when unset, is excluded from
+`all`, and is a hard gate. It runs 10,000 cases per opcode in both native and emulation mode
+(5,120,000 total, 4m47s measured) against `w65816-vector-baseline-exhaustive.txt`; the `unit` chunk
+samples only 8 cases per opcode and mode. **Run it after any change to `data/languages/w65816*` or
+`658xx*.sinc`**, alongside the real-ROM sets `check changed` selects. The baseline has no FAIL rows,
+so a new FAIL row or a changed ratio is a regression to explain. Cases left out of a row's ratio are
+counted in the open as `(N bank-wrap)` and `(N corpus-defect)`; see `docs/testing.md` for both.
 
 **The NMOS 6502 vector tier (`6502-vectors` chunk) is the same shape, for the bundled
 `6502:LE:16:undoc` language** (`6502core.sinc` + `6510_illegal.sinc`, i.e. the core every

@@ -38,7 +38,7 @@ while the rows are hash-pinned the hardware is not.
 |---|---|---|
 | `build-and-test.sh check` (all chunks) | ~5–6½ min | includes the `unit` JUnit suite |
 | `realrom-test.sh check nes` (33 rows) | ~6–6½ min | four consecutive runs: 6m36s, 6m13s, 6m10s, 6m21s (measured under the pre-grm-ughg `--all` spelling, same 33 rows) |
-| `realrom-test.sh check` / `check core` (5 rows) | ~46s | the always-run floor added by grm-ughg; not a substitute for `check nes` before an analysis-behaviour commit |
+| `realrom-test.sh check` / `check core` (5 rows) | ~46s | the always-run floor added by grm-ughg; not a substitute for `check nes` before a NES/6502 analysis commit, or for `check changed` on other CPUs |
 | one real-ROM row | median **7s**, mean 10s, max 52s | from dump timestamps across one full run |
 
 **Both gates are minutes, not hours.** This section exists because the opposite was written down
@@ -904,8 +904,8 @@ it is never a `run-banktest.sh` chunk (whose `all` would otherwise pull it in).
 - **A bare `check` now runs `core`, not the curated NES set.** `core` (`realrom/sets.tsv`) is a
   new always-run floor — five rows (kicarus, cv2, tmnt, smb, zelda) drawn across both NES
   manifests, measured at ~46s — added beneath the full-tier requirement below for changes that
-  previously owed the tier nothing at all. It is not a substitute for `check nes` on an
-  analysis-behaviour change; see "How long the gates actually take" for both numbers.
+  previously owed the tier nothing at all. It is not a substitute for `check nes` on a
+  NES/6502 analysis change, or for `check changed` on other CPUs; see "How long the gates actually take" for both numbers.
 - **`check changed` runs only the sets the changed paths can move (bead `grm-949h.12`).** The map is
   the one table `realrom/scope-map.tsv` (first match wins; unclassified paths select `all`);
   `realrom-test.sh scope --explain` prints the selection and the path behind each set without running

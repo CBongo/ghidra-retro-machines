@@ -115,7 +115,7 @@ and a stamp written before grm-ughg reads as "unknown (pre-grm-ughg stamp)" rath
 its scope. A gate that never ran that tier, or ran only its floor, says so out loud instead of
 reporting a quiet green. Do not treat a stale/absent/floor-only stamp as informational only — if
 it names a commit behind changes you are about to commit that touch analysis behaviour, run
-`check nes` before committing, per the paragraph above.
+`check changed` before committing (for NES/6502 analysis that includes the required `nes` set).
 
 **A run that did not cover its sets in full is stamped `PARTIAL`, with counts** — because naming
 the sets is a *more specific* claim than the pre-grm-ughg stamp made, and would be a wronger one

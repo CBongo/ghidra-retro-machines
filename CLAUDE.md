@@ -106,8 +106,9 @@ and analyze with whatever is already installed instead.
 _Set selection, platforms, SNES rows, nominate: see `.claude/rules/realrom-tier.md` (loads when you touch the files it covers)._
 
 **`tools/banktest/realrom-test.sh check nes` is REQUIRED before committing any change that
-touches analysis behaviour** (`BoardBankAnalyzer`, any `BankSwitchStrategy`, `StoredValueScanner`, or
-similar), alongside `build-and-test.sh check` — not a substitute for it, an addition to it. This
+touches NES or 6502 analysis behaviour** (`BoardBankAnalyzer`, any `BankSwitchStrategy`,
+`StoredValueScanner`, or similar); for other CPUs, run what `check changed` (below) selects. It runs
+alongside `build-and-test.sh check` — not a substitute for it, an addition to it. This
 is not optional-nice-to-have: `build-and-test.sh check`'s synthetic goldens, by construction, only
 contain idioms someone already thought of, and grm-mu7 (2026-08-04) shipped a broken guard that
 passed the full synthetic gate cleanly while destroying three pinned real ROMs (kicarus, dodge,
@@ -115,11 +116,11 @@ cv2) — caught only because an unrelated task happened to run the real-ROM tier
 bead `grm-6kv` for the incident and the ruling that keeps this a required *local* step rather than
 a redesigned gate (the tier cannot be a hard CI gate: it needs user-supplied, hash-pinned ROMs the
 repo cannot ship). `core` is a floor added *beneath* that requirement for changes that previously
-owed the tier nothing at all; it is not a substitute for `nes` on an analysis-behaviour change.
+owed the tier nothing at all; it is not a substitute for `nes` on a NES/6502 analysis change.
 
 **`check changed` (grm-949h.12) is the scoped run, and it suffices while developing and before commit**:
 it maps the changed paths to the sets they can move (65816 -> `snes`+`core`; NES/6502 analysis,
-`BankSwitchStrategy`, `StoredValueScanner` -> `nes`+`c64-prg`, which keeps the grm-6kv requirement;
+`BankSwitchStrategy`, `StoredValueScanner` -> `nes`+`c64-prg`+`apple2`, which keeps the grm-6kv requirement;
 SPC700 -> its opt-in sets; docs and JUnit-only -> nothing). Shared code (`BankContext`, `JumpTable*`,
 `BadDataCap*`) and any unclassified `src/` or `data/` path map to `all`, and **a full `check all` is
 still required before push for anything the map sends to `all`**. Read the `scope --explain` output:
