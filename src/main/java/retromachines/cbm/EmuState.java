@@ -23,18 +23,21 @@ import ghidra.framework.options.Options;
 import ghidra.program.model.listing.Program;
 
 /**
- * Reads back the machine state {@link C64VsfSnapshotLoader} recorded in a Program's
- * {@link Program#PROGRAM_INFO} (bead grm-pecl), so an analyzer can use what a snapshot knew and a
- * file import does not: the banking in force at capture, the cartridge lines, the CPU registers.
- * The key set and value formats are documented on {@link C64VsfSnapshotLoader}; every key starts
- * with {@link #PREFIX}. Byte values are {@code $XX}, words {@code $XXXX} (uppercase hex),
+ * Reads back the machine state an {@link AbstractC64StateLoader} recorded in a Program's
+ * {@link Program#PROGRAM_INFO} (beads grm-pecl, grm-5c93.2), so an analyzer can use what a running
+ * machine knew and a file import does not: the banking in force at capture, the cartridge lines,
+ * the CPU registers. The keys are the same whatever emulated the machine; {@link #SOURCE} says
+ * which it was. The key set and value formats are documented on {@link AbstractC64StateLoader};
+ * every key starts with {@link #PREFIX}. Byte values are {@code $XX}, words {@code $XXXX} (uppercase hex),
  * clocks and counts decimal.
  */
-public final class VsfCaptureState {
+public final class EmuState {
 
 	/** Prefix of every key the loader writes. */
-	public static final String PREFIX = "VSF.";
+	public static final String PREFIX = "EMUSTATE.";
 
+	/** What the state came from, e.g. {@code vice-snapshot}. */
+	public static final String SOURCE = PREFIX + "Source";
 	/** Key holding the comma-separated active drive units, e.g. {@code 8,9}. */
 	public static final String DRIVES = PREFIX + "Drives";
 	/** The CPU clock cycle count at capture (decimal). */
@@ -62,18 +65,17 @@ public final class VsfCaptureState {
 	/** The VIC-II bank base from {@code $DD00} ({@code $0000, $4000, $8000, $C000}). */
 	public static final String VIC_BANK = PREFIX + "VIC.Bank";
 
-	private VsfCaptureState() {
+	private EmuState() {
 	}
 
 	/**
-	 * Whether the Program was imported from a VICE snapshot.
+	 * Whether the Program is the image of a stopped machine and has its state recorded.
 	 *
 	 * @param program the program
 	 * @return whether capture state is recorded
 	 */
-	public static boolean isSnapshot(Program program) {
-		return program.getOptions(Program.PROGRAM_INFO).contains(CPU_PC) ||
-			program.getOptions(Program.PROGRAM_INFO).contains(PREFIX + "Unit");
+	public static boolean isRecorded(Program program) {
+		return program.getOptions(Program.PROGRAM_INFO).contains(SOURCE);
 	}
 
 	/**
@@ -114,14 +116,14 @@ public final class VsfCaptureState {
 	 *
 	 * @param unit the IEC unit number, 8 to 11
 	 * @param field e.g. {@code PC}, {@code Model}
-	 * @return {@code VSF.Drive<unit>.<field>}
+	 * @return {@code EMUSTATE.Drive<unit>.<field>}
 	 */
 	public static String driveKey(int unit, String field) {
 		return PREFIX + "Drive" + unit + "." + field;
 	}
 
 	/**
-	 * The active drive units the snapshot recorded.
+	 * The active drive units recorded.
 	 *
 	 * @param program the program
 	 * @return unit numbers in ascending order, empty when none

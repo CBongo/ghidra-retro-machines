@@ -256,7 +256,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertTrue(plate, plate.contains("$00 (DDR)=2F $01 (data)=35"));
 				assertTrue(plate, plate.contains("$A000=RAM $D000=IO $E000=RAM"));
 				assertTrue(plate, !plate.contains("cartridge"));
-				assertEquals("$0300", VsfCaptureState.get(c64, VsfCaptureState.driveKey(8, "PC")));
+				assertEquals("$0300", EmuState.get(c64, EmuState.driveKey(8, "PC")));
 				assertTrue(plate, plate.contains("CIA1: TA=1234 (latch 4295) TB=0000"));
 				assertTrue(plate, plate.contains("CRA=01"));
 				assertTrue(plate, plate.contains("$D011=1B $D016=C8 $D018=15"));
@@ -301,7 +301,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		}
 	}
 	private static String info(Program p, String key) {
-		return VsfCaptureState.get(p, key);
+		return EmuState.get(p, key);
 	}
 
 	private void closeAll(List<Loaded<Program>> loaded) {
@@ -343,10 +343,10 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertEquals(0x800, d10.getMemory().getBlock("RAM").getSize());
 				assertEquals(0x8000, d10.getMemory().getBlock("ROM").getSize());
 				assertEquals(0x2000, d10.getMemory().getBlock("WD1770").getStart().getOffset());
-				assertEquals("10", info(d10, "VSF.Unit"));
-				assertEquals("1571", info(d10, "VSF.Drive10.Model"));
-				assertEquals("cbm1571", info(d10, "VSF.Drive10.Map"));
-				assertEquals("$0302", info(d10, "VSF.Drive10.PC"));
+				assertEquals("10", info(d10, "EMUSTATE.Unit"));
+				assertEquals("1571", info(d10, "EMUSTATE.Drive10.Model"));
+				assertEquals("cbm1571", info(d10, "EMUSTATE.Drive10.Map"));
+				assertEquals("$0302", info(d10, "EMUSTATE.Drive10.PC"));
 				// RAM bytes as captured.
 				assertEquals(0x55 ^ 0x20, byteAt(d9, d9.getAddressFactory()
 						.getDefaultAddressSpace().getAddress(0x20)));
@@ -360,10 +360,10 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 			}
 			Program c64 = loaded.get(0).getDomainObject(this);
 			try {
-				assertEquals("8,9,10", info(c64, VsfCaptureState.DRIVES));
-				assertEquals(List.of(8, 9, 10), VsfCaptureState.driveUnits(c64));
-				assertEquals("1581", info(c64, "VSF.Drive9.Model"));
-				assertEquals("8192", info(c64, "VSF.Drive9.RamBytes"));
+				assertEquals("8,9,10", info(c64, EmuState.DRIVES));
+				assertEquals(List.of(8, 9, 10), EmuState.driveUnits(c64));
+				assertEquals("1581", info(c64, "EMUSTATE.Drive9.Model"));
+				assertEquals("8192", info(c64, "EMUSTATE.Drive9.RamBytes"));
 			}
 			finally {
 				c64.release(this);
@@ -386,7 +386,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 			Program d = loaded.get(1).getDomainObject(this);
 			try {
 				assertEquals("snap.vsf (1571 drive 9)", d.getName());
-				assertEquals("9", info(d, "VSF.Unit"));
+				assertEquals("9", info(d, "EMUSTATE.Unit"));
 			}
 			finally {
 				d.release(this);
@@ -410,8 +410,8 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 			Program d = loaded.get(1).getDomainObject(this);
 			try {
 				assertNotNull(d.getMemory().getBlock("VIA1"));
-				assertEquals("cbm1541", info(d, "VSF.Drive8.Map"));
-				assertEquals("4040", info(d, "VSF.Drive8.Model"));
+				assertEquals("cbm1541", info(d, "EMUSTATE.Drive8.Map"));
+				assertEquals("4040", info(d, "EMUSTATE.Drive8.Model"));
 			}
 			finally {
 				d.release(this);
@@ -436,7 +436,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 			try {
 				assertEquals(0x1000, d.getMemory().getBlock("RAM").getSize());
 				assertNull(d.getMemory().getBlock("VIA1"));
-				assertEquals("ram-only", info(d, "VSF.Drive8.Map"));
+				assertEquals("ram-only", info(d, "EMUSTATE.Drive8.Map"));
 			}
 			finally {
 				d.release(this);
@@ -460,38 +460,39 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		try {
 			Program p = loaded.get(0).getDomainObject(this);
 			try {
-				assertEquals("C64SC", info(p, "VSF.Machine"));
-				assertEquals("3.10.0", info(p, "VSF.VICE.Version"));
-				assertEquals("12345", info(p, "VSF.CPU.CLK"));
-				assertEquals("$0600", info(p, "VSF.CPU.PC"));
-				assertEquals("$11", info(p, "VSF.CPU.A"));
-				assertEquals("$22", info(p, "VSF.CPU.X"));
-				assertEquals("$33", info(p, "VSF.CPU.Y"));
-				assertEquals("$F0", info(p, "VSF.CPU.SP"));
-				assertEquals("$24", info(p, "VSF.CPU.P"));
-				assertEquals("$2F", info(p, "VSF.Port.DDR"));
-				assertEquals("$35", info(p, "VSF.Port.Data"));
-				assertEquals("$05", info(p, "VSF.Port.Effective"));
-				assertEquals("%101/NONE", info(p, "VSF.Banking"));
+				assertEquals("C64SC", info(p, "EMUSTATE.Machine"));
+				assertEquals("vice-snapshot", info(p, EmuState.SOURCE));
+				assertEquals("3.10.0", info(p, "EMUSTATE.VICE.Version"));
+				assertEquals("12345", info(p, "EMUSTATE.CPU.CLK"));
+				assertEquals("$0600", info(p, "EMUSTATE.CPU.PC"));
+				assertEquals("$11", info(p, "EMUSTATE.CPU.A"));
+				assertEquals("$22", info(p, "EMUSTATE.CPU.X"));
+				assertEquals("$33", info(p, "EMUSTATE.CPU.Y"));
+				assertEquals("$F0", info(p, "EMUSTATE.CPU.SP"));
+				assertEquals("$24", info(p, "EMUSTATE.CPU.P"));
+				assertEquals("$2F", info(p, "EMUSTATE.Port.DDR"));
+				assertEquals("$35", info(p, "EMUSTATE.Port.Data"));
+				assertEquals("$05", info(p, "EMUSTATE.Port.Effective"));
+				assertEquals("%101/NONE", info(p, "EMUSTATE.Banking"));
 				assertEquals("$8000=RAM $A000=RAM $D000=IO $E000=RAM",
-					info(p, "VSF.Banking.Windows"));
-				assertEquals("0", info(p, "VSF.Cart.EXROM"));
-				assertEquals("0", info(p, "VSF.Cart.GAME"));
-				assertEquals("NONE", info(p, "VSF.Cart.Mode"));
-				assertEquals("none", info(p, "VSF.Cart.Type"));
-				assertEquals("no", info(p, "VSF.Cart.Mapped"));
-				assertEquals("$0000", info(p, "VSF.VIC.Bank"));
-				assertEquals("$1B", info(p, "VSF.VIC.D011"));
-				assertEquals("$C8", info(p, "VSF.VIC.D016"));
-				assertEquals("$15", info(p, "VSF.VIC.D018"));
-				assertEquals("$1234", info(p, "VSF.CIA1.TA"));
-				assertEquals("$4295", info(p, "VSF.CIA1.LatchA"));
-				assertEquals("$01", info(p, "VSF.CIA1.CRA"));
-				assertEquals("010203", info(p, "VSF.Glue.Raw"));
-				assertEquals("", info(p, "VSF.Drives"));
-				assertTrue(info(p, "VSF.Modules").startsWith("MAINC64CPU,C64MEM,C64CART,CIA1"));
-				assertEquals(0x0600, VsfCaptureState.getInt(p, VsfCaptureState.CPU_PC).getAsInt());
-				assertTrue(VsfCaptureState.isSnapshot(p));
+					info(p, "EMUSTATE.Banking.Windows"));
+				assertEquals("0", info(p, "EMUSTATE.Cart.EXROM"));
+				assertEquals("0", info(p, "EMUSTATE.Cart.GAME"));
+				assertEquals("NONE", info(p, "EMUSTATE.Cart.Mode"));
+				assertEquals("none", info(p, "EMUSTATE.Cart.Type"));
+				assertEquals("no", info(p, "EMUSTATE.Cart.Mapped"));
+				assertEquals("$0000", info(p, "EMUSTATE.VIC.Bank"));
+				assertEquals("$1B", info(p, "EMUSTATE.VIC.D011"));
+				assertEquals("$C8", info(p, "EMUSTATE.VIC.D016"));
+				assertEquals("$15", info(p, "EMUSTATE.VIC.D018"));
+				assertEquals("$1234", info(p, "EMUSTATE.CIA1.TA"));
+				assertEquals("$4295", info(p, "EMUSTATE.CIA1.LatchA"));
+				assertEquals("$01", info(p, "EMUSTATE.CIA1.CRA"));
+				assertEquals("010203", info(p, "EMUSTATE.Glue.Raw"));
+				assertEquals("", info(p, "EMUSTATE.Drives"));
+				assertTrue(info(p, "EMUSTATE.Modules").startsWith("MAINC64CPU,C64MEM,C64CART,CIA1"));
+				assertEquals(0x0600, EmuState.getInt(p, EmuState.CPU_PC).getAsInt());
+				assertTrue(EmuState.isRecorded(p));
 			}
 			finally {
 				p.release(this);
@@ -541,12 +542,12 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				// RAM view untouched.
 				assertEquals(ramImage()[0x8123] & 0xFF, byteAt(p,
 					p.getAddressFactory().getDefaultAddressSpace().getAddress(0x8123)));
-				assertEquals("8K", info(p, "VSF.Cart.Mode"));
-				assertEquals("-3", info(p, "VSF.Cart.Type"));
-				assertEquals("yes", info(p, "VSF.Cart.Mapped"));
-				assertEquals("1", info(p, "VSF.Cart.EXROM"));
-				assertEquals("0", info(p, "VSF.Cart.GAME"));
-				assertEquals("%101/8K", info(p, "VSF.Banking"));
+				assertEquals("8K", info(p, "EMUSTATE.Cart.Mode"));
+				assertEquals("-3", info(p, "EMUSTATE.Cart.Type"));
+				assertEquals("yes", info(p, "EMUSTATE.Cart.Mapped"));
+				assertEquals("1", info(p, "EMUSTATE.Cart.EXROM"));
+				assertEquals("0", info(p, "EMUSTATE.Cart.GAME"));
+				assertEquals("%101/8K", info(p, "EMUSTATE.Banking"));
 			}
 			finally {
 				p.release(this);
@@ -573,7 +574,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				byte[] rom = cartRom(0x4000);
 				assertEquals(rom[0x2005] & 0xFF, byteAt(p,
 					p.getAddressFactory().getAddressSpace("CART_ROMH").getAddressInThisSpaceOnly(0xA005)));
-				assertEquals("16K", info(p, "VSF.Cart.Mode"));
+				assertEquals("16K", info(p, "EMUSTATE.Cart.Mode"));
 			}
 			finally {
 				p.release(this);
@@ -594,9 +595,9 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				byte[] rom = cartRom(0x4000);
 				assertEquals(rom[0x2010] & 0xFF, byteAt(p,
 					p.getAddressFactory().getAddressSpace("CART_ROMH").getAddressInThisSpaceOnly(0xE010)));
-				assertEquals("ULTIMAX", info(p, "VSF.Cart.Mode"));
+				assertEquals("ULTIMAX", info(p, "EMUSTATE.Cart.Mode"));
 				assertEquals("$8000=ROML $A000=OPEN $D000=IO $E000=ROMH",
-					info(p, "VSF.Banking.Windows"));
+					info(p, "EMUSTATE.Banking.Windows"));
 			}
 			finally {
 				p.release(this);
@@ -621,10 +622,10 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		try {
 			Program p = loaded.get(0).getDomainObject(this);
 			try {
-				assertEquals("15", info(p, "VSF.Cart.Type"));
-				assertEquals("CARTGS", info(p, "VSF.Cart.Module"));
-				assertEquals("1234", info(p, "VSF.Cart.Regs"));
-				assertEquals("no", info(p, "VSF.Cart.Mapped"));
+				assertEquals("15", info(p, "EMUSTATE.Cart.Type"));
+				assertEquals("CARTGS", info(p, "EMUSTATE.Cart.Module"));
+				assertEquals("1234", info(p, "EMUSTATE.Cart.Regs"));
+				assertEquals("no", info(p, "EMUSTATE.Cart.Mapped"));
 				assertNull(p.getAddressFactory().getAddressSpace("CART_ROML"));
 				assertTrue(log.toString(), log.toString().contains("is banked"));
 			}

@@ -17,7 +17,9 @@ package retromachines.cbm;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,7 +36,7 @@ import java.util.Set;
  * a module this loader needs at a version it does not know fails with a message naming the
  * module and version, never a guess.
  */
-final class VsfSnapshot {
+final class VsfSnapshot implements C64MachineState {
 
 	static final byte[] MAGIC = "VICE Snapshot File\u001a".getBytes(StandardCharsets.ISO_8859_1);
 	private static final byte[] VERSION_MAGIC =
@@ -47,18 +49,10 @@ final class VsfSnapshot {
 	private static final int DRIVE_RAM_OFFSET = 92;
 	private static final int DRIVE_TRAILER = 12;
 	private static final int DRIVE_TYPE_OFFSET = 40;
+	private static final int DRIVES = 4;
 
 	/** One module: its version and the span of its body in the file. */
 	record Module(String name, int major, int minor, int bodyOffset, int bodyLength) {
-	}
-
-	/** The CPU registers of MAINCPU or a DRIVECPU module. */
-	record Cpu(long clk, int a, int x, int y, int sp, int pc, int p) {
-	}
-
-	/** CIA registers that matter for orientation. */
-	record Cia(int ora, int orb, int ddra, int ddrb, int timerA, int timerB, int cra, int crb,
-			int latchA, int latchB, int ier) {
 	}
 
 	private final byte[] data;
@@ -159,8 +153,50 @@ final class VsfSnapshot {
 		return true;
 	}
 
-	String machine() {
+	@Override
+	public String machine() {
 		return machine;
+	}
+
+	@Override
+	public String source() {
+		return "vice-snapshot";
+	}
+
+	@Override
+	public String title() {
+		return "VICE snapshot of a " + machine +
+			(viceVersion == null ? "" : " (VICE " + viceVersion + ")");
+	}
+
+	@Override
+	public String memoryNote() {
+		return "The RAM image below ROM and I/O is what the program wrote there; ROM " +
+			"contents are not in a snapshot (supply ROM images to see them).";
+	}
+
+	@Override
+	public Map<String, String> sourceInfo() {
+		Map<String, String> info = new LinkedHashMap<>();
+		info.put("VICE.Version", viceVersion == null ? "unknown" : viceVersion);
+		info.put("Modules", String.join(",", modules.keySet()));
+		byte[] glue = glue();
+		if (glue != null) {
+			info.put("Glue.Raw", AbstractC64StateLoader.hexDigits(glue));
+		}
+		return info;
+	}
+
+	/** Drives with an emulated CPU, that is a {@code DRIVECPU<n>} module. */
+	@Override
+	public List<Integer> driveIndices() {
+		List<Integer> out = new ArrayList<>();
+		for (int i = 0; i < DRIVES; i++) {
+			if (has("DRIVECPU" + i)) {
+				out.add(i);
+			}
+		}
+		return out;
 	}
 
 	/** The VICE version that wrote the file, or null for a file without the version block. */
@@ -230,7 +266,8 @@ final class VsfSnapshot {
 	 * @return the registers
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
-	Cpu mainCpu() throws IOException {
+	@Override
+	public Cpu mainCpu() throws IOException {
 		return cpu(need(1, 4, 15, "MAINCPU", "MAINC64CPU"));
 	}
 
@@ -240,7 +277,8 @@ final class VsfSnapshot {
 	 * @return 65536 bytes
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
-	byte[] ram() throws IOException {
+	@Override
+	public byte[] ram() throws IOException {
 		Module m = need(0, 0, 4 + RAM_SIZE, "C64MEM");
 		byte[] ram = new byte[RAM_SIZE];
 		System.arraycopy(data, m.bodyOffset() + 4, ram, 0, RAM_SIZE);
@@ -248,22 +286,24 @@ final class VsfSnapshot {
 	}
 
 	/** The 6510 port data register ($01 as written). */
-	int portData() throws IOException {
+	@Override
+	public int portData() throws IOException {
 		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 0);
 	}
 
 	/** The 6510 port direction register ($00). */
-	int portDdr() throws IOException {
+	@Override
+	public int portDdr() throws IOException {
 		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 1);
 	}
 
-	/** The EXROM line (1 = no cartridge pulling it low). */
-	int exrom() throws IOException {
+	@Override
+	public int exrom() throws IOException {
 		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 2);
 	}
 
-	/** The GAME line. */
-	int game() throws IOException {
+	@Override
+	public int game() throws IOException {
 		return u8(need(0, 0, 4 + RAM_SIZE, "C64MEM"), 3);
 	}
 
@@ -274,7 +314,8 @@ final class VsfSnapshot {
 	 * @return the registers, or null when the snapshot has no such drive module
 	 * @throws IOException if the module is present but of an unknown version
 	 */
-	Cpu driveCpu(int index) throws IOException {
+	@Override
+	public Cpu driveCpu(int index) throws IOException {
 		String name = "DRIVECPU" + index;
 		if (!has(name)) {
 			return null;
@@ -289,7 +330,8 @@ final class VsfSnapshot {
 	 * @param index the drive index, 0 for unit 8
 	 * @return the model number, or 0
 	 */
-	int driveType(int index) {
+	@Override
+	public int driveType(int index) {
 		Module m = modules.get("DRIVE" + (8 + index));
 		if (m == null || m.major() != 2 || m.bodyLength() < DRIVE_TYPE_OFFSET + 4) {
 			return 0;
@@ -306,17 +348,13 @@ final class VsfSnapshot {
 	 * @return the RAM bytes
 	 * @throws IOException if the module is missing or of an unknown version
 	 */
-	byte[] driveRam(int index) throws IOException {
+	@Override
+	public byte[] driveRam(int index) throws IOException {
 		Module m = need(1, 3, DRIVE_RAM_OFFSET + DRIVE_TRAILER, "DRIVECPU" + index);
 		int len = m.bodyLength() - DRIVE_RAM_OFFSET - DRIVE_TRAILER;
 		byte[] ram = new byte[len];
 		System.arraycopy(data, m.bodyOffset() + DRIVE_RAM_OFFSET, ram, 0, len);
 		return ram;
-	}
-
-	/** What {@code C64CART} and the cartridge's own module say about the expansion port. */
-	@SuppressWarnings("ArrayRecordComponent") // immutable by use: the bytes are copied out once and only read
-	record Cart(boolean present, int typeId, int game, int exrom, String romModule, byte[] rom) {
 	}
 
 	/**
@@ -326,10 +364,11 @@ final class VsfSnapshot {
 	 *
 	 * @return the cartridge description (never null; {@code present} false for none)
 	 */
-	Cart cart() {
+	@Override
+	public Cart cart() {
 		Module c = modules.get("C64CART");
 		if (c == null || c.bodyLength() < 7 || u8(c, 0) == 0) {
-			return new Cart(false, 0, 0, 0, null, null);
+			return Cart.NONE;
 		}
 		int id = u8(c, 1) | u8(c, 2) << 8 | u8(c, 3) << 16 | u8(c, 4) << 24;
 		for (Module m : modules.values()) {
@@ -368,7 +407,8 @@ final class VsfSnapshot {
 	 * @param name {@code CIA1} or {@code CIA2}
 	 * @return the registers or null
 	 */
-	Cia cia(String name) {
+	@Override
+	public Cia cia(String name) {
 		Module m = modules.get(name);
 		if (m == null || m.major() != 2 || m.bodyLength() < 21) {
 			return null;
@@ -384,7 +424,8 @@ final class VsfSnapshot {
 	 *
 	 * @return 47 bytes or null
 	 */
-	byte[] vicRegisters() {
+	@Override
+	public byte[] vicRegisters() {
 		Module m = find("VIC-II", "VIC-IISC");
 		if (m == null || m.major() != 1 || m.bodyLength() < 48) {
 			return null;

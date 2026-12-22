@@ -105,6 +105,7 @@ REALROM info Modules = MAINCPU,C64MEM,C64CART,CIA1,CIA2,SID,SIDEXTENDED,DRIVE8,D
 REALROM info Port.DDR = $2F
 REALROM info Port.Data = $37
 REALROM info Port.Effective = $07
+REALROM info Source = vice-snapshot
 REALROM info VIC.Bank = $0000
 REALROM info VIC.D011 = $9B
 REALROM info VIC.D016 = $08

@@ -43,8 +43,8 @@ embedded BASIC. The same detokenizer handles the PET (BASIC 4) and C128 (BASIC 7
 two-byte prefix tokens) dialects.
 
 **VICE snapshots** record what a file import cannot: the banking and cartridge lines the CPU ran
-under, the registers and chip state. The loader writes them as machine-readable `VSF.*` Program
-Info keys (documented on `C64VsfSnapshotLoader`, read back with `VsfCaptureState`) so an analyzer
+under, the registers and chip state. The loader writes them as machine-readable `EMUSTATE.*` Program
+Info keys (documented on `AbstractC64StateLoader`, read back with `EmuState`) so an analyzer
 can use them; the memory map itself does not change with the banking. Each drive is memory-mapped
 from a descriptor chosen by VICE's drive type number, `machines/cbm-drive-<model>.yaml` (1540,
 1541, 1542 = 1541-II, 1570, 1571, 1581 ship); a new Commodore drive is a new descriptor, not code.

@@ -19,7 +19,7 @@
 // snapshot has a drive module (the C64 and "<file> (1541 drive 8)"); the headless runner runs
 // this postScript once per Program, so the dump holds one fenced block per Program.
 //
-// Emits only our own derived metadata -- block inventory, the VSF.* Program Info the loader
+// Emits only our own derived metadata -- block inventory, the EMUSTATE.* Program Info the loader
 // recorded, the entry symbol with the mnemonic (not operands, not bytes) at it, the plate comment
 // the loader wrote there, and instruction/function/symbol/Error counts. No RAM bytes.
 //@category RetroMachines.Test
@@ -39,7 +39,7 @@ import ghidra.program.model.symbol.Symbol;
 
 public class C64VsfRealRomDump extends GhidraScript {
 
-	private static final String P = "VSF.";
+	private static final String P = "EMUSTATE.";
 
 	@Override
 	protected void run() throws Exception {
@@ -53,8 +53,8 @@ public class C64VsfRealRomDump extends GhidraScript {
 				"-" + RealRomDumpSupport.fmt(b.getEnd(), 4) + " overlay=" + b.isOverlay() +
 				" init=" + b.isInitialized() + " x=" + b.isExecute());
 		}
-		// Every VSF.* key, sorted: the capture state is machine-readable (grm-pecl) and the
-		// drive Programs are visible here only through the VSF.Drive<unit>.* keys.
+		// Every EMUSTATE.* key, sorted: the capture state is machine-readable (grm-pecl) and the
+		// drive Programs are visible here only through the EMUSTATE.Drive<unit>.* keys.
 		for (String k : new java.util.TreeSet<>(info.getOptionNames())) {
 			if (k.startsWith(P)) {
 				println("REALROM info " + k.substring(P.length()) + " = " + info.getString(k, "NONE"));
