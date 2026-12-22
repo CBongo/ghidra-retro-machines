@@ -9,7 +9,7 @@ paths:
 
 <!-- Moved verbatim from CLAUDE.md (grm-yaat). Loaded only when a file matching the paths above is read. -->
 
-**The SNES ROM header corpus survey (`snes-rom-corpus` chunk) is the fourth opt-in tier and, like
+**The SNES ROM header corpus survey (`snes-rom-corpus` chunk) is an opt-in tier and, like
 the `.dis` differential, REPORTS rather than gates.** It needs `GRM_SNES_ROM_DIR` — one or more
 space-separated (or, if the value contains `;`, `;`-separated) directories of cartridge images,
 indexed at depth 1 only, exactly as `GRM_ROM_DIR` is read — and Assume-*skips* when unset. It runs `SnesRomHeader.parse` over every file there and

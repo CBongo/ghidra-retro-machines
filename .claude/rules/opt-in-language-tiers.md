@@ -49,7 +49,7 @@ harness proves each is undecoded; the same stack-wrap and `JSR` exemptions as th
 counted as `(N unmodelled)`. A new FAIL row or changed ratio is a regression to explain.
 
 **The SPC700 disassembly-text corpus differential (`spc700-dis-corpus` chunk) is a REPORTING
-tier, not a gate** — the third opt-in tier, and the one with the weakest claim on you. It needs
+tier, not a gate**, and the tier with the weakest claim on you. It needs
 `GRM_SPC700_DIS_CORPUS` (the project owner's game-music-extraction `snes/` directory) and
 Assume-*skips* when unset rather than refusing loudly, because unlike the other two it asserts
 almost nothing. It compares our disassembly text against ten hand-annotated listings of real

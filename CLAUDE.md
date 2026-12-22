@@ -32,7 +32,7 @@ work, and the floor since Ghidra 12.2), and Ghidra's own `support/buildExtension
 `Task.project` at execution time, which Gradle 10 removes -- still true at 12.2 (`grm-75ey`). Do not
 bump past 9 until upstream fixes that.
 
-**Do not prefix gradle invocations with `GHIDRA_INSTALL_DIR=…`.** Plain `gradle <task>` is
+**Do not prefix gradle invocations with `GHIDRA_INSTALL_DIR=…`.** Plain `./gradlew <task>` is
 correct: the install dir resolves from `ghidraInstallRoot` (machine-local
 `~/.gradle/gradle.properties`, "where Ghidra installs live") composed with
 `gradle.properties`' `ghidraTargetVersion` ("which version this project targets"), so it
@@ -47,7 +47,7 @@ stale: a session snapshots the environment at startup and cannot correct it in p
 that run** — do not restart, and do not paste a version-pinned path:
 
 ```bash
-GHIDRA_INSTALL_DIR= gradle <task>      # empty value is falsy -> falls through to ghidraInstallRoot
+GHIDRA_INSTALL_DIR= ./gradlew <task>   # empty value is falsy -> falls through to ghidraInstallRoot
 ```
 
 The `tools/banktest` scripts export their own `GHIDRA_INSTALL_DIR` derived from

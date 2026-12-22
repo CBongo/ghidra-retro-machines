@@ -132,35 +132,24 @@ running the gates, reading this codebase, and tracing existing code are agent wo
 
 ## The runners build by default — `run-banktest.sh`/`realrom-test.sh` included (grm-4t2d)
 
-**As of `grm-4t2d` option (e), `run-banktest.sh` and `realrom-test.sh` build too.** Before this,
-only `build-and-test.sh` built and installed the extension; the other two — the fast inner loop
-and the real-ROM tier, the two scripts people reach for most — analyzed with whatever was
-already installed in the isolated per-worktree `build/ghidra-home`, and a stale result there was
-in the flattering direction every time: an A/B whose two sides ran the same binary came back
-byte-identical and read as "my change moved nothing"; a stale build imitated a genuine regression
-convincingly, and could also produce a false pass. Documenting the hazard was tried first and
-did not hold (see the `which-script-builds-the-extension` bd memory's incident list); the fix
-was structural instead.
+**`build-and-test.sh`, `run-banktest.sh` and `realrom-test.sh` all build and stage the extension
+before analyzing.** A stale build misleads in the flattering direction: an A/B whose two sides ran
+the same binary comes back byte-identical and reads as "my change moved nothing", and a stale build
+can imitate a regression or produce a false pass. `measure-overlay-scale.sh` is the one exception:
+it does not build, so stage the extension yourself before trusting a result from it.
 
 **The mechanism:** `build.gradle`'s `stageExtensionForTests` task installs the built extension
 into `build/ghidra-home` with real Gradle inputs/outputs (the compiled classes, `data/`,
-`ghidra_scripts/`, the packaging manifest), so it is genuinely `UP-TO-DATE` when nothing relevant
-changed and genuinely rebuilds when it has — no hand-rolled stamp file. `run-banktest.sh` and
-`realrom-test.sh` now run `gradle stageExtensionForTests` before analyzing, unless:
+`ghidra_scripts/`, the packaging manifest), so it is `UP-TO-DATE` when nothing relevant changed and
+rebuilds when it has. `run-banktest.sh` and `realrom-test.sh` run it unless:
 
 - `--no-build` / `GRM_SKIP_BUILD=1` opts out for that one invocation, or
 - `GRM_EXTENSION_BUILT_THIS_RUN=1` is already set, meaning `build-and-test.sh` built and staged
   for this run and the wrapped script must not do it a second time.
 
-`build-and-test.sh` itself is unaffected in shape: it still builds, and now also depends on the
-same `stageExtensionForTests` task rather than hand-unzipping the dist zip. `measure-overlay-scale.sh`
-is **not** wrapped by this change and still does not build — it stays the one exception, so treat
-a result from it the way you used to treat all three.
-
-Every runner still prints the installed extension's identity (`grm_installed_extension_note`),
-now saying which of the above states applied, so a surprising result can still be attributed at a
-glance rather than reconstructed. See `which-script-builds-the-extension` and
-`realrom-ab-needs-rebuild` (both revised for this change) and `grm-4t2d`.
+Every runner prints the installed extension's identity (`grm_installed_extension_note`) and which
+of the above states applied, so a surprising result can be attributed at a glance. Background:
+`which-script-builds-the-extension` and `realrom-ab-needs-rebuild` (bd memories) and `grm-4t2d`.
 
 ### Long gates: background them, then WAIT for the notification -- never poll
 
@@ -174,21 +163,15 @@ matches every terminal state (`SUITE OK|SUITE FAIL|REALROM check:|FAIL|Exception
 success: a filter that greps only the happy path is silent on a crash, and silence looks like
 "still running".
 
-Why not "foreground with a long timeout", which this section used to require: **it does not
-hold.** The Bash tool moves any command past its time limit to the background and returns, and
-on 2026-10-31 two subagents passing `timeout: 600000` were each still auto-backgrounded after
-about 180 s on every gate (grm-gipk.14, grm-gipk.10). Both then polled in loops to stay under the
-limit -- the behaviour this rule now forbids. Backgrounding happens either way, so do it on
-purpose and wait properly.
+A long foreground timeout is not an alternative: the Bash tool can move a long command to the
+background well before the timeout you passed. Background it on purpose and wait properly.
 
-**Subagents: ending your turn while a gate runs is now safe, but your REPORT is not done until
-you have read the result.** The harness re-invokes a subagent when its background work completes
-(observed 2026-10-31). The orchestrator meanwhile gets a notification marked "waiting on its own
-background work ... the result may be interim" -- **orchestrators, that is not the report**: wait
-for the subagent's final hand-back, and only resume it with `SendMessage` if none arrives well
-after the gate's expected wall time. (Before the harness labelled these, a parked subagent and a
-finished one looked identical -- grm-ft8, 2026-08-27, three spurious completions -- which is what
-the old foreground rule was working around.) Never report a gate result you did not observe.
+**Subagents: you may end your turn while a gate runs, but your REPORT is not done until you have
+read the result.** The harness re-invokes a subagent when its background work completes. The
+orchestrator meanwhile gets a notification marked "waiting on its own background work ... the
+result may be interim" -- **orchestrators, that is not the report**: wait for the subagent's final
+hand-back, and only resume it with `SendMessage` if none arrives well after the gate's expected
+wall time. Never report a gate result you did not observe.
 
 **Enforced by a hook (grm-qell).** `tools/hooks/block-wait-loops.py`, a PreToolUse hook on Bash and
 PowerShell (`.claude/settings.json`, `.codex/hooks.json`), blocks a `while`/`until`/`watch` loop that
@@ -315,10 +298,9 @@ bd recall <key>          # the FULL body of one memory
 
 The index line is a hard truncation that can stop mid-word. **It is a pointer, not a summary — do
 not act on it as if it were the whole memory.** If a key looks relevant to what you are doing,
-`bd recall` it and read the body. Several memories in this store exist specifically to stop a
-class of expensive mistake, and their first line does not tell you which class. This mattered
-before the index change and matters more after it: `bd recall` is now the ONLY way a body reaches
-you, so "I saw it in `bd prime`" is no longer a thing that can happen.
+`bd recall` it and read the body: that is the only way a body reaches you. Several memories in this
+store exist specifically to stop a class of expensive mistake, and their first line does not tell
+you which class.
 
 Write new knowledge with `bd remember` (see the Rules section below); do not create memory files.
 
@@ -443,32 +425,24 @@ matches the condition. That way `bd ready` drops it until the condition is met. 
 
 ## Session Completion
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
-
-**MANDATORY WORKFLOW:**
+A work session is complete only when its work is on the remote, because unpushed work is stranded
+on one machine. Pushing is yours to do as part of the session; do not hand it back to the owner.
 
 1. **File issues for remaining work** - Create issues for anything that needs follow-up
 2. **Run quality gates** (if code changed) - Tests, linters, builds
 3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
+4. **Push**, resolving and retrying if it fails:
    ```bash
    git pull --rebase
    git push
-   git status  # MUST show "up to date with origin"
+   git status  # must show "up to date with origin"
    ```
 5. **Clean up** - Clear stashes, prune remote branches, and run `bash tools/worktree-sweep.sh`.
    It removes every worktree whose work is provably on `main` and reports the rest. When you
    integrate a subagent's worktree, run `bash tools/worktree-sweep.sh mark <path>` right away.
    Do not try to delete it yourself: on Windows a process that still holds the directory makes
    the removal fail, and the sweep retries it in a later session.
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
+6. **Hand off** - Provide context for next session
 <!-- END BEADS INTEGRATION -->
 
 <!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->

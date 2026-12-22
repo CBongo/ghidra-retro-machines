@@ -10,12 +10,8 @@ paths:
 
 <!-- Moved verbatim from CLAUDE.md (grm-yaat). Loaded only when a file matching the paths above is read. -->
 
-**Selection is by positional SET NAME, not a flag per platform (bead grm-ughg).** This mirrors
-`build-and-test.sh`'s chunk vocabulary — the in-repo precedent for exactly this problem — and
-replaced a design where a flag selected a platform-specific subset and this file spent three
-paragraphs warning which third of the tier each flag actually covered (a bare `check` meant the
-curated NES set alone, `--all` didn't mean "all", `--snes` was a fourth undocumented meaning of
-the same word; the flags were removed in grm-x4y1.5, see below). Sets **compose** and are deduplicated by id, so naming several is safe:
+**Selection is by positional SET NAME, like `build-and-test.sh`'s chunks (bead grm-ughg).** Sets
+**compose** and are deduplicated by id, so naming several is safe:
 
 | name | rows | what |
 |---|---|---|
@@ -29,10 +25,10 @@ the same word; the flags were removed in grm-x4y1.5, see below). Sets **compose*
 | `c64-prg` | 19 | C64 `.prg` real programs (owner kept the first 10 in grm-t3n.1, three more ACS rows G/B/O added in grm-arbi.3 for the Forth layer, plus the first CONTAINER row `c64_acs_kernel` (grm-t3n.3: the decrypted Forth kernel member of ACS1.D64; grm-i5zg: `c64_bt1_main`, an EA fast-loader chain member of a `.g64`; grm-xmd8: `c64_mom_kernel` and `c64_rds_kernel`, the EA boot images of Mail Order Monsters and the Racing Destruction Set crack, `c64_7cg_kernel`, the boot image of Seven Cities of Gold's rebuilt loader, and `c64_acs_music`, the music driver M that the ACS kernel decrypts after loading it), data/memory-image files included as loader-placement coverage) (`C64PrgLoader`, analysis ON, `C64RealRomDump.java`); ROM dirs from `GRM_C64_ROM_DIR` (`;`-separated); does not refresh the NES staleness stamp |
 | `apple2` | 5 | Apple II real programs from 4am-crack zips (Ultima IV side A `U_LT4`, Ultima V disk 1A `STARTUP`, Archon's boot sectors `BOOT0` from a disk with no file system, grm-1.10.7, the stage they load `BOOT1_A806`, grm-1.10.41, and the game image that stage loads `BOOT2_5FF8`, found by running the loader, grm-1.10.42; nested member `zip-entry::file`, grm-1.10.18) (`AppleProgramLoader`, analysis ON, `Apple2RealRomDump.java`); ROM dirs from `GRM_APPLE2_ROM_DIR` (`;`-separated); no staleness stamp |
 | `spc-snap` | 11 | **OPT-IN**: real `.spc` sound-state snapshots from the owner's corpus (`SpcSnapshotLoader`, analysis ON, `SpcSnapRealRomDump.java`: block inventory, ID666 game title, header registers, entry source, recovered stack-chain frames and their stop reason, SPC_ENTRY/SPC_RET_n/SPC_CALLEE_n seeds with decoded mnemonic, instruction/function/Error counts, whether the outermost frame sits in a loop; grm-c9d.9). ROM dirs from `GRM_SPC_SNAP_DIR` (`;`-separated, indexed at depth 1, `.spc` only). In no group and not in `all`; run only by naming it. Run it after changing `SpcSnapshotLoader` or `SpcStackChain`. |
-| `c64-vsf` | 1 | **OPT-IN**: VICE 3.x C64 `.vsf` snapshots from the owner's machine (`C64VsfSnapshotLoader`, analysis ON, `C64VsfRealRomDump.java`: blocks, `VSF.*` Program Info, entry + plate comment, counts; first Program only -- headless analyzes and dumps only the primary, the 1541 drive Program is JUnit-tested; grm-hqa). ROM dirs from `GRM_C64_VSF_DIR` (`;`-separated, depth 1, `.vsf` only). In no group and not in `all`; run only by naming it. Run it after changing `C64VsfSnapshotLoader` or `VsfSnapshot`. |
+| `c64-vsf` | 4 | **OPT-IN**: VICE 3.x C64 `.vsf` snapshots from the owner's machine (`C64VsfSnapshotLoader`, analysis ON, `C64VsfRealRomDump.java`: blocks, `VSF.*` Program Info, entry + plate comment, counts; first Program only -- headless analyzes and dumps only the primary, the 1541 drive Program is JUnit-tested; grm-hqa). ROM dirs from `GRM_C64_VSF_DIR` (`;`-separated, depth 1, `.vsf` only). In no group and not in `all`; run only by naming it. Run it after changing `C64VsfSnapshotLoader` or `VsfSnapshot`. |
 | `nes` | 37 | platform group: every NES set (`nes-curated` + `nes-gme`) |
 | `snes` | 29 | platform group: every SNES set (`snes-cart` + `snes-spc` + `snes-analysis`; the latter two are `snes-*` sub-platforms because each needs its own dump script) |
-| `all` | 90 | every set on every platform EXCEPT opt-in sets (`sets.tsv` `opt_in=yes`; today `snes-spc-analysis` and `spc-snap`) |
+| `all` | 90 | every set on every platform EXCEPT opt-in sets (`sets.tsv` `opt_in=yes`; today `snes-spc-analysis`, `spc-snap` and `c64-vsf`) |
 
 **Change-scoped selection (bead grm-949h.12).** `realrom-test.sh check changed [--base <ref>]` is a pseudo-set: it
 diffs the merge-base of `--base` (default `origin/main`, then `main`) to the working tree, adds untracked files, and
@@ -63,12 +59,6 @@ existing rows (kicarus, cv2, tmnt, smb, zelda), assembled to be cheap (about a m
 no longer an excuse to run nothing. It does **not** satisfy the full-tier requirement below —
 see that paragraph.
 
-**The old `--gme`/`--all`/`--snes` flags were removed in grm-x4y1.5** (they had been deprecated
-aliases since grm-ughg). They are now ordinary unknown options: exit 2, with an error naming the
-replacement. Type the set positionally instead: `--gme` → `nes-gme`, `--all` → `nes` (both NES
-manifests, 37 rows today — what `--all` always meant), `--snes` → `snes`; an unflagged run used to
-mean `nes-curated` and is now spelled `nes-curated`. The bare word `all` spans every platform except opt-in sets
-(90 rows; `snes-spc-analysis` must be named), because a word that didn't mean what it said is what grm-ughg was filed to fix.
 `ab-test.sh` takes the same positional SET names and forwards them to `realrom-test.sh`;
 `realrom-test.sh ids [SET ...]` prints a set's row ids (read-only, instant).
 
@@ -172,81 +162,27 @@ lines stale). The long-standing "golden correct, output wrong; never bless it" r
 before `grm-67g` closed the `ca23`/`ca2e` half of that diff, and no longer applies.
 
 **The install carries a LOCALLY PATCHED `decompile.exe`, and the real-ROM tier says which build
-it ran on** (`grm-qp5x.3`, owner ruling 2026-09-20). Stock Ghidra 12.1.3 (GP-6936, upstream issue
-#9655) rewrites every 6502 `JSR`'s return-address store into a join varnode and destroys
-bank-argument recovery on `megaman` and `wizwarr` (`grm-9wl6`); the three-hunk fix from
-`grm-qp5x.2` ships in no release, so the reference machine's install runs a MinGW build of the
-`Ghidra_12.1.3_build` tag with that patch, and `megaman`/`wizwarr` are blessed on it. 12.1.4
-changed no decompiler source (Java or C++) and still has the bug, so the same patched binary was
-carried over unchanged on the 12.1.4 retarget (`grm-rap8`). 12.2 still has GP-6936 unchanged
-but ~40 other decompiler C++ commits, so on the 12.2 retarget (`grm-75ey`) the same three hunks were
-re-applied to `Ghidra_12.2_build` and rebuilt, plus a fourth hunk (owner ruling, `grm-6m24`):
-12.2's GP-6945 caps a decompile at 4 bad-data flows, and stock switch analysis then abandons
-functions that flow into unresolved bank windows -- real code lost on tmnt/ff1/cv3/contra. No
-program or tool option reaches that cap, so the local build sets `max_baddata` unlimited
-(`ff1834fc…`, patch on `grm-75ey`). **Since 2026-12-08 the installed build is candidate 25
-(`4b007e87…`, `grm-hf5h.19`/`grm-hf5h.40`)**: candidate 23c plus `apply-hf5h19.py` (a switch on a
-shifted index whose guards pin the shifted-out bits to one nonzero pattern -- the `ASL` carry
-picking a second table, ff1 `9069`, cv3 `bd4c` -- is labelled by the original byte) plus
-`apply-hf5h40.py` (of several aliased slot windows, only the one in which no shift discards a set
-bit is labelled: w_ff2 `1ee23`/`2c048`/`2c8b6`). `check all` on the installed binary: 78/78, no
-golden moved. Candidate 23c is kept beside it as `decompile.exe.hf5h39c`. From 2026-12-06 the
-installed build was candidate 23c (`0e5f622c…`, `grm-hf5h.35`/`grm-hf5h.39`): candidate 22 plus `apply-hf5h35.py` (an override's
-per-slot destination list labels its trailing repeated slots) plus `apply-hf5h39.py` (a table
-whose index starts past 0 is labelled by every window of values that reproduces its slot list,
-aliases included). `check all` on the installed binary: 78/78, no golden moved. Candidate 22 is
-kept beside it as `decompile.exe.949h11`. From 2026-12-03 the installed build was candidate 22
-(`038e2175…`, `grm-949h.11`): candidate 19 plus `apply-hf5h34.py` (candidate 21, `grm-hf5h.34`:
-a guarded `trialNorm` rescan) plus `apply-949h11.py` (a switch's table entries past its first
-no-data entry halt instead of being walked, so over-read tables no longer cascade; deadly_towers
-analysis 142s -> 19s). Build any candidate with `tools/decompiler/build-candidate.sh`. On it
-`check all` moved exactly smb3, megaman, deadly_towers and dodge, which were reviewed and blessed in
-that commit; deadly_towers lost two real arrays there, restored on the analyzer side by
-`grm-q5dw` (a case-entry stand-in retry). The owner keeps candidate 19
-beside it as `decompile.exe.hf5h36`. Before that, from 2026-11-28, the installed build was candidate 19
-(`0b4453f1…`, `grm-hf5h.36`), verified by `realrom-test.sh check all` 78/78 on the installed
-binary: candidate 17 plus candidate 18 (`grm-w2rm`: an override labels every slot of a table that
-fills its index's range, so duplicate targets read `case 0: case 4:`) plus `grm-hf5h.36` (the
-switch default case prints last). Neither moves a golden. Before that the installed build was
-candidate 17 (`74876d66…`, `grm-hf5h.21`, installed 2026-11-19), verified by `realrom-test.sh check all` 78/78 on the installed
-binary: candidate 14 plus `apply-hf5h21.py`, which treats an `INT_MULT` by a power of two like
-the left shift `RuleShift2Mult` rewrote it from, so the shifted-index label step still fires
-when the doubled index feeds an address add (cv3 `e137` and six more sites move from offset to
-index labels; no golden moved). Candidates 15/16 carried `apply-hf5h31.py` (trialNorm null-run
-tolerance), which regresses w_ff3 `c21b02` and is held until guarded (`grm-hf5h.34`); they were
-never installed. Before that the installed build was candidate 14 (`4eec41b5…`,
-`grm-hf5h.20`), verified the same way on 2026-11-17. It stacks three `jumptable.cc` patches on candidate 10, one script each in
-`tools/decompiler/`. Candidate 12 (`apply-hf5h11.py`, `grm-hf5h.11`) labels a switch on a shifted
-index `i<<c` by `i`, or by `i & mask` when the top bits may be set, and declines when the
-shifted-out bits pick the path (`grm-hf5h.19`). Candidate 13 (`apply-hf5h11-c13.py`) does the same
-for the 65816 `CONCAT11(B, A<<1)` shape, on the in-bounds assumption. Candidate 14
-(`apply-hf5h20.py`) takes labels from the current model's value range when the original's is in
-another Varnode's units and emulation reproduces the address table. None of them moves a golden;
-they turn switch-label census sites from offset to index labels (offset 80 -> 43 over 10 -> 14)
-and fix wrongly scaled labels (ff1 `9076`, cv3 `bd3e`/`bd4c`/`e137`). Before that the installed
-build was candidate 10 (`fcbe9555…`, `grm-hf5h.15`/`.17`): candidate 9 plus three `jumptable.cc` hunks --
-a `trialNorm` repeat cap of `max(adset+100, nz/step+1)` so 256-entry tables with long runs of one
-destination are not cut short (`.15`), and in `recoverModel`/`trialLoadNorm` keeping the earlier
-address table when a re-derivation fails and trying `INT_AND`-with-constant candidates (`.17`).
-It moves no golden (`build-and-test.sh check` SUITE OK, `check all` 78/78) and turns 5 w_ff3
-switch-label census sites from address/composite labels into index labels. Candidate 9
-(`a6191f9e…`, `grm-hf5h.13`) is candidate 8 (`56d40c9d…`, `grm-hf5h.4`) plus one hunk that drops
-a jump-table override whose BRANCHIND flow never reaches instead of null-dereferencing it in
-`switchOver` (ghidra#10225). Candidate 8 is candidate 7 (`d1064ec1…`, `grm-hf5h.9`: those four
-hunks plus the switch-label work `grm-gipk.25`, `grm-hf5h.1`/`.2`, wrap-aware heritage
-`grm-hf5h.8`, which also fixes the rcransom crash `grm-gz42`, and a `RuleSLess2Zero` fold) plus
-`trialLoadNorm`, index labels for switches on a loaded value (`grm-hf5h.4`, ghidra#10223). The
-goldens were blessed on candidate 8 and candidate 9 moves none of them (`check all` 78/78).
-The owner keeps the earlier builds beside it (`decompile.exe.stock-12.2`, `.gp6936-nocap` =
-ff1834fc, `.gipk25` = candidate 1, `.hf5h9` = candidate 7, `.hf5h4` = candidate 8, `.hf5h13` = candidate 9, `.hf5h15` = candidate 10, `.hf5h20` = candidate 14, `.hf5h21` = candidate 17, `.hf5h36` = candidate 19, `.949h11` = candidate 22; candidates 12-13, 15-16 and 18 were never installed on their own); `build/decompiler-candidates/` has the source diffs. Every runner prints `== decompiler: … ==`
-naming the build by sha256 (`grm_decompiler_build_name` in `tools/banktest/lib/common.sh`), and the
-`REALROM STALENESS` stamp records it, so **a `megaman`/`wizwarr` failure whose banner says `12.1.x
-stock` is the missing patch, not a regression**. The candidate cache keys on the same hash, so a
-swap can never serve the other build's dump. `rcransom` was re-blessed at
-1221/5722 on it (owner, 2026-09-20, `grm-qp5x.4`): the patch turned out to be innocent — stock in
-a shadow install gives the same numbers — and the old 6434 was a 128-entry jump-table over-read
-that only one configuration ever produced; the real blocker was a decompiler crash on `FUN_9314`
-(`grm-gz42`), fixed by candidate 7's wrap-aware heritage. See `grm-qp5x`, and the **`realrom-current-fails`** bd
+it ran on** (`grm-qp5x.3`). Stock Ghidra (GP-6936, upstream issue #9655, still present in 12.2)
+rewrites every 6502 `JSR`'s return-address store into a join varnode and destroys bank-argument
+recovery on `megaman` and `wizwarr`, whose goldens are blessed on the patched build. Stock 12.2
+also caps a decompile at 4 bad-data flows (GP-6945), and switch analysis then abandons functions
+that flow into unresolved bank windows (real code lost on tmnt/ff1/cv3/contra). No program or tool
+option reaches that cap, so the local build sets `max_baddata` unlimited (`grm-6m24`). The rest of
+the patch stack improves jump-table recovery and switch labels.
+
+The installed build is **candidate 25** (`4b007e87…`, `grm-hf5h.19`/`grm-hf5h.40`). What each
+candidate adds is in `grm_decompiler_build_name` (`tools/banktest/lib/common.sh`), one patch script
+per change is in `tools/decompiler/` (build with `build-candidate.sh`), and the source diffs are in
+`build/decompiler-candidates/`. Do not install a build carrying unguarded `apply-hf5h31.py`: it
+regresses w_ff3 `c21b02`. Earlier builds are kept beside the installed one as `decompile.exe.<suffix>`:
+`stock-12.2`, `gp6936-nocap` (ff1834fc), `gipk25` (candidate 1), `hf5h9` (7), `hf5h4` (8),
+`hf5h13` (9), `hf5h15` (10), `hf5h20` (14), `hf5h21` (17), `hf5h36` (19), `949h11` (22),
+`hf5h39c` (23c).
+
+Every runner prints `== decompiler: … ==` naming the build by sha256, and the `REALROM STALENESS`
+stamp records it, so **a `megaman`/`wizwarr` failure whose banner says `stock` is the missing
+patch, not a regression**. The candidate cache keys on the same hash, so a swap can never serve the
+other build's dump. See `grm-qp5x`, and the **`realrom-current-fails`** bd
 memory for the current, authoritative row list — that memory is the single place a row's status
 lives, is revised as rows get fixed or reclassified, and supersedes any older summary including
 this one. It holds current state only. **A bless is recorded in its commit, not in a file**
