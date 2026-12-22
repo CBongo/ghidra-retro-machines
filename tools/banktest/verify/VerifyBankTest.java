@@ -193,6 +193,8 @@ public class VerifyBankTest extends GhidraScript {
 		// grm-1.11.3: Atari binary load files.
 		focused("atarixextest", atari::checkXex);
 		focused("atarixetest", atari::checkXe);
+		focused("ataribanktest", atari::checkBanking);
+		focused("atarixebanktest", atari::checkXeBanking);
 		focused("prgemptytest", cbm::checkPrgEmpty);
 		focused("decryptloop", cbm::checkDecryptLoop);
 		focused("rollingdecrypt", cbm::checkRollingDecrypt);

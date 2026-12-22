@@ -113,6 +113,10 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			this.optionValue = optionValue;
 			this.display = display;
 		}
+
+		String mapPath() {
+			return "machines/" + id + ".map";
+		}
 	}
 
 	private static final CurrentMachine<Machine> CURRENT = new CurrentMachine<>();
@@ -128,7 +132,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 
 	@Override
 	protected String getMapPath() {
-		return "machines/" + getMachineId() + ".map";
+		return CURRENT.orElse(Machine.XL).mapPath();
 	}
 
 	@Override

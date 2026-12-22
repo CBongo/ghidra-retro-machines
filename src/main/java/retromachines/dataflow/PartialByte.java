@@ -82,6 +82,33 @@ public record PartialByte(int knownMask, int bits) {
 	}
 
 	/**
+	 * This byte after {@code INC} or {@code DEC}. The change ripples up from bit 0 and stops at the
+	 * first bit that absorbs it (a 0 for INC, a 1 for DEC), so bits above that one keep what is
+	 * known about them. Past an unknown bit it is not known whether the ripple goes on, so every
+	 * bit up to and including the next one that would absorb it becomes unknown.
+	 *
+	 * @param up true for INC, false for DEC
+	 * @return the resulting byte
+	 */
+	public PartialByte step(boolean up) {
+		int absorbs = up ? 0 : 1;
+		int flipped = 0;
+		int lost = 0;
+		for (int b = 0; b < 8; b++) {
+			if (lost == 0 && isKnown(b)) {
+				flipped |= 1 << b;
+			}
+			else {
+				lost |= 1 << b;
+			}
+			if (isKnown(b) && bit(b) == absorbs) {
+				break;
+			}
+		}
+		return new PartialByte(knownMask & ~lost, bits ^ flipped);
+	}
+
+	/**
 	 * Whether all eight bits are known.
 	 *
 	 * @return true if no bit is unknown

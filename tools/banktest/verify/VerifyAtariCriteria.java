@@ -106,4 +106,39 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATE3:entries", hasFunctionAt(0x0600) && hasFunctionAt(0x2000),
 			"init_1 at $0600, entry at $2000");
 	}
+
+	private void dumpSites(long... sites) {
+		println("=== BANKDUMP BEGIN ===");
+		println("MACHINE " + info("Retro Machines.Atari Machine Evidence"));
+		for (long a : sites) {
+			println(String.format("SITE %04X %s refs=%s eol=%s", a,
+				currentProgram.getListing().getInstructionAt(addr(a)), refsOf(a), eol(a)));
+		}
+		println("=== BANKDUMP END ===");
+	}
+
+	/** ataribanktest (grm-1.11.6): each reference resolves to what $D301 shows at that point. */
+	protected void checkBanking() {
+		dumpSites(0x2000, 0x2003, 0x2006, 0x2009, 0x200C, 0x200F, 0x2017, 0x201A, 0x2022, 0x2025,
+			0x202A, 0x202D, 0x2032);
+		criterion("ATB1:osOffRead", refTo(0x2003, "RAM_C000", 0xC000, false), refsOf(0x2003));
+		criterion("ATB1:osOffWrite", refTo(0x2006, "RAM_D800", 0xD800, true), refsOf(0x2006));
+		criterion("ATB1:codeUnderOs", findOverlayRef(0x2009, "RAM_C000", 0xC100) != null &&
+			hasInstructionAt("RAM_C000", 0xC100), refsOf(0x2009));
+		criterion("ATB2:osBackOn", refTo(0x200F, "RAM", 0xC000, false), refsOf(0x200F));
+		criterion("ATB3:basicOn", refTo(0x201A, "BASIC", 0xA000, false), refsOf(0x201A));
+		criterion("ATB3:basicOff", refTo(0x2025, "RAM", 0xA000, false), refsOf(0x2025));
+		criterion("ATB4:selfTest", refTo(0x202D, "SELFTEST", 0x5000, false), refsOf(0x202D));
+	}
+
+	/** atarixebanktest (grm-1.11.6): extended banks, and a switch inside a called routine. */
+	protected void checkXeBanking() {
+		dumpSites(0x2002, 0x2005, 0x200A, 0x200D, 0x2012, 0x2015, 0x2018, 0x201B, 0x2020);
+		criterion("ATC1:bank0Call", findOverlayRef(0x2005, "XRAM_0", 0x4000) != null,
+			refsOf(0x2005));
+		criterion("ATC1:bank3Read", refTo(0x200D, "XRAM_3", 0x4000, false), refsOf(0x200D));
+		criterion("ATC2:mainCall", baseRefCount(0x2015, 0x4000) == 1 && overlayRefCount(0x2015) == 0,
+			refsOf(0x2015));
+		criterion("ATC3:decInHelper", refTo(0x201B, "RAM_C000", 0xC000, false), refsOf(0x201B));
+	}
 }

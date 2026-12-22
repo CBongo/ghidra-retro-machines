@@ -41,6 +41,10 @@ import retromachines.dataflow.StoredValueScanner;
  *     LDA $01 / AND #$F8 / ORA #$05 / STA $01   ; set bank 5, preserving cassette bits
  *     LDA $01 / AND #$FE / STA $01              ; clear LORAM only ("BASIC off")
  * </pre>
+ * {@code INC} and {@code DEC} of the port are switches too ({@code DEC $D301} turns the Atari XL's
+ * OS ROM off, {@code INC} turns it back on): no register is involved, so the tracked in-state is
+ * stepped directly ({@link PartialByte#step}). The other read-modify-write opcodes are not modeled.
+ * <p>
  * This strategy's hooks into the scan: a write to the mechanism (by any store) aborts the
  * scan, and a {@code LD<reg>} of the mechanism itself resolves the base value to the
  * dataflow's tracked in-state at the store (per-bit, possibly partial) -- the port reads
@@ -88,6 +92,16 @@ public class RegisterWriteBankSwitchStrategy implements BankSwitchStrategy {
 	private boolean readsMechanism(Instruction instr) {
 		return MosOperands.readsAddress(instr, mechAddr) ||
 			(mechReg != null && MosOperands.readsRegister(instr, mechReg));
+	}
+
+	/** True for INC and false for DEC of an unindexed operand, null for any other instruction. */
+	private static Boolean stepsInPlace(Instruction instr) {
+		String mnemonic = instr.getMnemonicString();
+		boolean up = "INC".equals(mnemonic);
+		if ((!up && !"DEC".equals(mnemonic)) || instr.getOpObjects(0).length != 1) {
+			return null;
+		}
+		return up;
 	}
 
 	/**
@@ -142,6 +156,14 @@ public class RegisterWriteBankSwitchStrategy implements BankSwitchStrategy {
 			return null;
 		}
 
+		Boolean up = stepsInPlace(instr);
+		if (up != null) {
+			PartialByte after = byteFromField(inState).step(up);
+			MechanismState field =
+				new MechanismState(after.knownMask() & mask, after.bits() & mask);
+			return SwitchOutcome.of(field,
+				after.knowsAnything() ? ValueStop.RESOLVED : ValueStop.ANALYZER_LIMIT);
+		}
 		Character reg = MosOperands.storeRegister(instr);
 		if (reg == null) {
 			// A mechanism write whose stored register we cannot even identify. Nothing was

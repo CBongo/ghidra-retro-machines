@@ -151,11 +151,11 @@ before then.
 **Mirrors of `$D301`.** The strategy matches one address. A store to `$D305` or `$D3FD` hits the
 same register but is not tracked. Same rule: extend when a title needs it.
 
-**`INC $D301` / `DEC $D301`: a gap.** The port reads back, so from a known state these flip the OS
-ROM in one instruction. Today they are recognised as a write of an unknown value, because
-`MosOperands.storeRegister` returns null for read-modify-write instructions **[schema]**, so the
-whole byte becomes unknown and nothing after them resolves. `grm-1.11.6` must compute them when the
-tracked byte is fully known. How common the idiom is has not been measured; there is no corpus yet.
+**`INC $D301` / `DEC $D301`.** The port reads back, so from a known state these flip the OS ROM in
+one instruction. `register-write` steps the tracked byte bit by bit (`PartialByte.step`,
+`grm-1.11.6`), so a partly known byte keeps every bit the arithmetic determines. `ASL`, `LSR`, `ROL`
+and `ROR` of the port are still a write of an unknown value. How common the idiom is has not been
+measured; there is no corpus yet.
 
 **`LDA $D301 / AND / ORA / STA $D301`** already works, as it does for the C64's `$01`.
 
@@ -247,7 +247,7 @@ device ROM at $D800-$DFFF.
 |---|---|
 | `grm-1.11.2` | The five files of section 7. No schema change. Done. |
 | `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariBinaryLoader`). |
-| `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port from a fully known state |
+| `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state` |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |

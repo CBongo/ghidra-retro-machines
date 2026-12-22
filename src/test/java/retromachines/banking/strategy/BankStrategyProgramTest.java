@@ -31,6 +31,7 @@ import ghidra.program.model.listing.Listing;
 
 import retromachines.support.AbstractBundledLanguageTest;
 import retromachines.banking.MechanismState;
+import retromachines.dataflow.PartialByte;
 import retromachines.dataflow.StoredValueScanner;
 /**
  * De-risks the headless Ghidra program-fixture path inside a Gradle {@code Test} task
@@ -97,5 +98,63 @@ public class BankStrategyProgramTest extends AbstractBundledLanguageTest {
 
 		assertEquals(0xFF, result.knownMask());
 		assertEquals(0x05, result.bits());
+	}
+
+	/** INC and DEC over all known bytes, and over partly known ones against every completion. */
+	@Test
+	public void stepMatchesTheArithmeticOnEveryKnownBit() {
+		for (int mask = 0; mask < 256; mask++) {
+			for (int bits = 0; bits < 256; bits++) {
+				if ((bits & ~mask) != 0) {
+					continue;
+				}
+				for (boolean up : new boolean[] { true, false }) {
+					int same = 0xFF;
+					int first = -1;
+					for (int full = 0; full < 256; full++) {
+						if ((full & mask) == bits) {
+							int next = full + (up ? 1 : -1) & 0xFF;
+							first = first < 0 ? next : first;
+							same &= ~(next ^ first);
+						}
+					}
+					PartialByte got = PartialByte.of(mask, bits).step(up);
+					String what = String.format("mask %02X bits %02X up=%b", mask, bits, up);
+					// Exactly the bits every possible byte agrees on.
+					assertEquals(what, same & 0xFF, got.knownMask());
+					assertEquals(what, first & same, got.bits() & got.knownMask());
+				}
+			}
+		}
+	}
+
+	/** grm-1.11.6: {@code DEC $D301} (Atari OS off) and its kin step the tracked state. */
+	@Test
+	public void registerWriteStrategyStepsIncAndDec() throws Exception {
+		builder.createMemory(".io", "0xD300", 0x100);
+		builder.setBytes("0x8000", "ce 01 d3", true); // DEC $D301
+		builder.setBytes("0x8003", "ee 01 d3", true); // INC $D301
+		builder.setBytes("0x8006", "0e 01 d3", true); // ASL $D301
+		JsonObject params = new JsonObject();
+		params.addProperty("address", 0xD301);
+		RegisterWriteBankSwitchStrategy strategy = new RegisterWriteBankSwitchStrategy();
+		strategy.configure(program, params, 0xFF);
+		Listing listing = program.getListing();
+		Instruction dec = listing.getInstructionAt(builder.addr("0x8000"));
+		Instruction inc = listing.getInstructionAt(builder.addr("0x8003"));
+
+		assertEquals(MechanismState.fullyKnown(0xFF, 0xFE),
+			strategy.computeSwitch(program, dec, MechanismState.fullyKnown(0xFF, 0xFF)));
+		assertEquals(MechanismState.fullyKnown(0xFF, 0xFF),
+			strategy.computeSwitch(program, inc, MechanismState.fullyKnown(0xFF, 0xFE)));
+		// Only bit 0 known: it is all DEC needs to turn the OS off.
+		MechanismState partial = strategy.computeSwitch(program, dec, new MechanismState(1, 1));
+		assertEquals(1, partial.knownMask());
+		assertEquals(0, partial.bits() & 1);
+		assertEquals(0, strategy.computeSwitch(program, dec, MechanismState.unknown()).knownMask());
+		// ASL is still not modeled.
+		assertEquals(0, strategy.computeSwitch(program,
+			listing.getInstructionAt(builder.addr("0x8006")),
+			MechanismState.fullyKnown(0xFF, 0xFF)).knownMask());
 	}
 }

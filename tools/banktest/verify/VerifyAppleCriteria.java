@@ -362,40 +362,6 @@ public class VerifyAppleCriteria extends VerifyBase {
 	// Soft-switch bank state (bead grm-1.10.8); fixture applebanktest from mkappletest.py.
 	// ------------------------------------------------------------------
 
-	/** The occupant space names of {@code instr}'s references that land in an overlay, with their types. */
-	private String refsOf(long at) {
-		var instr = currentProgram.getListing().getInstructionAt(addr(at));
-		if (instr == null) {
-			return "<no instruction>";
-		}
-		StringBuilder sb = new StringBuilder();
-		for (var r : instr.getReferencesFrom()) {
-			if (r.getReferenceType().isFlow()) {
-				continue;
-			}
-			sb.append(describe(r)).append(r.isPrimary() ? "" : "").append("; ");
-		}
-		return sb.toString().trim();
-	}
-
-	/** Whether the data reference of the instruction at {@code from} lands at {@code space::offset}. */
-	private boolean refTo(long from, String space, long offset, boolean write) {
-		var instr = currentProgram.getListing().getInstructionAt(addr(from));
-		if (instr == null) {
-			return false;
-		}
-		for (var r : instr.getReferencesFrom()) {
-			if (r.getReferenceType().isFlow()) {
-				continue;
-			}
-			if (r.getToAddress().getAddressSpace().getName().equals(space) &&
-				r.getToAddress().getOffset() == offset && r.getReferenceType().isWrite() == write) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	/**
 	 * The soft-switch fixture: LDA $C083 twice (language card bank 2 RAM, readable and writable),
 	 * references into $D000 resolve to LC2_MAIN; LDA $C082 puts ROM back ($E000 stays at its home

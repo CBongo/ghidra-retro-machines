@@ -84,7 +84,8 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 - **Nibble disk images** (`.woz`, `.nib`) and ShrinkIt archives are deferred.
 
 **Atari 8-bit** (epic `grm-1.11`; design in [docs/atari8-memory-map.md](docs/atari8-memory-map.md)):
-`$D301` bank switching is not tracked yet, so references stay on the machine's reset-state memory.
+`$D301` bank switching is tracked on the XL/XE and 130XE, so references resolve to the ROM or RAM
+that is switched in; on a 400/800 nothing is banked.
 Disk images (`.atr`), cartridges, Atari BASIC and ATASCII text are not supported yet, and the loader
 has only been tried on synthetic files.
 
@@ -272,7 +273,7 @@ Issue tracking uses [beads](https://github.com/gastownhall/beads) (`bd ready`); 
 Open epics, in no strict order:
 
 - **Atari 8-bit family** (400/800/XL/XE): the next computer target, in progress. The
-  binary load file (`.xex`) loader ships; bank tracking and `.atr` disk images are next. Stock Atari BASIC is not a Microsoft
+  binary load file (`.xex`) loader and `$D301` bank tracking ship; `.atr` disk images are next. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch

@@ -1,0 +1,14 @@
+MACHINE Atari 800XL: the default; no 130XE bank switching found
+SITE 2000 DEC 0xd301 refs=RAM::d301 READ_WRITE primary=true; eol=bank -> 254? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800) [assumed from initial: CART8,CARTA]
+SITE 2003 LDA 0xc000 refs=RAM_C000::c000 READ primary=true; eol=
+SITE 2006 STA 0xd800 refs=RAM_D800::d800 WRITE primary=true; eol=
+SITE 2009 JSR 0xc100 refs= eol=
+SITE 200C INC 0xd301 refs=RAM::d301 READ_WRITE primary=true; eol=bank -> 255? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) [assumed from initial: CART8,CARTA]
+SITE 200F LDA 0xc000 refs=RAM::c000 READ primary=true; eol=
+SITE 2017 STA 0xd301 refs=RAM::d301 WRITE primary=true; eol=bank -> 253? OSROM=1,BASICOFF=0,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WA000: read BASIC, write none) [assumed from initial: CART8,CARTA]
+SITE 201A LDA 0xa000 refs=BASIC::a000 READ primary=true; eol=
+SITE 2022 STA 0xd301 refs=RAM::d301 WRITE primary=true; eol=bank -> 255? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WA000: RAM_A000) [assumed from initial: CART8,CARTA]
+SITE 2025 LDA 0xa000 refs=RAM::a000 READ primary=true; eol=
+SITE 202A STA 0xd301 refs=RAM::d301 WRITE primary=true; eol=bank -> 127? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=0 (W5000: read SELFTEST, write none) [assumed from initial: CART8,CARTA]
+SITE 202D LDA 0x5000 refs=SELFTEST::5000 READ primary=true; eol=
+SITE 2032 STA 0xd301 refs=RAM::d301 WRITE primary=true; eol=bank -> 255? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (W5000: RAM_5000) [assumed from initial: CART8,CARTA]

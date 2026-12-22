@@ -342,7 +342,8 @@ the emulators-as-oracle principle.
 - **`register-write`** — the state changes on a store to one fixed port (C64 `$01`).
   Params: `address`, `mask` (which stored bits are state bits), and optional `register`
   (the port's name when the CPU models it on-die). The mechanism reads back what was
-  stored, so value recovery may fall back to the tracked in-state. The `register` param
+  stored, so value recovery may fall back to the tracked in-state, and `INC`/`DEC` of the port
+  step that state. The `register` param
   bridges the two ways a port can be modeled: on stock 6502 `$01` is memory-mapped, so
   `STA $01` references address `$0001`; the bundled **6510** language models the on-die
   port as the `PORT` register, so `STA $01` decodes to `PORT = A` with no memory

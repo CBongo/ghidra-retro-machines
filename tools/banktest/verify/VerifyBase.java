@@ -95,6 +95,40 @@ public abstract class VerifyBase {
 		return false;
 	}
 
+	/** The occupant space names of {@code instr}'s references that land in an overlay, with their types. */
+	protected String refsOf(long at) {
+		var instr = currentProgram.getListing().getInstructionAt(addr(at));
+		if (instr == null) {
+			return "<no instruction>";
+		}
+		StringBuilder sb = new StringBuilder();
+		for (var r : instr.getReferencesFrom()) {
+			if (r.getReferenceType().isFlow()) {
+				continue;
+			}
+			sb.append(describe(r)).append(r.isPrimary() ? "" : "").append("; ");
+		}
+		return sb.toString().trim();
+	}
+
+	/** Whether the data reference of the instruction at {@code from} lands at {@code space::offset}. */
+	protected boolean refTo(long from, String space, long offset, boolean write) {
+		var instr = currentProgram.getListing().getInstructionAt(addr(from));
+		if (instr == null) {
+			return false;
+		}
+		for (var r : instr.getReferencesFrom()) {
+			if (r.getReferenceType().isFlow()) {
+				continue;
+			}
+			if (r.getToAddress().getAddressSpace().getName().equals(space) &&
+				r.getToAddress().getOffset() == offset && r.getReferenceType().isWrite() == write) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	protected String primaryName(long offset) {
 		Symbol sym = currentProgram.getSymbolTable().getPrimarySymbol(addr(offset));
 		return sym == null ? "<none>" : sym.getName();

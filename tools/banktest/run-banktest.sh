@@ -1251,6 +1251,9 @@ if selected atari-loader; then
 	# and a register write; then 130XE evidence with a segment loaded behind a bank switch.
 	run_one atarixextest "$WORK/atari/atarixextest.xex" AtariBinaryLoader
 	run_one atarixetest "$WORK/atari/atarixetest.xex" AtariBinaryLoader
+	# grm-1.11.6: $D301 bank tracking on the 800XL, then on the 130XE.
+	run_one ataribanktest "$WORK/atari/ataribanktest.xex" AtariBinaryLoader
+	run_one atarixebanktest "$WORK/atari/atarixebanktest.xex" AtariBinaryLoader
 	run_reject atarineg "$WORK/atari/atarineg.xex" AtariBinaryLoader \
 		"Malformed Atari binary load file: segment 6"
 fi

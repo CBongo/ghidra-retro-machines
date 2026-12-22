@@ -8,6 +8,9 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                        segment that writes a color register, a repeated $FFFF marker and a RUN address
   - atarixetest.xex    an INIT routine that switches a 130XE extended bank in, then a segment at $4000:
                        picks the 130XE and gets a Warning bookmark
+  - ataribanktest.xex  $D301 bank switching on the 800XL: OS off and on by DEC and INC, BASIC on and
+                       off by AND and ORA, the self-test ROM, and a call into code under the OS (grm-1.11.6)
+  - atarixebanktest.xex  130XE extended banks, and a DEC $D301 inside a called routine (grm-1.11.6)
   - atarineg.xex       the last segment is cut short: refused
 """
 
@@ -53,10 +56,50 @@ def xetest():
             seg(RUNAD, word(0x2000)))
 
 
+def banktest():
+    """Runs at $2000; each line is one address the checks look at. $C100 holds LDA #$33 / RTS."""
+    code = bytes.fromhex(
+        "ce01d3"        # 2000 DEC $D301     $FF -> $FE: OS off
+        "ad00c0"        # 2003 LDA $C000     RAM_C000
+        "8d00d8"        # 2006 STA $D800     RAM_D800
+        "2000c1"        # 2009 JSR $C100     code loaded under the OS
+        "ee01d3"        # 200C INC $D301     OS on
+        "ad00c0"        # 200F LDA $C000     OS_C000
+        "ad01d3" "29fd" "8d01d3"  # 2012 2015 2017: BASIC on
+        "ad00a0"        # 201A LDA $A000     BASIC
+        "ad01d3" "0902" "8d01d3"  # 201D 2020 2022: BASIC off
+        "ad00a0"        # 2025 LDA $A000     RAM_A000
+        "a97f" "8d01d3"  # 2028 202A: self-test on
+        "ad0050"        # 202D LDA $5000     SELFTEST
+        "a9ff" "8d01d3" "60")  # 2030 2032 2035
+    assert len(code) == 0x36
+    return (MARKER + seg(0x2000, code) + seg(0xC100, bytes.fromhex("a93360")) +
+            seg(RUNAD, word(0x2000)))
+
+
+def xebanktest():
+    """Runs at $2000 on the 130XE, which the constants $E3 and $EF select."""
+    code = bytes.fromhex(
+        "a9e3" "8d01d3"  # 2000 2002: extended bank 0
+        "200040"        # 2005 JSR $4000     XRAM_0
+        "a9ef" "8d01d3"  # 2008 200A: extended bank 3
+        "ad0040"        # 200D LDA $4000     XRAM_3
+        "a9ff" "8d01d3"  # 2010 2012: main RAM
+        "200040"        # 2015 JSR $4000     RAM_4000
+        "202020"        # 2018 JSR $2020
+        "ad00c0" "60"   # 201B LDA $C000     RAM_C000; 201E
+        "ea"
+        "ce01d3" "60")  # 2020 DEC $D301 / RTS
+    assert len(code) == 0x24
+    return MARKER + seg(0x2000, code) + seg(0x4000, b"\x60") + seg(RUNAD, word(0x2000))
+
+
 def main():
     outdir = bankgen.outdir_arg(__file__)
     bankgen.write_bytes(outdir, "atarixextest.xex", xextest())
     bankgen.write_bytes(outdir, "atarixetest.xex", xetest())
+    bankgen.write_bytes(outdir, "ataribanktest.xex", banktest())
+    bankgen.write_bytes(outdir, "atarixebanktest.xex", xebanktest())
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 
 
