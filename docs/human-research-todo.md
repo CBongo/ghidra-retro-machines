@@ -274,6 +274,13 @@ Blocked on judgment, not effort.
       `<boot>` folder, (c) an opt-in choice of the boot file system over the catalog, or (d) only
       when the boot sectors are not the stock DOS 3.3 / ProDOS boot. The bead has the trade-offs.
 
+- [ ] **Pick the Atari 8-bit titles to test with** (`grm-1.11.13` P3). No Atari 8-bit disks,
+      cartridges or OS ROMs turned up on this machine (the Atari folder is all ST). Two or three
+      titles steer the order of work, because files on a DOS disk, boot disks and cartridges each
+      need a different loader. Say which titles, and where the images and the OS/BASIC ROMs will
+      live. Adventure Construction Set would compare with the C64 and Apple builds. The first
+      milestone (`grm-1.11`) uses synthetic files and does not wait for this.
+
 ---
 
 ## 5. Upstream (needs your GitHub identity)
