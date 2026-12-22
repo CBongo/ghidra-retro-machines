@@ -199,7 +199,7 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 | `spc700-vectors` | exhaustive SPC700 p-code vector regression, 1000 cases/opcode (256,000 total) vs. the `unit` chunk's 32/opcode sample (`gradle spc700VectorTest`); needs `GRM_SPC700_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all` (see below), but routine (not just ceremonial) whenever the env var is configured — same standing as the real-ROM tier — and worth an explicit run after any SPC700 `.sinc` change, since the sample chunk can and does miss narrow edge cases (page-boundary wraps and the like) that the full suite catches |
 | `spc700-dis-corpus` | SPC700 *disassembly text* differential against nine hand-annotated `.dis` listings of real drivers (`gradle spc700DisCorpusTest`); needs `GRM_SPC700_DIS_CORPUS`, Assume-skips otherwise; opt-in, **not** included by `all`. A reporting tier, not a gate — the listings are leads, not an oracle. See its own section below |
 | `spc-ipl-corpus` | static scan of the corpus ROMs for "SPC700 IPL format" upload streams (`gradle spcIplCorpusTest`); needs `GRM_SPC700_DIS_CORPUS`, Assume-skips otherwise; opt-in, **not** included by `all`. A reporting tier with a few ground-truth assertions (F-Zero, FF2, Lemmings). See its own section below |
-| `w65816-vectors` | exhaustive W65816 p-code vector regression, 10,000 cases/opcode/mode (5,120,000 total, both native and emulation mode) vs. the `unit` chunk's PARTIAL 16-opcode/32-case sample (`gradle w65816VectorTest`); needs `GRM_W65816_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below — in particular, the known-unverified `p` bits and the sample's partial opcode coverage |
+| `w65816-vectors` | exhaustive W65816 p-code vector regression, 10,000 cases/opcode/mode (5,120,000 total, both native and emulation mode) vs. the `unit` chunk's sample of 8 cases per opcode and mode (`gradle w65816VectorTest`); needs `GRM_W65816_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below — in particular, the known-unverified `p` bits and the cases excluded from the ratios |
 | `snes-rom-corpus` | `SnesRomHeader.parse` survey over a large local SNES cartridge collection (`gradle snesRomCorpusTest`); needs `GRM_SNES_ROM_DIR`, Assume-skips otherwise; opt-in, **not** included by `all`. A reporting tier, not a gate — the distribution it measures is per-machine and must never be pinned. See its own section below |
 | `6502-vectors` | exhaustive NMOS 6502 p-code vector regression, 10,000 cases/opcode (2,560,000 total) vs. the `unit` chunk's 32/opcode sample (`gradle mos6502VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below |
 | `65c02-vectors` | exhaustive 65C02 p-code vector regression for `6502:LE:16:65c02`, 10,000 cases/opcode (2,560,000 total) against the `synertek65c02/` set of the same clone (`gradle mos65c02VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See the 65C02 section below |
@@ -451,36 +451,32 @@ takes **4m47s** at the task's `2g` heap, on the same machine where the SPC700 ex
 takes ~15s for 256,000 cases. Cloning the corpus costs 50s and 3.2 GB checked out (481 MB
 packed). These are one machine's numbers; re-measure before quoting them.
 
-**What the exhaustive baseline actually says, and how to read it.** 512 rows: **500 PASS, 8 N/A,
-4 FAIL**. It read 362 / 8 / 142 until `grm-9nxj.11`, and the 137 rows that moved were not *fixed* —
-they were *classified*. The 65816's program counter wraps inside its 64 KiB program bank while
-`658xx.sinc` models it as a flat 24-bit `PC_FULL`, so an instruction ending at `$xx:FFFF` steps
-into the next bank instead of back to `$xx:0000`, and the case reports a `PBR` mismatch. The
-vendored spec's own header says as much: *"UNSUPPORTED: correct behaviour when an instruction and
-its operand(s) wrap at the end of the program bank"*. That is one structural limitation seen many
-times, not 137 bugs, and it is not fixable in the language — see `VectorRunner#isBankWrapCase` for
-the two candidate fixes and why both were rejected. Those cases now go in their own
-**`(N bank-wrap)`** baseline column and are excluded from the row's ratio.
+**How to read the exhaustive baseline.** The current status is the file itself,
+`src/test/resources/w65816-vector-baseline-exhaustive.txt` (512 rows, one per opcode and mode); no
+tally is copied here, because a copy goes stale. It has no `FAIL` rows, and its only `N/A` rows are
+`WAI` and `STP`. Some cases are left out of a row's ratio and counted in the open instead:
 
-**Measured 2026-09-06: exactly 171 such cases across 142 of the 512 rows** — 116 rows with one, 23
-with two, 3 with three. That matches the rate you would predict from first principles (a uniformly
-placed `pc` puts a 1–4 byte instruction against the bank's last byte on the order of once or twice
-per 10,000-case file), which is why the figure is believable rather than merely observed.
+| Token | What it excludes |
+|---|---|
+| `(N bank-wrap)` | the instruction meets the end of its program bank (below) |
+| `(N unmodelled)` | a native-mode stack access crosses the 16-bit `S` boundary; `SP` is linear in the language (`grm-9nxj.44`, `W65816VectorHarnessSupport#unmodelledReason`) |
+| `(N corpus-defect)` | a named case the corpus itself gets wrong (below) |
+| `(N decode-boundary)` | a harness artifact, see `VectorRunner#isDecodeBoundaryCase` |
+
+**Bank-wrap cases.** The 65816's program counter wraps inside its 64 KiB program bank while
+`658xx.sinc` models it as a flat 24-bit `PC_FULL`, so an instruction ending at `$xx:FFFF` steps
+into the next bank instead of back to `$xx:0000`, and the case would report a `PBR` mismatch. The
+vendored spec's own header says as much: *"UNSUPPORTED: correct behaviour when an instruction and
+its operand(s) wrap at the end of the program bank"*. That is one structural limitation, not a bug
+per case, and it is not fixable in the language — see `VectorRunner#isBankWrapCase` for the two
+candidate fixes and why both were rejected. A uniformly placed `pc` predicts one or two such cases
+per 10,000-case file, which is what the baseline shows.
 `W65816VectorHarnessSupport.BANK_WRAP_CAP` fails the run if the total ever exceeds 400, so the
 classification cannot quietly widen to cover an unrelated regression. **The exclusion is
 structural, not a verdict about the case**: it applies whether the case would have passed or
-failed, which is why 4 rows moved from `10000/10000` to `9999/9999` rather than staying put.
+failed.
 Classifying by symptom instead — "the case failed and `PBR` was its only mismatched field" — is
 cheaper and was rejected, because it would hide a genuine `PBR` defect in the language forever.
-
-**The residue is now the whole story, which was the point of the exercise.** As of
-`grm-9nxj.4`'s fourth pass there are **no `FAIL` rows left**. The last three were `PLP.N` and
-`RTI.N` (0/10,000, throwing on an opaque `unknown_native_status_pull` pcodeop; fixed by deriving
-the X-bit's register effect from the pulled byte, since only the decode *context* is out of
-p-code's reach) and `AB.E` (`PLB`) at 9,964/10,000 (fixed: `PLB` computes its stack address with
-the full 16-bit S in emulation mode, like `PLD`, then clamps the high byte to `$01`). Two more were corpus defects and are now classified (below): `E1.E` (`SBC (dp,X)`)
-at 9,999/10,000, which had been sitting invisibly among the 142 and only became legible once the
-bank-wrap noise was removed, and `FC.E` (`JSR (a,x)`, emulation) at 9,956/9,999.
 
 **`E1.E`'s one failing case was a corpus defect, now fixed upstream (`grm-9nxj.20`, `grm-9nxj.21`).**
 The case was `e1 e 8669`: emulation mode, `D=$F400` (DL=0), `LL+X=$FF`. The language reads the pointer
@@ -507,8 +503,7 @@ every failure was a listed case and no listed case passes. PR #7 does not update
 `cycles` arrays. This harness does not compare cycles, so if PR #7 merges, the passing tripwire
 fires anyway: drop the 43 entries and regenerate.
 
-**Rank a failing row by its pass fraction before believing it is a bug** still holds, but there is
-now very little to rank.
+**Rank a new failing row by its pass fraction before believing it is a bug.**
 
 Regenerate the vendored sample with `python3 tools/vectors/sample-vectors.py --cpu w65816 --source
 <full-clone-dir>` (or, for the loose one-file-at-a-time flow used the first time, `--source

@@ -30,7 +30,7 @@ classes' baseline-regeneration switches.
 samples only 8 cases per opcode and mode. **Run it after any change to `data/languages/w65816*` or
 `658xx*.sinc`**, alongside the real-ROM sets `check changed` selects. The baseline has no FAIL rows,
 so a new FAIL row or a changed ratio is a regression to explain. Cases left out of a row's ratio are
-counted in the open as `(N bank-wrap)` and `(N corpus-defect)`; see `docs/testing.md` for both.
+counted in the open in tokens such as `(N bank-wrap)`; `docs/testing.md` explains each one.
 
 **The NMOS 6502 vector tier (`6502-vectors` chunk) is the same shape, for the bundled
 `6502:LE:16:undoc` language** (`6502core.sinc` + `6510_illegal.sinc`, i.e. the core every
