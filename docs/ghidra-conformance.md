@@ -19,7 +19,7 @@ Do not change an outstanding upstream PR to match these rules unless the owner o
 
 ## Part 1 -- Upstream PRs (required)
 
-These apply to every draft kept on a bead (see `AGENTS.md`, "Upstream drafts") and to the branch
+These apply to every draft kept on a bead (see `docs/upstream-drafts.md`) and to the branch
 the owner pushes.
 
 - **One PR per independent change, smallest reasonable diff.** No renames, repackaging,

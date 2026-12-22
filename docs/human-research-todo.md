@@ -289,7 +289,7 @@ drafts").
 ### 5a. Drafted, waiting for you to post
 
 Every bead holding a `---8<---` draft that is not yet on GitHub has a row here, except a draft that waits on an item already posted: that one is named in the posted item's row in the "Current state" table below. Agents add the row
-in the same session that writes the draft (see `AGENTS.md`, "Upstream drafts"), and
+in the same session that writes the draft (see `docs/upstream-drafts.md`), and
 `python -I tools/upstream-draft.py --audit` lists any drafted bead this file never names. A **PR** row counts as ready only if it gives the
 push command (or the clone, branch and remote to push) and an agent has verified that the branch
 is committed, holds only the PR's commit(s) on a fresh upstream base, and targets your fork.

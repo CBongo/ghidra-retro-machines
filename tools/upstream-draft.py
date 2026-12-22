@@ -17,7 +17,7 @@ the title, a blank line, then the body, and puts that same text on the clipboard
 the GitHub body field, then cut the first line into the title field.
 
 --audit lists every bead holding a draft block that docs/human-research-todo.md never names
-(agents run it after writing or refreshing a draft; see AGENTS.md, "Upstream drafts").
+(agents run it after writing or refreshing a draft; see docs/upstream-drafts.md).
 
 Usage: python -I tools/upstream-draft.py <bead-id> | --audit
 """

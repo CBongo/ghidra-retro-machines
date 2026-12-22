@@ -198,54 +198,19 @@ experiment, just run it.
 Re-measure before quoting a number: these are one machine's timings, and the rows are hash-pinned
 but the hardware is not.
 
-## Upstream drafts: the bead is the master copy, between `---8<---` markers
+## Upstream drafts: read `docs/upstream-drafts.md` before writing one
 
-**Any change to the Ghidra codebase itself MUST follow [docs/ghidra-conformance.md](docs/ghidra-conformance.md)**
-(Ghidra's CONTRIBUTING.md and coding standards, summarized): one squashed commit per independent
-change, smallest diff, no title `#` or issue number in the title, tests only into existing files,
-Eclipse-profile formatting. Read it before drafting any upstream PR or issue.
+Before drafting or refreshing any upstream issue or PR, read
+[docs/upstream-drafts.md](docs/upstream-drafts.md): the `---8<---` marker format, the TODO row each
+draft needs, and when a PR draft counts as ready. These rules always apply:
 
-Agents draft upstream issues and PRs; the owner posts them (see "Anything needing the user's
-identity" above). **Keep the draft on the owning bead** — its description, or a new comment when
-refreshing one (the last block wins) — so it syncs with `bd dolt push` and survives a fresh clone.
-Never keep the only copy in a file: `docs/drafts/` is gitignored, so it exists on one machine.
-Mark it exactly like this, each marker on its own line:
-
-```
----8<--- TITLE ---8<---
-One-line title
----8<--- BODY ---8<---
-Markdown body
----8<--- END ---8<---
-```
-
-**Never hard-wrap text bound for GitHub — one line per paragraph.** GitHub renders every single
-newline in an issue body, PR description, comment or discussion post as a line break, so prose
-wrapped at 100 columns (this repo's habit for files and beads) posts as ragged half-lines. This
-applies to every draft above and to anything an agent writes through `gh` or the GitHub API.
-Separate paragraphs with a blank line; list items, headings, tables and fenced code keep their
-own lines as usual. The rest of a bead (context, decision notes) can stay wrapped; only the
-text between the markers is what gets pasted. Re-verify version-specific
-claims against the current target before calling a draft ready. The owner runs
-`python -I tools/upstream-draft.py <bead>`, which writes `docs/drafts/<bead>.md` (a throwaway
-copy) and puts the title, a blank line, then the body on the clipboard.
-
-**Writing or refreshing a draft is not done until the owner's TODO points at it.** In the same
-session, add (or update) the bead's row in `docs/human-research-todo.md` section 5a, "Drafted,
-waiting for you to post": bead, draft title, issue or PR, and anything the owner must do first
-(push a branch, wait on another item). A draft that waits on an item already posted goes in that
-item's row of the "Current state" table instead (e.g. a follow-up gated on a maintainer's
-answer). **A PR draft is ready only when its row says what to push and where**, as the exact
-command (`git -C <clone> push <remote> <branch>`) or as the clone, branch and remote by name. It is
-also ready only when that branch is actually pushable: it exists, holds only the PR's commit(s)
-on a freshly fetched upstream base (one squashed commit per independent change, per
-`docs/ghidra-conformance.md`), has nothing uncommitted that belongs in it, and the remote is the
-owner's fork. Verify that in the session that marks the row ready. A PR without such a branch is
-still a draft in progress, and its row says what is missing. Then run `python -I tools/upstream-draft.py --audit`, which
-lists every drafted bead the TODO never names and must report 0. One draft per bead: the tool
-posts the LAST block, so a second, independent draft goes on its own bead. When the owner says an
-item is posted, move its row to the "Current state" table with the link; if they decline it,
-retire it to `## Answered` with the reason.
+- **Any change to the Ghidra codebase itself MUST follow
+  [docs/ghidra-conformance.md](docs/ghidra-conformance.md).** Read it before drafting.
+- Agents draft; the owner posts. **Keep the draft on the owning bead**, never only in a file.
+- **Never hard-wrap text bound for GitHub: one line per paragraph.** GitHub renders every newline
+  as a line break. This covers drafts and anything written through `gh` or the GitHub API.
+- A draft is not done until `docs/human-research-todo.md` section 5a points at it and
+  `python -I tools/upstream-draft.py --audit` reports 0.
 
 ## Machine-specific paths belong in local settings, never in a committed file
 
@@ -322,12 +287,6 @@ rm -rf directory            # NOT: rm -r directory
 cp -rf source dest          # NOT: cp -r source dest
 ```
 
-**Other commands that may prompt:**
-- `scp` - use `-o BatchMode=yes` for non-interactive
-- `ssh` - use `-o BatchMode=yes` to fail instead of prompting
-- `apt-get` - use `-y` flag
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
-
 ## Shell scripts: run ShellCheck on what you edit
 
 Run `shellcheck <file>` on any `.sh` you edit (`shellcheck $(git ls-files '*.sh')` must exit 0; config in `.shellcheckrc`). A new finding is fixed or justified with a narrow `# shellcheck disable=SCxxxx # reason`, never left (bead `grm-rszf`).
@@ -378,15 +337,6 @@ fits; don't `bless` a golden diff you haven't reviewed.
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
 
-### Quick Reference
-
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
-```
-
 ### Rules
 
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
@@ -421,8 +371,6 @@ matches the condition. That way `bd ready` drops it until the condition is met. 
 - `bd list --status=deferred` is the icebox. Re-read the triggers there when a related bead
   closes.
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; no JSONL export is committed (`bd export` on demand). See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
-
 ## Session Completion
 
 A work session is complete only when its work is on the remote, because unpushed work is stranded
@@ -444,25 +392,3 @@ on one machine. Pushing is yours to do as part of the session; do not hand it ba
    the removal fail, and the sweep retries it in a later session.
 6. **Hand off** - Provide context for next session
 <!-- END BEADS INTEGRATION -->
-
-<!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
-## Beads Issue Tracker
-
-Use Beads (`bd`) for durable task tracking in repositories that include it. Use the `beads` skill at `.agents/skills/beads/SKILL.md` (project install) or `~/.agents/skills/beads/SKILL.md` (global install) for Beads workflow guidance, then use the `bd` CLI for issue operations.
-
-### Quick Reference
-
-```bash
-bd ready                # Find available work
-bd show <id>            # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>           # Complete work
-bd prime                # Refresh Beads context
-```
-
-### Rules
-
-- Use `bd` for all task tracking; do not create markdown TODO lists.
-- Run `bd prime` when Beads context is missing or stale.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
-<!-- END BEADS CODEX SETUP -->
