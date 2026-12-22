@@ -390,6 +390,17 @@ public final class StoredValueScanner {
 		}
 
 		/**
+		 * Whether the ABSOLUTE-INDEXED table {@code loadInstr} reads, based at {@code base}, lies
+		 * in ROM whose byte is the same whichever bank is live (bead grm-x2mu): a load from it
+		 * is a function of its index alone. {@code false} (the default) makes no such claim.
+		 * Only the strategy that knows the board's banking can say (it answers with its own
+		 * bank-invariance check, the one a bus-conflict AND already relies on).
+		 */
+		default boolean isBankInvariantTable(Instruction loadInstr, Address base) {
+			return false;
+		}
+
+		/**
 		 * Where the mechanism's field sits in the BYTE the latch stores: {@code shift} and the
 		 * field-local {@code mask} ({@code (byte >> shift) & mask}).
 		 */
@@ -1237,6 +1248,25 @@ public final class StoredValueScanner {
 								inState, hooks, env, budget, depth, aAcc, oAcc, mask);
 							if (composite != null) {
 								return composite;
+							}
+							// TABLE[ARGUMENT] (bead grm-x2mu): a helper that loads its stored byte
+							// from a bank-invariant ROM table through an index register nothing has
+							// touched since its entry stores a function of the caller's argument,
+							// whatever the table holds -- rygar's FUN_c0ec `LDA $C0D3,X / STA
+							// $C0D3,X`. Asked only on a classification walk (an entry to stop at),
+							// at mask 0 like the identity-table rule above, and answered as a STOP
+							// REASON ONLY: the value stays unknown, so no bank is ever placed on it.
+							if (env.entryAddr() != null && depth < MAX_RESOLVE_DEPTH &&
+								hooks.isBankInvariantTable(prev, idxBase)) {
+								Scan idxScan = resolveStoredValue(program, prev, idxChar,
+									MechanismState.unknown(), CLASSIFY_ONLY, hooks, env, budget,
+									depth + 1);
+								if (idxScan.stop() == BankSwitchStrategy.ValueStop.HELPER_ARGUMENT &&
+									fallInArmsAreArguments(program, listing, env.entryAddr(), prev,
+										idxChar, hooks, budget, depth)) {
+									return stopped(aAcc, oAcc, mask, PartialByte.unknown(),
+										BankSwitchStrategy.ValueStop.HELPER_ARGUMENT);
+								}
 							}
 						}
 					}
@@ -2087,6 +2117,52 @@ public final class StoredValueScanner {
 		}
 		span.steps = steps;
 		return null; // budget exhausted before a TSX was found
+	}
+
+	/** How many fall-in hops {@link #fallInArmsAreArguments} follows before it refuses. */
+	private static final int MAX_FALL_IN_HOPS = 3;
+
+	/**
+	 * Whether the index register of a TABLE[ARGUMENT] helper (bead grm-x2mu) is the caller's
+	 * argument on EVERY way into {@code entry}, not just the calls: an instruction that falls
+	 * straight through into the entry reaches the table load with whatever register value it
+	 * left, and no call site judges that arm. Adventure Island's {@code b810 LDA $0a / AND #3 /
+	 * TAX} falls into the helper {@code b817 LDA $b865,X / STA $b865,X}, so X there is
+	 * {@code $0a & 3}, nothing a caller supplied.
+	 * <p>
+	 * The arm is classified like the entry itself: scan {@code idxReg} backward from
+	 * {@code load} along the fall-in predecessor ({@link RegisterEnv#entryStopOnArms}, so a jump
+	 * into the entry from elsewhere does not halt the walk), stopping at the entry of the function
+	 * containing that predecessor, and require {@code HELPER_ARGUMENT} there. No containing
+	 * function, or any other stop, refuses. If that function's own entry is fallen into in turn
+	 * the same test applies to it, up to {@link #MAX_FALL_IN_HOPS} hops, then refuses. An entry
+	 * nothing falls into is accepted: its only ways in are the calls and jumps the call-site
+	 * analysis already judges.
+	 */
+	private static boolean fallInArmsAreArguments(Program program, Listing listing,
+			Address entry, Instruction load, char idxReg, Hooks hooks, Budget budget, int depth) {
+		Map<Address, Address> arms = new HashMap<>();
+		Address join = entry;
+		for (int hop = 0; hop < MAX_FALL_IN_HOPS; hop++) {
+			Instruction before = listing.getInstructionBefore(join);
+			if (before == null || !FlowEdges.fallsInto(before, join)) {
+				return true;
+			}
+			Function from =
+				program.getFunctionManager().getFunctionContaining(before.getMinAddress());
+			if (from == null) {
+				return false;
+			}
+			arms.put(join, before.getMinAddress());
+			Scan arm = resolveStoredValue(program, load, idxReg, MechanismState.unknown(),
+				CLASSIFY_ONLY, hooks, RegisterEnv.entryStopOnArms(from.getEntryPoint(), arms),
+				budget, depth + 1);
+			if (arm.stop() != BankSwitchStrategy.ValueStop.HELPER_ARGUMENT) {
+				return false;
+			}
+			join = from.getEntryPoint();
+		}
+		return false;
 	}
 
 	/**

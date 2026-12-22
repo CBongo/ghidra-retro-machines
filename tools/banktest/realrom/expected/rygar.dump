@@ -21,8 +21,8 @@ REALROM count refs.intoOverlay.retargeted 29
 REALROM count refs.intoOverlay.intraOverlay 348
 REALROM count instrs.inOverlay 1905
 REALROM count bankComments 6
-REALROM count warnings 3
-REALROM count notes 1
+REALROM count warnings 0
+REALROM count notes 4
 REALROM count symbols 29
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
@@ -58,10 +58,10 @@ REALROM sample.ref 8044 -> PRG_LO_B6::9875 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 804e -> PRG_LO_B5::8053 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8052 -> PRG_LO_B3::805a CONDITIONAL_JUMP primary=true
 REALROM sample.ref.truncated 25 of 377
-REALROM sample.warn c0ef [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn c18d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
-REALROM sample.warn c549 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_c0ec, whose latched value is re-derived inside the helper under this call site's registers (no caller argument is consulted), and that derivation did not resolve here
 REALROM sample.note c085 [CopyLoopAnalyzer] copy-shaped loop RAM:c0ab -> RAM:00c4 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note c0ef [NesBankingAnalyzer] Bank value is this helper's ARGUMENT: the backward scan reached the helper's entry, where the register holds whatever the caller supplied, so the bank cannot be known from inside the helper body. Each CALL SITE is resolved separately; see the call sites' own annotations.
+REALROM sample.note c18d [NesBankingAnalyzer] Bank value is ONE OF THE LIVE ENTRIES of the dispatch bank table at $c193: the helper's argument register X is loaded from that table with the dispatch's own index (the load at c17d, index cell $12), and the split dispatch at c190 walked 11 live slot(s) of it, naming the banks {$3, $5, $6}. Which one depends on the slot at run time, so the bank state is left unknown here (not carried as a set: the code that runs next runs in the slot's own bank). Not a gap in analysis.
+REALROM sample.note c549 [NesBankingAnalyzer] Bank value is ONE OF THE LIVE ENTRIES of the dispatch bank table at $c193: the helper's argument register X is loaded from that table with the index read from $12, the cell the dispatch's index is read from, and the split dispatch at c190 walked 11 live slot(s) of it, naming the banks {$3, $5, $6}. Which one depends on the slot at run time, so the bank state is left unknown here (not carried as a set: the code that runs next runs in the slot's own bank). Not a gap in analysis.
 REALROM sample.symbol c000 RESET IMPORTED primary=true
 REALROM sample.symbol c0f6 IRQ IMPORTED primary=false
 REALROM sample.symbol c0f6 NMI IMPORTED primary=true

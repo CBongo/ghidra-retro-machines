@@ -387,4 +387,136 @@ public class CellArgumentHelperProgramTest extends AbstractProgramTest {
 			MechanismState.unknown(), RegisterEnv.entryStopOnly(builder.addr("0x9100"))).value();
 		assertEquals(0, state.knownMask());
 	}
+
+	// ==================================================================
+	// grm-x2mu: table[argument] -- an indexed load from bank-invariant ROM
+	// ==================================================================
+
+	private BankSwitchStrategy.ValueStop bodyGap(String site) {
+		return latch().classifyHelperBodyGap(program, instructionAt(site), MechanismState.unknown(),
+			builder.addr("0x9100"));
+	}
+
+	private BankSwitchStrategy.ValueStop bodyGapAt(String site, String entry) {
+		return latch().classifyHelperBodyGap(program, instructionAt(site), MechanismState.unknown(),
+			builder.addr(entry));
+	}
+
+	private void makeFunction(String start, String endInclusive) throws Exception {
+		inTx(program, "create function", () -> { program.getFunctionManager().createFunction(
+			"F" + start, builder.addr(start),
+			new ghidra.program.model.address.AddressSet(builder.addr(start), builder.addr(endInclusive)),
+			ghidra.program.model.symbol.SourceType.ANALYSIS); });
+	}
+
+	/** rygar's FUN_c0ec shape: {@code LDA $E100,X / STA $E000}, X untouched since the entry. */
+	@Test
+	public void indexedLoadFromBankInvariantRomThroughTheEntryRegisterIsTheArgument()
+			throws Exception {
+		put("0x9100", "bd 00 e1 8d 00 e0 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		assertEquals(BankSwitchStrategy.ValueStop.HELPER_ARGUMENT, bodyGap("0x9103"));
+	}
+
+	/** What the table holds does not matter: zeros are still table[argument]. */
+	@Test
+	public void theTablesContentsDoNotMatter() throws Exception {
+		put("0x9100", "bd 00 e1 8d 00 e0 60");
+		builder.setBytes("0xe100", "00 00 00 00");
+		assertEquals(BankSwitchStrategy.ValueStop.HELPER_ARGUMENT, bodyGap("0x9103"));
+	}
+
+	/** The helper loads the index register itself: it is no longer the caller's argument. */
+	@Test
+	public void indexRegisterRedefinedInsideTheHelperIsNotTheArgument() throws Exception {
+		put("0x9100", "a6 50 bd 00 e1 8d 00 e0 60"); // LDX $50 / LDA $E100,X / STA $E000
+		builder.setBytes("0xe100", "05 01 03 07");
+		put("0x8000", "86 50");
+		assertEquals(BankSwitchStrategy.ValueStop.ANALYZER_LIMIT, bodyGap("0x9105"));
+	}
+
+	/**
+	 * The index register is rebuilt from a RAM cell INSIDE the routine and the table load is not
+	 * a separate entry: {@code LDA $0a / BPL / AND #3 / TAX / LDA tbl,X / STA latch}, entered at
+	 * the top. Nothing the caller passed reaches the table index.
+	 */
+	@Test
+	public void indexRegisterDerivedFromRamInsideTheRoutineIsNotTheArgument() throws Exception {
+		put("0x9100", "a5 0a 10 0a 29 03 aa bd 00 e1 8d 00 e0 60 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		put("0x8000", "85 0a");
+		assertEquals(BankSwitchStrategy.ValueStop.ANALYZER_LIMIT, bodyGap("0x910a"));
+	}
+
+	/**
+	 * adventure_island's b817, the real shape: the helper's entry IS the table load (called by a
+	 * JSR), but the instruction before it, {@code TAX} after {@code LDA $0a / AND #3}, FALLS
+	 * THROUGH into it from another routine. On that path X is {@code $0a & 3}, which no call site
+	 * judges, so the store is not the argument.
+	 */
+	@Test
+	public void aFallInFromARoutineThatBuildsTheIndexIsNotTheArgument() throws Exception {
+		put("0x9100", "a5 0a 10 0a 29 03 aa bd 00 e1 8d 00 e0 60 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		put("0x8000", "85 0a");
+		put("0x9200", "20 07 91 60"); // JSR $9107 -- the helper's call site
+		makeFunction("0x9100", "0x9106");
+		makeFunction("0x9107", "0x910d");
+		assertEquals(BankSwitchStrategy.ValueStop.ANALYZER_LIMIT, bodyGapAt("0x910a", "0x9107"));
+	}
+
+	/** The fall-in predecessor is in no function: nothing proves its register, so refuse. */
+	@Test
+	public void aFallInFromCodeInNoFunctionIsNotTheArgument() throws Exception {
+		put("0x9100", "aa bd 00 e1 8d 00 e0 60"); // TAX falls into the entry
+		builder.setBytes("0xe100", "05 01 03 07");
+		makeFunction("0x9101", "0x9107");
+		assertEquals(BankSwitchStrategy.ValueStop.ANALYZER_LIMIT, bodyGapAt("0x9104", "0x9101"));
+	}
+
+	/**
+	 * contra's c142: the routine falling into the helper ({@code LDA $8000 / STA $07EC}) leaves Y
+	 * alone, so on that path Y is still what ITS caller passed.
+	 */
+	@Test
+	public void aFallInThatLeavesTheIndexRegisterUntouchedIsStillTheArgument() throws Exception {
+		put("0x9100", "ad 00 80 8d ec 07 b9 00 e1 99 00 e1 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		makeFunction("0x9100", "0x9105");
+		makeFunction("0x9106", "0x910c");
+		assertEquals(BankSwitchStrategy.ValueStop.HELPER_ARGUMENT, bodyGapAt("0x9109", "0x9106"));
+	}
+
+	/** lifeforce's e621: the fall-in routine does {@code TAY}, so Y is its caller's A. */
+	@Test
+	public void aFallInThatCopiesTheCallersRegisterIsStillTheArgument() throws Exception {
+		put("0x9100", "a8 ad 00 80 85 27 b9 00 e1 8d 00 e0 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		makeFunction("0x9100", "0x9105");
+		makeFunction("0x9106", "0x910c");
+		assertEquals(BankSwitchStrategy.ValueStop.HELPER_ARGUMENT, bodyGapAt("0x9109", "0x9106"));
+	}
+
+	/** A table in writable RAM is not bank-invariant ROM: the byte can be anything. */
+	@Test
+	public void tableInWritableMemoryIsNotTheArgument() throws Exception {
+		put("0x9100", "bd 80 00 8d 00 e0 60"); // LDA $0080,X / STA $E000
+		assertTrue(bodyGap("0x9103") != BankSwitchStrategy.ValueStop.HELPER_ARGUMENT);
+	}
+
+	/** The rule is a classification: the direct-path value stays unknown. */
+	@Test
+	public void theValueIsNeverChanged() throws Exception {
+		put("0x9100", "bd 00 e1 8d 00 e0 60");
+		builder.setBytes("0xe100", "05 01 03 07");
+		MemoryLatchBankSwitchStrategy latch = latch();
+		BankSwitchStrategy.SwitchOutcome direct = latch.computeSwitchOutcome(program,
+			instructionAt("0x9103"), MechanismState.unknown(), RegisterEnv.NONE);
+		assertEquals(0, direct.value().knownMask());
+		assertEquals(BankSwitchStrategy.ValueStop.ANALYZER_LIMIT, direct.stop());
+		BankSwitchStrategy.SwitchOutcome atEntry = latch.computeSwitchOutcome(program,
+			instructionAt("0x9103"), MechanismState.unknown(),
+			RegisterEnv.entryStopOnly(builder.addr("0x9100")));
+		assertEquals(0, atEntry.value().knownMask());
+	}
 }

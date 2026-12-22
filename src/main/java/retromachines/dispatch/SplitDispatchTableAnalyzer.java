@@ -415,12 +415,44 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 					site.inline() ? " (grm-cqwn)" : " (grm-3er5)");
 			AnalyzerCommentRecord.append(program, site.call().getMinAddress(), CommentType.EOL,
 				comment, "table at " + site.table());
+			recordBankTable(program, site, walk);
 		}
 		if (resolvedSites > 0) {
 			AnalyzerLog.info(this, "followed " + resolvedSites + " split dispatch table(s), " +
 				resolvedTargets + " new target reference(s)");
 		}
 		return true;
+	}
+
+	/**
+	 * Leaves the bank table of a resolved dispatch where later passes can read it (grm-x2mu): a
+	 * site whose quad is preceded by {@code LDX tbl,Y / TYA / ASL A / TAY} and that calls a switch
+	 * helper reads slot {@code i}'s bank from {@code tbl[i]}, and the walk has just proved which
+	 * slots are live. The record -- the dispatch jump, the {@code LDX}, the table, the cell the
+	 * index came from and the banks of the accepted slots -- is {@link DispatchBankTable}'s
+	 * property map, keyed by the jump; the extent is the walk's, never re-derived from bytes.
+	 */
+	private static void recordBankTable(Program program, Site site, Walk walk) {
+		if (site.planar() || site.switchEntry() == null || site.bankTable() == null ||
+			site.quadFirst() == null || walk.slots().isEmpty()) {
+			return;
+		}
+		Instruction ldx = bankTableLoad(program.getListing(), site.quadFirst());
+		if (ldx == null) {
+			return;
+		}
+		java.util.SortedSet<Integer> banks = new java.util.TreeSet<>();
+		try {
+			for (int slot : walk.slots()) {
+				banks.add(program.getMemory().getByte(site.bankTable().addNoWrap(slot)) & 0xff);
+			}
+		}
+		catch (MemoryAccessException | ghidra.program.model.address.AddressOverflowException e) {
+			return;
+		}
+		DispatchBankTable.record(program, new DispatchBankTable.Entry(
+			site.call().getMinAddress(), ldx.getMinAddress(), site.bankTable(),
+			DispatchBankTable.indexCell(ldx), walk.slots().size(), banks));
 	}
 
 	/**
@@ -824,17 +856,24 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	 * bank. Returns {@code tbl}, or null when the quad does not follow that shape.
 	 */
 	private static Address bankTableOf(Listing listing, Quad quad) {
-		Instruction tay = fallingInto(listing, quad.first());
+		Instruction ldx = bankTableLoad(listing, quad.first());
+		Long tbl = ldx == null ? null : operand16(ldx);
+		return tbl == null ? null
+				: ldx.getMinAddress().getAddressSpace().getAddress(tbl);
+	}
+
+	/** The {@code LDX tbl,Y} of {@link #bankTableOf}'s shape in front of the quad starting at
+	 *  {@code first}, or null. */
+	private static Instruction bankTableLoad(Listing listing, Instruction first) {
+		Instruction tay = fallingInto(listing, first);
 		Instruction asl = fallingInto(listing, tay);
 		Instruction tya = fallingInto(listing, asl);
 		Instruction ldx = fallingInto(listing, tya);
 		if (opcode(tay) != 0xa8 || opcode(asl) != 0x0a || opcode(tya) != 0x98 ||
-			opcode(ldx) != 0xbe || opcode(quad.first()) != 0xb9) {
+			opcode(ldx) != 0xbe || opcode(first) != 0xb9) {
 			return null;
 		}
-		Long tbl = operand16(ldx);
-		return tbl == null ? null
-				: ldx.getMinAddress().getAddressSpace().getAddress(tbl);
+		return ldx;
 	}
 
 	private static final int[] WRITES_Y = { 0xa0, 0xa4, 0xb4, 0xac, 0xbc, 0xc8, 0x88, 0xa8 };
@@ -1130,6 +1169,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	static Walk walkTable(Program program, Site site, Set<Address> tableStarts,
 			List<Site> sites) {
 		int[] nulls = new int[2]; // leading nulls, then holes (grm-gipk.42.1)
+		List<Integer> slots = new ArrayList<>(); // the accepted slots, aligned with the targets
 		// a recovered index guard states the first and last slot of a planar table (grm-gipk.33)
 		int[] stated = null;
 		if (site.planar()) {
@@ -1141,24 +1181,27 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		}
 		if (stated != null) {
 			return new Walk(
-				walkTargets(program, site, tableStarts, sites, nulls, stated[0], stated[1] + 1),
-				nulls[0], -1, -1, nulls[1]);
+				walkTargets(program, site, tableStarts, sites, nulls, stated[0], stated[1] + 1,
+					slots),
+				nulls[0], -1, -1, nulls[1], slots);
 		}
 		int[] family = site.stride() == 2 ? familyExtent(program, site, tableStarts) : null;
 		if (family != null) {
 			List<Address> targets =
-				walkTargets(program, site, tableStarts, sites, nulls, family[0], family[1] + 1);
-			return new Walk(targets, nulls[0], family[0], family[1], nulls[1]);
+				walkTargets(program, site, tableStarts, sites, nulls, family[0], family[1] + 1, slots);
+			return new Walk(targets, nulls[0], family[0], family[1], nulls[1], slots);
 		}
-		List<Address> targets = walkTargets(program, site, tableStarts, sites, nulls, -1, -1);
-		return new Walk(targets, nulls[0], -1, -1, nulls[1]);
+		List<Address> targets =
+			walkTargets(program, site, tableStarts, sites, nulls, -1, -1, slots);
+		return new Walk(targets, nulls[0], -1, -1, nulls[1], slots);
 	}
 
 	/** A table walk's result: the targets, and how many leading {@code $0000} slots were skipped
 	 *  (grm-gipk.34.2), which belong to the table's extent but contribute no target. */
-	record Walk(List<Address> targets, int leadingNulls, int familyLo, int familyHi, int holes) {
+	record Walk(List<Address> targets, int leadingNulls, int familyLo, int familyHi, int holes,
+			List<Integer> slots) {
 		Walk(List<Address> targets, int leadingNulls) {
-			this(targets, leadingNulls, -1, -1, 0);
+			this(targets, leadingNulls, -1, -1, 0, List.of());
 		}
 	
 		/** Whether the extent is the same-index family's (grm-gipk.41.2), not the stop-rule walk's. */
@@ -1177,6 +1220,15 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 	private static List<Address> walkTargets(Program program, Site site,
 			Set<Address> tableStarts, List<Site> sites, int[] leadingNulls, int forcedFirst,
 			int forcedEnd) {
+		return walkTargets(program, site, tableStarts, sites, leadingNulls, forcedFirst, forcedEnd,
+			null);
+	}
+
+	/** As above; {@code slotsOut}, when not null, receives the accepted slots (one per target,
+	 *  after the flow cut), the extent a bank-table record is read over (grm-x2mu). */
+	private static List<Address> walkTargets(Program program, Site site,
+			Set<Address> tableStarts, List<Site> sites, int[] leadingNulls, int forcedFirst,
+			int forcedEnd, List<Integer> slotsOut) {
 		Memory memory = program.getMemory();
 		Listing listing = program.getListing();
 		AddressSpace targetSpace = site.stub().getMinAddress().getAddressSpace();
@@ -1354,6 +1406,9 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			rows.add(row);
 		}
 		cutByFlow(program, home, site, recBase, targets, slots, rows);
+		if (slotsOut != null) {
+			slotsOut.addAll(slots);
+		}
 		return targets;
 	}
 

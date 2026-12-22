@@ -285,6 +285,12 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 			return isIdentityTable(loadInstr, base, idxReadBack);
 		}
 
+		/* grm-x2mu: a table in ROM no bank switch changes is a function of its index alone. */
+		@Override
+		public boolean isBankInvariantTable(Instruction loadInstr, Address base) {
+			return bankInvariantRomByte(loadInstr.getProgram(), base) != null;
+		}
+
 		/* Answers the composite-index rule (bead grm-m95.7); see isCompositeIdentityTable. */
 		@Override
 		public LatchField compositeIdentityTable(Instruction loadInstr, Address base,

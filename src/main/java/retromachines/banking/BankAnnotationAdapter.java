@@ -571,6 +571,7 @@ public final class BankAnnotationAdapter {
 			case RUNTIME_SOURCE -> "runtime source";
 			case HELPER_ARGUMENT -> "helper argument";
 			case HELPER_CELL_ARGUMENT -> "helper cell argument";
+			case DISPATCH_BANK_TABLE -> "dispatch bank table";
 			case ENTRY_SUPPLIED -> "entry-supplied";
 			case SECOND_TIER_ARGUMENT -> "second-tier argument";
 			case RESTORED_BANK -> "restored bank";
@@ -615,6 +616,11 @@ public final class BankAnnotationAdapter {
 				"helper's entry and that load writes, so the cell holds whatever the caller " +
 				"left there and the bank cannot be known from inside the helper body. Each " +
 				"CALL SITE is resolved separately; see the call sites' own annotations.";
+			// Generic fallback only: the call site supplies the detail (table, index, dispatch
+			// and the banks), see DispatchBankArgument.
+			case DISPATCH_BANK_TABLE -> "Bank value is one of the live entries of a dispatch's " +
+				"bank table: the helper's argument is read from that table with the dispatch's " +
+				"own index, so which bank depends on the slot at run time. Not a gap in analysis.";
 			case ENTRY_SUPPLIED -> "Bank value is supplied at each ENTRY: this code is reached " +
 				"from several entries into the helper, and on every path the value is fixed at " +
 				"the entry -- either the caller's argument, or a bank the entry's own prologue " +

@@ -17,7 +17,7 @@ COMMENT c021 bank ? via FUN_c180 [WARNING: analyzer limit]
 COMMENT c024 bank ? via FUN_c190 [WARNING: analyzer limit]
 COMMENT c122 bank -> 3 (bank=3)
 COMMENT c12d bank -> 1 (bank=1)
-COMMENT c143 bank ? [WARNING: analyzer limit]
+COMMENT c143 bank ? [NOTE: helper argument]
 COMMENT c162 bank -> 3 (bank=3)
 COMMENT c165 bank -> 2 (bank=2) via FUN_c170
 COMMENT c172 bank -> 2 (bank=2)
@@ -25,11 +25,11 @@ COMMENT c182 bank -> 1 (bank=1)
 COMMENT c185 bank ? via FUN_c190 [WARNING: analyzer limit]
 COMMENT c192 bank -> 2 (bank=2)
 COMMENT c195 bank ? via FUN_c180 [WARNING: analyzer limit]
+BOOKMARK Note c143
 BOOKMARK Warning c00a
 BOOKMARK Warning c01e
 BOOKMARK Warning c021
 BOOKMARK Warning c024
-BOOKMARK Warning c143
 BOOKMARK Warning c185
 BOOKMARK Warning c195
 REF c005 -> PRG_LO_B2::8005 UNCONDITIONAL_CALL primary=true

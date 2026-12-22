@@ -721,7 +721,9 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 					() -> multiValuedWarning(board, callSwitch.arms()),
 					() -> callerRestoreDetail(program, listing, finalFlow, addr, callSwitch,
 						finalMirrors, asyncEntries),
-					restoreStubSkippable(program, instr, helpers, callSwitch));
+					restoreStubSkippable(program, instr, helpers, callSwitch),
+					() -> DispatchBankArgument.detail(program, instr,
+						HelperDiscovery.calledHelper(program, instr, helpers)));
 				BankAnnotationAdapter.Marked marked = BankAnnotationAdapter.annotateOrWarn(this,
 					program, listing, addr, annotState, board, bankUniverse,
 					new BankAnnotationAdapter.Annotation(callSwitch.helperName(),
@@ -1291,6 +1293,14 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 		return classifyCallSite(callSwitch, hintNote, multiValuedText, callerRestoreDetail, null);
 	}
 
+	/** As above for a call that is not a restore stub, with no dispatch bank table to consult. */
+	static CallVerdict classifyCallSite(CallSwitch callSwitch, SwitchSiteHints.HintNote hintNote,
+			Supplier<String> multiValuedText, Supplier<String> callerRestoreDetail,
+			Boolean restoreStubSkippable) {
+		return classifyCallSite(callSwitch, hintNote, multiValuedText, callerRestoreDetail,
+			restoreStubSkippable, null);
+	}
+
 	/**
 	 * As above, for a call whose helper may be a RESTORE STUB (bead grm-bcxx,
 	 * {@link HelperModel#restoreStub}): {@code restoreStubSkippable} is null for any other helper
@@ -1302,7 +1312,7 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 	 */
 	static CallVerdict classifyCallSite(CallSwitch callSwitch, SwitchSiteHints.HintNote hintNote,
 			Supplier<String> multiValuedText, Supplier<String> callerRestoreDetail,
-			Boolean restoreStubSkippable) {
+			Boolean restoreStubSkippable, Supplier<String> dispatchBankDetail) {
 		// ANALYZER_LIMIT, unconditionally, still (bead grm-jqt0's final ruling --
 		// superseding this method's own first cut at the bead, which is why this
 		// paragraph is worth reading rather than skimming past). This IS the call site
@@ -1442,6 +1452,14 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 			// grm-mej.7: honestDetail was assigned in the condition above -- null there
 			// means the membership premise is unestablished, and this branch is skipped.
 			callStop = BankSwitchStrategy.ValueStop.RESTORED_BANK;
+		}
+		else if (!callSwitch.argumentResolved() && dispatchBankDetail != null &&
+			callSwitch.argumentSought() == ArgumentSought.RE_DERIVED_IN_HELPER &&
+			(honestDetail = dispatchBankDetail.get()) != null) {
+			// grm-x2mu: the helper's argument is table[index] and the table is the bank table of
+			// a resolved dispatch read with its own index: the bank is one of its live entries.
+			// A NOTE saying so; the state is untouched (it stays unknown).
+			callStop = BankSwitchStrategy.ValueStop.DISPATCH_BANK_TABLE;
 		}
 		else {
 			callStop = BankSwitchStrategy.ValueStop.ANALYZER_LIMIT;

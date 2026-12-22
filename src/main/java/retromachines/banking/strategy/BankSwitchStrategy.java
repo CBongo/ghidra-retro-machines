@@ -121,6 +121,18 @@ public interface BankSwitchStrategy extends ExtensionPoint {
 		 */
 		HELPER_CELL_ARGUMENT,
 		/**
+		 * A CALL SITE whose helper takes {@code table[index]} as its bank (the helper's body is
+		 * {@link #HELPER_ARGUMENT}) and whose table is the BANK TABLE of a dispatch
+		 * {@code SplitDispatchTableAnalyzer} resolved, read with the dispatch's own index (bead
+		 * grm-x2mu: rygar's {@code LDY $12 / LDX $C193,Y / JSR $C0EC}). Honest -- a NOTE: the bank
+		 * is one of the table's live entries, named at the site. Its own member because it says
+		 * what is KNOWN (a set), which none of the argument stops does, and because it is a
+		 * membership claim only: the bank state stays unknown (a fork over the set would resolve
+		 * the next handler's window references in the wrong bank). Never a layout-mode census
+		 * vote, for {@link #HELPER_ARGUMENT}'s reason.
+		 */
+		DISPATCH_BANK_TABLE,
+		/**
 		 * The site is inside a recognized helper, and its register scan stops at a JOIN of several
 		 * helper ENTRIES, each of whose values is judged at that entry's own call sites (bead
 		 * grm-dos9.14). Honest -- report as a NOTE -- and, like {@link #HELPER_ARGUMENT}, not a

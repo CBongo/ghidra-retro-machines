@@ -150,6 +150,42 @@ public class SplitDispatchBankAwareProgramTest extends AbstractBundledLanguageTe
 		assertEquals(Set.of(bankAddr(1, 0x9000), bankAddr(2, 0x9000), bankAddr(3, 0x9000)), run());
 	}
 
+	/**
+	 * grm-x2mu: the resolved dispatch leaves its bank table where later passes read it: the
+	 * jump, the {@code LDX}, the table, the cell the index came from, and the banks of exactly the
+	 * accepted slots (the fourth table byte is past the extent and must not be named).
+	 */
+	@Test
+	public void recordsTheBankTableOfAResolvedDispatch() throws Exception {
+		build("01 02 03 07", "be 00 c2");
+		run();
+		var entries = DispatchBankTable.entriesFor(program, bankAddr(0, 0xc200));
+		assertEquals(1, entries.size());
+		DispatchBankTable.Entry e = entries.get(0);
+		assertEquals(bankAddr(0, 0xc000 + 21), e.jump());
+		assertEquals(bankAddr(0, 0xc002), e.load());
+		assertEquals(Long.valueOf(0x12), e.indexCell());
+		assertEquals(3, e.slots());
+		assertEquals(java.util.Set.of(1, 2, 3), e.banks());
+	}
+
+	@Test
+	public void theBankTableRecordIsStableAcrossAReRun() throws Exception {
+		build("01 02 03", "be 00 c2");
+		run();
+		var before = DispatchBankTable.entriesFor(program, bankAddr(0, 0xc200));
+		run();
+		assertEquals(before, DispatchBankTable.entriesFor(program, bankAddr(0, 0xc200)));
+	}
+
+	/** A dispatch whose bank byte is not read per entry resolves nothing and records nothing. */
+	@Test
+	public void aDeclinedDispatchRecordsNoBankTable() throws Exception {
+		build("01 02 03", "ea ea ea");
+		run();
+		assertEquals(0, DispatchBankTable.entriesFor(program, bankAddr(0, 0xc200)).size());
+	}
+
 	/** The bank byte is not read per entry: nothing proves a bank, so every entry is declined. */
 	@Test
 	public void declinesEveryEntryWhenNoBankIsProven() throws Exception {

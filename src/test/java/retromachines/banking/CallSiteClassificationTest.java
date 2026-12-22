@@ -188,4 +188,53 @@ public class CallSiteClassificationTest {
 
 		assertFalse(asked[0]);
 	}
+
+	// ---- grm-x2mu: the dispatch bank table note ----------------------------------------------
+
+	private static CallVerdict withDispatchDetail(CallSwitch cs, String detail) {
+		return BoardBankAnalyzer.classifyCallSite(cs, null, () -> MULTI, () -> null, null,
+			() -> detail);
+	}
+
+	@Test
+	public void aReDerivedCallWhoseTableIsADispatchBankTableIsANote() {
+		CallVerdict v = withDispatchDetail(call(false, false, false, null, null, false,
+			ArgumentSought.RE_DERIVED_IN_HELPER), "one of {3, 5, 6}");
+
+		assertEquals(ValueStop.DISPATCH_BANK_TABLE, v.stop());
+		assertEquals("one of {3, 5, 6}", v.honestDetail());
+	}
+
+	@Test
+	public void noDetailKeepsTheWarning() {
+		CallVerdict v = withDispatchDetail(call(false, false, false, null, null, false,
+			ArgumentSought.RE_DERIVED_IN_HELPER), null);
+
+		assertEquals(ValueStop.ANALYZER_LIMIT, v.stop());
+		assertNull(v.honestDetail());
+	}
+
+	@Test
+	public void onlyACallThatReDerivedTheArgumentInTheHelperCanBeTheDispatchNote() {
+		CallVerdict v = withDispatchDetail(call(false, false, false, null, null, false,
+			ArgumentSought.SOUGHT), "one of {3, 5, 6}");
+
+		assertEquals(ValueStop.ANALYZER_LIMIT, v.stop());
+	}
+
+	@Test
+	public void aResolvedArgumentIsNeverTheDispatchNote() {
+		CallVerdict v = withDispatchDetail(call(true, false, false, null, null, false,
+			ArgumentSought.RE_DERIVED_IN_HELPER), "one of {3, 5, 6}");
+
+		assertEquals(ValueStop.ANALYZER_LIMIT, v.stop());
+	}
+
+	@Test
+	public void theOlderOverloadsNeverAskForADispatchNote() {
+		CallVerdict v = classify(call(false, false, false, null, null, false,
+			ArgumentSought.RE_DERIVED_IN_HELPER), null, null);
+
+		assertEquals(ValueStop.ANALYZER_LIMIT, v.stop());
+	}
 }
