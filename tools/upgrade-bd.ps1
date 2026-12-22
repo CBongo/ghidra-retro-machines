@@ -10,40 +10,38 @@
     AGENTS SHOULD NOT RUN THIS. It writes outside the repo, into the user's %LOCALAPPDATA%,
     the same way tools/install-gui.ps1 writes into %APPDATA%.
 
-    Defaults target v1.2.2. Note that v1.2.2 is v1.1.2's code under a higher version number:
-    v1.2.0 and v1.2.1 were published by accident without release testing, and v1.2.2 re-releases
-    the tested 1.1 line, so the 1.2.x-only features are deliberately not in it.
+    Defaults target v1.4.2.
 
     Upgrading migrates the local Dolt schema forward, and that is one-way. Run `bd dolt push`
     first so the remote has a copy.
 
 .PARAMETER Version
-    Release version to install, without the leading "v". Default 1.2.2.
+    Release version to install, without the leading "v". Default 1.4.2.
 
 .PARAMETER Sha256
     Expected SHA256 of the release zip. Must be supplied when -Version is overridden; the default
-    only matches 1.2.2 windows_amd64. Get it from the release's checksums.txt.
+    only matches 1.4.2 windows_amd64. Get it from the release's checksums.txt.
 
 .PARAMETER WhatIf
     Resolve and report what would happen, download nothing.
 
 .EXAMPLE
     .\tools\upgrade-bd.ps1
-    .\tools\upgrade-bd.ps1 -Version 1.3.0 -Sha256 <hash-from-checksums.txt>
+    .\tools\upgrade-bd.ps1 -Version <version> -Sha256 <hash-from-checksums.txt>
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
     Justification = 'Interactive upgrade tool: status lines are for the person at the console, not pipeline output (grm-kk77).')]
 param(
-    [string] $Version = '1.2.2',
-    [string] $Sha256  = '1f00c29cd9599e182a4a4e829f5210daca2da14155920aee2836d8bc613b2feb'
+    [string] $Version = '1.4.2',
+    [string] $Sha256  = 'fe4598ffe48559523331ba009cf19eb35b88867e342e9706cce393d519349b6d'
 )
 
 $ErrorActionPreference = 'Stop'
 
-if ($Version -ne '1.2.2' -and
-    $Sha256 -eq '1f00c29cd9599e182a4a4e829f5210daca2da14155920aee2836d8bc613b2feb') {
-    throw "-Version $Version was given without a matching -Sha256. The default hash is for 1.2.2 only; " +
+if ($Version -ne '1.4.2' -and
+    $Sha256 -eq 'fe4598ffe48559523331ba009cf19eb35b88867e342e9706cce393d519349b6d') {
+    throw "-Version $Version was given without a matching -Sha256. The default hash is for 1.4.2 only; " +
           "take the correct one from https://github.com/gastownhall/beads/releases/download/v$Version/checksums.txt"
 }
 
@@ -94,8 +92,7 @@ Remove-Item $unpack -Recurse -Force
 Remove-Item $zip -Force
 
 Write-Host "`nInstalled: $((& $target version) -join ' ')"
-Write-Host "Next: after ANY bd upgrade, confirm both hooks still run"
-Write-Host "  ``bd prime --no-memories && bd memories`` (.claude/settings.json, .codex/hooks.json) and that"
-Write-Host "  the pair stays small (15,233 bytes at 1.3.0; bodies alone are ~165 KB). Check that"
-Write-Host "  ``bd prime --no-memories`` still shows the team-maintainer close protocol (agent.profile in"
-Write-Host "  .beads/config.yaml). History: 1.0.4 -> 1.2.2 (2026-09-02), 1.2.2 -> 1.3.0 (2026-09-26, grm-9t2g)."
+Write-Host "Next: after ANY bd upgrade, confirm both hooks (.claude/settings.json, .codex/hooks.json)"
+Write-Host "  still run exactly ``bd prime --no-memories``, that its output is under 10,000 characters"
+Write-Host "  (6,167 at 1.4.2), and that it still shows the team-maintainer close protocol"
+Write-Host "  (agent.profile in .beads/config.yaml). Do not add ``bd memories`` to a hook (grm-uuji)."

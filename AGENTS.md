@@ -8,10 +8,10 @@ if you are reading `CLAUDE.md` and not this file, read this file too.
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
 > **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
+> (`.beads/embeddeddolt/`); cross-machine sync uses `bd dolt push/pull` (a
 > git-compatible protocol), stored under `refs/dolt/data` on your git
 > remote — separate from `refs/heads/*` where your code lives.
-> There is no committed JSONL export: bd 1.3.x made auto-export opt-in,
+> There is no committed JSONL export: bd's auto-export is opt-in,
 > the old `.beads/issues.jsonl` went stale unnoticed, and it was removed
 > and gitignored (grm-2a2a.13). Run `bd export -o <file>` for a snapshot.
 >
@@ -295,28 +295,15 @@ truncated first line, which is a *pointer* — nothing more until you fetch it.
 
 Why it is not in the hook: hosts cap each hook output string at 10,000 characters (Claude Code's
 documented cap; over it, only a 2,000-character preview is injected and the rest goes to a file
-nobody is told to read). On 2026-10-10 `bd prime --no-memories` was 5,799 characters and the
-index alone 10,081 — over the cap by itself, and growing ~160 characters per memory. Every
-session was getting prime's first 2 KB and no index. The hooks now run only
-`bd prime --no-memories`, which fits with room to spare. **Do not add `bd memories` back to a
-hook**, and re-measure `bd prime --no-memories | wc -m` after any bd upgrade.
+nobody is told to read). At bd 1.4.2 `bd prime --no-memories` is 6,167 characters and the index
+alone is 18,860 and growing. So the hooks (`.claude/settings.json`, `.codex/hooks.json`) run only
+`bd prime --no-memories`. **Do not add `bd memories` to a hook, and keep `--no-memories` on both.**
+`prime.max-memories: 1` in `.beads/config.yaml` is the backstop: a plain `bd prime` injects one
+memory rather than every body. After any bd upgrade, re-measure `bd prime --no-memories | wc -m`.
 
-It did inject every body in full until then, and that was the problem: measured 2026-09-02 at
-115,504 bytes, of which 110,823 were memory bodies. Hosts truncate that to a ~2 KB preview and
-spill the rest to a file, so everything after the first memory alphabetically was silently absent
-from every session — for Codex as much as for Claude, since `.codex/hooks.json` and
-`.claude/settings.json` run the same command. The fix, since bd 1.3.0 (bead `grm-9t2g`,
-2026-09-26), is `--no-memories` on the hook's `bd prime`. (That bead paired it with
-`bd memories` and measured the pair at 15,233 bytes — already past the 10,000 cap, so the index
-was in fact being truncated away from then until `grm-uuji`.) **Keep `--no-memories` on both
-hooks** — without it, 1.3.x appends every body again (~165 KB) and the truncation returns silently.
-
-(From 2026-09-02 to 2026-09-26 this was done by a custom `.beads/PRIME.md`, which on 1.2.x
-overrode prime output entirely. It was deleted in `grm-9t2g`: 1.3.x appends memories after a
-custom template anyway, and its other job — carrying this repo's push-mandatory close protocol
-against upstream's conservative default — is now `agent.profile: team-maintainer` in
-`.beads/config.yaml`. Do not recreate it; if upstream's generated text ever contradicts the
-Session Completion rules below, fix the profile or those rules, not a pinned copy.)
+This repo's push-as-routine close protocol comes from `agent.profile: team-maintainer` in
+`.beads/config.yaml`. Do not create a custom `.beads/PRIME.md`; if upstream's generated text ever
+contradicts the Session Completion rules below, fix the profile or those rules, not a pinned copy.
 
 Three commands, and the distinction between them matters:
 
