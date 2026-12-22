@@ -1,0 +1,265 @@
+# Shared Atari 8-bit platform (400/800, XL/XE, 130XE): low RAM, the hardware pages, the
+# $8000-$9FFF cartridge window, register types, and the RAM and CPU vectors. Bead grm-1.11.2.
+#
+# Design: docs/atari8-memory-map.md (grm-1.11.1). Main RAM above $0700, $A000-$BFFF, the PIA (its
+# port B differs by model), the ROMs and the bank state live in the including descriptor or in
+# atarixl-portb.yaml, because include: appends list entries and cannot change one.
+#
+# Sources. HW: Atari 400/800 Hardware Manual, November 1980, section V (register addresses).
+# OS: Atari 400/800 Technical Reference Notes, Operating System User's Manual CO16555, section 5
+# (IOCB, DCB) and figures 6-2 and 6-4 (RAM vectors). MTA: Ian Chadwick, Mapping the Atari.
+# Altirra: Avery Lee, Altirra Hardware Reference Manual, 2026-01-02 edition.
+
+schema: 2
+
+memory:
+  regions:
+    - { name: ZEROPAGE, start: 0x0000, end: 0x00FF, kind: ram }
+    - { name: STACK,    start: 0x0100, end: 0x01FF, kind: ram }
+    - { name: OS_PAGE2, start: 0x0200, end: 0x02FF, kind: ram, comment: "OS vectors, timers, register shadows; RUNAD and INITAD at $02E0" }
+    - { name: DCB,      start: 0x0300, end: 0x030B, kind: ram, type: ATARI_DCB, comment: "device control block: the parameters of an SIO call" }
+    - { name: OS_PAGE3, start: 0x030C, end: 0x033F, kind: ram, comment: "OS workspace; handler table HATABS at $031A" }
+    - { name: IOCBS,    start: 0x0340, end: 0x03BF, kind: ram, type: ATARI_IOCBS, comment: "eight 16-byte I/O control blocks; CIO takes X = block number * 16" }
+    - { name: OS_PAGE3_HI, start: 0x03C0, end: 0x06FF, kind: ram, comment: "OS and floating-point workspace; page 6 ($0600) is left for programs" }
+
+    # Hardware pages, always visible. Each chip decodes only its low address bits, so its registers
+    # repeat through the page (HW section V; Altirra 2.5, 4.1, 5.1, 6.1); only the first copy is
+    # typed. prg_placeable: a program file may hold bytes here, and RAM coverage must be gap-free.
+    - { name: GTIA,   start: 0xD000, end: 0xD0FF, kind: io, prg_placeable: true, type: ATARI_GTIA, comment: "registers repeat every 32 bytes" }
+    - { name: PBI_D1, start: 0xD100, end: 0xD1FF, kind: io, prg_placeable: true, comment: "XL parallel-bus devices; nothing here otherwise" }
+    - { name: POKEY,  start: 0xD200, end: 0xD2FF, kind: io, prg_placeable: true, type: ATARI_POKEY, comment: "registers repeat every 16 bytes" }
+    - { name: ANTIC,  start: 0xD400, end: 0xD4FF, kind: io, prg_placeable: true, type: ATARI_ANTIC, comment: "registers repeat every 16 bytes" }
+    - { name: CCTL,   start: 0xD500, end: 0xD5FF, kind: io, prg_placeable: true, comment: "cartridge control: bank-switched cartridges answer here" }
+    - { name: PBI_D6, start: 0xD600, end: 0xD7FF, kind: io, prg_placeable: true, comment: "XL parallel-bus devices; nothing here otherwise" }
+
+  windows:
+    # CART8 is set by a loader that knows a cartridge is present; no code writes it. A write to
+    # ROM is lost, never passed to the RAM beneath (Altirra 2.6 "Writes to ROM").
+    - name: W8000
+      start: 0x8000
+      end: 0x9FFF
+      occupants:
+        - { name: RAM_8000,  kind: ram }
+        - { name: CART_8000, kind: rom }
+      select:
+        - { when: { CART8: 1 }, read: CART_8000, write: none }
+        - { when: { CART8: 0 }, read: RAM_8000 }
+
+formats:
+  prg:
+    # Checks at compile time that RAM and I/O leave no gap a program's bytes could fall into.
+    placement: load_address
+
+symbols:
+  # RAM vectors the OS jumps through (OS figures 6-2 and 6-4; $0200-$0217, $0222-$0229) and the
+  # two cells a binary load file writes to be run (MTA, $02E0-$02E3).
+  - set: atari-vectors
+    default: on
+    provenance: "Atari 400/800 Operating System User's Manual CO16555 figures 6-2 and 6-4; Mapping the Atari (RUNAD, INITAD); 6502 hardware vectors"
+    inline:
+      - { addr: 0x0200, name: VDSLST, kind: vector, comment: "display list interrupt (NMI)" }
+      - { addr: 0x0202, name: VPRCED, kind: vector, comment: "serial proceed line IRQ" }
+      - { addr: 0x0204, name: VINTER, kind: vector, comment: "serial interrupt line IRQ" }
+      - { addr: 0x0206, name: VBREAK, kind: vector, comment: "BRK instruction" }
+      - { addr: 0x0208, name: VKEYBD, kind: vector, comment: "keyboard IRQ" }
+      - { addr: 0x020A, name: VSERIN, kind: vector, comment: "serial input ready IRQ" }
+      - { addr: 0x020C, name: VSEROR, kind: vector, comment: "serial output ready IRQ" }
+      - { addr: 0x020E, name: VSEROC, kind: vector, comment: "serial output complete IRQ" }
+      - { addr: 0x0210, name: VTIMR1, kind: vector, comment: "POKEY timer 1 IRQ" }
+      - { addr: 0x0212, name: VTIMR2, kind: vector, comment: "POKEY timer 2 IRQ" }
+      - { addr: 0x0214, name: VTIMR4, kind: vector, comment: "POKEY timer 4 IRQ (not used by the first 400/800 OS)" }
+      - { addr: 0x0216, name: VIMIRQ, kind: vector, comment: "every IRQ, before the OS works out its cause" }
+      - { addr: 0x0222, name: VVBLKI, kind: vector, comment: "immediate vertical blank (NMI)" }
+      - { addr: 0x0224, name: VVBLKD, kind: vector, comment: "deferred vertical blank" }
+      - { addr: 0x0226, name: CDTMA1, kind: vector, comment: "called when system timer 1 reaches 0 (SIO timeout)" }
+      - { addr: 0x0228, name: CDTMA2, kind: vector, comment: "called when system timer 2 reaches 0" }
+      - { addr: 0x02E0, name: RUNAD,  kind: vector, comment: "binary load file: run address, used after the whole file is loaded" }
+      - { addr: 0x02E2, name: INITAD, kind: vector, comment: "binary load file: called as soon as a segment writes it" }
+      - { addr: 0xFFFA, name: NMI_VEC,   kind: vector }
+      - { addr: 0xFFFC, name: RESET_VEC, kind: vector }
+      - { addr: 0xFFFE, name: IRQ_VEC,   kind: vector }
+
+types:
+  # Most addresses are one register when written and another when read, so each chip is a union:
+  # w = what a store reaches, r = what a load returns.
+  - name: ATARI_GTIA
+    kind: union
+    comment: "CTIA/GTIA, $D000-$D01F (HW section V)"
+    members:
+      - name: w
+        size: 0x20
+        comment: "registers as written"
+        fields:
+          - { offset: 0x00, name: HPOSP0, size: 1, comment: "player 0 horizontal position" }
+          - { offset: 0x01, name: HPOSP1, size: 1 }
+          - { offset: 0x02, name: HPOSP2, size: 1 }
+          - { offset: 0x03, name: HPOSP3, size: 1 }
+          - { offset: 0x04, name: HPOSM0, size: 1, comment: "missile 0 horizontal position" }
+          - { offset: 0x05, name: HPOSM1, size: 1 }
+          - { offset: 0x06, name: HPOSM2, size: 1 }
+          - { offset: 0x07, name: HPOSM3, size: 1 }
+          - { offset: 0x08, name: SIZEP0, size: 1, comment: "player 0 width" }
+          - { offset: 0x09, name: SIZEP1, size: 1 }
+          - { offset: 0x0A, name: SIZEP2, size: 1 }
+          - { offset: 0x0B, name: SIZEP3, size: 1 }
+          - { offset: 0x0C, name: SIZEM,  size: 1, comment: "widths of all missiles" }
+          - { offset: 0x0D, name: GRAFP0, size: 1, comment: "player 0 graphics" }
+          - { offset: 0x0E, name: GRAFP1, size: 1 }
+          - { offset: 0x0F, name: GRAFP2, size: 1 }
+          - { offset: 0x10, name: GRAFP3, size: 1 }
+          - { offset: 0x11, name: GRAFM,  size: 1, comment: "graphics of all missiles" }
+          - { offset: 0x12, name: COLPM0, size: 1, comment: "player and missile 0 color" }
+          - { offset: 0x13, name: COLPM1, size: 1 }
+          - { offset: 0x14, name: COLPM2, size: 1 }
+          - { offset: 0x15, name: COLPM3, size: 1 }
+          - { offset: 0x16, name: COLPF0, size: 1, comment: "playfield 0 color" }
+          - { offset: 0x17, name: COLPF1, size: 1 }
+          - { offset: 0x18, name: COLPF2, size: 1 }
+          - { offset: 0x19, name: COLPF3, size: 1 }
+          - { offset: 0x1A, name: COLBK,  size: 1, comment: "background color" }
+          - { offset: 0x1B, name: PRIOR,  size: 1, comment: "priority select, GTIA modes" }
+          - { offset: 0x1C, name: VDELAY, size: 1, comment: "player/missile vertical delay" }
+          - { offset: 0x1D, name: GRACTL, size: 1, comment: "graphics control" }
+          - { offset: 0x1E, name: HITCLR, size: 1, comment: "any write clears the collision registers" }
+          - { offset: 0x1F, name: CONSOL, size: 1, comment: "console speaker" }
+      - name: r
+        size: 0x20
+        comment: "registers as read"
+        fields:
+          - { offset: 0x00, name: M0PF, size: 1, comment: "missile 0 to playfield collisions" }
+          - { offset: 0x01, name: M1PF, size: 1 }
+          - { offset: 0x02, name: M2PF, size: 1 }
+          - { offset: 0x03, name: M3PF, size: 1 }
+          - { offset: 0x04, name: P0PF, size: 1, comment: "player 0 to playfield collisions" }
+          - { offset: 0x05, name: P1PF, size: 1 }
+          - { offset: 0x06, name: P2PF, size: 1 }
+          - { offset: 0x07, name: P3PF, size: 1 }
+          - { offset: 0x08, name: M0PL, size: 1, comment: "missile 0 to player collisions" }
+          - { offset: 0x09, name: M1PL, size: 1 }
+          - { offset: 0x0A, name: M2PL, size: 1 }
+          - { offset: 0x0B, name: M3PL, size: 1 }
+          - { offset: 0x0C, name: P0PL, size: 1, comment: "player 0 to player collisions" }
+          - { offset: 0x0D, name: P1PL, size: 1 }
+          - { offset: 0x0E, name: P2PL, size: 1 }
+          - { offset: 0x0F, name: P3PL, size: 1 }
+          - { offset: 0x10, name: TRIG0, size: 1, comment: "joystick trigger 0; 0 = pressed" }
+          - { offset: 0x11, name: TRIG1, size: 1 }
+          - { offset: 0x12, name: TRIG2, size: 1 }
+          - { offset: 0x13, name: TRIG3, size: 1, comment: "joystick trigger 3; on the XL/XE, 1 = cartridge present at $A000 (Altirra 2.8)" }
+          - { offset: 0x14, name: PAL,   size: 1, comment: "PAL/NTSC" }
+          - { offset: 0x1F, name: CONSOL, size: 1, comment: "START, SELECT and OPTION keys" }
+
+  - name: ATARI_POKEY
+    kind: union
+    comment: "POKEY, $D200-$D20F (HW section V)"
+    members:
+      - name: w
+        size: 0x10
+        comment: "registers as written"
+        fields:
+          - { offset: 0x0, name: AUDF1,  size: 1, comment: "audio channel 1 frequency" }
+          - { offset: 0x1, name: AUDC1,  size: 1, comment: "audio channel 1 control" }
+          - { offset: 0x2, name: AUDF2,  size: 1 }
+          - { offset: 0x3, name: AUDC2,  size: 1 }
+          - { offset: 0x4, name: AUDF3,  size: 1 }
+          - { offset: 0x5, name: AUDC3,  size: 1 }
+          - { offset: 0x6, name: AUDF4,  size: 1 }
+          - { offset: 0x7, name: AUDC4,  size: 1 }
+          - { offset: 0x8, name: AUDCTL, size: 1, comment: "audio control" }
+          - { offset: 0x9, name: STIMER, size: 1, comment: "any write restarts the timers" }
+          - { offset: 0xA, name: SKRES,  size: 1, comment: "any write resets the SKSTAT error bits" }
+          - { offset: 0xB, name: POTGO,  size: 1, comment: "any write starts a paddle scan" }
+          - { offset: 0xD, name: SEROUT, size: 1, comment: "serial output" }
+          - { offset: 0xE, name: IRQEN,  size: 1, comment: "IRQ enable" }
+          - { offset: 0xF, name: SKCTL,  size: 1, comment: "serial port and keyboard control" }
+      - name: r
+        size: 0x10
+        comment: "registers as read"
+        fields:
+          - { offset: 0x0, name: POT0,   size: 1, comment: "paddle 0 position" }
+          - { offset: 0x1, name: POT1,   size: 1 }
+          - { offset: 0x2, name: POT2,   size: 1 }
+          - { offset: 0x3, name: POT3,   size: 1 }
+          - { offset: 0x4, name: POT4,   size: 1 }
+          - { offset: 0x5, name: POT5,   size: 1 }
+          - { offset: 0x6, name: POT6,   size: 1 }
+          - { offset: 0x7, name: POT7,   size: 1 }
+          - { offset: 0x8, name: ALLPOT, size: 1, comment: "paddle scan status, one bit each" }
+          - { offset: 0x9, name: KBCODE, size: 1, comment: "keyboard code" }
+          - { offset: 0xA, name: RANDOM, size: 1, comment: "random number" }
+          - { offset: 0xD, name: SERIN,  size: 1, comment: "serial input" }
+          - { offset: 0xE, name: IRQST,  size: 1, comment: "IRQ status; 0 = pending" }
+          - { offset: 0xF, name: SKSTAT, size: 1, comment: "serial port and keyboard status" }
+
+  - name: ATARI_ANTIC
+    kind: union
+    comment: "ANTIC, $D400-$D40F (HW section V)"
+    members:
+      - name: w
+        size: 0x10
+        comment: "registers as written"
+        fields:
+          - { offset: 0x0, name: DMACTL, size: 1, comment: "DMA control" }
+          - { offset: 0x1, name: CHACTL, size: 1, comment: "character control" }
+          - { offset: 0x2, name: DLISTL, size: 1, comment: "display list address, low" }
+          - { offset: 0x3, name: DLISTH, size: 1, comment: "display list address, high" }
+          - { offset: 0x4, name: HSCROL, size: 1, comment: "horizontal fine scroll" }
+          - { offset: 0x5, name: VSCROL, size: 1, comment: "vertical fine scroll" }
+          - { offset: 0x7, name: PMBASE, size: 1, comment: "player/missile graphics page" }
+          - { offset: 0x9, name: CHBASE, size: 1, comment: "character set page" }
+          - { offset: 0xA, name: WSYNC,  size: 1, comment: "any write halts the CPU until horizontal blank" }
+          - { offset: 0xE, name: NMIEN,  size: 1, comment: "NMI enable" }
+          - { offset: 0xF, name: NMIRES, size: 1, comment: "any write resets NMIST" }
+      - name: r
+        size: 0x10
+        comment: "registers as read"
+        fields:
+          - { offset: 0xB, name: VCOUNT, size: 1, comment: "scan line / 2" }
+          - { offset: 0xC, name: PENH,   size: 1, comment: "light pen horizontal" }
+          - { offset: 0xD, name: PENV,   size: 1, comment: "light pen vertical" }
+          - { offset: 0xF, name: NMIST,  size: 1, comment: "NMI status" }
+
+  - name: ATARI_DCB
+    kind: struct
+    size: 0x0C
+    comment: "SIO device control block, $0300 (OS section 5)"
+    fields:
+      - { offset: 0x0, name: DDEVIC, size: 1, comment: "serial bus ID" }
+      - { offset: 0x1, name: DUNIT,  size: 1, comment: "device number" }
+      - { offset: 0x2, name: DCOMND, size: 1, comment: "command" }
+      - { offset: 0x3, name: DSTATS, size: 1, comment: "in: transfer direction; out: status" }
+      - { offset: 0x4, name: DBUF,   size: 2, comment: "buffer address (DBUFLO/DBUFHI)" }
+      - { offset: 0x6, name: DTIMLO, size: 1, comment: "timeout" }
+      - { offset: 0x7, name: DUNUSE, size: 1 }
+      - { offset: 0x8, name: DBYT,   size: 2, comment: "byte count (DBYTLO/DBYTHI)" }
+      - { offset: 0xA, name: DAUX1,  size: 1, comment: "disk: sector number, low" }
+      - { offset: 0xB, name: DAUX2,  size: 1, comment: "disk: sector number, high" }
+
+  - name: ATARI_IOCB
+    kind: struct
+    size: 0x10
+    comment: "CIO I/O control block (OS section 5)"
+    fields:
+      - { offset: 0x0, name: ICHID, size: 1, comment: "handler ID, set by CIO" }
+      - { offset: 0x1, name: ICDNO, size: 1, comment: "device number, set by CIO" }
+      - { offset: 0x2, name: ICCOM, size: 1, comment: "command" }
+      - { offset: 0x3, name: ICSTA, size: 1, comment: "status, set by CIO" }
+      - { offset: 0x4, name: ICBA,  size: 2, comment: "buffer address (ICBAL/ICBAH)" }
+      - { offset: 0x6, name: ICPT,  size: 2, comment: "handler PUT routine - 1 (ICPTL/ICPTH)" }
+      - { offset: 0x8, name: ICBL,  size: 2, comment: "buffer length (ICBLL/ICBLH)" }
+      - { offset: 0xA, name: ICAX1, size: 1, comment: "auxiliary 1; for OPEN, the direction" }
+      - { offset: 0xB, name: ICAX2, size: 1, comment: "auxiliary 2" }
+
+  - name: ATARI_IOCBS
+    kind: struct
+    size: 0x80
+    comment: "the eight IOCBs at $0340"
+    fields:
+      - { offset: 0x00, name: IOCB0, type: ATARI_IOCB, comment: "the screen editor (E:)" }
+      - { offset: 0x10, name: IOCB1, type: ATARI_IOCB }
+      - { offset: 0x20, name: IOCB2, type: ATARI_IOCB }
+      - { offset: 0x30, name: IOCB3, type: ATARI_IOCB }
+      - { offset: 0x40, name: IOCB4, type: ATARI_IOCB }
+      - { offset: 0x50, name: IOCB5, type: ATARI_IOCB }
+      - { offset: 0x60, name: IOCB6, type: ATARI_IOCB }
+      - { offset: 0x70, name: IOCB7, type: ATARI_IOCB }

@@ -1,0 +1,94 @@
+# XL/XE memory control: port B of the PIA ($D301) switches the OS, BASIC and self-test ROMs, and on
+# the 130XE the extended RAM. Shared by atarixl.yaml and atari130xe.yaml. Bead grm-1.11.2; design in
+# docs/atari8-memory-map.md sections 1-4. Bits from the Altirra Hardware Reference Manual 2.6-2.7,
+# cross-checked with MAME atari400.cpp and atari800 memory.c.
+
+schema: 2
+
+memory:
+  regions:
+    - { name: PIA, start: 0xD300, end: 0xD3FF, kind: io, prg_placeable: true, type: ATARI_PIA_XL, comment: "registers repeat every 4 bytes" }
+
+  windows:
+    # A write to ROM is lost, never passed to the RAM beneath (unlike the C64), hence write: none.
+    # RAM is home at $A000: reset leaves BASIC off. A cartridge hides BASIC, which hides RAM.
+    - name: WA000
+      start: 0xA000
+      end: 0xBFFF
+      occupants:
+        - { name: RAM_A000,  kind: ram }
+        - { name: BASIC,     kind: rom, image: basic }
+        - { name: CART_A000, kind: rom }
+      select:
+        - { when: { CARTA: 1 },    read: CART_A000, write: none }
+        - { when: { BASICOFF: 0 }, read: BASIC,     write: none }
+        - { when: { BASICOFF: 1 }, read: RAM_A000 }
+
+    - name: WC000
+      start: 0xC000
+      end: 0xCFFF
+      occupants:
+        - { name: OS_C000,  kind: rom, image: os }
+        - { name: RAM_C000, kind: ram }
+      select:
+        - { when: { OSROM: 1 }, read: OS_C000, write: none }
+        - { when: { OSROM: 0 }, read: RAM_C000 }
+
+    - name: WD800
+      start: 0xD800
+      end: 0xFFFF
+      occupants:
+        - { name: OS_D800,  kind: rom, image: os }
+        - { name: RAM_D800, kind: ram }
+      select:
+        - { when: { OSROM: 1 }, read: OS_D800, write: none }
+        - { when: { OSROM: 0 }, read: RAM_D800 }
+
+banking:
+  # Bits 0-7 are the PORTB byte, verbatim: register-write does not shift, so every bit is declared,
+  # used or not. A field name says what 1 means. CART8/CARTA are import facts no code writes.
+  state:
+    - { name: OSROM,     bits: 1 }    # bit 0
+    - { name: BASICOFF,  bits: 1 }    # bit 1
+    - { name: XBANK,     bits: 2 }    # bits 2-3: 130XE extended bank
+    - { name: CPUMAIN,   bits: 1 }    # bit 4: 130XE, 0 = CPU sees the extended bank
+    - { name: ANTICMAIN, bits: 1 }    # bit 5: 130XE, the same for ANTIC; no window uses it
+    - { name: PB6,       bits: 1 }    # bit 6: XEGS game ROM, not modelled
+    - { name: TESTOFF,   bits: 1 }    # bit 7
+    - { name: CART8,     bits: 1 }
+    - { name: CARTA,     bits: 1 }
+  mechanisms:
+    # Assumes PBCTL bit 2 is 1, as the OS leaves it; with 0, $D301 is the direction register.
+    - strategy: register-write
+      params: { address: 0xD301, mask: 0xFF }
+      sets: [OSROM, BASICOFF, XBANK, CPUMAIN, ANTICMAIN, PB6, TESTOFF]
+  # Reset: every port bit is an input and reads 1.
+  initial_state: { OSROM: 1, BASICOFF: 1, XBANK: 3, CPUMAIN: 1, ANTICMAIN: 1, PB6: 1, TESTOFF: 1, CART8: 0, CARTA: 0 }
+
+rom_images:
+  basic:
+    size: 0x2000
+    occupant: BASIC
+
+types:
+  - name: ATARI_PORTB_BITS
+    kind: flags
+    comment: "XL/XE memory control, $D301"
+    bits:
+      - { bit: 0, name: OSROM,     comment: "1 = OS ROM at $C000-$CFFF and $D800-$FFFF, 0 = RAM" }
+      - { bit: 1, name: BASICOFF,  comment: "1 = RAM at $A000-$BFFF, 0 = BASIC ROM" }
+      - { bit: 2, name: XBANK0,    comment: "130XE: extended bank number, low bit" }
+      - { bit: 3, name: XBANK1,    comment: "130XE: extended bank number, high bit" }
+      - { bit: 4, name: CPUMAIN,   comment: "130XE: 1 = CPU sees main RAM at $4000-$7FFF, 0 = the extended bank" }
+      - { bit: 5, name: ANTICMAIN, comment: "130XE: 1 = ANTIC sees main RAM at $4000-$7FFF, 0 = the extended bank" }
+      - { bit: 6, name: PB6,       comment: "XEGS: 0 = game ROM at $A000-$BFFF; otherwise unused" }
+      - { bit: 7, name: TESTOFF,   comment: "0 = self-test ROM at $5000-$57FF, only while OSROM is 1" }
+  - name: ATARI_PIA_XL
+    kind: struct
+    size: 0x04
+    comment: "PIA on the XL/XE, $D300-$D303"
+    fields:
+      - { offset: 0x0, name: PORTA, size: 1, comment: "joysticks 0 and 1; the direction register when PACTL bit 2 is 0" }
+      - { offset: 0x1, name: PORTB, size: 1, type: ATARI_PORTB_BITS, comment: "memory control; the direction register when PBCTL bit 2 is 0" }
+      - { offset: 0x2, name: PACTL, size: 1, comment: "port A control, cassette motor" }
+      - { offset: 0x3, name: PBCTL, size: 1, comment: "port B control, serial command line" }

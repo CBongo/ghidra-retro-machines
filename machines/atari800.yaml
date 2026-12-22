@@ -1,0 +1,58 @@
+# Atari 400/800 with 48K RAM and the 10K OS. Bead grm-1.11.2; design in docs/atari8-memory-map.md.
+#
+# No bank switching: PORTB is joystick ports 3 and 4. BASIC is a cartridge, so its image fills
+# CART_A000. RAM is shown at 48K whatever is fitted. No ROM is shipped.
+
+schema: 2
+
+include: fragments/atari8-common.yaml
+
+system:
+  id: atari800
+  name: Atari 400/800
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"
+
+memory:
+  regions:
+    - { name: RAM_MAIN, start: 0x0700, end: 0x7FFF, kind: ram }
+    - { name: EXP_C000, start: 0xC000, end: 0xCFFF, kind: io, prg_placeable: true, comment: "nothing fitted: reads return whatever is on the bus" }
+    - { name: PIA, start: 0xD300, end: 0xD3FF, kind: io, prg_placeable: true, type: ATARI_PIA, comment: "registers repeat every 4 bytes" }
+    - { name: OS, start: 0xD800, end: 0xFFFF, kind: rom, image: os }
+  windows:
+    - name: WA000
+      start: 0xA000
+      end: 0xBFFF
+      occupants:
+        - { name: RAM_A000,  kind: ram }
+        - { name: CART_A000, kind: rom, image: basic }
+      select:
+        - { when: { CARTA: 1 }, read: CART_A000, write: none }
+        - { when: { CARTA: 0 }, read: RAM_A000 }
+
+banking:
+  # Which cartridge windows are filled: import facts that no code changes, so no mechanisms.
+  state:
+    - { name: CART8, bits: 1 }
+    - { name: CARTA, bits: 1 }
+  initial_state: { CART8: 0, CARTA: 0 }
+
+rom_images:
+  os:
+    size: 0x2800
+    occupant: OS
+  basic:
+    size: 0x2000
+    occupant: CART_A000
+
+types:
+  - name: ATARI_PIA
+    kind: struct
+    size: 0x04
+    comment: "PIA on the 400/800, $D300-$D303 (HW section V)"
+    fields:
+      - { offset: 0x0, name: PORTA, size: 1, comment: "joysticks 0 and 1; the direction register when PACTL bit 2 is 0" }
+      - { offset: 0x1, name: PORTB, size: 1, comment: "joysticks 2 and 3; the direction register when PBCTL bit 2 is 0" }
+      - { offset: 0x2, name: PACTL, size: 1, comment: "port A control, cassette motor" }
+      - { offset: 0x3, name: PBCTL, size: 1, comment: "port B control, serial command line" }

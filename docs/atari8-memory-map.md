@@ -17,15 +17,16 @@ Hardware facts are tagged **[hw]** and sourced in section 11. Facts about this r
 - **Writes under ROM are lost, not written through** (section 4). This is the main difference
   from the C64: every ROM row says `write: none`.
 - **Three machines:** `atari800` (400/800), `atarixl` (64K XL/XE) and `atari130xe`, over two
-  fragments (section 7). The user picks at import; evidence in the file may move the default.
+  fragments (section 7). The default is `atarixl`, the 800XL (owner ruling 2026-12-22); the user
+  picks at import, and evidence in the file may move the default to `atari130xe`.
 - **Language:** `6502:LE:16:nmos`, with `6502:LE:16:undoc` offered as the second choice. No new
   language (section 8).
 - **Two code changes**, both in existing beads (section 10): `INC`/`DEC` of the port, and a
   loader-supplied initial state.
 
-The rows below were compiled with `MapCompiler` as draft descriptors for all three machines, and
-evaluated at PORTB = `$FF`, `$FE`, `$FD`, `$7F`, `$E3`, `$EF` and `$01`. They have not been
-imported into Ghidra; that is `grm-1.11.2`'s fixture.
+The descriptors ship in `machines/` (`grm-1.11.2`). `Atari8DescriptorLoadTest` loads all three into
+Ghidra programs and checks the window rows at PORTB = `$FF`, `$FE`, `$FD`, `$7F`, `$7E`, `$E3`, `$EF`
+and `$01`.
 
 ## 1. PORTB on the XL/XE **[hw]**
 
@@ -214,20 +215,17 @@ beats RAM **[hw]**, and the row order says so. Presence is a fact about the impo
 code switches, so the cartridge loader sets `CART8`/`CARTA` in the initial state and nothing else
 writes them. Bank-switched cartridges (through $D500-$D5FF) are separate work, per `grm-1.11.11`.
 
-**Choosing the default machine.** This follows the owner's Apple II ruling of 2026-12-13 (default to
-the oldest machine, move up only on evidence, user picks at import). **The owner has not ruled on
-the Atari.** Reuse the `Machine` loader option from `grm-1.10.24`:
+**Choosing the default machine.** Owner ruling 2026-12-22: **default to the 800XL**, `atarixl`. This
+differs from the Apple II, which defaults to its oldest machine. Reuse the `Machine` loader option
+from `grm-1.10.24`:
 
 1. `atari130xe` if reached code stores a constant $E0-$EF to `$D301`. That is the 130XE's pattern:
    extended window on, OS on, high bits left at 1.
-2. else `atarixl` if a segment loads into $C000-$CFFF or $D800-$FFFF, or reached code uses `$D301`
-   as a bank register: a constant store with bit 0 clear, a read-modify-write of bits 0, 1 or 7, or
-   `INC`/`DEC`.
-3. else `atari800`.
+2. else `atarixl`.
 
-Two limits on that evidence. Reached code that clears PBCTL bit 2 is probably setting up joystick
-ports, so its `$D301` stores do not count. And bit 4 clear is not enough for rule 1: Atomix Plus!
-writes `$01` just to turn the OS back on. All three machines share one language, so the choice never
+`atari800` is never chosen automatically; the user picks it. Two limits on the evidence for rule 1.
+Reached code that clears PBCTL bit 2 is probably setting up joystick ports, so its `$D301` stores do
+not count. And bit 4 clear is not enough: Atomix Plus! writes `$01` just to turn the OS back on. All three machines share one language, so the choice never
 conflicts with the load spec.
 
 ## 8. CPU language **[hw]**
@@ -247,8 +245,8 @@ device ROM at $D800-$DFFF.
 
 | Bead | Work from this document |
 |---|---|
-| `grm-1.11.2` | The five files of section 7. No schema change. |
-| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay |
+| `grm-1.11.2` | The five files of section 7. No schema change. Done. |
+| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there |
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port from a fully known state |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state` |
@@ -278,5 +276,12 @@ Checked 2026-12-22.
 One web summary placed the self-test ROM at $D000-$D7FF. That is its position in the ROM image; all
 three sources above map it at $5000-$57FF.
 
-Emulators are not Atari's own documentation. Before a descriptor cites a register's meaning,
-`grm-1.11.2` should check it against Atari's 1982 Hardware Manual or *Mapping the Atari*.
+Emulators are not Atari's own documentation, so the descriptors' register names and addresses were
+checked against Atari's own manuals (`grm-1.11.2`):
+
+- **Atari 400/800 Hardware Manual**, November 1980, section V: GTIA, ANTIC, POKEY and PIA addresses,
+  read and write names, and how often each set repeats.
+- **Atari 400/800 Technical Reference Notes**, Operating System User's Manual CO16555: IOCB and DCB
+  layouts (section 5), RAM vectors (figures 6-2 and 6-4).
+- ***Mapping the Atari***, Ian Chadwick: RUNAD and INITAD; in the revised edition, PORTB on the XL/XE
+  (appendix 12) and the 130XE banks (appendix 16), which agree with section 1.

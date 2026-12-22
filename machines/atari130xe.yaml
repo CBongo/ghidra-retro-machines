@@ -1,0 +1,47 @@
+# Atari 130XE: the 64K XL/XE plus four 16K extended banks at $4000-$7FFF. Bead grm-1.11.2; design in
+# docs/atari8-memory-map.md.
+#
+# The self-test ROM ($5000-$57FF) is left out on purpose: it would cut every extended bank into
+# three overlays, and the decompiler cannot follow code from one to the next. Use atarixl.yaml to
+# study it. No ROM is shipped: the user supplies the images.
+
+schema: 2
+
+include:
+  - fragments/atari8-common.yaml
+  - fragments/atarixl-portb.yaml
+
+system:
+  id: atari130xe
+  name: Atari 130XE (128K)
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"
+
+memory:
+  regions:
+    - { name: RAM_MAIN, start: 0x0700, end: 0x3FFF, kind: ram }
+  windows:
+    - name: W4000
+      start: 0x4000
+      end: 0x7FFF
+      occupants:
+        - { name: RAM_4000, kind: ram }
+        - { name: XRAM_0,   kind: ram }
+        - { name: XRAM_1,   kind: ram }
+        - { name: XRAM_2,   kind: ram }
+        - { name: XRAM_3,   kind: ram }
+      select:
+        - { when: { CPUMAIN: 1 }, read: RAM_4000 }
+        - { when: { XBANK: 0 },   read: XRAM_0 }
+        - { when: { XBANK: 1 },   read: XRAM_1 }
+        - { when: { XBANK: 2 },   read: XRAM_2 }
+        - { when: { XBANK: 3 },   read: XRAM_3 }
+
+rom_images:
+  # Same 16K image as the XL. Its self-test part (offset $1000) has no block here.
+  os:
+    size: 0x4000
+    targets:
+      - { occupant: OS_C000, offset: 0x0000 }
+      - { occupant: OS_D800, offset: 0x1800 }
