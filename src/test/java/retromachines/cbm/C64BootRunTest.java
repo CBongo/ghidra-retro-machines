@@ -183,15 +183,22 @@ public class C64BootRunTest {
 		assertInMemory(later.get(0).prg(), m);
 	}
 
-	/** Mail Order Monsters' first file takes over during its own LOAD, then runs drive code. */
+	/**
+	 * Mail Order Monsters' first file takes over during its own LOAD, runs drive code, and checks for
+	 * an original disk by moving the drive head before it loads its boot image.
+	 */
 	@Test
-	public void mailOrderMonstersDeliversDriveCode() throws IOException {
-		C64BootRun m = machine(realDisk("mailmons.d64"));
-		C64BootRun.Result r = m.run(99, C64BootRun.DEFAULT_STEPS);
-		print(r);
-		assertEquals(C64BootRun.StageKind.LOAD, r.stages().get(0).kind());
-		assertTrue(r.stages().stream().anyMatch(s -> s.kind() == C64BootRun.StageKind.DRIVE_CODE));
+	public void mailOrderMonstersBootImageMatchesTheStaticRecognizer() throws IOException {
+		C64BootRun m = assertMatchesEaBootImage("mailmons.d64", 8);
 		assertEquals(0x735, m.dos().deliveries().get(0).entry());
 		assertTrue(m.dos().ramWritten()[0x735]);
+		assertTrue(m.dos().headMoved());
+	}
+
+	/** Another ACS build: its loader makes the same disk check. */
+	@Test
+	public void acs1BootImageMatchesTheStaticRecognizer() throws IOException {
+		C64BootRun m = assertMatchesEaBootImage("acs-1.d64", 5);
+		assertEquals(0x745, m.dos().deliveries().get(0).entry());
 	}
 }

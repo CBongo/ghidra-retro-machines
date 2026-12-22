@@ -17,6 +17,7 @@ package retromachines.cbm;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -204,6 +205,20 @@ public class Cbm1541DosTest {
 		assertEquals(DeliveryKind.MEMORY_EXECUTE, onlyDelivery().kind());
 		assertEquals(0x300, onlyDelivery().entry());
 		assertNull(dos().unmodelled());
+	}
+
+	/** EA's loader steps the head itself, rereads a sector and checks the stepper bits. */
+	@Test
+	public void theHeadPortReadsBackWhatAProgramWrote() {
+		assertFalse(dos().headMoved());
+		command("M-W", 0x00, 0x1C, 1, 0x9E);
+		assertTrue(dos().headMoved());
+		command("M-R", 0x00, 0x1C);
+		assertEquals(2, receive(15)[0] & 3);
+		assertNull(dos().unmodelled());
+		dos = null;
+		command("M-R", 0x00, 0x1C);
+		assertNotNull("nothing was written, so the value is not known", dos().unmodelled());
 	}
 
 	@Test

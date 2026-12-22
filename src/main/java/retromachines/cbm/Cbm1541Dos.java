@@ -34,6 +34,7 @@ import java.util.Locale;
  * {@code U9} and {@code UJ}. Commands that make the drive run code that came from the disk or the
  * C64 are recorded as a {@link Delivery} and not executed: {@code M-E}, {@code B-E},
  * {@code U3}-{@code U8}, {@code &} files, and an {@code M-W} that puts a job in the job queue.
+ * A program may also step the head with {@code M-W} and read the port back; see {@link #headMoved}.
  * Anything else, writing to the disk included, sets {@link #unmodelled()}.
  * <p>
  * Behaviour follows the 1541 DOS 2.6 ROM (325302-01 / 901229-05); the ROM address of each rule that
@@ -71,6 +72,10 @@ final class Cbm1541Dos {
 	private static final int BAM_BUFFER = 4;
 	private static final int JOBS = 6;
 	private static final int CR = 0x0D;
+	/** Port B of the drive's second VIA: stepper (bits 0-1), motor, LED, write protect, density, sync. */
+	private static final int HEAD_PORT = 0x1C00;
+	/** Its direction register as the DOS sets it at $F259. */
+	private static final int HEAD_PORT_OUTPUTS = 0x6F;
 
 	/** An open channel: a file or reply read once ({@code buffer < 0}), or a {@code #} buffer. */
 	private static final class Channel {
@@ -101,6 +106,8 @@ final class Cbm1541Dos {
 	private final ByteArrayOutputStream incoming = new ByteArrayOutputStream();
 	private D64Image.DirEntry lastProgram;
 	private String unmodelled;
+	/** The last value a program wrote to {@link #HEAD_PORT}, or -1. */
+	private int headPort = -1;
 	private int channel;
 	private boolean opening;
 	private boolean lastByte;
@@ -211,6 +218,16 @@ final class Cbm1541Dos {
 	/** The first thing asked of the drive that this model does not do, or null. */
 	String unmodelled() {
 		return unmodelled;
+	}
+
+	/**
+	 * Whether the program moved the drive head itself. Programs do that to see that a disk is an
+	 * original: EA's loader rereads track 34 at the half tracks beside it, where an original has
+	 * the same data again (a "fat track"). A .d64 cannot hold that; here the head stays put, so the
+	 * rereads succeed as they do on an original.
+	 */
+	boolean headMoved() {
+		return headPort >= 0;
 	}
 
 	/** The drive's RAM (shared, not copied). */
@@ -431,6 +448,12 @@ final class Cbm1541Dos {
 			case 'E' -> deliver(DeliveryKind.MEMORY_EXECUTE, addr, text);
 			case 'R' -> {
 				int count = text.length < 6 ? 1 : Math.max(1, commandByte(5)); // $CB24
+				if (addr == HEAD_PORT && count == 1 && headPort >= 0) {
+					// Outputs read back as written; write protect off and no sync read high.
+					channels[COMMAND_CHANNEL] =
+						new Channel(new byte[] { (byte) ((headPort & HEAD_PORT_OUTPUTS) | 0x90) });
+					return;
+				}
 				if (addr + count > RAM_SIZE) {
 					unmodelled = String.format(Locale.ROOT,
 						"M-R of drive $%04X (ROM or I/O, not modelled)", addr);
@@ -449,6 +472,9 @@ final class Cbm1541Dos {
 					if (to < RAM_SIZE) {
 						poke(to, v);
 						job |= to < JOBS && v >= 0x80;
+					}
+					else if (to == HEAD_PORT) {
+						headPort = v;
 					}
 				}
 				if (job) {

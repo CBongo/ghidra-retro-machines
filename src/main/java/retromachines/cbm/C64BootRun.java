@@ -218,6 +218,10 @@ final class C64BootRun implements Nmos6502.Bus {
 			stop += String.format(Locale.ROOT,
 				" (the program read a CIA timer at $%04X; timing is not modelled)", timerReadAt);
 		}
+		if (dos.headMoved()) {
+			stop += " (the program moved the drive head itself, usually to check for an original " +
+				"disk; that check was assumed to pass)";
+		}
 		return new Result(List.copyOf(stages), stop, steps);
 	}
 
