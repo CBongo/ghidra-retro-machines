@@ -11,6 +11,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - ataribanktest.xex  $D301 bank switching on the 800XL: OS off and on by DEC and INC, BASIC on and
                        off by AND and ORA, the self-test ROM, and a call into code under the OS (grm-1.11.6)
   - atarixebanktest.xex  130XE extended banks, and a DEC $D301 inside a called routine (grm-1.11.6)
+  - atrtest.atr    a double-density Atari DOS 2 disk holding a text file and ATRTEST.XEX, the same
+                   bytes as atarixextest.xex, in sectors that are not in order (grm-1.11.4)
   - atarineg.xex       the last segment is cut short: refused
 """
 
@@ -94,12 +96,36 @@ def xebanktest():
     return MARKER + seg(0x2000, code) + seg(0x4000, b"\x60") + seg(RUNAD, word(0x2000))
 
 
+def atrdisk(files):
+    """A double-density .atr with 128-byte boot sectors. files is a list of (8.3 name, bytes)."""
+    sectors = {n: bytearray(256) for n in range(4, 721)}
+    free = iter(range(4, 360))
+    for number, (name, data) in enumerate(files):
+        chunks = [data[i:i + 253] for i in range(0, len(data), 253)]
+        chain = [next(free) for _ in chunks][::-1]   # last sector first, to make the links matter
+        for i, chunk in enumerate(chunks):
+            following = chain[i + 1] if i + 1 < len(chain) else 0
+            s = sectors[chain[i]]
+            s[:len(chunk)] = chunk
+            s[253:] = bytes((number << 2 | following >> 8, following & 0xFF, len(chunk)))
+        base, ext = name.split(".")
+        entry = bytes((0x42,)) + word(len(chain)) + word(chain[0]) + (
+            base.ljust(8) + ext.ljust(3)).encode("ascii")
+        sectors[361 + number // 8][number % 8 * 16:number % 8 * 16 + 16] = entry
+    sectors[360][0:3] = bytes((2, 0xC3, 0x02))
+    body = bytes(384) + b"".join(bytes(sectors[n]) for n in range(4, 721))
+    size = len(body) // 16
+    return (b"\x96\x02" + word(size & 0xFFFF) + word(256) + bytes((size >> 16,))).ljust(16, b"\0") + body
+
+
 def main():
     outdir = bankgen.outdir_arg(__file__)
     bankgen.write_bytes(outdir, "atarixextest.xex", xextest())
     bankgen.write_bytes(outdir, "atarixetest.xex", xetest())
     bankgen.write_bytes(outdir, "ataribanktest.xex", banktest())
     bankgen.write_bytes(outdir, "atarixebanktest.xex", xebanktest())
+    bankgen.write_bytes(outdir, "atrtest.atr", atrdisk([
+        ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 
 
