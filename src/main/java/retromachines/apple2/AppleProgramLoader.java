@@ -21,7 +21,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 
 import com.google.gson.JsonObject;
 
@@ -46,6 +45,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 
 import retromachines.descriptor.AbstractDescriptorProgramLoader;
+import retromachines.descriptor.CurrentMachine;
 import retromachines.descriptor.DescriptorResources;
 import retromachines.support.OptionTooltip;
 import retromachines.support.RetroAnalysisDefaults;
@@ -151,9 +151,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	// The machine whose descriptor the inherited code reads, for the duration of one call. The
-	// base reaches the descriptor through getMapPath(), which takes no arguments.
-	private static final ThreadLocal<Machine> CURRENT = new ThreadLocal<>();
+	private static final CurrentMachine<Machine> CURRENT = new CurrentMachine<>();
 
 	/** Creates the loader. */
 	public AppleProgramLoader() {
@@ -166,14 +164,12 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 
 	@Override
 	protected String getMapPath() {
-		Machine m = CURRENT.get();
-		return (m == null ? Machine.IIE : m).mapPath();
+		return CURRENT.orElse(Machine.IIE).mapPath();
 	}
 
 	@Override
 	protected String getMachineId() {
-		Machine m = CURRENT.get();
-		return (m == null ? Machine.IIE : m).id.replace('-', '_');
+		return CURRENT.orElse(Machine.IIE).id.replace('-', '_');
 	}
 
 	/** Below {@code BinaryLoader} (priority 100): a raw spec must never outrank it. */
@@ -185,22 +181,6 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 	@Override
 	public int getTierPriority() {
 		return 200;
-	}
-
-	private static <T> T withMachine(Machine machine, Supplier<T> body) {
-		Machine saved = CURRENT.get();
-		CURRENT.set(machine);
-		try {
-			return body.get();
-		}
-		finally {
-			if (saved == null) {
-				CURRENT.remove();
-			}
-			else {
-				CURRENT.set(saved);
-			}
-		}
 	}
 
 	/** The CPU family of a spec's language; NMOS when there is no spec. */
@@ -320,7 +300,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		catch (IOException e) {
 			auto = new Choice(machineOfSpec(loadSpec), "evidence unreadable: " + e.getMessage());
 		}
-		List<Option> options = withMachine(machineOfSpec(loadSpec),
+		List<Option> options = CURRENT.call(machineOfSpec(loadSpec),
 			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 				mirrorFsLayout));
 		options.add(Option.newString(MACHINE_OPTION_NAME)
@@ -408,7 +388,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		catch (IOException e) {
 			return "Failed to read " + provider.getName() + ": " + e.getMessage();
 		}
-		return withMachine(machine,
+		return CURRENT.call(machine,
 			() -> super.validateOptions(provider, loadSpec, options, program));
 	}
 
@@ -422,26 +402,7 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		Choice choice = choose(settings.provider(), settings.options(), settings.loadSpec());
 		Machine selected = choice.machine();
 		String rule = choice.rule();
-		IOException[] failure = new IOException[1];
-		CancelledException[] cancelled = new CancelledException[1];
-		withMachine(selected, () -> {
-			try {
-				loadWithMachine(program, settings, selected, rule);
-			}
-			catch (IOException e) {
-				failure[0] = e;
-			}
-			catch (CancelledException e) {
-				cancelled[0] = e;
-			}
-			return null;
-		});
-		if (failure[0] != null) {
-			throw failure[0];
-		}
-		if (cancelled[0] != null) {
-			throw cancelled[0];
-		}
+		CURRENT.load(selected, () -> loadWithMachine(program, settings, selected, rule));
 	}
 
 	private void loadWithMachine(Program program, ImporterSettings settings, Machine machine,

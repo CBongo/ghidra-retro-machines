@@ -30,6 +30,7 @@
 #   c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
 #   apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 #   apple-loader  Apple II program loader: BIN/SYS/BAS, AppleSingle, DOS 3.3 B, raw, ROM slot
+#   atari-loader  Atari binary load files: INIT/RUN, overlapping segments, RAM under the OS, 130XE
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 #   nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures
@@ -401,6 +402,7 @@ if selected apple-fs; then
 	generate mkprodostest.py "$WORK/apple"
 fi
 if selected apple-loader; then generate mkappletest.py "$WORK/apple"; fi
+if selected atari-loader; then generate mkataritest.py "$WORK/atari"; fi
 if selected nes-banking; then
 	generate mknesbanktest.py "$WORK/nes"
 	generate mknescopytest.py "$WORK/nes"
@@ -1242,6 +1244,15 @@ if selected apple-loader; then
 		"is not AppleSingle" "-processor 6502:LE:16:nmos"
 	run_reject applenegtext "$WORK/apple/applenegtest.txt" AppleProgramLoader \
 		"is not AppleSingle" "-processor 6502:LE:16:nmos"
+fi
+
+if selected atari-loader; then
+	# grm-1.11.3: AtariBinaryLoader. An INIT routine that a later segment overwrites, RAM under the OS,
+	# and a register write; then 130XE evidence with a segment loaded behind a bank switch.
+	run_one atarixextest "$WORK/atari/atarixextest.xex" AtariBinaryLoader
+	run_one atarixetest "$WORK/atari/atarixetest.xex" AtariBinaryLoader
+	run_reject atarineg "$WORK/atari/atarineg.xex" AtariBinaryLoader \
+		"Malformed Atari binary load file: segment 6"
 fi
 
 if selected c128-loader; then

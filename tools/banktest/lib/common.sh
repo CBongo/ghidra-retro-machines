@@ -1179,7 +1179,7 @@ sanitize() {
 # shellcheck disable=SC2034 # read by build-and-test.sh and run-banktest.sh, which source this file
 GRM_HEADLESS_CHUNKS=(c64-banking c64-loader c64-recovery basic-petscii basic-dialects pet-loader
 	snes-loader c128-loader nes-banking petscii-strings nes-text descriptors
-	apple-fs apple-loader)
+	apple-fs apple-loader atari-loader)
 # shellcheck disable=SC2034 # read by build-and-test.sh and run-banktest.sh, which source this file
 GRM_OPTIN_CHUNKS=(spc700-vectors spc700-dis-corpus spc-ipl-corpus snes-rom-corpus
 	w65816-vectors 6502-vectors 65c02-vectors)

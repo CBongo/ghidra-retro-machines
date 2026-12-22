@@ -35,6 +35,7 @@ model underneath is also proposed upstream as
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
+| Atari 400/800, XL/XE, 130XE | `Atari 8-bit Binary Load File` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
 | NES / Famicom | `NES ROM (iNES)` | `.nes` | one descriptor per board, below |
 | SNES / Super Famicom | `SNES ROM (LoROM/HiROM)` | `.sfc`/`.smc` (copier headers detected), LoROM, HiROM, ExHiROM, cartridge SRAM, SA-1 | [`snes.yaml`](machines/snes.yaml), [`snes-sa1.yaml`](machines/snes-sa1.yaml) |
 | SNES sound (SPC700) | `SPC700 Sound Snapshot (.spc)` | `.spc` sound-state snapshots (64K RAM, DSP registers, entry recovered from the stack chain); the SNES loader also recovers SPC700 driver uploads from the 65816 side into their own program | built from code |
@@ -82,10 +83,10 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
   6502bench SourceGen's Apache-2.0 data (`tools/gensymbols/gen_apple2_symbols.py`).
 - **Nibble disk images** (`.woz`, `.nib`) and ShrinkIt archives are deferred.
 
-**Atari 8-bit** (epic `grm-1.11`): the 400/800, 64K XL/XE and 130XE descriptors ship
-([`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml),
-[`atari130xe.yaml`](machines/atari130xe.yaml); design in
-[docs/atari8-memory-map.md](docs/atari8-memory-map.md)), but no loader uses them yet.
+**Atari 8-bit** (epic `grm-1.11`; design in [docs/atari8-memory-map.md](docs/atari8-memory-map.md)):
+`$D301` bank switching is not tracked yet, so references stay on the machine's reset-state memory.
+Disk images (`.atr`), cartridges, Atari BASIC and ATASCII text are not supported yet, and the loader
+has only been tried on synthetic files.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).
 
@@ -271,7 +272,7 @@ Issue tracking uses [beads](https://github.com/gastownhall/beads) (`bd ready`); 
 Open epics, in no strict order:
 
 - **Atari 8-bit family** (400/800/XL/XE): the next computer target, in progress. The
-  machine descriptors ship; an executable (`.xex`/`.atr`) loader is next. Stock Atari BASIC is not a Microsoft
+  binary load file (`.xex`) loader ships; bank tracking and `.atr` disk images are next. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch

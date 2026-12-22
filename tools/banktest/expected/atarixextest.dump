@@ -1,0 +1,50 @@
+FORMAT Atari 8-bit Binary Load File language=6502:LE:16:nmos map=machines/atarixl.map
+MACHINE Atari 800XL: the default; no 130XE bank switching found
+SEGMENTS 1 $3000-$300B; 2 $02E2-$02E3 then INIT $3000; 3 $3000-$300A; 4 $C100-$C102; 5 $D01A-$D01A; 6 $02E0-$02E1; RUN $3000
+MAP ZEROPAGE 0000-00ff overlay=false init=false
+MAP STACK 0100-01ff overlay=false init=false
+MAP OS_PAGE2_0200 0200-02df overlay=false init=false
+MAP PRG_02E0 02e0-02e1 overlay=false init=true
+MAP PRG_02E2 02e2-02e3 overlay=false init=true
+MAP OS_PAGE2_02E4 02e4-02ff overlay=false init=false
+MAP DCB 0300-030b overlay=false init=false
+MAP OS_PAGE3 030c-033f overlay=false init=false
+MAP IOCBS 0340-03bf overlay=false init=false
+MAP OS_PAGE3_HI 03c0-06ff overlay=false init=false
+MAP RAM_MAIN_0700 0700-2fff overlay=false init=false
+MAP PRG_3000 3000-300a overlay=false init=true
+MAP PRG_300B 300b-300b overlay=false init=true
+MAP RAM_MAIN_300C 300c-4fff overlay=false init=false
+MAP RAM_5000 5000-57ff overlay=false init=false
+MAP RAM_5800 5800-7fff overlay=false init=false
+MAP RAM_8000 8000-9fff overlay=false init=false
+MAP RAM_A000 a000-bfff overlay=false init=false
+MAP OS_C000 c000-cfff overlay=false init=false
+MAP GTIA d000-d0ff overlay=false init=false
+MAP PBI_D1 d100-d1ff overlay=false init=false
+MAP POKEY d200-d2ff overlay=false init=false
+MAP PIA d300-d3ff overlay=false init=false
+MAP ANTIC d400-d4ff overlay=false init=false
+MAP CCTL d500-d5ff overlay=false init=false
+MAP PBI_D6 d600-d7ff overlay=false init=false
+MAP OS_D800 d800-ffff overlay=false init=false
+MAP BASIC a000-bfff overlay=true init=false
+MAP CART_8000 8000-9fff overlay=true init=false
+MAP CART_A000 a000-bfff overlay=true init=false
+MAP RAM_C000 c000-c0ff overlay=true init=false
+MAP PRG_C100 c100-c102 overlay=true init=true
+MAP RAM_C000_C103 c103-cfff overlay=true init=false
+MAP RAM_D800 d800-ffff overlay=true init=false
+MAP SEG1 3000-300b overlay=true init=true
+MAP SELFTEST 5000-57ff overlay=true init=false
+MARK SEG1::3000 Info Segment 1 as an INIT routine could use it, before segment 3 loaded over it; INIT $3000, called by DOS after segment 2
+MARK 3000 Info Run address $3000
+FUNC 3000 entry
+FUNC SEG1::3000 init_1
+FUNC SEG1::3009 FUN_SEG1__3009
+LABEL 0200 VDSLST
+LABEL 0222 VVBLKI
+LABEL 02E0 RUNAD
+LABEL 02E2 INITAD
+LABEL D301 ATARI_PIA_XL_d300.PORTB
+LABEL FFFC RESET_VEC

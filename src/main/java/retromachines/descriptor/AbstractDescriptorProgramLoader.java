@@ -534,6 +534,18 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 	}
 
 	/**
+	 * The occupant that takes program bytes in a window where a write at reset is lost
+	 * ({@code write: none}), or null to refuse them. The default refuses: such a program could
+	 * not have been loaded with the machine in its reset state.
+	 *
+	 * @param window the compiled window
+	 * @return the name of a RAM occupant, or null
+	 */
+	protected String placementWhereWritesAreLost(JsonObject window) {
+		return null;
+	}
+
+	/**
 	 * Plans where program bytes land: splits each source span at the boundaries of the
 	 * descriptor's RAM targets (RAM regions, {@code prg_placeable} regions, RAM window occupants).
 	 * <p>
@@ -542,7 +554,7 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 	 * matching row names for <em>write</em> at {@code banking.initial_state} is a target there:
 	 * a program loaded by the system lands where the machine writes at reset. A row that does not
 	 * name a write occupant writes where it reads; {@code write: none} leaves the window no
-	 * target. Windows without {@code select:} rows keep every RAM occupant as a target, so
+	 * target unless {@link #placementWhereWritesAreLost} names one. Windows without {@code select:} rows keep every RAM occupant as a target, so
 	 * two such occupants that overlap are still rejected.
 	 *
 	 * @param map the compiled descriptor
@@ -585,6 +597,9 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 				SelectRows.Row row = SelectRows.resolve(rows, initialState);
 				if (row != null) {
 					writeOccupant = row.write() != null ? row.write() : row.read();
+				}
+				if ("none".equals(writeOccupant)) {
+					writeOccupant = placementWhereWritesAreLost(window);
 				}
 			}
 			for (JsonElement oe : window.getAsJsonArray("occupants")) {

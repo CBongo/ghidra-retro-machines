@@ -246,7 +246,7 @@ device ROM at $D800-$DFFF.
 | Bead | Work from this document |
 |---|---|
 | `grm-1.11.2` | The five files of section 7. No schema change. Done. |
-| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there |
+| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariBinaryLoader`). |
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port from a fully known state |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state` |

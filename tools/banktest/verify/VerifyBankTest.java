@@ -85,6 +85,7 @@ public class VerifyBankTest extends GhidraScript {
 	private VerifyDescriptorCriteria desc;
 	private VerifyNesCriteria nes;
 	private VerifyAppleCriteria apple;
+	private VerifyAtariCriteria atari;
 
 	/** One fixture's verification body; may throw like run() itself. */
 	private interface Check {
@@ -129,6 +130,7 @@ public class VerifyBankTest extends GhidraScript {
 		desc = new VerifyDescriptorCriteria(this, verdict);
 		nes = new VerifyNesCriteria(this, verdict);
 		apple = new VerifyAppleCriteria(this, verdict);
+		atari = new VerifyAtariCriteria(this, verdict);
 		// Focused checks (no dump()): the emulation/PRG/copy/BASIC/SNES families.
 		focused("emurecoverytest", cbm::checkEmuRecovery);
 		focused("c000emutest", cbm::checkC000EmuRecovery);
@@ -188,6 +190,9 @@ public class VerifyBankTest extends GhidraScript {
 			0x0900, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, cmos, false));
 		focused("PRODOSPO#066000", () -> apple.checkAppleProgram("PRODOSPO#066000",
 			0x6000, 16, "a9 00 60 01 02 03 04 05", "$06 BIN", true, cmos, false));
+		// grm-1.11.3: Atari binary load files.
+		focused("atarixextest", atari::checkXex);
+		focused("atarixetest", atari::checkXe);
 		focused("prgemptytest", cbm::checkPrgEmpty);
 		focused("decryptloop", cbm::checkDecryptLoop);
 		focused("rollingdecrypt", cbm::checkRollingDecrypt);

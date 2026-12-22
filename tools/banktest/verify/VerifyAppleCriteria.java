@@ -231,11 +231,6 @@ public class VerifyAppleCriteria extends VerifyBase {
 		criterion("apple-gs-rom-slots-empty", slotsEmpty, detail.toString().trim());
 	}
 
-	private String primaryName(long offset) {
-		Symbol sym = currentProgram.getSymbolTable().getPrimarySymbol(addr(offset));
-		return sym == null ? "<none>" : sym.getName();
-	}
-
 	/** The pattern applerom.bin holds: byte[i] = (i ^ (i >> 8)) & 0xFF. */
 	private static int romByte(int i) {
 		return (i ^ (i >> 8)) & 0xFF;

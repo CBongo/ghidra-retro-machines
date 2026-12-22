@@ -70,6 +70,8 @@ c128-loader   C128 native BASIC PRG placement, fixed ROM slots, and MMU IO
 apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 apple-loader  Apple II program loader: ProDOS BIN/SYS/BAS, AppleSingle, DOS 3.3 B from a .dsk,
               raw image with a load address, synthetic IIe ROM slot, and refused inputs
+atari-loader  Atari binary load files (.xex): INIT and RUN entries, overlapping segments, RAM under
+              the OS ROM, 130XE evidence, and a truncated file refused
 nes-banking   NES banking and MMC fixtures
 petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures

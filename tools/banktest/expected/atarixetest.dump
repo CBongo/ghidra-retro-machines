@@ -1,0 +1,46 @@
+FORMAT Atari 8-bit Binary Load File language=6502:LE:16:nmos map=machines/atari130xe.map
+MACHINE Atari 130XE: code at $0602 stores $E3 to $D301, which shows a 130XE extended bank at $4000-$7FFF
+SEGMENTS 1 $0600-$0605; 2 $02E2-$02E3 then INIT $0600; 3 $4000-$4002; 4 $2000-$2003; 5 $02E0-$02E1; RUN $2000
+MAP ZEROPAGE 0000-00ff overlay=false init=false
+MAP STACK 0100-01ff overlay=false init=false
+MAP OS_PAGE2_0200 0200-02df overlay=false init=false
+MAP PRG_02E0 02e0-02e1 overlay=false init=true
+MAP PRG_02E2 02e2-02e3 overlay=false init=true
+MAP OS_PAGE2_02E4 02e4-02ff overlay=false init=false
+MAP DCB 0300-030b overlay=false init=false
+MAP OS_PAGE3 030c-033f overlay=false init=false
+MAP IOCBS 0340-03bf overlay=false init=false
+MAP OS_PAGE3_HI_03C0 03c0-05ff overlay=false init=false
+MAP PRG_0600 0600-0605 overlay=false init=true
+MAP OS_PAGE3_HI_0606 0606-06ff overlay=false init=false
+MAP RAM_MAIN_0700 0700-1fff overlay=false init=false
+MAP PRG_2000 2000-2003 overlay=false init=true
+MAP RAM_MAIN_2004 2004-3fff overlay=false init=false
+MAP PRG_4000 4000-4002 overlay=false init=true
+MAP RAM_4000_4003 4003-7fff overlay=false init=false
+MAP RAM_8000 8000-9fff overlay=false init=false
+MAP RAM_A000 a000-bfff overlay=false init=false
+MAP OS_C000 c000-cfff overlay=false init=false
+MAP GTIA d000-d0ff overlay=false init=false
+MAP PBI_D1 d100-d1ff overlay=false init=false
+MAP POKEY d200-d2ff overlay=false init=false
+MAP PIA d300-d3ff overlay=false init=false
+MAP ANTIC d400-d4ff overlay=false init=false
+MAP CCTL d500-d5ff overlay=false init=false
+MAP PBI_D6 d600-d7ff overlay=false init=false
+MAP OS_D800 d800-ffff overlay=false init=false
+MAP BASIC a000-bfff overlay=true init=false
+MAP CART_8000 8000-9fff overlay=true init=false
+MAP CART_A000 a000-bfff overlay=true init=false
+MAP RAM_C000 c000-cfff overlay=true init=false
+MAP RAM_D800 d800-ffff overlay=true init=false
+MAP XRAM_0 4000-7fff overlay=true init=false
+MAP XRAM_1 4000-7fff overlay=true init=false
+MAP XRAM_2 4000-7fff overlay=true init=false
+MAP XRAM_3 4000-7fff overlay=true init=false
+MARK 0600 Info INIT $0600, called by DOS after segment 2
+MARK 2000 Info Run address $2000
+MARK 4000 Warning Segment 3 ($4000-$4002) loads after the INIT routine at $0600 stored $E3 in $D301, so it may belong in a 130XE extended bank; it is placed in main RAM
+FUNC 0600 init_1
+FUNC 2000 entry
+FUNC 4000 FUN_4000

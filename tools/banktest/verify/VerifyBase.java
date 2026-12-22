@@ -95,6 +95,11 @@ public abstract class VerifyBase {
 		return false;
 	}
 
+	protected String primaryName(long offset) {
+		Symbol sym = currentProgram.getSymbolTable().getPrimarySymbol(addr(offset));
+		return sym == null ? "<none>" : sym.getName();
+	}
+
 	protected boolean hasAnySymbol(long offset) {
 		return currentProgram.getSymbolTable().getSymbols(addr(offset)).length > 0;
 	}

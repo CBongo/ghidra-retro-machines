@@ -1,0 +1,109 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// Criteria for the Atari binary load file fixtures (bead grm-1.11.3), a sibling family of
+// VerifyAppleCriteria; see VerifyBase for the arrangement. Fixture contract from mkataritest.py.
+
+package verify;
+
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.listing.Bookmark;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryBlock;
+
+public class VerifyAtariCriteria extends VerifyBase {
+
+	VerifyAtariCriteria(GhidraScript script, Verdict verdict) {
+		super(script, verdict);
+	}
+
+	private String info(String key) {
+		return currentProgram.getOptions(Program.PROGRAM_INFO).getString(key, "<none>");
+	}
+
+	private void dumpProgram() {
+		println("FORMAT " + currentProgram.getExecutableFormat() + " language=" +
+			currentProgram.getLanguageID() + " map=" + info("Retro Machine Map"));
+		println("MACHINE " + info("Retro Machines.Atari Machine Evidence"));
+		println("SEGMENTS " + info("Retro Machines.Atari Segments"));
+		for (MemoryBlock m : currentProgram.getMemory().getBlocks()) {
+			println("MAP " + describeBlock(m) + " init=" + m.isInitialized());
+		}
+		var marks = currentProgram.getBookmarkManager().getBookmarksIterator();
+		while (marks.hasNext()) {
+			Bookmark b = marks.next();
+			if (b.getCategory().equals("Atari load")) {
+				println("MARK " + b.getAddress() + " " + b.getTypeString() + " " + b.getComment());
+			}
+		}
+		for (var f : currentProgram.getFunctionManager().getFunctions(true)) {
+			println("FUNC " + f.getEntryPoint() + " " + f.getName());
+		}
+	}
+
+	/** atarixextest: an overwritten INIT, RAM under the OS, a register write, a RUN address. */
+	protected void checkXex() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		for (long a : new long[] { 0x0200, 0x0222, 0x02E0, 0x02E2, 0xD301, 0xFFFC }) {
+			println("LABEL " + String.format("%04X", a) + " " + primaryName(a));
+		}
+		println("=== BANKDUMP END ===");
+
+		criterion("ATX1:format",
+			"Atari 8-bit Binary Load File".equals(currentProgram.getExecutableFormat()),
+			currentProgram.getExecutableFormat());
+		criterion("ATX1:machine", "machines/atarixl.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+		// The final bytes are in the base space, with the first segment's last byte still there.
+		String resident = bytesAt(null, 0x3000, 12);
+		criterion("ATX2:resident", "a9 22 85 80 4c 00 30 00 00 ea 60 60".equals(resident), resident);
+		String kept = bytesAt("SEG1", 0x3000, 12);
+		criterion("ATX2:superseded", "a9 fe 8d 01 d3 20 09 30 60 a2 11 60".equals(kept), kept);
+		String underOs = bytesAt("RAM_C000", 0xC100, 3);
+		criterion("ATX2:underOs", "a9 33 60".equals(underOs), underOs);
+		criterion("ATX3:run", hasFunctionAt(0x3000) && hasSymbol(0x3000, "entry"),
+			"function and label entry at $3000");
+		var init = currentProgram.getFunctionManager().getFunctionAt(overlayAddr("SEG1", 0x3000));
+		criterion("ATX3:init", init != null && "init_1".equals(init.getName()),
+			"init_1 in SEG1: " + init);
+		// The INIT routine calls its own helper in the overlay, not the bytes that replaced it.
+		var ref = findOverlayRefFrom(overlayAddr("SEG1", 0x3005), "SEG1", 0x3009);
+		criterion("ATX4:initCallsOwnBytes",
+			ref != null && hasInstructionAt("SEG1", 0x3009), "JSR $3009 -> " + ref);
+		MemoryBlock gtia = currentProgram.getMemory().getBlock(addr(0xD01A));
+		criterion("ATX5:registersNotLoaded", gtia != null && !gtia.isInitialized(),
+			describeBlock(gtia));
+	}
+
+	/** atarixetest: PORTB = $E3 in an INIT picks the 130XE and flags the $4000 segment. */
+	protected void checkXe() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATE1:machine", "machines/atari130xe.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+		criterion("ATE1:evidence",
+			info("Retro Machines.Atari Machine Evidence").contains("$0602 stores $E3"),
+			info("Retro Machines.Atari Machine Evidence"));
+		Bookmark warning = currentProgram.getBookmarkManager()
+				.getBookmark(addr(0x4000), "Warning", "Atari load");
+		criterion("ATE2:warning",
+			warning != null && warning.getComment().contains("may belong in a 130XE extended bank"),
+			warning == null ? "<none>" : warning.getComment());
+		criterion("ATE3:entries", hasFunctionAt(0x0600) && hasFunctionAt(0x2000),
+			"init_1 at $0600, entry at $2000");
+	}
+}
