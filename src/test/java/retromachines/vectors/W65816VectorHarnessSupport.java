@@ -39,7 +39,7 @@ import retromachines.vectors.VectorRunner.CaseResult;
 
 /**
  * Shared plumbing for the two W65816 vector JUnit tests (bead grm-9nxj.3):
- * {@code W65816VectorSampleTest} (the vendored 16-opcode/32-cases-per-file sample, {@code unit}
+ * {@code W65816VectorSampleTest} (the vendored 8-cases-per-file sample, {@code unit}
  * chunk) and {@code W65816VectorExhaustiveTest} (the full 5.12M-case suite against
  * {@code GRM_W65816_VECTORS}, {@code w65816-vectors} chunk). Mirrors
  * {@code Spc700VectorHarnessSupport}'s shape and role; see that class for the general design

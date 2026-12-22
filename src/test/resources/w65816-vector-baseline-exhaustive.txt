@@ -4,16 +4,16 @@
 # retromachines.vectors.OpcodeBaseline for the file format and
 # retromachines.vectors.W65816VectorHarnessSupport for the harness that
 # produced it (full upstream suite: 10,000 cases/opcode/mode, 5,120,000 cases
-# total -- NOT the vendored 16-opcode/32-case sample in
+# total -- NOT the vendored 8-case/opcode/mode sample in
 # src/test/resources/w65816-vectors/, which keeps its own
-# w65816-vector-baseline.txt at a different ratio and coverage).
+# w65816-vector-baseline.txt at a different ratio).
 #
 # Row key is <OPCODE-HEX>.<N|E> (native/emulation) -- see
 # W65816VectorHarnessSupport#runOpcodeFile.
 #
-# EXPECT FAILURES: see W65816VectorSampleTest's baseline header for why a FAIL
-# row is not a test bug, and W65816VectorHarnessSupport's class doc for the
-# bits of 'p' this harness cannot verify at all.
+# Treat a new FAIL row, or a changed ratio or exclusion count, as a regression
+# to explain. See W65816VectorHarnessSupport's class doc for the bits of 'p'
+# this harness cannot verify at all.
 00.E  BRK $0xf2  PASS  9999/9999  (1 bank-wrap)
 00.N  BRK $0xa4  PASS  10000/10000
 01.E  ORA (<$0xf6,X)  PASS  10000/10000

@@ -2,8 +2,8 @@
 # -Dgrm.w65816.regenerateBaseline=true. Review the diff, do not hand-edit
 # casually. See retromachines.vectors.OpcodeBaseline for the file format and
 # retromachines.vectors.W65816VectorHarnessSupport for the harness that
-# produced it (vendored PARTIAL sample: src/test/resources/w65816-vectors/,
-# 16 of 256 opcodes, 32 cases/opcode/mode; see that directory's MANIFEST.txt).
+# produced it (vendored sample: src/test/resources/w65816-vectors/, all 256
+# opcodes, 8 cases/opcode/mode; see that directory's MANIFEST.txt).
 #
 # Row key is <OPCODE-HEX>.<N|E> (native/emulation), NOT one row per opcode --
 # the corpus partitions native and emulation mode into separate case
@@ -13,11 +13,10 @@
 # decoded under that case's own M/X/E context. Operand VALUES are whatever
 # that first case happened to hold -- expected, not a semantic change.
 #
-# EXPECT FAILURES: this language's p-code semantics have never been checked
-# against an oracle before grm-9nxj.3 (that is grm-9nxj.4's job) -- a FAIL row
-# here records reality, it is not a test bug. See W65816VectorHarnessSupport's
-# class doc for the bits of 'p' this harness cannot verify at all (M, and the
-# native-mode X / emulation-mode B bit).
+# Treat a new FAIL row, or a changed ratio or exclusion count, as a regression
+# to explain. See W65816VectorHarnessSupport's class doc for the bits of 'p'
+# this harness cannot verify at all (M, and the native-mode X /
+# emulation-mode B bit).
 00.E  BRK $0xf2  PASS  8/8
 00.N  BRK $0xa4  PASS  8/8
 01.E  ORA (<$0xf6,X)  PASS  8/8

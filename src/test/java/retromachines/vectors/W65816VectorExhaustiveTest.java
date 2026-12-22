@@ -128,16 +128,16 @@ public class W65816VectorExhaustiveTest extends AbstractBundledLanguageTest {
 		lines.add("# retromachines.vectors.OpcodeBaseline for the file format and");
 		lines.add("# retromachines.vectors.W65816VectorHarnessSupport for the harness that");
 		lines.add("# produced it (full upstream suite: 10,000 cases/opcode/mode, 5,120,000 cases");
-		lines.add("# total -- NOT the vendored 16-opcode/32-case sample in");
+		lines.add("# total -- NOT the vendored 8-case/opcode/mode sample in");
 		lines.add("# src/test/resources/w65816-vectors/, which keeps its own");
-		lines.add("# w65816-vector-baseline.txt at a different ratio and coverage).");
+		lines.add("# w65816-vector-baseline.txt at a different ratio).");
 		lines.add("#");
 		lines.add("# Row key is <OPCODE-HEX>.<N|E> (native/emulation) -- see");
 		lines.add("# W65816VectorHarnessSupport#runOpcodeFile.");
 		lines.add("#");
-		lines.add("# EXPECT FAILURES: see W65816VectorSampleTest's baseline header for why a FAIL");
-		lines.add("# row is not a test bug, and W65816VectorHarnessSupport's class doc for the");
-		lines.add("# bits of 'p' this harness cannot verify at all.");
+		lines.add("# Treat a new FAIL row, or a changed ratio or exclusion count, as a regression");
+		lines.add("# to explain. See W65816VectorHarnessSupport's class doc for the bits of 'p'");
+		lines.add("# this harness cannot verify at all.");
 		lines.addAll(OpcodeBaseline.formatAll(rows));
 		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
 	}

@@ -438,13 +438,9 @@ comes from the exhaustive tier while the always-on sample buys BREADTH. Regenera
 opcode is now in the baseline. The lesson it taught is not — a *missing* row and a *passing* row
 look identical if you only skim the tally.)
 
-**EXPECT FAILURES in both baselines.** Exactly like SPC700 before `grm-c9d.3`, this language's
-p-code semantics had never been checked against an oracle when this tier was built. `grm-9nxj.4`'s
-passes have since taken both baselines to **zero `FAIL` rows** (only the `N/A` rows remain). The
-last two, `PLP.N` and `RTI.N`, threw on an opaque `unknown_native_status_pull` pcodeop until the
-fourth pass derived the index-register shrink from the pulled status byte itself. A baseline
-`FAIL` row records reality; only a *regression*
-(a row moving `PASS` → `FAIL`) is a hard failure, per `OpcodeBaseline`'s rules.
+**Neither baseline has a `FAIL` row**, only the `N/A` rows for `WAI` and `STP`. The gate fails
+when a row moves `PASS` → `FAIL` or goes missing (`OpcodeBaseline.compare`), but not when only a
+ratio or exclusion count changes. Read the diff when you regenerate, and explain any such change.
 
 **Measured runtime, 2026-09-05.** A full `w65816-vectors` run — all 512 files, 5,120,000 cases —
 takes **4m47s** at the task's `2g` heap, on the same machine where the SPC700 exhaustive tier
@@ -574,9 +570,12 @@ project's dev machine. `1g` was the first value tried and passed outright, so (u
 before quoting these numbers elsewhere — one machine's, and the corpus is hash-pinned but the
 hardware is not.
 
-**What the baselines actually say (2026-09-12, after grm-hzv8 landed).** 256 rows: **230 PASS,
-14 FAIL, 12 N/A** (the JAM/KIL opcodes). Every ADC, SBC (both encodings), RRA, ISC and ARR row is
-**10000/10000 in every addressing mode**, and since the corpus randomizes `D`, that is the
+**How to read the baselines.** The current status is the files themselves,
+`src/test/resources/mos6502-vector-baseline-exhaustive.txt` and the sample's
+`mos6502-vector-baseline.txt` (256 rows each, one per opcode); no tally is copied here, because a
+copy goes stale. Neither has a `FAIL` row, and the only `N/A` rows are the JAM/KIL opcodes. Every
+scored ADC, SBC (both encodings), RRA, ISC and ARR case passes in every addressing mode, and since
+the corpus randomizes `D`, that is the
 decimal-mode paths in `6502core.sinc`'s `adcNmos`/`sbcNmos` and `6510_illegal.sinc`'s ARR being
 validated against silicon-derived truth, not hand reasoning.
 
@@ -596,8 +595,8 @@ same change because they blocked the ADC/SBC verdicts:
    vendored `6510_illegal.sinc` (used by `OP3`, `SAX`, `LAX` and `SHA`) since grm-gtmp
    re-synced that file to deity-informant 0.6.0, which absorbed these fixes (PR #359).
 
-**Since `grm-m9nu` (2026-10-22) there are no FAIL rows: 244 PASS, 12 N/A.** The 14 rows that
-failed until then were fixed or narrowed as follows:
+**`grm-m9nu` (2026-10-22) cleared the last 14 `FAIL` rows**, by fixing the language or excluding
+named cases:
 
 - **Fixed in `6502core.sinc`.** `JSR` pushes the address of its own last byte (`inst_next - 1`)
   and `RTS` adds 1, which is the hardware convention and the one the 65816 language here already

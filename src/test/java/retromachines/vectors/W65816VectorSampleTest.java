@@ -113,8 +113,8 @@ public class W65816VectorSampleTest extends AbstractBundledLanguageTest {
 		lines.add("# -D" + REGENERATE_PROPERTY + "=true. Review the diff, do not hand-edit");
 		lines.add("# casually. See retromachines.vectors.OpcodeBaseline for the file format and");
 		lines.add("# retromachines.vectors.W65816VectorHarnessSupport for the harness that");
-		lines.add("# produced it (vendored PARTIAL sample: src/test/resources/w65816-vectors/,");
-		lines.add("# 16 of 256 opcodes, 32 cases/opcode/mode; see that directory's MANIFEST.txt).");
+		lines.add("# produced it (vendored sample: src/test/resources/w65816-vectors/, all 256");
+		lines.add("# opcodes, 8 cases/opcode/mode; see that directory's MANIFEST.txt).");
 		lines.add("#");
 		lines.add("# Row key is <OPCODE-HEX>.<N|E> (native/emulation), NOT one row per opcode --");
 		lines.add("# the corpus partitions native and emulation mode into separate case");
@@ -124,11 +124,10 @@ public class W65816VectorSampleTest extends AbstractBundledLanguageTest {
 		lines.add("# decoded under that case's own M/X/E context. Operand VALUES are whatever");
 		lines.add("# that first case happened to hold -- expected, not a semantic change.");
 		lines.add("#");
-		lines.add("# EXPECT FAILURES: this language's p-code semantics have never been checked");
-		lines.add("# against an oracle before grm-9nxj.3 (that is grm-9nxj.4's job) -- a FAIL row");
-		lines.add("# here records reality, it is not a test bug. See W65816VectorHarnessSupport's");
-		lines.add("# class doc for the bits of 'p' this harness cannot verify at all (M, and the");
-		lines.add("# native-mode X / emulation-mode B bit).");
+		lines.add("# Treat a new FAIL row, or a changed ratio or exclusion count, as a regression");
+		lines.add("# to explain. See W65816VectorHarnessSupport's class doc for the bits of 'p'");
+		lines.add("# this harness cannot verify at all (M, and the native-mode X /");
+		lines.add("# emulation-mode B bit).");
 		lines.addAll(OpcodeBaseline.formatAll(rows));
 		Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
 	}
