@@ -16,10 +16,14 @@
 package retromachines.descriptor;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
+import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -28,10 +32,14 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.recovery.CopyLoopAnalyzer;
 import retromachines.recovery.RunFromElsewhere;
@@ -54,6 +62,13 @@ import retromachines.recovery.RunFromElsewhere;
  * would otherwise leave at a copy site to a log line, which is precisely the rule. So a C64
  * imported without {@code -loader-kernalRom} silently produces nothing at {@code $0073}, as it
  * should: the CHRGET bytes are the user's ROM dump, and we will not invent them.
+ *
+ * <p><b>A destination that is already loaded gets no block either</b> (grm-5c93.7). The image of a
+ * machine that ran -- a snapshot, a booted disk -- has what the copy left there, and that is what the
+ * program sees. When the loaded bytes are still the copy, apart from the hint's {@code
+ * self_modified} addresses, the hint's code directives and comment apply to them in place. When they
+ * are not, the program reused the memory, the hint is no longer true of this image, and it is ignored
+ * with a log note.
  *
  * <p><b>Why an analyzer and not loader-time work.</b> Because of that gate, consuming the directive
  * only at import would make the common path unreachable: a user who imports first and supplies a
@@ -239,6 +254,10 @@ public class DescriptorCopyHintAnalyzer extends AbstractAnalyzer {
 			return;
 		}
 
+		if (applyToLoadedCopy(program, hint, what, src, dst, (int) len, monitor, log)) {
+			return;
+		}
+
 		RunFromElsewhere.Request request = RunFromElsewhere.request(src, dst, (int) len)
 				.originLabel(ORIGIN)
 				.disassemble(optionalFlag(hint, "disassemble"))
@@ -258,6 +277,68 @@ public class DescriptorCopyHintAnalyzer extends AbstractAnalyzer {
 			// came from and how they were placed, which the descriptor's prose does not.
 			MemoryBlock block = program.getMemory().getBlock(result.blockName());
 			block.setComment(hint.get("comment").getAsString() + " -- " + block.getComment());
+		}
+	}
+
+	/**
+	 * Handle a destination whose bytes were loaded with the program (see the class comment).
+	 *
+	 * @return true when that was the case and the hint is done with; false to materialize the copy
+	 */
+	private boolean applyToLoadedCopy(Program program, JsonObject hint, String what, Address src,
+			Address dst, int len, TaskMonitor monitor, MessageLog log) {
+		if (program.getBookmarkManager().getBookmark(dst, BookmarkType.NOTE, CATEGORY) != null) {
+			// An earlier pass placed or annotated this copy. Whatever is there now is the user's.
+			return true;
+		}
+		byte[] original = readAll(program, src, len);
+		byte[] loaded = readAll(program, dst, len);
+		if (original == null || loaded == null) {
+			return false;
+		}
+		Set<Long> changing = new HashSet<>();
+		if (hint.has("self_modified")) {
+			hint.getAsJsonArray("self_modified").forEach(e -> changing.add(e.getAsLong()));
+		}
+		for (int i = 0; i < len; i++) {
+			if (loaded[i] != original[i] && !changing.contains(dst.getOffset() + i)) {
+				log.appendMsg(CATEGORY, what + ": the loaded image has other bytes at " + dst.add(i) +
+					", so the program reused this memory; ignoring the hint");
+				return true;
+			}
+		}
+
+		String comment = hint.has("comment") ? hint.get("comment").getAsString() : what;
+		program.getBookmarkManager().setBookmark(dst, BookmarkType.NOTE, CATEGORY,
+			comment + " -- the loaded image already holds the copy of " + src);
+		if (program.getListing().getComment(CommentType.PLATE, dst) == null) {
+			AnalyzerCommentRecord.set(program, dst, CommentType.PLATE, comment);
+		}
+		boolean function = optionalFlag(hint, "create_function");
+		if (!function && !optionalFlag(hint, "disassemble")) {
+			return true;
+		}
+		Address entry = hint.has("entry")
+				? dst.getAddressSpace().getAddress(hint.get("entry").getAsLong())
+				: dst;
+		if (program.getListing().getInstructionAt(entry) == null) {
+			new DisassembleCommand(entry, null, true).applyTo(program, monitor);
+		}
+		if (function && program.getListing().getInstructionAt(entry) != null &&
+			program.getFunctionManager().getFunctionAt(entry) == null) {
+			new CreateFunctionCmd(entry).applyTo(program, monitor);
+		}
+		return true;
+	}
+
+	/** {@code len} bytes at {@code start}, or null when any of them is not initialized. */
+	private static byte[] readAll(Program program, Address start, int len) {
+		byte[] bytes = new byte[len];
+		try {
+			return program.getMemory().getBytes(start, bytes) == len ? bytes : null;
+		}
+		catch (MemoryAccessException | AddressOutOfBoundsException e) {
+			return null;
 		}
 	}
 

@@ -687,6 +687,19 @@ public class MapCompiler {
 						String.format("%04X", start) + "-$" + String.format("%04X", end));
 				}
 			}
+			if (hint.get("self_modified") != null) {
+				List<Integer> changing = new ArrayList<>();
+				for (Object o : (List<Object>) hint.get("self_modified")) {
+					int at = toInt(o);
+					if (at < start || at > end) {
+						throw new IllegalArgumentException(context + " self_modified $" +
+							String.format("%04X", at) + " is not inside the copied range $" +
+							String.format("%04X", start) + "-$" + String.format("%04X", end));
+					}
+					changing.add(at);
+				}
+				c.put("self_modified", changing);
+			}
 			out.add(c);
 		}
 		validateUniqueNames(out, "name", regionContext + " name");

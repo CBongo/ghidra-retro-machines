@@ -41,7 +41,7 @@ the extension zip alongside the corresponding `.gdt`.
                  "readable"?, "writable"?, "executable"?,
                  "copied_from"?: [ { "name", "start", "end", "source", "source_addr",
                                      "entry"?, "disassemble"?, "create_function"?,
-                                     "comment"? } ] } ],
+                                     "self_modified"?: [ int ], "comment"? } ] } ],
   "windows": [ { "name", "start", "end",
                  // exactly one of:
                  "occupants": [ { "name", "kind", "image"?, "on_write"?,
@@ -112,11 +112,12 @@ copy of `source_addr` in the block named by `source`. `source` is resolved in th
 space `on_write` uses — a declared region **or** a window occupant (on the C64 the CHRGET
 source, `KERNAL`, is an occupant, not a region). `entry` optionally names a mid-range
 disassembly start for a headered payload; `disassemble` / `create_function` are the payload's
-code directives (both default false); `comment` is documentation. All four address keys are
-compiled to plain JSON integers.
+code directives (both default false); `self_modified` lists the destination addresses the copied
+code rewrites in itself; `comment` is documentation. All address keys are compiled to plain JSON
+integers.
 
 `MapCompiler` fails the build if `source` names nothing declared, if `end < start`, if the
-range escapes its owning region, or if `entry` falls outside the range — a typo would
+range escapes its owning region, or if `entry` or a `self_modified` address falls outside the range — a typo would
 otherwise be indistinguishable at runtime from the legitimate "user supplied no ROM" case,
 since `DescriptorCopyHintAnalyzer` ignores a hint whose source bytes are unreadable
 (`docs/smc-inplace-vs-overlay.md` §6).

@@ -808,6 +808,7 @@ uninitialized RAM. That is a *machine* fact, so the descriptor states it once, o
       disassemble: true      # optional, default false
       create_function: true  # optional, default false
       # entry: 0x0075        # optional mid-range entry, for a headered payload
+      self_modified: [0x007A, 0x007B]  # optional: bytes the routine rewrites in itself
       comment: "CHRGET fetch routine, copied to zero page at KERNAL init"
 ```
 
@@ -823,8 +824,14 @@ no overlay fallback, a log note only (`docs/smc-inplace-vs-overlay.md` §6). Bec
 "supply the ROM, then re-run" the recovery path, this is analyzer work rather than loader
 work, and the analyzer supports one-shot re-running.
 
+**A destination that was loaded with the program gets no block** (`grm-5c93.7`). A snapshot or a
+booted disk already holds what the copy left there. When those bytes equal the source, not counting
+the `self_modified` addresses, the hint's disassembly, function and comment apply to them in place.
+When they differ anywhere else, the program reused the memory, and the hint is ignored with a log
+note.
+
 **`MapCompiler` fails the build** on an unknown `source`, on `end < start`, on a range that
-escapes its owning region, or on an `entry` outside the range. `memory.regions[]` compiles
+escapes its owning region, or on an `entry` or `self_modified` address outside the range. `memory.regions[]` compiles
 through a key whitelist, so an unvalidated typo would simply vanish from the `.map`; and at
 runtime a bad hint is indistinguishable from the legitimate "no ROM supplied" skip.
 

@@ -56,6 +56,9 @@ memory:
           source_addr: 0xE3A2
           disassemble: true
           create_function: true
+          # BASIC's text pointer is the operand of the routine's own LDA, so a machine that ran
+          # never holds the ROM's bytes here (grm-5c93.7).
+          self_modified: [0x007A, 0x007B]
           comment: "CHRGET fetch routine, copied to zero page at KERNAL init"
     - name: STACK
       start: 0x0100

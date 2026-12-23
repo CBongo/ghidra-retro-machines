@@ -165,24 +165,71 @@ public class DescriptorCopyHintAnalyzerTest extends AbstractBundledLanguageTest 
 		assertEquals(1, program.getMemory().getBlocks().length);
 	}
 
-	/**
-	 * The image of a machine that ran (a snapshot, a booted disk) has bytes at the destination
-	 * already, so the copy goes to an overlay. The analyzer used to throw there (grm-5c93.5).
-	 */
-	@Test
-	public void loadedDestinationGetsACommentedOverlay() throws Exception {
+	/** CHRGET as the KERNAL ROM has it. */
+	private static final String CHRGET_CODE =
+		"e6 7a d0 02 e6 7b ad 60 ea c9 3a b0 0a c9 20 f0 ef 38 e9 30 38 e9 d0 60";
+
+	/** A machine that ran, with {@code loaded} at $0073 and the real routine in the ROM. */
+	private ProgramDB ranWith(String loaded) throws Exception {
 		ProgramBuilder builder = newBuilder();
 		builder.createMemory("PRG_0002", "0x0002", 0xFE);
 		builder.createMemory("KERNAL", "0xE000", 0x2000);
-		setKernalPattern(builder);
-		ProgramDB program = builder.getProgram();
+		builder.setBytes("0xE3A2", CHRGET_CODE);
+		builder.setBytes("0x0073", loaded);
+		return builder.getProgram();
+	}
 
-		assertTrue(apply(program));
+	/** {@link #map()} with the directives machines/c64.yaml has. */
+	private static JsonObject codeMap() {
+		JsonObject map = map();
+		JsonObject hint = map.getAsJsonArray("regions").get(0).getAsJsonObject()
+				.getAsJsonArray("copied_from").get(0).getAsJsonObject();
+		hint.addProperty("disassemble", true);
+		hint.addProperty("create_function", true);
+		hint.add("self_modified", JsonParser.parseString("[122, 123]"));
+		return map;
+	}
 
-		MemoryBlock copy = program.getMemory().getBlock("COPY_0073");
-		assertNotNull(copy);
-		assertTrue("the loaded bytes must stay as they are", copy.isOverlay());
-		assertTrue(copy.getComment(), copy.getComment().startsWith("CHRGET fetch routine -- "));
+	/**
+	 * The image of a machine that ran (a snapshot, a booted disk) holds the copy already, with a
+	 * moved text pointer: it is annotated where it is, with no second home (grm-5c93.7).
+	 */
+	@Test
+	public void loadedCopyIsAnnotatedInPlace() throws Exception {
+		ProgramDB program = ranWith(CHRGET_CODE.replace("ad 60 ea", "ad 00 08"));
+		Address dst = program.getAddressFactory().getAddress("0x0073");
+
+		assertTrue(apply(program, codeMap()));
+
+		assertEquals("no block may be added", 2, program.getMemory().getBlocks().length);
+		assertNotNull(program.getFunctionManager().getFunctionAt(dst));
+		assertEquals("the pointer the machine had", "LDA 0x0800",
+			program.getListing().getInstructionAt(dst.add(6)).toString().replace("$", "0x"));
+		assertEquals("CHRGET fetch routine",
+			program.getListing().getComment(CommentType.PLATE, dst));
+		assertEquals(1, program.getBookmarkManager().getBookmarks(dst).length);
+
+		// What the user undoes stays undone on the next pass.
+		inTx(program, "user work", () -> {
+			program.getFunctionManager().removeFunction(dst);
+			program.getListing().setComment(dst, CommentType.PLATE, null);
+		});
+		assertTrue(apply(program, codeMap()));
+		assertNull(program.getFunctionManager().getFunctionAt(dst));
+		assertNull(program.getListing().getComment(CommentType.PLATE, dst));
+	}
+
+	/** A program that reused CHRGET's memory: the hint is not true of this image. */
+	@Test
+	public void reusedDestinationIsLeftAlone() throws Exception {
+		ProgramDB program = ranWith("a9 37 85 01 4c 00 c0" + CHRGET_CODE.substring(20));
+		Address dst = program.getAddressFactory().getAddress("0x0073");
+
+		assertTrue(apply(program, codeMap()));
+
+		assertEquals(2, program.getMemory().getBlocks().length);
+		assertNull(program.getListing().getInstructionAt(dst));
+		assertEquals(0, program.getBookmarkManager().getBookmarks(dst).length);
 	}
 
 	// ------------------------------------------------------------------

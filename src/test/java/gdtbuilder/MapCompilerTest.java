@@ -314,6 +314,7 @@ public class MapCompilerTest {
 			          entry: 0x0075
 			          disassemble: true
 			          create_function: true
+			          self_modified: [0x007a, 0x007b]
 			          comment: "CHRGET fetch routine"
 			""" + COPY_HINT_TAIL);
 		MapCompiler.main(new String[] { yaml.toString(), map.toString() });
@@ -339,6 +340,8 @@ public class MapCompilerTest {
 			hint.get("create_function").getAsBoolean());
 		assertTrue("copied_from comment was not preserved",
 			"CHRGET fetch routine".equals(hint.get("comment").getAsString()));
+		assertEquals("self_modified was not normalized to numbers", "[122,123]",
+			hint.getAsJsonArray("self_modified").toString());
 		// Numbers, not strings: DescriptorCopyHintAnalyzer calls getAsLong() on all four.
 		for (String key : new String[] { "start", "end", "source_addr", "entry" }) {
 			assertTrue(key + " was emitted as a JSON string, not a number",
@@ -365,6 +368,10 @@ public class MapCompilerTest {
 			        - { name: CHRGET, start: 0x0073, end: 0x008a, source: KERNAL, source_addr: 0xe3a2,
 			            entry: 0x0090 }
 			""", "not inside the copied range");
+		expectCopyHintError(temp, "copy-self-modified-outside", """
+			        - { name: CHRGET, start: 0x0073, end: 0x008a, source: KERNAL, source_addr: 0xe3a2,
+			            self_modified: [0x008b] }
+			""", "self_modified $008B is not inside the copied range");
 	}
 
 	/** grm-p7i: {@code memory.layouts[].when} must name exactly one field, that field must be

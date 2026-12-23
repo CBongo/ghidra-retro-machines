@@ -20,7 +20,6 @@ REALROM block IO1 de00-deff overlay=false init=false x=false
 REALROM block IO2 df00-dfff overlay=false init=false x=false
 REALROM block KERNAL e000-ffff overlay=false init=true x=true
 REALROM block CHARGEN d000-dfff overlay=true init=false x=false
-REALROM block COPY_0073 0073-008a overlay=true init=false x=false
 REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
 REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
@@ -127,8 +126,8 @@ REALROM stage 48a4 - stage 9: LOAD "L1", went on at $48A4
 REALROM stage 48c2 - stage 10: LOAD "L2", went on at $48C2
 REALROM stage 4149 LAB_4147+2 stage 11: entered code the program wrote at $4100-$44FF, went on at $4149 (since overwritten)
 REALROM stage 4100 boot_stage_12 stage 12: entered code the program wrote at $4100-$44FF, went on at $4100
-REALROM count instructions 3082
+REALROM count instructions 3070
 REALROM count functions 206
 REALROM count symbols 261
-REALROM count bookmarks.error 22
+REALROM count bookmarks.error 21
 === REALROM END ===

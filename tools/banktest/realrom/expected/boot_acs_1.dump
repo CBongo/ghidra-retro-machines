@@ -20,7 +20,6 @@ REALROM block IO1 de00-deff overlay=false init=false x=false
 REALROM block IO2 df00-dfff overlay=false init=false x=false
 REALROM block KERNAL e000-ffff overlay=false init=true x=true
 REALROM block CHARGEN d000-dfff overlay=true init=false x=false
-REALROM block COPY_0073 0073-008a overlay=true init=false x=false
 REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
 REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
@@ -104,7 +103,7 @@ REALROM stage 0102 - stage 1: LOAD "*", went on at $0102 (since overwritten)
 REALROM stage 01e2 - stage 3: LOAD "EA", went on at $01E2 (since overwritten)
 REALROM stage 02d0 - stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 0880 entry stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
-REALROM count instructions 2390
+REALROM count instructions 2377
 REALROM count functions 171
 REALROM count symbols 220
 REALROM count bookmarks.error 16

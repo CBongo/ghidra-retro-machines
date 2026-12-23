@@ -20,7 +20,6 @@ REALROM block IO1 de00-deff overlay=false init=false x=false
 REALROM block IO2 df00-dfff overlay=false init=false x=false
 REALROM block KERNAL e000-ffff overlay=false init=true x=true
 REALROM block CHARGEN d000-dfff overlay=true init=false x=false
-REALROM block COPY_0073 0073-008a overlay=true init=false x=false
 REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
 REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
@@ -96,8 +95,8 @@ REALROM plate VIC-II: $D011=1B $D016=08 $D018=14
 REALROM stage 02b8 LAB_02b8 stage 1: LOAD "*", went on at $02B8
 REALROM stage 02d0 - stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 1000 entry stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
-REALROM count instructions 4015
-REALROM count functions 223
-REALROM count symbols 291
-REALROM count bookmarks.error 22
+REALROM count instructions 4016
+REALROM count functions 224
+REALROM count symbols 292
+REALROM count bookmarks.error 21
 === REALROM END ===
