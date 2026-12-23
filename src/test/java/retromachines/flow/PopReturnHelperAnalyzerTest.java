@@ -21,6 +21,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
 import org.junit.Test;
 
 import ghidra.app.cmd.function.CreateFunctionCmd;
@@ -32,6 +36,7 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.FlowOverride;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractBundledLanguageTest;
@@ -106,6 +111,30 @@ public class PopReturnHelperAnalyzerTest extends AbstractBundledLanguageTest {
 	public void declinesBalancedPushPull() throws Exception {
 		// PHA / PHA / PLA / PLA / RTS
 		assertEquals(Boolean.FALSE, recognize("48 48 68 68 60"));
+	}
+
+	/** grm-dxd8: a function deleted since it was collected must not stop the repair of the others. */
+	@Test
+	public void fixBodiesSkipsADeletedFunction() throws Exception {
+		ProgramDB program = freshProgram();
+		builder.setBytes("0xc000", "a9 00 60", true);
+		builder.setBytes("0xc010", "a9 01 a9 02 60", true);
+		int tx = program.startTransaction("test");
+		try {
+			Function gone = program.getFunctionManager()
+					.createFunction(null, addr(0xc000), new AddressSet(addr(0xc000), addr(0xc002)),
+						SourceType.DEFAULT);
+			Function tooShort = program.getFunctionManager()
+					.createFunction(null, addr(0xc010), new AddressSet(addr(0xc010), addr(0xc011)),
+						SourceType.DEFAULT);
+			Set<Function> collected = new LinkedHashSet<>(List.of(gone, tooShort));
+			program.getFunctionManager().removeFunction(addr(0xc000));
+			PopReturnHelperAnalyzer.fixBodies(program, collected, TaskMonitor.DUMMY);
+			assertEquals(new AddressSet(addr(0xc010), addr(0xc014)), tooShort.getBody());
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
 	}
 
 	/** grm-0fzb: the JumpEngine's dispatched target returns to the caller's caller. */

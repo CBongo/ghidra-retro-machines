@@ -35,7 +35,7 @@ REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 30
 REALROM count blocks.overlay 16
 REALROM count instructions 6178
-REALROM count functions 314
+REALROM count functions 313
 REALROM count loaded.bytes 18432
 REALROM count loaded.undefinedBytes 1934
 REALROM count strings 230
@@ -93,6 +93,6 @@ REALROM sample.symbol 4151 case_9 USER_DEFINED primary=false
 REALROM sample.symbol 46ed case_0 USER_DEFINED primary=false
 REALROM sample.symbol 479b case_1 USER_DEFINED primary=false
 REALROM sample.symbol 486c case_2 USER_DEFINED primary=false
-REALROM sample.symbol 491e switch USER_DEFINED primary=false
+REALROM sample.symbol 491e switch USER_DEFINED primary=true
 REALROM sample.symbol.truncated 40 of 369
 === REALROM END ===

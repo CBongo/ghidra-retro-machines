@@ -549,11 +549,16 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		return restored;
 	}
 
+	/**
+	 * Recomputes the bodies of {@code functions}. They were collected before code was changed, and
+	 * each repair can change others, so one that has been deleted since is skipped.
+	 */
 	public static void fixBodies(Program program, Set<Function> functions, TaskMonitor monitor)
 			throws CancelledException {
-		for (Function fn : functions) {
+		for (Function collected : functions) {
 			monitor.checkCancelled();
-			if (!fn.getBody().equals(
+			Function fn = program.getFunctionManager().getFunctionAt(collected.getEntryPoint());
+			if (fn != null && !fn.getBody().equals(
 				CreateFunctionCmd.getFunctionBody(program, fn.getEntryPoint()))) {
 				CreateFunctionCmd.fixupFunctionBody(program, fn, monitor);
 			}
