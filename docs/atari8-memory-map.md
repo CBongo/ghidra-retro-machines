@@ -260,6 +260,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
 | `grm-1.11.7` | Symbol sets from cc65's `atari.inc`: shared ones in `atari8-common.yaml`, one OS's own in `atari800.yaml` and `atarixl-portb.yaml`. The set of DOS cells is limited to what the OS defines (DOSVEC, DOSINI, MEMLO). Done. |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
+| `grm-1.11.12` | `AtariDisplayListAnalyzer`; on the 130XE it places screen memory with `ANTICMAIN` and `XBANK` when port B is known where the list is set. Done. |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
 | `grm-1.11.22` | `atarixl-cart128` and `.car` type 14. Done. |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |

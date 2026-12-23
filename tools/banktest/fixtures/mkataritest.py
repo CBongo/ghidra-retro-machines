@@ -19,6 +19,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                    sector 6 to $3000 through SIOV and jumps there (grm-1.11.21)
   - atariirqtest.xex interrupt handlers installed through SETVBV and by storing a vector
                      (grm-1.11.24), and a timer that must not become code
+  - ataridltest.xex  a display list set through SDLSTL: blank lines, two screen addresses, an
+                     interrupt, a jump over a 1K boundary (grm-1.11.12)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -167,6 +169,18 @@ def irqtest():
             seg(0x2130, bytes.fromhex("a90060")) + seg(RUNAD, word(0x2000)))
 
 
+def dltest():
+    """Runs at $2000. The list at $23F0 jumps to $2420; $2500 is set as a list but is not one."""
+    code = bytes.fromhex(
+        "a9f0" "8d3002" "a923" "8d3102"    # 2000 SDLST = $23F0
+        "a200" "a025" "8e02d4" "8c03d4"    # 200A DLIST = $2500
+        "4c1420")                          # 2014 JMP $2014
+    first = bytes.fromhex("707070" "420040" "0202" "82" "012024")
+    second = bytes.fromhex("5d0050" "0d0d0d" "41f023")
+    return (MARKER + seg(0x2000, code) + seg(0x23F0, first) + seg(0x2420, second) +
+            seg(0x2500, bytes(64)) + seg(RUNAD, word(0x2000)))
+
+
 def cart8():
     rom = bytearray(0x2000)
     rom[0:7] = bytes.fromhex("2010a04c00a0ea")   # A000 JSR $A010 / JMP $A000
@@ -227,6 +241,7 @@ def main():
         ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
     bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
     bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
+    bankgen.write_bytes(outdir, "ataridltest.xex", dltest())
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
     bankgen.write_bytes(outdir, "ataricart128.car", car(14, cart128()))

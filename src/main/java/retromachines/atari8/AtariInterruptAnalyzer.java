@@ -31,7 +31,6 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
-import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.util.exception.CancelledException;
@@ -68,9 +67,6 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 	private static final int SETVBV = 0xE45C;
 	private static final int JSR = 0x20;
 	private static final int JMP = 0x4C;
-	/** How far back the store of a vector's other byte may be. */
-	private static final int PAIR_LOOKBACK = 8;
-
 	/** The vectors that hold code addresses, by the address of their low byte. */
 	private enum Vector {
 		VDSLST(0x0200),
@@ -102,8 +98,7 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 
 		static Vector writtenBy(Instruction in) {
 			for (Vector v : values()) {
-				if (IndirectJumpConstantPointer.isDirectWriteTo(in, v.address) ||
-					IndirectJumpConstantPointer.isDirectWriteTo(in, v.address + 1)) {
+				if (StoredPointer.isWrite(in, v.address)) {
 					return v;
 				}
 			}
@@ -131,7 +126,7 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 			monitor.checkCancelled();
 			Vector v = Vector.writtenBy(in);
 			if (v != null) {
-				seed(program, v, pair(program, v, in, monitor), in, monitor, log);
+				seed(program, v, StoredPointer.completedBy(program, v.address, in, monitor), in, monitor, log);
 			}
 			else if (callsSetvbv(in)) {
 				IndirectJumpConstantPointer.Regs r = IndirectJumpConstantPointer.walkToAddress(program,
@@ -161,32 +156,9 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	/** The address complete in {@code v} once {@code in} has stored its byte, or -1. */
-	private static int pair(Program program, Vector v, Instruction in, TaskMonitor monitor)
-			throws CancelledException {
-		boolean low = IndirectJumpConstantPointer.isDirectWriteTo(in, v.address);
-		Integer value = IndirectJumpConstantPointer.storedConstant(program, in, monitor);
-		if (value == null) {
-			return -1;
-		}
-		Instruction at = in;
-		for (int i = 0; i < PAIR_LOOKBACK; i++) {
-			Address from = at.getFallFrom();
-			at = from == null ? null : program.getListing().getInstructionAt(from);
-			if (at == null || at.getFlowType().isCall()) {
-				return -1;
-			}
-			if (IndirectJumpConstantPointer.isDirectWriteTo(at, low ? v.address + 1 : v.address)) {
-				Integer other = IndirectJumpConstantPointer.storedConstant(program, at, monitor);
-				return other == null ? -1 : low ? other << 8 | value : value << 8 | other;
-			}
-		}
-		return -1;
-	}
-
 	private void seed(Program program, Vector v, int target, Instruction site, TaskMonitor monitor,
 			MessageLog log) {
-		Address entry = target < 0 ? null : locate(program, target, site);
+		Address entry = target < 0 ? null : StoredPointer.locate(program, target, site);
 		if (entry == null || program.getSymbolTable().isExternalEntryPoint(entry)) {
 			return;
 		}
@@ -217,37 +189,6 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 		program.getOptions(Program.PROGRAM_INFO).setString(
 			DescriptorHints.ASYNC_ENTRY_POINTS_PROPERTY,
 			DescriptorHints.formatAsyncEntryPoints(async));
-	}
-
-	/**
-	 * Where the program's own bytes for {@code target} are: beside the code that installs the
-	 * handler, else in the base space, else in the one overlay that has them (RAM under a ROM). Null
-	 * when nothing was loaded there or several overlays have it.
-	 */
-	private static Address locate(Program program, int target, Instruction site) {
-		Address beside = site.getMinAddress().getAddressSpace().getAddress(target);
-		if (loaded(program.getMemory().getBlock(beside))) {
-			return beside;
-		}
-		Address base = program.getAddressFactory().getDefaultAddressSpace().getAddress(target);
-		if (loaded(program.getMemory().getBlock(base))) {
-			return base;
-		}
-		Address found = null;
-		for (MemoryBlock b : program.getMemory().getBlocks()) {
-			if (b.isOverlay() && loaded(b) && target >= b.getStart().getOffset() &&
-				target <= b.getEnd().getOffset()) {
-				if (found != null) {
-					return null;
-				}
-				found = b.getStart().getAddressSpace().getAddress(target);
-			}
-		}
-		return found;
-	}
-
-	private static boolean loaded(MemoryBlock block) {
-		return block != null && block.isInitialized();
 	}
 
 	private static void label(Program program, Vector v, Address entry, MessageLog log) {

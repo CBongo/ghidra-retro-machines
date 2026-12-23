@@ -1,0 +1,93 @@
+FORMAT Atari 8-bit Program language=6502:LE:16:nmos map=machines/atarixl.map
+MACHINE Atari 800XL: the default; no 130XE bank switching found
+SEGMENTS 1 $2000-$2016; 2 $23F0-$23FB; 3 $2420-$2428; 4 $2500-$253F; 5 $02E0-$02E1; RUN $2000
+MAP ZEROPAGE 0000-00ff overlay=false init=false
+MAP STACK 0100-01ff overlay=false init=false
+MAP OS_PAGE2_0200 0200-02df overlay=false init=false
+MAP PRG_02E0 02e0-02e1 overlay=false init=true
+MAP OS_PAGE2_02E2 02e2-02ff overlay=false init=false
+MAP DCB 0300-030b overlay=false init=false
+MAP OS_PAGE3 030c-033f overlay=false init=false
+MAP IOCBS 0340-03bf overlay=false init=false
+MAP OS_PAGE3_HI 03c0-06ff overlay=false init=false
+MAP RAM_MAIN_0700 0700-1fff overlay=false init=false
+MAP PRG_2000 2000-2016 overlay=false init=true
+MAP RAM_MAIN_2017 2017-23ef overlay=false init=false
+MAP PRG_23F0 23f0-23fb overlay=false init=true
+MAP RAM_MAIN_23FC 23fc-241f overlay=false init=false
+MAP PRG_2420 2420-2428 overlay=false init=true
+MAP RAM_MAIN_2429 2429-24ff overlay=false init=false
+MAP PRG_2500 2500-253f overlay=false init=true
+MAP RAM_MAIN_2540 2540-4fff overlay=false init=false
+MAP RAM_5000 5000-57ff overlay=false init=false
+MAP RAM_5800 5800-7fff overlay=false init=false
+MAP RAM_8000 8000-9fff overlay=false init=false
+MAP RAM_A000 a000-bfff overlay=false init=false
+MAP OS_C000 c000-cfff overlay=false init=false
+MAP GTIA d000-d0ff overlay=false init=false
+MAP PBI_D1 d100-d1ff overlay=false init=false
+MAP POKEY d200-d2ff overlay=false init=false
+MAP PIA d300-d3ff overlay=false init=false
+MAP ANTIC d400-d4ff overlay=false init=false
+MAP CCTL d500-d5ff overlay=false init=false
+MAP PBI_D6 d600-d7ff overlay=false init=false
+MAP OS_D800 d800-ffff overlay=false init=false
+MAP BASIC a000-bfff overlay=true init=false
+MAP CART_8000 8000-9fff overlay=true init=false
+MAP CART_A000 a000-bfff overlay=true init=false
+MAP RAM_C000 c000-cfff overlay=true init=false
+MAP RAM_D800 d800-ffff overlay=true init=false
+MAP SELFTEST 5000-57ff overlay=true init=false
+MARK 2000 Info Run address $2000
+FUNC 2000 entry
+FUNC d800 AFP
+FUNC d8e6 FASC
+FUNC d9aa IFP
+FUNC d9d2 FPI
+FUNC da44 ZFR0
+FUNC da46 ZF1
+FUNC da60 FSUB
+FUNC da66 FADD
+FUNC dadb FMUL
+FUNC db28 FDIV
+FUNC dd40 PLYEVL
+FUNC dd89 FLD0R
+FUNC dd8d FLD0P
+FUNC dd98 FLD1R
+FUNC dd9c PLD1P
+FUNC dda7 FST0R
+FUNC ddab FST0P
+FUNC ddb6 FMOVE
+FUNC ddc0 EXP
+FUNC ddcc EXP10
+FUNC decd LOG
+FUNC ded1 LOG10
+FUNC e450 DISKIV
+FUNC e453 DSKINV
+FUNC e456 CIOV
+FUNC e459 SIOV
+FUNC e45c SETVBV
+FUNC e45f SYSVBV
+FUNC e462 XITVBV
+FUNC e465 SIOINV
+FUNC e468 SENDEV
+FUNC e46b INTINV
+FUNC e46e CIOINV
+FUNC e471 BLKBDV
+FUNC e474 WARMSV
+FUNC e477 COLDSV
+FUNC e47a RBLOKV
+FUNC e47d CSOPIV
+FUNC e480 PUPDIV
+FUNC e483 SLFTSV
+FUNC e486 PHENTV
+FUNC e489 PHUNLV
+FUNC e48c PHINIV
+DLIST 23F0 byte[3] | 3 x 8 blank lines
+DLIST 23F3 ANTIC_INSTRUCTION | mode 2: 40-column text, screen memory at $4000
+DLIST 23F6 byte[2] | 2 x mode 2: 40-column text
+DLIST 23F8 byte | mode 2: 40-column text, interrupt
+DLIST 23F9 ANTIC_INSTRUCTION | jump
+DLIST 2420 ANTIC_INSTRUCTION | mode D: 160 x 4 colors, horizontal scroll, screen memory at $5000
+DLIST 2423 byte[3] | 3 x mode D: 160 x 4 colors
+DLIST 2426 ANTIC_INSTRUCTION | wait for vertical blank, then jump

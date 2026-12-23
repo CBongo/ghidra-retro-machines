@@ -148,6 +148,29 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"no code at $2130, which SETVBV only stores as a timer count");
 	}
 
+	private boolean dataRefTo(long from, long to) {
+		return currentProgram.getReferenceManager().getReference(addr(from), addr(to), 0) != null;
+	}
+
+	/** ataridltest (grm-1.11.12): the list is typed and commented, and zeros are not a list. */
+	protected void checkDisplayList() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		for (long a : new long[] { 0x23F0, 0x23F3, 0x23F6, 0x23F8, 0x23F9, 0x2420, 0x2423, 0x2426 }) {
+			var d = currentProgram.getListing().getDefinedDataAt(addr(a));
+			println(String.format("DLIST %04X %s | %s", a, d == null ? "-" : d.getDataType().getName(),
+				eol(a)));
+		}
+		println("=== BANKDUMP END ===");
+		criterion("ATK1:label", hasSymbol(0x23F0, "display_list"), "label display_list at $23F0");
+		criterion("ATK2:screen", dataRefTo(0x23F4, 0x4000) && dataRefTo(0x2421, 0x5000),
+			"$23F4 -> $4000, $2421 -> $5000");
+		criterion("ATK3:jump", dataRefTo(0x23FA, 0x2420) &&
+			currentProgram.getListing().getDefinedDataAt(addr(0x2426)) != null, "$23FA -> $2420");
+		criterion("ATK4:notAList", currentProgram.getListing().getDefinedDataAt(addr(0x2500)) == null,
+			"$2500 is all zeros and never ends");
+	}
+
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */
 	protected void checkCart8() {
 		println("=== BANKDUMP BEGIN ===");

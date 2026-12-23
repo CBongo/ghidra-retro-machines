@@ -87,6 +87,8 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 `$D301` bank switching is tracked on the XL/XE and 130XE, so references resolve to the ROM or RAM
 that is switched in; on a 400/800 nothing is banked. Interrupt handlers set through `SETVBV` or by
 storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
+A display list whose address is stored as constants in `SDLSTL` or `DLISTL` is typed and commented, with references
+to its screen memory; one that a program builds at run time is not.
 Disk images (`.atr`, `.xfd` in the standard sizes, and single-density `.atx`, the format that keeps copy
 protection) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
