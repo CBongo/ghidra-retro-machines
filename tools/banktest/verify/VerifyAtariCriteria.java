@@ -178,7 +178,10 @@ public class VerifyAtariCriteria extends VerifyBase {
 			info("Retro Machines.Initial State"));
 	}
 
-	/** ataricart128 (grm-1.11.22): each call and read resolves to the bank $D500-$D5FF selected. */
+	/**
+	 * ataricart128 (grm-1.11.22): each call and read resolves to the bank $D500-$D5FF selected, and
+	 * so do a jump table there and its handlers (grm-1.11.18).
+	 */
 	protected void checkCart128() {
 		println("=== BANKDUMP BEGIN ===");
 		dumpProgram();
@@ -200,6 +203,9 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATJ3:masked", refTo(0xA00D, "CART_BANK_5", 0x8010, false), refsOf(0xA00D));
 		criterion("ATJ3:home", baseRefCount(0xA015, 0x8000) == 1 && overlayRefCount(0xA015) == 0,
 			refsOf(0xA015));
+		criterion("ATJ5:dispatch", findOverlayRef(0xA063, "CART_BANK_6", 0x8110) != null &&
+			findOverlayRef(0xA063, "CART_BANK_6", 0x8130) != null && overlayRefCount(0xA063) == 3 &&
+			hasInstructionAt("CART_BANK_6", 0x8130), refsOf(0xA063));
 		criterion("ATJ4:nmi", hasFunctionAt(0xA030) && hasSymbol(0xA030, "NMI_handler"),
 			"function and label NMI_handler at $A030");
 	}

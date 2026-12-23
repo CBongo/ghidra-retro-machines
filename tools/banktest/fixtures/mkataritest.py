@@ -198,10 +198,17 @@ def cart128():
         "a900" "8d00d5" "200080"           # A010 bank 0; A015 JSR $8000
         "a9fe" "8d01d3"                    # A018 OS off
         "a930" "8dfaff" "a9a0" "8dfbff"    # A01D NMI vector = $A030
-        "4c27a0")                          # A027 JMP $A027
+        "2050a0" "4c2aa0")                 # A027 JSR $A050; A02A JMP $A02A
     rom[0x1E000:0x1E000 + len(fixed)] = fixed
     rom[0x1E030:0x1E035] = bytes.fromhex("48" "e680" "68" "40")  # A030 PHA / INC $80 / PLA / RTI
     rom[0x1E040] = 0x60                    # A040 INIT: RTS
+    rom[0x1E050:0x1E067] = bytes.fromhex(  # A050 (grm-1.11.18) a jump table in bank 6
+        "a906" "8d00d5" "a581" "0a" "aa"   # bank 6; the number in $81, doubled
+        "bd0081" "8584" "bd0181" "8585" "6c8400")  # A063 JMP ($0084)
+    for i, handler in enumerate((0x8110, 0x8120, 0x8130)):
+        rom[0xC100 + 2 * i:0xC102 + 2 * i] = word(handler)
+        at = 0xC000 + handler - 0x8000
+        rom[at:at + 3] = bytes((0xA9, 0x60 + i, 0x60))
     rom[0x1FFFA:] = word(0xA000) + bytes((0, 0x04)) + word(0xA040)
     return bytes(rom)
 

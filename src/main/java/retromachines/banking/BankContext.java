@@ -37,6 +37,8 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
+import retromachines.apple2.AppleBankingAnalyzer;
+import retromachines.atari8.AtariBankingAnalyzer;
 import retromachines.banking.strategy.BankStrategyRegistry.ConfiguredMechanism;
 import retromachines.banking.BoardDescriptorModel.BoardModel;
 
@@ -145,7 +147,7 @@ public final class BankContext {
 		// The same loader gate and map path the analyzers use; each is the authority on its own.
 		BoardBankAnalyzer analyzer = null;
 		for (BoardBankAnalyzer candidate : List.<BoardBankAnalyzer>of(new NesBankingAnalyzer(),
-			new C64BankingAnalyzer())) {
+			new C64BankingAnalyzer(), new AppleBankingAnalyzer(), new AtariBankingAnalyzer())) {
 			if (candidate.canAnalyze(program)) {
 				analyzer = candidate;
 				break;
@@ -620,6 +622,36 @@ public final class BankContext {
 		catch (AddressOutOfBoundsException e) {
 			return null;
 		}
+	}
+
+	/**
+	 * {@code state} with every field no instruction writes set to its initial value (grm-1.11.18):
+	 * the premise of {@link #baseImageAlwaysRuns}, asked per field. An Apple II program that
+	 * switches the language card but never touches {@code ALTZP} runs with main memory's card, though
+	 * no local walk says so. A field with no mechanism stays unknown, because the hardware may
+	 * change it (the Apple IIe's {@code INTC8ROM}). A bit counts as written when an access changes it
+	 * from 0 or from 1, or leaves it unknown.
+	 */
+	public BankState withUnwrittenFields(BankState state) {
+		int open = 0;
+		for (ConfiguredMechanism cm : mechanisms) {
+			open |= cm.effectMask();
+		}
+		open &= board.mask() & ~state.knownMask();
+		BankState zeros = BankState.fullyKnown(board.mask(), 0);
+		BankState ones = BankState.fullyKnown(board.mask(), board.mask());
+		for (Instruction instr : program.getListing().getInstructions(true)) {
+			if (open == 0) {
+				return state;
+			}
+			if (isMechanismWrite(instr)) {
+				BankState z = BankDataflowEngine.applyDirectSwitch(program, instr, zeros, mechanisms);
+				BankState o = BankDataflowEngine.applyDirectSwitch(program, instr, ones, mechanisms);
+				open &= z.knownMask() & o.knownMask() & ~z.bits() & o.bits();
+			}
+		}
+		return new BankState(state.knownMask() | open,
+			state.bits() | (board.initialState() & open));
 	}
 
 	/** Whether some configured mechanism recognizes {@code instr} as a bank-register write. */

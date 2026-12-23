@@ -56,6 +56,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 import retromachines.banking.BankContext;
+import retromachines.banking.BankState;
 import retromachines.dataflow.CellValueSet;
 import retromachines.flow.FlowEdges;
 import retromachines.dataflow.IndexGuardRecovery;
@@ -350,6 +351,10 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		if (sites.isEmpty()) {
 			return true;
 		}
+		BankContext bankContext = BankContext.forProgram(program);
+		if (bankContext != null) {
+			sites.replaceAll(s -> inSwitchedBank(program, bankContext, s));
+		}
 		Set<Address> tableStarts = new LinkedHashSet<>();
 		for (Site s : sites) {
 			tableStarts.addAll(s.bases());
@@ -422,6 +427,52 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				resolvedTargets + " new target reference(s)");
 		}
 		return true;
+	}
+
+	/**
+	 * {@code site} with its table placed in the bank that is switched in when the load runs, or
+	 * {@code site} unchanged (grm-1.11.18). A program in fixed memory that switches a window and
+	 * then reads a jump table there (Apple II language card, RAM under the Atari OS, a cartridge
+	 * bank) keeps running after the switch, so the bank state at the load names the table's bytes
+	 * without any copy of the routine to corroborate it. Only for a caller the switch leaves in
+	 * place, both loads under a fully known occupant of one initialized overlay block, and a plain
+	 * two-byte entry with no bank table of its own.
+	 */
+	private static Site inSwitchedBank(Program program, BankContext ctx, Site site) {
+		Memory memory = program.getMemory();
+		MemoryBlock caller = memory.getBlock(site.call().getMinAddress());
+		if (caller == null || caller.isOverlay() || site.loLoad() == null ||
+			caller.equals(memory.getBlock(site.table())) ||
+			site.stride() != 2 || site.deferred() || site.bankTable() != null) {
+			return site;
+		}
+		BankState state = ctx.stateBefore(site.loLoad());
+		if (state.knownMask() == 0) {
+			return site; // nothing switched here
+		}
+		state = ctx.withUnwrittenFields(state);
+		Address running = ctx.resolveUnder(state, site.call().getMinAddress());
+		if (running != null && running.getAddressSpace().isOverlaySpace()) {
+			return site; // the switch replaced the caller too
+		}
+		Address lo = ctx.resolveUnder(state, site.table());
+		Address hi = ctx.resolveUnder(state, site.hiTable());
+		MemoryBlock block = lo == null ? null : memory.getBlock(lo);
+		if (hi == null || block == null || !block.isOverlay() || !block.isInitialized() ||
+			!block.equals(memory.getBlock(hi))) {
+			return site;
+		}
+		return new Site(site.call(), site.stub(), lo, hi, site.loLoad(), site.gap(),
+			site.viaJump(), site.switchEntry(), null, site.quadFirst(), site.stride(), null,
+			site.orMask(), site.holes());
+	}
+
+	/** Whether {@link #inSwitchedBank} placed the table: only then is it in an overlay the caller
+	 *  does not run from. */
+	private static boolean placedInSwitchedBank(Site site) {
+		AddressSpace table = site.table().getAddressSpace();
+		return table.isOverlaySpace() &&
+			!table.equals(site.call().getMinAddress().getAddressSpace());
 	}
 
 	/**
@@ -1237,7 +1288,11 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		// caller executes, so the table read is the one the hardware sees. A table in another
 		// banked window belongs to whichever bank is live there -- dbz_datach cc16 reads $8001,Y
 		// right after its own far-call switch, i.e. a per-bank header -- and is declined.
-		MemoryBlock home = memory.getBlock(site.call().getMinAddress());
+		// The exception is a table inSwitchedBank placed: the bank state proves that bank is live.
+		BankContext bankContext = BankContext.forProgram(program);
+		boolean switched = bankContext != null && placedInSwitchedBank(site);
+		MemoryBlock home =
+			memory.getBlock(switched ? site.table() : site.call().getMinAddress());
 		if (home == null || !home.equals(memory.getBlock(site.table()))) {
 			return targets;
 		}
@@ -1251,11 +1306,12 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 		// copy's load never executes after a switch to another bank. When the bank state at the
 		// load maps other memory there, the site is declined; JumpTableBoundAnalyzer's cross-bank
 		// path (grm-pwuh, grm-q4ga) is the one that reads the switched-in copy.
-		BankContext bankContext = BankContext.forProgram(program);
-		if (bankContext != null && site.loLoad() != null &&
+		if (!switched && bankContext != null && site.loLoad() != null &&
 			bankContext.resolve(site.loLoad(), site.table()) != null) {
 			return targets;
 		}
+		BankState atCall = switched ? bankContext.withUnwrittenFields(
+			bankContext.stateBefore(site.call())) : null;
 		int first = 0;
 		int end = MAX_ENTRIES;
 		boolean stated = forcedFirst >= 0;
@@ -1346,6 +1402,12 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			Address target = targetSpace.getAddress(value);
+			if (switched) {
+				// the state that placed the table places its targets; unknown keeps the base address,
+				// which the banked-window rule below declines
+				Address there = bankContext.resolveUnder(atCall, target);
+				target = there == null ? target : there;
+			}
 			MemoryBlock block = memory.getBlock(target);
 			if (block == null || !block.isInitialized() || block.isVolatile()) {
 				if (skipLeading) {
@@ -1353,11 +1415,11 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 				}
 				break; // RAM, I/O or unmapped: not a handler
 			}
-			if (!block.equals(home) && isBanked(program, block)) {
+			if (!block.equals(home) && !(switched && block.isOverlay()) && isBanked(program, block)) {
 				// Which bank is not established by the walk itself; a switch helper fed a
 				// per-entry bank byte can establish it (grm-gipk.36), else the entry is declined.
-				Address placed =
-					resolveSwitchedTarget(program, site, planar, first, i, target);
+				Address placed = switched ? bankContext.resolveUnder(atCall, target)
+						: resolveSwitchedTarget(program, site, planar, first, i, target);
 				MemoryBlock placedBlock = placed == null ? null : memory.getBlock(placed);
 				if (placedBlock == null || !placedBlock.isInitialized() ||
 					placedBlock.isVolatile()) {

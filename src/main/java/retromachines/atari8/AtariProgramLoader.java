@@ -430,6 +430,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			info.setString(MACHINE_EVIDENCE_PROPERTY,
 				choice.machine().display + ": " + choice.rule());
 			info.setString(SEGMENTS_PROPERTY, describe(parsed));
+			info.setString(DescriptorHints.FIXED_AFTER_INIT_MASK_PROPERTY,
+				Integer.toString(cartridgeFields(map)));
 			if (parsed.cart() != null) {
 				info.setString(DescriptorHints.INITIAL_STATE_PROPERTY,
 					map.getAsJsonObject("banking").get("initial_state").getAsString());
@@ -460,6 +462,25 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 				gdtMgr.close();
 			}
 		}
+	}
+
+	/**
+	 * The state bits that say which cartridge is present. No code writes them, so they hold their
+	 * initial value everywhere, and without this no address at $8000-$BFFF resolves to an occupant
+	 * from a local walk ({@link retromachines.banking.BankContext}, bead grm-1.11.18).
+	 */
+	private static int cartridgeFields(JsonObject map) {
+		int mask = 0;
+		int bit = 0;
+		for (JsonElement e : map.getAsJsonObject("banking").getAsJsonArray("state")) {
+			JsonObject field = e.getAsJsonObject();
+			String name = field.get("name").getAsString();
+			if (name.equals("CARTA") || name.equals("CART8")) {
+				mask |= 1 << bit;
+			}
+			bit += field.get("bits").getAsInt();
+		}
+		return mask;
 	}
 
 	/** The banks that are not at $8000 at power-up; {@link #planSlices} places what is there then. */
