@@ -29,7 +29,8 @@ import java.util.Arrays;
  * predictable (C64 loaders use them, grm-5c93.1); {@code ANE} ($8B), {@code LXA} ($AB) and the
  * {@code JAM} opcodes end the run even then. Decimal-mode {@code ADC}/{@code SBC} follow the NMOS flag behaviour, {@code JMP
  * ($xxFF)} reads its high byte from the start of the same page, and the stack wraps inside page 1.
- * There is no cycle counting and no interrupt. Bits 4 and 5 of {@code P} are kept as written.
+ * There is no cycle counting; a caller that models interrupts decides when to call {@link
+ * #interrupt(int)}. Bits 4 and 5 of {@code P} are kept as written.
  * <p>
  * Hooks are the caller's: look at {@link #pc()} before each {@link #step()} and, to replace a
  * routine, do the work and call {@link #rts()}.
@@ -207,6 +208,20 @@ public final class Nmos6502 {
 		int lo = pull();
 		int hi = pull();
 		pc = ((hi << 8 | lo) + 1) & 0xFFFF;
+	}
+
+	/**
+	 * Take an interrupt now: push {@code PC} and {@code P} (with the B bit clear), set {@code I} and
+	 * go where the vector points. The caller checks {@code I} first for an IRQ.
+	 *
+	 * @param vector {@code $FFFE} for an IRQ, {@code $FFFA} for an NMI
+	 */
+	public void interrupt(int vector) {
+		push(pc >> 8);
+		push(pc & 0xFF);
+		push(p & ~0x10 | 0x20);
+		p |= I;
+		pc = bus.read(vector) | bus.read(vector + 1) << 8;
 	}
 
 	/** True when the opcode is a documented one that {@link #step()} runs (not BRK). */

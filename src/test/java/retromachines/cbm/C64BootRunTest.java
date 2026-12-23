@@ -22,6 +22,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Assume;
@@ -115,6 +116,82 @@ public class C64BootRunTest {
 		assertEquals(C64BootRun.StageKind.WRITTEN_CODE, s.get(1).kind());
 		assertEquals(0xC000, s.get(1).entry());
 		assertTrue(r.stop(), r.stop().contains("$C003"));
+	}
+
+	private static byte[] disk(byte[] prg) {
+		return new D64ImageTest.Builder(D64Image.SIZE_35).file(0x82, bytes('B', 'O', 'O', 'T'), prg)
+				.img;
+	}
+
+	/** 10 SYS2061 followed by {@code code} at $080D. */
+	private static byte[] sysDisk(int... code) {
+		byte[] head = bytes(0x01, 0x08, 0x0B, 0x08, 10, 0, 0x9E, '2', '0', '6', '1', 0, 0, 0);
+		byte[] prg = Arrays.copyOf(head, head.length + code.length);
+		System.arraycopy(bytes(code), 0, prg, head.length, code.length);
+		return disk(prg);
+	}
+
+	/** The KERNAL's own timer interrupt moves the jiffy clock. */
+	@Test
+	public void theJiffyClockRuns() throws IOException {
+		// 080D: LDA $A2 / 080F: CMP $A2 / BEQ $080F / BRK
+		C64BootRun.Result r = machine(sysDisk(0xA5, 0xA2, 0xC5, 0xA2, 0xF0, 0xFC, 0x00)).run(99,
+			C64BootRun.DEFAULT_STEPS);
+		assertTrue(r.stop(), r.stop().contains("opcode $00 at $0813"));
+	}
+
+	/** A raster handler the program copied to $C000 runs, and is not where the boot "went on". */
+	@Test
+	public void aRasterHandlerRunsWithoutMakingAStage() throws IOException {
+		C64BootRun m = machine(sysDisk(
+			0x78, // 080D SEI
+			0xA2, 39, 0xBD, 0x40, 0x08, 0x9D, 0x00, 0xC0, 0xCA, 0x10, 0xF7, // copy $0840 to $C000
+			0xA9, 0x7F, 0x8D, 0x0D, 0xDC, // 0819 LDA #$7F / STA $DC0D
+			0xA9, 0x00, 0x8D, 0x14, 0x03, 0xA9, 0xC0, 0x8D, 0x15, 0x03, // 081E $0314 = $C000
+			0xA9, 0x01, 0x8D, 0x1A, 0xD0, // 0828 LDA #$01 / STA $D01A
+			0xA9, 0x1B, 0x8D, 0x11, 0xD0, // 082D line $037, not the KERNAL's $137, which NTSC lacks
+			0xA9, 0x00, 0x85, 0xFB, 0x58, // 0832 LDA #0 / STA $FB / CLI
+			0xA5, 0xFB, 0xC9, 0x03, 0xD0, 0xFA, 0x00, 0xEA, 0xEA, // 0837 until $FB is 3 / BRK
+			// 0840: INC $FB / LDA #1 / STA $D019 / JMP $EA81
+			0xE6, 0xFB, 0xA9, 0x01, 0x8D, 0x19, 0xD0, 0x4C, 0x81, 0xEA));
+		C64BootRun.Result r = m.run(99, C64BootRun.DEFAULT_STEPS);
+		print(r);
+		assertTrue(r.stop(), r.stop().contains("opcode $00 at $083D"));
+		assertEquals(1, r.stages().size());
+		assertEquals(3, m.ram()[0xFB]);
+	}
+
+	/** An interrupt does not hide a wait that never ends. */
+	@Test
+	public void aDeadLoopIsStillNoticedWithInterruptsOn() throws IOException {
+		C64BootRun.Result r = machine(sysDisk(0xA5, 0xFB, 0x4C, 0x0D, 0x08)).run(99,
+			C64BootRun.DEFAULT_STEPS);
+		assertTrue(r.stop(), r.stop().contains("waiting in a loop at $08"));
+	}
+
+	/** A file loaded over the IRQ vector starts itself: there the handler is where it went on. */
+	@Test
+	public void aFileOverTheIrqVectorTakesOver() throws IOException {
+		byte[] prg = new byte[2 + 0x316 - 0x2A7];
+		System.arraycopy(bytes(0xA7, 0x02, 0xEE, 0x20, 0xD0, 0x00), 0, prg, 0, 6); // INC $D020 / BRK
+		int vectors = 2 + 0x300 - 0x2A7;
+		System.arraycopy(bytes(0x8B, 0xE3, 0x83, 0xA4, 0x7C, 0xA5, 0x1A, 0xA7, 0xE4, 0xA7, 0x86,
+			0xAE, 0, 0, 0, 0, 0x4C, 0x48, 0xB2, 0, 0xA7, 0x02), 0, prg, vectors, 0x16);
+		C64BootRun.Result r = machine(disk(prg)).run(99, C64BootRun.DEFAULT_STEPS);
+		print(r);
+		assertEquals(1, r.stages().size());
+		assertEquals(C64BootRun.StageKind.LOAD, r.stages().get(0).kind());
+		assertEquals(0x2A7, r.stages().get(0).entry());
+		assertTrue(r.stop(), r.stop().contains("opcode $00 at $02AA"));
+	}
+
+	/** Seven Cities counts frames in its raster handler: its title waits at $103A for $14. */
+	@Test
+	public void sevenCitiesTitleCountsFrames() throws IOException {
+		C64BootRun m = machine(realDisk("7CITIES1.D64"));
+		C64BootRun.Result r = m.run(99, 12_000_000);
+		assertTrue(r.stop(), r.stop().contains("instruction budget"));
+		assertTrue("frames counted", (m.ram()[0x13] & 0xFF) >= 4);
 	}
 
 	@Test

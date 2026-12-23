@@ -26,7 +26,7 @@ REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
 REALROM info Banking = %111/NONE
 REALROM info Banking.Windows = $8000=RAM $A000=BASIC $D000=IO $E000=KERNAL
-REALROM info Boot.Instructions = 2565269
+REALROM info Boot.Instructions = 3802428
 REALROM info Boot.Stage01 = stage 1: LOAD "*", went on at $0102
 REALROM info Boot.Stage02 = stage 2: drive 8 runs delivered code at drive $0745 (M-E: M-EE<07>)
 REALROM info Boot.Stage03 = stage 3: LOAD "EA", went on at $01E2
@@ -34,7 +34,7 @@ REALROM info Boot.Stage04 = stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM info Boot.Stage05 = stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM info Boot.Stages = 5
 REALROM info Boot.Stop = stopped after stage 5 as asked (the program moved the drive head itself, usually to check for an original disk; that check was assumed to pass)
-REALROM info CIA1.CRA = $11
+REALROM info CIA1.CRA = $01
 REALROM info CIA1.CRB = $08
 REALROM info CIA1.DDRA = $FF
 REALROM info CIA1.DDRB = $00
@@ -43,8 +43,8 @@ REALROM info CIA1.LatchA = $4295
 REALROM info CIA1.LatchB = $0000
 REALROM info CIA1.ORA = $7F
 REALROM info CIA1.ORB = $00
-REALROM info CIA1.TA = $4295
-REALROM info CIA1.TB = $0000
+REALROM info CIA1.TA = $05E3
+REALROM info CIA1.TB = $FFFF
 REALROM info CIA2.CRA = $08
 REALROM info CIA2.CRB = $08
 REALROM info CIA2.DDRA = $3F
@@ -54,10 +54,10 @@ REALROM info CIA2.LatchA = $0000
 REALROM info CIA2.LatchB = $0000
 REALROM info CIA2.ORA = $D7
 REALROM info CIA2.ORB = $00
-REALROM info CIA2.TA = $0000
-REALROM info CIA2.TB = $0000
+REALROM info CIA2.TA = $FFFF
+REALROM info CIA2.TB = $FFFF
 REALROM info CPU.A = $C2
-REALROM info CPU.P = $B0
+REALROM info CPU.P = $A0
 REALROM info CPU.PC = $0880
 REALROM info CPU.SP = $FF
 REALROM info CPU.X = $09
@@ -80,10 +80,10 @@ REALROM info Port.Data = $37
 REALROM info Port.Effective = $07
 REALROM info Source = disk-boot
 REALROM info VIC.Bank = $0000
-REALROM info VIC.D011 = $9B
+REALROM info VIC.D011 = $1B
 REALROM info VIC.D016 = $08
 REALROM info VIC.D018 = $14
-REALROM info VIC.Regs = 00000000000000000000000000000000009B370000000800140F0000000000000F060102030400010203040506074C
+REALROM info VIC.Regs = 00000000000000000000000000000000001B370000000800140F0000000000000F060102030400010203040506074C
 REALROM entry 0880 fn=true op=NOP
 REALROM plate C64 after booting this disk (LOAD"*",8,1 and RUN)
 REALROM plate stage 1: LOAD "*", went on at $0102
@@ -92,16 +92,16 @@ REALROM plate stage 3: LOAD "EA", went on at $01E2
 REALROM plate stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM plate stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM plate Stopped: stopped after stage 5 as asked (the program moved the drive head itself, usually to check for an original disk; that check was assumed to pass)
-REALROM plate PC=$0880 A=C2 X=09 Y=03 SP=FF P=B0
+REALROM plate PC=$0880 A=C2 X=09 Y=03 SP=FF P=A0
 REALROM plate $00 (DDR)=2F $01 (data)=37
 REALROM plate Banked in at capture: port %111: $A000=BASIC $D000=IO $E000=KERNAL
-REALROM plate The RAM image is what the boot left there. Interrupts, timing and the drive's own CPU are not modelled.
-REALROM plate CIA1: TA=4295 (latch 4295) TB=0000 (latch 0000) CRA=11 CRB=08 IER=01
-REALROM plate CIA2: TA=0000 (latch 0000) TB=0000 (latch 0000) CRA=08 CRB=08 IER=00
+REALROM plate The RAM image is what the boot left there. Timing is only rough, and NMIs and the drive's own CPU are not modelled.
+REALROM plate CIA1: TA=05E3 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=01
+REALROM plate CIA2: TA=FFFF (latch 0000) TB=FFFF (latch 0000) CRA=08 CRB=08 IER=00
 REALROM plate $DD00&3=3: VIC bank $0000
-REALROM plate VIC-II: $D011=9B $D016=08 $D018=14
+REALROM plate VIC-II: $D011=1B $D016=08 $D018=14
 REALROM stage 0102 - stage 1: LOAD "*", went on at $0102 (since overwritten)
-REALROM stage 01e2 - stage 3: LOAD "EA", went on at $01E2
+REALROM stage 01e2 - stage 3: LOAD "EA", went on at $01E2 (since overwritten)
 REALROM stage 02d0 - stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 0880 entry stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM count instructions 2390

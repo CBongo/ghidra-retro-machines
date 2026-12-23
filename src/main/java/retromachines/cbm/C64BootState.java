@@ -74,8 +74,8 @@ final class C64BootState implements C64MachineState {
 
 	@Override
 	public String memoryNote() {
-		return "The RAM image is what the boot left there. Interrupts, timing and the drive's own " +
-			"CPU are not modelled.";
+		return "The RAM image is what the boot left there. Timing is only rough, and NMIs and the " +
+			"drive's own CPU are not modelled.";
 	}
 
 	@Override
@@ -126,15 +126,17 @@ final class C64BootState implements C64MachineState {
 		return Cart.NONE;
 	}
 
-	/** The registers as the program last wrote them; the timers do not run, so they hold the latch. */
+	/** The ports and latches as the program last wrote them, the timers as they stood. */
 	@Override
 	public Cia cia(String name) {
-		int b = name.equals("CIA1") ? 0xDC00 : 0xDD00;
+		boolean first = name.equals("CIA1");
+		int b = first ? 0xDC00 : 0xDD00;
+		C64BootCia timers = run.cia(first ? 1 : 2);
 		int latchA = run.ioRegister(b + 4) | run.ioRegister(b + 5) << 8;
 		int latchB = run.ioRegister(b + 6) | run.ioRegister(b + 7) << 8;
 		return new Cia(run.ioRegister(b), run.ioRegister(b + 1), run.ioRegister(b + 2),
-			run.ioRegister(b + 3), latchA, latchB, run.ioRegister(b + 14), run.ioRegister(b + 15),
-			latchA, latchB, run.ioRegister(b + 13));
+			run.ioRegister(b + 3), timers.count(0), timers.count(1), timers.control(0),
+			timers.control(1), latchA, latchB, timers.mask());
 	}
 
 	@Override

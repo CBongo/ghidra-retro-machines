@@ -37,8 +37,15 @@ import retromachines.cpu.Nmos6502;
  * the number of stages asked for, or earlier at the first thing it cannot model; {@link
  * Result#stop()} always says which.
  * <p>
- * <b>Not modelled:</b> interrupts, cycle timing (CIA timers return a rough count), and the drive's
- * own CPU. A program that drives the serial lines itself needs that CPU, so the run ends there.
+ * <b>Interrupts.</b> An NTSC machine's CIA 1 timers and raster line interrupt the program (bead
+ * grm-5c93.8). Every instruction counts as {@value #CYCLES_PER_STEP} cycles, so they come at about
+ * the right rate and not at an exact place. A handler does not make a stage, however new its code,
+ * unless a {@code LOAD} just replaced the KERNAL's IRQ vector: that is how some disks start
+ * themselves. One that has not returned after {@value #HANDLER_LIMIT} instructions counts as the
+ * program itself.
+ * <p>
+ * <b>Not modelled:</b> exact timing, NMIs, and the drive's own CPU. A program that drives the serial
+ * lines itself needs that CPU, so the run ends there.
  */
 @SuppressWarnings("OperatorPrecedence") // address and flag arithmetic, as in Nmos6502
 final class C64BootRun implements Nmos6502.Bus {
@@ -107,6 +114,14 @@ final class C64BootRun implements Nmos6502.Bus {
 	private static final int KEY_POLL_LIMIT = 20_000;
 	/** Smaller written runs are a program patching itself, not a new piece of code. */
 	private static final int MIN_WRITTEN_RUN = 32;
+	/** The average 6502 instruction takes a little under four cycles. */
+	private static final int CYCLES_PER_STEP = 4;
+	private static final int CYCLES_PER_LINE = 65;
+	private static final int LINES = 263;
+	/** Several frames of instructions: more than a handler that means to return ever takes. */
+	private static final int HANDLER_LIMIT = 50_000;
+	private static final int IRQ_VECTOR = 0x314;
+	private static final int VIC_IRQ_MASK = 0xD01A;
 	private static final int C = 0x01, Z = 0x02, I = 0x04, N = 0x80;
 
 	private final byte[] kernal;
@@ -122,7 +137,15 @@ final class C64BootRun implements Nmos6502.Bus {
 	private int ddr;
 	private int port;
 	private int serialLines;
+	private final C64BootCia cia1 = new C64BootCia();
+	private final C64BootCia cia2 = new C64BootCia();
+	private int lineCycles;
 	private int raster;
+	private int rasterFlag;
+	/** The stack pointer when the running interrupt handler was entered, or -1 outside one. */
+	private int handlerStack = -1;
+	private int handlerSteps;
+	private boolean pushingInterrupt;
 	private int typed;
 	private int keyPolls;
 	private int deliveriesSeen;
@@ -197,6 +220,7 @@ final class C64BootRun implements Nmos6502.Bus {
 		int back2 = -1;
 		int spin = 0;
 		while (stop == null) {
+			interrupts();
 			int pc = cpu.pc();
 			beforeInstruction(pc);
 			if (stop != null) {
@@ -215,15 +239,18 @@ final class C64BootRun implements Nmos6502.Bus {
 				stop = "cancelled";
 				break;
 			}
-			spin = pc == back1 || pc == back2 ? spin + 1 : 0;
-			if (spin > SPIN_LIMIT) {
-				stop = String.format(Locale.ROOT, "waiting in a loop at $%04X for something not " +
-					"modelled (an interrupt, a key or the drive)", pc);
-				break;
+			if (handlerStack < 0) { // an interrupt does not end the wait it interrupts
+				spin = pc == back1 || pc == back2 ? spin + 1 : 0;
+				if (spin > SPIN_LIMIT) {
+					stop = String.format(Locale.ROOT, "waiting in a loop at $%04X for something " +
+						"not modelled (a key, the drive or an NMI)", pc);
+					break;
+				}
+				back2 = back1;
+				back1 = pc;
 			}
-			back2 = back1;
-			back1 = pc;
 			steps++;
+			tick();
 			if (kernalVisible() && pc >= 0xE000 && serialHook(pc)) {
 				if (dos.unmodelled() != null) {
 					stop = "the drive was asked for something not modelled: " + dos.unmodelled();
@@ -238,7 +265,10 @@ final class C64BootRun implements Nmos6502.Bus {
 		}
 		if (timerReadAt >= 0) {
 			stop += String.format(Locale.ROOT,
-				" (the program read a CIA timer at $%04X; timing is not modelled)", timerReadAt);
+				" (the program read a CIA timer at $%04X; timing is only rough)", timerReadAt);
+		}
+		if (cia2.mask() != 0) {
+			stop += " (the program enabled NMIs from CIA 2, which are not modelled)";
 		}
 		if (dos.headMoved()) {
 			stop += " (the program moved the drive head itself, usually to check for an original " +
@@ -270,9 +300,50 @@ final class C64BootRun implements Nmos6502.Bus {
 		return port;
 	}
 
-	/** The last value written to an I/O register {@code $D000-$DFFF}; the mask for a CIA's ICR. */
+	/** The last value written to an I/O register {@code $D000-$DFFF}. */
 	int ioRegister(int addr) {
 		return io[addr & 0xFFF] & 0xFF;
+	}
+
+	/** The timers and interrupt mask of CIA 1 or 2. */
+	C64BootCia cia(int number) {
+		return number == 1 ? cia1 : cia2;
+	}
+
+	// ------------------------------------------------------------------
+	// Time and interrupts
+	// ------------------------------------------------------------------
+
+	/** Let one instruction's time pass. */
+	private void tick() {
+		cia1.tick(CYCLES_PER_STEP);
+		cia2.tick(CYCLES_PER_STEP);
+		lineCycles += CYCLES_PER_STEP;
+		if (lineCycles >= CYCLES_PER_LINE) {
+			lineCycles -= CYCLES_PER_LINE;
+			raster = (raster + 1) % LINES;
+			if (raster == (ioRegister(0xD012) | (ioRegister(0xD011) & 0x80) << 1)) {
+				rasterFlag = 1;
+			}
+		}
+	}
+
+	/** Notice the end of a running handler, and enter one when an interrupt is due. */
+	private void interrupts() {
+		if (handlerStack >= 0 && (cpu.s() >= handlerStack || ++handlerSteps > HANDLER_LIMIT)) {
+			handlerStack = -1;
+		}
+		boolean due = cia1.interrupt() || (rasterFlag & ioRegister(VIC_IRQ_MASK)) != 0;
+		if (!due || (cpu.p() & I) != 0) {
+			return;
+		}
+		if (handlerStack < 0) {
+			handlerStack = cpu.s();
+			handlerSteps = 0;
+		}
+		pushingInterrupt = true;
+		cpu.interrupt(0xFFFE);
+		pushingInterrupt = false;
 	}
 
 	// ------------------------------------------------------------------
@@ -338,7 +409,7 @@ final class C64BootRun implements Nmos6502.Bus {
 	/** The running instruction is the KERNAL LOAD's {@code STA ($AE),Y}; PC is already past it. */
 	private boolean isLoadStore() {
 		int at = cpu.pc() - 2;
-		return loading && at >= 0xE000 && kernalVisible() && (kernal[at - 0xE000] & 0xFF) == 0x91 &&
+		return loading && !pushingInterrupt && at >= 0xE000 && kernalVisible() && (kernal[at - 0xE000] & 0xFF) == 0x91 &&
 			(kernal[at - 0xE000 + 1] & 0xFF) == 0xAE;
 	}
 
@@ -349,11 +420,13 @@ final class C64BootRun implements Nmos6502.Bus {
 				case 0x11 -> {
 					return last & 0x7F | raster >> 1 & 0x80;
 				}
-				case 0x12 -> { // each read is a line later, so a wait for a line ends
-					raster = (raster + 1) % 312;
+				case 0x12 -> {
 					return raster & 0xFF;
 				}
-				case 0x19, 0x1E, 0x1F -> {
+				case 0x19 -> {
+					return 0x70 | rasterFlag | (rasterFlag & ioRegister(VIC_IRQ_MASK)) << 7;
+				}
+				case 0x1E, 0x1F -> {
 					return 0;
 				}
 				default -> {
@@ -376,20 +449,22 @@ final class C64BootRun implements Nmos6502.Bus {
 			int dir = io[addr & 0xFF0 | reg + 2] & 0xFF;
 			return (out & dir | ~dir) & 0xFF; // idle lines and no key pressed read high
 		}
-		if (reg >= 4 && reg < 8) {
-			if (cpu.pc() < 0xE000 || !kernalVisible()) {
-				timerReadAt = timerReadAt < 0 ? cpu.pc() : timerReadAt;
-			}
-			int count = (int) ~(steps * 3);
-			return (reg & 1) == 0 ? count & 0xFF : count >> 8 & 0xFF;
+		if (reg >= 4 && reg < 8 && (cpu.pc() < 0xE000 || !kernalVisible())) {
+			timerReadAt = timerReadAt < 0 ? cpu.pc() : timerReadAt;
 		}
-		return reg == 0x0D ? 0 : last;
+		return isTimerRegister(reg) ? cia(addr < 0xDD00 ? 1 : 2).read(reg) : last;
+	}
+
+	private static boolean isTimerRegister(int reg) {
+		return reg >= 4 && reg < 8 || reg >= 0x0D;
 	}
 
 	private void writeIo(int addr, int value) {
-		if ((addr & 0xFE0F) == 0xDC0D) { // the interrupt mask: bit 7 says set or clear the others
-			int mask = io[addr & 0xFFF] & 0x1F;
-			value = (value & 0x80) != 0 ? mask | (value & 0x1F) : mask & ~value;
+		if (addr >= 0xDC00 && addr < 0xDE00 && isTimerRegister(addr & 0x0F)) {
+			cia(addr < 0xDD00 ? 1 : 2).write(addr & 0x0F, value);
+		}
+		if (addr < 0xD400 && (addr & 0x3F) == 0x19) {
+			rasterFlag &= ~value; // writing a 1 acknowledges
 		}
 		io[addr & 0xFFF] = (byte) value;
 		if ((addr & 0xFF0F) == 0xDD00) {
@@ -419,9 +494,16 @@ final class C64BootRun implements Nmos6502.Bus {
 			inRom = true;
 			return;
 		}
-		if (loading && loaded[pc]) { // the file overwrote a vector and took over during its own LOAD
-			loading = false;
+		// In a handler, only a file that replaced the IRQ vector is taking over; other handlers return.
+		boolean handler = handlerStack >= 0;
+		if ((handler ? (loading || loadPending) && loaded[IRQ_VECTOR] : loading) && loaded[pc]) {
+			loading = false; // the file overwrote a vector and took over during its own LOAD
 			loadPending = true;
+			handler = false;
+			handlerStack = -1;
+		}
+		if (handler) {
+			return;
 		}
 		if (loadPending) {
 			loadPending = false;

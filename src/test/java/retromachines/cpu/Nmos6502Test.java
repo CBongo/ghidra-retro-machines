@@ -87,6 +87,25 @@ public class Nmos6502Test {
 	}
 
 	@Test
+	public void interruptPushesAndRtiReturns() {
+		load(0xFFFE, 0x00, 0x30);
+		load(0x3000, 0x40); // RTI
+		run(3, 0xA2, 0xFF, 0x9A, 0x38, 0xEA); // LDX #$FF TXS SEC
+		cpu.setP((cpu.p() & ~0x04) | 0x10);
+		cpu.interrupt(0xFFFE);
+		assertEquals(0x3000, cpu.pc());
+		assertTrue(flag(0x04));
+		assertEquals(0x02, ram[0x1FF]);
+		assertEquals(0x04, ram[0x1FE]);
+		assertEquals("B is clear on the stack", 0x20, ram[0x1FD] & 0x30);
+		assertTrue(cpu.step());
+		assertEquals(0x204, cpu.pc());
+		assertEquals(0xFF, cpu.s());
+		assertFalse(flag(0x04));
+		assertTrue(flag(0x01));
+	}
+
+	@Test
 	public void binarySbcBorrows() {
 		run(3, 0x38, 0xA9, 0x00, 0xE9, 0x01); // SEC LDA #0 SBC #1
 		assertEquals(0xFF, cpu.a());
