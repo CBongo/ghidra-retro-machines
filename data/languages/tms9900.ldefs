@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/language_definitions.rxg -->
+
+<language_definitions>
+
+  <language processor="TMS9900"
+            endian="big"
+            size="16"
+            variant="retro"
+            version="1.0"
+            slafile="tms9900.sla"
+            processorspec="tms9900.pspec"
+            id="TMS9900:BE:16:retro">
+    <description>Texas Instruments TMS9900 (TI-99/4A); workspace registers modelled as a register file, or exactly as RAM (context wsRam)</description>
+    <compiler name="default" spec="tms9900.cspec" id="default"/>
+  </language>
+
+</language_definitions>

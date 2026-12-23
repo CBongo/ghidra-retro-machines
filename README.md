@@ -119,7 +119,7 @@ Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#
 
 ## Language modules
 
-Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700 or usable
+Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700, TMS9900 or usable
 65816, so the extension bundles its own processor languages ([`data/languages/`](data/languages/)):
 
 | Language id | For | Why it exists |
@@ -130,6 +130,7 @@ Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700 
 | `6502:LE:16:65c02` | Apple IIc, enhanced IIe | 65SC02 opcode set with corrected ADC/SBC and 65C02 decimal mode |
 | `65816:LE:24:retro` | SNES main CPU | Vendored table with M/X width modelling |
 | `SPC700:LE:16:retro` | SNES sound co-processor | Vendored decode table, p-code rewritten and checked against the SingleStepTests vectors |
+| `TMS9900:BE:16:retro` | TI-99/4A | Ghidra has none. The workspace registers are modelled as a register file, so C has parameters and results; the context field `wsRam` switches to the exact model, where they are RAM at WP. No loader uses it yet |
 | `6502:LE:16:undoc`, `6502:LE:16:2a03undoc`, `6510:LE:16:undoc` | any of the above | Opt-in undocumented-opcode variants (`SLO`, `LAX`, `SAX`, `DCP`, ...) |
 
 The undocumented-opcode variants are deliberately not the default: once all 256 opcode bytes
@@ -302,8 +303,8 @@ Open epics, in no strict order:
   binary load file (`.xex`) loader, `$D301` bank tracking and `.atr` disk images ship. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
-- **TI-99/4A** (`grm-1.12`): planned. It needs two new languages, the TMS9900 CPU and GPL, the
-  bytecode most cartridges keep in GROM.
+- **TI-99/4A** (`grm-1.12`): started. The TMS9900 language ships; next are the machine descriptor,
+  a cartridge loader, and a second language for GPL, the bytecode most cartridges keep in GROM.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch
   cases, then the IIgs.
 - **Board-level banking** (`grm-5tl`, `grm-mej`): deferred bank requests (a bank number

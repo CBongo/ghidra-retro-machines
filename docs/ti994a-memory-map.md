@@ -80,6 +80,28 @@ unknown WP costs a repair and not the whole routine. Mode 0 is the exact one: th
    `grm-1.12.11`. An idea: context at the `BLWP` that marks the registers its callee writes.
 4. **A computed pointer into the workspace.** Not detectable in general. Not modelled.
 
+### As built (`grm-1.12.2`)
+
+`data/languages/tms9900.slaspec`, id `TMS9900:BE:16:retro`. The prototype's modes became two context
+bits, so that a new Program is in the readable model with nothing set:
+
+| Prototype mode | Context | Notes |
+|---|---|---|
+| 2, register file | `wsRam=0`, `wsAlt=0` | the default |
+| 3, second register file | `wsRam=0`, `wsAlt=1` | `noflow`: it covers the addresses it is set on |
+| 0, RAM at WP | `wsRam=1` | flows; use it for emulation |
+
+- `sal`/`sab`/`sar` and `dal`/`dab`/`dar` mark an aliased operand as in the prototype. `cwp` is the
+  known WP, 0 where it is not known.
+- In the register-file models `BLWP` and `XOP` do not store the caller's WP, PC and ST anywhere.
+- `JH` and `JLE` leave out the manual's EQ test in the register-file models. It is redundant after a
+  comparison, and the decompiler would print it every time. It matters only after `TB`, `COC` or
+  `CZC`, which change EQ alone.
+- R0 to R9 are declared as inputs. A call that only passes its caller's registers through still
+  shows no arguments until the callee has a signature.
+- **For `grm-1.12.11`:** a call made in the second workspace is still taken to use R0-R9 and to
+  return R0 of the first. It needs a second prototype in the compiler spec, on X0-X9.
+
 ### Rules for the language bead
 
 - The current WP is also a context field, set by `LWPI` with `globalset` so that it follows the

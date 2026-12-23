@@ -1,0 +1,553 @@
+# Sleigh specification for the Texas Instruments TMS9900 (TI-99/4A), language id
+# TMS9900:BE:16:retro (bead grm-1.12.2). Written for this project; no code is taken from another
+# module. The register model is decided in docs/ti994a-memory-map.md section 1.
+#
+# R0-R15 are really sixteen words of RAM at the workspace pointer. Three models share this file,
+# chosen per address by two context bits:
+#   wsRam=0 wsAlt=0  a register file (R0-R15). The default: C shows parameters and results.
+#   wsRam=0 wsAlt=1  a second register file (X0-X15), for the instructions between two LWPIs that
+#                    run in another workspace. An analyzer sets it.
+#   wsRam=1          the hardware: RAM at WP + 2n. Exact, and hard to read.
+# Emulate with wsRam=1. In the register-file models BLWP and XOP do not write R13-R15 of the new
+# workspace anywhere, because the callee's R13-R15 are its caller's R13-R15 there.
+#
+# Instruction behaviour: TMS 9900 Microprocessor Data Manual (May 1976), sections 3.4 and 3.5. What
+# it leaves open (ABS clears carry, order of bus accesses) was read off MAME's
+# cpu/tms9900/tms9900.cpp. Facts only. Checking it against vectors is grm-1.12.3.
+# Bits the manual marks "not used" (LI's bit 4, the low bits of LWPI, RTWP...) must be 0 here, as
+# assemblers write them. That leaves more words undefined, which stops disassembly in data sooner.
+#
+# TI numbers bits from the most significant, 0. Sleigh numbers them from the least, and so does
+# this file.
+
+define endian=big;
+define alignment=2;
+
+define space ram      type=ram_space      size=2 default;
+define space register type=register_space size=2;
+
+define register offset=0x00 size=2 [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ];
+define register offset=0x00 size=1 [
+	R0H R0L R1H R1L R2H R2L R3H R3L R4H R4L R5H R5L R6H R6L R7H R7L
+	R8H R8L R9H R9L R10H R10L R11H R11L R12H R12L R13H R13L R14H R14L R15H R15L ];
+define register offset=0x20 size=2 [ X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 ];
+define register offset=0x20 size=1 [
+	X0H X0L X1H X1L X2H X2L X3H X3L X4H X4L X5H X5L X6H X6L X7H X7L
+	X8H X8L X9H X9L X10H X10L X11H X11L X12H X12L X13H X13L X14H X14L X15H X15L ];
+
+# SP does not exist. The decompiler needs a stack pointer and dies without one.
+define register offset=0x80 size=2 [ PC WP SP ];
+
+# The status register, one byte per bit: logical greater, arithmetic greater, equal, carry,
+# overflow, odd parity, XOP; and the four-bit interrupt mask.
+define register offset=0x90 size=1 [ LGT AGT EQ C OV OP XF IM ];
+
+define register offset=0xA0 size=4 [ contextreg ];
+
+# wsRam flows, so that an emulator started with it stays in it. wsAlt covers exactly the addresses
+# it is set on.
+# sal/dal: this instruction's source/destination operand is a constant address inside the current
+# workspace; sab/dab say which byte of it (sar/dar: which word). An analyzer sets them. They are
+# noflow, or the disassembler would carry them on to the next instruction.
+# cwp: the workspace pointer where it is known, 0 where it is not. LWPI sets it.
+define context contextreg
+	wsRam = (0,0)
+	wsAlt = (1,1)  noflow
+	sal   = (2,2)  noflow
+	sar   = (3,6)  noflow
+	sab   = (3,7)  noflow
+	dal   = (8,8)  noflow
+	dar   = (9,12) noflow
+	dab   = (9,13) noflow
+	sarx  = (3,6)  noflow
+	sabx  = (3,7)  noflow
+	darx  = (9,12) noflow
+	dabx  = (9,13) noflow
+	cwp   = (16,31)
+;
+
+define token op(16)
+	op3  = (12,15)
+	op6  = (10,15)
+	op8  = (8,15)
+	op10 = (6,15)
+	op12 = (4,15)
+	op16 = (0,15)
+	td   = (10,11)
+	d    = (6,9)
+	dn   = (6,9)
+	dr   = (6,9)
+	dx   = (6,9)
+	db   = (6,9)
+	dxb  = (6,9)
+	drn  = (6,9)
+	dxn  = (6,9)
+	num  = (6,9)
+	bits = (6,9)
+	ts   = (4,5)
+	s    = (0,3)
+	sn   = (0,3)
+	sr   = (0,3)
+	sx   = (0,3)
+	sb   = (0,3)
+	sxb  = (0,3)
+	cnt  = (4,7)
+	shc  = (4,7)
+	disp = (0,7) signed
+	cdisp = (0,7) signed
+;
+define token ext1(16) i16 = (0,15) odd = (0,0);
+define token ext2(16) j16 = (0,15);
+
+attach variables [ sr dr sar dar ] [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ];
+attach variables [ sx dx sarx darx ] [ X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 ];
+attach variables [ sb db ] [ R0H R1H R2H R3H R4H R5H R6H R7H R8H R9H R10H R11H R12H R13H R14H R15H ];
+attach variables [ sxb dxb ] [ X0H X1H X2H X3H X4H X5H X6H X7H X8H X9H X10H X11H X12H X13H X14H X15H ];
+attach variables [ sab dab ] [
+	R0H R0L R1H R1L R2H R2L R3H R3L R4H R4L R5H R5L R6H R6L R7H R7L
+	R8H R8L R9H R9L R10H R10L R11H R11L R12H R12L R13H R13L R14H R14L R15H R15L ];
+attach variables [ sabx dabx ] [
+	X0H X0L X1H X1L X2H X2L X3H X3L X4H X4L X5H X5L X6H X6L X7H X7L
+	X8H X8L X9H X9L X10H X10L X11H X11L X12H X12L X13H X13L X14H X14L X15H X15L ];
+# The register after the destination: the low half of a 32-bit product or dividend.
+attach variables [ drn ] [ R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 _ ];
+attach variables [ dxn ] [ X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 _ ];
+attach names [ s d ] [ "R0" "R1" "R2" "R3" "R4" "R5" "R6" "R7" "R8" "R9" "R10" "R11" "R12" "R13" "R14" "R15" ];
+
+# The CRU is 4096 separate bits, not memory. Bit numbers here are real ones: R12 holds twice that.
+define pcodeop writeCruBit;         # (bit, value)
+define pcodeop readCruBit;          # (bit)
+define pcodeop writeCruBits;        # (first bit, count, value), least significant bit first
+define pcodeop readCruBits;         # (first bit, count)
+define pcodeop executeInstruction;  # X: run this word as an instruction
+define pcodeop idle;
+define pcodeop resetExternal;
+define pcodeop clockOn;
+define pcodeop clockOff;
+define pcodeop loadOrRestart;
+
+# ---------------------------------------------------------------------------------------------
+# Registers
+# ---------------------------------------------------------------------------------------------
+
+# A register as a word. Names, not variables, where the listing would otherwise print X3 for R3.
+RS: sr is wsRam=0 & wsAlt=0 & sr { export sr; }
+RS: s  is wsRam=0 & wsAlt=1 & s & sx { export sx; }
+RS: s  is wsRam=1 & s & sn { local a:2 = WP + 2 * sn; export *:2 a; }
+RD: dr is wsRam=0 & wsAlt=0 & dr { export dr; }
+RD: d  is wsRam=0 & wsAlt=1 & d & dx { export dx; }
+RD: d  is wsRam=1 & d & dn { local a:2 = WP + 2 * dn; export *:2 a; }
+
+# A register as a byte operand: its HIGH byte.
+BS: sr is wsRam=0 & wsAlt=0 & sr & sb { export sb; }
+BS: s  is wsRam=0 & wsAlt=1 & s & sxb { export sxb; }
+BS: s  is wsRam=1 & s & sn { local a:2 = WP + 2 * sn; export *:1 a; }
+BD: dr is wsRam=0 & wsAlt=0 & dr & db { export db; }
+BD: d  is wsRam=0 & wsAlt=1 & d & dxb { export dxb; }
+BD: d  is wsRam=1 & d & dn { local a:2 = WP + 2 * dn; export *:1 a; }
+
+# The register after RD. After R15 comes the word after the workspace, which is always RAM.
+RN: "" is wsRam=0 & wsAlt=0 & drn { export drn; }
+RN: "" is wsRam=0 & wsAlt=1 & dxn { export dxn; }
+RN: "" is wsRam=0 & wsAlt=0 & dn=15 { local a:2 = WP + 32; export *:2 a; }
+RN: "" is wsRam=0 & wsAlt=1 & dn=15 { local a:2 = WP + 32; export *:2 a; }
+RN: "" is wsRam=1 & dn { local a:2 = WP + 2 * dn + 2; export *:2 a; }
+
+# Registers that instructions use without naming them.
+CNT0: "" is wsRam=0 & wsAlt=0 { export R0; }
+CNT0: "" is wsRam=0 & wsAlt=1 { export X0; }
+CNT0: "" is wsRam=1 { export *:2 WP; }
+LINK: "" is wsRam=0 & wsAlt=0 { export R11; }
+LINK: "" is wsRam=0 & wsAlt=1 { export X11; }
+LINK: "" is wsRam=1 { local a:2 = WP + 22; export *:2 a; }
+CRUB: "" is wsRam=0 & wsAlt=0 { export R12; }
+CRUB: "" is wsRam=0 & wsAlt=1 { export X12; }
+CRUB: "" is wsRam=1 { local a:2 = WP + 24; export *:2 a; }
+OLDWP: "" is wsRam=0 & wsAlt=0 { export R13; }
+OLDWP: "" is wsRam=0 & wsAlt=1 { export X13; }
+OLDWP: "" is wsRam=1 { local a:2 = WP + 26; export *:2 a; }
+OLDPC: "" is wsRam=0 & wsAlt=0 { export R14; }
+OLDPC: "" is wsRam=0 & wsAlt=1 { export X14; }
+OLDPC: "" is wsRam=1 { local a:2 = WP + 28; export *:2 a; }
+OLDST: "" is wsRam=0 & wsAlt=0 { export R15; }
+OLDST: "" is wsRam=0 & wsAlt=1 { export X15; }
+OLDST: "" is wsRam=1 { local a:2 = WP + 30; export *:2 a; }
+
+# ---------------------------------------------------------------------------------------------
+# General operands: Rn, *Rn, *Rn+, @addr, @addr(Rn). R0 cannot index; its code means no index.
+# The processor ignores bit 0 of a word's address. A constant address is masked here in every
+# model; a computed one only in the exact model, where C is not the point.
+# ---------------------------------------------------------------------------------------------
+
+# A constant word address: bit 0 is shown but not used.
+EVEN: ea is i16 [ ea = i16 & 0xfffe; ] { export *:2 ea; }
+CW: i16 is i16 & odd=0 { export *:2 i16; }
+CW: i16 is i16 & odd=1 & EVEN { export EVEN; }
+
+SW: RS          is ts=0 & RS { export RS; }
+SW: "*"^RS      is ts=1 & wsRam=0 & RS { local a:2 = RS; export *:2 a; }
+SW: "*"^RS      is ts=1 & wsRam=1 & RS { local a:2 = RS & 0xfffe; export *:2 a; }
+SW: "*"^RS^"+"  is ts=3 & wsRam=0 & RS { local a:2 = RS; RS = a + 2; export *:2 a; }
+SW: "*"^RS^"+"  is ts=3 & wsRam=1 & RS { local a:2 = RS; RS = a + 2; a = a & 0xfffe; export *:2 a; }
+SW: "@"^CW      is ts=2 & sn=0; CW { export CW; }
+SW: "@"^i16     is wsRam=0 & wsAlt=0 & sal=1 & sar & ts=2 & sn=0; i16 { export sar; }
+SW: "@"^i16     is wsRam=0 & wsAlt=1 & sal=1 & sarx & ts=2 & sn=0; i16 { export sarx; }
+SW: "@"^i16(RS) is ts=2 & sn!=0 & wsRam=0 & RS; i16 { local a:2 = RS + i16; export *:2 a; }
+SW: "@"^i16(RS) is ts=2 & sn!=0 & wsRam=1 & RS; i16 { local a:2 = (RS + i16) & 0xfffe; export *:2 a; }
+
+SB: BS          is ts=0 & BS { export BS; }
+SB: "*"^RS      is ts=1 & RS { local a:2 = RS; export *:1 a; }
+SB: "*"^RS^"+"  is ts=3 & RS { local a:2 = RS; RS = a + 1; export *:1 a; }
+SB: "@"^i16     is ts=2 & sn=0; i16 { export *:1 i16; }
+SB: "@"^i16     is wsRam=0 & wsAlt=0 & sal=1 & sab & ts=2 & sn=0; i16 { export sab; }
+SB: "@"^i16     is wsRam=0 & wsAlt=1 & sal=1 & sabx & ts=2 & sn=0; i16 { export sabx; }
+SB: "@"^i16(RS) is ts=2 & sn!=0 & RS; i16 { local a:2 = RS + i16; export *:1 a; }
+
+# The destination's address word comes after the source's, if the source has one.
+DADDR: i16 is ts=2; j16; i16 { export *[const]:2 i16; }
+DADDR: i16 is ts!=2; i16 { export *[const]:2 i16; }
+# Its own copy of CW: the compiler reports a possible collision when both operands use one table.
+DEVEN: ea is i16 [ ea = i16 & 0xfffe; ] { export *:2 ea; }
+DCA: i16 is i16 & odd=0 { export *:2 i16; }
+DCA: i16 is i16 & odd=1 & DEVEN { export DEVEN; }
+DCW: DCA is ts!=2; DCA { export DCA; }
+DCW: DCA is ts=2; j16; DCA { export DCA; }
+DCB: i16 is ts!=2; i16 { export *:1 i16; }
+DCB: i16 is ts=2; j16; i16 { export *:1 i16; }
+
+DW: RD            is td=0 & RD { export RD; }
+DW: "*"^RD        is td=1 & wsRam=0 & RD { local a:2 = RD; export *:2 a; }
+DW: "*"^RD        is td=1 & wsRam=1 & RD { local a:2 = RD & 0xfffe; export *:2 a; }
+DW: "*"^RD^"+"    is td=3 & wsRam=0 & RD { local a:2 = RD; RD = a + 2; export *:2 a; }
+DW: "*"^RD^"+"    is td=3 & wsRam=1 & RD { local a:2 = RD; RD = a + 2; a = a & 0xfffe; export *:2 a; }
+DW: "@"^DCW       is (td=2 & dn=0) ... & DCW { export DCW; }
+DW: "@"^DCW       is (wsRam=0 & wsAlt=0 & dal=1 & dar & td=2 & dn=0) ... & DCW { export dar; }
+DW: "@"^DCW       is (wsRam=0 & wsAlt=1 & dal=1 & darx & td=2 & dn=0) ... & DCW { export darx; }
+DW: "@"^DADDR(RD) is (td=2 & dn!=0 & wsRam=0 & RD) ... & DADDR { local a:2 = RD + DADDR; export *:2 a; }
+DW: "@"^DADDR(RD) is (td=2 & dn!=0 & wsRam=1 & RD) ... & DADDR { local a:2 = (RD + DADDR) & 0xfffe; export *:2 a; }
+
+DB: BD            is td=0 & BD { export BD; }
+DB: "*"^RD        is td=1 & RD { local a:2 = RD; export *:1 a; }
+DB: "*"^RD^"+"    is td=3 & RD { local a:2 = RD; RD = a + 1; export *:1 a; }
+DB: "@"^DCB       is (td=2 & dn=0) ... & DCB { export DCB; }
+DB: "@"^DCB       is (wsRam=0 & wsAlt=0 & dal=1 & dab & td=2 & dn=0) ... & DCB { export dab; }
+DB: "@"^DCB       is (wsRam=0 & wsAlt=1 & dal=1 & dabx & td=2 & dn=0) ... & DCB { export dabx; }
+DB: "@"^DADDR(RD) is (td=2 & dn!=0 & RD) ... & DADDR { local a:2 = RD + DADDR; export *:1 a; }
+
+# The operand's ADDRESS: what B, BL, BLWP and XOP use. A register's address is in the workspace.
+# TGT is a constant one, so that flow can follow it.
+TGT: "@"^CW      is ts=2 & sn=0; CW { export CW; }
+IND: s           is ts=0 & s & sn { local a:2 = WP + 2 * sn; export a; }
+IND: "*"^RS      is ts=1 & RS { local a:2 = RS; export a; }
+IND: "*"^RS^"+"  is ts=3 & RS { local a:2 = RS; RS = a + 2; export a; }
+IND: "@"^i16(RS) is ts=2 & sn!=0 & RS; i16 { local a:2 = RS + i16; export a; }
+EA: IND          is IND { export IND; }
+EA: "@"^i16      is ts=2 & sn=0; i16 { export *[const]:2 i16; }
+
+REL: a is disp [ a = inst_next + 2 * disp; ] { export *:2 a; }
+
+# ---------------------------------------------------------------------------------------------
+# Status
+# ---------------------------------------------------------------------------------------------
+
+macro compare(a, b) { LGT = a > b; AGT = a s> b; EQ = a == b; }
+macro compareZero(v) { LGT = v != 0; AGT = v s> 0; EQ = v == 0; }
+macro parity(v) { local ones:1 = popcount(v); OP = ones & 1; }
+macro addFlags(a, b) { C = carry(a, b); OV = scarry(a, b); }
+# Carry means "no borrow": subtracting 0 sets it.
+macro subFlags(from, v) { C = from >= v; OV = sborrow(from, v); }
+
+macro packStatus(st) {
+	st = (zext(LGT) << 15) | (zext(AGT) << 14) | (zext(EQ) << 13) | (zext(C) << 12)
+	   | (zext(OV) << 11) | (zext(OP) << 10) | (zext(XF) << 9) | zext(IM);
+}
+macro unpackStatus(st) {
+	LGT = (st & 0x8000) != 0;
+	AGT = (st & 0x4000) != 0;
+	EQ  = (st & 0x2000) != 0;
+	C   = (st & 0x1000) != 0;
+	OV  = (st & 0x0800) != 0;
+	OP  = (st & 0x0400) != 0;
+	XF  = (st & 0x0200) != 0;
+	IM  = st:1 & 0xf;
+}
+
+# ---------------------------------------------------------------------------------------------
+# Two general operands. The source is read before the destination's address is formed, so that
+# MOV R1,*R1+ stores the R1 from before the increment; "build" keeps that order.
+# ---------------------------------------------------------------------------------------------
+
+:SZC SW,DW  is op3=0x4 ... & SW ... & DW { build SW; local t:2 = SW; build DW; t = DW & ~t; DW = t; compareZero(t); }
+:SZCB SB,DB is op3=0x5 ... & SB ... & DB { build SB; local t:1 = SB; build DB; t = DB & ~t; DB = t; compareZero(t); parity(t); }
+:S SW,DW    is op3=0x6 ... & SW ... & DW { build SW; local t:2 = SW; build DW; local u:2 = DW; subFlags(u, t); u = u - t; DW = u; compareZero(u); }
+:SB SB,DB   is op3=0x7 ... & SB ... & DB { build SB; local t:1 = SB; build DB; local u:1 = DB; subFlags(u, t); u = u - t; DB = u; compareZero(u); parity(u); }
+:C SW,DW    is op3=0x8 ... & SW ... & DW { build SW; local t:2 = SW; build DW; local u:2 = DW; compare(t, u); }
+:CB SB,DB   is op3=0x9 ... & SB ... & DB { build SB; local t:1 = SB; build DB; local u:1 = DB; compare(t, u); parity(t); }
+:A SW,DW    is op3=0xA ... & SW ... & DW { build SW; local t:2 = SW; build DW; local u:2 = DW; addFlags(u, t); u = u + t; DW = u; compareZero(u); }
+:AB SB,DB   is op3=0xB ... & SB ... & DB { build SB; local t:1 = SB; build DB; local u:1 = DB; addFlags(u, t); u = u + t; DB = u; compareZero(u); parity(u); }
+:MOV SW,DW  is op3=0xC ... & SW ... & DW { build SW; local t:2 = SW; build DW; DW = t; compareZero(t); }
+:MOVB SB,DB is op3=0xD ... & SB ... & DB { build SB; local t:1 = SB; build DB; DB = t; compareZero(t); parity(t); }
+:SOC SW,DW  is op3=0xE ... & SW ... & DW { build SW; local t:2 = SW; build DW; t = DW | t; DW = t; compareZero(t); }
+:SOCB SB,DB is op3=0xF ... & SB ... & DB { build SB; local t:1 = SB; build DB; t = DB | t; DB = t; compareZero(t); parity(t); }
+
+# ---------------------------------------------------------------------------------------------
+# A general source and a workspace register
+# ---------------------------------------------------------------------------------------------
+
+:COC SW,RD is op6=0x08 ... & SW & RD ... { build SW; local t:2 = SW; build RD; EQ = (RD & t) == t; }
+:CZC SW,RD is op6=0x09 ... & SW & RD ... { build SW; local t:2 = SW; build RD; EQ = (RD & t) == 0; }
+:XOR SW,RD is op6=0x0A ... & SW & RD ... { build SW; local t:2 = SW; build RD; t = RD ^ t; RD = t; compareZero(t); }
+:MPY SW,RD is op6=0x0E ... & SW & RD ... & RN ... {
+	build SW; local t:2 = SW;
+	build RD; build RN;
+	local p:4 = zext(t) * zext(RD);
+	RD = p(2);
+	RN = p:2;
+}
+# When the quotient does not fit, or the divisor is 0, nothing changes but the overflow bit.
+:DIV SW,RD is op6=0x0F ... & SW & RD ... & RN ... {
+	build SW; local t:2 = SW;
+	build RD; build RN;
+	local hi:2 = RD;
+	OV = t <= hi;
+	if (OV) goto inst_next;
+	local n:4 = (zext(hi) << 16) | zext(RN);
+	local by:4 = zext(t);
+	local q:4 = n / by;
+	local r:4 = n % by;
+	RD = q:2;
+	RN = r:2;
+}
+
+# ---------------------------------------------------------------------------------------------
+# CRU. One to eight bits use a byte operand, nine to sixteen a word; a count of 0 means 16.
+# ---------------------------------------------------------------------------------------------
+
+:LDCR SB,num is (op6=0x0C & bits>0 & bits<9 & num) ... & SB & CRUB ... {
+	build SB; local t:1 = SB; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	writeCruBits(bit, num:1, t);
+	compareZero(t); parity(t);
+}
+:LDCR SW,num is (op6=0x0C & bits>8 & num) ... & SW & CRUB ... {
+	build SW; local t:2 = SW; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	writeCruBits(bit, num:1, t);
+	compareZero(t);
+}
+:LDCR SW,num is (op6=0x0C & bits=0 & num) ... & SW & CRUB ... {
+	build SW; local t:2 = SW; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	writeCruBits(bit, 16:1, t);
+	compareZero(t);
+}
+:STCR SB,num is (op6=0x0D & bits>0 & bits<9 & num) ... & SB & CRUB ... {
+	build SB; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	local t:1 = readCruBits(bit, num:1);
+	SB = t;
+	compareZero(t); parity(t);
+}
+:STCR SW,num is (op6=0x0D & bits>8 & num) ... & SW & CRUB ... {
+	build SW; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	local t:2 = readCruBits(bit, num:1);
+	SW = t;
+	compareZero(t);
+}
+:STCR SW,num is (op6=0x0D & bits=0 & num) ... & SW & CRUB ... {
+	build SW; build CRUB;
+	local bit:2 = (CRUB >> 1) & 0xfff;
+	local t:2 = readCruBits(bit, 16:1);
+	SW = t;
+	compareZero(t);
+}
+CBIT: cdisp is cdisp & CRUB { local bit:2 = ((CRUB >> 1) + cdisp) & 0xfff; export bit; }
+:SBO CBIT is op8=0x1D & CBIT { writeCruBit(CBIT, 1:1); }
+:SBZ CBIT is op8=0x1E & CBIT { writeCruBit(CBIT, 0:1); }
+:TB CBIT  is op8=0x1F & CBIT { local t:1 = readCruBit(CBIT); EQ = t != 0; }
+
+# ---------------------------------------------------------------------------------------------
+# One general operand
+# ---------------------------------------------------------------------------------------------
+
+:CLR SW  is op10=0x013 ... & SW { SW = 0; }
+:NEG SW  is op10=0x014 ... & SW { local t:2 = SW; C = t == 0; OV = t == 0x8000; t = -t; SW = t; compareZero(t); }
+:INV SW  is op10=0x015 ... & SW { local t:2 = ~SW; SW = t; compareZero(t); }
+:INC SW  is op10=0x016 ... & SW { local t:2 = SW; addFlags(t, 1); t = t + 1; SW = t; compareZero(t); }
+:INCT SW is op10=0x017 ... & SW { local t:2 = SW; addFlags(t, 2); t = t + 2; SW = t; compareZero(t); }
+:DEC SW  is op10=0x018 ... & SW { local t:2 = SW; subFlags(t, 1); t = t - 1; SW = t; compareZero(t); }
+:DECT SW is op10=0x019 ... & SW { local t:2 = SW; subFlags(t, 2); t = t - 2; SW = t; compareZero(t); }
+:SWPB SW is op10=0x01B ... & SW { local t:2 = SW; SW = (t << 8) | (t >> 8); }
+:SETO SW is op10=0x01C ... & SW { SW = 0xffff; }
+# The status describes the value before, not the result.
+:ABS SW  is op10=0x01D ... & SW {
+	local t:2 = SW;
+	compareZero(t); C = 0; OV = t == 0x8000;
+	local sign:2 = t s>> 15;
+	SW = (t ^ sign) - sign;
+}
+:X SW    is op10=0x012 ... & SW { executeInstruction(SW); }
+
+# ---------------------------------------------------------------------------------------------
+# Branches and calls
+# ---------------------------------------------------------------------------------------------
+
+:B TGT  is op10=0x011 ... & TGT { goto TGT; }
+:B IND  is op10=0x011 ... & IND { goto [IND]; }
+# There is no return instruction. BL leaves the return address in R11 and B *R11 goes back.
+:B "*"^s is op16=0x045B & s & LINK { local a:2 = LINK; return [a]; }
+:BL TGT is (op10=0x01A & LINK) ... & TGT { LINK = inst_next; call TGT; }
+:BL IND is (op10=0x01A & LINK) ... & IND { build IND; build LINK; LINK = inst_next; call [IND]; }
+
+# BLWP and XOP switch workspace through a {WP, PC} vector and RTWP switches back. The WP after the
+# call is put back for the decompiler; an emulator gets it from RTWP. The PC half of the vector is
+# read last, as on the chip.
+VPC: ea is i16 [ ea = (i16 + 2) & 0xfffe; ] { export *:2 ea; }
+
+macro saveContext(oldwp, ret) {
+	local st:2 = 0;
+	packStatus(st);
+	local a:2 = WP + 30;
+	*:2 a = st;
+	a = WP + 28;
+	*:2 a = ret;
+	a = WP + 26;
+	*:2 a = oldwp;
+}
+
+:BLWP "@"^CW is wsRam=0 & op16=0x0420; CW & VPC {
+	local old:2 = WP;
+	local to:2 = VPC;
+	WP = CW;
+	call [to];
+	WP = old;
+}
+:BLWP "@"^CW is wsRam=1 & op16=0x0420; CW & VPC {
+	local old:2 = WP;
+	WP = CW;
+	local ret:2 = inst_next;
+	saveContext(old, ret);
+	local to:2 = VPC;
+	call [to];
+	WP = old;
+}
+:BLWP IND is (wsRam=0 & op10=0x010) ... & IND {
+	local v:2 = IND;
+	local old:2 = WP;
+	WP = *:2 v;
+	v = v + 2;
+	local to:2 = *:2 v;
+	call [to];
+	WP = old;
+}
+:BLWP IND is (wsRam=1 & op10=0x010) ... & IND {
+	local v:2 = IND & 0xfffe;
+	local old:2 = WP;
+	WP = *:2 v;
+	local ret:2 = inst_next;
+	saveContext(old, ret);
+	v = v + 2;
+	local to:2 = *:2 v;
+	call [to];
+	WP = old;
+}
+:RTWP is op16=0x0380 & OLDST & OLDPC & OLDWP {
+	build OLDST; local st:2 = OLDST;
+	build OLDPC; local to:2 = OLDPC;
+	build OLDWP; local old:2 = OLDWP;
+	unpackStatus(st);
+	WP = old;
+	return [to];
+}
+
+# XOP n goes through the vector at >0040 + 4n and hands over the operand's ADDRESS in the new R11.
+XWP: ea is num [ ea = 0x40 + 4 * num; ] { export *:2 ea; }
+XPC: ea is num [ ea = 0x42 + 4 * num; ] { export *:2 ea; }
+:XOP EA,num is (wsRam=0 & op6=0x0B & num & XWP & XPC & LINK) ... & EA {
+	local arg:2 = EA;
+	local old:2 = WP;
+	local link:2 = LINK;
+	local to:2 = XPC;
+	WP = XWP;
+	LINK = arg;
+	XF = 1;
+	call [to];
+	LINK = link;
+	WP = old;
+}
+:XOP EA,num is (wsRam=1 & op6=0x0B & num & XWP & XPC) ... & EA {
+	local arg:2 = EA;
+	local old:2 = WP;
+	WP = XWP;
+	local a:2 = WP + 22;
+	*:2 a = arg;
+	local ret:2 = inst_next;
+	saveContext(old, ret);
+	XF = 1;
+	local to:2 = XPC;
+	call [to];
+	WP = old;
+}
+
+# JH and JLE test EQ as well as "logical greater" (manual, 3.5.7; MAME tests the latter only). The
+# two bits can both be set only after TB, COC or CZC, which change EQ alone. After a comparison the
+# EQ test is redundant, but the decompiler keeps it: "a < b && a != b" for every JH. So only the
+# exact model has it, and the register-file models are wrong for a JH or JLE that follows a TB, COC
+# or CZC and still means an older comparison.
+:JMP REL is op8=0x10 & REL { goto REL; }
+:JLT REL is op8=0x11 & REL { if (!AGT && !EQ) goto REL; }
+:JLE REL is wsRam=0 & op8=0x12 & REL { if (!LGT) goto REL; }
+:JLE REL is wsRam=1 & op8=0x12 & REL { if (!LGT || EQ) goto REL; }
+:JEQ REL is op8=0x13 & REL { if (EQ) goto REL; }
+:JHE REL is op8=0x14 & REL { if (LGT || EQ) goto REL; }
+:JGT REL is op8=0x15 & REL { if (AGT) goto REL; }
+:JNE REL is op8=0x16 & REL { if (!EQ) goto REL; }
+:JNC REL is op8=0x17 & REL { if (!C) goto REL; }
+:JOC REL is op8=0x18 & REL { if (C) goto REL; }
+:JNO REL is op8=0x19 & REL { if (!OV) goto REL; }
+:JL REL  is op8=0x1A & REL { if (!LGT && !EQ) goto REL; }
+:JH REL  is wsRam=0 & op8=0x1B & REL { if (LGT) goto REL; }
+:JH REL  is wsRam=1 & op8=0x1B & REL { if (LGT && !EQ) goto REL; }
+:JOP REL is op8=0x1C & REL { if (OP) goto REL; }
+
+# ---------------------------------------------------------------------------------------------
+# Shifts. A count of 0 takes it from the low four bits of R0, where 0 means 16.
+# ---------------------------------------------------------------------------------------------
+
+SHC: cnt is cnt { export *[const]:1 cnt; }
+SHC: cnt is shc=0 & cnt & CNT0 { local n:1 = CNT0:1 & 0xf; n = n + ((n == 0) << 4); export n; }
+
+:SRA RS,SHC is op8=0x08 & RS & SHC { local t:2 = RS; C = ((t s>> (SHC - 1)) & 1) != 0; t = t s>> SHC; RS = t; compareZero(t); }
+:SRL RS,SHC is op8=0x09 & RS & SHC { local t:2 = RS; C = ((t >> (SHC - 1)) & 1) != 0; t = t >> SHC; RS = t; compareZero(t); }
+# Overflow if the sign changes at any step: the bits that pass through it are not all alike.
+:SLA RS,SHC is op8=0x0A & RS & SHC {
+	local t:2 = RS;
+	local wide:4 = zext(t) << 16;
+	local passed:4 = wide s>> (31 - SHC);
+	OV = (passed != 0) && (passed != 0xffffffff);
+	C = (t << (SHC - 1)) s< 0;
+	t = t << SHC;
+	RS = t;
+	compareZero(t);
+}
+:SRC RS,SHC is op8=0x0B & RS & SHC { local t:2 = RS; t = (t >> SHC) | (t << (16 - SHC)); C = t s< 0; RS = t; compareZero(t); }
+
+# ---------------------------------------------------------------------------------------------
+# Immediate, control
+# ---------------------------------------------------------------------------------------------
+
+:LI RS,i16   is op12=0x020 & RS; i16 { RS = i16; compareZero(i16:2); }
+:AI RS,i16   is op12=0x022 & RS; i16 { local t:2 = RS; addFlags(t, i16); t = t + i16; RS = t; compareZero(t); }
+:ANDI RS,i16 is op12=0x024 & RS; i16 { local t:2 = RS & i16; RS = t; compareZero(t); }
+:ORI RS,i16  is op12=0x026 & RS; i16 { local t:2 = RS | i16; RS = t; compareZero(t); }
+:CI RS,i16   is op12=0x028 & RS; i16 { local t:2 = RS; compare(t, i16); }
+:STWP RS     is op12=0x02A & RS { RS = WP; }
+:STST RS     is op12=0x02C & RS { local st:2 = 0; packStatus(st); RS = st; }
+:LWPI i16    is op16=0x02E0; i16 [ cwp = i16; globalset(inst_next, cwp); ] { WP = i16; }
+:LIMI i16    is op16=0x0300; i16 { local t:2 = i16; IM = t:1 & 0xf; }
+:IDLE        is op16=0x0340 { idle(); }
+:RSET        is op16=0x0360 { IM = 0; resetExternal(); }
+:CKON        is op16=0x03A0 { clockOn(); }
+:CKOF        is op16=0x03C0 { clockOff(); }
+:LREX        is op16=0x03E0 { loadOrRestart(); }
