@@ -44,9 +44,13 @@ import retromachines.cpu.Nmos6502;
  * <b>The user.</b> Loaders wait behind title screens, so a program that keeps looking at the joystick
  * trigger, the START key or the keyboard sees it pressed for a while.
  * <p>
+ * <b>The vertical blank.</b> Every {@value #FRAME} instructions, about one frame, the handlers the
+ * program put in VVBLKI and VVBLKD run (bead grm-1.11.26): title screens count time in them. A handler
+ * does not start a stage. No other interrupt happens.
+ * <p>
  * <b>What stops it.</b> {@code BRK}, an undocumented opcode, an OS routine that is not modelled, or
- * {@value #STEP_BUDGET} instructions. A stage found before then still counts. There is no OS ROM, no
- * interrupt and no timing, so a loader that uses the serial hardware directly, or checks for a
+ * {@value #STEP_BUDGET} instructions. A stage found before then still counts. There is no OS ROM and
+ * no exact timing, so a loader that uses the serial hardware directly, or checks for a
  * damaged sector the image cannot show, is not followed.
  */
 final class AtariBootRun {
@@ -56,6 +60,7 @@ final class AtariBootRun {
 
 	private static final int STEP_BUDGET = 5_000_000;
 	private static final int BLOCK = 128;
+	private static final int FRAME = 8000;
 	/** How many bytes at an entry address must be unchanged for its code to still be there. */
 	private static final int SAME = 16;
 	private static final byte JSR = 0x20;
@@ -72,6 +77,10 @@ final class AtariBootRun {
 	private static final int DOSVEC = 0x0A;
 	private static final int DOSINI = 0x0C;
 	private static final int RTCLOK = 0x12;
+	private static final int CRITIC = 0x42;
+	private static final int VVBLKI = 0x0222;
+	private static final int VVBLKD = 0x0224;
+	private static final int NMIEN = 0xD40E;
 	private static final int DSCTLN = 0x02D5;
 	private static final int DVSTAT = 0x02EA;
 	private static final int DDEVIC = 0x0300;
@@ -118,6 +127,12 @@ final class AtariBootRun {
 	private int polls;
 	private int inputs;
 	private boolean initCalled;
+	/** Whether the program allows the vertical blank interrupt. */
+	private boolean vblankOn = true;
+	/** The stack pointer to return to when a vertical blank handler ends, or -1 outside one. */
+	private int interrupted = -1;
+	/** Whether the handler in VVBLKD still has to run in this vertical blank. */
+	private boolean deferred;
 	/** Whether the last instruction was a JSR. */
 	private boolean called;
 	private String stop;
@@ -147,6 +162,9 @@ final class AtariBootRun {
 		AtariBootSectors boot = AtariBootSectors.parse(sectors);
 		run.start(boot, sectors);
 		for (int i = 0; i < STEP_BUDGET && run.stop == null; i++) {
+			if (i % FRAME == FRAME - 1) {
+				run.verticalBlank();
+			}
 			run.step();
 		}
 		if (run.stop == null) {
@@ -194,13 +212,48 @@ final class AtariBootRun {
 		cpu.setS(cpu.s() - 1);
 	}
 
+	/** Enters the handlers the program installed, as the OS does. */
+	private void verticalBlank() {
+		if (!vblankOn || interrupted >= 0 || cpu.pc() >= 0xC000) {
+			return;
+		}
+		interrupted = cpu.s();
+		deferred = memory[CRITIC] == 0 && (cpu.p() & 4) == 0;
+		push(cpu.pc() >> 8);
+		push(cpu.pc() & 0xFF);
+		push((cpu.p() & 0xEF) | 0x20);
+		push(cpu.a());
+		push(cpu.x());
+		push(cpu.y());
+		cpu.setP(cpu.p() | 4);
+		cpu.setPc(word(VVBLKI) == 0 ? SYSVBV : word(VVBLKI));
+	}
+
+	/** The OS's own end of the interrupt: {@code PLA / TAY / PLA / TAX / PLA / RTI}. */
+	private void endVerticalBlank() {
+		cpu.setY(pull());
+		cpu.setX(pull());
+		cpu.setA(pull());
+		cpu.setP(pull());
+		int low = pull();
+		cpu.setPc(low | pull() << 8);
+	}
+
+	private int pull() {
+		cpu.setS(cpu.s() + 1);
+		return memory[0x100 | cpu.s()] & 0xFF;
+	}
+
 	private void step() {
+		if (interrupted >= 0 && cpu.s() == interrupted) {
+			interrupted = -1;
+		}
 		int pc = cpu.pc();
 		if (pc >= 0xC000) {
 			callOs(pc);
 			return;
 		}
-		if (fresh[pc] && (from[pc] == DISK || block(pc))) {
+		if (interrupted < 0 && fresh[pc] && (from[pc] == DISK || block(pc))) {
 			trace.add(String.format(Locale.ROOT, "stage $%04X (%s) after %d reads", pc,
 				from[pc] == DISK ? "read" : "written", reads));
 			Arrays.fill(fresh, false);
@@ -268,7 +321,20 @@ final class AtariBootRun {
 				cpu.rts();
 			}
 			case CIOV -> finish(1);
-			case SYSVBV, XITVBV, 0xE450, 0xE465, 0xE468, 0xE46B, 0xE46E -> cpu.rts();
+			case SYSVBV -> {
+				boolean handler = interrupted >= 0 && deferred && word(VVBLKD) != 0;
+				deferred = false;
+				cpu.setPc(handler ? word(VVBLKD) : XITVBV);
+			}
+			case XITVBV -> {
+				if (interrupted >= 0) {
+					endVerticalBlank();
+				}
+				else {
+					cpu.rts();
+				}
+			}
+			case 0xE450, 0xE465, 0xE468, 0xE46B, 0xE46E -> cpu.rts();
 			default -> stop = String.format(Locale.ROOT, "OS routine $%04X", pc);
 		}
 	}
@@ -385,6 +451,9 @@ final class AtariBootRun {
 
 		@Override
 		public void write(int address, int value) {
+			if (address == NMIEN) {
+				vblankOn = (value & 0x40) != 0;
+			}
 			put(address, (byte) value, CPU);
 		}
 	}

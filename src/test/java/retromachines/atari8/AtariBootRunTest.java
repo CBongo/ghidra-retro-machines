@@ -96,6 +96,28 @@ public class AtariBootRunTest {
 		}
 	}
 
+	/** Ballblazer waits for a counter that its vertical blank handler changes (grm-1.11.26). */
+	@Test
+	public void theVerticalBlankHandlerRuns() {
+		String wait = "a580d0fc"; // LDA $80 / BNE *-2
+		String two = "a9028580";
+		for (int vector : new int[] { 0x22, 0x24 }) {
+			String end = vector == 0x22 ? "4c5fe4" : "4c62e4"; // SYSVBV or XITVBV
+			// Set the handler at $0740 through the vector itself, high byte last.
+			String set = String.format("a9408d%02x02a9078d%02x02", vector, vector + 1);
+			String code = two + set + "a255a066" + wait + "e055d0fec066d0fe" + READ_5_TO_2000 + "4c0020";
+			String handler = "a200a000c680" + end;
+			byte[] b = disk(code, "4c0020", "");
+			put(b, 16 + 0x40, handler);
+			AtrImage image = AtrImage.of(b);
+			AtariBootRun run = AtariBootRun.run(image, AtariBootSectors.recover(image));
+			assertEquals("vector " + vector + ": X and Y are kept", 0x2000, run.stage().entry());
+			// With the interrupt turned off the loop never ends.
+			put(b, 16 + 6, "a9008d0ed4" + code);
+			assertNull(AtariBootRun.run(image, AtariBootSectors.recover(image)).stage());
+		}
+	}
+
 	@Test
 	public void aSuccessfulBootGoesThroughDosvec() {
 		String code = "a900850aa920850b" + READ_5_TO_2000 + "a9608d0607" + "1860";
