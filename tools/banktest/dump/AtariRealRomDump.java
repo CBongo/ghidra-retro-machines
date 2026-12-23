@@ -22,7 +22,7 @@
 // names, analyzer messages, symbol names) -- never program bytes or instruction text.
 //
 // Atari specifics: what AtariProgramLoader recorded (segments and machine evidence), the interrupt
-// handlers AtariInterruptAnalyzer found, a census of hardware register references ($D000-$D7FF) by
+// handlers AtariInterruptAnalyzer found, the display lists, a census of hardware register references ($D000-$D7FF) by
 // page, and the bank comments of AtariBankingAnalyzer.
 //@category RetroMachines.Test
 
@@ -123,7 +123,25 @@ public class AtariRealRomDump extends GhidraScript {
 		}
 		List<String> symbols = out.deliberateSymbols(4, true);
 
-		for (List<String> l : List.of(blocks, bankComments, errors, warnings, notes, entries)) {
+		// The sample shows names on the program's own bytes; the OS's 200 would fill it (grm-1.11.7).
+		List<String> ownSymbols = new ArrayList<>();
+		for (String line : symbols) {
+			Address a = currentProgram.getAddressFactory().getAddress(line.split(" ")[0]);
+			MemoryBlock mb = a == null ? null : currentProgram.getMemory().getBlock(a);
+			if (mb != null && fromFile(mb)) {
+				ownSymbols.add(line);
+			}
+		}
+		List<String> displayLists = new ArrayList<>();
+		for (Data d : currentProgram.getListing().getDefinedData(true)) {
+			String pre = currentProgram.getListing().getComment(CommentType.PRE, d.getMinAddress());
+			if (pre != null && pre.contains("ANTIC display list")) {
+				displayLists.add(fmt(d.getMinAddress()) + " " + pre);
+			}
+		}
+
+		for (List<String> l : List.of(blocks, bankComments, errors, warnings, notes, entries,
+			displayLists)) {
 			Collections.sort(l);
 		}
 		Options info = currentProgram.getOptions(Program.PROGRAM_INFO);
@@ -154,7 +172,8 @@ public class AtariRealRomDump extends GhidraScript {
 		out.emitSample("sample.error", errors, SAMPLE);
 		out.emitSample("sample.warn", warnings, SAMPLE);
 		out.emitSample("sample.note", notes, SAMPLE);
-		out.emitSample("sample.symbol", symbols, SAMPLE_SYMBOLS);
+		out.emitSample("sample.displaylist", displayLists, SAMPLE);
+		out.emitSample("sample.symbol", ownSymbols, SAMPLE_SYMBOLS);
 		out.end();
 	}
 

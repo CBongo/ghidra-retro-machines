@@ -42,9 +42,9 @@ REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 35
 REALROM count instructions 1101
-REALROM count functions 46
+REALROM count functions 88
 REALROM count loaded.bytes 14459
-REALROM count loaded.undefinedBytes 11868
+REALROM count loaded.undefinedBytes 11666
 REALROM count hardware.refs.D0xx 35
 REALROM count hardware.refs.D2xx 17
 REALROM count hardware.refs.D4xx 9
@@ -52,7 +52,7 @@ REALROM count bankComments 0
 REALROM count errors 0
 REALROM count warnings 1
 REALROM count notes 1
-REALROM count symbols 22
+REALROM count symbols 240
 REALROM sample.entry 1000 entry
 REALROM sample.entry 10b4 VVBLKD_handler
 REALROM sample.entry 10e4 VVBLKI_handler
@@ -63,26 +63,7 @@ REALROM sample.entry 144f VDSLST_handler_144f
 REALROM sample.entry 148a VDSLST_handler_148a
 REALROM sample.warn 0000 [no bank-switch write observed] Board declares 1 bank-switch mechanism(s) [register-write] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
 REALROM sample.note 16dd [CopyLoopAnalyzer] copy-shaped loop RAM:00c5 -> RAM:00c7 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
-REALROM sample.symbol 0200 VDSLST IMPORTED primary=true
-REALROM sample.symbol 0202 VPRCED IMPORTED primary=true
-REALROM sample.symbol 0204 VINTER IMPORTED primary=true
-REALROM sample.symbol 0206 VBREAK IMPORTED primary=true
-REALROM sample.symbol 0208 VKEYBD IMPORTED primary=true
-REALROM sample.symbol 020a VSERIN IMPORTED primary=true
-REALROM sample.symbol 020c VSEROR IMPORTED primary=true
-REALROM sample.symbol 020e VSEROC IMPORTED primary=true
-REALROM sample.symbol 0210 VTIMR1 IMPORTED primary=true
-REALROM sample.symbol 0212 VTIMR2 IMPORTED primary=true
-REALROM sample.symbol 0214 VTIMR4 IMPORTED primary=true
-REALROM sample.symbol 0216 VIMIRQ IMPORTED primary=true
-REALROM sample.symbol 0222 VVBLKI IMPORTED primary=true
-REALROM sample.symbol 0224 VVBLKD IMPORTED primary=true
-REALROM sample.symbol 0226 CDTMA1 IMPORTED primary=true
-REALROM sample.symbol 0228 CDTMA2 IMPORTED primary=true
+REALROM sample.displaylist 12e4 ANTIC display list, set at 102d (grm-1.11.12)
 REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
-REALROM sample.symbol 02e2 INITAD IMPORTED primary=true
 REALROM sample.symbol 1000 entry IMPORTED primary=true
-REALROM sample.symbol fffa NMI_VEC IMPORTED primary=true
-REALROM sample.symbol fffc RESET_VEC IMPORTED primary=true
-REALROM sample.symbol fffe IRQ_VEC IMPORTED primary=true
 === REALROM END ===

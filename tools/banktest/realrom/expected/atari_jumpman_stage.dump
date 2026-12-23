@@ -38,9 +38,9 @@ REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 31
 REALROM count instructions 2370
-REALROM count functions 100
+REALROM count functions 140
 REALROM count loaded.bytes 26882
-REALROM count loaded.undefinedBytes 21243
+REALROM count loaded.undefinedBytes 21070
 REALROM count hardware.refs.D0xx 13
 REALROM count hardware.refs.D1xx 1
 REALROM count hardware.refs.D2xx 7
@@ -49,33 +49,17 @@ REALROM count bankComments 0
 REALROM count errors 0
 REALROM count warnings 1
 REALROM count notes 0
-REALROM count symbols 22
+REALROM count symbols 240
 REALROM sample.entry 2900 entry
 REALROM sample.entry 311b VVBLKD_handler
 REALROM sample.entry 4ccd VDSLST_handler
 REALROM sample.entry 4d2a VKEYBD_handler
 REALROM sample.entry 6b72 VVBLKI_handler
 REALROM sample.warn 0000 [no bank-switch write observed] Board declares 1 bank-switch mechanism(s) [register-write] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
-REALROM sample.symbol 0200 VDSLST IMPORTED primary=true
-REALROM sample.symbol 0202 VPRCED IMPORTED primary=true
-REALROM sample.symbol 0204 VINTER IMPORTED primary=true
-REALROM sample.symbol 0206 VBREAK IMPORTED primary=true
-REALROM sample.symbol 0208 VKEYBD IMPORTED primary=true
-REALROM sample.symbol 020a VSERIN IMPORTED primary=true
-REALROM sample.symbol 020c VSEROR IMPORTED primary=true
-REALROM sample.symbol 020e VSEROC IMPORTED primary=true
-REALROM sample.symbol 0210 VTIMR1 IMPORTED primary=true
-REALROM sample.symbol 0212 VTIMR2 IMPORTED primary=true
-REALROM sample.symbol 0214 VTIMR4 IMPORTED primary=true
-REALROM sample.symbol 0216 VIMIRQ IMPORTED primary=true
-REALROM sample.symbol 0222 VVBLKI IMPORTED primary=true
-REALROM sample.symbol 0224 VVBLKD IMPORTED primary=true
-REALROM sample.symbol 0226 CDTMA1 IMPORTED primary=true
-REALROM sample.symbol 0228 CDTMA2 IMPORTED primary=true
+REALROM sample.displaylist 0dd0 ANTIC display list, set at 0a0f (grm-1.11.12)
+REALROM sample.displaylist 0ea0 ANTIC display list, set at 0b01 (grm-1.11.12)
+REALROM sample.displaylist 3c00 ANTIC display list, set at 0e55 (grm-1.11.12)
+REALROM sample.displaylist 6fcc ANTIC display list, set at 69a2 (grm-1.11.12)
 REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
-REALROM sample.symbol 02e2 INITAD IMPORTED primary=true
 REALROM sample.symbol 2900 entry IMPORTED primary=true
-REALROM sample.symbol fffa NMI_VEC IMPORTED primary=true
-REALROM sample.symbol fffc RESET_VEC IMPORTED primary=true
-REALROM sample.symbol fffe IRQ_VEC IMPORTED primary=true
 === REALROM END ===

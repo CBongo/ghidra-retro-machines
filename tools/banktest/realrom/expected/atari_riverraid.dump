@@ -34,7 +34,7 @@ REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 27
 REALROM count instructions 2941
-REALROM count functions 32
+REALROM count functions 75
 REALROM count loaded.bytes 8192
 REALROM count loaded.undefinedBytes 1959
 REALROM count hardware.refs.D0xx 73
@@ -45,7 +45,7 @@ REALROM count bankComments 0
 REALROM count errors 0
 REALROM count warnings 4
 REALROM count notes 8
-REALROM count symbols 22
+REALROM count symbols 240
 REALROM sample.entry a000 entry
 REALROM sample.entry b2a5 VVBLKI_handler
 REALROM sample.entry b485 VIMIRQ_handler
@@ -62,26 +62,5 @@ REALROM sample.note a12f [CopyLoopAnalyzer] copy-shaped loop RAM:bf9e -> RAM:08d
 REALROM sample.note a13a [CopyLoopAnalyzer] copy-shaped loop RAM:bfb6 -> RAM:07d0 (48 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note af22 [CopyLoopAnalyzer] copy-shaped loop RAM:00a1 -> RAM:0eaa (14 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note b281 [CopyLoopAnalyzer] copy-shaped loop RAM:00a1 -> RAM:00a3 (3 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
-REALROM sample.symbol 0200 VDSLST IMPORTED primary=true
-REALROM sample.symbol 0202 VPRCED IMPORTED primary=true
-REALROM sample.symbol 0204 VINTER IMPORTED primary=true
-REALROM sample.symbol 0206 VBREAK IMPORTED primary=true
-REALROM sample.symbol 0208 VKEYBD IMPORTED primary=true
-REALROM sample.symbol 020a VSERIN IMPORTED primary=true
-REALROM sample.symbol 020c VSEROR IMPORTED primary=true
-REALROM sample.symbol 020e VSEROC IMPORTED primary=true
-REALROM sample.symbol 0210 VTIMR1 IMPORTED primary=true
-REALROM sample.symbol 0212 VTIMR2 IMPORTED primary=true
-REALROM sample.symbol 0214 VTIMR4 IMPORTED primary=true
-REALROM sample.symbol 0216 VIMIRQ IMPORTED primary=true
-REALROM sample.symbol 0222 VVBLKI IMPORTED primary=true
-REALROM sample.symbol 0224 VVBLKD IMPORTED primary=true
-REALROM sample.symbol 0226 CDTMA1 IMPORTED primary=true
-REALROM sample.symbol 0228 CDTMA2 IMPORTED primary=true
-REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
-REALROM sample.symbol 02e2 INITAD IMPORTED primary=true
 REALROM sample.symbol a000 entry IMPORTED primary=true
-REALROM sample.symbol fffa NMI_VEC IMPORTED primary=true
-REALROM sample.symbol fffc RESET_VEC IMPORTED primary=true
-REALROM sample.symbol fffe IRQ_VEC IMPORTED primary=true
 === REALROM END ===
