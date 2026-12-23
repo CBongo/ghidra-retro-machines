@@ -61,6 +61,10 @@ REALROM sample.displaylist 0dd0 ANTIC display list, set at 0a0f (grm-1.11.12)
 REALROM sample.displaylist 0ea0 ANTIC display list, set at 0b01 (grm-1.11.12)
 REALROM sample.displaylist 3c00 ANTIC display list, set at 0e55 (grm-1.11.12)
 REALROM sample.displaylist 6fcc ANTIC display list, set at 69a2 (grm-1.11.12)
+REALROM sample.ioCall 2927 Disk write and verify sectors from 716, buffer from $2E00
+REALROM sample.ioCall 2b19 -
+REALROM sample.ioCall 4414 -
+REALROM sample.ioCall 6bd1 Disk write and verify sectors from 716, buffer from $6E00
 REALROM sample.atariText 0d50 AtariColorScreenString 20
 REALROM sample.atariText 0eb4 AtariColorScreenString 20
 REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true

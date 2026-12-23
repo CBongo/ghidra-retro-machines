@@ -22,6 +22,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - ataridltest.xex  a display list set through SDLSTL: blank lines, two screen addresses, an
                      interrupt, a jump over a 1K boundary (grm-1.11.12); each form of text, and
                      graphics that read as letters (grm-1.11.10)
+  - atariciotest.xex calls to CIOV, SIOV and DSKINV with constant blocks, one with a command from
+                     memory, and one where two paths meet (grm-1.11.8)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -188,6 +190,35 @@ def dltest():
             seg(0x6000, color) + seg(RUNAD, word(0x2000)))
 
 
+def ciotest():
+    """Runs at $2000; a file name at $2180 and a message at $2190."""
+    code = bytes.fromhex(
+        # 2000 OPEN #1 for reading, through X
+        "a210" "a9039d4203" "a9809d4403" "a9219d4503" "a9049d4a03" "a9009d4b03" "2056e4"
+        # 201E GET CHARACTERS #1: 512 bytes to $3000, stored directly
+        "a9078d5203" "a9008d54038d5803" "a9308d5503" "a9028d5903" "a210" "2056e4"
+        # 203A PUT RECORD #0, the message
+        "a200" "a9099d4203" "a9909d4403" "a9219d4503" "a9209d48038a9d4903" "2056e4"
+        # 2057 a command from memory: no comment
+        "a210" "a5809d4203" "2056e4"
+        # 2061 two paths meet at the call: no comment
+        "a210" "a9039d4203" "9005" "a9059d4203" "2056e4"
+        # 2072 SIO: read sector 720 of D1: to $3200
+        "a9318d0003" "a9018d0103" "a9528d0203" "a9408d0303" "a9008d0403" "a9328d0503"
+        "a9d08d0a03" "a9028d0b03" "2059e4"
+        # 209D DSKINV: write from $3300, the sector number counted up; tried again on an error
+        "a9508d0203" "a9008d0403" "a9338d0503" "ee0a03" "2053e4" "30fb"
+        # 20B4 the same command, but the retry reads another one: no comment
+        "a9528d0203" "2053e4" "a5818d0203" "30f6"
+        # 20C3 read sectors from 716 to $2E00 up, until the last one; a failure starts over
+        "a9528d0203" "a9008d0403" "a92e8d0503" "a9cc8d0a03" "a9028d0b03"
+        "2053e4" "1003" "4cc320" "18ad040369808d0403" "ad050369008d0503"
+        "ee0a03" "ad0a03" "c9d1" "d0dd"
+        "4cff20")                          # 20FF JMP $20FF
+    return (MARKER + seg(0x2000, code) + seg(0x2180, b"D1:GAME.DAT\x9b") +
+            seg(0x2190, b"PRESS START\x9b") + seg(RUNAD, word(0x2000)))
+
+
 def cart8():
     rom = bytearray(0x2000)
     rom[0:7] = bytes.fromhex("2010a04c00a0ea")   # A000 JSR $A010 / JMP $A000
@@ -249,6 +280,7 @@ def main():
     bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
     bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
     bankgen.write_bytes(outdir, "ataridltest.xex", dltest())
+    bankgen.write_bytes(outdir, "atariciotest.xex", ciotest())
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
     bankgen.write_bytes(outdir, "ataricart128.car", car(14, cart128()))

@@ -18,6 +18,10 @@
 
 package verify;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Bookmark;
 import ghidra.program.model.listing.Program;
@@ -193,6 +197,27 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"$4000 is words, $4028 is not");
 		criterion("ATL5:color",
 			isText(0x6000, "AtariColorScreenString", "TWENTY PER LINE     "), "$6000");
+	}
+
+	/** atariciotest (grm-1.11.8): each constant I/O call is commented, and the others are not. */
+	protected void checkIoCalls() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		List<String> calls = new ArrayList<>();
+		for (var in : currentProgram.getListing().getInstructions(true)) {
+			if (in.getMinAddress().getOffset() >= 0x2000 && in.getFlowType().isCall()) {
+				calls.add(eol(in.getMinAddress().getOffset()));
+				println("IOCALL " + in.getMinAddress() + " " + eol(in.getMinAddress().getOffset()));
+			}
+		}
+		println("=== BANKDUMP END ===");
+		List<String> expected = Arrays.asList("CIO OPEN #1: \"D1:GAME.DAT\", read",
+			"CIO GET CHARACTERS #1: buffer $3000, 512 bytes",
+			"CIO PUT RECORD #0: buffer $2190, 32 bytes", "", "",
+			"Disk D1: read sector 720, buffer $3200", "Disk write, buffer $3300", "",
+			"Disk read sectors from 716, buffer from $2E00");
+		criterion("ATM1:calls", calls.equals(expected), calls.toString());
+		criterion("ATM2:name", isText(0x2180, "AtasciiString", "D1:GAME.DAT\n"), "$2180");
 	}
 
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */

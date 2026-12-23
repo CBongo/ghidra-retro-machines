@@ -199,6 +199,7 @@ public class VerifyBankTest extends GhidraScript {
 		focused("ataricart8", atari::checkCart8);
 		focused("ataricart16", atari::checkCart16);
 		focused("ataridltest", atari::checkDisplayList);
+		focused("atariciotest", atari::checkIoCalls);
 		focused("ataricart128", atari::checkCart128);
 		focused("atarixetest", atari::checkXe);
 		focused("ataribanktest", atari::checkBanking);

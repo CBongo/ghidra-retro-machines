@@ -1264,6 +1264,7 @@ if selected atari-loader; then
 	# grm-1.11.24: interrupt handlers from SETVBV and stored vectors.
 	run_one atariirqtest "$WORK/atari/atariirqtest.xex" AtariProgramLoader
 	run_one ataridltest "$WORK/atari/ataridltest.xex" AtariProgramLoader
+	run_one atariciotest "$WORK/atari/atariciotest.xex" AtariProgramLoader
 	# grm-1.11.11: standard cartridges, raw and in a .car, and a type that is not mapped refused.
 	run_one ataricart8 "$WORK/atari/ataricart8.rom" AtariProgramLoader
 	run_one ataricart16 "$WORK/atari/ataricart16.car" AtariProgramLoader

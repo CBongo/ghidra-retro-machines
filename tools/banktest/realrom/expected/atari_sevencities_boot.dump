@@ -64,6 +64,9 @@ REALROM sample.note 0b41 [CopyLoopAnalyzer] copy-shaped loop RAM:02c0 -> RAM:d01
 REALROM sample.note 2177 [CopyLoopAnalyzer] copy-shaped loop RAM:1390 -> RAM:b414 (20 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 2184 [CopyLoopAnalyzer] copy-shaped loop RAM:13a4 -> RAM:b414 (20 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 218f [CopyLoopAnalyzer] copy-shaped loop RAM:137c -> RAM:b400 (20 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.ioCall 0788 -
+REALROM sample.ioCall 084e -
+REALROM sample.ioCall 0863 -
 REALROM sample.symbol 0706 entry IMPORTED primary=true
 REALROM sample.symbol 1a3c boot_init IMPORTED primary=true
 REALROM sample.symbol 1b0f start IMPORTED primary=true

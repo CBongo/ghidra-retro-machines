@@ -89,6 +89,8 @@ that is switched in; on a 400/800 nothing is banked. Interrupt handlers set thro
 storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
 A display list whose address is stored as constants in `SDLSTL` or `DLISTL` is typed and commented, with references
 to its screen memory; one that a program builds at run time is not.
+Calls to the OS through `CIOV`, `SIOV` and `DSKINV` get a comment with the command, device, file name, sector and
+buffer that the program stored as constants before the call.
 Text is typed when something shows it is text: ATASCII lines that end in `$9B`, device names such as `E:`, tables of
 three or more words with an inverse last character, and screen memory that a display list shows in a text mode. The
 charsets are `x-atascii`, `x-atari-screen` and `x-atari-screen-color` (ANTIC modes 6 and 7).

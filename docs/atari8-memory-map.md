@@ -262,6 +262,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.12` | `AtariDisplayListAnalyzer`; on the 130XE it places screen memory with `ANTICMAIN` and `XBANK` when port B is known where the list is set. Done. |
 | `grm-1.11.10` | `AtariCharsets`, `AtariText`, `AtariStringAnalyzer`; screen text comes from `AtariDisplayListAnalyzer`. Playfield width is taken as normal, because `DMACTL` is not read. Done. |
+| `grm-1.11.8` | `AtariIoCallAnalyzer`: reads the straight line of code before a CIO, SIO or DSKINV call; a field that a loop around the call changes is given as where it starts. Done. |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
 | `grm-1.11.22` | `atarixl-cart128` and `.car` type 14. Done. |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |

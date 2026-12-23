@@ -78,6 +78,7 @@ public class AtariRealRomDump extends GhidraScript {
 		}
 
 		List<String> bankComments = new ArrayList<>();
+		List<String> ioCalls = new ArrayList<>();
 		Map<String, Integer> hardware = new TreeMap<>();
 		long instructions = 0;
 		for (Instruction instr : currentProgram.getListing().getInstructions(true)) {
@@ -88,6 +89,12 @@ public class AtariRealRomDump extends GhidraScript {
 				bankComments.add(fmt(at) + " " + eol);
 			}
 			for (Reference r : instr.getReferencesFrom()) {
+				long entry = r.getToAddress().getOffset();
+				if (r.getReferenceType().isFlow() && entry >= 0xE453L && entry <= 0xE459L) {
+					// DSKINV, CIOV or SIOV. A file name is the program's own text.
+					ioCalls.add(fmt(at) + " " +
+						(eol == null ? "-" : eol.replaceAll("\"[^\"]*\"", "<name>")));
+				}
 				long off = r.getToAddress().getOffset();
 				if (r.isMemoryReference() && !r.getReferenceType().isFlow() && off >= 0xD000L &&
 					off <= 0xD7FFL) {
@@ -147,7 +154,7 @@ public class AtariRealRomDump extends GhidraScript {
 		}
 
 		for (List<String> l : List.of(blocks, bankComments, errors, warnings, notes, entries,
-			displayLists, strings)) {
+			displayLists, strings, ioCalls)) {
 			Collections.sort(l);
 		}
 		Options info = currentProgram.getOptions(Program.PROGRAM_INFO);
@@ -180,6 +187,7 @@ public class AtariRealRomDump extends GhidraScript {
 		out.emitSample("sample.warn", warnings, SAMPLE);
 		out.emitSample("sample.note", notes, SAMPLE);
 		out.emitSample("sample.displaylist", displayLists, SAMPLE);
+		out.emitSample("sample.ioCall", ioCalls, SAMPLE);
 		out.emitSample("sample.atariText", strings, SAMPLE);
 		out.emitSample("sample.symbol", ownSymbols, SAMPLE_SYMBOLS);
 		out.end();
