@@ -88,8 +88,9 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 that is switched in; on a 400/800 nothing is banked.
 Disk images (`.atr`, and `.xfd` in the standard sizes) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
-member `BOOTSECTORS.boot`, with or without a file system; what a boot loader reads after them is not
-recovered. Standard 8K and 16K cartridges start in the bank state that shows them. Bank-switched
+member `BOOTSECTORS.boot`, with or without a file system; the program that
+a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. Loaders that drive the
+serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. Bank-switched
 cartridges, `.atx` images, MyDOS subdirectories, SpartaDOS files, Atari BASIC and ATASCII text are not
 supported yet. A handful of real disks and cartridges have been imported by hand; the automated tests
 use synthetic files.

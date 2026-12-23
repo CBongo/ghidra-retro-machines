@@ -634,7 +634,8 @@ run_one() {
 		# so the cost of that is one re-check, and the alternative is blessing on
 		# the strength of an absent record.
 		local crit_ok=0
-		grep -q '^SUITE PASS$' "$CACHE_DIR/$key.crit" 2>/dev/null && crit_ok=1
+		grep -q '^SUITE PASS$' "$CACHE_DIR/$key.crit" 2>/dev/null &&
+			! grep -q '^SUITE FAIL$' "$CACHE_DIR/$key.crit" && crit_ok=1
 		bless_candidate "$name" "$cached" "$crit_ok"
 		return
 	fi
@@ -759,7 +760,8 @@ finish_fixture() {
 		return
 	fi
 	local crit_ok=1
-	if ! grep -q '^SUITE PASS$' "$stripped"; then
+	# One container can hold several programs, each with its own verdict: all must pass.
+	if ! grep -q '^SUITE PASS$' "$stripped" || grep -q '^SUITE FAIL$' "$stripped"; then
 		crit_ok=0
 		# In bless mode the verdict is bless_candidate's to act on (refuse, or force
 		# and report). Flagging the suite here as well would make --force-criteria
@@ -1256,7 +1258,8 @@ if selected atari-loader; then
 	run_one atarixebanktest "$WORK/atari/atarixebanktest.xex" AtariProgramLoader
 	# grm-1.11.4: the first row's program again, pulled out of an .atr by AtariDiskFileSystem.
 	run_one ATRTEST "$WORK/atari/atrtest.atr" AtariProgramLoader "-recursive"
-	# grm-1.11.5: a boot disk with no file system; its one member is the boot sectors.
+	# grm-1.11.5: a boot disk with no file system: its boot sectors, and (grm-1.11.21) the
+	# program its boot loader reads. Two programs, so the dump holds both.
 	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariProgramLoader "-recursive"
 	# grm-1.11.11: standard cartridges, raw and in a .car, and a bank-switched type refused.
 	run_one ataricart8 "$WORK/atari/ataricart8.rom" AtariProgramLoader

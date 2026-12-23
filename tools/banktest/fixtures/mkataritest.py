@@ -14,7 +14,9 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - atrtest.atr    a double-density Atari DOS 2 disk holding a text file and ATRTEST.XEX, the same
                    bytes as atarixextest.xex, in sectors that are not in order (grm-1.11.4)
   - atrboot.atr    a single-density boot disk with no file system: four sectors at $0700, the last
-                   one reached only by a JSR from the boot continuation (grm-1.11.5)
+                   one reached only by a JSR from the boot continuation (grm-1.11.5). It waits for
+                   the trigger, reads sector 5 to $2000 through DSKINV and jumps there; that reads
+                   sector 6 to $3000 through SIOV and jumps there (grm-1.11.21)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -133,9 +135,19 @@ def bootdisk():
         "a907" "850b"
         "18" "60")      # 0711 CLC / RTS: the boot succeeded
     boot[0x18] = 0x60   # 0718 RTS: nothing to initialize
-    boot[0x20:0x23] = bytes.fromhex("4c2007")          # 0720 JMP $0720
+    second = bytes.fromhex(
+        "ad8402" "d0fb"                    # 0720 wait until the trigger (STRIG0) is pressed
+        "a905" "8d0a03"                    # 0725 sector 5
+        "a900" "8d0403" "a920" "8d0503"    # 072A to $2000
+        "2053e4" "30fe" "4c0020")          # 0734 JSR DSKINV / BMI * / JMP $2000
+    boot[0x20:0x20 + len(second)] = second
     boot[0x180:0x186] = bytes.fromhex("a9008d2f0260")  # 0880 SDMCTL = 0: screen off
-    body = bytes(boot).ljust(720 * 128, b"\0")
+    third = bytes.fromhex(
+        "a906" "8d0a03" "a930" "8d0503"    # 2000 sector 6 to $3000
+        "a940" "8d0303" "2059e4"           # 200A read; JSR SIOV
+        "4c0030").ljust(128, b"\0")
+    last = bytes.fromhex("200630" "4c0030" "a93360").ljust(128, b"\0")  # 3000 JSR $3006 / JMP $3000
+    body = (bytes(boot) + third + last).ljust(720 * 128, b"\0")
     return (b"\x96\x02" + word(len(body) // 16) + word(128)).ljust(16, b"\0") + body
 
 

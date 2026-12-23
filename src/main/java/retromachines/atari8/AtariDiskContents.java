@@ -58,10 +58,35 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 			members.add(
 				new Member(AtariBootSectors.MEMBER_NAME, false, 1, boot.length / 128, boot));
 			if (dos == null) {
-				problems.add("no Atari DOS 2 files found; only the boot sectors are shown");
+				problems.add("no Atari DOS 2 files found; only what the disk boots is shown");
 			}
 		}
 		return dos == null && boot == null ? null
 				: new AtariDiskContents(disk, List.copyOf(members), List.copyOf(problems));
+	}
+
+	/**
+	 * Adds what the boot loader reads next (bead grm-1.11.21), as {@link AtariBootRun#MEMBER_NAME}.
+	 * Separate from {@link #read} because it runs the boot code, which a mere probe should not. A disk
+	 * with DOS.SYS boots that file, so there is nothing to add.
+	 */
+	AtariDiskContents withLaterStage() {
+		Member boot = members.isEmpty() ? null : members.get(members.size() - 1);
+		if (boot == null || !boot.name().equals(AtariBootSectors.MEMBER_NAME) ||
+			members.stream().anyMatch(m -> m.name().equals("DOS.SYS"))) {
+			return this;
+		}
+		AtariBootRun run = AtariBootRun.run(disk, boot.data());
+		List<String> notes = new ArrayList<>(problems);
+		if (run.stage() == null) {
+			notes.add("no later boot stage found: " + run.stop());
+			return new AtariDiskContents(disk, members, List.copyOf(notes));
+		}
+		byte[] file = AtariBootRun.toLoadFile(run.stage());
+		List<Member> all = new ArrayList<>(members);
+		all.add(new Member(AtariBootRun.MEMBER_NAME, false, 0, 0, file));
+		notes.add(String.format(Locale.ROOT, "%s is the program at $%04X that the boot loader read, " +
+			"found by running it", AtariBootRun.MEMBER_NAME, run.stage().entry()));
+		return new AtariDiskContents(disk, List.copyOf(all), List.copyOf(notes));
 	}
 }

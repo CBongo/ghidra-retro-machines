@@ -123,6 +123,18 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATD3:lastSector", hasFunctionAt(0x0880), "function at $0880, in sector 4");
 	}
 
+	/** BOOTSTAGE (grm-1.11.21): what the same disk's boot loader reads, found by running it. */
+	protected void checkBootStage() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATH1:entry", hasFunctionAt(0x3000) && hasSymbol(0x3000, "entry"),
+			"function and label entry at $3000, the last program started");
+		criterion("ATH1:code", hasFunctionAt(0x3006), "function at $3006");
+		String middle = bytesAt(null, 0x2000, 5);
+		criterion("ATH2:middleStage", "a9 06 8d 0a 03".equalsIgnoreCase(middle), middle);
+	}
+
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */
 	protected void checkCart8() {
 		println("=== BANKDUMP BEGIN ===");

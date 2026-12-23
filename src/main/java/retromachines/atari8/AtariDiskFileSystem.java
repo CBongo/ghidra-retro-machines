@@ -35,8 +35,9 @@ import ghidra.util.task.TaskMonitor;
  * Exposes an Atari 8-bit disk image ({@code .atr}, {@code .xfd}) as a flat Ghidra container: the
  * files of an Atari DOS 2.0, DOS 2.5 or MyDOS disk (bead grm-1.11.4) under the name they have on the
  * disk, {@code NAME.EXT}, and the sectors the OS boots from (bead grm-1.11.5) as
- * {@value AtariBootSectors#MEMBER_NAME}. Many games are boot disks with no file system, so that is
- * all they show. Binary load files and the boot sectors both open in {@link AtariProgramLoader}. All
+ * {@value AtariBootSectors#MEMBER_NAME}. Many games are boot disks with no file system. When their
+ * boot loader reads more through the OS, the program it starts is {@value AtariBootRun#MEMBER_NAME}
+ * (bead grm-1.11.21). Binary load files, that one and the boot sectors all open in {@link AtariProgramLoader}. All
  * parsing is in {@link AtariDiskContents}; this class is the adapter.
  */
 @FileSystemInfo(
@@ -58,6 +59,7 @@ public class AtariDiskFileSystem extends AbstractFileSystem<AtariDosImage.Member
 		if (image == null) {
 			throw new IOException("Not an Atari disk image with DOS 2 files or boot sectors");
 		}
+		image = image.withLaterStage();
 		AtrImage disk = image.disk();
 		Msg.info(this, "ataridisk: " + disk.sectorCount() + " sectors of " + disk.sectorSize() +
 			" bytes, boot sectors " + disk.boot() + ", " + image.members().size() + " file(s)");

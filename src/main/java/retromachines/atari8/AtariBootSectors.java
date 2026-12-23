@@ -28,7 +28,7 @@ import java.io.ByteArrayOutputStream;
  * it calls the initialization address, as it does again on every SYSTEM RESET, and then jumps
  * through DOSVEC.
  * <p>
- * Later stages are the program's own code and are not recovered.
+ * Later stages are the program's own code; {@link AtariBootRun} runs it to find them.
  *
  * @param load where the first sector goes
  * @param init the initialization address
