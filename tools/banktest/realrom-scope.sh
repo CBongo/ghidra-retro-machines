@@ -157,6 +157,14 @@ if [ "$SELFTEST" = 1 ]; then
 			fail=$((fail + 1))
 		fi
 	done
+	# .gitignore ignores manifest-*.tsv unless a line re-includes it, so a new set's manifest is easily
+	# left out of its commit; the set then works on this machine and nowhere else.
+	while IFS= read -r m; do
+		if ! git -C "$HERE/realrom" ls-files --error-unmatch "$m" >/dev/null 2>&1; then
+			echo "FAIL  sets.tsv names $m, which git does not track (see .gitignore)" >&2
+			fail=$((fail + 1))
+		fi
+	done < <(tr -d '\r' < "$SETS_TSV" | awk -F'\t' 'NR > 1 { gsub(",", "\n", $3); print $3 }' | sort -u)
 	if [ "$fail" -eq 0 ]; then
 		echo "SCOPE self-test: OK ($n cases, ${#PATS[@]} map rows)"
 		exit 0

@@ -83,6 +83,7 @@ tools/banktest/realrom/manifest-*.tsv
 !tools/banktest/realrom/manifest-snes-spc-analysis.tsv
 !tools/banktest/realrom/manifest-apple2.tsv
 !tools/banktest/realrom/manifest-atari8.tsv
+!tools/banktest/realrom/manifest-c64-boot.tsv
 !tools/banktest/realrom/manifest-c64-vsf.tsv
 
 # Generated descriptor-source fingerprint (bead grm-5jjs) — build output, never committed

@@ -1,0 +1,5 @@
+id	title	sha256	mapper	board	golden	loader_opts	member
+boot_acs1	ACS1.D64	469d583b4feb375e1407e74e183e3f6eae6c2b89d49e83dc6d7bedeed7bb0a63	-	c64	boot_acs1.dump	-loader-bootStages 10 -loader-kernalRom @GRM_C64_KERNAL -loader-basicRom @GRM_C64_BASIC	
+boot_mailmons	mailmons.d64	18a33b4f32ff780a0fc153d63f06b26467eb28eddd2f88a0635597cd0bfe12ea	-	c64	boot_mailmons.dump	-loader-bootStages 13 -loader-kernalRom @GRM_C64_KERNAL -loader-basicRom @GRM_C64_BASIC	
+boot_7cities	7CITIES1.D64	38a3d40d2942565ba99f97149a15c15758494f67303ff9579cfaf9e318cab4f3	-	c64	boot_7cities.dump	-loader-bootStages 3 -loader-kernalRom @GRM_C64_KERNAL -loader-basicRom @GRM_C64_BASIC	
+boot_acs_1	acs-1.d64	4f9c64699c1f30789a5d502624e817e161d67a6fd7ac57067c9bd013e46dcc73	-	c64	boot_acs_1.dump	-loader-bootStages 5 -loader-kernalRom @GRM_C64_KERNAL -loader-basicRom @GRM_C64_BASIC	
