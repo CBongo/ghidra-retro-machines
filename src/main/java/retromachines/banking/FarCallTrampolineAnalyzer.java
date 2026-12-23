@@ -34,7 +34,9 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.w65816.W65816WidthEffects;
 import retromachines.dispatch.IndirectJumpConstantPointerAnalyzer;
 /**
  * Places the target of a restoring far-call trampoline in its DESTINATION bank's overlay
@@ -91,7 +93,8 @@ public class FarCallTrampolineAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return program.getLanguage().supportsPcode() && BankContext.isBankedImport(program);
+		return (AnalyzerGates.is6502OrSpc700(program) || W65816WidthEffects.applies(program)) &&
+			BankContext.isBankedImport(program);
 	}
 
 	@Override

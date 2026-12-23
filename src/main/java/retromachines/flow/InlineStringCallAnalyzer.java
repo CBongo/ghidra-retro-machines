@@ -131,7 +131,7 @@ public class InlineStringCallAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program) && Profile.of(program) != null;
+		return AnalyzerGates.is6502OrSpc700(program) && Profile.of(program) != null;
 	}
 
 	/**

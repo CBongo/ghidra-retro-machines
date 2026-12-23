@@ -99,7 +99,7 @@ public class RtsTrickDispatchAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program);
+		return AnalyzerGates.is6502OrSpc700(program);
 	}
 
 	@Override

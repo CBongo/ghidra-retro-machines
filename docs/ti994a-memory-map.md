@@ -19,8 +19,8 @@ follows the first habit and not the second.
 - **CRU accesses are p-code user operations. Video RAM is not in the memory map** (section 3).
 - **One machine, `ti994a`, with the 32K expansion** (section 4).
 - **ROM pages are windows and overlays**, as on the other machines (section 5).
-- **No schema change is needed for the first descriptor.** One analyzer gate must change before
-  the first import, or the 6502 analyzers run on TI programs (section 6).
+- **No schema change is needed for the first descriptor.** One analyzer gate had to change, so that
+  the 6502 analyzers do not run on TI programs (section 6).
 
 ## 1. Registers
 
@@ -196,12 +196,10 @@ bits, so that a new Program is in the readable model with nothing set:
 
 ## 6. What in this repo assumes a 6502 **[schema]**
 
-- **`AnalyzerGates.is8BitPcode` is true for any language with p-code and addresses of 16 bits or
-  less.** TMS9900 and GPL both qualify, and 17 other files use the gate: jump tables, RTS tricks,
-  inline arguments. They would run on TI programs and join bytes low first. They run today on a Z80
-  or 6800 program for the same reason. `grm-1.12.22` fixes it and **blocks the first import**.
-- `PointerTableAnalyzer` joins words low byte first and is not behind that gate; the game
-  descriptor's pointer tables are documented as little-endian. Same bead.
+- **Fixed (`grm-1.12.22`):** the shared gate accepted any CPU with 16-bit addresses. It is now
+  `AnalyzerGates.is6502OrSpc700`, by processor name, and no analyzer of this extension runs on a plain
+  TMS9900 program (`AnalyzerGatesTest`). An analyzer meant for the TI must say so.
+- **Fixed (same bead):** `PointerTableAnalyzer` reads its words in the program's byte order.
 - `inline_calls` types its word and pointer arguments through Ghidra data types, which follow the
   Program's byte order. Its call matching is for `JSR`; `BLWP @DSRLNK` needs `grm-1.12.14`.
 - `ParamReturnAnalyzer` looks for A, X, Y and carry, so it stays off. The register file makes most of
@@ -223,7 +221,7 @@ and `GPL`, both `BE:16`.
 | `grm-1.12.2` language | Section 1, starting from the prototype. |
 | `grm-1.12.3` vectors | Run in mode 0; repeat a sample in mode 2 for the register operands. |
 | `grm-1.12.4` descriptor | Section 4. |
-| `grm-1.12.5` cartridges | Section 5's types; wait for `grm-1.12.22`. |
+| `grm-1.12.5` cartridges | Section 5's types. |
 | `grm-1.12.6`, `.7` GPL, GROM | Section 2. |
 | `grm-1.12.10` paging | Section 5: address mask, and stores found without 6502 names. |
 | `grm-1.12.11` workspaces | Section 1: set WP, mark aliases, mark the second workspace, solve repair 3. |

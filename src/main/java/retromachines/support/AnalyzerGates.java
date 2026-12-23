@@ -15,7 +15,8 @@
  */
 package retromachines.support;
 
-import ghidra.program.model.address.AddressSpace;
+import java.util.Set;
+
 import ghidra.program.model.listing.Program;
 
 /** Shared {@code canAnalyze} gates for the analyzers. */
@@ -25,14 +26,20 @@ public final class AnalyzerGates {
 	}
 
 	/**
-	 * True when the program's language supports p-code and its default address space is at most
-	 * 16 bits wide, i.e. one of the 8-bit machines this extension ships.
+	 * Processor names whose code the idiom analyzers are written for. {@code 65C02} is the stock
+	 * Ghidra language's name; this extension's own 65C02 language is a {@code 6502}.
 	 */
-	public static boolean is8BitPcode(Program program) {
-		if (!program.getLanguage().supportsPcode()) {
-			return false;
-		}
-		AddressSpace defaultSpace = program.getAddressFactory().getDefaultAddressSpace();
-		return defaultSpace != null && defaultSpace.getSize() <= 16;
+	private static final Set<String> PROCESSORS = Set.of("6502", "65C02", "6510", "SPC700");
+
+	/**
+	 * True for the 6502 family and the SPC700: little-endian, 8-bit registers, a byte stack that
+	 * holds return addresses. The analyzers behind this gate match such code and join words low
+	 * byte first, so an address width of 16 bits is not enough to run them (grm-1.12.22): the
+	 * TMS9900, 6809 and Z80 have that too. The 65816 is not included; analyzers that handle it
+	 * ask {@code W65816WidthEffects.applies} as well.
+	 */
+	public static boolean is6502OrSpc700(Program program) {
+		return program.getLanguage().supportsPcode() &&
+			PROCESSORS.contains(program.getLanguage().getProcessor().toString());
 	}
 }

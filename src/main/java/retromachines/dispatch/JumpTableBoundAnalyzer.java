@@ -296,9 +296,9 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	public boolean canAnalyze(Program program) {
 		// The idiom, and the decompiler gap it exploits, is an 8-bit-address-space thing: on a
 		// >=32-bit target the decompiler's own sanityCheck bound (a fraction of the address
-		// space) is never dead code the way it is here. Gate on pcode support plus address width
-		// rather than a specific processor, since every language we ship is one of these.
-		return AnalyzerGates.is8BitPcode(program);
+		// space) is never dead code the way it is here. The bounds are read from 6502-family and
+		// SPC700 compare idioms, and table words low byte first, so the gate names those.
+		return AnalyzerGates.is6502OrSpc700(program);
 	}
 
 	@Override

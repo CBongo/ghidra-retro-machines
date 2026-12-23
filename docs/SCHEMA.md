@@ -953,7 +953,7 @@ inline_calls:
         type: byte
         enum: ProdosMliCommand # optional: an inline-valued kind: enum entry of types:
       - name: params
-        type: pointer          # little-endian address: typed as a pointer, makes a data reference
+        type: pointer          # address in the program's byte order: typed as a pointer, makes a data reference
         target_types:          # optional (grm-1.10.31): struct laid over the pointed-to block, by command
           OPEN: ProdosOpenParams
           READ: ProdosReadParams
@@ -1497,8 +1497,8 @@ forward value-set evaluation at the hinted set instead of every value. First use
 
 ### `pointer_tables` (bead `grm-hb6.29`)
 
-A top-level, processor-independent claim that a run of little-endian words holds CODE entry
-points (a dispatch table the analysis cannot resolve itself). First user:
+A top-level, processor-independent claim that a run of words, in the program's byte order, holds CODE
+entry points (a dispatch table the analysis cannot resolve itself). First user:
 `machines/games/kicarus.yaml` (bank-4 bit-handler tables reached via `JMP ($00eb)`).
 
 ```yaml

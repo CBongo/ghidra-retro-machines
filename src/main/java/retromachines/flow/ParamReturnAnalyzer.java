@@ -116,7 +116,7 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		if (r.accWide() != null) {
 			return r.xLow() != null && r.yLow() != null;
 		}
-		return AnalyzerGates.is8BitPcode(program);
+		return AnalyzerGates.is6502OrSpc700(program);
 	}
 
 	@Override

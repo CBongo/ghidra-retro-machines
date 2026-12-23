@@ -47,8 +47,8 @@ import retromachines.support.AnalyzerLog;
 
 /**
  * Applies a game descriptor's {@code pointer_tables} hint (bead grm-hb6.29): each entry names a
- * run of little-endian code-pointer words, {@code count} of them at {@code start + i*stride}. For
- * every element the analyzer lays a {@code word}, adds a {@link RefType#DATA} reference to the
+ * run of code-pointer words in the program's byte order, {@code count} of them at
+ * {@code start + i*stride}. For every element the analyzer lays a {@code word}, adds a {@link RefType#DATA} reference to the
  * target (resolved in the entry's block when the target falls in that block's range, else in the
  * base space), disassembles the target and creates a function there unless one exists.
  *
@@ -151,8 +151,9 @@ public class PointerTableAnalyzer extends AbstractAnalyzer {
 		}
 		int word;
 		try {
-			word = (program.getMemory().getByte(at) & 0xFF) |
-				((program.getMemory().getByte(end) & 0xFF) << 8);
+			int first = program.getMemory().getByte(at) & 0xFF;
+			int second = program.getMemory().getByte(end) & 0xFF;
+			word = program.getLanguage().isBigEndian() ? first << 8 | second : second << 8 | first;
 		}
 		catch (MemoryAccessException e) {
 			warnOnce(reported, log, where + " has no readable bytes; skipped");

@@ -163,7 +163,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program) && BankContext.isBankedImport(program);
+		return AnalyzerGates.is6502OrSpc700(program) && BankContext.isBankedImport(program);
 	}
 
 	@Override

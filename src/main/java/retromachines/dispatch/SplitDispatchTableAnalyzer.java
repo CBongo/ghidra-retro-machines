@@ -254,7 +254,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program);
+		return AnalyzerGates.is6502OrSpc700(program);
 	}
 
 	/** One recognized call site: the call, the stub's {@code JMP (P)}, the table's low byte

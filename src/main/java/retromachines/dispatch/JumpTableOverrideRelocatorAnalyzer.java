@@ -83,7 +83,7 @@ public class JumpTableOverrideRelocatorAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.is8BitPcode(program) || W65816WidthEffects.applies(program);
+		return AnalyzerGates.is6502OrSpc700(program) || W65816WidthEffects.applies(program);
 	}
 
 	@Override

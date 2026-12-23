@@ -112,7 +112,7 @@ public class ProvablyReturningFlagAnalyzer extends AbstractAnalyzer {
 	public boolean canAnalyze(Program program) {
 		// The 65816 is judged by W65816ReturnProof (grm-9nxj.39); the name keeps "6502" so the
 		// analyzer's option key, which project files and preScripts persist, is unchanged.
-		return AnalyzerGates.is8BitPcode(program) || W65816WidthEffects.applies(program);
+		return AnalyzerGates.is6502OrSpc700(program) || W65816WidthEffects.applies(program);
 	}
 
 	@Override

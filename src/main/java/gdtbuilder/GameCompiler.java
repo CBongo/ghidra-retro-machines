@@ -726,8 +726,8 @@ public class GameCompiler {
 
 	/**
 	 * {@code pointer_tables: [{start, [block], count, [stride], width, kind, provenance}]} -- a
-	 * run of {@code count} little-endian pointer words at {@code start + i*stride}, each a code
-	 * entry. Only {@code width: 2} and {@code kind: code} exist today; the intended future shape
+	 * run of {@code count} pointer words (in the program's byte order) at
+	 * {@code start + i*stride}, each a code entry. Only {@code width: 2} and {@code kind: code} exist today; the intended future shape
 	 * (kind code|data, width 2|3) is grm-hb6.28, so other values are rejected naming it.
 	 * {@code stride} defaults to {@code width} and must be at least that. Unique per
 	 * (block, start). Processor-independent, like {@code cell_values:}.

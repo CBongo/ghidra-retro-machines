@@ -151,9 +151,9 @@ public class IndexedDataRangeAnalyzer extends AbstractAnalyzer {
 	@Override
 	public boolean canAnalyze(Program program) {
 		if (IndexWidth.is65816(program.getLanguage())) {
-			return true; // not is8BitPcode: the 65816's default space is 24-bit
+			return true; // is6502OrSpc700 does not include the 65816
 		}
-		if (!AnalyzerGates.is8BitPcode(program)) {
+		if (!AnalyzerGates.is6502OrSpc700(program)) {
 			return false;
 		}
 		Processor processor = program.getLanguage().getProcessor();

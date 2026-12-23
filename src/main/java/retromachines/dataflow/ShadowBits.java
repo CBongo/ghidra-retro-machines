@@ -109,7 +109,7 @@ import retromachines.support.AnalyzerGates;
  * <b>Scope.</b> Only writable, non-volatile memory (never memory-mapped I/O, so never a
  * mechanism register that reads back hardware), never a stack-page cell a push could alias
  * ({@link StackFloor#mayAliasStack}), only 8-bit 6502-family p-code
- * ({@link AnalyzerGates#is8BitPcode}): on the 65816 a 16-bit store to {@code $24} writes
+ * ({@link AnalyzerGates#is6502OrSpc700}): on the 65816 a 16-bit store to {@code $24} writes
  * {@code $25} with no reference to it. A consulting walk also declines when any store to the
  * cell is a mechanism write under its own hooks.
  * <p>
@@ -229,7 +229,7 @@ public final class ShadowBits {
 	static boolean eligible(Program program, Address cell) {
 		AddressSpace space = cell.getAddressSpace();
 		if (!(space.isMemorySpace() || space.isOverlaySpace()) ||
-			!AnalyzerGates.is8BitPcode(program) || StackFloor.mayAliasStack(program, cell)) {
+			!AnalyzerGates.is6502OrSpc700(program) || StackFloor.mayAliasStack(program, cell)) {
 			return false;
 		}
 		MemoryBlock block = program.getMemory().getBlock(cell);

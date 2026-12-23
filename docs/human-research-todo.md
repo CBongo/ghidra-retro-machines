@@ -235,12 +235,6 @@ Blocked on judgment, not effort.
       model the fall-through into the switched-in copy (a cross-space fall-through override is
       ruled out, because the decompiler cannot follow it). The bead has the witnesses.
 
-- [ ] **PETSCII strings: how should control codes and no-glyph bytes render?** (`grm-g3wi` P4).
-      In BASIC text runs, control codes show as Ghidra's inline hex (`02h`) and unshifted-graphics
-      bytes with no Unicode codepoint show as U+FFFD. Both are lossless and documented in the PRE
-      comment. Options: (a) leave as is; (b) split runs at those bytes into byte data; (c) map them
-      to Private Use Area or Legacy Computing codepoints where a confirmed one exists.
-
 - [ ] **Is emulator ground truth worth tooling?** (`grm-vrkk.4` P4). Ghidra 12.2's beta timeless
       debugging imports Tenet++ traces. If an emulator trace (Mesen / bsnes / FCEUX) could be
       converted and imported against our banked program, a static bank claim could be checked
@@ -367,13 +361,6 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
-- [ ] **6.9 Find an Atari BASIC program to test with** (`grm-1.11.28` P3). Put one in the Atari programs
-  folder (`GRM_ATARI8_ROM_DIR`), as a file or on an `.atr` disk with Atari DOS 2.0 or 2.5, and say which it is.
-  - It must be stored with `SAVE` (usually `.BAS`). `LIST`ed text, `CSAVE` tapes, and programs for Turbo
-    BASIC XL or another BASIC do not work.
-  - Best is one that calls machine code with `USR`, for example a type-in game from a magazine.
-  - **Why it matters:** the BASIC import has only been tested on files made for the tests.
-
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 
 ---
@@ -382,6 +369,8 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| PETSCII strings: how should control codes and no-glyph bytes render? | **With petcat-style names inside the string, `{clr}{wht}HELLO`, and `{$xx}` for a byte with no name (owner, 2026-12-23).** The same names as the BASIC line comments. The string data type supplies the text, so it is not limited to one character per byte. Do not split the strings or map the bytes to Private Use codepoints. | `grm-g3wi` |
+| Is there a SAVEd Atari BASIC program to test with? Which further Atari titles matter? | **Laser Chess and Ancient Empire, `.bas` files in the Atari programs folder (owner, 2026-12-23).** Both list to the end; Laser Chess calls code it POKEs into page 6, Ancient Empire calls code in strings. The titles of most interest there are M.U.L.E. (`.atr`), Ballblazer (`.atx`, already pinned) and The Last V8 (`.cas` tape only). The folder now also holds an 800XL OS ROM. | `grm-1.11.28`, `grm-1.11.30`, `grm-1.11.16` |
 | Which TI-99/4A titles should we test with, and where are they? | **Parsec and Alpiner first; `H:/emulators/ti994a/images` and its subdirectories (owner, 2026-12-23).** `Command Modules` holds 350 zipped cartridge parts (`.g` GROM, `.c` ROM, `.d` second ROM page) and `Various` 1376 zipped sector-dump disks. Both titles are GROM plus an 8K ROM with no header: the ROM is entered through the table at `>6010`. The console ROM and GROMs are in the owner's MAME set (`ti99_4a.zip`). | `grm-1.12.18` |
 | Which Atari 8-bit titles should we test with, and where are they? | **`H:/emulators/Atari/programs` (owner, 2026-12-22).** Boulder Dash (`.com` load file), Chem Lab (DOS 2 disk), Jumpman, Seven Cities of Gold and Summer Games (boot disks), River Raid and Congo Bongo (8K and 16K cartridges), Flight Simulator II (128K bank-switched `.car`), Ballblazer (`.atx` only). No OS or BASIC ROMs; none are needed so far. | `grm-1.11.13` |
 | Where is a C64 Bard's Tale image (the later EA "PirateBusters" loader)? | **`H:/emulators/c64/d64` (owner, 2026-12-19):** `BTI.D64` is disk 1 (with `BTIC.D64`, `BTID.D64`), plus Bard's Tale II `BT2-1`..`BT2-4.D64` and III `BARD3A`..`BARD3D.D64`, among 397 D64s. That directory is not in `GRM_C64_ROM_DIR` yet; a real-ROM row needs it added there (machine-local `.claude/settings.local.json`). | `grm-i5zg` |

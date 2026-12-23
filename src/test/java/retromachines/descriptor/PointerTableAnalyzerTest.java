@@ -86,6 +86,21 @@ public class PointerTableAnalyzerTest extends AbstractBundledLanguageTest {
 	}
 
 	@Test
+	public void aBigEndianProgramReadsTheHighByteFirst() throws Exception {
+		ProgramBuilder b = newBuilder("T", "TMS9900:BE:16:retro");
+		b.createMemory("ROM", "0x6000", 0x100);
+		b.setBytes("0x6010", "60 40 60 20", false);
+		b.setBytes("0x6040", "04 5b", false); // B *R11
+		b.setBytes("0x6020", "04 5b", false);
+		ProgramDB p = b.getProgram();
+		run(p, List.of(table(0x6010, null, 2, 2)));
+		assertNotNull(p.getFunctionManager().getFunctionAt(b.addr("0x6040")));
+		assertNotNull(p.getFunctionManager().getFunctionAt(b.addr("0x6020")));
+		assertEquals(b.addr("0x6040"),
+			p.getReferenceManager().getReferencesFrom(b.addr("0x6010"))[0].getToAddress());
+	}
+
+	@Test
 	public void hintClearsInstructionsOverTheTable() throws Exception {
 		ProgramBuilder b = newBuilder("T", "6502:LE:16:default");
 		b.createMemory("ROM", "0x8000", 0x100);

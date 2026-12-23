@@ -118,7 +118,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		if (!AnalyzerGates.is8BitPcode(program)) {
+		if (!AnalyzerGates.is6502OrSpc700(program)) {
 			return false;
 		}
 		try {
