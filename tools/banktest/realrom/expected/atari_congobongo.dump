@@ -43,7 +43,7 @@ REALROM count hardware.refs.D0xx 31
 REALROM count hardware.refs.D2xx 17
 REALROM count hardware.refs.D4xx 10
 REALROM count bankComments 0
-REALROM count errors 4
+REALROM count errors 0
 REALROM count warnings 1
 REALROM count notes 6
 REALROM count symbols 24
@@ -59,10 +59,6 @@ REALROM sample.entry 96db VVBLKD_handler_96db
 REALROM sample.entry 9749 VVBLKD_handler_9749
 REALROM sample.entry 9ff9 cart_init_8000
 REALROM sample.entry bff9 cart_init
-REALROM sample.error a486 [Bad Instruction] Unable to resolve constructor at a486 (flow from a484)
-REALROM sample.error a4a2 [Bad Instruction] Unable to resolve constructor at a4a2 (flow from a4a0)
-REALROM sample.error a4be [Bad Instruction] Unable to resolve constructor at a4be (flow from a4bc)
-REALROM sample.error a4da [Bad Instruction] Unable to resolve constructor at a4da (flow from a4d8)
 REALROM sample.warn 0000 [no bank-switch write observed] Board declares 1 bank-switch mechanism(s) [register-write] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
 REALROM sample.note 3f00 [CopyLoopAnalyzer] run-from-elsewhere copy of RAM:bf37; initialized in place as COPY_3f00
 REALROM sample.note 8011 [CopyLoopAnalyzer] copy-shaped loop RAM:b28f -> RAM:02c4 (5 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
