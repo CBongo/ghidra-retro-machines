@@ -374,13 +374,6 @@ Agents don't write into your ROM library or other personal directories.
   - Best is one that calls machine code with `USR`, for example a type-in game from a magazine.
   - **Why it matters:** the BASIC import has only been tested on files made for the tests.
 
-- [ ] **6.10 Pick TI-99/4A titles to test with, and say where they are** (`grm-1.12.18` P3). No TI-99 software
-  was found under your emulators folder; only MAME's list of cartridges.
-  - Most useful: one 8K ROM cartridge, one paged 16K one (Pac-Man, Dig Dug, Donkey Kong...), one with only GROM
-    (many of TI's own titles), one with both (Alpiner), one disk program, one Extended BASIC program.
-  - Also say if you have dumps of the console ROM (8K) and GROMs (3 x 6K).
-  - **Why it matters:** the first steps use files made for the tests; your titles set the order after that.
-
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 
 ---
@@ -389,6 +382,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Which TI-99/4A titles should we test with, and where are they? | **Parsec and Alpiner first; `H:/emulators/ti994a/images` and its subdirectories (owner, 2026-12-23).** `Command Modules` holds 350 zipped cartridge parts (`.g` GROM, `.c` ROM, `.d` second ROM page) and `Various` 1376 zipped sector-dump disks. Both titles are GROM plus an 8K ROM with no header: the ROM is entered through the table at `>6010`. The console ROM and GROMs are in the owner's MAME set (`ti99_4a.zip`). | `grm-1.12.18` |
 | Which Atari 8-bit titles should we test with, and where are they? | **`H:/emulators/Atari/programs` (owner, 2026-12-22).** Boulder Dash (`.com` load file), Chem Lab (DOS 2 disk), Jumpman, Seven Cities of Gold and Summer Games (boot disks), River Raid and Congo Bongo (8K and 16K cartridges), Flight Simulator II (128K bank-switched `.car`), Ballblazer (`.atx` only). No OS or BASIC ROMs; none are needed so far. | `grm-1.11.13` |
 | Where is a C64 Bard's Tale image (the later EA "PirateBusters" loader)? | **`H:/emulators/c64/d64` (owner, 2026-12-19):** `BTI.D64` is disk 1 (with `BTIC.D64`, `BTID.D64`), plus Bard's Tale II `BT2-1`..`BT2-4.D64` and III `BARD3A`..`BARD3D.D64`, among 397 D64s. That directory is not in `GRM_C64_ROM_DIR` yet; a real-ROM row needs it added there (machine-local `.claude/settings.local.json`). | `grm-i5zg` |
 | Ultima IV (4am crack side A): where does `U_LT4` really load? | **At `$4000` (owner, 2026-12-14; reference https://u4a2.com/DISK_01/overview.html).** The boot chain is INIT at `$4000` -> `BRUN B^AOOT,A$6000` -> BOOT -> `BRUN U^ALT4,A$4000`. Every load names its address with `,A$xxxx`, overriding the DOS header (`U_LT4` says `$2800`, BOOT says `$0800`), and every catalog name has a Ctrl-A after its first letter (our `_`). The original disk uses a custom DOS 3.3 with an altered encoding; the 4am crack is standard DOS 3.3. Verified on the pinned image: at `$4000`, 445/1017 internal JSR/JMP targets follow an RTS, against 9/599 at `$27FD`. **The `$27FD` shift was a false fit; do not chase it.** Fix (agent work): import the row at `$4000`. | `grm-1.10.35` |

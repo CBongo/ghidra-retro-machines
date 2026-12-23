@@ -36,6 +36,7 @@ hardcoded.
 | What if this were code / a function / an entry, or this context bit were set, before analysis (an A/B without a throwaway prescript) | `banktest/setup/ApplyHints.java file:<hints>` (prescript; directives clear, context, disassemble, entry, function, label) |
 | Where is a pinned row's ROM image; decode its bytes | `banktest/py/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
 | What file system and sector order is an Apple II disk image | `recon/apple2/apple2_images.py <dir>` |
+| What is in a TI-99/4A image or a directory of them: cartridge header and program names, disk names, sizes, hashes (zip members too) | `recon/ti99/cartscan.py <dir\|file>... [--match RE] [--summary]` |
 | How does C look when TMS9900 registers are RAM at WP, or a register file (prototype language, grm-1.12.1) | `recon/ti99/regmodel/run.sh WORKDIR [MODES]` |
 | List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
 | Does an Apple II binary run somewhere other than its header says (score load bases by JSR/JMP targets after an RTS); corpus-wide check of the loader's note | `recon/apple2/load_base_fit.py <bin> <base> \| --dsk <img> \| --corpus <dir...>` |
