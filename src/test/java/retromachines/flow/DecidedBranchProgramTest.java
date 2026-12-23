@@ -23,14 +23,17 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
+import ghidra.program.disassemble.Disassembler;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
 import ghidra.program.model.data.PointerDataType;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.util.task.TaskMonitor;
@@ -116,6 +119,38 @@ public class DecidedBranchProgramTest extends AbstractBundledLanguageTest {
 		assertTrue(instr(program, 0x8005).isFallThroughOverridden());
 		assertNotNull(instr(program, 0x8007));
 		assertNotNull(instr(program, 0x800a));
+	}
+
+	/** Congo Bongo a482 (grm-1nuu): the byte after the branch is no opcode, so there is no code to
+	 *  clear, only the error the disassembler left. */
+	@Test
+	public void undecodableDeadFallThroughLosesItsError() throws Exception {
+		assertFalse(errorAfterAnalysis("a2 00 f0 02 87 ea 60"));
+		assertTrue("BNE is never taken, so the error is real",
+			errorAfterAnalysis("a2 00 d0 02 87 ea 60"));
+		assertTrue("a JMP goes there too", errorAfterAnalysis("a2 00 f0 02 87 ea 90 01 60 4c 04 80"));
+	}
+
+	private boolean errorAfterAnalysis(String code) throws Exception {
+		builder = newBuilder("Test", LANG);
+		builder.createMemory(".text", "0x8000", 0x100);
+		builder.setBytes("0x8000", code);
+		// The undoc-free language: $87 has no constructor.
+		ProgramDB program = builder.getProgram();
+		inTx(program, "disassemble", () -> new DisassembleCommand(addr(0x8000), null, true)
+				.applyTo(program, TaskMonitor.DUMMY));
+		assertTrue("control: the disassembler flagged 8004", errorAt(program, 0x8004));
+		inTx(program, "analyze", () -> {
+			new DecidedBranchAnalyzer().added(program,
+				program.getMemory().getLoadedAndInitializedAddressSet(), TaskMonitor.DUMMY,
+				new MessageLog());
+		});
+		return errorAt(program, 0x8004);
+	}
+
+	private boolean errorAt(ProgramDB program, long offset) {
+		return program.getBookmarkManager().getBookmark(addr(offset), BookmarkType.ERROR,
+			Disassembler.ERROR_BOOKMARK_CATEGORY) != null;
 	}
 
 	/**

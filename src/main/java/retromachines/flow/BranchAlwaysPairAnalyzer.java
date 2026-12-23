@@ -98,7 +98,9 @@ public class BranchAlwaysPairAnalyzer extends AbstractAnalyzer {
 			if (second == null) {
 				continue;
 			}
+			Address dead = second.getFallThrough();
 			second.setFallThrough(null);
+			DecidedBranchAnalyzer.dropStaleError(program, dead);
 			removed++;
 			// A function laid down before this ran still has the old body; recompute it.
 			Function function = program.getFunctionManager().getFunctionContaining(

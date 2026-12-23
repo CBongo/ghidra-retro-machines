@@ -23,10 +23,14 @@ import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.program.disassemble.Disassembler;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.lang.Processor;
+import ghidra.program.model.listing.Bookmark;
+import ghidra.program.model.listing.BookmarkManager;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
@@ -120,6 +124,7 @@ public class DecidedBranchAnalyzer extends AbstractAnalyzer {
 			Address dead = branch.getFallThrough();
 			branch.setFallThrough(null);
 			removed++;
+			dropStaleError(program, dead);
 			if (deadCodeStart(program, dead)) {
 				clearStarts.add(dead);
 				AnalyzerLog.info(this, branch.getMinAddress() + " " + branch +
@@ -167,8 +172,31 @@ public class DecidedBranchAnalyzer extends AbstractAnalyzer {
 	 * reached at this point by nothing but its pointer.
 	 */
 	public static boolean deadCodeStart(Program program, Address dead) {
-		if (dead == null || program.getListing().getInstructionAt(dead) == null ||
-			program.getSymbolTable().isExternalEntryPoint(dead) ||
+		return dead != null && program.getListing().getInstructionAt(dead) != null &&
+			unreached(program, dead);
+	}
+
+	/**
+	 * Removes the disassembler's error bookmark at {@code dead}, an old fall-through that did not
+	 * decode, unless something else flows there. The flow the error reports no longer exists: Congo
+	 * Bongo's {@code a482 LDX #0 / a484 BEQ $a46b / a486 .byte $87} (grm-1nuu). Where the bytes did
+	 * decode, clearing the code removes any such bookmark itself.
+	 */
+	static void dropStaleError(Program program, Address dead) {
+		if (dead == null || program.getListing().getInstructionAt(dead) != null ||
+			!unreached(program, dead)) {
+			return;
+		}
+		BookmarkManager bookmarks = program.getBookmarkManager();
+		Bookmark error = bookmarks.getBookmark(dead, BookmarkType.ERROR,
+			Disassembler.ERROR_BOOKMARK_CATEGORY);
+		if (error != null) {
+			bookmarks.removeBookmark(error);
+		}
+	}
+
+	private static boolean unreached(Program program, Address dead) {
+		if (program.getSymbolTable().isExternalEntryPoint(dead) ||
 			program.getFunctionManager().getFunctionAt(dead) != null) {
 			return false;
 		}

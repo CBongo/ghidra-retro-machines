@@ -21,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
@@ -28,6 +29,8 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
+import ghidra.program.disassemble.Disassembler;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Function;
 import ghidra.util.task.TaskMonitor;
 
@@ -102,6 +105,27 @@ public class BranchAlwaysPairProgramTest extends AbstractBundledLanguageTest {
 		finally {
 			ifc.dispose();
 		}
+	}
+
+	/** The byte after the pair is no opcode: the error it left goes with the flow (grm-1nuu). */
+	@Test
+	public void undecodableByteAfterThePairLosesItsError() throws Exception {
+		builder = newBuilder("Test", LANG);
+		builder.createMemory(".text", "0x8000", 0x100);
+		builder.setBytes("0x8000", "a5 10 d0 04 f0 02 87 60 60");
+		ProgramDB program = builder.getProgram();
+		inTx(program, "disassemble", () -> new DisassembleCommand(addr(0x8000), null, true)
+				.applyTo(program, TaskMonitor.DUMMY));
+		assertTrue("control", hasErrorAt8006(program));
+		inTx(program, "analyze", () -> new BranchAlwaysPairAnalyzer().added(program,
+			program.getMemory().getLoadedAndInitializedAddressSet(), TaskMonitor.DUMMY,
+			new MessageLog()));
+		assertFalse(hasErrorAt8006(program));
+	}
+
+	private boolean hasErrorAt8006(ProgramDB program) {
+		return program.getBookmarkManager().getBookmark(addr(0x8006), BookmarkType.ERROR,
+			Disassembler.ERROR_BOOKMARK_CATEGORY) != null;
 	}
 
 	/** Something jumps straight to the second branch, with flags of its own: the fall-through is
