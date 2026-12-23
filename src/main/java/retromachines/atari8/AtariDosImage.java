@@ -77,7 +77,7 @@ public final class AtariDosImage {
 	/**
 	 * Reads every file of a disk image.
 	 *
-	 * @param bytes the whole {@code .atr} or {@code .xfd} file
+	 * @param bytes the whole {@code .atr}, {@code .xfd} or {@code .atx} file
 	 * @return the file system, or {@code null} when this is not an Atari disk image with one
 	 */
 	public static AtariDosImage parse(byte[] bytes) {
@@ -110,6 +110,12 @@ public final class AtariDosImage {
 		Set<String> names = new HashSet<>();
 		for (int number = 0; number < DIRECTORY_SECTORS * ENTRIES_PER_SECTOR; number++) {
 			byte[] sector = image.sector(FIRST_DIRECTORY_SECTOR + number / ENTRIES_PER_SECTOR);
+			if (sector == null) {
+				broken++;
+				problems.add("directory sector " + (number / ENTRIES_PER_SECTOR + 1) + " cannot be read");
+				number += ENTRIES_PER_SECTOR - 1;
+				continue;
+			}
 			int at = number % ENTRIES_PER_SECTOR * ENTRY_SIZE;
 			int flag = sector[at] & 0xff;
 			if (flag == 0) {

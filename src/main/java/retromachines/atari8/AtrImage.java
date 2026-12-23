@@ -16,10 +16,12 @@
 package retromachines.atari8;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Pure-logic sector layer for Atari 8-bit disk images (bead grm-1.11.4): {@code .atr}, which has a
- * 16-byte header, and {@code .xfd}, the same data without one. Imports nothing from
+ * 16-byte header, and {@code .xfd}, the same data without one. {@code .atx}, the format for protected
+ * disks, is read by {@link AtxImage} and shows here as its best copy of each sector. Imports nothing from
  * {@code ghidra.*}. Sectors are numbered from 1.
  * <p>
  * <b>Header.</b> {@code $96 $02}, the data size in 16-byte paragraphs (low word at 2, high word at 6)
@@ -48,6 +50,7 @@ public final class AtrImage {
 		PADDED
 	}
 
+	private final AtxImage atx;
 	private final byte[] image;
 	private final int start;
 	private final int end;
@@ -56,7 +59,19 @@ public final class AtrImage {
 	private final int sectorCount;
 	private final boolean truncated;
 
+	private AtrImage(AtxImage atx) {
+		this.atx = atx;
+		image = new byte[0];
+		start = 0;
+		end = 0;
+		sectorSize = BOOT_SIZE;
+		boot = Boot.SHORT;
+		sectorCount = AtxImage.SECTORS;
+		truncated = false;
+	}
+
 	private AtrImage(byte[] image, int start, long size, int sectorSize) {
+		this.atx = null;
 		this.image = image;
 		this.start = start;
 		this.end = (int) Math.min(image.length, start + size);
@@ -77,8 +92,12 @@ public final class AtrImage {
 				: BOOT_SECTORS + (int) ((size - front) / sectorSize);
 	}
 
-	/** True when {@code bytes} starts with an {@code .atr} header this class can read. */
+	/** True when {@code bytes} starts with an {@code .atr} or {@code .atx} header this class can read. */
 	public static boolean hasHeader(byte[] bytes) {
+		return AtxImage.matches(bytes) || hasAtrHeader(bytes);
+	}
+
+	private static boolean hasAtrHeader(byte[] bytes) {
 		return bytes.length > HEADER_SIZE && u8(bytes, 0) == 0x96 && u8(bytes, 1) == 0x02 &&
 			isSectorSize(u8(bytes, 4) | u8(bytes, 5) << 8);
 	}
@@ -95,7 +114,10 @@ public final class AtrImage {
 	 * @return the image, or {@code null} when the file is neither
 	 */
 	public static AtrImage of(byte[] bytes) {
-		if (hasHeader(bytes)) {
+		if (AtxImage.matches(bytes)) {
+			return new AtrImage(AtxImage.of(bytes));
+		}
+		if (hasAtrHeader(bytes)) {
 			long paragraphs = u8(bytes, 2) | u8(bytes, 3) << 8 | (long) u8(bytes, 6) << 16 |
 				(long) u8(bytes, 7) << 24;
 			long size = paragraphs == 0 ? bytes.length - HEADER_SIZE : paragraphs * 16;
@@ -139,6 +161,9 @@ public final class AtrImage {
 		if (n < 1 || n > sectorCount) {
 			return null;
 		}
+		if (atx != null) {
+			return atx.best(n);
+		}
 		int size = n <= BOOT_SECTORS ? BOOT_SIZE : sectorSize;
 		int at;
 		if (n <= BOOT_SECTORS) {
@@ -148,6 +173,25 @@ public final class AtrImage {
 			at = start + (boot == Boot.SHORT ? PACKED : SLOTS) + (n - 1 - BOOT_SECTORS) * sectorSize;
 		}
 		return at + size > end ? null : Arrays.copyOfRange(image, at, at + size);
+	}
+
+	/**
+	 * What a drive returns for sector {@code n}, which on a protected disk may be an error with data,
+	 * or another copy than last time.
+	 *
+	 * @param turn how often this sector was read before
+	 */
+	AtxImage.Copy read(int n, int turn) {
+		if (atx != null) {
+			return atx.read(n, turn);
+		}
+		byte[] data = sector(n);
+		return new AtxImage.Copy(data == null ? AtxImage.MISSING : 0, data);
+	}
+
+	/** What is unusual about the sectors of a protected disk; empty for the plain formats. */
+	List<String> problems() {
+		return atx == null ? List.of() : atx.problems();
 	}
 
 	private static int u8(byte[] b, int at) {

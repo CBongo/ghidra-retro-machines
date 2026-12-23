@@ -32,7 +32,7 @@ import ghidra.util.Msg;
 import ghidra.util.task.TaskMonitor;
 
 /**
- * Exposes an Atari 8-bit disk image ({@code .atr}, {@code .xfd}) as a flat Ghidra container: the
+ * Exposes an Atari 8-bit disk image ({@code .atr}, {@code .xfd}, {@code .atx}) as a flat Ghidra container: the
  * files of an Atari DOS 2.0, DOS 2.5 or MyDOS disk (bead grm-1.11.4) under the name they have on the
  * disk, {@code NAME.EXT}, and the sectors the OS boots from (bead grm-1.11.5) as
  * {@value AtariBootSectors#MEMBER_NAME}. Many games are boot disks with no file system. When their

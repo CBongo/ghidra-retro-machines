@@ -87,13 +87,14 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 `$D301` bank switching is tracked on the XL/XE and 130XE, so references resolve to the ROM or RAM
 that is switched in; on a 400/800 nothing is banked. Interrupt handlers set through `SETVBV` or by
 storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
-Disk images (`.atr`, and `.xfd` in the standard sizes) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
+Disk images (`.atr`, `.xfd` in the standard sizes, and single-density `.atx`, the format that keeps copy
+protection) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
 member `BOOTSECTORS.boot`, with or without a file system; the program that
 a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. Loaders that drive the
 serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
 cartridge of `.car` type 14 has each of its sixteen banks in memory, and stores to `$D500-$D5FF` are
-tracked. Other bank-switched cartridges, `.atx` images, MyDOS subdirectories, SpartaDOS files, Atari
+tracked. Other bank-switched cartridges, MyDOS subdirectories, SpartaDOS files, Atari
 BASIC and ATASCII text are not supported yet.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).

@@ -27,7 +27,7 @@ import ghidra.util.task.TaskMonitor;
 
 /**
  * Factory and probe for {@link AtariDiskFileSystem} (beads grm-1.11.4 and grm-1.11.5). An
- * {@code .atr} has a magic number but may hold any file system or none, and an {@code .xfd} has only
+ * {@code .atr} or {@code .atx} has a magic number but may hold any file system or none, and an {@code .xfd} has only
  * its size, so the probe reads the contents ({@link AtariDiskContents#read}).
  */
 public class AtariDiskFileSystemFactory implements GFileSystemFactoryByteProvider<AtariDiskFileSystem>,

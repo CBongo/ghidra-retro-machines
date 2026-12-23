@@ -35,7 +35,7 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 	 * Reads a disk image.
 	 *
 	 * @param bytes the whole file
-	 * @param name its name. An image with no {@code .atr} header and no DOS files is only taken for a
+	 * @param name its name. An image with no {@code .atr} or {@code .atx} header and no DOS files is only taken for a
 	 *            boot disk when it is called {@code .xfd}: its size alone says too little.
 	 * @return null when there is nothing to show
 	 */
@@ -45,7 +45,7 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 			return null;
 		}
 		List<Member> members = new ArrayList<>();
-		List<String> problems = new ArrayList<>();
+		List<String> problems = new ArrayList<>(disk.problems());
 		AtariDosImage dos = AtariDosImage.parse(bytes);
 		if (dos != null) {
 			members.addAll(dos.members());

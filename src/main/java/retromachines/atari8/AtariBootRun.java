@@ -18,8 +18,10 @@ package retromachines.atari8;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import retromachines.cpu.Nmos6502;
 
@@ -108,6 +110,10 @@ final class AtariBootRun {
 	private final List<String> trace = new ArrayList<>();
 	private Stage stage;
 	private int reads;
+	/** How often each sector was read: a protected disk may answer differently each time. */
+	private final Map<Integer, Integer> turns = new HashMap<>();
+	/** The drive's error bits for the last sector, 0 when it was good. */
+	private int driveError;
 	private int noise = 0x1FF;
 	private int polls;
 	private int inputs;
@@ -278,11 +284,14 @@ final class AtariBootRun {
 			status = 138; // no such device: timeout
 		}
 		else if (command == 0x52) {
-			byte[] sector = disk.sector(word(DAUX));
-			if (sector == null) {
-				status = 144;
+			AtxImage.Copy copy =
+				disk.read(word(DAUX), turns.merge(word(DAUX), 1, Integer::sum) - 1);
+			byte[] sector = copy.data();
+			driveError = copy.status();
+			if (driveError != 0) {
+				status = 144; // the drive sends the data of a bad sector all the same
 			}
-			else {
+			if (sector != null) {
 				reads++;
 				for (int i = 0; i < Math.min(length, sector.length); i++) {
 					put(buffer + i & 0xFFFF, sector[i], DISK);
@@ -290,7 +299,8 @@ final class AtariBootRun {
 			}
 		}
 		else if (command == 0x53) {
-			byte[] answer = { (byte) (disk.sectorSize() == 256 ? 0x30 : 0x10), (byte) 0xFF,
+			byte[] answer = { (byte) ((disk.sectorSize() == 256 ? 0x30 : 0x10) | (driveError == 0 ? 0 : 4)),
+				(byte) ~driveError,
 				(byte) 0xE0, 0 };
 			for (int i = 0; i < Math.min(length, answer.length); i++) {
 				put(buffer + i & 0xFFFF, answer[i], CPU);
