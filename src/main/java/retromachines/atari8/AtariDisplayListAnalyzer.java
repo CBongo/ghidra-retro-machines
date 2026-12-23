@@ -87,7 +87,7 @@ public class AtariDisplayListAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AtariProgramLoader.NAME.equals(program.getExecutableFormat());
+		return AtariProgramLoader.imported(program);
 	}
 
 	@Override

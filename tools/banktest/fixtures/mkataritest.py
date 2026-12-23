@@ -180,7 +180,11 @@ def bootcas():
     boot[0x40:0x43] = bytes.fromhex("4c0020")  # 0640 JMP $2000: the initialization routine
     boot[0x50:0x53] = b"C:\x9b"
     program = bytearray(256)
-    program[0:8] = bytes.fromhex("a9008d2f024c8020")  # 2000 SDMCTL = 0 / JMP $2080
+    program[0:12] = bytes.fromhex(
+        "a9008d2f02"            # 2000 SDMCTL = 0
+        "a9408d0002" "a920")    # 2005 VDSLST = $2040, an interrupt handler (grm-1.11.32)
+    program[12:18] = bytes.fromhex("8d01024c8020")  # 200C ... / JMP $2080
+    program[0x40:0x43] = bytes.fromhex("486840")    # 2040 PHA / PLA / RTI
     program[0x80:0x86] = bytes.fromhex("ee00064c8020")  # 2080 INC $0600 / JMP $2080
 
     def chunk(kind, value, data=b""):

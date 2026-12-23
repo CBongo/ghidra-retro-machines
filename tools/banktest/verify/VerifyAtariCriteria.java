@@ -177,6 +177,8 @@ public class VerifyAtariCriteria extends VerifyBase {
 			stage);
 		criterion("ATT3:second", currentProgram.getListing().getInstructionAt(addr(0x2080)) != null,
 			"code from the second record at $2080");
+		criterion("ATT4:handler", hasFunctionAt(0x2040) && hasSymbol(0x2040, "VDSLST_handler"),
+			"the Atari analyzers run on what the boot loader imports: VDSLST_handler at $2040");
 	}
 
 	/** atariirqtest (grm-1.11.24): the two handlers are functions; the timer count is not code. */

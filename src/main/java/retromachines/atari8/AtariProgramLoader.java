@@ -194,6 +194,15 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		return NAME;
 	}
 
+	/**
+	 * Whether this loader or {@link AtariDiskBootLoader}, which hands it what it booted, imported
+	 * {@code program} (bead grm-1.11.32). The Atari analyzers run on these programs.
+	 */
+	static boolean imported(Program program) {
+		String format = program.getExecutableFormat();
+		return NAME.equals(format) || AtariDiskBootLoader.NAME.equals(format);
+	}
+
 	@Override
 	protected String getMapPath() {
 		return CURRENT.orElse(DEFAULT).mapPath();

@@ -47,6 +47,12 @@ public class AtariBankingAnalyzer extends BoardBankAnalyzer {
 		return AtariProgramLoader.NAME;
 	}
 
+	/** Both Atari loaders make the same memory map. */
+	@Override
+	public boolean canAnalyze(Program program) {
+		return AtariProgramLoader.imported(program);
+	}
+
 	/** Returns the descriptor the loader recorded, or {@code null} on a 400/800. */
 	@Override
 	protected String getMapPath(Program program) {

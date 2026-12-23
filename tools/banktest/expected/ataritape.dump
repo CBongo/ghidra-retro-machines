@@ -36,6 +36,8 @@ MAP RAM_D800 d800-ffff overlay=true init=false
 MAP SELFTEST 5000-57ff overlay=true init=false
 MARK 2000 Info Run address $2000
 FUNC 2000 entry
+FUNC 2040 VDSLST_handler
+FUNC 2080 FUN_2080
 FUNC d800 AFP
 FUNC d8e6 FASC
 FUNC d9aa IFP

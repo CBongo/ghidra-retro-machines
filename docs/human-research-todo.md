@@ -247,17 +247,6 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Audition the Apple ACS MIDI output** (`grm-1.10.22` P3). Render all 30 songs for both
-      drivers from disk 1A and listen against the games (C64 is the canonical key):
-      `perl external/game-music-extraction/apple2/acs/acs2midi.pl -d speaker -o mid-speaker <disk 1A .dsk>`
-      and the same with `-d mockingboard -o mid-mockingboard`. Listen for wrong notes, rhythm
-      or tempo off (one tick = a sixteenth; the Mockingboard tick is modelled as 94 ms at the
-      default tempo), missing or stuck notes, slides, and the endless themes' loop points
-      (`-l n` repeats them). The speaker build sounds voice 0 only. Two notes with index $0C
-      (Endless Suite, Death Blow) are out of the table and skipped. Say which songs are wrong and
-      how; the Mockingboard output is raised a semitone to the C64 key (`-a` gives the as-played
-      pitch).
-
 - [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
       in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
       lists match. The bead lists the disks and the counts the parser found.
@@ -539,3 +528,4 @@ Agents don't write into your ROM library or other personal directories.
 | Let the game-music-extraction submodule push without a login prompt (6.5)? | **Done (owner, 2026-12-19).** `git config --global url."git@github.com:CBongo/".pushInsteadOf "https://github.com/CBongo/"` is set: pushes go over SSH, fetches stay HTTPS, and the committed `.gitmodules` keeps its HTTPS URL for anonymous clones. **Do not change `.gitmodules` to the SSH URL.** | `grm-1.10.22.1` |
 | Install vice-mcp so an agent can drive VICE live (6.8)? | **Installed (owner, 2026-12-19)** in the machine-local `HeadlessVICE-windows-x86_64` folder. No Claude harness config is needed: the agent starts it on demand (`tools/recon/c64/vice_mcp.py start`, 127.0.0.1 only, empty config) and calls it over HTTP. Checked on Bard's Tale II: it boots through the UCF intro to the game with the registers the trace gives. Its snapshots use post-3.10 module names (MAINC64CPU 1.5, VIC-IISC 1.4), and it exposes no drive CPU, so drive code still comes from snapshots. Research only: **do not make the importer or the real-ROM tier depend on it.** | `grm-e9uf` |
 | Image your original Bard's Tale as a `.g64` (6.7)? | **Done (owner, 2026-12-19):** side 1 as the machine-local `bardstale1boot.g64` in the C64 folder. It carries **PirateBusters 2.0** (Hatlelid and Pickell; same `EA` as Ultimate Wizard), a later version than the PirateSlayer on Marble Madness and Bard's Tale II, so it is not the uncracked PirateSlayer the item hoped for. Boot status in VICE is being checked. | `grm-i5zg` |
+| Do the Apple ACS MIDI files sound right? | **Yes (owner, 2026-12-23):** listened to them and they sound OK; no wrong songs reported. | `grm-1.10.22.1` |

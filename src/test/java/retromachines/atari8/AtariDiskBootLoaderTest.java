@@ -26,6 +26,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import ghidra.app.services.Analyzer;
 import ghidra.app.util.Option;
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.importer.MessageLog;
@@ -92,6 +93,19 @@ public class AtariDiskBootLoaderTest extends AbstractBundledLanguageTest {
 		assertEquals(false, loader.findSupportedLoadSpecs(provider(TWO_STAGES)).isEmpty());
 		assertTrue(loader.findSupportedLoadSpecs(provider(new byte[720 * 128])).isEmpty());
 		assertTrue(loader.findSupportedLoadSpecs(provider(new byte[] { -1, -1, 0 })).isEmpty());
+	}
+
+	/** grm-1.11.32: each once asked for the program loader's own name. */
+	@Test
+	public void theAtariAnalyzersAcceptTheProgram() throws Exception {
+		ProgramDB p = boot(TWO_STAGES, 1, new MessageLog());
+		int tx = p.startTransaction("format"); // the import sets it, and this test does not run one
+		p.setExecutableFormat(loader.getName());
+		p.endTransaction(tx, true);
+		for (Analyzer a : List.of(new AtariBankingAnalyzer(), new AtariDisplayListAnalyzer(),
+			new AtariInterruptAnalyzer(), new AtariIoCallAnalyzer(), new AtariStringAnalyzer())) {
+			assertTrue(a.getName(), a.canAnalyze(p));
+		}
 	}
 
 	@Test
