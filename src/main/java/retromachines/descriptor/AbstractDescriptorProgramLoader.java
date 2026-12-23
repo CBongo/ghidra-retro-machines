@@ -593,21 +593,24 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 			long end = window.get("end").getAsLong();
 			List<SelectRows.Row> rows = SelectRows.parse(window);
 			String writeOccupant = null;
+			String named = null;
 			if (!rows.isEmpty()) {
 				SelectRows.Row row = SelectRows.resolve(rows, initialState);
 				if (row != null) {
 					writeOccupant = row.write() != null ? row.write() : row.read();
 				}
 				if ("none".equals(writeOccupant)) {
-					writeOccupant = placementWhereWritesAreLost(window);
+					named = placementWhereWritesAreLost(window);
+					writeOccupant = named;
 				}
 			}
 			for (JsonElement oe : window.getAsJsonArray("occupants")) {
 				JsonObject occupant = oe.getAsJsonObject();
 				String occupantName = occupant.get("name").getAsString();
-				if (occupant.get("kind").getAsString().equals("ram") &&
-					(rows.isEmpty() || occupantName.equals(writeOccupant))) {
-					targets.add(new RamTarget(occupantName, start, end, "ram"));
+				String kind = occupant.get("kind").getAsString();
+				if (occupantName.equals(named) || (kind.equals("ram") &&
+					(rows.isEmpty() || occupantName.equals(writeOccupant)))) {
+					targets.add(new RamTarget(occupantName, start, end, kind));
 				}
 			}
 		}

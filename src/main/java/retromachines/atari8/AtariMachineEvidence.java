@@ -58,7 +58,7 @@ final class AtariMachineEvidence {
 	}
 
 	/** The decision and the rule that made it, for Program Info. */
-	record Result(AtariBinaryLoader.Machine machine, String rule) {
+	record Result(AtariProgramLoader.Machine machine, String rule) {
 	}
 
 	/** A constant stored to PORTB, and where. */
@@ -88,7 +88,7 @@ final class AtariMachineEvidence {
 				return r;
 			}
 		}
-		return new Result(AtariBinaryLoader.Machine.XL, "the default; no 130XE bank switching found");
+		return new Result(AtariProgramLoader.Machine.XL, "the default; no 130XE bank switching found");
 	}
 
 	/** What a register-write run loads into PORTB, or -1 when it does not cover it. */
@@ -106,7 +106,7 @@ final class AtariMachineEvidence {
 	}
 
 	private static Result xe(String why) {
-		return new Result(AtariBinaryLoader.Machine.XE,
+		return new Result(AtariProgramLoader.Machine.XE,
 			why + ", which shows a 130XE extended bank at $4000-$7FFF");
 	}
 

@@ -63,7 +63,7 @@ public class VerifyAtariCriteria extends VerifyBase {
 		println("=== BANKDUMP END ===");
 
 		criterion("ATX1:format",
-			"Atari 8-bit Binary Load File".equals(currentProgram.getExecutableFormat()),
+			"Atari 8-bit Program".equals(currentProgram.getExecutableFormat()),
 			currentProgram.getExecutableFormat());
 		criterion("ATX1:machine", "machines/atarixl.map".equals(info("Retro Machine Map")),
 			info("Retro Machine Map"));
@@ -121,6 +121,36 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATD4:dosvec", hasFunctionAt(0x0720) && hasSymbol(0x0720, "start"),
 			"function and label start at $0720, from DOSVEC");
 		criterion("ATD3:lastSector", hasFunctionAt(0x0880), "function at $0880, in sector 4");
+	}
+
+	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */
+	protected void checkCart8() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATF1:start", hasFunctionAt(0xA000) && hasSymbol(0xA000, "entry"),
+			"function and label entry at $A000");
+		criterion("ATF1:init", hasFunctionAt(0xA020) && hasSymbol(0xA020, "cart_init"),
+			"function and label cart_init at $A020");
+		criterion("ATF2:ramBelow", refTo(0xA010, "RAM", 0x8000, false) &&
+			!currentProgram.getMemory().getBlock(addr(0x8000)).isInitialized(), refsOf(0xA010));
+		criterion("ATF3:notWritable", !currentProgram.getMemory().getBlock(addr(0xA000)).isWrite(),
+			"the cartridge block is read-only");
+	}
+
+	/** ataricart16 (grm-1.11.11): both halves are home, with an INIT routine in each. */
+	protected void checkCart16() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATG1:start", hasFunctionAt(0x8000) && hasSymbol(0x8000, "entry"),
+			"function and label entry at $8000");
+		criterion("ATG1:inits", hasSymbol(0xA010, "cart_init") &&
+			hasSymbol(0x8010, "cart_init_8000"), "cart_init at $A010, cart_init_8000 at $8010");
+		criterion("ATG2:across", hasFunctionAt(0xA000) && refTo(0xA000, "RAM", 0x8005, false),
+			refsOf(0xA000));
+		criterion("ATG3:state", "1023".equals(info("Retro Machines.Initial State")),
+			info("Retro Machines.Initial State"));
 	}
 
 	private void dumpSites(long... sites) {

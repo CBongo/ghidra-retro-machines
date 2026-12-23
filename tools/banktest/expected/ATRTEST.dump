@@ -1,4 +1,4 @@
-FORMAT Atari 8-bit Binary Load File language=6502:LE:16:nmos map=machines/atarixl.map
+FORMAT Atari 8-bit Program language=6502:LE:16:nmos map=machines/atarixl.map
 MACHINE Atari 800XL: the default; no 130XE bank switching found
 SEGMENTS 1 $3000-$300B; 2 $02E2-$02E3 then INIT $3000; 3 $3000-$300A; 4 $C100-$C102; 5 $D01A-$D01A; 6 $02E0-$02E1; RUN $3000
 MAP ZEROPAGE 0000-00ff overlay=false init=false

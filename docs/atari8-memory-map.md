@@ -246,16 +246,16 @@ device ROM at $D800-$DFFF.
 | Bead | Work from this document |
 |---|---|
 | `grm-1.11.2` | The five files of section 7. No schema change. Done. |
-| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariBinaryLoader`). |
+| `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariProgramLoader`). |
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
-| `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state` |
+| `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |
 
 **A2 in detail.** `AbstractDescriptorProgramLoader.realizeBankedWindows` reads the initial state only
-from the descriptor, to pick home blocks. The analyzer already prefers the program property
-`Retro Machines.Initial State`, which the NES loader sets. The loader needs a hook that supplies one
-value to both, or the home blocks and the analyzer will disagree. A1 is shared banking code and owes
+from the descriptor, to pick home blocks. The analyzer prefers the program property
+`Retro Machines.Initial State`. The two must agree, so `AtariProgramLoader` overrides `loadMap` to put
+its value in the descriptor it hands to the shared code, and publishes that same value. A1 is shared banking code and owes
 the real-ROM runs that `realrom-test.sh check changed` selects.
 
 ## 11. Sources

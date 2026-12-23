@@ -36,7 +36,7 @@ import ghidra.util.task.TaskMonitor;
  * files of an Atari DOS 2.0, DOS 2.5 or MyDOS disk (bead grm-1.11.4) under the name they have on the
  * disk, {@code NAME.EXT}, and the sectors the OS boots from (bead grm-1.11.5) as
  * {@value AtariBootSectors#MEMBER_NAME}. Many games are boot disks with no file system, so that is
- * all they show. Binary load files and the boot sectors both open in {@link AtariBinaryLoader}. All
+ * all they show. Binary load files and the boot sectors both open in {@link AtariProgramLoader}. All
  * parsing is in {@link AtariDiskContents}; this class is the adapter.
  */
 @FileSystemInfo(

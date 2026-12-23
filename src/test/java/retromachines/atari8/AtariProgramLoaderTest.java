@@ -29,7 +29,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.support.AbstractBundledLanguageTest;
 
 /** The Atari binary load file loader (bead grm-1.11.3): parsing, load plan, machine and import. */
-public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
+public class AtariProgramLoaderTest extends AbstractBundledLanguageTest {
 
 	private static final int INITAD = 0x02E2;
 	private static final int RUNAD = 0x02E0;
@@ -73,7 +73,7 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 		return AtariLoadPlan.of(f.segments(), file);
 	}
 
-	private static AtariBinaryLoader.Machine machine(Xex x) {
+	private static AtariProgramLoader.Machine machine(Xex x) {
 		byte[] file = x.bytes();
 		return AtariMachineEvidence.classify(plan(file), file).machine();
 	}
@@ -246,21 +246,21 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 
 	@Test
 	public void onlyAnExtendedBankMovesTheMachineToThe130Xe() {
-		assertEquals(AtariBinaryLoader.Machine.XL, machine(new Xex().seg(0x2000, 0x60)));
+		assertEquals(AtariProgramLoader.Machine.XL, machine(new Xex().seg(0x2000, 0x60)));
 		// LDA #$E3 / STA $D301 at the run address.
-		assertEquals(AtariBinaryLoader.Machine.XE,
+		assertEquals(AtariProgramLoader.Machine.XE,
 			machine(new Xex().seg(0x2000, 0xA9, 0xE3, 0x8D, 0x01, 0xD3, 0x60)));
 		// In an INIT, through X, past a branch and a call.
-		assertEquals(AtariBinaryLoader.Machine.XE,
+		assertEquals(AtariProgramLoader.Machine.XE,
 			machine(new Xex()
 					.seg(0x2000, 0xD0, 0x01, 0x60, 0x20, 0x07, 0x20, 0x60, 0xA2, 0xE7, 0x8E, 0x01, 0xD3,
 						0x60)
 					.vector(INITAD, 0x2000)));
 		// Loaded straight into the port.
-		assertEquals(AtariBinaryLoader.Machine.XE,
+		assertEquals(AtariProgramLoader.Machine.XE,
 			machine(new Xex().seg(0xD301, 0xEF).seg(0x4000, 0x60)));
 		// $FE turns the OS off and $01 turns it on: neither is the 130XE's pattern.
-		assertEquals(AtariBinaryLoader.Machine.XL,
+		assertEquals(AtariProgramLoader.Machine.XL,
 			machine(new Xex().seg(0x2000, 0xA9, 0xFE, 0x8D, 0x01, 0xD3, 0xA9, 0x01, 0x8D, 0x01, 0xD3,
 				0x60)));
 	}
@@ -268,23 +268,23 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 	@Test
 	public void storesThatAreNotKnownBankSwitchesDoNotCount() {
 		// Not reached.
-		assertEquals(AtariBinaryLoader.Machine.XL,
+		assertEquals(AtariProgramLoader.Machine.XL,
 			machine(new Xex().seg(0x2000, 0x60, 0xA9, 0xE3, 0x8D, 0x01, 0xD3, 0x60)));
 		// A loaded from memory after the constant.
-		assertEquals(AtariBinaryLoader.Machine.XL,
+		assertEquals(AtariProgramLoader.Machine.XL,
 			machine(new Xex().seg(0x2000, 0xA9, 0xE3, 0xA5, 0x80, 0x8D, 0x01, 0xD3, 0x60)));
 		// LDA #$38 / STA $D303 selects the direction register first.
 		int[] direction = { 0xA9, 0x38, 0x8D, 0x03, 0xD3, 0xA9, 0xE3, 0x8D, 0x01, 0xD3, 0x60 };
-		assertEquals(AtariBinaryLoader.Machine.XL, machine(new Xex().seg(0x2000, direction)));
+		assertEquals(AtariProgramLoader.Machine.XL, machine(new Xex().seg(0x2000, direction)));
 		direction[1] = 0x3C;
-		assertEquals(AtariBinaryLoader.Machine.XE, machine(new Xex().seg(0x2000, direction)));
+		assertEquals(AtariProgramLoader.Machine.XE, machine(new Xex().seg(0x2000, direction)));
 	}
 
 	// --- claims -----------------------------------------------------------------------------
 
 	private static List<LoadSpec> specs(String name, byte[] file) throws IOException {
 		return new ArrayList<>(
-			new AtariBinaryLoader().findSupportedLoadSpecs(new ByteArrayProvider(name, file)));
+			new AtariProgramLoader().findSupportedLoadSpecs(new ByteArrayProvider(name, file)));
 	}
 
 	@Test
@@ -309,11 +309,11 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 		ProgramDB program = newBuilder("Test", "6502:LE:16:nmos").getProgram();
 		List<Option> options = new ArrayList<>();
 		if (machine != null) {
-			options.add(Option.newString(AtariBinaryLoader.MACHINE_OPTION_NAME).value(machine).build());
+			options.add(Option.newString(AtariProgramLoader.MACHINE_OPTION_NAME).value(machine).build());
 		}
 		ImporterSettings settings = new ImporterSettings(new ByteArrayProvider("t.xex", file), "t.xex",
 			null, null, false, null, options, new Object(), log, TaskMonitor.DUMMY);
-		inTxCommitOnSuccess(program, "load", () -> new AtariBinaryLoader().load(program, settings));
+		inTxCommitOnSuccess(program, "load", () -> new AtariProgramLoader().load(program, settings));
 		return program;
 	}
 
@@ -359,9 +359,9 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 		assertFalse("registers hold no loaded bytes",
 			p.getMemory().getBlock(at(p, null, 0xD01A)).isInitialized());
 		assertTrue(log.toString(), log.toString().contains("$D01A-$D01A as it loads (94)"));
-		assertTrue(info(p, AtariBinaryLoader.MACHINE_EVIDENCE_PROPERTY).startsWith("Atari 800XL"));
+		assertTrue(info(p, AtariProgramLoader.MACHINE_EVIDENCE_PROPERTY).startsWith("Atari 800XL"));
 		assertEquals("1 $2000-$2003; 2 $02E2-$02E3 then INIT $2000; 3 $2000-$2002; 4 $D01A-$D01A; " +
-			"5 $02E0-$02E1; RUN $2000", info(p, AtariBinaryLoader.SEGMENTS_PROPERTY));
+			"5 $02E0-$02E1; RUN $2000", info(p, AtariProgramLoader.SEGMENTS_PROPERTY));
 	}
 
 	@Test
@@ -380,7 +380,7 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 		ProgramDB p = load(file, new MessageLog(), "130XE");
 		assertNotNull(p.getMemory().getBlock("XRAM_0"));
 		assertEquals("Atari 130XE: Machine option: 130xe",
-			info(p, AtariBinaryLoader.MACHINE_EVIDENCE_PROPERTY));
+			info(p, AtariProgramLoader.MACHINE_EVIDENCE_PROPERTY));
 		ProgramDB old = load(file, new MessageLog(), "800");
 		assertNotNull(old.getMemory().getBlock("EXP_C000"));
 		IOException e =

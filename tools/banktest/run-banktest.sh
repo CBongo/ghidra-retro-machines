@@ -1247,18 +1247,23 @@ if selected apple-loader; then
 fi
 
 if selected atari-loader; then
-	# grm-1.11.3: AtariBinaryLoader. An INIT routine that a later segment overwrites, RAM under the OS,
+	# grm-1.11.3: AtariProgramLoader. An INIT routine that a later segment overwrites, RAM under the OS,
 	# and a register write; then 130XE evidence with a segment loaded behind a bank switch.
-	run_one atarixextest "$WORK/atari/atarixextest.xex" AtariBinaryLoader
-	run_one atarixetest "$WORK/atari/atarixetest.xex" AtariBinaryLoader
+	run_one atarixextest "$WORK/atari/atarixextest.xex" AtariProgramLoader
+	run_one atarixetest "$WORK/atari/atarixetest.xex" AtariProgramLoader
 	# grm-1.11.6: $D301 bank tracking on the 800XL, then on the 130XE.
-	run_one ataribanktest "$WORK/atari/ataribanktest.xex" AtariBinaryLoader
-	run_one atarixebanktest "$WORK/atari/atarixebanktest.xex" AtariBinaryLoader
+	run_one ataribanktest "$WORK/atari/ataribanktest.xex" AtariProgramLoader
+	run_one atarixebanktest "$WORK/atari/atarixebanktest.xex" AtariProgramLoader
 	# grm-1.11.4: the first row's program again, pulled out of an .atr by AtariDiskFileSystem.
-	run_one ATRTEST "$WORK/atari/atrtest.atr" AtariBinaryLoader "-recursive"
+	run_one ATRTEST "$WORK/atari/atrtest.atr" AtariProgramLoader "-recursive"
 	# grm-1.11.5: a boot disk with no file system; its one member is the boot sectors.
-	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariBinaryLoader "-recursive"
-	run_reject atarineg "$WORK/atari/atarineg.xex" AtariBinaryLoader \
+	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariProgramLoader "-recursive"
+	# grm-1.11.11: standard cartridges, raw and in a .car, and a bank-switched type refused.
+	run_one ataricart8 "$WORK/atari/ataricart8.rom" AtariProgramLoader
+	run_one ataricart16 "$WORK/atari/ataricart16.car" AtariProgramLoader
+	run_reject ataricartneg "$WORK/atari/ataricartneg.car" AtariProgramLoader \
+		"Unsupported Atari cartridge: cartridge type 14"
+	run_reject atarineg "$WORK/atari/atarineg.xex" AtariProgramLoader \
 		"Malformed Atari binary load file: segment 6"
 fi
 

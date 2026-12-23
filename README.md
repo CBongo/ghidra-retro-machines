@@ -35,7 +35,7 @@ model underneath is also proposed upstream as
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
-| Atari 400/800, XL/XE, 130XE | `Atari 8-bit Binary Load File` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
+| Atari 400/800, XL/XE, 130XE | `Atari 8-bit Program` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Also standard 8K and 16K cartridges (`.car` or raw). Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
 | NES / Famicom | `NES ROM (iNES)` | `.nes` | one descriptor per board, below |
 | SNES / Super Famicom | `SNES ROM (LoROM/HiROM)` | `.sfc`/`.smc` (copier headers detected), LoROM, HiROM, ExHiROM, cartridge SRAM, SA-1 | [`snes.yaml`](machines/snes.yaml), [`snes-sa1.yaml`](machines/snes-sa1.yaml) |
 | SNES sound (SPC700) | `SPC700 Sound Snapshot (.spc)` | `.spc` sound-state snapshots (64K RAM, DSP registers, entry recovered from the stack chain); the SNES loader also recovers SPC700 driver uploads from the 65816 side into their own program | built from code |
@@ -89,8 +89,10 @@ that is switched in; on a 400/800 nothing is banked.
 Disk images (`.atr`, and `.xfd` in the standard sizes) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
 member `BOOTSECTORS.boot`, with or without a file system; what a boot loader reads after them is not
-recovered. MyDOS subdirectories, SpartaDOS files, cartridges, Atari BASIC and ATASCII text are not supported
-yet. The loader and the file system have only been tried on synthetic files.
+recovered. Standard 8K and 16K cartridges start in the bank state that shows them. Bank-switched
+cartridges, `.atx` images, MyDOS subdirectories, SpartaDOS files, Atari BASIC and ATASCII text are not
+supported yet. A handful of real disks and cartridges have been imported by hand; the automated tests
+use synthetic files.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).
 

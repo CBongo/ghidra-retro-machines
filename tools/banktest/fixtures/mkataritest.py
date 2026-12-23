@@ -15,6 +15,10 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                    bytes as atarixextest.xex, in sectors that are not in order (grm-1.11.4)
   - atrboot.atr    a single-density boot disk with no file system: four sectors at $0700, the last
                    one reached only by a JSR from the boot continuation (grm-1.11.5)
+  - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
+  - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
+                     and reads across the halves
+  - ataricartneg.car the same ROM marked as type 14, a bank-switched kind: must be refused
   - atarineg.xex       the last segment is cut short: refused
 """
 
@@ -135,6 +139,30 @@ def bootdisk():
     return (b"\x96\x02" + word(len(body) // 16) + word(128)).ljust(16, b"\0") + body
 
 
+def cart8():
+    rom = bytearray(0x2000)
+    rom[0:7] = bytes.fromhex("2010a04c00a0ea")   # A000 JSR $A010 / JMP $A000
+    rom[0x10:0x17] = bytes.fromhex("ad00808d00d060")  # A010 LDA $8000 (RAM) / STA $D000 / RTS
+    rom[0x20] = 0x60                             # A020 INIT: RTS
+    rom[0x1FFA:] = word(0xA000) + bytes((0, 0x04)) + word(0xA020)
+    return bytes(rom)
+
+
+def cart16():
+    rom = bytearray(0x4000)
+    rom[0:6] = bytes.fromhex("2000a04c0080")     # 8000 JSR $A000 / JMP $8000
+    rom[0x10] = 0x60                             # 8010 INIT of the lower half
+    rom[0x1FFA:0x2000] = word(0x8000) + bytes((0, 0x04)) + word(0x8010)
+    rom[0x2000:0x2004] = bytes.fromhex("ad058060")  # A000 LDA $8005 / RTS
+    rom[0x2010] = 0x60                           # A010 INIT of the upper half
+    rom[0x3FFA:] = word(0x8000) + bytes((0, 0x04)) + word(0xA010)
+    return bytes(rom)
+
+
+def car(kind, rom):
+    return b"CART" + kind.to_bytes(4, "big") + sum(rom).to_bytes(4, "big") + bytes(4) + rom
+
+
 def main():
     outdir = bankgen.outdir_arg(__file__)
     bankgen.write_bytes(outdir, "atarixextest.xex", xextest())
@@ -144,6 +172,9 @@ def main():
     bankgen.write_bytes(outdir, "atrtest.atr", atrdisk([
         ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
     bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
+    bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
+    bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
+    bankgen.write_bytes(outdir, "ataricartneg.car", car(14, cart16()))
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 
 

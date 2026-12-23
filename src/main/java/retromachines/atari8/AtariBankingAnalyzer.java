@@ -24,7 +24,7 @@ import retromachines.descriptor.DescriptorHints;
 /**
  * The Atari XL/XE instantiation of the {@link BoardBankAnalyzer} engine (bead grm-1.11.6): port B of
  * the PIA ({@code $D301}) is a {@code register-write} mechanism
- * ({@link RegisterWriteBankSwitchStrategy}), and the machine is the one {@link AtariBinaryLoader}
+ * ({@link RegisterWriteBankSwitchStrategy}), and the machine is the one {@link AtariProgramLoader}
  * recorded. It does not run on a 400/800, where {@code $D301} is joystick ports 3 and 4 and nothing
  * is banked.
  */
@@ -44,7 +44,7 @@ public class AtariBankingAnalyzer extends BoardBankAnalyzer {
 	/** Returns the loader name accepted by this analyzer. */
 	@Override
 	protected String getLoaderName() {
-		return AtariBinaryLoader.NAME;
+		return AtariProgramLoader.NAME;
 	}
 
 	/** Returns the descriptor the loader recorded, or {@code null} on a 400/800. */
@@ -52,6 +52,6 @@ public class AtariBankingAnalyzer extends BoardBankAnalyzer {
 	protected String getMapPath(Program program) {
 		String path = program.getOptions(Program.PROGRAM_INFO)
 				.getString(DescriptorHints.MAP_PATH_PROPERTY, null);
-		return AtariBinaryLoader.Machine.A800.mapPath().equals(path) ? null : path;
+		return AtariProgramLoader.Machine.A800.mapPath().equals(path) ? null : path;
 	}
 }

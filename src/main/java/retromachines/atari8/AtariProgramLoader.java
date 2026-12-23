@@ -48,6 +48,7 @@ import retromachines.atari8.AtariLoadPlan.Run;
 import retromachines.atari8.AtariLoadPlan.Superseded;
 import retromachines.descriptor.AbstractDescriptorProgramLoader;
 import retromachines.descriptor.CurrentMachine;
+import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
 import retromachines.support.OptionTooltip;
 import retromachines.support.RetroAnalysisDefaults;
@@ -62,6 +63,10 @@ import retromachines.support.RetroAnalysisDefaults;
  * {@link AtariDiskFileSystem} (bead grm-1.11.5), whose own header gives the addresses: see
  * {@link AtariBootSectors}. The boot continuation is {@code entry}, the initialization routine
  * {@code boot_init}, and an address the boot code stores in DOSVEC is {@code start}.
+ * <p>
+ * And it loads standard 8K and 16K cartridges, raw or {@code .car} (bead grm-1.11.11,
+ * {@link AtariCartridge}). The ROM fills {@code CART_A000} (and {@code CART_8000}), and the bank
+ * state the analyzer starts from says that a cartridge is there.
  * <p>
  * <b>Machine.</b> The 800XL unless the program shows a 130XE extended bank
  * ({@link AtariMachineEvidence}); the {@code Machine} option overrides that. The rule that decided is
@@ -81,10 +86,10 @@ import retromachines.support.RetroAnalysisDefaults;
  * to the bytes that replaced it. An INIT routine can also switch a 130XE extended bank in before a
  * later segment loads at $4000-$7FFF; that segment is placed in main RAM with a Warning bookmark.
  */
-public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
+public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 
 	/** The loader name shown by Ghidra for Atari binary load files. */
-	public static final String NAME = "Atari 8-bit Binary Load File";
+	public static final String NAME = "Atari 8-bit Program";
 
 	static final String MACHINE_OPTION_NAME = "Machine";
 	static final String MACHINE_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-machine";
@@ -130,10 +135,19 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	private static final CurrentMachine<Machine> CURRENT = new CurrentMachine<>();
+	/** What this call builds: the machine, and which cartridge windows are filled. */
+	private record Build(Machine machine, boolean cart8000, boolean cartA000) {
+		Build(Machine machine, Parsed parsed) {
+			this(machine, parsed != null && parsed.cart() != null && parsed.cart().has8000(),
+				parsed != null && parsed.cart() != null);
+		}
+	}
+
+	private static final Build DEFAULT = new Build(Machine.XL, false, false);
+	private static final CurrentMachine<Build> CURRENT = new CurrentMachine<>();
 
 	/** Creates the loader. */
-	public AtariBinaryLoader() {
+	public AtariProgramLoader() {
 	}
 
 	@Override
@@ -143,24 +157,52 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 
 	@Override
 	protected String getMapPath() {
-		return CURRENT.orElse(Machine.XL).mapPath();
+		return CURRENT.orElse(DEFAULT).machine().mapPath();
 	}
 
 	@Override
 	protected String getMachineId() {
-		return CURRENT.orElse(Machine.XL).id;
+		return CURRENT.orElse(DEFAULT).machine().id;
+	}
+
+	/** The descriptor, with its initial bank state changed to show the cartridge. */
+	@Override
+	protected JsonObject loadMap() throws IOException {
+		JsonObject map = super.loadMap();
+		Build build = CURRENT.orElse(DEFAULT);
+		if (build.cartA000()) {
+			JsonObject banking = map.getAsJsonObject("banking");
+			int state = banking.get("initial_state").getAsInt();
+			int bit = 0;
+			for (JsonElement e : banking.getAsJsonArray("state")) {
+				JsonObject field = e.getAsJsonObject();
+				String name = field.get("name").getAsString();
+				if (name.equals("CARTA") || (name.equals("CART8") && build.cart8000())) {
+					state |= 1 << bit;
+				}
+				bit += field.get("bits").getAsInt();
+			}
+			banking.addProperty("initial_state", state);
+		}
+		return map;
 	}
 
 	/**
 	 * A file read and worked out: its bytes, segments, load plan and default machine. {@code boot} is
-	 * the header of boot sectors, null for a binary load file.
+	 * the header of boot sectors and {@code cart} a cartridge; both are null for a binary load file.
 	 */
 	@SuppressWarnings("ArrayRecordComponent") // never compared; the file's own bytes
 	private record Parsed(byte[] bytes, AtariBinaryFile file, AtariLoadPlan plan,
-			AtariMachineEvidence.Result evidence, AtariBootSectors boot) {
+			AtariMachineEvidence.Result evidence, AtariBootSectors boot, AtariCartridge cart) {
+
+		/** Why the file is malformed or unsupported, or null. */
+		String problem() {
+			return cart != null && cart.problem() != null ? "Unsupported Atari cartridge: " + cart.problem()
+					: file.problem() != null ? "Malformed Atari binary load file: " + file.problem() : null;
+		}
 	}
 
-	/** Null when the provider is neither kind of file, or is far too long. */
+	/** Null when the provider is none of the three kinds of file, or is far too long. */
 	private static Parsed parse(ByteProvider provider) throws IOException {
 		long length = provider.length();
 		if (lowerName(provider).endsWith(AtariBootSectors.EXTENSION) && length <= 0x10000) {
@@ -170,7 +212,18 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 				AtariLoadPlan plan = AtariLoadPlan.of(boot, bytes);
 				Segment all = new Segment(1, boot.load(), boot.load() + boot.length() - 1, 0);
 				return new Parsed(bytes, new AtariBinaryFile(List.of(all), null, null), plan,
-					AtariMachineEvidence.classify(plan, bytes), boot);
+					AtariMachineEvidence.classify(plan, bytes), boot, null);
+			}
+		}
+		if (length > 0 && length <= MAX_LENGTH && AtariCartridge.mayBe(length, provider.readBytes(0,
+			Math.min(length, 4)))) {
+			byte[] bytes = provider.readBytes(0, length);
+			AtariCartridge cart = AtariCartridge.parse(bytes);
+			if (cart != null) {
+				AtariLoadPlan plan = cart.problem() == null ? AtariLoadPlan.of(cart, bytes)
+						: AtariLoadPlan.of(List.of(), bytes);
+				return new Parsed(bytes, new AtariBinaryFile(List.of(), null, null), plan,
+					AtariMachineEvidence.classify(plan, bytes), null, cart);
 			}
 		}
 		if (length < 2 || length > MAX_LENGTH ||
@@ -180,7 +233,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		byte[] bytes = provider.readBytes(0, length);
 		AtariBinaryFile file = AtariBinaryFile.parse(bytes);
 		AtariLoadPlan plan = AtariLoadPlan.of(file.segments(), bytes);
-		return new Parsed(bytes, file, plan, AtariMachineEvidence.classify(plan, bytes), null);
+		return new Parsed(bytes, file, plan, AtariMachineEvidence.classify(plan, bytes), null, null);
 	}
 
 	private static String lowerName(ByteProvider provider) {
@@ -190,11 +243,11 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 	/** Why the file or the options cannot be imported, or null when they can. */
 	private static String problem(Parsed parsed, List<Option> options) {
 		if (parsed == null) {
-			return "Not an Atari binary load file: no $FFFF marker at the start, and not a " +
+			return "Not an Atari program: no $FFFF marker at the start, no cartridge header, and not a " +
 				AtariBootSectors.EXTENSION + " file with a disk boot header";
 		}
-		if (parsed.file().problem() != null) {
-			return "Malformed Atari binary load file: " + parsed.file().problem();
+		if (parsed.problem() != null) {
+			return parsed.problem();
 		}
 		if (choose(parsed, options) == null) {
 			return MACHINE_OPTION_NAME + ": expected 800, 800xl or 130xe";
@@ -229,7 +282,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		if (parsed == null) {
 			return specs;
 		}
-		boolean sound = parsed.file().problem() == null;
+		boolean sound = parsed.problem() == null || parsed.cart() != null;
 		String name = lowerName(provider);
 		boolean named = name.endsWith(".xex") || name.endsWith(".com") || name.endsWith(".exe");
 		if (!sound && !named && parsed.file().segments().isEmpty()) {
@@ -254,7 +307,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		catch (IOException e) {
 			// load() reports an unreadable file; the options only lose the hint below.
 		}
-		List<Option> options = CURRENT.call(auto == null ? Machine.XL : auto.machine(),
+		List<Option> options = CURRENT.call(new Build(auto == null ? Machine.XL : auto.machine(), null),
 			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 				mirrorFsLayout));
 		options.add(Option.newString(MACHINE_OPTION_NAME)
@@ -283,13 +336,19 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		if (problem != null) {
 			return problem;
 		}
-		return CURRENT.call(choose(parsed, options).machine(),
+		return CURRENT.call(new Build(choose(parsed, options).machine(), parsed),
 			() -> super.validateOptions(provider, loadSpec, options, program));
 	}
 
-	/** Where the OS ROM hides RAM, a segment is meant for that RAM. */
+	/** A cartridge fills its own ROM. Where the OS ROM hides RAM, a segment is meant for that RAM. */
 	@Override
 	protected String placementWhereWritesAreLost(JsonObject window) {
+		Build build = CURRENT.orElse(DEFAULT);
+		if (build.cartA000()) {
+			String name = window.get("name").getAsString();
+			return name.equals("WA000") ? "CART_A000"
+					: name.equals("W8000") && build.cart8000() ? "CART_8000" : null;
+		}
 		String ram = null;
 		for (JsonElement e : window.getAsJsonArray("occupants")) {
 			JsonObject occupant = e.getAsJsonObject();
@@ -313,7 +372,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			throw new IOException(problem);
 		}
 		AtariMachineEvidence.Result choice = choose(parsed, settings.options());
-		CURRENT.load(choice.machine(), () -> loadFor(program, settings, parsed, choice));
+		CURRENT.load(new Build(choice.machine(), parsed), () -> loadFor(program, settings, parsed, choice));
 	}
 
 	private void loadFor(Program program, ImporterSettings settings, Parsed parsed,
@@ -348,12 +407,22 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			info.setString(MACHINE_EVIDENCE_PROPERTY,
 				choice.machine().display + ": " + choice.rule());
 			info.setString(SEGMENTS_PROPERTY, describe(parsed));
+			if (parsed.cart() != null) {
+				info.setString(DescriptorHints.INITIAL_STATE_PROPERTY,
+					map.getAsJsonObject("banking").get("initial_state").getAsString());
+				if (parsed.cart().note() != null) {
+					log.appendMsg("Cartridge: " + parsed.cart().note());
+				}
+			}
 			if (parsed.file().ignored() != null) {
 				log.appendMsg("Ignored " + parsed.file().ignored());
 			}
 			noteRegisterWrites(parsed, log);
 			if (parsed.boot() != null) {
 				markBootEntries(program, parsed, loaded, log);
+			}
+			else if (parsed.cart() != null) {
+				markCartridgeEntries(program, parsed.cart(), loaded, log);
 			}
 			else {
 				markEntries(program, plan, loaded, log);
@@ -380,6 +449,15 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			return String.format(Locale.ROOT, "Boot sectors $%04X-$%04X, continued at $%04X, INIT $%04X",
 				parsed.boot().load(), parsed.boot().load() + parsed.boot().length() - 1,
 				parsed.boot().entry(), parsed.boot().init());
+		}
+		if (parsed.cart() != null) {
+			StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "Cartridge $%04X-$BFFF",
+				parsed.cart().base()));
+			for (AtariCartridge.Header h : parsed.cart().headers()) {
+				text.append(String.format(Locale.ROOT, "; header $%04X: start $%04X, flags $%02X, INIT $%04X",
+					h.at(), h.start(), h.flags(), h.init()));
+			}
+			return text.toString();
 		}
 		StringBuilder text = new StringBuilder();
 		for (AtariBinaryFile.Segment s : parsed.file().segments()) {
@@ -439,6 +517,29 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 				r.segment(), r.start(), r.end(), values.toString().trim(),
 				r.length() > 16 ? " ..." : ""));
 		}
+	}
+
+	private void markCartridgeEntries(Program program, AtariCartridge cart, List<LoadedSlice> loaded,
+			MessageLog log) {
+		for (AtariCartridge.Header h : cart.headers()) {
+			if (cart.diagnostic() && h.at() == 0xBFFA) {
+				continue;
+			}
+			markEntry(program, resolvePrgAddress(program, h.init(), loaded),
+				h.at() == 0xBFFA ? "cart_init" : "cart_init_8000",
+				String.format(Locale.ROOT, "Cartridge initialization $%04X (header $%04X), called by the " +
+					"OS at power-up and on every SYSTEM RESET", h.init(), h.at()),
+				log);
+		}
+		if (cart.run() < 0) {
+			log.appendMsg("The cartridge header does not ask to be started, so no start address is marked");
+			return;
+		}
+		markEntry(program, resolvePrgAddress(program, cart.run(), loaded), "entry",
+			String.format(Locale.ROOT, cart.diagnostic()
+					? "Diagnostic cartridge: the OS jumps to $%04X before it initializes anything"
+					: "Cartridge start $%04X", cart.run()),
+			log);
 	}
 
 	private void markBootEntries(Program program, Parsed parsed, List<LoadedSlice> loaded,

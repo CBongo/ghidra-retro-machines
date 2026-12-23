@@ -184,6 +184,21 @@ record AtariLoadPlan(List<Run> resident, List<Superseded> superseded, List<Init>
 			List.of(new Init(1, boot.init(), 0, memory)), boot.entry(), false, List.of());
 	}
 
+	/** The plan for a cartridge: one run, with each header's INIT routine. */
+	static AtariLoadPlan of(AtariCartridge cart, byte[] file) {
+		short[] memory = new short[0x10000];
+		Arrays.fill(memory, (short) -1);
+		for (int i = 0; i < cart.length(); i++) {
+			memory[cart.base() + i] = (short) (file[cart.offset() + i] & 0xFF);
+		}
+		List<Init> inits = cart.headers()
+				.stream()
+				.map(h -> new Init(1, h.init(), 0, memory))
+				.toList();
+		return new AtariLoadPlan(List.of(new Run(1, cart.base(), 0xBFFF, cart.offset())), List.of(),
+			inits, cart.run(), false, List.of());
+	}
+
 	private static List<Run> residentRuns(List<Segment> segments, int[] owner) {
 		List<Run> runs = new ArrayList<>();
 		int a = 0;
