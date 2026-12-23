@@ -74,6 +74,15 @@ public class AnticDisplayListTest {
 	}
 
 	@Test
+	public void screenLinesFollowOneAnother() {
+		var lines = AnticDisplayList.screenLines(
+			decode(0x2000, "70 02 42 00 40 12 06 4f f0 4f 0f 41 00 20"));
+		assertEquals("[Line[mode=2, address=16384, length=40], Line[mode=2, address=16424, length=48]," +
+			" Line[mode=6, address=16472, length=20], Line[mode=15, address=20464, length=40]," +
+			" Line[mode=15, address=16408, length=40]]", lines.toString());
+	}
+
+	@Test
 	public void theListCounterWrapsAtOneK() {
 		// the byte after $23FF is $2000, which is not there
 		assertNull(decode(0x23FE, "02 02 41 fe 23"));

@@ -40,7 +40,7 @@ REALROM count blocks.total 31
 REALROM count instructions 2112
 REALROM count functions 120
 REALROM count loaded.bytes 16674
-REALROM count loaded.undefinedBytes 11444
+REALROM count loaded.undefinedBytes 11386
 REALROM count hardware.refs.D0xx 1
 REALROM count hardware.refs.D2xx 48
 REALROM count hardware.refs.D4xx 4
@@ -48,12 +48,16 @@ REALROM count bankComments 0
 REALROM count errors 0
 REALROM count warnings 1
 REALROM count notes 0
+REALROM count atariText 3
 REALROM count symbols 240
 REALROM sample.entry 9000 entry
 REALROM sample.entry 90fc VVBLKD_handler
 REALROM sample.warn 0000 [no bank-switch write observed] Board declares 1 bank-switch mechanism(s) [register-write] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
 REALROM sample.displaylist 7c03 ANTIC display list, set at 7c2a (grm-1.11.12)
 REALROM sample.displaylist 9003 ANTIC display list, set at 9085 (grm-1.11.12)
+REALROM sample.atariText 7f0f AtariColorScreenString 20
+REALROM sample.atariText 7f23 AtariColorScreenString 20
+REALROM sample.atariText 7f37 AtariColorScreenString 20
 REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
 REALROM sample.symbol 9000 entry IMPORTED primary=true
 === REALROM END ===

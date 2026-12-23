@@ -45,6 +45,7 @@ REALROM count bankComments 0
 REALROM count errors 0
 REALROM count warnings 4
 REALROM count notes 8
+REALROM count atariText 0
 REALROM count symbols 240
 REALROM sample.entry a000 entry
 REALROM sample.entry b2a5 VVBLKI_handler

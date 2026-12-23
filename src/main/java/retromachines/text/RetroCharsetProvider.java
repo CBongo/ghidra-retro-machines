@@ -126,6 +126,9 @@ public final class RetroCharsetProvider extends CharsetProvider {
 			addPetsciiCharsets(all, byLowerName);
 			addScreencodeCharsets(all, byLowerName);
 			registerIfBuildable(all, byLowerName, RetroCharsetProvider::apple2Charset);
+			registerIfBuildable(all, byLowerName, AtariCharsets::atascii);
+			registerIfBuildable(all, byLowerName, AtariCharsets::screen);
+			registerIfBuildable(all, byLowerName, AtariCharsets::colorScreen);
 
 			return new Registry(Collections.unmodifiableList(all),
 				Collections.unmodifiableMap(byLowerName));

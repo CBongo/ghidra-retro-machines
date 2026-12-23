@@ -88,6 +88,22 @@ final class AnticDisplayList {
 		}
 	}
 
+	/** Bytes of screen memory one mode line reads at normal width, for modes 2 to 15. */
+	private static final int[] BYTES = { 0, 0, 40, 40, 40, 40, 20, 20, 10, 10, 20, 20, 20, 40, 40, 40 };
+
+	/** Screen memory of one mode line. */
+	record Line(int mode, int address, int length) {
+
+		/** Modes 2 and 3 show plain characters; 4 and 5 usually show drawn ones. */
+		boolean isText() {
+			return mode == 2 || mode == 3 || isColorText();
+		}
+
+		boolean isColorText() {
+			return mode == 6 || mode == 7;
+		}
+	}
+
 	private AnticDisplayList() {
 	}
 
@@ -126,6 +142,30 @@ final class AnticDisplayList {
 			at = in.isJump() ? operand : next(at, in.length());
 		}
 		return null;
+	}
+
+	/**
+	 * Where each mode line reads screen memory, at normal playfield width (the width is in DMACTL, not
+	 * in the list). A line that scrolls sideways reads a fifth more. Lines before the first address are
+	 * left out.
+	 */
+	static List<Line> screenLines(List<Instruction> list) {
+		List<Line> lines = new ArrayList<>();
+		int at = -1;
+		for (Instruction in : list) {
+			int mode = in.opcode() & 0x0F;
+			if (mode < 2) {
+				continue;
+			}
+			at = in.loadsScreen() ? in.operand() : at;
+			if (at >= 0) {
+				int length = (in.opcode() & 0x10) != 0 ? BYTES[mode] * 6 / 5 : BYTES[mode];
+				lines.add(new Line(mode, at, length));
+				// The memory counter has twelve bits: only a new address leaves a 4K block.
+				at = (at & 0xF000) | ((at + length) & 0xFFF);
+			}
+		}
+		return lines;
 	}
 
 	/** The list counter has ten bits: only a jump leaves a 1K block. */

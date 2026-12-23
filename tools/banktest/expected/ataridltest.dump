@@ -1,6 +1,6 @@
 FORMAT Atari 8-bit Program language=6502:LE:16:nmos map=machines/atarixl.map
 MACHINE Atari 800XL: the default; no 130XE bank switching found
-SEGMENTS 1 $2000-$2016; 2 $23F0-$23FB; 3 $2420-$2428; 4 $2500-$253F; 5 $02E0-$02E1; RUN $2000
+SEGMENTS 1 $2000-$2019; 2 $23F0-$23FB; 3 $2420-$242B; 4 $2500-$253F; 5 $2600-$263C; 6 $4000-$404F; 7 $6000-$6013; 8 $02E0-$02E1; RUN $2000
 MAP ZEROPAGE 0000-00ff overlay=false init=false
 MAP STACK 0100-01ff overlay=false init=false
 MAP OS_PAGE2_0200 0200-02df overlay=false init=false
@@ -11,16 +11,22 @@ MAP OS_PAGE3 030c-033f overlay=false init=false
 MAP IOCBS 0340-03bf overlay=false init=false
 MAP OS_PAGE3_HI 03c0-06ff overlay=false init=false
 MAP RAM_MAIN_0700 0700-1fff overlay=false init=false
-MAP PRG_2000 2000-2016 overlay=false init=true
-MAP RAM_MAIN_2017 2017-23ef overlay=false init=false
+MAP PRG_2000 2000-2019 overlay=false init=true
+MAP RAM_MAIN_201A 201a-23ef overlay=false init=false
 MAP PRG_23F0 23f0-23fb overlay=false init=true
 MAP RAM_MAIN_23FC 23fc-241f overlay=false init=false
-MAP PRG_2420 2420-2428 overlay=false init=true
-MAP RAM_MAIN_2429 2429-24ff overlay=false init=false
+MAP PRG_2420 2420-242b overlay=false init=true
+MAP RAM_MAIN_242C 242c-24ff overlay=false init=false
 MAP PRG_2500 2500-253f overlay=false init=true
-MAP RAM_MAIN_2540 2540-4fff overlay=false init=false
+MAP RAM_MAIN_2540 2540-25ff overlay=false init=false
+MAP PRG_2600 2600-263c overlay=false init=true
+MAP RAM_MAIN_263D 263d-3fff overlay=false init=false
+MAP PRG_4000 4000-404f overlay=false init=true
+MAP RAM_MAIN_4050 4050-4fff overlay=false init=false
 MAP RAM_5000 5000-57ff overlay=false init=false
-MAP RAM_5800 5800-7fff overlay=false init=false
+MAP RAM_5800_5800 5800-5fff overlay=false init=false
+MAP PRG_6000 6000-6013 overlay=false init=true
+MAP RAM_5800_6014 6014-7fff overlay=false init=false
 MAP RAM_8000 8000-9fff overlay=false init=false
 MAP RAM_A000 a000-bfff overlay=false init=false
 MAP OS_C000 c000-cfff overlay=false init=false
@@ -90,4 +96,5 @@ DLIST 23F8 byte | mode 2: 40-column text, interrupt
 DLIST 23F9 ANTIC_INSTRUCTION | jump
 DLIST 2420 ANTIC_INSTRUCTION | mode D: 160 x 4 colors, horizontal scroll, screen memory at $5000
 DLIST 2423 byte[3] | 3 x mode D: 160 x 4 colors
-DLIST 2426 ANTIC_INSTRUCTION | wait for vertical blank, then jump
+DLIST 2426 ANTIC_INSTRUCTION | mode 6: 20-column text, screen memory at $6000
+DLIST 2429 ANTIC_INSTRUCTION | wait for vertical blank, then jump

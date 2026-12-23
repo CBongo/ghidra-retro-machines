@@ -132,8 +132,14 @@ public class AtariRealRomDump extends GhidraScript {
 				ownSymbols.add(line);
 			}
 		}
+		List<String> strings = new ArrayList<>();
 		List<String> displayLists = new ArrayList<>();
 		for (Data d : currentProgram.getListing().getDefinedData(true)) {
+			// Where text was found and how long it is, never the text: it belongs to the program.
+			String type = d.getDataType().getName();
+			if (type.startsWith("Atascii") || type.startsWith("Atari")) {
+				strings.add(fmt(d.getMinAddress()) + " " + type + " " + d.getLength());
+			}
 			String pre = currentProgram.getListing().getComment(CommentType.PRE, d.getMinAddress());
 			if (pre != null && pre.contains("ANTIC display list")) {
 				displayLists.add(fmt(d.getMinAddress()) + " " + pre);
@@ -141,7 +147,7 @@ public class AtariRealRomDump extends GhidraScript {
 		}
 
 		for (List<String> l : List.of(blocks, bankComments, errors, warnings, notes, entries,
-			displayLists)) {
+			displayLists, strings)) {
 			Collections.sort(l);
 		}
 		Options info = currentProgram.getOptions(Program.PROGRAM_INFO);
@@ -166,6 +172,7 @@ public class AtariRealRomDump extends GhidraScript {
 		println("REALROM count errors " + errors.size());
 		println("REALROM count warnings " + warnings.size());
 		println("REALROM count notes " + notes.size());
+		println("REALROM count atariText " + strings.size());
 		println("REALROM count symbols " + symbols.size());
 		out.emitSample("sample.entry", entries, SAMPLE);
 		out.emitSample("sample.bankcomment", bankComments, SAMPLE);
@@ -173,6 +180,7 @@ public class AtariRealRomDump extends GhidraScript {
 		out.emitSample("sample.warn", warnings, SAMPLE);
 		out.emitSample("sample.note", notes, SAMPLE);
 		out.emitSample("sample.displaylist", displayLists, SAMPLE);
+		out.emitSample("sample.atariText", strings, SAMPLE);
 		out.emitSample("sample.symbol", ownSymbols, SAMPLE_SYMBOLS);
 		out.end();
 	}

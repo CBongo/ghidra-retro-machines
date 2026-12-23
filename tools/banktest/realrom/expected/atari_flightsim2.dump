@@ -61,6 +61,7 @@ REALROM count bankComments 7
 REALROM count errors 1
 REALROM count warnings 1
 REALROM count notes 1
+REALROM count atariText 0
 REALROM count symbols 241
 REALROM sample.entry b968 VIMIRQ_handler
 REALROM sample.entry b993 VIMIRQ_handler_b993

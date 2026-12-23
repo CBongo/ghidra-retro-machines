@@ -89,6 +89,9 @@ that is switched in; on a 400/800 nothing is banked. Interrupt handlers set thro
 storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
 A display list whose address is stored as constants in `SDLSTL` or `DLISTL` is typed and commented, with references
 to its screen memory; one that a program builds at run time is not.
+Text is typed when something shows it is text: ATASCII lines that end in `$9B`, device names such as `E:`, tables of
+three or more words with an inverse last character, and screen memory that a display list shows in a text mode. The
+charsets are `x-atascii`, `x-atari-screen` and `x-atari-screen-color` (ANTIC modes 6 and 7).
 Disk images (`.atr`, `.xfd` in the standard sizes, and single-density `.atx`, the format that keeps copy
 protection) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the

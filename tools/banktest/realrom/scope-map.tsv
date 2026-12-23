@@ -73,7 +73,7 @@ machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
 src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- Atari 8-bit (real-ROM rows: grm-1.11.14) ------------------------------------------------------------
-src/main/java/retromachines/atari8/*|machines/atari*|machines/fragments/atari*	atari8	Atari 8-bit loader, disk file system, boot run, banking and interrupt analyzers, descriptors
+src/main/java/retromachines/atari8/*|src/main/java/retromachines/data/Atari*|src/main/java/retromachines/data/Atascii*|src/main/java/retromachines/text/Atari*|machines/atari*|machines/fragments/atari*	atari8	Atari 8-bit loader, disk file system, boot run, banking and interrupt analyzers, descriptors
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
 src/main/java/retromachines/banking/BankContext.java|src/main/java/retromachines/banking/BankState.java|src/main/java/retromachines/banking/BankDataflowEngine.java|src/main/java/retromachines/dispatch/JumpTable*|src/main/java/retromachines/dispatch/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
 # --- catch-all: anything unclassified runs everything -------------------------------------------------------

@@ -20,7 +20,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - atariirqtest.xex interrupt handlers installed through SETVBV and by storing a vector
                      (grm-1.11.24), and a timer that must not become code
   - ataridltest.xex  a display list set through SDLSTL: blank lines, two screen addresses, an
-                     interrupt, a jump over a 1K boundary (grm-1.11.12)
+                     interrupt, a jump over a 1K boundary (grm-1.11.12); each form of text, and
+                     graphics that read as letters (grm-1.11.10)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -174,11 +175,17 @@ def dltest():
     code = bytes.fromhex(
         "a9f0" "8d3002" "a923" "8d3102"    # 2000 SDLST = $23F0
         "a200" "a025" "8e02d4" "8c03d4"    # 200A DLIST = $2500
-        "4c1420")                          # 2014 JMP $2014
+        "ad0026"                           # 2014 LDA $2600: a reference to the text
+        "4c1720")                          # 2017 JMP $2017
     first = bytes.fromhex("707070" "420040" "0202" "82" "012024")
-    second = bytes.fromhex("5d0050" "0d0d0d" "41f023")
+    second = bytes.fromhex("5d0050" "0d0d0d" "460060" "41f023")
+    screen = bytes(c - 0x20 for c in b"  A LINE OF 40 CHARACTERS".ljust(40)) + b"\x55" * 40
+    color = bytes(c - 0x20 | 0x80 for c in b"TWENTY PER LINE".ljust(20))
+    text = (b"NEXT FILE PLEASE\x9b" b"D1:GAME.DAT\x9b" b"E:\x9b"
+            b"LOA\xc4" b"SAV\xc5" b"RU\xce" b"\x00" b"UUUU\xaa" b"UUU\xaa" b"\x00" b"UUUUUU\x9b")
     return (MARKER + seg(0x2000, code) + seg(0x23F0, first) + seg(0x2420, second) +
-            seg(0x2500, bytes(64)) + seg(RUNAD, word(0x2000)))
+            seg(0x2500, bytes(64)) + seg(0x2600, text) + seg(0x4000, screen) +
+            seg(0x6000, color) + seg(RUNAD, word(0x2000)))
 
 
 def cart8():

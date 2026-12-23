@@ -82,6 +82,8 @@ src/main/java/retromachines/text/TblStringAnalyzer.java	all
 machines/generated/applesoft-tokens.yaml	apple2
 src/main/java/retromachines/atari8/AtariProgramLoader.java	atari8
 src/main/java/retromachines/atari8/AtariBootRun.java	atari8
+src/main/java/retromachines/data/AtasciiStringDataType.java	atari8
+src/main/java/retromachines/text/AtariCharsets.java	atari8
 machines/atarixl.yaml	atari8
 machines/fragments/atari8-common.yaml	atari8
 tools/banktest/realrom/manifest-atari8.tsv	atari8

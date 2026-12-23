@@ -148,6 +148,11 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"no code at $2130, which SETVBV only stores as a timer count");
 	}
 
+	private boolean isText(long at, String type, String value) {
+		var d = currentProgram.getListing().getDefinedDataAt(addr(at));
+		return d != null && d.getDataType().getName().equals(type) && value.equals(d.getValue());
+	}
+
 	private boolean dataRefTo(long from, long to) {
 		return currentProgram.getReferenceManager().getReference(addr(from), addr(to), 0) != null;
 	}
@@ -156,7 +161,7 @@ public class VerifyAtariCriteria extends VerifyBase {
 	protected void checkDisplayList() {
 		println("=== BANKDUMP BEGIN ===");
 		dumpProgram();
-		for (long a : new long[] { 0x23F0, 0x23F3, 0x23F6, 0x23F8, 0x23F9, 0x2420, 0x2423, 0x2426 }) {
+		for (long a : new long[] { 0x23F0, 0x23F3, 0x23F6, 0x23F8, 0x23F9, 0x2420, 0x2423, 0x2426, 0x2429 }) {
 			var d = currentProgram.getListing().getDefinedDataAt(addr(a));
 			println(String.format("DLIST %04X %s | %s", a, d == null ? "-" : d.getDataType().getName(),
 				eol(a)));
@@ -166,9 +171,28 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATK2:screen", dataRefTo(0x23F4, 0x4000) && dataRefTo(0x2421, 0x5000),
 			"$23F4 -> $4000, $2421 -> $5000");
 		criterion("ATK3:jump", dataRefTo(0x23FA, 0x2420) &&
-			currentProgram.getListing().getDefinedDataAt(addr(0x2426)) != null, "$23FA -> $2420");
+			currentProgram.getListing().getDefinedDataAt(addr(0x2429)) != null, "$23FA -> $2420");
 		criterion("ATK4:notAList", currentProgram.getListing().getDefinedDataAt(addr(0x2500)) == null,
 			"$2500 is all zeros and never ends");
+		// $2600: three lines, a table of three words, then graphics that read as letters.
+		criterion("ATL1:lines", isText(0x2600, "AtasciiString", "NEXT FILE PLEASE\n") &&
+			isText(0x2611, "AtasciiString", "D1:GAME.DAT\n") &&
+			isText(0x261D, "AtasciiString", "E:\n"), "$2600, $2611, $261D");
+		criterion("ATL2:table", isText(0x2620, "AtasciiString", "LOAD") &&
+			isText(0x2624, "AtasciiString", "SAVE") && isText(0x2628, "AtasciiString", "RUN"),
+			"$2620, $2624, $2628");
+		boolean graphics = true;
+		for (long a = 0x262B; a < 0x263D; a++) {
+			var d = currentProgram.getListing().getDefinedDataContaining(addr(a));
+			graphics &= d == null || !d.getDataType().getName().startsWith("Atascii");
+		}
+		criterion("ATL3:graphics", graphics, "$262B-$263C is not ATASCII text");
+		criterion("ATL4:screen",
+			isText(0x4000, "AtariScreenString", "  A LINE OF 40 CHARACTERS".concat(" ".repeat(15))) &&
+				currentProgram.getListing().getDefinedDataAt(addr(0x4028)) == null,
+			"$4000 is words, $4028 is not");
+		criterion("ATL5:color",
+			isText(0x6000, "AtariColorScreenString", "TWENTY PER LINE     "), "$6000");
 	}
 
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */

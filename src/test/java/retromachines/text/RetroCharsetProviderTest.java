@@ -272,6 +272,30 @@ public class RetroCharsetProviderTest {
 		checkUnmappable(shifted);
 	}
 
+	/** Atari charsets (grm-1.11.10): ATASCII, and the two ways ANTIC reads screen memory. */
+	@Test
+	public void atariCharsets() throws CharacterCodingException {
+		Charset atascii = Charset.forName("atascii");
+		assertEquals("Hi\n", decodeHex(atascii, "48e99b"));
+		assertEquals("\u2665\u2666\u2660|", decodeHex(atascii, "00607b7c"));
+		Charset screen = Charset.forName("x-atari-screen");
+		assertEquals(" 1A\u2665ab", decodeHex(screen, "0011214061e2"));
+		Charset color = Charset.forName("x-atari-screen-color");
+		assertEquals("AAAA", decodeHex(color, "2161a1e1"));
+		assertEquals("canonical byte is not inverse", ByteBuffer.wrap(new byte[] { 0x28, 0x69 }),
+			screen.newEncoder().encode(CharBuffer.wrap("Hi")));
+		assertEquals(ByteBuffer.wrap(new byte[] { 0x48, (byte) 0x9B }),
+			atascii.newEncoder().encode(CharBuffer.wrap("H\n")));
+		for (Charset cs : new Charset[] { atascii, screen, color }) {
+			assertEquals(cs, Charset.availableCharsets().get(cs.name()));
+		}
+	}
+
+	private static String decodeHex(Charset cs, String hex) throws CharacterCodingException {
+		return cs.newDecoder().decode(
+			ByteBuffer.wrap(java.util.HexFormat.of().parseHex(hex))).toString();
+	}
+
 	/** Screen-code charsets (bead grm-1.4.5): names resolve, and both are enumerated by
 	 *  Charset.availableCharsets(). */
 	@Test

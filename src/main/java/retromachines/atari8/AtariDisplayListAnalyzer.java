@@ -23,11 +23,14 @@ import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOverflowException;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.data.AbstractStringDataType;
 import ghidra.program.model.data.ArrayDataType;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.StructureDataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
@@ -35,6 +38,7 @@ import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.ByteMemBufferImpl;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.RefType;
@@ -47,6 +51,8 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.banking.BankContext;
 import retromachines.banking.BankState;
+import retromachines.data.AtariColorScreenStringDataType;
+import retromachines.data.AtariScreenStringDataType;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
@@ -126,7 +132,9 @@ public class AtariDisplayListAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			try {
-				type(program, space, list, anticSpace(program, site));
+				AddressSpace antic = anticSpace(program, site);
+				type(program, space, list, antic);
+				typeText(program, list, antic, log);
 			}
 			catch (CodeUnitInsertionException e) {
 				log.appendMsg(NAME + ": could not type the list at " + start + ": " + e.getMessage());
@@ -169,6 +177,37 @@ public class AtariDisplayListAnalyzer extends AbstractAnalyzer {
 			listing.createData(at, run == 1 ? one : new ArrayDataType(one, run, 1));
 			comment(program, at, (run == 1 ? "" : run + " x ") + in.describe());
 			i += run - 1;
+		}
+	}
+
+	/** Types the lines of screen memory that a text mode shows and that read as words (grm-1.11.10). */
+	private static void typeText(Program program, List<AnticDisplayList.Instruction> list,
+			AddressSpace antic, MessageLog log) {
+		for (AnticDisplayList.Line line : AnticDisplayList.screenLines(list)) {
+			Address at = line.isText() ? target(program, antic, line.address()) : null;
+			if (at == null) {
+				continue;
+			}
+			byte[] bytes = new byte[line.length()];
+			Address end;
+			try {
+				end = at.addNoWrap(bytes.length - 1);
+				if (program.getMemory().getBytes(at, bytes) != bytes.length) {
+					continue;
+				}
+			}
+			catch (MemoryAccessException | AddressOverflowException e) {
+				continue; // the program fills this line when it runs
+			}
+			AbstractStringDataType type = line.isColorText() ? AtariColorScreenStringDataType.dataType
+					: AtariScreenStringDataType.dataType;
+			String text = type.getStringDataInstance(
+				new ByteMemBufferImpl(at, bytes, false), type.getDefaultSettings(), bytes.length)
+					.getStringValue();
+			if (text != null && AtariText.isWords(text) &&
+				DataUtilities.isUndefinedRange(program, at, end)) {
+				AtariStringAnalyzer.create(program, at, type, bytes.length, log);
+			}
 		}
 	}
 
