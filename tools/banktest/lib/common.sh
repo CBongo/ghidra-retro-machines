@@ -1132,12 +1132,15 @@ grm_batch_fallback_reason() {
 # A script that threw (bead grm-h649). analyzeHeadless logs "REPORT SCRIPT ERROR" and then carries
 # on: for a plain GhidraScript (every script here) a failed preScript aborts nothing, so the import
 # still analyzes and the postScript still dumps, and the only trace of the failure is this line.
+# An analyzer that threw is the same case (bead grm-6uhk): Ghidra logs "Analysis Task: <name> - ..."
+# from AnalysisTaskWrapper and runs the next analyzer, so a row whose golden does not show that
+# analyzer's work would still pass.
 # Prints the offending lines (CR-stripped, at most 5) and succeeds when <log> has any.
 #
 #   grm_script_errors <log>
 grm_script_errors() {
 	local hits
-	hits=$(sed 's/\r$//' "$1" | grep 'REPORT SCRIPT ERROR' | head -5) || return 1
+	hits=$(sed 's/\r$//' "$1" | grep -E 'REPORT SCRIPT ERROR|ERROR +Analysis Task: ' | head -5) || return 1
 	[ -n "$hits" ] || return 1
 	printf '%s\n' "$hits"
 }

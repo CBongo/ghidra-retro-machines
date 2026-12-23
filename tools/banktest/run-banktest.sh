@@ -749,7 +749,7 @@ finish_fixture() {
 	local errs
 	if errs=$(grm_script_errors "$log"); then
 		# Headless analyzes on past a script that threw, so the dump below would look fine (grm-h649).
-		echo "FAIL: a script threw during $name's import (log: $log$lognote):"
+		echo "FAIL: a script or an analyzer threw during $name's import (log: $log$lognote):"
 		printf '  %s\n' "$errs"
 		fail=1
 		return

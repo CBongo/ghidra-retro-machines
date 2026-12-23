@@ -1650,7 +1650,7 @@ import_and_dump() {
 	# preScript, so without this a row's manual transfer could vanish into a golden diff (grm-h649).
 	local errs
 	if errs=$(grm_script_errors "$log"); then
-		echo "    a script threw during $id's import -- row FAILs (log: $log):" >&2
+		echo "    a script or an analyzer threw during $id's import -- row FAILs (log: $log):" >&2
 		printf '      %s\n' "$errs" >&2
 		return 1
 	fi
@@ -2014,7 +2014,7 @@ flush_batch() {
 			why="no REALROM block in its section of the batch log"
 		elif grm_script_errors "$sec" >/dev/null; then
 			# The solo rerun reports the error lines and FAILs the row (grm-h649).
-			why="a script threw (REPORT SCRIPT ERROR in its section)"
+			why="a script or an analyzer threw (see its section)"
 		fi
 		if [ -n "$why" ]; then
 			echo "NOTE: batch $seq FALLBACK -- re-running $id individually ($why; batch log: $blog)"

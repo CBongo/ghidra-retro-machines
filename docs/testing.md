@@ -176,6 +176,10 @@ slide (`sample.*` lines that fell off or came in at the cap boundary, proved fro
 
 ### Chunks (partitioning — `grm-32f.2`)
 
+A row fails when a script or an analyzer throws during its import, even if its golden still matches
+(`grm_script_errors` in `tools/banktest/lib/common.sh`; beads `grm-h649`, `grm-6uhk`). Ghidra logs such an
+exception and goes on. `realrom-test.sh` does the same.
+
 For the dev loop, run only the chunk(s) relevant to your change; the **full suite still gates
 final acceptance and commits**. `build-and-test.sh --list-chunks` prints the current set:
 
