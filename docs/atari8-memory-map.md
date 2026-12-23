@@ -258,6 +258,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.2` | The five files of section 7. No schema change. Done. |
 | `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariProgramLoader`). |
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
+| `grm-1.11.7` | Symbol sets from cc65's `atari.inc`: shared ones in `atari8-common.yaml`, one OS's own in `atari800.yaml` and `atarixl-portb.yaml`. The set of DOS cells is limited to what the OS defines (DOSVEC, DOSINI, MEMLO). Done. |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
 | `grm-1.11.22` | `atarixl-cart128` and `.car` type 14. Done. |

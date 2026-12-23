@@ -66,6 +66,7 @@ src/main/java/retromachines/basic/*	c64-prg apple2	Microsoft BASIC layer: CBM an
 # --- machine descriptors compiled into the extension ------------------------------------------------------
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
+machines/generated/atari*	atari8	generated Atari 8-bit symbol sets (grm-1.11.7: before the C64 row, as below)
 machines/generated/apple2*|machines/generated/applesoft*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
 machines/cbm-drive-*|machines/fragments/cbm-drive-*	c64-vsf c64-boot	CBM drive memory-map descriptors (read by the .vsf loader; opt-in set, named explicitly)
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg c64-vsf c64-boot	C64/CBM machine and game descriptors

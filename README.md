@@ -95,7 +95,9 @@ a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. 
 serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
 cartridge of `.car` type 14 has each of its sixteen banks in memory, and stores to `$D500-$D5FF` are
 tracked. Other bank-switched cartridges, MyDOS subdirectories, SpartaDOS files, Atari
-BASIC and ATASCII text are not supported yet.
+BASIC and ATASCII text are not supported yet. Symbol sets, generated from cc65's zlib-licensed `atari.inc`
+(`tools/gensymbols/gen_atari8_symbols.py`), name the OS vectors, OS variables and floating point package
+(on) and the OS and BASIC zero page (off); each machine gets the labels of its own OS.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).
 

@@ -48,6 +48,21 @@ rom_images:
     size: 0x2000
     occupant: CART_A000
 
+symbols:
+  # Labels only the 400/800 OS has; the shared ones are in atari8-common.yaml.
+  - set: atari800-os-entries
+    default: on
+    source: generated/atari800-os-entries.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); 400/800 OS only"
+  - set: atari800-os-ram
+    default: on
+    source: generated/atari800-os-ram.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); 400/800 OS only, pages 2 and 3"
+  - set: atari800-os-zeropage
+    default: off
+    source: generated/atari800-os-zeropage.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); 400/800 OS only, zero page"
+
 types:
   - name: ATARI_PIA
     kind: struct

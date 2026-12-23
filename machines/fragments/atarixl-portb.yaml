@@ -70,6 +70,21 @@ rom_images:
     size: 0x2000
     occupant: BASIC
 
+symbols:
+  # Labels only the XL/XE OS has; the shared ones are in atari8-common.yaml.
+  - set: atarixl-os-entries
+    default: on
+    source: generated/atarixl-os-entries.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); XL/XE OS only"
+  - set: atarixl-os-ram
+    default: on
+    source: generated/atarixl-os-ram.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); XL/XE OS only, pages 2 and 3"
+  - set: atarixl-os-zeropage
+    default: off
+    source: generated/atarixl-os-zeropage.yaml
+    provenance: "cc65 asminc/atari.inc (zlib license, cc65/cc65); XL/XE OS only, zero page"
+
 types:
   - name: ATARI_PORTB_BITS
     kind: flags

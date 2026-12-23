@@ -225,6 +225,36 @@ src/test/resources/mos6502-vectors/*.json
   and 65c02 variant directories in the same repo are out of scope for this
   bead and are not vendored.
 --------------------------------------------------------------------------------
+machines/generated/atari-*.yaml, atari800-*.yaml, atarixl-*.yaml
+
+  Atari 8-bit symbol names and comments: OS vectors and variables, the
+  floating point package, BASIC zero page.
+
+  From cc65, asminc/atari.inc, by Freddy Offenga, Christian Groessler and
+  Christian Krueger. These files are an altered version, converted to YAML by
+  tools/gensymbols/gen_atari8_symbols.py (grm-1.11.7).
+
+  Upstream: https://github.com/cc65/cc65
+  Commit:   fe003eedd4e3554ec12ad4a234ce885f96e39c99
+
+  This software is provided 'as-is', without any express or implied warranty.
+  In no event will the authors be held liable for any damages arising from
+  the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+  claim that you wrote the original software. If you use this software in
+  a product, an acknowledgment in the product documentation would be
+  appreciated but is not required.
+
+  2. Altered source versions must be plainly marked as such, and must not
+  be misrepresented as being the original software.
+
+  3. This notice may not be removed or altered from any source distribution.
+--------------------------------------------------------------------------------
 machines/generated/apple2-*.yaml
 
   Apple II symbol names and comments: Monitor ROM, Applesoft, DOS 3.3 and

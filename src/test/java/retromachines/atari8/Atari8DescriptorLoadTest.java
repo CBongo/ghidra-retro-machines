@@ -201,6 +201,33 @@ public class Atari8DescriptorLoadTest extends AbstractBundledLanguageTest {
 		assertEmpty(program, "OS", "CART_A000", "CART_8000");
 	}
 
+	private static String labelAt(Program p, long addr) {
+		var symbol = p.getSymbolTable().getPrimarySymbol(at(p, addr));
+		return symbol == null ? null : symbol.getName();
+	}
+
+	/** grm-1.11.7: the shared sets on every machine, and only its own OS's labels beside them. */
+	@Test
+	public void eachMachineGetsTheLabelsOfItsOwnOs() throws Exception {
+		for (String id : List.of("atari800", "atarixl", "atari130xe", "atarixl-cart128")) {
+			boolean old = id.equals("atari800");
+			ProgramDB program = loadEmpty(id, new MessageLog());
+			assertEquals(id, "SIOV", labelAt(program, 0xE459));
+			assertNotNull(id + ": a function with no ROM given",
+				program.getFunctionManager().getFunctionAt(at(program, 0xE459)));
+			assertEquals(id, "FADD", labelAt(program, 0xDA66));
+			assertEquals(id, "SDLSTL", labelAt(program, 0x0230));
+			assertEquals(id, "PTRIG6", labelAt(program, 0x0282));
+			assertEquals(id, "VDSLST", labelAt(program, 0x0200));
+			assertEquals(id, old ? "VCTABL" : "PUPDIV", labelAt(program, 0xE480));
+			assertEquals(id, old ? "LINBUF" : "PDVMSK", labelAt(program, 0x0247));
+			assertEquals(id, old ? null : "HELPFG", labelAt(program, 0x02DC));
+			assertEquals(id + ": zero page is off", null, labelAt(program, 0x0012));
+			assertEquals(id + ": the control block's type names its fields", null,
+				labelAt(program, 0x0302));
+		}
+	}
+
 	@Test
 	public void atariXlHomesTheResetStateAndOverlaysTheRest() throws Exception {
 		MessageLog log = new MessageLog();
