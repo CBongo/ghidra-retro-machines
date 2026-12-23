@@ -148,6 +148,27 @@ public class AtariBootRunTest {
 		}
 	}
 
+	/** M.U.L.E. signs in four players, each with a trigger, and has them push their joysticks. */
+	@Test
+	public void theOtherPlayersPlayToo() {
+		String wait = "ad8502d0fb" + "ad8602d0fb" + "ad8702d0fb" + "ad7902c907d0f9";
+		assertEquals(0x2000, run(wait + READ_5_TO_2000 + "4c0020", "4c0020", "").stage().entry());
+	}
+
+	/** 5.2 million instructions go by before anything is read. */
+	@Test
+	public void aLongTitleIsWaitedFor() {
+		String title = "a92885e0a200a00088d0fdcad0fac6e0d0f6";
+		assertEquals(0x2000, run(title + READ_5_TO_2000 + "4c0020", "4c0020", "").stage().entry());
+	}
+
+	@Test
+	public void aWarmStartGoesThroughDosini() {
+		AtariBootRun run = run(READ_5_TO_2000 + "a900850ca920850d4c74e4", "4c0020", "");
+		assertEquals(0x2000, run.stage().entry());
+		assertTrue(run.trace().toString(), run.trace().get(1).startsWith("warm start; init $2000"));
+	}
+
 	/** Ballblazer waits for a counter that its vertical blank handler changes (grm-1.11.26). */
 	@Test
 	public void theVerticalBlankHandlerRuns() {

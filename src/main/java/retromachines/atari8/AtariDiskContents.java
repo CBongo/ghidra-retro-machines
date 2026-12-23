@@ -22,17 +22,18 @@ import java.util.Locale;
 import retromachines.atari8.AtariDosImage.Member;
 
 /**
- * Everything {@link AtariDiskFileSystem} shows of one disk image: its DOS files, then its boot
- * sectors (bead grm-1.11.5). Pure logic, no Ghidra types.
+ * Everything {@link AtariDiskFileSystem} shows of one disk or tape image: its files, then what it
+ * boots (beads grm-1.11.5 and grm-1.11.16). Pure logic, no Ghidra types.
  *
- * @param disk the sector layer
+ * @param disk the sector layer, or null for a tape
+ * @param tape the records, or null for a disk
  * @param members the files, the boot sectors last under {@link AtariBootSectors#MEMBER_NAME}
  * @param problems notes on what was left out
  */
-record AtariDiskContents(AtrImage disk, List<Member> members, List<String> problems) {
+record AtariDiskContents(AtrImage disk, AtariTape tape, List<Member> members, List<String> problems) {
 
 	/**
-	 * Reads a disk image.
+	 * Reads a disk or tape image.
 	 *
 	 * @param bytes the whole file
 	 * @param name its name. An image with no {@code .atr} or {@code .atx} header and no DOS files is only taken for a
@@ -40,6 +41,9 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 	 * @return null when there is nothing to show
 	 */
 	static AtariDiskContents read(byte[] bytes, String name) {
+		if (AtariTape.matches(bytes)) {
+			return tape(AtariTape.of(bytes));
+		}
 		AtrImage disk = AtrImage.of(bytes);
 		if (disk == null) {
 			return null;
@@ -62,10 +66,32 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 			}
 		}
 		return dos == null && boot == null ? null
-				: new AtariDiskContents(disk, List.copyOf(members), List.copyOf(problems));
+				: new AtariDiskContents(disk, null, List.copyOf(members), List.copyOf(problems));
 	}
 
-	/** The sectors the disk boots from, or null when it is not bootable. */
+	/** Tape files have no names. */
+	private static AtariDiskContents tape(AtariTape tape) {
+		List<Member> members = new ArrayList<>();
+		for (byte[] file : tape.files()) {
+			members.add(new Member(String.format(Locale.ROOT, "FILE%02d", members.size() + 1), false, 0,
+				(file.length + AtariTape.RECORD - 1) / AtariTape.RECORD, file));
+		}
+		byte[] boot = tape.boot();
+		if (boot != null) {
+			members.add(new Member(AtariBootSectors.MEMBER_NAME, false, 1,
+				boot.length / AtariTape.RECORD, boot));
+		}
+		return members.isEmpty() ? null
+				: new AtariDiskContents(null, tape, List.copyOf(members), tape.problems());
+	}
+
+	/** Boots the image up to stage number {@code maxStages}; {@link #bootSectors} must not be null. */
+	AtariBootRun boot(int maxStages) {
+		return tape != null ? AtariBootRun.run(tape, bootSectors(), maxStages)
+				: AtariBootRun.run(disk, bootSectors(), maxStages);
+	}
+
+	/** The sectors or records it boots from, or null when it is not bootable. */
 	byte[] bootSectors() {
 		Member last = members.isEmpty() ? null : members.get(members.size() - 1);
 		return last == null || !last.name().equals(AtariBootSectors.MEMBER_NAME) ? null : last.data();
@@ -81,17 +107,17 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 		if (boot == null || members.stream().anyMatch(m -> m.name().equals("DOS.SYS"))) {
 			return this;
 		}
-		AtariBootRun run = AtariBootRun.run(disk, boot);
+		AtariBootRun run = boot(Integer.MAX_VALUE);
 		List<String> notes = new ArrayList<>(problems);
 		if (run.stage() == null) {
 			notes.add("no later boot stage found: " + run.stop());
-			return new AtariDiskContents(disk, members, List.copyOf(notes));
+			return new AtariDiskContents(disk, tape, members, List.copyOf(notes));
 		}
 		byte[] file = AtariBootRun.toLoadFile(run.stage());
 		List<Member> all = new ArrayList<>(members);
 		all.add(new Member(AtariBootRun.MEMBER_NAME, false, 0, 0, file));
 		notes.add(String.format(Locale.ROOT, "%s is the program at $%04X that the boot loader read, " +
 			"found by running it", AtariBootRun.MEMBER_NAME, run.stage().entry()));
-		return new AtariDiskContents(disk, List.copyOf(all), List.copyOf(notes));
+		return new AtariDiskContents(disk, tape, List.copyOf(all), List.copyOf(notes));
 	}
 }

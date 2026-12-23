@@ -39,10 +39,13 @@ import ghidra.util.task.TaskMonitor;
  * boot loader reads more through the OS, the program it starts is {@value AtariBootRun#MEMBER_NAME}
  * (bead grm-1.11.21). Binary load files, that one and the boot sectors all open in {@link AtariProgramLoader}. All
  * parsing is in {@link AtariDiskContents}; this class is the adapter.
+ * <p>
+ * A cassette image ({@code .cas}, bead grm-1.11.16) opens the same way: its files are {@code FILE01} and
+ * so on, because a tape stores no names, and the last two members are what it boots.
  */
 @FileSystemInfo(
 	type = "ataridisk",
-	description = "Atari 8-bit disk image",
+	description = "Atari 8-bit disk or tape image",
 	factory = AtariDiskFileSystemFactory.class,
 	priority = FileSystemInfo.PRIORITY_LOW
 )
@@ -57,13 +60,15 @@ public class AtariDiskFileSystem extends AbstractFileSystem<AtariDosImage.Member
 		AtariDiskContents image =
 			AtariDiskContents.read(provider.readBytes(0, provider.length()), provider.getName());
 		if (image == null) {
-			throw new IOException("Not an Atari disk image with DOS 2 files or boot sectors");
+			throw new IOException("Not an Atari disk or tape image with files or something to boot");
 		}
 		image = image.withLaterStage();
 		AtrImage disk = image.disk();
-		Msg.info(this, "ataridisk: " + disk.sectorCount() + " sectors of " + disk.sectorSize() +
-			" bytes, boot sectors " + disk.boot() + ", " + image.members().size() + " file(s)");
-		if (disk.truncated()) {
+		Msg.info(this, "ataridisk: " + (disk == null ? image.tape().records().size() + " tape records"
+				: disk.sectorCount() + " sectors of " + disk.sectorSize() + " bytes, boot sectors " +
+					disk.boot()) +
+			", " + image.members().size() + " file(s)");
+		if (disk != null && disk.truncated()) {
 			Msg.warn(this, "ataridisk: the image is shorter than its header says");
 		}
 		for (String problem : image.problems()) {

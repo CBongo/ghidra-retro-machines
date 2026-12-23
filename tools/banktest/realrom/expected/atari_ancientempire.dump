@@ -1,0 +1,153 @@
+=== REALROM BEGIN ===
+REALROM program atari_ancientempire.boot
+REALROM sha256 3ca1f503457683bc8e45d1bd7945cfb562ff949d2349cb8ab7fdda63b28e9b8c
+REALROM map machines/atarixl.map
+REALROM machine Atari 800XL: the default; no 130XE bank switching found
+REALROM segments BASIC program $1DFC-$89E4, placed for LOMEM $1CFC
+REALROM handlers -
+REALROM block ANTIC d400-d4ff overlay=false file=false
+REALROM block BASIC a000-bfff overlay=false file=false
+REALROM block CART_8000 8000-9fff overlay=true file=false
+REALROM block CART_A000 a000-bfff overlay=true file=false
+REALROM block CCTL d500-d5ff overlay=false file=false
+REALROM block DCB 0300-030b overlay=false file=false
+REALROM block GTIA d000-d0ff overlay=false file=false
+REALROM block IOCBS 0340-03bf overlay=false file=false
+REALROM block OS_C000 c000-cfff overlay=false file=false
+REALROM block OS_D800 d800-ffff overlay=false file=false
+REALROM block OS_PAGE2 0200-02ff overlay=false file=false
+REALROM block OS_PAGE3 030c-033f overlay=false file=false
+REALROM block OS_PAGE3_HI 03c0-06ff overlay=false file=false
+REALROM block PBI_D1 d100-d1ff overlay=false file=false
+REALROM block PBI_D6 d600-d7ff overlay=false file=false
+REALROM block PIA d300-d3ff overlay=false file=false
+REALROM block POKEY d200-d2ff overlay=false file=false
+REALROM block PRG_1DFC 1dfc-4fff overlay=false file=true
+REALROM block PRG_5000 5000-57ff overlay=false file=true
+REALROM block PRG_5800 5800-7fff overlay=false file=true
+REALROM block PRG_8000 8000-89e4 overlay=false file=true
+REALROM block RAM_8000_89E5 89e5-9fff overlay=false file=false
+REALROM block RAM_A000 a000-bfff overlay=true file=false
+REALROM block RAM_C000 c000-cfff overlay=true file=false
+REALROM block RAM_D800 d800-ffff overlay=true file=false
+REALROM block RAM_MAIN_0700 0700-1dfb overlay=false file=false
+REALROM block SELFTEST 5000-57ff overlay=true file=false
+REALROM block STACK 0100-01ff overlay=false file=false
+REALROM block ZEROPAGE 0000-00ff overlay=false file=false
+REALROM count blocks.total 29
+REALROM count instructions 53
+REALROM count functions 45
+REALROM count loaded.bytes 27625
+REALROM count loaded.undefinedBytes 140
+REALROM count hardware.refs.D2xx 7
+REALROM count bankComments 0
+REALROM count errors 0
+REALROM count warnings 1
+REALROM count notes 0
+REALROM count atariText 424
+REALROM count symbols 239
+REALROM sample.entry 24a6 usr_line_11
+REALROM sample.entry 8992 usr_line_15300
+REALROM sample.warn 0000 [no bank-switch write observed] Board declares 1 bank-switch mechanism(s) [register-write] but no mechanism write was observed in analyzed code; no bank annotations were produced. The switch routine may be unreached (e.g. entered only via an indirect/table jump auto-analysis did not disassemble).
+REALROM sample.atariText 1dfc AtasciiString 1
+REALROM sample.atariText 1dfd AtasciiString 2
+REALROM sample.atariText 1dff AtasciiString 1
+REALROM sample.atariText 1e00 AtasciiString 6
+REALROM sample.atariText 1e06 AtasciiString 2
+REALROM sample.atariText 1e08 AtasciiString 7
+REALROM sample.atariText 1e0f AtasciiString 4
+REALROM sample.atariText 1e13 AtasciiString 6
+REALROM sample.atariText 1e19 AtasciiString 2
+REALROM sample.atariText 1e1b AtasciiString 5
+REALROM sample.atariText 1e20 AtasciiString 2
+REALROM sample.atariText 1e22 AtasciiString 2
+REALROM sample.atariText 1e24 AtasciiString 5
+REALROM sample.atariText 1e29 AtasciiString 4
+REALROM sample.atariText 1e2d AtasciiString 4
+REALROM sample.atariText 1e31 AtasciiString 4
+REALROM sample.atariText 1e35 AtasciiString 3
+REALROM sample.atariText 1e38 AtasciiString 4
+REALROM sample.atariText 1e3c AtasciiString 4
+REALROM sample.atariText 1e40 AtasciiString 5
+REALROM sample.atariText 1e45 AtasciiString 4
+REALROM sample.atariText 1e49 AtasciiString 5
+REALROM sample.atariText 1e4e AtasciiString 5
+REALROM sample.atariText 1e53 AtasciiString 5
+REALROM sample.atariText 1e58 AtasciiString 4
+REALROM sample.atariText 1e5c AtasciiString 4
+REALROM sample.atariText 1e60 AtasciiString 4
+REALROM sample.atariText 1e64 AtasciiString 4
+REALROM sample.atariText 1e68 AtasciiString 5
+REALROM sample.atariText 1e6d AtasciiString 4
+REALROM sample.atariText 1e71 AtasciiString 4
+REALROM sample.atariText 1e75 AtasciiString 3
+REALROM sample.atariText 1e78 AtasciiString 4
+REALROM sample.atariText 1e7c AtasciiString 4
+REALROM sample.atariText 1e80 AtasciiString 3
+REALROM sample.atariText 1e83 AtasciiString 1
+REALROM sample.atariText 1e84 AtasciiString 1
+REALROM sample.atariText 1e85 AtasciiString 2
+REALROM sample.atariText 1e87 AtasciiString 1
+REALROM sample.atariText 1e88 AtasciiString 3
+REALROM sample.atariText 1e8b AtasciiString 2
+REALROM sample.atariText 1e8d AtasciiString 2
+REALROM sample.atariText 1e8f AtasciiString 3
+REALROM sample.atariText 1e92 AtasciiString 3
+REALROM sample.atariText 1e95 AtasciiString 2
+REALROM sample.atariText 1e97 AtasciiString 2
+REALROM sample.atariText 1e99 AtasciiString 3
+REALROM sample.atariText 1e9c AtasciiString 2
+REALROM sample.atariText 1e9e AtasciiString 3
+REALROM sample.atariText 1ea1 AtasciiString 4
+REALROM sample.atariText 1ea5 AtasciiString 2
+REALROM sample.atariText 1ea7 AtasciiString 2
+REALROM sample.atariText 1ea9 AtasciiString 3
+REALROM sample.atariText 1eac AtasciiString 1
+REALROM sample.atariText 1ead AtasciiString 3
+REALROM sample.atariText 1eb0 AtasciiString 1
+REALROM sample.atariText 1eb1 AtasciiString 4
+REALROM sample.atariText 1eb5 AtasciiString 4
+REALROM sample.atariText 1eb9 AtasciiString 3
+REALROM sample.atariText 1ebc AtasciiString 1
+REALROM sample.atariText 1ebd AtasciiString 4
+REALROM sample.atariText 1ec1 AtasciiString 3
+REALROM sample.atariText 1ec4 AtasciiString 1
+REALROM sample.atariText 1ec5 AtasciiString 1
+REALROM sample.atariText 1ec6 AtasciiString 4
+REALROM sample.atariText 1eca AtasciiString 1
+REALROM sample.atariText 1ecb AtasciiString 1
+REALROM sample.atariText 1ecc AtasciiString 3
+REALROM sample.atariText 1ecf AtasciiString 3
+REALROM sample.atariText 1ed2 AtasciiString 5
+REALROM sample.atariText 1ed7 AtasciiString 5
+REALROM sample.atariText 1edc AtasciiString 5
+REALROM sample.atariText 1ee1 AtasciiString 2
+REALROM sample.atariText 1ee3 AtasciiString 2
+REALROM sample.atariText 1ee5 AtasciiString 4
+REALROM sample.atariText 1ee9 AtasciiString 1
+REALROM sample.atariText 1eea AtasciiString 1
+REALROM sample.atariText 1eeb AtasciiString 3
+REALROM sample.atariText 1eee AtasciiString 1
+REALROM sample.atariText 1eef AtasciiString 1
+REALROM sample.atariText 1ef0 AtasciiString 1
+REALROM sample.atariText 1ef1 AtasciiString 3
+REALROM sample.atariText 1ef4 AtasciiString 2
+REALROM sample.atariText 1ef6 AtasciiString 2
+REALROM sample.atariText 1ef8 AtasciiString 2
+REALROM sample.atariText 1efa AtasciiString 2
+REALROM sample.atariText 1efc AtasciiString 3
+REALROM sample.atariText 1eff AtasciiString 5
+REALROM sample.atariText 1f04 AtasciiString 4
+REALROM sample.atariText 1f08 AtasciiString 4
+REALROM sample.atariText 1f0c AtasciiString 3
+REALROM sample.atariText 1f0f AtasciiString 1
+REALROM sample.atariText 1f10 AtasciiString 2
+REALROM sample.atariText 1f12 AtasciiString 2
+REALROM sample.atariText 1f14 AtasciiString 4
+REALROM sample.atariText 1f18 AtasciiString 2
+REALROM sample.atariText 1f1a AtasciiString 2
+REALROM sample.atariText 1f1c AtasciiString 2
+REALROM sample.atariText 2234 AtasciiString 20
+REALROM sample.atariText 2488 AtasciiString 2
+REALROM sample.atariText.truncated 100 of 424
+=== REALROM END ===

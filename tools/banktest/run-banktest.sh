@@ -1266,6 +1266,8 @@ if selected atari-loader; then
 	cp -f "$WORK/atari/atrboot.atr" "$WORK/atari/atariboot2.atr"
 	run_one atariboot1 "$WORK/atari/atariboot1.atr" AtariDiskBootLoader "-loader-bootStages 1"
 	run_one atariboot2 "$WORK/atari/atariboot2.atr" AtariDiskBootLoader "-loader-bootStages 2"
+	# grm-1.11.16: a cassette whose boot record reads the program through the OS's C: device.
+	run_one ataritape "$WORK/atari/ataritape.cas" AtariDiskBootLoader
 	# grm-1.11.24: interrupt handlers from SETVBV and stored vectors.
 	run_one atariirqtest "$WORK/atari/atariirqtest.xex" AtariProgramLoader
 	run_one ataridltest "$WORK/atari/ataridltest.xex" AtariProgramLoader

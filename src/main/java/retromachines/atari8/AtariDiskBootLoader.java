@@ -44,6 +44,8 @@ import retromachines.support.OptionTooltip;
  * AtariProgramLoader} as the binary load file {@link AtariBootRun#toLoadFile} makes, so the machine
  * options and the rest are the same there.
  *
+ * <p>A cassette image ({@code .cas}, bead grm-1.11.16) boots the same way.
+ *
  * <p>It is one choice among others: opening the image as a file system ({@link AtariDiskFileSystem})
  * works as before. Its member {@value AtariBootRun#MEMBER_NAME} is what this loader gives with all
  * stages.
@@ -61,7 +63,7 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 
 	/** The loader name shown by Ghidra. */
 	@SuppressWarnings("HidingField") // each loader has its own name
-	public static final String NAME = "Atari 8-bit Disk Boot (.atr/.xfd/.atx)";
+	public static final String NAME = "Atari 8-bit Boot (.atr/.xfd/.atx/.cas)";
 
 	/** Name of the option that limits the run. */
 	public static final String STAGES_OPTION = "Boot stages (0 = all)";
@@ -110,8 +112,8 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 		options.add(Option.newInteger(STAGES_OPTION)
 				.value(0)
 				.commandLineArgument(STAGES_ARG)
-				.description(OptionTooltip.of("Boot the disk and stop where this stage begins (a jump " +
-					"into code read from the disk, or into a block the program wrote); 0 goes on to " +
+				.description(OptionTooltip.of("Boot the disk or tape and stop where this stage begins (a jump " +
+					"into code read from it, or into a block the program wrote); 0 goes on to " +
 					"the last one that can be reached.", STAGES_ARG + " <n>"))
 				.build());
 		options.addAll(super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
@@ -141,10 +143,9 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 		}
 		AtariDiskContents disk = read(provider);
 		if (disk == null) {
-			throw new IOException("Not a bootable Atari disk image");
+			throw new IOException("Not a bootable Atari disk or tape image");
 		}
-		AtariBootRun run = AtariBootRun.run(disk.disk(), disk.bootSectors(),
-			stages == 0 ? Integer.MAX_VALUE : stages);
+		AtariBootRun run = disk.boot(stages == 0 ? Integer.MAX_VALUE : stages);
 		if (run.stage() == null) {
 			throw new IOException("The boot sectors start nothing that they read (" + run.stop() +
 				"). To see the boot sectors, open the image as a file system and import " +
@@ -160,7 +161,7 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 	@Override
 	protected void load(Program program, ImporterSettings settings)
 			throws CancelledException, IOException {
-		settings.monitor().setMessage("Booting the disk...");
+		settings.monitor().setMessage("Booting...");
 		AtariBootRun run;
 		try {
 			run = boot(settings.provider(), settings.options());

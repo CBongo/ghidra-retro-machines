@@ -162,6 +162,23 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATS4:later", second == (stage == 2), "sector 6 at $3000 read: " + second);
 	}
 
+	/** ataritape (grm-1.11.16): the boot record of a cassette read the program at $2000. */
+	protected void checkTape() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		for (String key : new String[] { "Source", "Boot.Stages", "Boot.Stage01", "Boot.Stop" }) {
+			println("BOOT " + key + " = " + info("EMUSTATE." + key));
+		}
+		println("=== BANKDUMP END ===");
+		criterion("ATT1:entry", hasFunctionAt(0x2000) && hasSymbol(0x2000, "entry"),
+			"function and label entry at $2000");
+		String stage = info("EMUSTATE.Boot.Stage01");
+		criterion("ATT2:records", stage.contains("read from the tape") && stage.contains("(2 records"),
+			stage);
+		criterion("ATT3:second", currentProgram.getListing().getInstructionAt(addr(0x2080)) != null,
+			"code from the second record at $2080");
+	}
+
 	/** atariirqtest (grm-1.11.24): the two handlers are functions; the timer count is not code. */
 	protected void checkInterrupts() {
 		println("=== BANKDUMP BEGIN ===");

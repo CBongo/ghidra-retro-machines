@@ -42,7 +42,8 @@ import retromachines.cpu.Nmos6502;
  * caller's unless that code is gone. Data the program reads after the last stage is not included.
  * <p>
  * <b>The user.</b> Loaders wait behind title screens, so a program that keeps looking at the joystick
- * trigger, the START key or the keyboard sees it pressed for a while.
+ * trigger, the START key or the keyboard sees it pressed for a while. Three more players press their
+ * triggers in turn, and all push their joysticks now and then (M.U.L.E. signs in four players).
  * <p>
  * <b>The vertical blank.</b> Every {@value #FRAME} instructions, about one frame, the handlers the
  * program put in VVBLKI and VVBLKD run (bead grm-1.11.26): title screens count time in them. A handler
@@ -51,13 +52,16 @@ import retromachines.cpu.Nmos6502;
  * <b>The serial port.</b> A loader can also read the disk through POKEY itself (bead grm-1.11.27):
  * {@link AtariSerialPort} answers it and causes the only other interrupts there are.
  * <p>
+ * <b>Tapes.</b> A cassette boots like a disk (bead grm-1.11.16), and its loader reads the rest through
+ * the OS's {@code C:} device, so CIOV ($E456) answers that from the {@link AtariTape}.
+ * <p>
  * <b>Cartridges.</b> A bank-switched cartridge can hold more than fits at its addresses and copy itself
  * to RAM (bead grm-1.11.25), so it runs the same way: a store to $D500-$D5FF picks the bank at $8000,
  * and port B can turn the OS ROM off, which leaves RAM at $C000-$CFFF and $D800-$FFFF and the vertical
  * blank to the program's own vector at $FFFA. A stage there is a block the program wrote.
  * <p>
  * <b>What stops it.</b> {@code BRK}, an undocumented opcode, an OS routine that is not modelled, or
- * {@value #STEP_BUDGET} instructions. A stage found before then still counts. There is no OS ROM and
+ * {@value #STEP_BUDGET} instructions; {@value #FIRST_STAGE_BUDGET} when no stage began yet. A stage found before then still counts. There is no OS ROM and
  * no exact timing, so a loader that checks for a damaged sector the image cannot show is not
  * followed.
  */
@@ -67,6 +71,11 @@ final class AtariBootRun {
 	static final String MEMBER_NAME = "BOOTSTAGE.xex";
 
 	private static final int STEP_BUDGET = 5_000_000;
+	/**
+	 * How long a disk may take to its first stage. M.U.L.E. plays a title, signs in four players and
+	 * loads the game only then, after 40 million.
+	 */
+	private static final int FIRST_STAGE_BUDGET = 100_000_000;
 	private static final int BLOCK = 128;
 	/** Below are the zero page, the stack and the OS variables. */
 	private static final int FIRST_COPIED = 0x0400;
@@ -83,6 +92,7 @@ final class AtariBootRun {
 	private static final int SETVBV = 0xE45C;
 	private static final int SYSVBV = 0xE45F;
 	private static final int XITVBV = 0xE462;
+	private static final int WARMSV = 0xE474;
 	/** Not a real routine: what the boot code returns to. */
 	private static final int RETURN = 0xFFF0;
 
@@ -98,6 +108,13 @@ final class AtariBootRun {
 
 	private static final int DOSVEC = 0x0A;
 	private static final int DOSINI = 0x0C;
+	/** Takes the place of DOSINI when a tape was booted. */
+	private static final int CASINI = 0x02;
+	private static final int IOCB = 0x0340;
+	private static final int ICCOM = IOCB + 2;
+	private static final int ICSTA = IOCB + 3;
+	private static final int ICBA = IOCB + 4;
+	private static final int ICBL = IOCB + 8;
 	private static final int RTCLOK = 0x12;
 	private static final int CRITIC = 0x42;
 	private static final int VVBLKI = 0x0222;
@@ -116,6 +133,13 @@ final class AtariBootRun {
 	private static final int STRIG0 = 0x0284;
 	private static final int CH = 0x02FC;
 	private static final int PATIENCE = 2000;
+
+	private static final int STICK0 = 0x0278;
+	private static final int CENTRED = 15;
+	private static final int RIGHT = 7;
+	private static final int PLAYERS = 4;
+	/** How long, in instructions, another player holds a trigger: about a second. */
+	private static final int TURN = 60 * FRAME;
 
 	private static final int UNTOUCHED = 0;
 	private static final int CPU = 1;
@@ -147,8 +171,13 @@ final class AtariBootRun {
 	record Begun(int at, int program, String text, byte[] code) {
 	}
 
-	/** Null when a cartridge runs. */
+	/** Null when a cartridge runs or a tape boots. */
 	private final AtrImage disk;
+	/** Null unless a tape boots. */
+	private final AtariTape tape;
+	/** The next record on the tape, and how much of it the program has. */
+	private int record;
+	private int taken;
 	/** The banks of a cartridge, 8K each, or null. The last is also at $A000. */
 	private final byte[] rom;
 	private int bank;
@@ -161,6 +190,7 @@ final class AtariBootRun {
 	private final List<String> trace = new ArrayList<>();
 	private final AtariSerialPort port = new AtariSerialPort(this::answer);
 	private int budget = STEP_BUDGET;
+	private int steps;
 	/** The stack pointer to return to when an interrupt request handler ends, or -1 outside one. */
 	private int requested = -1;
 	private Stage stage;
@@ -184,9 +214,12 @@ final class AtariBootRun {
 	/** Whether the last instruction was a JSR. */
 	private boolean called;
 	private String stop;
+	/** The IOCBs that are open for the tape. */
+	private final boolean[] tapeOpen = new boolean[8];
 
-	private AtariBootRun(AtrImage disk, byte[] rom) {
+	private AtariBootRun(AtrImage disk, AtariTape tape, byte[] rom) {
 		this.disk = disk;
+		this.tape = tape;
 		this.rom = rom;
 	}
 
@@ -217,7 +250,17 @@ final class AtariBootRun {
 
 	/** As {@link #run(AtrImage, byte[])}, but ends where stage number {@code maxStages} begins. */
 	static AtariBootRun run(AtrImage disk, byte[] sectors, int maxStages) {
-		AtariBootRun run = new AtariBootRun(disk, null);
+		return run(new AtariBootRun(disk, null, null), sectors, maxStages);
+	}
+
+	/** Boots a tape, whose boot file is {@code records}, up to stage number {@code maxStages}. */
+	static AtariBootRun run(AtariTape tape, byte[] records, int maxStages) {
+		AtariBootRun run = new AtariBootRun(null, tape, null);
+		run.record = records.length / AtariTape.RECORD;
+		return run(run, records, maxStages);
+	}
+
+	private static AtariBootRun run(AtariBootRun run, byte[] sectors, int maxStages) {
 		run.maxStages = maxStages;
 		AtariBootSectors boot = AtariBootSectors.parse(sectors);
 		run.start(boot, sectors);
@@ -227,7 +270,7 @@ final class AtariBootRun {
 	/** Runs a bank-switched cartridge from {@code file} as the OS does: initialization, then start. */
 	static AtariBootRun run(AtariCartridge cart, byte[] file) {
 		AtariBootRun run =
-			new AtariBootRun(null, Arrays.copyOfRange(file, cart.offset(), cart.offset() + cart.length()));
+			new AtariBootRun(null, null, Arrays.copyOfRange(file, cart.offset(), cart.offset() + cart.length()));
 		run.setUpOs();
 		run.pokeWord(DOSINI, cart.headers().get(0).init());
 		run.pokeWord(DOSVEC, cart.run());
@@ -236,16 +279,24 @@ final class AtariBootRun {
 	}
 
 	private AtariBootRun run() {
-		for (int i = 0; i < budget && stop == null; i++) {
-			if (i % FRAME == FRAME - 1) {
+		int limit = rom != null ? budget : FIRST_STAGE_BUDGET;
+		for (; steps < limit && stop == null; steps++) {
+			if (steps % FRAME == FRAME - 1) {
 				verticalBlank();
 			}
 			port.step();
 			interruptRequest();
+			boolean first = stage == null;
 			step();
+			if (stage != null) {
+				if (first && steps > budget / 2) {
+					budget += steps;
+				}
+				limit = budget;
+			}
 		}
 		if (stop == null) {
-			stop = "still running after " + budget + " instructions";
+			stop = "still running after " + steps + " instructions";
 		}
 		return this;
 	}
@@ -263,7 +314,7 @@ final class AtariBootRun {
 		pokeWord(DBYT, 128);
 		pokeWord(DAUX, sectors.length / 128);
 		pokeWord(DSCTLN, 128);
-		pokeWord(DOSINI, boot.init());
+		pokeWord(tape != null ? CASINI : DOSINI, boot.init());
 		pokeWord(DOSVEC, RETURN);
 		setUpOs();
 		call(boot.entry());
@@ -277,7 +328,7 @@ final class AtariBootRun {
 		poke(0x02E4, 0xC0); // RAMSIZ
 		poke(CH, 0xFF); // no key
 		Arrays.fill(memory, 0x0270, 0x0278, (byte) 228); // paddles
-		Arrays.fill(memory, 0x0278, 0x027C, (byte) 15); // joysticks centred
+		Arrays.fill(memory, 0x0278, 0x027C, (byte) CENTRED); // joysticks
 		Arrays.fill(memory, 0x027C, 0x0288, (byte) 1); // no trigger pressed
 		cpu.setS(0xFF);
 		cpu.setP(0x20);
@@ -399,11 +450,12 @@ final class AtariBootRun {
 	}
 
 	private void begin(int pc, boolean part) {
-		String how = from[pc] == DISK ? "read from the disk" : "written by the program";
+		String how = from[pc] == DISK ? "read from the " + (tape != null ? "tape" : "disk") : "written by the program";
 		String what = part ? String.format(Locale.ROOT, "part of the program at $%04X, %s and called",
 			stage.entry, how) : "code " + how;
 		begun.add(new Begun(pc, stage.entry, String.format(Locale.ROOT,
-			"stage %d: %s, at $%04X (%d sectors read so far)", begun.size() + 1, what, pc, reads),
+			"stage %d: %s, at $%04X (%d %s read so far)", begun.size() + 1, what, pc, reads,
+			tape != null ? "records" : "sectors"),
 			Arrays.copyOfRange(memory, pc, Math.min(pc + SAME, memory.length))));
 	}
 
@@ -447,13 +499,11 @@ final class AtariBootRun {
 				else {
 					initCalled = true;
 					trace.add(String.format(Locale.ROOT, "boot returned; init $%04X, DOSVEC $%04X",
-						word(DOSINI), word(DOSVEC)));
-					int vector = word(DOSVEC);
-					push((vector - 1 & 0xFFFF) >> 8);
-					push(vector - 1 & 0xFF);
-					cpu.setPc(word(DOSINI));
+						word(initVector()), word(DOSVEC)));
+					initThenStart();
 				}
 			}
+			case WARMSV -> warmStart();
 			case DSKINV -> {
 				poke(DDEVIC, 0x31);
 				int command = memory[DCOMND] & 0xFF;
@@ -472,7 +522,7 @@ final class AtariBootRun {
 				}
 				cpu.rts();
 			}
-			case CIOV -> finish(1);
+			case CIOV -> finish(tape == null ? 1 : tapeRequest(cpu.x() & 0x70));
 			case SYSVBV -> {
 				boolean handler = interrupted >= 0 && deferred && word(VVBLKD) != 0;
 				deferred = false;
@@ -491,6 +541,92 @@ final class AtariBootRun {
 		}
 	}
 
+	private int initVector() {
+		return tape != null ? CASINI : DOSINI;
+	}
+
+	/** Calls the initialization routine, then goes to the one in DOSVEC. */
+	private void initThenStart() {
+		int vector = word(DOSVEC);
+		push((vector - 1 & 0xFFFF) >> 8);
+		push(vector - 1 & 0xFF);
+		cpu.setPc(word(initVector()));
+	}
+
+	/** What the RESET key does: the OS clears its variables and starts the booted program again. */
+	private void warmStart() {
+		trace.add(String.format(Locale.ROOT, "warm start; init $%04X, DOSVEC $%04X", word(initVector()),
+			word(DOSVEC)));
+		Arrays.fill(memory, 0x0010, 0x0080, (byte) 0);
+		Arrays.fill(memory, 0x0200, 0x0400, (byte) 0);
+		pokeWord(DSCTLN, 128);
+		setUpOs();
+		vblankOn = true;
+		interrupted = -1;
+		requested = -1;
+		initCalled = true;
+		initThenStart();
+	}
+
+	/** A CIO request while a tape is in; {@code x} selects the IOCB. Returns the status. */
+	private int tapeRequest(int x) {
+		int buffer = word(ICBA + x);
+		int length = word(ICBL + x);
+		int status = 1;
+		switch (memory[ICCOM + x] & 0xFF) {
+			case 3 -> { // OPEN
+				tapeOpen[x >> 4] = byteAt(buffer) == 'C';
+				if (tapeOpen[x >> 4]) {
+					// The motor runs through the leader, and past the end of the file before it.
+					taken = 0;
+					while (record < tape.records().size() && !tape.records().get(record).leader()) {
+						record++;
+					}
+					trace.add("open C: at record " + (record + 1));
+				}
+			}
+			case 5, 7 -> { // GET RECORD, GET CHARACTERS
+				if (tapeOpen[x >> 4]) {
+					status = readTape(buffer, length, x);
+				}
+			}
+			case 12 -> tapeOpen[x >> 4] = false; // CLOSE
+			default -> {
+				// Other requests are for the screen or keyboard, and succeed without an effect.
+			}
+		}
+		poke(ICSTA + x, status);
+		return status;
+	}
+
+	/** Puts the next {@code length} bytes of the file at {@code buffer}, as many as there are. */
+	private int readTape(int buffer, int length, int x) {
+		int first = record;
+		int done = 0;
+		int status = 1;
+		while (done < length) {
+			AtariTape.Block r = record < tape.records().size() ? tape.records().get(record) : null;
+			if (r == null || r.isEnd()) {
+				status = r == null ? 138 : 136; // timeout, or end of file
+				break;
+			}
+			if (taken == 0) {
+				reads++;
+			}
+			while (done < length && taken < r.length()) {
+				put(buffer + done++ & 0xFFFF, r.data()[taken++], DISK);
+			}
+			if (taken == r.length()) {
+				record++;
+				taken = 0;
+			}
+		}
+		pokeWord(ICBL + x, done);
+		trace.add(String.format(Locale.ROOT, "R tape from record %d: $%X bytes -> $%04X: %d", first + 1,
+			done, buffer, status));
+		return status;
+	}
+
 	/** One request in the device control block. */
 	private void serial() {
 		int command = memory[DCOMND] & 0xFF;
@@ -498,7 +634,7 @@ final class AtariBootRun {
 		int buffer = word(DBUF);
 		int length = word(DBYT);
 		int status = 1;
-		if (unit != 0x31) {
+		if (disk == null || unit != 0x31) {
 			status = 138; // no such device: timeout
 		}
 		else if (command == 0x52) {
@@ -605,6 +741,12 @@ final class AtariBootRun {
 			}
 			if (address == STRIG0 && from[address] == UNTOUCHED) {
 				return pressed() ? 0 : 1;
+			}
+			if (address > STRIG0 && address < STRIG0 + PLAYERS && from[address] == UNTOUCHED) {
+				return steps / TURN % PLAYERS == address - STRIG0 ? 0 : 1;
+			}
+			if (address >= STICK0 && address < STICK0 + PLAYERS && from[address] == UNTOUCHED) {
+				return steps / TURN % PLAYERS < PLAYERS / 2 ? CENTRED : RIGHT;
 			}
 			if (address == CH && memory[address] == (byte) 0xFF) {
 				return pressed() ? 0x21 : 0xFF; // the space bar

@@ -7,3 +7,7 @@ atari_congobongo	Congo Bongo.car	f25f39cb1de5153249edab9f03dadf5246acc193815fcec
 atari_riverraid	River Raid.rom	dc55bef6fa336003772643e68b9bfade7155ff4dde1aad814e1cf56ad818805f	-	-	atari_riverraid.dump	-		
 atari_flightsim2	Flight Simulator II.car	92e4161173dd9d41ec34fd88bf61890bb3c958c1a5559681bb66a67b3ff19ac5	-	-	atari_flightsim2.dump	-		
 atari_ballblazer_stage	Ballblazer _ Epyx.atx	4406cfa5927dc6ba37a616e7154234dab983ad143e3eab3127ff0a0db0d7d501	-	-	atari_ballblazer_stage.dump	-	BOOTSTAGE.xex	eb02cf3445eaa705c917aeeca65a99f5514c35dd234446509a15531482008862
+atari_mule_stage	M.U.L.E. (1983)(Electronic Arts)(US).atr	012ab95323e6385d21945432f13941878e23168eef532d25408ac73c39d5736c	-	-	atari_mule_stage.dump	-	BOOTSTAGE.xex	ec1d8661f4d754c4a677b8568512524fb6bea197f6395b08e7265062636e9c85
+atari_lastv8_stage	Last V8, The (1985)(Mastertronic)(GB).cas	b96d8b47901bc860dab187bb866a7c4dcf8cc20bfc6a423894904b5c5b2e30c9	-	-	atari_lastv8_stage.dump	-	BOOTSTAGE.xex	846de2fa51b68830e3cae9cb975cbb2e9ebd391da363f93c4a92ae08d37c31c0
+atari_laserchess	Laser Chess (1987-06)(Compute!)(US).bas	a2aa9691045ac38e43a47b24d2f3e4aef37b7687323b053af1f92061af2e3225	-	-	atari_laserchess.dump	-		
+atari_ancientempire	Ancient Empire (1987)(Dunn, Robert)(US).bas	3ca1f503457683bc8e45d1bd7945cfb562ff949d2349cb8ab7fdda63b28e9b8c	-	-	atari_ancientempire.dump	-		

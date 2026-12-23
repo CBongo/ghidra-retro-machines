@@ -17,6 +17,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                    one reached only by a JSR from the boot continuation (grm-1.11.5). It waits for
                    the trigger, reads sector 5 to $2000 through DSKINV and jumps there; that reads
                    sector 6 to $3000 through SIOV and jumps there (grm-1.11.21)
+  - ataritape.cas  a cassette: a boot record, and the program it reads to $2000 through the C:
+                   device, with the end of the boot file between them (grm-1.11.16)
   - atariirqtest.xex interrupt handlers installed through SETVBV and by storing a vector
                      (grm-1.11.24), and a timer that must not become code
   - ataridltest.xex  a display list set through SDLSTL: blank lines, two screen addresses, an
@@ -161,6 +163,41 @@ def bootdisk():
     last = bytes.fromhex("200630" "4c0030" "a93360").ljust(128, b"\0")  # 3000 JSR $3006 / JMP $3000
     body = (bytes(boot) + third + last).ljust(720 * 128, b"\0")
     return (b"\x96\x02" + word(len(body) // 16) + word(128)).ljust(16, b"\0") + body
+
+
+def bootcas():
+    """A .cas: a boot record that reads the next file through C: to $2000, whose start is $2000."""
+    code = bytes.fromhex(
+        "a210"                          # 0606 LDX #$10: IOCB 1
+        "a9039d4203a9509d4403a9069d4503"  # OPEN, name at $0650
+        "a9049d4a032056e4"              # for reading; JSR CIOV
+        "a9079d4203a9009d4403a9209d4503"  # GET CHARACTERS to $2000
+        "a9009d4803a9019d49032056e4"    # $100 bytes
+        "1860")                         # CLC / RTS: the boot succeeded
+    boot = bytearray(128)
+    boot[0:6] = bytes((0, 1)) + word(0x0600) + word(0x0640)
+    boot[6:6 + len(code)] = code
+    boot[0x40:0x43] = bytes.fromhex("4c0020")  # 0640 JMP $2000: the initialization routine
+    boot[0x50:0x53] = b"C:\x9b"
+    program = bytearray(256)
+    program[0:8] = bytes.fromhex("a9008d2f024c8020")  # 2000 SDMCTL = 0 / JMP $2080
+    program[0x80:0x86] = bytes.fromhex("ee00064c8020")  # 2080 INC $0600 / JMP $2080
+
+    def chunk(kind, value, data=b""):
+        return kind + word(len(data)) + word(value) + data
+
+    def record(gap, control, data):
+        body = b"\x55\x55" + bytes((control,)) + bytes(data).ljust(128, b"\0")
+        total = 0
+        for b in body:
+            total += b
+            total = (total & 0xFF) + (total >> 8)
+        return chunk(b"data", gap, body + bytes((total,)))
+
+    return (chunk(b"FUJI", 0) + chunk(b"baud", 600) +
+            record(20000, 0xFC, boot) + record(250, 0xFE, b"") +
+            record(20000, 0xFC, program[:128]) + record(250, 0xFC, program[128:]) +
+            record(250, 0xFE, b""))
 
 
 def irqtest():
@@ -345,6 +382,7 @@ def main():
     bankgen.write_bytes(outdir, "atrtest.atr", atrdisk([
         ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
     bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
+    bankgen.write_bytes(outdir, "ataritape.cas", bootcas())
     bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
     bankgen.write_bytes(outdir, "ataridltest.xex", dltest())
     bankgen.write_bytes(outdir, "atariciotest.xex", ciotest())
