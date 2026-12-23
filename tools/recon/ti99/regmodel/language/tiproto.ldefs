@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language_definitions><language processor="TMS9900P" endian="big" size="16" variant="proto" version="1.0" slafile="tiproto.sla" processorspec="tiproto.pspec" id="TMS9900P:BE:16:proto"><description>prototype</description><compiler name="default" spec="tiproto.cspec" id="default"/></language></language_definitions>

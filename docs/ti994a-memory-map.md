@@ -1,0 +1,222 @@
+# How the TI-99/4A fits Programs, languages and the descriptor schema
+
+Bead: `grm-1.12.1`. Decides the models for the TI-99/4A epic (`grm-1.12`) before its languages
+(`grm-1.12.2`, `grm-1.12.6`), descriptor (`grm-1.12.4`) and loaders assume one. Counterpart of
+[apple2-memory-map.md](apple2-memory-map.md) and [atari8-memory-map.md](atari8-memory-map.md).
+Written 2026-12-23.
+
+Hardware facts are tagged **[hw]** and sourced in section 9. **[schema]** marks facts about this
+repo, **[proto]** results of the prototype in `tools/recon/ti99/regmodel/`. Anything not checked
+says so. TI writes hexadecimal as `>8300` and numbers bits from the most significant, 0; this file
+follows the first habit and not the second.
+
+## 0. Recommendation
+
+- **CPU registers are a register file in the language**, not RAM at the workspace pointer. An
+  analyzer marks the few places where that differs from the hardware (section 1).
+- **Two Programs for a cartridge:** one for ROM in the TMS9900 language, one for GROM in a GPL
+  language (section 2).
+- **CRU accesses are p-code user operations. Video RAM is not in the memory map** (section 3).
+- **One machine, `ti994a`, with the 32K expansion** (section 4).
+- **ROM pages are windows and overlays**, as on the other machines (section 5).
+- **No schema change is needed for the first descriptor.** One analyzer gate must change before
+  the first import, or the 6502 analyzers run on TI programs (section 6).
+
+## 1. Registers
+
+### The problem **[hw]**
+
+R0-R15 are sixteen words of ordinary RAM starting at the address in WP. `LWPI` changes WP. `BLWP`
+calls through a {WP, PC} vector and leaves the caller's WP, PC and ST in R13-R15 of the NEW
+workspace; `RTWP` returns through them. The processor has no stack: `BL` leaves the return address
+in R11, and `B *R11` returns. A program can also reach a register by its address: with WP = >8300,
+`@>8302` is R1 and `@>8303` is its low byte.
+
+### What was tried **[proto]**
+
+One prototype language in which a context field picks how a register operand is modelled, and nine
+small routines decompiled in each mode.
+
+| Mode | A register is | Result |
+|---|---|---|
+| 0 | RAM at WP + 2n, WP a p-code register | Exact. The C is `unaff_WP[3] = unaff_WP[3] + unaff_WP[4]`. No parameters, no results, no switch. |
+| 0w | the same, WP assumed at function entry | Named RAM cells. No parameters or results; the jump table is not recovered. |
+| 1 | RAM at a WP held in context | As 0w. |
+| 1, workspace left out of the compiler spec's `<global>` | the same | **Wrong C**: the body of a loop that sums bytes disappears. Rejected. |
+| 2 | a register in a register space | Parameters, results, `switch` with its four cases, returns recognized. Wrong where a register is reached by address. |
+
+The same routine, which sums R1 bytes at R0, in modes 0w and 2:
+
+```c
+_UNK_8306 = 0;                                    int sum(byte *param_1,int param_2)
+do {                                              {
+  _UNK_8308 = (uint)*_UNK_8300;                     int iVar1;
+  _UNK_8306 = _UNK_8306 + (uint)*_UNK_8300;         iVar1 = 0;
+  _DAT_8302 = _DAT_8302 + -1;                       do {
+  _UNK_8300 = _UNK_8300 + 1;                          iVar1 = iVar1 + (uint)*param_1;
+} while (_DAT_8302 != 0);                             ...
+_UNK_8300 = (byte *)_UNK_8306;                      return iVar1;
+```
+
+**Decision: mode 2, with mode 0 kept in the same language.** Mode 2 does not need WP to be known: a
+routine reads the same whatever workspace it runs in. WP is only needed to find aliases, so an
+unknown WP costs a repair and not the whole routine. Mode 0 is the exact one: the semantic tests
+(`grm-1.12.3`) use it, and a user can choose it for a routine that plays tricks. Mode 1 is dropped.
+
+### Where mode 2 is wrong, and the repair
+
+1. **A register reached by a constant address.** `MOV @>8302,R3` read stale RAM. Repair **[proto]**:
+   context bits on that one instruction say "this operand is byte n of the workspace", and the
+   language then uses the register. It works for words, for low bytes (`MOVB @>8303,R0`), and for
+   source and destination. The analyzer sets the bits where WP is known and the address is within 32
+   bytes of it. **The fields must be `noflow`**; without that the disassembler overwrites them.
+2. **Another workspace inside one routine**, typically `LWPI >83E0`, a call to a console routine,
+   and `LWPI` back. Without a repair the two workspaces share registers, and `R0` after the switch
+   back was the value given to the console routine. Repair **[proto]**: a second register file, which
+   the context selects for the instructions between the two `LWPI`s.
+3. **`BLWP` arguments.** The callee reads the caller's registers as `*R13` and `@2n(R13)`, that is
+   from RAM, where mode 2 does not put them. In the callee this reads well (`in_R13[1]`). **In the
+   caller, a register that the callee changed keeps its old value in the C. Not solved**; it is for
+   `grm-1.12.11`. An idea: context at the `BLWP` that marks the registers its callee writes.
+4. **A computed pointer into the workspace.** Not detectable in general. Not modelled.
+
+### Rules for the language bead
+
+- The current WP is also a context field, set by `LWPI` with `globalset` so that it follows the
+  flow. A `BLWP` target's WP comes from its vector, which SLEIGH cannot read: the analyzer sets it.
+- After a `BLWP`, p-code must put the caller's WP back for the decompiler (the prototype keeps it in
+  a temporary).
+- The compiler spec needs a dummy stack pointer. **Without one the decompiler process dies [proto]**.
+- `B *R11` is a separate constructor with a `return`. A return through a copy (`MOV R11,R10` ...
+  `B *R10`) was recognized by the decompiler without help **[proto]**.
+- There is no calling convention. The prototype declares R0-R3 as inputs and R0 as the result, and
+  then a call that passes its own caller's R0 and R1 through shows no arguments. Try a longer list.
+- A byte operation on a register uses its high byte and keeps the low one **[hw]**.
+
+## 2. GROM and GPL
+
+- GROM is not in the CPU's memory. The CPU writes an address to >9C02 and reads bytes at >9800, and
+  the address counts up **[hw]**. a real GROM holds 6K in each 8K
+  step. GROMs 0 to 2 are in the console and a cartridge can have 3 to 7, from >6000 **[hw]**.
+- Third-party cartridges that emulate GROM (MAME `gromemu`) fill the whole 8K, up to >FFFF **[hw]**. So
+  the loader must not drop or refuse data in the last 2K of a step.
+- **GROM is its own Program.** A Ghidra Program has one language, and GPL is not TMS9900 code; the
+  address ranges overlap too. The same was done for the SPC700 and the 1541.
+- The GPL language's default space is GROM. CPU RAM and video RAM are two more spaces in it, because
+  GPL operands name them directly.
+- **Check first in `grm-1.12.7`:** the descriptor loader makes blocks in the default space and in
+  overlays of it. Whether it can make them in a language's second space has not been tried.
+- Links between the two Programs are comments and labels, as for the 1541.
+
+## 3. Video RAM and the CRU
+
+- **Video RAM**, 16K behind >8800 and >8C00-8C02 **[hw]**, holds no TMS9900 code **[hw]**. It is not
+  mapped. The ports analyzer (`grm-1.12.13`) writes the address in a comment. If references turn out
+  to be wanted, an overlay named `VRAM` can be added without changing the language.
+- **CRU**: 4096 single bits, addressed by R12 plus a displacement **[hw]**. `SBO`, `SBZ`, `TB`, `LDCR`
+  and `STCR` become user operations with the bit address, count and value as inputs, so the
+  decompiler keeps them and an analyzer can name the bit. R12 holds twice the bit number **[hw]**.
+
+## 4. Memory map and machine
+
+| Range | Contents **[hw]** | Descriptor |
+|---|---|---|
+| >0000-1FFF | console ROM, 8K; vectors at the start | region, user ROM slot |
+| >2000-3FFF | low memory expansion, 8K | RAM |
+| >4000-5FFF | ROM of one peripheral card, chosen by a CRU bit | region, optional user slot for the disk controller |
+| >6000-7FFF | cartridge ROM | region, or windows (section 5) |
+| >8000-82FF | the scratchpad again: 256 bytes, not fully decoded | region with a comment, no bytes |
+| >8300-83FF | scratchpad RAM; the console uses >83C0-83FF | RAM, named cells |
+| >8400 | sound, write | I/O |
+| >8800, >8802 | video data and status, read | I/O |
+| >8C00, >8C02 | video data and address, write | I/O |
+| >9000, >9400 | speech read, speech write | I/O |
+| >9800, >9802 | GROM data and address, read | I/O |
+| >9C00, >9C02 | GROM data and address, write | I/O |
+| >A000-FFFF | high memory expansion, 24K | RAM |
+
+- **One machine.** The console alone has no RAM but the scratchpad, so a program that runs there runs
+  the same with the expansion present. The 99/4 differs in its ROMs; it is out of scope.
+- Each port repeats through its 1K block. Reads and writes have separate addresses, so no register
+  needs the read/write union that the Atari has.
+- **Cards share >4000-5FFF.** Which one is on is not tracked. A loaded program never lands there.
+- Vectors, each a {WP, PC} pair: reset at >0000, the console's interrupt at >0004, XOP 1 at >0044
+  and XOP 2 at >0048, and `LOAD` at >FFFC **[hw]**. XOP 1 leads to >FFD8 on some consoles.
+- The console's interrupt routine calls the address in a user hook cell on the 4A **[hw]**. The cell is
+  taken to be >83C4 from the order of the manual's list; **not confirmed** (section 9).
+- **WP at entry:** the console runs in >83E0, so a program started from the menu is taken to begin
+  there until it does `LWPI`. Not checked against the console ROM.
+
+## 5. Cartridge ROM pages **[hw]**
+
+| MAME type | Entries | Pages |
+|---|---|---|
+| `standard` | 241 | none: up to 8K ROM and five GROMs |
+| `gromemu` | 35 | emulated GROM; the ROM, if more than 8K, is paged by address like `paged16k` but with more pages |
+| `paged16k` | 28 | 8K at >6000. A write to >6000, >6004... gives page 0; to >6002, >6006... page 1 |
+| `paged12k` | 2 | Extended BASIC: >6000-6FFF fixed, 4K pages at >7000, picked as above |
+| `mbx` | 10 | >6000-6BFF fixed, 1K RAM at >6C00, 4K pages at >7000 picked by the VALUE written to >6FFE |
+| `paged7` | 1 | 4K pages at >7000 picked by a write to >7000, >7002, >7004 or >7006 |
+| `paged379i` | none in the list | up to 128K; bits 1-4 of the address, inverted |
+| `super` | 1 | 32K RAM in four pages, picked through the CRU |
+| `minimem` | 1 | 4K ROM at >6000, 4K RAM at >7000 |
+
+- Page 0 is the home block and the others are overlays. Do `paged16k`, `gromemu` and `paged12k`
+  first, all picked by address; `mbx` when a title needs it.
+- **The address picks the page and the value does not matter**, except for `mbx`. That is the
+  existing `soft-switch` strategy **[schema]**, but it lists single addresses, and here the page
+  number is a field of the address, repeated through the 8K. It needs an address-mask form, like `memory-latch`'s
+  `addr_mask`/`addr_match`. `mbx` is a plain `register-write`.
+- Both strategies recognize 6502 instructions by name. For the TI the store must be found another
+  way; p-code would serve every language. `grm-1.12.10` owns this.
+- The console writes a word as two bytes, low byte first **[hw]**, so a word write to >6002 also
+  touches >6003. It picks the same page.
+
+## 6. What in this repo assumes a 6502 **[schema]**
+
+- **`AnalyzerGates.is8BitPcode` is true for any language with p-code and addresses of 16 bits or
+  less.** TMS9900 and GPL both qualify, and 17 other files use the gate: jump tables, RTS tricks,
+  inline arguments. They would run on TI programs and join bytes low first. They run today on a Z80
+  or 6800 program for the same reason. `grm-1.12.22` fixes it and **blocks the first import**.
+- `PointerTableAnalyzer` joins words low byte first and is not behind that gate; the game
+  descriptor's pointer tables are documented as little-endian. Same bead.
+- `inline_calls` types its word and pointer arguments through Ghidra data types, which follow the
+  Program's byte order. Its call matching is for `JSR`; `BLWP @DSRLNK` needs `grm-1.12.14`.
+- `ParamReturnAnalyzer` looks for A, X, Y and carry, so it stays off. The register file makes most of
+  its work unnecessary.
+- `MapCompiler` takes the address width from the language id, so nothing there needs a change.
+- `BankContext` lists the bank analyzers by class; the TI's must be added, as `grm-1.11.18` did for
+  the Apple II and Atari.
+
+## 7. Files
+
+`machines/ti994a.yaml`; `machines/fragments/` pieces only when a second machine needs them. GROM gets
+`machines/ti994a-grom.yaml`. Languages: `data/languages/tms9900.*` and `gpl.*`, processors `TMS9900`
+and `GPL`, both `BE:16`.
+
+## 8. What each bead does with this
+
+| Bead | From this file |
+|---|---|
+| `grm-1.12.2` language | Section 1, starting from the prototype. |
+| `grm-1.12.3` vectors | Run in mode 0; repeat a sample in mode 2 for the register operands. |
+| `grm-1.12.4` descriptor | Section 4. |
+| `grm-1.12.5` cartridges | Section 5's types; wait for `grm-1.12.22`. |
+| `grm-1.12.6`, `.7` GPL, GROM | Section 2. |
+| `grm-1.12.10` paging | Section 5: address mask, and stores found without 6502 names. |
+| `grm-1.12.11` workspaces | Section 1: set WP, mark aliases, mark the second workspace, solve repair 3. |
+| `grm-1.12.13` ports | Section 3. |
+
+## 9. Sources
+
+- Texas Instruments, *TI-99/4A Editor/Assembler* manual: section 24.2 (memory, GROM addresses, video
+  RAM), 24.3.1 (scratchpad), 24.3.2 (CRU), 24.3.3 (interrupts), 4.1 (addressing), and the `XOP`
+  section. Read from a scan's text layer, which is often misread; addresses were cross-checked with
+  MAME where both have them. The text layer lost the addresses of the cells >83C2-83DF (manual page 406,
+  "24.3.1"), so the interrupt hook's address must be read from the page itself: `grm-1.12.4`.
+- Texas Instruments, *TMS 9900 Microprocessor Data Manual*: byte operands, vectors.
+- MAME: `ti/ti99_4x.cpp`, `bus/ti99/internal/datamux.cpp` (decoding and mirrors),
+  `bus/ti99/gromport/cartridges.cpp` (page schemes), `cpu/tms9900/tms9900.cpp`,
+  `hash/ti99_cart.xml` (counts). Facts only; no code or tables were copied.
+- Not used: Thierry Nouspikel's TI-99 pages, the reference most others cite. The site refuses
+  automated downloads. A person should check the cartridge header and GPL details there.

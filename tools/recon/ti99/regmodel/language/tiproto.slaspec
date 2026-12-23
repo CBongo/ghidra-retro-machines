@@ -1,0 +1,112 @@
+# PROTOTYPE for bead grm-1.12.1: a subset of the TMS9900, to compare register models. Not shipped.
+# See docs/ti994a-memory-map.md section 1. sal/dal mark an absolute operand that is a register.
+define endian=big;
+define alignment=2;
+define space ram type=ram_space size=2 default;
+define space register type=register_space size=2;
+define register offset=0 size=2 [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ];
+define register offset=0 size=1 [ R0H R0L R1H R1L R2H R2L R3H R3L R4H R4L R5H R5L R6H R6L R7H R7L R8H R8L R9H R9L R10H R10L R11H R11L R12H R12L R13H R13L R14H R14L R15H R15L ];
+define register offset=0x20 size=2 [ X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 ];
+define register offset=0x20 size=1 [ X0H X0L X1H X1L X2H X2L X3H X3L X4H X4L X5H X5L X6H X6L X7H X7L X8H X8L X9H X9L X10H X10L X11H X11L X12H X12L X13H X13L X14H X14L X15H X15L ];
+define register offset=0x80 size=2 [ PC WP SP ];
+define register offset=0x90 size=1 [ LGT AGT EQ C OV OP ];
+define register offset=0xA0 size=4 [ contextreg ];
+# wmode 0: through WP. 1: RAM at the known WP. 2: register file.
+define context contextreg  wmode=(0,1) sal=(2,2) noflow sar=(3,6) noflow sab=(3,7) noflow dal=(8,8) noflow dar=(9,12) noflow dab=(9,13) noflow cwp=(16,31);
+define token w(16) op3=(12,15) op6=(10,15) op8=(8,15) op10=(6,15) op12=(4,15) op16=(0,15)
+  td=(10,11) d=(6,9) dr=(6,9) dx=(6,9) dxb=(6,9) db=(6,9) dn=(6,9) ts=(4,5) s=(0,3) sr=(0,3) sx=(0,3) sxb=(0,3) sb=(0,3) sn=(0,3) cnt=(4,7) disp=(0,7) signed;
+define token e(16) i16=(0,15) si16=(0,15) signed;
+define token e2(16) j16=(0,15) sj16=(0,15) signed;
+attach variables [ dr sr ] [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ];
+attach variables [ db sb ] [ R0H R1H R2H R3H R4H R5H R6H R7H R8H R9H R10H R11H R12H R13H R14H R15H ];
+attach variables [ dx sx ] [ X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 ];
+attach variables [ dxb sxb ] [ X0H X1H X2H X3H X4H X5H X6H X7H X8H X9H X10H X11H X12H X13H X14H X15H ];
+attach variables [ sar dar ] [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 ];
+attach variables [ sab dab ] [ R0H R0L R1H R1L R2H R2L R3H R3L R4H R4L R5H R5L R6H R6L R7H R7L R8H R8L R9H R9L R10H R10L R11H R11L R12H R12L R13H R13L R14H R14L R15H R15L ];
+attach names [ d s ] [ "R0" "R1" "R2" "R3" "R4" "R5" "R6" "R7" "R8" "R9" "R10" "R11" "R12" "R13" "R14" "R15" ];
+FS1: a is cwp & sn [ a = cwp + 2*sn; ] { export *:1 a; }
+FS2: a is cwp & sn [ a = cwp + 2*sn; ] { export *:2 a; }
+FD1: a is cwp & dn [ a = cwp + 2*dn; ] { export *:1 a; }
+FD2: a is cwp & dn [ a = cwp + 2*dn; ] { export *:2 a; }
+FL: a is cwp [ a = cwp + 22; ] { export *:2 a; }
+# a register as a word / as a byte
+RS: s is wmode=0 & s & sn { local a:2 = WP + 2*sn; export *:2 a; }
+RS: s is wmode=1 & s & FS2 { export FS2; }
+RS: s is wmode=2 & s & sr { export sr; }
+RS: s is wmode=3 & s & sx { export sx; }
+RD: d is wmode=0 & d & dn { local a:2 = WP + 2*dn; export *:2 a; }
+RD: d is wmode=1 & d & FD2 { export FD2; }
+RD: d is wmode=2 & d & dr { export dr; }
+RD: d is wmode=3 & d & dx { export dx; }
+BS: s is wmode=0 & s & sn { local a:2 = WP + 2*sn; export *:1 a; }
+BS: s is wmode=1 & s & FS1 { export FS1; }
+BS: s is wmode=2 & s & sb { export sb; }
+BS: s is wmode=3 & s & sxb { export sxb; }
+BD: d is wmode=0 & d & dn { local a:2 = WP + 2*dn; export *:1 a; }
+BD: d is wmode=1 & d & FD1 { export FD1; }
+BD: d is wmode=2 & d & db { export db; }
+BD: d is wmode=3 & d & dxb { export dxb; }
+R11x: "" is wmode=0 { local a:2 = WP + 22; export *:2 a; }
+R11x: "" is wmode=1 & FL { export FL; }
+R11x: "" is wmode=2 { export R11; }
+R11x: "" is wmode=3 { export X11; }
+SW: RS is ts=0 & RS { export RS; }
+SW: "*"^RS is ts=1 & RS { local a:2 = RS; export *:2 a; }
+SW: "*"^RS^"+" is ts=3 & RS { local a:2 = RS; RS = a + 2; export *:2 a; }
+SW: "@"^i16 is ts=2 & sn=0; i16 { export *:2 i16; }
+SW: "@"^i16 is sal=1 & sar & ts=2 & sn=0; i16 { export sar; }
+SW: "@"^i16(RS) is ts=2 & RS; i16 { local a:2 = RS + i16; export *:2 a; }
+SB: BS is ts=0 & BS { export BS; }
+SB: "*"^RS is ts=1 & RS { local a:2 = RS; export *:1 a; }
+SB: "*"^RS^"+" is ts=3 & RS { local a:2 = RS; RS = a + 1; export *:1 a; }
+SB: "@"^i16 is ts=2 & sn=0; i16 { export *:1 i16; }
+SB: "@"^i16 is sal=1 & sab & ts=2 & sn=0; i16 { export sab; }
+SB: "@"^i16(RS) is ts=2 & RS; i16 { local a:2 = RS + i16; export *:1 a; }
+DW: RD is td=0 & RD { export RD; }
+DW: "*"^RD is td=1 & RD { local a:2 = RD; export *:2 a; }
+DW: "*"^RD^"+" is td=3 & RD { local a:2 = RD; RD = a + 2; export *:2 a; }
+DW: "@"^i16 is td=2 & ts!=2 & dn=0; i16 { export *:2 i16; }
+DW: "@"^i16 is dal=1 & dar & td=2 & ts!=2 & dn=0; i16 { export dar; }
+DW: "@"^i16(RD) is td=2 & ts!=2 & RD; i16 { local a:2 = RD + i16; export *:2 a; }
+DW: "@"^j16 is td=2 & ts=2 & dn=0; i16; j16 { export *:2 j16; }
+DW: "@"^j16 is dal=1 & dar & td=2 & ts=2 & dn=0; i16; j16 { export dar; }
+DW: "@"^j16(RD) is td=2 & ts=2 & RD; i16; j16 { local a:2 = RD + j16; export *:2 a; }
+DB: BD is td=0 & BD { export BD; }
+DB: "*"^RD is td=1 & RD { local a:2 = RD; export *:1 a; }
+DB: "*"^RD^"+" is td=3 & RD { local a:2 = RD; RD = a + 1; export *:1 a; }
+DB: "@"^i16 is td=2 & ts!=2 & dn=0; i16 { export *:1 i16; }
+DB: "@"^i16 is dal=1 & dab & td=2 & ts!=2 & dn=0; i16 { export dab; }
+# branch targets are ADDRESSES
+TGT: "@"^i16 is ts=2 & sn=0; i16 { export *:2 i16; }
+IND: "*"^RS is ts=1 & RS { local a:2 = RS; export a; }
+REL: a is disp [ a = inst_next + 2*disp; ] { export *:2 a; }
+macro cmp0(v) { LGT = v != 0; AGT = v s> 0; EQ = v == 0; }
+macro cmp2(a,b) { LGT = a > b; AGT = a s> b; EQ = a == b; }
+:MOV SW,DW is op3=0xC ... & SW ... & DW { local t:2 = SW; DW = t; cmp0(t); }
+:MOVB SB,DB is op3=0xD ... & SB ... & DB { local t:1 = SB; DB = t; cmp0(t); }
+:A SW,DW is op3=0xA ... & SW ... & DW { local t:2 = SW; local u:2 = DW; C = carry(t,u); OV = scarry(t,u); u = u + t; DW = u; cmp0(u); }
+:S SW,DW is op3=0x6 ... & SW ... & DW { local t:2 = SW; local u:2 = DW; C = u >= t; OV = sborrow(u,t); u = u - t; DW = u; cmp0(u); }
+:C SW,DW is op3=0x8 ... & SW ... & DW { local t:2 = SW; local u:2 = DW; cmp2(t,u); }
+:CB SB,DB is op3=0x9 ... & SB ... & DB { local t:1 = SB; local u:1 = DB; cmp2(t,u); }
+:LI RS,i16 is op12=0x20 & RS; i16 { local v:2 = i16; RS = v; cmp0(v); }
+:AI RS,i16 is op12=0x22 & RS; i16 { local t:2 = RS + i16; RS = t; cmp0(t); }
+:ANDI RS,i16 is op12=0x24 & RS; i16 { local t:2 = RS & i16; RS = t; cmp0(t); }
+:CI RS,i16 is op12=0x28 & RS; i16 { local t:2 = RS; cmp2(t,i16); }
+:LWPI i16 is op16=0x02E0; i16 [ cwp = i16; globalset(inst_next,cwp); ] { WP = i16; }
+:CLR SW is op10=0x13 ... & SW { SW = 0; }
+:INC SW is op10=0x16 ... & SW { local t:2 = SW + 1; SW = t; cmp0(t); }
+:INCT SW is op10=0x17 ... & SW { local t:2 = SW + 2; SW = t; cmp0(t); }
+:DEC SW is op10=0x18 ... & SW { local t:2 = SW - 1; SW = t; cmp0(t); }
+:SLA RS,cnt is op8=0x0A & RS & cnt { local t:2 = RS << cnt; RS = t; cmp0(t); }
+:SRL RS,cnt is op8=0x09 & RS & cnt { local t:2 = RS >> cnt; RS = t; cmp0(t); }
+:B TGT is op10=0x11 ... & TGT { goto TGT; }
+:B IND is op10=0x11 & IND { goto [IND]; }
+:RT is op16=0x045B & R11x { return [R11x]; }
+:BL TGT is op10=0x1A ... & TGT & R11x ... { local r:2 = inst_next; R11x = r; call TGT; }
+:RTWP is op16=0x0380 { local a:2 = WP + 28; local b:2 = WP + 26; local t:2 = *:2 a; WP = *:2 b; return [t]; }
+:BLWP "@"^i16 is op16=0x0420; i16 { local v:2 = i16; local n:2 = *:2 v; local wa:2 = n + 26; *:2 wa = WP; local pa:2 = n + 28; local r:2 = inst_next; *:2 pa = r; local tv:2 = v + 2; local t:2 = *:2 tv; local o:2 = WP; WP = n; call [t]; WP = o; }
+:JMP REL is op8=0x10 & REL { goto REL; }
+:JEQ REL is op8=0x13 & REL { if (EQ) goto REL; }
+:JNE REL is op8=0x16 & REL { if (!EQ) goto REL; }
+:JGT REL is op8=0x15 & REL { if (AGT) goto REL; }
+:JH REL is op8=0x1B & REL { if (LGT && !EQ) goto REL; }
