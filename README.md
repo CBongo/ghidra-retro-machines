@@ -302,6 +302,8 @@ Open epics, in no strict order:
   binary load file (`.xex`) loader, `$D301` bank tracking and `.atr` disk images ship. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
+- **TI-99/4A** (`grm-1.12`): planned. It needs two new languages, the TMS9900 CPU and GPL, the
+  bytecode most cartridges keep in GROM.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch
   cases, then the IIgs.
 - **Board-level banking** (`grm-5tl`, `grm-mej`): deferred bank requests (a bank number

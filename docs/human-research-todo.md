@@ -374,6 +374,13 @@ Agents don't write into your ROM library or other personal directories.
   - Best is one that calls machine code with `USR`, for example a type-in game from a magazine.
   - **Why it matters:** the BASIC import has only been tested on files made for the tests.
 
+- [ ] **6.10 Pick TI-99/4A titles to test with, and say where they are** (`grm-1.12.18` P3). No TI-99 software
+  was found under your emulators folder; only MAME's list of cartridges.
+  - Most useful: one 8K ROM cartridge, one paged 16K one (Pac-Man, Dig Dug, Donkey Kong...), one with only GROM
+    (many of TI's own titles), one with both (Alpiner), one disk program, one Extended BASIC program.
+  - Also say if you have dumps of the console ROM (8K) and GROMs (3 x 6K).
+  - **Why it matters:** the first steps use files made for the tests; your titles set the order after that.
+
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 
 ---
