@@ -39,10 +39,10 @@ src/main/java/retromachines/snes/SnesRomLoader.java	snes
 data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
 src/main/java/retromachines/nes/NesRomLoader.java	nes
-src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2
-src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2
-src/main/java/retromachines/flow/MosConstantReferenceAnalyzer.java	nes c64-prg apple2
-data/languages/6502core.sinc	nes c64-prg apple2
+src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2 atari8
+src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2 atari8
+src/main/java/retromachines/flow/MosConstantReferenceAnalyzer.java	nes c64-prg apple2 atari8
+data/languages/6502core.sinc	nes c64-prg apple2 atari8
 src/main/java/retromachines/cbm/C64PrgLoader.java	c64-prg c64-vsf c64-boot
 src/main/java/retromachines/cbm/VsfSnapshot.java	c64-vsf c64-boot
 src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot
@@ -72,10 +72,16 @@ src/main/java/retromachines/apple2/ProdosImage.java	apple2
 src/main/java/retromachines/apple2/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/dump/Apple2RealRomDump.java	apple2
-tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8
 src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
 src/main/java/retromachines/text/PetsciiMapper.java	c64-prg c64-vsf c64-boot
-src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2
+src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2 atari8
 src/main/java/retromachines/basic/BasicDialect.java	c64-prg apple2
 src/main/java/retromachines/text/TblStringAnalyzer.java	all
 machines/generated/applesoft-tokens.yaml	apple2
+src/main/java/retromachines/atari8/AtariProgramLoader.java	atari8
+src/main/java/retromachines/atari8/AtariBootRun.java	atari8
+machines/atarixl.yaml	atari8
+machines/fragments/atari8-common.yaml	atari8
+tools/banktest/realrom/manifest-atari8.tsv	atari8
+tools/banktest/dump/AtariRealRomDump.java	atari8

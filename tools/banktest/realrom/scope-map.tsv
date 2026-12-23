@@ -27,6 +27,7 @@ tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest
 tools/banktest/realrom/manifest-c64-vsf.tsv	c64-vsf	the C64 .vsf snapshot manifest (opt-in)
 tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot	the C64 disk boot manifest (opt-in)
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
+tools/banktest/realrom/manifest-atari8.tsv	atari8	the Atari 8-bit manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
 tools/banktest/dump/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
@@ -39,7 +40,8 @@ tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 ana
 tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
 tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot	the C64 .vsf snapshot dump script
 tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
-tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2	container-member extractor (D64 and nested zip/.dsk rows)
+tools/banktest/dump/AtariRealRomDump.java	atari8	the Atari 8-bit dump script
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8	container-member extractor (D64, .atr and nested zip/.dsk rows)
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
@@ -54,8 +56,8 @@ src/main/java/retromachines/spc700/*	snes-spc snes-spc-analysis snes-analysis sp
 # --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
 src/main/java/retromachines/flow/ParamReturn*	all snes-spc-analysis spc-snap	parameter/return inference runs on every CPU, the SPC700 included, and only the opt-in sets analyze SPC700 (grm-etbh.4)
 src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking analyzer
-src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/banking/strategy/*|src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2	bank-switch analysis (grm-6kv: `check nes` is required for these)
-src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2	6502-family analysis and language
+src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/banking/strategy/*|src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2 atari8	bank-switch analysis (grm-6kv: `check nes` is required for these)
+src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2 atari8	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
 src/main/java/retromachines/cbm/C64VsfSnapshotLoader.java|src/main/java/retromachines/cbm/VsfSnapshot.java|src/main/java/retromachines/cbm/EmuState.java|src/main/java/retromachines/cbm/AbstractC64StateLoader.java|src/main/java/retromachines/cbm/C64MachineState.java	c64-vsf c64-boot	the VICE .vsf snapshot loader and parser, and the stopped-machine loader under it (opt-in set, named explicitly)
 src/main/java/retromachines/cbm/C64Boot*|src/main/java/retromachines/cbm/C64DiskBootLoader.java|src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot	the disk boot loader, its run and its 1541 model (opt-in set, named explicitly)
@@ -69,6 +71,8 @@ machines/cbm-drive-*|machines/fragments/cbm-drive-*	c64-vsf c64-boot	CBM drive m
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg c64-vsf c64-boot	C64/CBM machine and game descriptors
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
 src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
+# --- Atari 8-bit (real-ROM rows: grm-1.11.14) ------------------------------------------------------------
+src/main/java/retromachines/atari8/*|machines/atari*|machines/fragments/atari*	atari8	Atari 8-bit loader, disk file system, boot run, banking and interrupt analyzers, descriptors
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
 src/main/java/retromachines/banking/BankContext.java|src/main/java/retromachines/banking/BankState.java|src/main/java/retromachines/banking/BankDataflowEngine.java|src/main/java/retromachines/dispatch/JumpTable*|src/main/java/retromachines/dispatch/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)
 # --- catch-all: anything unclassified runs everything -------------------------------------------------------

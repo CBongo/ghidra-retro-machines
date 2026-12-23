@@ -89,8 +89,9 @@ bash tools/banktest/build-and-test.sh --list-chunks
 bash tools/banktest/realrom-test.sh check            # core floor, 5 rows, ~46s
 bash tools/banktest/realrom-test.sh check nes         # full NES tier, 37 rows -- romdirs from GRM_ROM_DIR
 bash tools/banktest/realrom-test.sh check snes        # full SNES tier, 29 rows -- romdirs from GRM_SNES_ROM_DIR
-bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 90 rows
+bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 96 rows
 bash tools/banktest/realrom-test.sh check apple2              # Apple II real programs from 4am-crack zips (5 rows; GRM_APPLE2_ROM_DIR)
+bash tools/banktest/realrom-test.sh check atari8              # Atari 8-bit boot disks, binary load file, cartridges (6 rows; GRM_ATARI8_ROM_DIR)
 bash tools/banktest/realrom-test.sh check snes-spc-analysis  # OPT-IN, 15 rows: run after changing any SPC700 analyzer or data/languages/spc700*.sinc (nothing else analyzes SPC700)
 bash tools/banktest/realrom-test.sh check changed     # sets the changed paths can move (map: realrom/scope-map.tsv); --base <ref>
 bash tools/banktest/realrom-test.sh scope --explain   # read-only: print that selection and the path behind each set
@@ -120,7 +121,7 @@ owed the tier nothing at all; it is not a substitute for `nes` on a NES/6502 ana
 
 **`check changed` (grm-949h.12) is the scoped run, and it suffices while developing and before commit**:
 it maps the changed paths to the sets they can move (65816 -> `snes`+`core`; NES/6502 analysis,
-`BankSwitchStrategy`, `StoredValueScanner` -> `nes`+`c64-prg`+`apple2`, which keeps the grm-6kv requirement;
+`BankSwitchStrategy`, `StoredValueScanner` -> `nes`+`c64-prg`+`apple2`+`atari8`, which keeps the grm-6kv requirement;
 SPC700 -> its opt-in sets; docs and JUnit-only -> nothing). Shared code (`BankContext`, `JumpTable*`,
 `BadDataCap*`) and any unclassified `src/` or `data/` path map to `all`, and **a full `check all` is
 still required before push for anything the map sends to `all`**. Read the `scope --explain` output:

@@ -1,0 +1,7 @@
+id	title	sha256	mapper	board	golden	loader_opts	member	member_sha256
+atari_jumpman_stage	Jumpman (1983)(Epyx)(US)[!].atr	63954300726b55a61163850494c5e44e3d6955dd860b59483e843dfe3d2815ed	-	-	atari_jumpman_stage.dump	-	BOOTSTAGE.xex	49ba4ae00ca2ee21a62bd520b5be063a2f86a8f1090a6317b57a21eca0fba8b4
+atari_summergames_stage	Summer Games [side A].ATR	042d9fdf3e5845a4e3f93e6aa24e2e888d6432a0a1c80af30595d317db2d9426	-	-	atari_summergames_stage.dump	-	BOOTSTAGE.xex	613472b07cb62bb003ba7a5d1db395bec56c263364a9efe194cfb6cbfb760035
+atari_sevencities_boot	Seven Cities of Gold (The) [side A].atr	67e26ae0c0b072e019c2b89e840113b3a420fb68c9aa4aafeb06e0ec7d2ca97c	-	-	atari_sevencities_boot.dump	-	BOOTSECTORS.boot	1ebfb946326ffb7746942cc0c5338a9291328a6409678f7df745ebb327c936f4
+atari_boulderdash	Boulder Dash [Oliver Cyranka].com	d63e535908bede6311602041599e6c7b5c7500e5ab8ce3d3da3e0997f5cfb57a	-	-	atari_boulderdash.dump	-		
+atari_congobongo	Congo Bongo.car	f25f39cb1de5153249edab9f03dadf5246acc193815fcec0d25d6720a324b8cf	-	-	atari_congobongo.dump	-		
+atari_riverraid	River Raid.rom	dc55bef6fa336003772643e68b9bfade7155ff4dde1aad814e1cf56ad818805f	-	-	atari_riverraid.dump	-		

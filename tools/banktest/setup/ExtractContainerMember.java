@@ -26,6 +26,7 @@
 // `outer` is looked up in it, that file is itself opened as a file system (a DOS 3.3 / ProDOS .dsk
 // via Dos33FileSystemFactory/ProdosFileSystemFactory), and `inner` is looked up there. A final
 // segment of `?` lists that level (names and sizes) instead of extracting, for choosing a member.
+// A plain member of an Atari disk image (.atr, .xfd; bead grm-1.11.14) takes that second route too.
 // Parentheses in the member travel as ~lp~ and ~rp~ (the headless .bat launcher chokes on them).
 // Prints `EXTRACT OK <size>` on success; any failure throws, which the runner reports.
 //@category RetroMachines.Test
@@ -58,7 +59,8 @@ public class ExtractContainerMember extends GhidraScript {
 		a[1] = a[1].replace("~lp~", "(").replace("~rp~", ")");
 		FileSystemService fss = FileSystemService.getInstance();
 		FSRL container = fss.getLocalFSRL(new File(a[0]));
-		if (a[1].indexOf("::") < 0) {
+		String kind = a[0].substring(a[0].lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+		if (a[1].indexOf("::") < 0 && !kind.equals("atr") && !kind.equals("xfd")) {
 			try (D64FileSystem fs =
 				fss.mountSpecificFileSystem(container, D64FileSystem.class, monitor)) {
 				GFile f = fs.lookup(a[1]);
