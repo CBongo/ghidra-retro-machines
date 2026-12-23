@@ -65,6 +65,19 @@ public class AtariBootRunTest {
 				.toString());
 	}
 
+	/** Sends the command frame itself and reads sector 5 to $2000 in a VSERIN handler. */
+	@Test
+	public void aLoaderMayDriveTheSerialPort() {
+		AtariBootRun run = run("78" + "a9348d03d3" + "a200" +
+			"bd47078d0dd2" + "ad0ed22908d0f9" + "e8e005d0ee" +
+			"a93e8d0a02a9078d0b02" + "a2fe" + "a9208d0ed2" + "a93c8d03d3" + "58" +
+			"e081d0fc" + "4c0020" +
+			"ad0dd29d0020e86840" + "3152050088", "4c0020", "");
+		assertTrue(run.trace().toString(), run.trace().contains("R sector 5 by serial port: good"));
+		assertEquals(0x2000, run.stage().entry());
+		assertEquals(0x4C, run.stage().memory()[0x2000]);
+	}
+
 	/** A type 14 cartridge that copies a page of bank 3 to $E000 and to $2000 and clears $3000. */
 	@Test
 	public void aCartridgeRunsWhatItCopied() {

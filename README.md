@@ -103,8 +103,8 @@ Disk images (`.atr`, `.xfd` in the standard sizes, and single-density `.atx`, th
 protection) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
 member `BOOTSECTORS.boot`, with or without a file system; the program that
-a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. Loaders that drive the
-serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
+a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. That works for loaders that call the OS and for ones that drive the
+serial port themselves. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
 cartridge of `.car` type 14 has each of its sixteen banks in memory, and stores to `$D500-$D5FF` are
 tracked. Other bank-switched cartridges, MyDOS subdirectories, SpartaDOS files, Atari
 BASIC and ATASCII text are not supported yet. Symbol sets, generated from cc65's zlib-licensed `atari.inc`

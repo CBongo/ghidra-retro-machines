@@ -46,7 +46,10 @@ import retromachines.cpu.Nmos6502;
  * <p>
  * <b>The vertical blank.</b> Every {@value #FRAME} instructions, about one frame, the handlers the
  * program put in VVBLKI and VVBLKD run (bead grm-1.11.26): title screens count time in them. A handler
- * does not start a stage. No other interrupt happens.
+ * does not start a stage.
+ * <p>
+ * <b>The serial port.</b> A loader can also read the disk through POKEY itself (bead grm-1.11.27):
+ * {@link AtariSerialPort} answers it and causes the only other interrupts there are.
  * <p>
  * <b>Cartridges.</b> A bank-switched cartridge can hold more than fits at its addresses and copy itself
  * to RAM (bead grm-1.11.25), so it runs the same way: a store to $D500-$D5FF picks the bank at $8000,
@@ -55,8 +58,8 @@ import retromachines.cpu.Nmos6502;
  * <p>
  * <b>What stops it.</b> {@code BRK}, an undocumented opcode, an OS routine that is not modelled, or
  * {@value #STEP_BUDGET} instructions. A stage found before then still counts. There is no OS ROM and
- * no exact timing, so a loader that uses the serial hardware directly, or checks for a
- * damaged sector the image cannot show, is not followed.
+ * no exact timing, so a loader that checks for a damaged sector the image cannot show is not
+ * followed.
  */
 final class AtariBootRun {
 
@@ -82,6 +85,16 @@ final class AtariBootRun {
 	private static final int XITVBV = 0xE462;
 	/** Not a real routine: what the boot code returns to. */
 	private static final int RETURN = 0xFFF0;
+
+	/**
+	 * More instructions for each sector read through the serial port. Reading it takes about 10,000;
+	 * the rest is for an introduction that plays on after the last one (Ballblazer).
+	 */
+	private static final int SECTOR_STEPS = 40_000;
+	private static final int VSERIN = 0x020A;
+	private static final int VSEROR = 0x020C;
+	private static final int VSEROC = 0x020E;
+	private static final int VIMIRQ = 0x0216;
 
 	private static final int DOSVEC = 0x0A;
 	private static final int DOSINI = 0x0C;
@@ -134,6 +147,10 @@ final class AtariBootRun {
 	private final boolean[] fresh = new boolean[0x10000];
 	private final Nmos6502 cpu = new Nmos6502(new Hardware());
 	private final List<String> trace = new ArrayList<>();
+	private final AtariSerialPort port = new AtariSerialPort(this::answer);
+	private int budget = STEP_BUDGET;
+	/** The stack pointer to return to when an interrupt request handler ends, or -1 outside one. */
+	private int requested = -1;
 	private Stage stage;
 	private int reads;
 	/** How often each sector was read: a protected disk may answer differently each time. */
@@ -194,14 +211,16 @@ final class AtariBootRun {
 	}
 
 	private AtariBootRun run() {
-		for (int i = 0; i < STEP_BUDGET && stop == null; i++) {
+		for (int i = 0; i < budget && stop == null; i++) {
 			if (i % FRAME == FRAME - 1) {
 				verticalBlank();
 			}
+			port.step();
+			interruptRequest();
 			step();
 		}
 		if (stop == null) {
-			stop = "still running after " + STEP_BUDGET + " instructions";
+			stop = "still running after " + budget + " instructions";
 		}
 		return this;
 	}
@@ -276,6 +295,36 @@ final class AtariBootRun {
 		cpu.setPc(word(VVBLKI) == 0 ? SYSVBV : word(VVBLKI));
 	}
 
+	/** Enters the handler of a serial port interrupt, if one waits. */
+	private void interruptRequest() {
+		int waiting = port.interrupts();
+		if (waiting == 0 || (cpu.p() & 4) != 0 || inOs(cpu.pc())) {
+			return;
+		}
+		int handler = osRom ? word(VIMIRQ) : word(0xFFFE);
+		boolean direct = handler != 0;
+		if (!direct) {
+			// The OS's own handler saves A and goes on through the vector of the cause.
+			handler = word((waiting & AtariSerialPort.INPUT_READY) != 0 ? VSERIN
+					: (waiting & AtariSerialPort.OUTPUT_READY) != 0 ? VSEROR : VSEROC);
+			if (handler == 0) {
+				return;
+			}
+		}
+		if (requested < 0) {
+			requested = cpu.s();
+		}
+		push(cpu.pc() >> 8);
+		push(cpu.pc() & 0xFF);
+		push((cpu.p() & 0xEF) | 0x20);
+		if (!direct) {
+			push(cpu.a());
+			port.acknowledge(waiting);
+		}
+		cpu.setP(cpu.p() | 4);
+		cpu.setPc(handler);
+	}
+
 	/** The OS's own end of the interrupt: {@code PLA / TAY / PLA / TAX / PLA / RTI}. */
 	private void endVerticalBlank() {
 		cpu.setY(pull());
@@ -295,12 +344,15 @@ final class AtariBootRun {
 		if (interrupted >= 0 && cpu.s() == interrupted) {
 			interrupted = -1;
 		}
+		if (requested >= 0 && cpu.s() == requested) {
+			requested = -1;
+		}
 		int pc = cpu.pc();
 		if (inOs(pc)) {
 			callOs(pc);
 			return;
 		}
-		if (interrupted < 0 && fresh[pc] && (from[pc] == DISK || block(pc))) {
+		if (interrupted < 0 && requested < 0 && fresh[pc] && (from[pc] == DISK || block(pc))) {
 			trace.add(String.format(Locale.ROOT, "stage $%04X (%s) after %d reads", pc,
 				from[pc] == DISK ? "read" : "written", reads));
 			Arrays.fill(fresh, false);
@@ -388,7 +440,7 @@ final class AtariBootRun {
 				cpu.setPc(handler ? word(VVBLKD) : XITVBV);
 			}
 			case XITVBV -> {
-				if (interrupted >= 0) {
+				if (interrupted >= 0 || requested >= 0) {
 					endVerticalBlank();
 				}
 				else {
@@ -411,10 +463,7 @@ final class AtariBootRun {
 			status = 138; // no such device: timeout
 		}
 		else if (command == 0x52) {
-			AtxImage.Copy copy =
-				disk.read(word(DAUX), turns.merge(word(DAUX), 1, Integer::sum) - 1);
-			byte[] sector = copy.data();
-			driveError = copy.status();
+			byte[] sector = readSector(word(DAUX));
 			if (driveError != 0) {
 				status = 144; // the drive sends the data of a bad sector all the same
 			}
@@ -426,9 +475,7 @@ final class AtariBootRun {
 			}
 		}
 		else if (command == 0x53) {
-			byte[] answer = { (byte) ((disk.sectorSize() == 256 ? 0x30 : 0x10) | (driveError == 0 ? 0 : 4)),
-				(byte) ~driveError,
-				(byte) 0xE0, 0 };
+			byte[] answer = driveStatus();
 			for (int i = 0; i < Math.min(length, answer.length); i++) {
 				put(buffer + i & 0xFFFF, answer[i], CPU);
 			}
@@ -440,6 +487,42 @@ final class AtariBootRun {
 			buffer, status));
 		poke(DSTATS, status);
 		finish(status);
+	}
+
+	/** Reads a sector and notes the drive's error bits. */
+	private byte[] readSector(int number) {
+		AtxImage.Copy copy = disk.read(number, turns.merge(number, 1, Integer::sum) - 1);
+		driveError = copy.status();
+		return copy.data();
+	}
+
+	/** The drive's answer to the status command. */
+	private byte[] driveStatus() {
+		return new byte[] {
+			(byte) ((disk.sectorSize() == 256 ? 0x30 : 0x10) | (driveError == 0 ? 0 : 4)),
+			(byte) ~driveError, (byte) 0xE0, 0 };
+	}
+
+	/** The drive's answer to a command that came through the serial port. */
+	private byte[] answer(int command, int sector) {
+		if (disk == null || (command != 0x52 && command != 0x53)) {
+			return null;
+		}
+		byte[] data = command == 0x53 ? driveStatus() : readSector(sector);
+		boolean bad = command == 0x52 && driveError != 0;
+		trace.add(String.format(Locale.ROOT, "%c sector %d by serial port: %s", (char) command, sector,
+			data == null ? "no such sector" : bad ? "bad" : "good"));
+		if (data == null) {
+			return null;
+		}
+		if (command == 0x52) {
+			reads++;
+			budget += SECTOR_STEPS;
+		}
+		byte[] all = new byte[data.length + 1];
+		all[0] = (byte) (bad ? 'E' : 'C');
+		System.arraycopy(data, 0, all, 1, data.length);
+		return all;
 	}
 
 	/** Returns from an OS call with the status in Y and the flags. */
@@ -496,7 +579,9 @@ final class AtariBootRun {
 				case 0xD01F -> pressed() ? 6 : 7; // the START key
 				case 0xD20A -> random();
 				case 0xD40B -> ++polls / 4 % 131; // VCOUNT
-				case 0xD014, 0xD20E, 0xD20F, 0xD300, 0xD301 -> 0xFF;
+				case AtariSerialPort.SERIN_SEROUT -> port.read();
+				case AtariSerialPort.IRQST_IRQEN -> port.status();
+				case 0xD014, 0xD20F, 0xD300, 0xD301 -> 0xFF;
 				case 0xD40F -> 0x40; // the interrupt is a vertical blank
 				default -> 0;
 			};
@@ -517,6 +602,7 @@ final class AtariBootRun {
 			if (address == NMIEN) {
 				vblankOn = (value & 0x40) != 0;
 			}
+			port.write(address, value);
 			if (rom != null) {
 				if (address >= 0xD500 && address < 0xD600) {
 					bank = value % (rom.length / AtariCartridge.HALF);
