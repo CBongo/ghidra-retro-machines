@@ -4,15 +4,15 @@ REALROM sha256 92e4161173dd9d41ec34fd88bf61890bb3c958c1a5559681bb66a67b3ff19ac5
 REALROM map machines/atarixl-cart128.map
 REALROM machine Atari 800XL: the machine this cartridge type is mapped on
 REALROM segments Cartridge $8000-$BFFF; 16 banks at $8000-$9FFF, the last also at $A000-$BFFF; header $BFFA: start $BE0D, flags $06, INIT $BFF9
-REALROM handlers b968 b993 b9b5 bc54 bc57
+REALROM handlers b968 b993 b9b5 bc54 bc57 a864 a668 a678
 REALROM block ANTIC d400-d4ff overlay=false file=false
 REALROM block BASIC a000-bfff overlay=true file=false
+REALROM block CART_BANK_0 8000-9fff overlay=true file=true
 REALROM block CART_BANK_1 8000-9fff overlay=true file=true
 REALROM block CART_BANK_10 8000-9fff overlay=true file=true
 REALROM block CART_BANK_11 8000-9fff overlay=true file=true
 REALROM block CART_BANK_12 8000-9fff overlay=true file=true
 REALROM block CART_BANK_13 8000-9fff overlay=true file=true
-REALROM block CART_BANK_14 8000-9fff overlay=true file=true
 REALROM block CART_BANK_15 8000-9fff overlay=true file=true
 REALROM block CART_BANK_2 8000-9fff overlay=true file=true
 REALROM block CART_BANK_3 8000-9fff overlay=true file=true
@@ -26,11 +26,12 @@ REALROM block CCTL d500-d5ff overlay=false file=false
 REALROM block DCB 0300-030b overlay=false file=false
 REALROM block GTIA d000-d0ff overlay=false file=false
 REALROM block IOCBS 0340-03bf overlay=false file=false
-REALROM block OS_C000 c000-cfff overlay=false file=false
-REALROM block OS_D800 d800-ffff overlay=false file=false
+REALROM block OS_C000 c000-cfff overlay=true file=false
+REALROM block OS_D800 d800-ffff overlay=true file=false
 REALROM block OS_PAGE2 0200-02ff overlay=false file=false
 REALROM block OS_PAGE3 030c-033f overlay=false file=false
-REALROM block OS_PAGE3_HI 03c0-06ff overlay=false file=false
+REALROM block OS_PAGE3_HI 03c0-03ff overlay=false file=false
+REALROM block OS_PAGE3_HI_0400 0400-06ff overlay=false file=false
 REALROM block PBI_D1 d100-d1ff overlay=false file=false
 REALROM block PBI_D6 d600-d7ff overlay=false file=false
 REALROM block PIA d300-d3ff overlay=false file=false
@@ -38,31 +39,45 @@ REALROM block POKEY d200-d2ff overlay=false file=false
 REALROM block PRG_8000 8000-9fff overlay=false file=true
 REALROM block PRG_A000 a000-bfff overlay=false file=true
 REALROM block RAM_5000 5000-57ff overlay=false file=false
-REALROM block RAM_5800 5800-7fff overlay=false file=false
+REALROM block RAM_5800 5800-5fff overlay=false file=false
+REALROM block RAM_5800_6000 6000-6dbf overlay=false file=false
+REALROM block RAM_5800_6DC0 6dc0-7fff overlay=false file=false
 REALROM block RAM_8000 8000-9fff overlay=true file=false
 REALROM block RAM_A000 a000-bfff overlay=true file=false
-REALROM block RAM_C000 c000-cfff overlay=true file=false
-REALROM block RAM_D800 d800-ffff overlay=true file=false
-REALROM block RAM_MAIN 0700-4fff overlay=false file=false
+REALROM block RAM_C000 c000-cfff overlay=false file=false
+REALROM block RAM_D800 d800-dc00 overlay=false file=false
+REALROM block RAM_D800_DC01 dc01-ded7 overlay=false file=false
+REALROM block RAM_D800_DED8 ded8-e5ff overlay=false file=false
+REALROM block RAM_D800_E600 e600-e9ac overlay=false file=false
+REALROM block RAM_D800_E9AD e9ad-f019 overlay=false file=false
+REALROM block RAM_D800_F01A f01a-f3d7 overlay=false file=false
+REALROM block RAM_D800_F3D8 f3d8-ffff overlay=false file=false
+REALROM block RAM_MAIN 0700-0b05 overlay=false file=false
+REALROM block RAM_MAIN_0B06 0b06-0d46 overlay=false file=false
+REALROM block RAM_MAIN_0D47 0d47-4411 overlay=false file=false
+REALROM block RAM_MAIN_4412 4412-4fff overlay=false file=false
 REALROM block SELFTEST 5000-57ff overlay=true file=false
 REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
-REALROM count blocks.total 42
-REALROM count instructions 670
-REALROM count functions 77
+REALROM count blocks.total 54
+REALROM count instructions 11821
+REALROM count functions 373
 REALROM count loaded.bytes 139264
-REALROM count loaded.undefinedBytes 134309
-REALROM count hardware.refs.D0xx 2
-REALROM count hardware.refs.D2xx 21
-REALROM count hardware.refs.D3xx 7
-REALROM count hardware.refs.D4xx 15
+REALROM count loaded.undefinedBytes 122049
+REALROM count hardware.refs.D0xx 14
+REALROM count hardware.refs.D2xx 74
+REALROM count hardware.refs.D3xx 8
+REALROM count hardware.refs.D4xx 29
 REALROM count hardware.refs.D5xx 2
-REALROM count bankComments 7
-REALROM count errors 1
-REALROM count warnings 1
-REALROM count notes 1
+REALROM count bankComments 9
+REALROM count errors 10
+REALROM count warnings 2
+REALROM count notes 4
 REALROM count atariText 0
-REALROM count symbols 241
+REALROM count symbols 193
+REALROM sample.entry a668 VDSLST_handler
+REALROM sample.entry a678 VVBLKI_handler
+REALROM sample.entry a864 VIMIRQ_handler_a864
 REALROM sample.entry b968 VIMIRQ_handler
 REALROM sample.entry b993 VIMIRQ_handler_b993
 REALROM sample.entry b9b5 VIMIRQ_handler_b9b5
@@ -70,15 +85,30 @@ REALROM sample.entry bc54 IRQ_handler
 REALROM sample.entry bc57 NMI_handler
 REALROM sample.entry be0d entry
 REALROM sample.entry bff9 cart_init
-REALROM sample.bankcomment b83d bank -> 15359? CARTBANK=14 (WC000: read OS_C000, write none; WD800: read OS_D800, write none; W8000: read CART_BANK_14, write none) via FUN_bb09 [assumed from initial: OSROM,BASICOFF,XBANK.0,XBANK.1,CPUMAIN,ANTICMAIN,PB6,TESTOFF,CART8,CARTA]
-REALROM sample.bankcomment bb52 bank -> 15359? CARTBANK=14 (WC000: read OS_C000, write none; WD800: read OS_D800, write none; W8000: read CART_BANK_14, write none) [assumed from initial: OSROM,BASICOFF,XBANK.0,XBANK.1,CPUMAIN,ANTICMAIN,PB6,TESTOFF,CART8,CARTA]
-REALROM sample.bankcomment bc82 bank -> 1023? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) via FUN_bca8 [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
-REALROM sample.bankcomment bcbf bank -> 1023? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
-REALROM sample.bankcomment bcd5 bank -> 1022? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
-REALROM sample.bankcomment be20 bank -> 1022? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
-REALROM sample.bankcomment bee3 bank -> 1023? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) via FUN_bca8 [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment b83d bank -> 15358? CARTBANK=14 via FUN_bb09 [assumed from initial: OSROM,BASICOFF,XBANK.0,XBANK.1,CPUMAIN,ANTICMAIN,PB6,TESTOFF,CART8,CARTA]
+REALROM sample.bankcomment bb52 bank -> 15358? CARTBANK=14 (W8000: read CART_BANK_14, write none) [assumed from initial: OSROM,BASICOFF,XBANK.0,XBANK.1,CPUMAIN,ANTICMAIN,PB6,TESTOFF,CART8,CARTA]
+REALROM sample.bankcomment bc82 bank -> 15359? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) via FUN_bca8 [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment bcbf bank -> 15359? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment bcd5 bank -> 15358? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment bd61 bank -> 15359? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) via FUN_bca8 [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment bd8f bank -> 15358? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800) via entry [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment be20 bank -> 15358? OSROM=0,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: RAM_C000; WD800: RAM_D800; W5000: RAM_5000) [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.bankcomment bee3 bank -> 15359? OSROM=1,BASICOFF=1,XBANK=3,CPUMAIN=1,ANTICMAIN=1,PB6=1,TESTOFF=1 (WC000: read OS_C000, write none; WD800: read OS_D800, write none) via FUN_bca8 [assumed from initial: CART8,CARTA,CARTBANK.0,CARTBANK.1,CARTBANK.2,CARTBANK.3]
+REALROM sample.error 078f [Bad Instruction] Unable to resolve constructor at 078f (flow from 078d)
+REALROM sample.error 09a9 [Bad Instruction] Unable to resolve constructor at 09a9
+REALROM sample.error 0ea9 [Bad Instruction] Unable to resolve constructor at 0ea9
+REALROM sample.error 0fa9 [Bad Instruction] Unable to resolve constructor at 0fa9
+REALROM sample.error 202d [Bad Instruction] Failed to disassemble at 202d due to conflicting instruction (flow from 202d)
+REALROM sample.error 600d [Bad Instruction] Unable to resolve constructor at 600d
+REALROM sample.error b010 [Bad Instruction] Unable to resolve constructor at b010 (flow from b00f)
+REALROM sample.error b054 [Bad Instruction] Unable to resolve constructor at b054 (flow from b051)
 REALROM sample.error be94 [Bad Instruction] Unable to resolve constructor at be94 (flow from be91)
+REALROM sample.error e620 [Bad Instruction] Unable to resolve constructor at e620 (flow from 80c4)
 REALROM sample.warn bb0f [AtariBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
+REALROM sample.warn f08d [Bad Instruction] Disassembly not permitted within uninitialized memory block (flow from f08d)
+REALROM sample.note 2597 [CopyLoopAnalyzer] copy-shaped loop RAM:002d -> RAM:00d6 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 2609 [CopyLoopAnalyzer] copy-shaped loop RAM:00d6 -> RAM:002d (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 264d [CopyLoopAnalyzer] copy-shaped loop RAM:002d -> RAM:00cd (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note bb7b [CopyLoopAnalyzer] copy-shaped loop RAM:00a5 -> RAM:00a7 (128 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.displaylist bcf6 ANTIC display list, set at bce4 (grm-1.11.12)
 REALROM sample.displaylist bda0 ANTIC display list, set at be4e (grm-1.11.12)

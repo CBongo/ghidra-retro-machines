@@ -225,6 +225,13 @@ four bits at $8000-$9FFF, and bank 0 is there at power-up **[atari800 `src/cartr
 the existing `memory-latch` strategy. The loader picks `atarixl-cart128` from the type. Flight
 Simulator II uses its banks like a disk: it copies 1K blocks of them to RAM and jumps to $E602.
 
+**Cartridges that run from RAM** (`grm-1.11.25`). Such a cartridge can use its banks like a disk. Flight
+Simulator II copies 1K blocks to RAM, some of it under the OS ROM, and jumps there. `AtariBootRun` runs the
+cartridge to find that program. The import then takes the bank state at the jump as `initial_state`, not the
+state at power-up: OS ROM off, bank 14 at $8000. The base memory image always shows `initial_state`, and the
+bank analyzer leaves references into the base image alone, so the two must agree. Changing only the state
+property hides the calls that need another bank. The OS entry names are left out, because RAM is there.
+
 **Choosing the default machine.** Owner ruling 2026-12-22: **default to the 800XL**, `atarixl`. This
 differs from the Apple II, which defaults to its oldest machine. Reuse the `Machine` loader option
 from `grm-1.10.24`:
@@ -265,6 +272,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.8` | `AtariIoCallAnalyzer`: reads the straight line of code before a CIO, SIO or DSKINV call; a field that a loop around the call changes is given as where it starts. Done. |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
 | `grm-1.11.22` | `atarixl-cart128` and `.car` type 14. Done. |
+| `grm-1.11.25` | `initial_state` from the emulated start of a cartridge that copies its program to RAM. Done. |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |
 
 **A2 in detail.** `AbstractDescriptorProgramLoader.realizeBankedWindows` reads the initial state only

@@ -26,6 +26,7 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                      memory, and one where two paths meet (grm-1.11.8)
   - ataribasic.bas   a SAVEd BASIC program that calls machine code in every way USR allows
                      (grm-1.11.9)
+  - ataricartcopy.car a 128K cartridge that runs from RAM it filled (grm-1.11.25)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -314,6 +315,23 @@ def cart128():
     return bytes(rom)
 
 
+def cartcopy():
+    """A 128K cartridge whose program runs from RAM: a page of bank 3 at $E000, under the OS, and one
+    at $2000. $3000 is only cleared."""
+    rom = bytearray(b"\xff" * 0x20000)
+    start = bytes.fromhex(
+        "78" "a9008d0ed4" "a93c8d03d3" "a9fe8d01d3"   # A000 no interrupts, OS off
+        "a9038d00d5" "a200"                           # A010 bank 3
+        "bd00809d00e0" "bd00819d0020"                 # A017 copy
+        "a9009d0030" "e8d0ec" "4c00e0")               # A023 clear; A028 loop; A02B JMP $E000
+    rom[0x1E000:0x1E000 + len(start)] = start
+    rom[0x1E040] = 0x60
+    rom[0x6000:0x6100] = bytes.fromhex("200020" "4c03e0").ljust(256, b"\xea")
+    rom[0x6100:0x6200] = bytes.fromhex("a942" "8580" "60").ljust(256, b"\xea")
+    rom[0x1FFFA:] = word(0xA000) + bytes((0, 0x04)) + word(0xA040)
+    return bytes(rom)
+
+
 def car(kind, rom):
     return b"CART" + kind.to_bytes(4, "big") + sum(rom).to_bytes(4, "big") + bytes(4) + rom
 
@@ -334,6 +352,7 @@ def main():
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
     bankgen.write_bytes(outdir, "ataricart128.car", car(14, cart128()))
+    bankgen.write_bytes(outdir, "ataricartcopy.car", car(14, cartcopy()))
     bankgen.write_bytes(outdir, "ataricartneg.car", car(13, cart16()))
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 

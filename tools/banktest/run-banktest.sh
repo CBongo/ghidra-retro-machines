@@ -1271,6 +1271,7 @@ if selected atari-loader; then
 	run_one ataricart16 "$WORK/atari/ataricart16.car" AtariProgramLoader
 	# grm-1.11.22: 128K bank-switched cartridge; the banks follow stores to $D500-$D5FF.
 	run_one ataricart128 "$WORK/atari/ataricart128.car" AtariProgramLoader
+	run_one ataricartcopy "$WORK/atari/ataricartcopy.car" AtariProgramLoader
 	run_reject ataricartneg "$WORK/atari/ataricartneg.car" AtariProgramLoader \
 		"Unsupported Atari cartridge: cartridge type 13"
 	run_reject atarineg "$WORK/atari/atarineg.xex" AtariProgramLoader \

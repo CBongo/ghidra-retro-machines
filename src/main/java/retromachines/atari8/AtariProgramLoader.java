@@ -18,6 +18,7 @@ package retromachines.atari8;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,15 +33,20 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
 import ghidra.app.util.opinion.Loader;
 import ghidra.framework.model.DomainObject;
+import ghidra.framework.store.LockException;
 import ghidra.program.database.mem.FileBytes;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.Memory;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.mem.MemoryBlockException;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
+import ghidra.util.exception.NotFoundException;
 
 import retromachines.atari8.AtariBinaryFile.Segment;
 import retromachines.atari8.AtariLoadPlan.Init;
@@ -147,15 +153,26 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 
 	/** What this call builds: the machine, and which cartridge windows are filled. */
 	private record Build(String id, boolean cart8000, boolean cartA000, boolean banked,
-			boolean basic) {
+			boolean basic, AtariBootRun.Stage copied) {
 		Build(Machine machine, Parsed parsed) {
-			this(parsed == null ? null : parsed.cart(), machine, parsed != null && parsed.lomem() >= 0);
+			this(machine, parsed, null);
 		}
 
-		private Build(AtariCartridge cart, Machine machine, boolean basic) {
+		/** {@code copied} is the program a cartridge copied to RAM, or null. */
+		Build(Machine machine, Parsed parsed, AtariBootRun.Stage copied) {
+			this(parsed == null ? null : parsed.cart(), machine, parsed != null && parsed.lomem() >= 0,
+				copied);
+		}
+
+		private Build(AtariCartridge cart, Machine machine, boolean basic, AtariBootRun.Stage copied) {
 			this(cart != null && cart.banks() > 0 ? BANKED_ID : machine.id,
 				cart != null && cart.has8000(), cart != null, cart != null && cart.banks() > 0,
-				basic);
+				basic, copied);
+		}
+
+		/** The bank at $8000 in the base memory image. */
+		int homeBank() {
+			return copied == null ? 0 : copied.bank();
 		}
 
 		String mapPath() {
@@ -189,7 +206,9 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 
 	/**
 	 * The descriptor, with its initial bank state changed to show the cartridge or the BASIC ROM, which
-	 * is itself a cartridge on the 400/800.
+	 * is itself a cartridge on the 400/800. When a cartridge copies its program to RAM, the state is
+	 * the one that program was started in: the base memory image shows this state, so the program's
+	 * own calls lead to the right memory (bead grm-1.11.25).
 	 */
 	@Override
 	protected JsonObject loadMap() throws IOException {
@@ -209,6 +228,10 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 					state &= ~(1 << bit);
 				}
 				bit += field.get("bits").getAsInt();
+			}
+			if (build.copied() != null) {
+				state = withField(map, state, "OSROM", build.copied().osRom() ? 1 : 0);
+				state = withField(map, state, "CARTBANK", build.copied().bank());
 			}
 			banking.addProperty("initial_state", state);
 		}
@@ -414,7 +437,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			String name = window.get("name").getAsString();
 			return name.equals("WA000") ? "CART_A000"
 					: name.equals("W8000") && build.cart8000()
-							? build.banked() ? "CART_BANK_0" : "CART_8000" : null;
+							? build.banked() ? "CART_BANK_" + build.homeBank() : "CART_8000" : null;
 		}
 		String ram = null;
 		for (JsonElement e : window.getAsJsonArray("occupants")) {
@@ -439,13 +462,23 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			throw new IOException(problem);
 		}
 		AtariMachineEvidence.Result choice = choose(parsed, settings.options());
-		CURRENT.load(new Build(choice.machine(), parsed), () -> loadFor(program, settings, parsed, choice));
+		AtariBootRun.Stage copied = null;
+		if (parsed.cart() != null && parsed.cart().banks() > 0 && parsed.cart().run() >= 0) {
+			AtariBootRun run = AtariBootRun.run(parsed.cart(), parsed.bytes());
+			copied = run.stage();
+			if (copied == null) {
+				settings.log().appendMsg("The cartridge starts no code that it copied to RAM (" + run.stop() + ")");
+			}
+		}
+		CURRENT.load(new Build(choice.machine(), parsed, copied),
+			() -> loadFor(program, settings, parsed, choice));
 	}
 
 	private void loadFor(Program program, ImporterSettings settings, Parsed parsed,
 			AtariMachineEvidence.Result choice) throws CancelledException, IOException {
 		MessageLog log = settings.log();
 		AtariLoadPlan plan = parsed.plan();
+		Build build = CURRENT.orElse(DEFAULT);
 		Map<String, RomSource> romPaths = readRomPaths(settings);
 		JsonObject map = loadMap();
 		RetroAnalysisDefaults.apply(program, log, getName());
@@ -461,18 +494,24 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			AddressSpace baseSpace = program.getAddressFactory().getDefaultAddressSpace();
 			List<SourceSpan> spans = plan.resident()
 					.stream()
-					.map(r -> new SourceSpan(r.start(), r.length(), r.offset()))
+					.map(r -> new SourceSpan(r.start(), r.length(),
+						r.offset() + (build.banked() && r.start() == 0x8000 ? build.homeBank() * AtariCartridge.HALF : 0)))
 					.toList();
 			List<PrgSlice> slices = new ArrayList<>(planSlices(map, spans, "Atari program"));
 			if (parsed.cart() != null) {
-				addOtherBanks(slices, parsed.cart());
+				addOtherBanks(slices, parsed.cart(), build.homeBank());
 			}
 			List<LoadedSlice> loaded = buildImage(program, settings.provider(), map, gdtMgr, romPaths,
 				slices, !spans.isEmpty(), log);
 			for (Superseded s : plan.superseded()) {
 				keepSuperseded(program, baseSpace, s, log);
 			}
-			applySymbolSets(program, baseSpace, map, settings, log);
+			// With RAM in place of the OS ROM, the ROM's entry points are not there to be named.
+			boolean osRom = build.copied() == null || build.copied().osRom();
+			applySymbolSets(program, baseSpace, map, settings, log,
+				set -> !osRom && set.get("set").getAsString().endsWith("-entries")
+						? "the program replaces the OS ROM with RAM"
+						: null);
 
 			var info = program.getOptions(Program.PROGRAM_INFO);
 			info.setString(MACHINE_EVIDENCE_PROPERTY,
@@ -499,6 +538,9 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			}
 			else if (parsed.cart() != null) {
 				markCartridgeEntries(program, parsed.cart(), loaded, log);
+				if (build.copied() != null) {
+					placeCopies(program, build.copied(), log);
+				}
 			}
 			else if (parsed.lomem() < 0) {
 				markEntries(program, plan, loaded, log);
@@ -534,9 +576,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		return mask;
 	}
 
-	/** The banks that are not at $8000 at power-up; {@link #planSlices} places what is there then. */
-	private static void addOtherBanks(List<PrgSlice> slices, AtariCartridge cart) {
-		for (int bank = 1; bank < cart.banks(); bank++) {
+	/** The banks other than {@code home}, which {@link #planSlices} places. */
+	private static void addOtherBanks(List<PrgSlice> slices, AtariCartridge cart, int home) {
+		for (int bank = 0; bank < cart.banks(); bank++) {
+			if (bank == home) {
+				continue;
+			}
 			slices.add(new PrgSlice(new RamTarget("CART_BANK_" + bank, 0x8000, 0x9FFF, "rom"), 0x8000,
 				AtariCartridge.HALF, cart.offset() + (long) bank * AtariCartridge.HALF));
 		}
@@ -637,7 +682,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			if (cart.diagnostic() && h.at() == 0xBFFA) {
 				continue;
 			}
-			markEntry(program, resolvePrgAddress(program, h.init(), loaded),
+			markEntry(program, initAddress(program, h, loaded),
 				h.at() == 0xBFFA ? "cart_init" : "cart_init_8000",
 				String.format(Locale.ROOT, "Cartridge initialization $%04X (header $%04X), called by the " +
 					"OS at power-up and on every SYSTEM RESET", h.init(), h.at()),
@@ -652,6 +697,102 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 					? "Diagnostic cartridge: the OS jumps to $%04X before it initializes anything"
 					: "Cartridge start $%04X", cart.run()),
 			log);
+	}
+
+	/** An initialization routine at $8000-$9FFF is in the bank that is there at power-up. */
+	private Address initAddress(Program program, AtariCartridge.Header h, List<LoadedSlice> loaded) {
+		AddressSpace first = program.getAddressFactory().getAddressSpace("CART_BANK_0");
+		return first != null && h.init() >= 0x8000 && h.init() < 0xA000 ? first.getAddress(h.init())
+				: resolvePrgAddress(program, h.init(), loaded);
+	}
+
+	/**
+	 * Fills RAM with what a bank-switched cartridge copies there, found by running it (bead
+	 * grm-1.11.25). The cartridge's own jumps lead to that RAM, so it belongs in the same program.
+	 */
+	private void placeCopies(Program program, AtariBootRun.Stage stage, MessageLog log) {
+		List<String> placed = new ArrayList<>();
+		Map<String, String> pieceOf = new HashMap<>();
+		for (AtariBootRun.Copied copy : AtariBootRun.copied(stage)) {
+			try {
+				fillRam(program, copy, pieceOf);
+				placed.add(String.format(Locale.ROOT, "$%04X-$%04X", copy.start(),
+					copy.start() + copy.data().length - 1));
+			}
+			catch (LockException | MemoryAccessException | NotFoundException e) {
+				log.appendMsg(String.format(Locale.ROOT, "Could not place the copy at $%04X: %s",
+					copy.start(), e.getMessage()));
+			}
+		}
+		int entry = stage.entry();
+		String text = String.format(Locale.ROOT,
+			"Start $%04X of the program the cartridge copied to RAM, found by running it", entry);
+		markEntry(program, ramAddress(program, entry), "ram_entry", text, log);
+		log.appendMsg(text + ": " + String.join(", ", placed));
+	}
+
+	/** {@code state} with the bank-state field {@code name} set to {@code value}. */
+	private static int withField(JsonObject map, int state, String name, int value) {
+		int bit = 0;
+		for (JsonElement e : map.getAsJsonObject("banking").getAsJsonArray("state")) {
+			JsonObject field = e.getAsJsonObject();
+			int bits = field.get("bits").getAsInt();
+			if (name.equals(field.get("name").getAsString())) {
+				int mask = ((1 << bits) - 1) << bit;
+				return (state & ~mask) | ((value << bit) & mask);
+			}
+			bit += bits;
+		}
+		return state;
+	}
+
+	/** Where the RAM at {@code offset} is: in its own overlay when a ROM is in front at power-up. */
+	private static Address ramAddress(Program program, int offset) {
+		for (MemoryBlock block : program.getMemory().getBlocks()) {
+			if (block.isOverlay() && block.getName().startsWith("RAM_") &&
+				offset >= block.getStart().getOffset() && offset <= block.getEnd().getOffset()) {
+				return block.getStart().getAddressSpace().getAddress(offset);
+			}
+		}
+		return program.getAddressFactory().getDefaultAddressSpace().getAddress(offset);
+	}
+
+	/** {@code pieceOf} gives the original name of each block that was split off here. */
+	private static void fillRam(Program program, AtariBootRun.Copied copy, Map<String, String> pieceOf)
+			throws LockException, MemoryAccessException, NotFoundException {
+		Memory memory = program.getMemory();
+		int done = 0;
+		while (done < copy.data().length) {
+			Address at = ramAddress(program, copy.start() + done);
+			MemoryBlock block = memory.getBlock(at);
+			if (block == null || block.isInitialized()) {
+				throw new MemoryBlockException("no free RAM at " + at);
+			}
+			String name = pieceOf.getOrDefault(block.getName(), block.getName());
+			if (!at.equals(block.getStart())) {
+				block = splitAt(memory, block, at, name, pieceOf);
+			}
+			int length = (int) Math.min(copy.data().length - done, block.getSize());
+			if (length < block.getSize()) {
+				splitAt(memory, block, at.add(length), name, pieceOf);
+			}
+			memory.convertToInitialized(block, (byte) 0).setComment(
+				"Copied from the cartridge when it starts; found by running it (grm-1.11.25)");
+			memory.setBytes(at, copy.data(), done, length);
+			done += length;
+		}
+	}
+
+	/** Splits {@code block}, and names and returns the part from {@code at} on. */
+	private static MemoryBlock splitAt(Memory memory, MemoryBlock block, Address at, String original,
+			Map<String, String> pieceOf)
+			throws LockException, MemoryAccessException, NotFoundException {
+		memory.split(block, at);
+		MemoryBlock rest = memory.getBlock(at);
+		String name = String.format(Locale.ROOT, "%s_%04X", original, at.getOffset());
+		rest.setName(name);
+		pieceOf.put(name, original);
+		return rest;
 	}
 
 	private void markBootEntries(Program program, Parsed parsed, List<LoadedSlice> loaded,

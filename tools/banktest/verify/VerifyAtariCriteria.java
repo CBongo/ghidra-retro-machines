@@ -327,6 +327,23 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"function and label NMI_handler at $A030");
 	}
 
+	/** ataricartcopy (grm-1.11.25): the RAM a cartridge fills holds its program. */
+	protected void checkCartCopy() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATO1:bytes", "20 00 20".equals(bytesAt(null, 0xE000, 3)) &&
+			"a9 42 85".equals(bytesAt(null, 0x2000, 3)), bytesAt(null, 0xE000, 3));
+		criterion("ATO2:jump", baseRefCount(0xA02B, 0xE000) == 1 &&
+			currentProgram.getListing().getInstructionAt(addr(0xE003)) != null,
+			refsOf(0xA02B));
+		criterion("ATO5:bank", "20 00 20".equals(bytesAt(null, 0x8000, 3)) &&
+			"ff ff".equals(bytesAt("CART_BANK_0", 0x8000, 2)), "bank 3 at $8000, bank 0 in an overlay");
+		criterion("ATO3:call", hasFunctionAt(0x2000), "function at $2000");
+		criterion("ATO4:cleared",
+			!currentProgram.getMemory().getBlock(addr(0x3000)).isInitialized(), "$3000 is only cleared");
+	}
+
 	private void dumpSites(long... sites) {
 		println("=== BANKDUMP BEGIN ===");
 		println("MACHINE " + info("Retro Machines.Atari Machine Evidence"));

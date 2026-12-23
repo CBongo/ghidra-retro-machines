@@ -16,6 +16,7 @@
 package retromachines.atari8;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -60,6 +61,27 @@ public class AtariBootRunTest {
 		assertEquals("[700-77f, 2000-207f, 3000-307f, 2e0-2e1]", file.segments()
 				.stream()
 				.map(s -> Integer.toHexString(s.start()) + "-" + Integer.toHexString(s.end()))
+				.toList()
+				.toString());
+	}
+
+	/** A type 14 cartridge that copies a page of bank 3 to $E000 and to $2000 and clears $3000. */
+	@Test
+	public void aCartridgeRunsWhatItCopied() {
+		byte[] file = new byte[16 + 0x20000];
+		put(file, 0, "43415254" + "0000000e");
+		put(file, 16 + 3 * 0x2000, "ea".repeat(256));
+		put(file, 16 + 0x1E000, "a93c8d03d3" + "a9fe8d01d3" + "a9038d00d5" + "a200" +
+			"bd0080" + "9d00e0" + "9d0020" + "a9009d0030" + "e8d0ef" + "4c00e0");
+		put(file, 16 + 0x1E040, "60");
+		put(file, 16 + 0x1FFFA, "00a0" + "0004" + "40a0");
+		AtariBootRun run = AtariBootRun.run(AtariCartridge.parse(file), file);
+		assertEquals(0xE000, run.stage().entry());
+		assertEquals(3, run.stage().bank());
+		assertFalse(run.stage().osRom());
+		assertEquals("[2000+256, e000+256]", AtariBootRun.copied(run.stage())
+				.stream()
+				.map(c -> Integer.toHexString(c.start()) + "+" + c.data().length)
 				.toList()
 				.toString());
 	}

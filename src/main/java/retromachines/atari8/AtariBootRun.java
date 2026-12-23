@@ -48,6 +48,11 @@ import retromachines.cpu.Nmos6502;
  * program put in VVBLKI and VVBLKD run (bead grm-1.11.26): title screens count time in them. A handler
  * does not start a stage. No other interrupt happens.
  * <p>
+ * <b>Cartridges.</b> A bank-switched cartridge can hold more than fits at its addresses and copy itself
+ * to RAM (bead grm-1.11.25), so it runs the same way: a store to $D500-$D5FF picks the bank at $8000,
+ * and port B can turn the OS ROM off, which leaves RAM at $C000-$CFFF and $D800-$FFFF and the vertical
+ * blank to the program's own vector at $FFFA. A stage there is a block the program wrote.
+ * <p>
  * <b>What stops it.</b> {@code BRK}, an undocumented opcode, an OS routine that is not modelled, or
  * {@value #STEP_BUDGET} instructions. A stage found before then still counts. There is no OS ROM and
  * no exact timing, so a loader that uses the serial hardware directly, or checks for a
@@ -60,6 +65,10 @@ final class AtariBootRun {
 
 	private static final int STEP_BUDGET = 5_000_000;
 	private static final int BLOCK = 128;
+	/** Below are the zero page, the stack and the OS variables. */
+	private static final int FIRST_COPIED = 0x0400;
+	/** This many zeros in a row are cleared memory, not part of a copy. */
+	private static final int CLEARED = 256;
 	private static final int FRAME = 8000;
 	/** How many bytes at an entry address must be unchanged for its code to still be there. */
 	private static final int SAME = 16;
@@ -105,13 +114,21 @@ final class AtariBootRun {
 	 * @param entry where it starts
 	 * @param memory all of memory at that moment
 	 * @param from what put each byte there
+	 * @param bank the cartridge bank at $8000, 0 without a cartridge
+	 * @param osRom whether the OS ROM is on
 	 */
 	// Never compared or hashed.
 	@SuppressWarnings("ArrayRecordComponent")
-	record Stage(int entry, byte[] memory, byte[] from) {
+	record Stage(int entry, byte[] memory, byte[] from, int bank, boolean osRom) {
 	}
 
+	/** Null when a cartridge runs. */
 	private final AtrImage disk;
+	/** The banks of a cartridge, 8K each, or null. The last is also at $A000. */
+	private final byte[] rom;
+	private int bank;
+	private boolean osRom = true;
+	private boolean portData = true;
 	private final byte[] memory = new byte[0x10000];
 	private final byte[] from = new byte[0x10000];
 	private final boolean[] fresh = new boolean[0x10000];
@@ -137,8 +154,9 @@ final class AtariBootRun {
 	private boolean called;
 	private String stop;
 
-	private AtariBootRun(AtrImage disk) {
+	private AtariBootRun(AtrImage disk, byte[] rom) {
 		this.disk = disk;
+		this.rom = rom;
 	}
 
 	/** What happened, one line per event, for tests and diagnosis. */
@@ -158,19 +176,34 @@ final class AtariBootRun {
 
 	/** Runs the boot code of {@code disk}, whose boot sectors are {@code sectors}. */
 	static AtariBootRun run(AtrImage disk, byte[] sectors) {
-		AtariBootRun run = new AtariBootRun(disk);
+		AtariBootRun run = new AtariBootRun(disk, null);
 		AtariBootSectors boot = AtariBootSectors.parse(sectors);
 		run.start(boot, sectors);
-		for (int i = 0; i < STEP_BUDGET && run.stop == null; i++) {
+		return run.run();
+	}
+
+	/** Runs a bank-switched cartridge from {@code file} as the OS does: initialization, then start. */
+	static AtariBootRun run(AtariCartridge cart, byte[] file) {
+		AtariBootRun run =
+			new AtariBootRun(null, Arrays.copyOfRange(file, cart.offset(), cart.offset() + cart.length()));
+		run.setUpOs();
+		run.pokeWord(DOSINI, cart.headers().get(0).init());
+		run.pokeWord(DOSVEC, cart.run());
+		run.cpu.setPc(RETURN);
+		return run.run();
+	}
+
+	private AtariBootRun run() {
+		for (int i = 0; i < STEP_BUDGET && stop == null; i++) {
 			if (i % FRAME == FRAME - 1) {
-				run.verticalBlank();
+				verticalBlank();
 			}
-			run.step();
+			step();
 		}
-		if (run.stop == null) {
-			run.stop = "still running after " + STEP_BUDGET + " instructions";
+		if (stop == null) {
+			stop = "still running after " + STEP_BUDGET + " instructions";
 		}
-		return run;
+		return this;
 	}
 
 	private void start(AtariBootSectors boot, byte[] sectors) {
@@ -188,6 +221,12 @@ final class AtariBootRun {
 		pokeWord(DSCTLN, 128);
 		pokeWord(DOSINI, boot.init());
 		pokeWord(DOSVEC, RETURN);
+		setUpOs();
+		call(boot.entry());
+	}
+
+	/** What the OS leaves in memory and in the CPU. */
+	private void setUpOs() {
 		poke(0x6A, 0xC0); // RAMTOP: 48K, no cartridge
 		pokeWord(0x02E5, 0xBC1F); // MEMTOP
 		pokeWord(0x02E7, 0x0700); // MEMLO
@@ -198,7 +237,6 @@ final class AtariBootRun {
 		Arrays.fill(memory, 0x027C, 0x0288, (byte) 1); // no trigger pressed
 		cpu.setS(0xFF);
 		cpu.setP(0x20);
-		call(boot.entry());
 	}
 
 	private void call(int address) {
@@ -214,7 +252,16 @@ final class AtariBootRun {
 
 	/** Enters the handlers the program installed, as the OS does. */
 	private void verticalBlank() {
-		if (!vblankOn || interrupted >= 0 || cpu.pc() >= 0xC000) {
+		if (!vblankOn || interrupted >= 0 || inOs(cpu.pc())) {
+			return;
+		}
+		if (!osRom) {
+			interrupted = cpu.s();
+			push(cpu.pc() >> 8);
+			push(cpu.pc() & 0xFF);
+			push((cpu.p() & 0xEF) | 0x20);
+			cpu.setP(cpu.p() | 4);
+			cpu.setPc(word(0xFFFA));
 			return;
 		}
 		interrupted = cpu.s();
@@ -249,7 +296,7 @@ final class AtariBootRun {
 			interrupted = -1;
 		}
 		int pc = cpu.pc();
-		if (pc >= 0xC000) {
+		if (inOs(pc)) {
 			callOs(pc);
 			return;
 		}
@@ -257,16 +304,30 @@ final class AtariBootRun {
 			trace.add(String.format(Locale.ROOT, "stage $%04X (%s) after %d reads", pc,
 				from[pc] == DISK ? "read" : "written", reads));
 			Arrays.fill(fresh, false);
-			if (reads > 0) {
+			if (reads > 0 || rom != null) {
 				boolean part = called && stage != null && Arrays.equals(memory, stage.entry,
 					stage.entry + SAME, stage.memory, stage.entry, stage.entry + SAME);
-				stage = new Stage(part ? stage.entry : pc, memory.clone(), from.clone());
+				stage = new Stage(part ? stage.entry : pc, memory.clone(), from.clone(), bank, osRom);
 			}
 		}
-		called = memory[pc] == JSR;
+		called = byteAt(pc) == (JSR & 0xFF);
 		if (!cpu.step()) {
-			stop = String.format(Locale.ROOT, "opcode $%02X at $%04X", memory[pc] & 0xFF, pc);
+			stop = String.format(Locale.ROOT, "opcode $%02X at $%04X", byteAt(pc), pc);
 		}
+	}
+
+	/** Whether an address is not RAM or cartridge: the OS ROM, or the hardware pages. */
+	private boolean inOs(int address) {
+		return address >= 0xC000 && (osRom || (address >= 0xD000 && address < 0xD800));
+	}
+
+	/** Memory as the CPU sees it, without the effects of reading hardware. */
+	private int byteAt(int address) {
+		if (rom != null && address >= 0x8000 && address < 0xC000) {
+			int half = address < 0xA000 ? bank * AtariCartridge.HALF : rom.length - AtariCartridge.HALF;
+			return rom[half + (address & 0x1FFF)] & 0xFF;
+		}
+		return memory[address] & 0xFF;
 	}
 
 	/** Whether {@code pc} is in a run of at least {@value #BLOCK} newly written bytes. */
@@ -276,7 +337,7 @@ final class AtariBootRun {
 			first--;
 		}
 		int last = pc;
-		while (last < 0xBFFF && fresh[last + 1]) {
+		while (last < 0xFFFF && fresh[last + 1]) {
 			last++;
 		}
 		return last - first + 1 >= BLOCK;
@@ -389,7 +450,8 @@ final class AtariBootRun {
 	}
 
 	private void put(int address, byte value, int source) {
-		if (address < 0xC000) {
+		boolean cartridge = rom != null && address >= 0x8000 && address < 0xC000;
+		if (!cartridge && !inOs(address)) {
 			memory[address] = value;
 			from[address] = (byte) source;
 			fresh[address] = true;
@@ -426,7 +488,7 @@ final class AtariBootRun {
 				return pressed() ? 0x21 : 0xFF; // the space bar
 			}
 			if (address < 0xD000 || address >= 0xD800) {
-				return memory[address] & 0xFF;
+				return byteAt(address);
 			}
 			return switch (address) {
 				case 0xD010 -> pressed() ? 0 : 1; // joystick trigger 0
@@ -435,6 +497,7 @@ final class AtariBootRun {
 				case 0xD20A -> random();
 				case 0xD40B -> ++polls / 4 % 131; // VCOUNT
 				case 0xD014, 0xD20E, 0xD20F, 0xD300, 0xD301 -> 0xFF;
+				case 0xD40F -> 0x40; // the interrupt is a vertical blank
 				default -> 0;
 			};
 		}
@@ -454,8 +517,50 @@ final class AtariBootRun {
 			if (address == NMIEN) {
 				vblankOn = (value & 0x40) != 0;
 			}
+			if (rom != null) {
+				if (address >= 0xD500 && address < 0xD600) {
+					bank = value % (rom.length / AtariCartridge.HALF);
+				}
+				if (address == 0xD303) {
+					portData = (value & 4) != 0;
+				}
+				if (address == 0xD301 && portData) {
+					osRom = (value & 1) != 0;
+				}
+			}
 			put(address, (byte) value, CPU);
 		}
+	}
+
+	/** Bytes a cartridge put in RAM, {@code data}, from {@code start} on. */
+	@SuppressWarnings("ArrayRecordComponent") // never compared
+	record Copied(int start, byte[] data) {
+	}
+
+	/**
+	 * What a cartridge copied to RAM by the last stage: blocks of at least {@value #BLOCK} bytes above
+	 * the OS's variables. Memory that was only cleared is left out, and a long stretch of zeros ends a
+	 * block.
+	 */
+	static List<Copied> copied(Stage stage) {
+		List<Copied> blocks = new ArrayList<>();
+		int first = -1;
+		int last = -1; // the last byte that is not zero
+		for (int at = FIRST_COPIED; at <= 0x10000; at++) {
+			boolean written = at < 0x10000 && stage.from[at] != UNTOUCHED;
+			if (first >= 0 && (!written || at - last > CLEARED)) {
+				boolean holdsEntry = stage.entry >= first && stage.entry <= last;
+				if (last - first + 1 >= BLOCK || holdsEntry) {
+					blocks.add(new Copied(first, Arrays.copyOfRange(stage.memory, first, last + 1)));
+				}
+				first = -1;
+			}
+			if (written && stage.memory[at] != 0) {
+				first = first < 0 ? at : first;
+				last = at;
+			}
+		}
+		return blocks;
 	}
 
 	/** The stage as an Atari binary load file with a run address, which the loader already reads. */
