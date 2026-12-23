@@ -110,7 +110,8 @@ final class AtariMachineEvidence {
 			why + ", which shows a 130XE extended bank at $4000-$7FFF");
 	}
 
-	private static short[] finalMemory(AtariLoadPlan plan, byte[] file) {
+	/** Memory when the file has loaded: a byte value, or -1 where nothing was. */
+	static short[] finalMemory(AtariLoadPlan plan, byte[] file) {
 		short[] memory = new short[0x10000];
 		Arrays.fill(memory, (short) -1);
 		for (Run r : plan.resident()) {

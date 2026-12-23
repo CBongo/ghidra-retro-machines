@@ -364,6 +364,22 @@ public class AtariProgramLoaderTest extends AbstractBundledLanguageTest {
 			"5 $02E0-$02E1; RUN $2000", info(p, AtariProgramLoader.SEGMENTS_PROPERTY));
 	}
 
+	/** The last boot stage of both Archons only sets DOSVEC and returns (grm-1.11.33). */
+	@Test
+	public void theStartThatTheRunAddressPutsInDosvecIsMarked() throws Exception {
+		for (int first : new int[] { 0xA9, 0 }) { // LDA #, or data that is not code
+			byte[] file = new Xex()
+					.seg(0x2000, 0xA9, 0x10, 0x85, 0x0A, 0xA9, 0x30, 0x85, 0x0B, 0x60)
+					.seg(0x3010, first, 0x00, 0x60)
+					.vector(RUNAD, 0x2000)
+					.bytes();
+			ProgramDB p = load(file, new MessageLog(), "auto");
+			Address start = p.getAddressFactory().getDefaultAddressSpace().getAddress(0x3010);
+			assertEquals(first != 0, symbolsAt(p, start).contains("start"));
+			assertEquals(first != 0, p.getFunctionManager().getFunctionAt(start) != null);
+		}
+	}
+
 	@Test
 	public void segmentsUnderTheOsGoToTheRamThere() throws Exception {
 		// $CFFE-$CFFF, then $D800: both under the 16K OS ROM on an XL.

@@ -69,7 +69,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * It also loads the boot sectors of a disk, a {@value AtariBootSectors#EXTENSION} member of
  * {@link AtariDiskFileSystem} (bead grm-1.11.5), whose own header gives the addresses: see
  * {@link AtariBootSectors}. The boot continuation is {@code entry}, the initialization routine
- * {@code boot_init}, and an address the boot code stores in DOSVEC is {@code start}.
+ * {@code boot_init}, and an address the boot code stores in DOSVEC is {@code start}. So is one that
+ * the code at a run address stores there (bead grm-1.11.33).
  * <p>
  * And it loads cartridges (beads grm-1.11.11 and grm-1.11.22, {@link AtariCartridge}): standard 8K
  * and 16K ones, raw or {@code .car}, and the 128K bank-switched {@code .car} type 14, which has a
@@ -565,7 +566,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 				}
 			}
 			else if (parsed.lomem() < 0) {
-				markEntries(program, plan, loaded, log);
+				markEntries(program, parsed, loaded, log);
 			}
 			if (choice.machine() == Machine.XE) {
 				warnBankedSegments(program, parsed, loaded, log);
@@ -850,8 +851,9 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			log);
 	}
 
-	private void markEntries(Program program, AtariLoadPlan plan, List<LoadedSlice> loaded,
+	private void markEntries(Program program, Parsed parsed, List<LoadedSlice> loaded,
 			MessageLog log) {
+		AtariLoadPlan plan = parsed.plan();
 		int number = 0;
 		for (Init init : plan.inits()) {
 			number++;
@@ -873,6 +875,18 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			String.format(Locale.ROOT, "Run address $%04X%s", plan.run(), plan.runGuessed()
 					? ", the start of the first segment: the file never writes RUNAD ($02E0)" : ""),
 			log);
+		// The run address can be an initialization routine only, as the last boot stage of both Archons
+		// is: it sets DOSVEC and returns (bead grm-1.11.33).
+		short[] memory = AtariMachineEvidence.finalMemory(plan, parsed.bytes());
+		int start = AtariMachineEvidence.vectorSetTo(memory, plan.run(), DOSVEC);
+		if (start >= 0 && start != plan.run() && AtariMachineEvidence.startsWithCode(memory, start)) {
+			markEntry(program, resolvePrgAddress(program, start, loaded), "start",
+				String.format(Locale.ROOT,
+					"Start $%04X, which the code at the run address puts in DOSVEC ($0A): the OS jumps " +
+						"there after a boot and after every SYSTEM RESET",
+					start),
+				log);
+		}
 	}
 
 	/** Labels, bookmarks and makes a function at {@code addr}, once however many calls name it. */
