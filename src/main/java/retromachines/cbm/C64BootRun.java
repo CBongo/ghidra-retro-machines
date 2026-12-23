@@ -91,6 +91,10 @@ final class C64BootRun implements Nmos6502.Bus {
 	private static final int LOAD_DONE = 0xF5A9;
 	private static final int KEY_WAIT = 0xE5CD;
 	private static final int GETIN = 0xF13E;
+	private static final int GETIN_JUMP = 0xFFE4;
+	private static final int GETIN_VECTOR = 0x32A;
+	/** The current input device; 0 is the keyboard. */
+	private static final int INPUT_DEVICE = 0x99;
 	private static final int CHRGET_ROM = 0xE3A2;
 	private static final int CHRGET = 0x73;
 	private static final int CHRGET_LENGTH = 24;
@@ -111,7 +115,7 @@ final class C64BootRun implements Nmos6502.Bus {
 	private static final int SERIAL_OUT = 0x38;
 	private static final String TYPED = "LOAD\"*\",8,1\rRUN\r";
 	private static final int SPIN_LIMIT = 2_000_000;
-	private static final int KEY_POLL_LIMIT = 20_000;
+	private static final int KEY_POLL_LIMIT = 100_000;
 	/** Smaller written runs are a program patching itself, not a new piece of code. */
 	private static final int MIN_WRITTEN_RUN = 32;
 	/** The average 6502 instruction takes a little under four cycles. */
@@ -534,8 +538,8 @@ final class C64BootRun implements Nmos6502.Bus {
 				ram[KEY_BUFFER] = (byte) TYPED.charAt(typed++);
 				ram[KEY_COUNT] = 1;
 			}
-			case GETIN -> {
-				if (programStarted && !inRom && ram[KEY_COUNT] == 0 && ++keyPolls > KEY_POLL_LIMIT) {
+			case GETIN, GETIN_JUMP -> {
+				if (isKeyPoll() && ++keyPolls > KEY_POLL_LIMIT) {
 					stop = "the program waits for a key";
 				}
 			}
@@ -556,6 +560,16 @@ final class C64BootRun implements Nmos6502.Bus {
 				// not a place the run watches
 			}
 		}
+	}
+
+	/**
+	 * The program itself, not BASIC or an interrupt handler, asks the KERNAL for a key and there is
+	 * none. GETIN also reads files, so the input device counts.
+	 */
+	private boolean isKeyPoll() {
+		int vector = ram[GETIN_VECTOR] & 0xFF | (ram[GETIN_VECTOR + 1] & 0xFF) << 8;
+		return programStarted && !inRom && handlerStack < 0 && ram[KEY_COUNT] == 0 &&
+			ram[INPUT_DEVICE] == 0 && vector == GETIN;
 	}
 
 	private String fileName() {
@@ -615,6 +629,7 @@ final class C64BootRun implements Nmos6502.Bus {
 			Arrays.copyOfRange(ram, entry, Math.min(entry + ENTRY_BYTES, ram.length))));
 		Arrays.fill(written, false);
 		Arrays.fill(loaded, false);
+		keyPolls = 0;
 	}
 
 	// ------------------------------------------------------------------

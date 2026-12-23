@@ -169,6 +169,26 @@ public class C64BootRunTest {
 		assertTrue(r.stop(), r.stop().contains("waiting in a loop at $08"));
 	}
 
+	/** GETIN by its jump table entry, as programs call it, and directly (grm-5c93.10). */
+	@Test
+	public void aKeyWaitIsNamed() throws IOException {
+		for (int[] getin : new int[][] { { 0xE4, 0xFF }, { 0x3E, 0xF1 } }) {
+			// 080D: JSR GETIN / BEQ $080D / BRK
+			C64BootRun.Result r = machine(sysDisk(0x20, getin[0], getin[1], 0xF0, 0xFB, 0x00)).run(99,
+				C64BootRun.DEFAULT_STEPS);
+			assertEquals("the program waits for a key", r.stop());
+		}
+	}
+
+	/** The same calls with input from a device other than the keyboard are not a wait for a key. */
+	@Test
+	public void readingAFileThroughGetinIsNotAKeyWait() throws IOException {
+		// 080D: LDA #2 / STA $99 / JSR $FFE4 / JMP $0811, with $99 = 2 (RS-232, always empty)
+		C64BootRun.Result r = machine(sysDisk(0xA9, 0x02, 0x85, 0x99, 0x20, 0xE4, 0xFF, 0x4C, 0x11,
+			0x08)).run(99, 20_000_000);
+		assertTrue(r.stop(), r.stop().contains("instruction budget"));
+	}
+
 	/** A file loaded over the IRQ vector starts itself: there the handler is where it went on. */
 	@Test
 	public void aFileOverTheIrqVectorTakesOver() throws IOException {
