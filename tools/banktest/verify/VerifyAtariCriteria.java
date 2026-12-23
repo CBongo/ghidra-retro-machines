@@ -135,6 +135,19 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATH2:middleStage", "a9 06 8d 0a 03".equalsIgnoreCase(middle), middle);
 	}
 
+	/** atariirqtest (grm-1.11.24): the two handlers are functions; the timer count is not code. */
+	protected void checkInterrupts() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATI1:setvbv", hasFunctionAt(0x2100) && hasSymbol(0x2100, "VVBLKD_handler"),
+			"function and label VVBLKD_handler at $2100");
+		criterion("ATI2:stored", hasFunctionAt(0x2120) && hasSymbol(0x2120, "VDSLST_handler"),
+			"function and label VDSLST_handler at $2120");
+		criterion("ATI3:timer", currentProgram.getListing().getInstructionAt(addr(0x2130)) == null,
+			"no code at $2130, which SETVBV only stores as a timer count");
+	}
+
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */
 	protected void checkCart8() {
 		println("=== BANKDUMP BEGIN ===");

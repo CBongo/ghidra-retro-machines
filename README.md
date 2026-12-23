@@ -85,7 +85,8 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 
 **Atari 8-bit** (epic `grm-1.11`; design in [docs/atari8-memory-map.md](docs/atari8-memory-map.md)):
 `$D301` bank switching is tracked on the XL/XE and 130XE, so references resolve to the ROM or RAM
-that is switched in; on a 400/800 nothing is banked.
+that is switched in; on a 400/800 nothing is banked. Interrupt handlers set through `SETVBV` or by
+storing constants in the OS vectors at `$0200-$0229` become functions.
 Disk images (`.atr`, and `.xfd` in the standard sizes) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
 member `BOOTSECTORS.boot`, with or without a file system; the program that

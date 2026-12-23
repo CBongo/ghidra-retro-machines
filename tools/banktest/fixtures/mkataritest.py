@@ -17,6 +17,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                    one reached only by a JSR from the boot continuation (grm-1.11.5). It waits for
                    the trigger, reads sector 5 to $2000 through DSKINV and jumps there; that reads
                    sector 6 to $3000 through SIOV and jumps there (grm-1.11.21)
+  - atariirqtest.xex interrupt handlers installed through SETVBV and by storing a vector
+                     (grm-1.11.24), and a timer that must not become code
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -151,6 +153,18 @@ def bootdisk():
     return (b"\x96\x02" + word(len(body) // 16) + word(128)).ljust(16, b"\0") + body
 
 
+def irqtest():
+    """Runs at $2000. $2130 holds bytes that would decode as code but only a timer count names."""
+    code = bytes.fromhex(
+        "a000" "a221" "a907" "205ce4"      # 2000 SETVBV: VVBLKD = $2100
+        "a920" "8d0002" "a921" "8d0102"    # 2009 VDSLST = $2120
+        "a030" "a221" "a901" "205ce4"      # 2013 SETVBV: timer 1 = $2130
+        "4c1c20")                          # 201C JMP $201C
+    return (MARKER + seg(0x2000, code) + seg(0x2100, bytes.fromhex("e680" "4c62e4")) +
+            seg(0x2120, bytes.fromhex("48" "a934" "8d18d0" "68" "40")) +
+            seg(0x2130, bytes.fromhex("a90060")) + seg(RUNAD, word(0x2000)))
+
+
 def cart8():
     rom = bytearray(0x2000)
     rom[0:7] = bytes.fromhex("2010a04c00a0ea")   # A000 JSR $A010 / JMP $A000
@@ -184,6 +198,7 @@ def main():
     bankgen.write_bytes(outdir, "atrtest.atr", atrdisk([
         ("README.TXT", b"NOT A PROGRAM\x9b" * 40), ("ATRTEST.XEX", xextest())]))
     bankgen.write_bytes(outdir, "atrboot.atr", bootdisk())
+    bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
     bankgen.write_bytes(outdir, "ataricartneg.car", car(14, cart16()))

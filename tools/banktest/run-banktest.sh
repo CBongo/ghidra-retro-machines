@@ -1261,6 +1261,8 @@ if selected atari-loader; then
 	# grm-1.11.5: a boot disk with no file system: its boot sectors, and (grm-1.11.21) the
 	# program its boot loader reads. Two programs, so the dump holds both.
 	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariProgramLoader "-recursive"
+	# grm-1.11.24: interrupt handlers from SETVBV and stored vectors.
+	run_one atariirqtest "$WORK/atari/atariirqtest.xex" AtariProgramLoader
 	# grm-1.11.11: standard cartridges, raw and in a .car, and a bank-switched type refused.
 	run_one ataricart8 "$WORK/atari/ataricart8.rom" AtariProgramLoader
 	run_one ataricart16 "$WORK/atari/ataricart16.car" AtariProgramLoader
