@@ -164,6 +164,13 @@ public class AtariRealRomDump extends GhidraScript {
 		println("REALROM machine " + info.getString("Retro Machines.Atari Machine Evidence", "-"));
 		println("REALROM segments " + info.getString("Retro Machines.Atari Segments", "-"));
 		println("REALROM handlers " + info.getString("Retro Machines.Async Entry Points", "-"));
+		// What AtariDiskBootLoader records (platform atari8-boot, grm-1.11.31).
+		for (String key : List.of("Boot.Stages", "Boot.Stop")) {
+			String value = info.getString("EMUSTATE." + key, null);
+			if (value != null) {
+				println("REALROM " + key + " " + value);
+			}
+		}
 		for (String line : blocks) {
 			println("REALROM " + line);
 		}

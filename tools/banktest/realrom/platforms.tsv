@@ -10,3 +10,4 @@ c64-vsf	GRM_C64_VSF_DIR	vsf	.vsf	C64VsfSnapshotLoader	C64VsfRealRomDump.java	-	n
 c64-boot	GRM_C64_ROM_DIR	d64,g64	.d64	C64DiskBootLoader	C64VsfRealRomDump.java	-	no	no	c64-loader
 apple2	GRM_APPLE2_ROM_DIR	zip	.bin	AppleProgramLoader	Apple2RealRomDump.java	-	no	no	apple-loader
 atari8	GRM_ATARI8_ROM_DIR	atr,xfd,atx,cas,bas,com,xex,exe,car,rom	.boot	AtariProgramLoader	AtariRealRomDump.java	-	no	no	atari-loader
+atari8-boot	GRM_ATARI8_ROM_DIR	atr,xfd,atx,cas	.atx	AtariDiskBootLoader	AtariRealRomDump.java	-	no	no	atari-loader

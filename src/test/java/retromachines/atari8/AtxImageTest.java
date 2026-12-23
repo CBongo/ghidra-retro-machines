@@ -154,6 +154,19 @@ public class AtxImageTest {
 		}
 	}
 
+	/** The OS asks again after an error, and finds the good copy: Archon II makes its key from both reads. */
+	@Test
+	public void theOsRetriesABadRead() {
+		String read = "a9048d0a03a9008d0403a9%s8d05032053e4"; // sector 4
+		String boot = "000100070607" + String.format(read, "40") + "30fe" + String.format(read, "20") +
+			"30fe" + "4c0020";
+		AtrImage image = AtrImage.of(atx(track(0, List.of(sector(1, 0, boot), sector(4, 0, "4c0020"),
+			sector(4, 0x08, "77")), -1)));
+		AtariBootRun run = AtariBootRun.run(image, AtariBootSectors.recover(image));
+		assertEquals(0x2000, run.stage().entry());
+		assertEquals("not the bad copy's $77", 0x4C, run.stage().memory()[0x2000]);
+	}
+
 	@Test
 	public void theBestCopyIsNotShared() {
 		AtrImage disk = AtrImage.of(atx(track(0, List.of(sector(1, 0, "0102")), -1)));

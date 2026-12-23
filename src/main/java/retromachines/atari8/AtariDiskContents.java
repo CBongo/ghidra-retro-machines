@@ -85,10 +85,13 @@ record AtariDiskContents(AtrImage disk, AtariTape tape, List<Member> members, Li
 				: new AtariDiskContents(null, tape, List.copyOf(members), tape.problems());
 	}
 
-	/** Boots the image up to stage number {@code maxStages}; {@link #bootSectors} must not be null. */
-	AtariBootRun boot(int maxStages) {
-		return tape != null ? AtariBootRun.run(tape, bootSectors(), maxStages)
-				: AtariBootRun.run(disk, bootSectors(), maxStages);
+	/**
+	 * Boots the image up to stage number {@code maxStages}, on a machine with the OS ROM {@code os}, or
+	 * null; {@link #bootSectors} must not be null.
+	 */
+	AtariBootRun boot(int maxStages, AtariOsRom os) {
+		return tape != null ? AtariBootRun.run(tape, bootSectors(), maxStages, os)
+				: AtariBootRun.run(disk, bootSectors(), maxStages, os);
 	}
 
 	/** The sectors or records it boots from, or null when it is not bootable. */
@@ -107,7 +110,7 @@ record AtariDiskContents(AtrImage disk, AtariTape tape, List<Member> members, Li
 		if (boot == null || members.stream().anyMatch(m -> m.name().equals("DOS.SYS"))) {
 			return this;
 		}
-		AtariBootRun run = boot(Integer.MAX_VALUE);
+		AtariBootRun run = boot(Integer.MAX_VALUE, null);
 		List<String> notes = new ArrayList<>(problems);
 		if (run.stage() == null) {
 			notes.add("no later boot stage found: " + run.stop());

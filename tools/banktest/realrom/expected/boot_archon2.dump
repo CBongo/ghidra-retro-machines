@@ -1,0 +1,177 @@
+=== REALROM BEGIN ===
+REALROM program boot_archon2.atx
+REALROM sha256 18d34d03a507c349e4a3ea1a7c07c1281bbe73be41143ce7f50ce8ebc90e70e8
+REALROM map machines/atari800.map
+REALROM machine Atari 400/800: the OS ROM given is the 10K one of a 400/800
+REALROM segments 1 $0400-$BFFF; 2 $02E0-$02E1; RUN $49E4
+REALROM handlers 4f4b 5068 b75b b73b 8d48 997f 4a45 ebec
+REALROM Boot.Stages 3
+REALROM Boot.Stop stopped where stage 3 begins, as asked
+REALROM block ANTIC d400-d4ff overlay=false file=false
+REALROM block CART_8000 8000-9fff overlay=true file=false
+REALROM block CART_A000 a000-bfff overlay=true file=false
+REALROM block CCTL d500-d5ff overlay=false file=false
+REALROM block COPY_031a 031a-0328 overlay=false file=false
+REALROM block DCB 0300-030b overlay=false file=false
+REALROM block EXP_C000 c000-cfff overlay=false file=false
+REALROM block GTIA d000-d0ff overlay=false file=false
+REALROM block IOCBS 0340-03bf overlay=false file=false
+REALROM block OS d800-ffff overlay=false file=true
+REALROM block OS_PAGE2_0200 0200-02df overlay=false file=false
+REALROM block OS_PAGE2_02E2 02e2-02ff overlay=false file=false
+REALROM block OS_PAGE3 030c-0319 overlay=false file=false
+REALROM block OS_PAGE3_0329 0329-033f overlay=false file=false
+REALROM block OS_PAGE3_HI_03C0 03c0-03ff overlay=false file=false
+REALROM block PBI_D1 d100-d1ff overlay=false file=false
+REALROM block PBI_D6 d600-d7ff overlay=false file=false
+REALROM block PIA d300-d3ff overlay=false file=false
+REALROM block POKEY d200-d2ff overlay=false file=false
+REALROM block PRG_02E0 02e0-02e1 overlay=false file=true
+REALROM block PRG_0400 0400-06ff overlay=false file=true
+REALROM block PRG_0700 0700-7fff overlay=false file=true
+REALROM block PRG_8000 8000-9fff overlay=false file=true
+REALROM block PRG_A000 a000-bfff overlay=false file=true
+REALROM block STACK 0100-01ff overlay=false file=false
+REALROM block ZEROPAGE 0000-00ff overlay=false file=false
+REALROM count blocks.total 26
+REALROM count instructions 12698
+REALROM count functions 413
+REALROM count loaded.bytes 58370
+REALROM count loaded.undefinedBytes 29884
+REALROM count hardware.refs.D0xx 51
+REALROM count hardware.refs.D2xx 110
+REALROM count hardware.refs.D3xx 19
+REALROM count hardware.refs.D4xx 28
+REALROM count bankComments 0
+REALROM count errors 3
+REALROM count warnings 1
+REALROM count notes 21
+REALROM count atariText 7
+REALROM count symbols 231
+REALROM sample.entry 49e4 entry
+REALROM sample.entry 4a45 VVBLKD_handler_4a45
+REALROM sample.entry 4f4b VDSLST_handler
+REALROM sample.entry 5068 VVBLKD_handler
+REALROM sample.entry 8d48 VVBLKD_handler_8d48
+REALROM sample.entry 997f VVBLKD_handler_997f
+REALROM sample.entry b73b VDSLST_handler_b73b
+REALROM sample.entry b75b VKEYBD_handler
+REALROM sample.entry d800 AFP
+REALROM sample.entry d8e6 FASC
+REALROM sample.entry d9aa IFP
+REALROM sample.entry d9d2 FPI
+REALROM sample.entry da44 ZFR0
+REALROM sample.entry da46 ZF1
+REALROM sample.entry da60 FSUB
+REALROM sample.entry da66 FADD
+REALROM sample.entry dadb FMUL
+REALROM sample.entry db28 FDIV
+REALROM sample.entry dd40 PLYEVL
+REALROM sample.entry dd89 FLD0R
+REALROM sample.entry dd8d FLD0P
+REALROM sample.entry dd98 FLD1R
+REALROM sample.entry dd9c PLD1P
+REALROM sample.entry dda7 FST0R
+REALROM sample.entry ddab FST0P
+REALROM sample.entry ddb6 FMOVE
+REALROM sample.entry ddc0 EXP
+REALROM sample.entry ddcc EXP10
+REALROM sample.entry decd LOG
+REALROM sample.entry ded1 LOG10
+REALROM sample.entry e450 DISKIV
+REALROM sample.entry e453 DSKINV
+REALROM sample.entry e456 CIOV
+REALROM sample.entry e459 SIOV
+REALROM sample.entry e45c SETVBV
+REALROM sample.entry e45f SYSVBV
+REALROM sample.entry e462 XITVBV
+REALROM sample.entry e465 SIOINV
+REALROM sample.entry e468 SENDEV
+REALROM sample.entry e46b INTINV
+REALROM sample.entry e46e CIOINV
+REALROM sample.entry e471 BLKBDV
+REALROM sample.entry e474 WARMSV
+REALROM sample.entry e477 COLDSV
+REALROM sample.entry e47a RBLOKV
+REALROM sample.entry e47d CSOPIV
+REALROM sample.entry ebec CDTMA1_handler
+REALROM sample.error 088d [Bad Instruction] Unable to resolve constructor at 088d
+REALROM sample.error 4c4a [Bad Instruction] Failed to disassemble at 4c4a due to conflicting instruction at 4c4c (flow from 4c49)
+REALROM sample.error 4e7c [Bad Instruction] Unable to resolve constructor at 4e7c (flow from 4e7b)
+REALROM sample.warn 5792 [CopyLoopAnalyzer] copy-shaped loop RAM:00b9 -> RAM:00b7 could not be bounded; not applied
+REALROM sample.note 031a [CopyLoopAnalyzer] run-from-elsewhere copy of RAM:f0e3; initialized in place as COPY_031a
+REALROM sample.note 0506 [Boot stage] stage 1: code written by the program, at $0506 (32 sectors read so far)
+REALROM sample.note 0cee [Boot stage] stage 2: code written by the program, at $0CEE (32 sectors read so far)
+REALROM sample.note 49e4 [Boot stage] stage 3: code written by the program, at $49E4 (292 sectors read so far)
+REALROM sample.note 4d0f [CopyLoopAnalyzer] copy-shaped loop RAM:5035 -> RAM:02c4 (5 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 5014 [CopyLoopAnalyzer] copy-shaped loop RAM:00b9 -> RAM:00b7 (21 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 5509 [CopyLoopAnalyzer] copy-shaped loop RAM:00b7 -> RAM:00b9 (16 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 5586 [CopyLoopAnalyzer] copy-shaped loop RAM:4a72 -> RAM:02c4 (5 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 586d [CopyLoopAnalyzer] copy-shaped loop RAM:5878 -> RAM:00bb (16 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note 9739 [CopyLoopAnalyzer] copy-shaped loop RAM:4a72 -> RAM:02c4 (5 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note dc62 [CopyLoopAnalyzer] copy-shaped loop RAM:00d4 -> RAM:00d5 (11 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note dd28 [CopyLoopAnalyzer] copy-shaped loop RAM:00e0 -> RAM:00e6 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note dd34 [CopyLoopAnalyzer] copy-shaped loop RAM:00d4 -> RAM:00da (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note dd8d [CopyLoopAnalyzer] copy-shaped loop RAM:00fc -> RAM:00d4 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note dd9c [CopyLoopAnalyzer] copy-shaped loop RAM:00fc -> RAM:00e0 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note ddab [CopyLoopAnalyzer] copy-shaped loop RAM:00d4 -> RAM:00fc (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note ddb6 [CopyLoopAnalyzer] copy-shaped loop RAM:00d4 -> RAM:00e0 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note f17b [CopyLoopAnalyzer] copy-shaped loop RAM:e480 -> RAM:0200 (38 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note f18a [CopyLoopAnalyzer] copy loop (no jump into the copy; its bytes decode as a subroutine) -> COPY_031a: 15 bytes RAM:f0e3 -> RAM:031a; disassembled as code
+REALROM sample.note f30e [CopyLoopAnalyzer] copy-shaped loop RAM:0400 -> RAM:0240 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note f32d [CopyLoopAnalyzer] copy-shaped loop RAM:0400 -> RAM:0004 (128 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.ioCall ee2c -
+REALROM sample.ioCall f0ce -
+REALROM sample.ioCall f1d3 CIO OPEN #0: <name>, read and write
+REALROM sample.ioCall f2e7 Disk D1: status
+REALROM sample.ioCall f399 CIO PUT RECORD #0
+REALROM sample.ioCall f3ae Disk D1: read
+REALROM sample.atariText 0e1e AtasciiString 3
+REALROM sample.atariText 0fa6 AtasciiString 20
+REALROM sample.atariText 0fda AtasciiString 16
+REALROM sample.atariText ba20 AtasciiString 39
+REALROM sample.atariText f0f3 AtasciiString 26
+REALROM sample.atariText f10d AtasciiString 11
+REALROM sample.atariText f118 AtasciiString 3
+REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
+REALROM sample.symbol 0506 boot_stage_1 IMPORTED primary=true
+REALROM sample.symbol 0cee boot_stage_2 IMPORTED primary=true
+REALROM sample.symbol 49e4 entry IMPORTED primary=true
+REALROM sample.symbol 50b5 switch USER_DEFINED primary=true
+REALROM sample.symbol 50b8 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 50b8 case_3 USER_DEFINED primary=false
+REALROM sample.symbol 50b8 case_4 USER_DEFINED primary=false
+REALROM sample.symbol 50d0 case_1 USER_DEFINED primary=true
+REALROM sample.symbol 50d0 case_2 USER_DEFINED primary=false
+REALROM sample.symbol 9350 switch USER_DEFINED primary=true
+REALROM sample.symbol 9353 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 935d case_1 USER_DEFINED primary=true
+REALROM sample.symbol 9363 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 9363 case_4 USER_DEFINED primary=false
+REALROM sample.symbol 936d case_5 USER_DEFINED primary=true
+REALROM sample.symbol 9377 case_3 USER_DEFINED primary=true
+REALROM sample.symbol a2b0 switch USER_DEFINED primary=true
+REALROM sample.symbol a2b4 case_19 USER_DEFINED primary=true
+REALROM sample.symbol a2c0 case_11 USER_DEFINED primary=true
+REALROM sample.symbol a2db case_0 USER_DEFINED primary=true
+REALROM sample.symbol a2db case_10 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_12 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_13 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_14 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_15 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_18 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_4 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_6 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_7 USER_DEFINED primary=false
+REALROM sample.symbol a2db case_8 USER_DEFINED primary=false
+REALROM sample.symbol a3c4 case_3 USER_DEFINED primary=true
+REALROM sample.symbol a41d case_16 USER_DEFINED primary=true
+REALROM sample.symbol a485 case_1 USER_DEFINED primary=true
+REALROM sample.symbol a485 case_9 USER_DEFINED primary=false
+REALROM sample.symbol a5b4 case_5 USER_DEFINED primary=true
+REALROM sample.symbol a696 case_17 USER_DEFINED primary=true
+REALROM sample.symbol a717 case_2 USER_DEFINED primary=true
+REALROM sample.symbol b3bd switch USER_DEFINED primary=true
+REALROM sample.symbol b3c0 case_0 USER_DEFINED primary=true
+REALROM sample.symbol.truncated 40 of 93
+=== REALROM END ===

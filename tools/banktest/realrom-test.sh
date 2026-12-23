@@ -1545,7 +1545,7 @@ n_pass=0; n_fail=0; n_skip=0; n_bless=0; n_filtered=0
 # by the solo import and the batched import (bead grm-x4y1.3), so the two cannot drift: a batch
 # is "the solo invocation with several -import args", and nothing else may differ.
 rr_headless_args() {
-	local opts="$1" word
+	local opts="$1" word copy
 	if [ -z "$ROM_LOADER" ] || [ -z "$ROM_DUMP_SCRIPT" ]; then
 		echo "ERROR: realrom-test.sh: empty loader/dump script for platform '$PLATFORM'" \
 			"(loader='$ROM_LOADER' dump='$ROM_DUMP_SCRIPT') -- a runner bug, aborting (grm-fumc)." >&2
@@ -1556,7 +1556,15 @@ rr_headless_args() {
 	# the file that environment variable names (missing_opt_file has checked it).
 	for word in $opts; do
 		case "$word" in
-			@*) word="${word#@}"; RR_ARGS+=("$(native "${!word}")") ;;
+			@*)
+				# A copy under a safe name, as for the ROMs: analyzeHeadless.bat chokes on
+				# parentheses and spaces. The base name stays, because a loader may record it.
+				word="${word#@}"
+				copy="$WORK/$word/$(sanitize "$(basename "${!word}")")"
+				mkdir -p "$WORK/$word"
+				cp -f "${!word}" "$copy"
+				RR_ARGS+=("$(native "$copy")")
+				;;
 			*) RR_ARGS+=("$word") ;;
 		esac
 	done

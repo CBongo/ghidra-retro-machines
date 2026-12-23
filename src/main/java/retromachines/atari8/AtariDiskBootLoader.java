@@ -15,7 +15,9 @@
  */
 package retromachines.atari8;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -40,7 +42,7 @@ import retromachines.support.OptionTooltip;
 /**
  * Loader for an Atari disk image that boots the disk and imports memory as it is where a chosen stage
  * begins (bead grm-1.11.15), as {@link retromachines.cbm.C64DiskBootLoader} does for the C64. {@link
- * AtariBootRun} does the run and defines a stage. It needs no OS ROM. The memory goes to {@link
+ * AtariBootRun} does the run and defines a stage. The memory goes to {@link
  * AtariProgramLoader} as the binary load file {@link AtariBootRun#toLoadFile} makes, so the machine
  * options and the rest are the same there.
  *
@@ -52,12 +54,15 @@ import retromachines.support.OptionTooltip;
  *
  * <p><b>Options.</b> {@value #STAGES_OPTION}: stop where this stage begins, 0 to go as far as the run
  * can. When there are fewer stages than asked for, the last one is imported and the stop reason says
- * why no more came.
+ * why no more came. {@value AtariProgramLoader#OS_ROM_OPTION}: not needed, but the disk is booted with
+ * the ROM when it is given (bead grm-1.11.31), as well as the ROM's block filled. Some programs, both
+ * Archon disks among them, look at the OS and go no further without it.
  *
  * <p><b>Annotations.</b> Every stage is a bookmark (category {@value #STAGE_CATEGORY}) where it began.
  * When the code there is still what ran, it also gets a comment, a label and a function. Program Info
  * has {@code EMUSTATE.Source} ({@code disk-boot}), {@code EMUSTATE.Boot.Stages} (how many), {@code
- * EMUSTATE.Boot.Stage<nn>} and {@code EMUSTATE.Boot.Stop} (why the run ended).
+ * EMUSTATE.Boot.Stage<nn>} and {@code EMUSTATE.Boot.Stop} (why the run ended), and {@code
+ * EMUSTATE.Boot.OsRom} when there was one.
  */
 public class AtariDiskBootLoader extends AtariProgramLoader {
 
@@ -114,7 +119,8 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 				.commandLineArgument(STAGES_ARG)
 				.description(OptionTooltip.of("Boot the disk or tape and stop where this stage begins (a jump " +
 					"into code read from it, or into a block the program wrote); 0 goes on to " +
-					"the last one that can be reached.", STAGES_ARG + " <n>"))
+					"the last one that can be reached. With an OS ROM path, the program finds that ROM " +
+					"when it looks for the OS.", STAGES_ARG + " <n>"))
 				.build());
 		options.addAll(super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 			mirrorFsLayout));
@@ -145,7 +151,12 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 		if (disk == null) {
 			throw new IOException("Not a bootable Atari disk or tape image");
 		}
-		AtariBootRun run = disk.boot(stages == 0 ? Integer.MAX_VALUE : stages);
+		File os = osRomFile(options);
+		if (os != null && !os.isFile()) {
+			throw new IOException(OS_ROM_OPTION + ": file not found: " + os);
+		}
+		AtariBootRun run = disk.boot(stages == 0 ? Integer.MAX_VALUE : stages,
+			os == null ? null : new AtariOsRom(Files.readAllBytes(os.toPath())));
 		if (run.stage() == null) {
 			throw new IOException("The boot sectors start nothing that they read (" + run.stop() +
 				"). To see the boot sectors, open the image as a file system and import " +
@@ -180,6 +191,10 @@ public class AtariDiskBootLoader extends AtariProgramLoader {
 		info.setString(EmuState.SOURCE, "disk-boot");
 		info.setString(EmuState.PREFIX + "Boot.Stages", Integer.toString(run.begun().size()));
 		info.setString(EmuState.PREFIX + "Boot.Stop", run.stop());
+		File os = osRomFile(settings.options());
+		if (os != null) {
+			info.setString(EmuState.PREFIX + "Boot.OsRom", os.getName());
+		}
 		int n = 0;
 		for (AtariBootRun.Begun stage : run.begun()) {
 			n++;

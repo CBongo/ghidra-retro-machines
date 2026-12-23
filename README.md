@@ -109,7 +109,10 @@ call the OS and for ones that drive the serial port themselves. The run also act
 triggers and push joysticks, to get past title and sign-in screens. A cassette image (`.cas`) with standard records
 opens the same way: its files are `FILE01` and so on, and a boot tape has the two boot members too. Tapes with their
 own fast loader are not read. What a program reads later is not
-included. To see an earlier stage of the boot, import the image as a single file with the boot loader:
+included. Some programs look at the
+OS before they go on and load nothing without it (Archon, Archon II): import the image with the boot loader and give
+it your own `OS ROM path` (headless: `-loader-osRom <file>`; 10K for a 400/800, 16K for an XL/XE). The boot then uses
+that ROM, and a 10K one also picks the 400/800. To see an earlier stage of the boot, import the image as a single file with the boot loader:
 `Boot stages` (headless: `-loader-bootStages <n>`) stops where stage `n` begins. Each stage is a bookmark (category
 `Boot stage`) and an `EMUSTATE.Boot.*` Program Info key, as for C64 disks. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
 cartridge of `.car` type 14 has each of its sixteen banks in memory, and stores to `$D500-$D5FF` are

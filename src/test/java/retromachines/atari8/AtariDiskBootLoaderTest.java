@@ -22,6 +22,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.Test;
@@ -49,6 +51,7 @@ public class AtariDiskBootLoaderTest extends AbstractBundledLanguageTest {
 		AtariBootRunTest.READ_5_TO_2000 + "4c0020", "a9068d0a03a9308d05032053e44c0030", "4c0030");
 
 	private final AtariDiskBootLoader loader = new AtariDiskBootLoader();
+	private String osRom = "";
 
 	private static ByteArrayProvider provider(byte[] disk) {
 		return new ByteArrayProvider("x.atr", disk);
@@ -59,6 +62,9 @@ public class AtariDiskBootLoaderTest extends AbstractBundledLanguageTest {
 		for (Option o : options) {
 			if (o.getName().equals(AtariDiskBootLoader.STAGES_OPTION)) {
 				o.setValue(stages);
+			}
+			if (o.getName().equals(AtariProgramLoader.OS_ROM_OPTION)) {
+				o.setValue(osRom);
 			}
 		}
 		return options;
@@ -132,6 +138,34 @@ public class AtariDiskBootLoaderTest extends AbstractBundledLanguageTest {
 			p.getSymbolTable().getPrimarySymbol(at(p, 0x2000)).getName());
 		assertNotNull(p.getFunctionManager().getFunctionAt(at(p, 0x2000)));
 		assertEquals((byte) 0x4C, p.getMemory().getByte(at(p, 0x3000)));
+	}
+
+	/** grm-1.11.31: the disk is booted with the ROM, which also says which machine it is. */
+	@Test
+	public void bootsWithTheOsRomGiven() throws Exception {
+		// LDA $E45F / CMP #$4C / BNE *: go on only when the OS is there.
+		byte[] disk = AtariBootRunTest.disk(
+			"ad5fe4c94cd0fe" + AtariBootRunTest.READ_5_TO_2000 + "4c0020", "4c0020", "");
+		Path rom = Files.createTempFile("os", ".rom");
+		try {
+			Files.write(rom, AtariOsRomTest.rom(AtariOsRom.OLD_SIZE));
+			osRom = rom.toString();
+			ProgramDB p = boot(disk, 1, new MessageLog());
+			assertEquals("entry", p.getSymbolTable().getPrimarySymbol(at(p, 0x2000)).getName());
+			assertEquals(rom.getFileName().toString(), EmuState.get(p, "EMUSTATE.Boot.OsRom"));
+			assertEquals((byte) 0x4C, p.getMemory().getByte(at(p, 0xE45F)));
+			assertTrue(p.getOptions(Program.PROGRAM_INFO)
+					.getString(AtariProgramLoader.MACHINE_EVIDENCE_PROPERTY, "")
+					.startsWith("Atari 400/800: "));
+			Files.write(rom, new byte[100]);
+			LoadSpec spec = loader.findSupportedLoadSpecs(provider(disk)).iterator().next();
+			assertTrue(loader.validateOptions(provider(disk), spec, options(disk, spec, 1), null)
+					.contains("must be 10240 bytes"));
+		}
+		finally {
+			osRom = "";
+			Files.delete(rom);
+		}
 	}
 
 	/** More stages than there are: the last one, and the run's own reason. */

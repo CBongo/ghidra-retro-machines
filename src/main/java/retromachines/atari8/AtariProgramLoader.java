@@ -15,6 +15,7 @@
  */
 package retromachines.atari8;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -102,6 +103,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	public static final String NAME = "Atari 8-bit Program";
 
 	static final String MACHINE_OPTION_NAME = "Machine";
+	/** The option that the descriptors' {@code os} image gives. */
+	static final String OS_ROM_OPTION = "OS ROM path";
 	static final String MACHINE_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-machine";
 
 	/** Which evidence rule (or the Machine option) picked the machine. */
@@ -129,7 +132,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 
 	/** The machines the descriptors define. */
 	enum Machine {
-		/** 400/800, 48K. Only ever the user's choice. */
+		/** 400/800, 48K. Only ever the user's choice, by the option or by giving its OS ROM. */
 		A800("atari800", "800", "Atari 400/800"),
 		/** 64K XL/XE: the default (owner ruling 2026-12-22). */
 		XL("atarixl", "800xl", "Atari 800XL"),
@@ -350,6 +353,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		return null;
 	}
 
+	/** The OS ROM image the user gave, or null. It need not exist. */
+	static File osRomFile(List<Option> options) {
+		String path = OptionUtils.getOption(OS_ROM_OPTION, options, "");
+		return path == null || path.isBlank() ? null : new File(path.trim());
+	}
+
 	/** The machine and why, or null when the option names none. */
 	private static AtariMachineEvidence.Result choose(Parsed parsed, List<Option> options) {
 		String text = OptionUtils.getOption(MACHINE_OPTION_NAME, options, "");
@@ -357,6 +366,10 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		if (wanted.isEmpty() || wanted.equals("auto")) {
 			if (parsed.cart() != null && parsed.cart().banks() > 0) {
 				return new AtariMachineEvidence.Result(Machine.XL, "the machine this cartridge type is mapped on");
+			}
+			File os = osRomFile(options);
+			if (os != null && os.length() == AtariOsRom.OLD_SIZE) {
+				return new AtariMachineEvidence.Result(Machine.A800, "the OS ROM given is the 10K one of a 400/800");
 			}
 			return parsed.evidence();
 		}
@@ -413,8 +426,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 				.commandLineArgument(MACHINE_CMD_ARG)
 				.description(OptionTooltip.of("Machine descriptor to build: 800, 800xl or 130xe. " +
 					"Empty (auto) picks from evidence" + (auto == null ? "" : ", and picked " +
-						auto.machine().display + ": " + auto.rule()) + ". The 400/800 is never " +
-					"picked automatically, and its OS ROM is 10K, not 16K.",
+						auto.machine().display + ": " + auto.rule()) + ". The 400/800 is " +
+					"picked only when you give its OS ROM, which is 10K, not 16K.",
 					MACHINE_CMD_ARG + " 130xe"))
 				.build());
 		return options;

@@ -102,7 +102,7 @@ public class AtariTapeTest {
 	@Test
 	public void theBootLoaderReadsTheNextFile() {
 		AtariBootRun run =
-			AtariDiskContents.read(tape().toByteArray(), "x.cas").boot(Integer.MAX_VALUE);
+			AtariDiskContents.read(tape().toByteArray(), "x.cas").boot(Integer.MAX_VALUE, null);
 		assertEquals("open C: at record 3", run.trace().get(0));
 		assertEquals("R tape from record 3: $C0 bytes -> $2000: 1", run.trace().get(1));
 		assertEquals(0x2000, run.stage().entry());
@@ -120,7 +120,7 @@ public class AtariTapeTest {
 		image[at] = (byte) 0xD0;
 		AtariDiskContents c = AtariDiskContents.read(image, "x.cas");
 		assertEquals(List.of("wrong checksum in record 1"), c.problems());
-		assertEquals("R tape from record 3: $C0 bytes -> $2000: 136", c.boot(1).trace().get(1));
+		assertEquals("R tape from record 3: $C0 bytes -> $2000: 136", c.boot(1, null).trace().get(1));
 	}
 
 	@Test

@@ -1,0 +1,3 @@
+id	title	sha256	mapper	board	golden	loader_opts	member
+boot_archon	Archon (1983)(Electronic Arts)(US).atx	435ffb003bd1aecc9625dc974f11551bceb946e7bf132668b664afb9a40749cd	-	-	boot_archon.dump	-loader-bootStages 2 -loader-osRom @GRM_ATARI8_OS_ROM	
+boot_archon2	Archon II - Adept (1984)(Electronic Arts)(US).atx	18d34d03a507c349e4a3ea1a7c07c1281bbe73be41143ce7f50ce8ebc90e70e8	-	-	boot_archon2.dump	-loader-bootStages 3 -loader-osRom @GRM_ATARI8_OS_ROM	

@@ -27,6 +27,7 @@ tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest
 tools/banktest/realrom/manifest-c64-vsf.tsv	c64-vsf	the C64 .vsf snapshot manifest (opt-in)
 tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot	the C64 disk boot manifest (opt-in)
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
+tools/banktest/realrom/manifest-atari8-boot.tsv	atari8-boot	the Atari disk boot manifest with an OS ROM (opt-in)
 tools/banktest/realrom/manifest-atari8.tsv	atari8	the Atari 8-bit manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
@@ -40,7 +41,7 @@ tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 ana
 tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
 tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot	the C64 .vsf snapshot dump script
 tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
-tools/banktest/dump/AtariRealRomDump.java	atari8	the Atari 8-bit dump script
+tools/banktest/dump/AtariRealRomDump.java	atari8 atari8-boot	the Atari 8-bit dump script
 tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8	container-member extractor (D64, .atr and nested zip/.dsk rows)
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
@@ -75,6 +76,7 @@ machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
 src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- Atari 8-bit (real-ROM rows: grm-1.11.14) ------------------------------------------------------------
+src/main/java/retromachines/atari8/AtariBoot*|src/main/java/retromachines/atari8/AtariDisk*|src/main/java/retromachines/atari8/Atx*|src/main/java/retromachines/atari8/Atr*|src/main/java/retromachines/atari8/AtariOsRom.java|src/main/java/retromachines/atari8/AtariProgramLoader.java	atari8 atari8-boot	the Atari boot run, its loader and the program loader under it (atari8-boot is opt-in, named explicitly)
 src/main/java/retromachines/atari8/*|src/main/java/retromachines/data/Atari*|src/main/java/retromachines/data/Atascii*|src/main/java/retromachines/text/Atari*|machines/atari*|machines/fragments/atari*	atari8	Atari 8-bit loader, disk file system, boot run, banking and interrupt analyzers, descriptors
 # --- shared core: named so --explain shows they were meant to be `all` -------------------------------------
 src/main/java/retromachines/banking/BankContext.java|src/main/java/retromachines/banking/BankState.java|src/main/java/retromachines/banking/BankDataflowEngine.java|src/main/java/retromachines/dispatch/JumpTable*|src/main/java/retromachines/dispatch/BadDataCap*	all	shared decompiler-driven / bank-context code: reaches every platform (a full `check all` is required before push)

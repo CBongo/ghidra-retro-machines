@@ -61,9 +61,13 @@ import retromachines.cpu.Nmos6502;
  * blank to the program's own vector at $FFFA. A stage there is a block the program wrote.
  * <p>
  * <b>What stops it.</b> {@code BRK}, an undocumented opcode, an OS routine that is not modelled, or
- * {@value #STEP_BUDGET} instructions; {@value #FIRST_STAGE_BUDGET} when no stage began yet. A stage found before then still counts. There is no OS ROM and
+ * {@value #STEP_BUDGET} instructions; {@value #FIRST_STAGE_BUDGET} when no stage began yet. A stage found before then still counts. There is
  * no exact timing, so a loader that checks for a damaged sector the image cannot show is not
  * followed.
+ * <p>
+ * <b>The OS ROM</b> is not needed, but the user can give one ({@link AtariOsRom}, bead grm-1.11.31).
+ * Then the program can read it, finds its default vectors and device table in RAM, and can use its
+ * floating point routines, which run as they are. The other OS calls are replaced all the same.
  */
 final class AtariBootRun {
 
@@ -86,6 +90,9 @@ final class AtariBootRun {
 	private static final int SAME = 16;
 	private static final byte JSR = 0x20;
 
+	private static final int FLOATING_POINT = 0xD800;
+	private static final int CHARACTERS = 0xE000;
+	private static final int CHARACTERS_END = 0xE400;
 	private static final int DSKINV = 0xE453;
 	private static final int CIOV = 0xE456;
 	private static final int SIOV = 0xE459;
@@ -101,6 +108,7 @@ final class AtariBootRun {
 	 * the rest is for an introduction that plays on after the last one (Ballblazer).
 	 */
 	private static final int SECTOR_STEPS = 40_000;
+	private static final int VDSLST = 0x0200;
 	private static final int VSERIN = 0x020A;
 	private static final int VSEROR = 0x020C;
 	private static final int VSEROC = 0x020E;
@@ -129,6 +137,8 @@ final class AtariBootRun {
 	private static final int DBUF = 0x0304;
 	private static final int DBYT = 0x0308;
 	private static final int DAUX = 0x030A;
+
+	private static final int HATABS = 0x031A;
 
 	private static final int STRIG0 = 0x0284;
 	private static final int CH = 0x02FC;
@@ -181,6 +191,10 @@ final class AtariBootRun {
 	/** The banks of a cartridge, 8K each, or null. The last is also at $A000. */
 	private final byte[] rom;
 	private int bank;
+	/** The user's OS ROM, or null. */
+	private AtariOsRom os;
+	/** The first address read in the OS ROM when there is none, or -1. */
+	private int missed = -1;
 	private boolean osRom = true;
 	private boolean portData = true;
 	private final byte[] memory = new byte[0x10000];
@@ -250,12 +264,23 @@ final class AtariBootRun {
 
 	/** As {@link #run(AtrImage, byte[])}, but ends where stage number {@code maxStages} begins. */
 	static AtariBootRun run(AtrImage disk, byte[] sectors, int maxStages) {
-		return run(new AtariBootRun(disk, null, null), sectors, maxStages);
+		return run(disk, sectors, maxStages, null);
 	}
 
-	/** Boots a tape, whose boot file is {@code records}, up to stage number {@code maxStages}. */
-	static AtariBootRun run(AtariTape tape, byte[] records, int maxStages) {
+	/** As {@link #run(AtrImage, byte[], int)}, on a machine with the OS ROM {@code os}, or null. */
+	static AtariBootRun run(AtrImage disk, byte[] sectors, int maxStages, AtariOsRom os) {
+		AtariBootRun run = new AtariBootRun(disk, null, null);
+		run.os = os;
+		return run(run, sectors, maxStages);
+	}
+
+	/**
+	 * Boots a tape, whose boot file is {@code records}, up to stage number {@code maxStages}, on a
+	 * machine with the OS ROM {@code os}, or null.
+	 */
+	static AtariBootRun run(AtariTape tape, byte[] records, int maxStages, AtariOsRom os) {
 		AtariBootRun run = new AtariBootRun(null, tape, null);
+		run.os = os;
 		run.record = records.length / AtariTape.RECORD;
 		return run(run, records, maxStages);
 	}
@@ -298,6 +323,10 @@ final class AtariBootRun {
 		if (stop == null) {
 			stop = "still running after " + steps + " instructions";
 		}
+		if (missed >= 0 && begun.size() < maxStages) {
+			stop += String.format(Locale.ROOT, "; it read the OS ROM, first at $%04X, and there was none: " +
+				"%s takes one", missed, AtariDiskBootLoader.NAME);
+		}
 		return this;
 	}
 
@@ -322,6 +351,19 @@ final class AtariBootRun {
 
 	/** What the OS leaves in memory and in the CPU. */
 	private void setUpOs() {
+		if (os != null) {
+			for (int at = os.base(); at < 0x10000; at++) {
+				if (at < 0xD000 || at >= 0xD800) {
+					poke(at, os.at(at));
+				}
+			}
+			for (int i = 0; i < AtariOsRom.VECTORS_LENGTH; i++) {
+				poke(VDSLST + i, os.at(os.vectors() + i));
+			}
+			for (int i = 0; i < AtariOsRom.HANDLERS_LENGTH; i++) {
+				poke(HATABS + i, os.at(os.handlers() + i));
+			}
+		}
 		poke(0x6A, 0xC0); // RAMTOP: 48K, no cartridge
 		pokeWord(0x02E5, 0xBC1F); // MEMTOP
 		pokeWord(0x02E7, 0x0700); // MEMLO
@@ -368,7 +410,7 @@ final class AtariBootRun {
 		push(cpu.x());
 		push(cpu.y());
 		cpu.setP(cpu.p() | 4);
-		cpu.setPc(word(VVBLKI) == 0 ? SYSVBV : word(VVBLKI));
+		cpu.setPc(handler(VVBLKI) == 0 ? SYSVBV : handler(VVBLKI));
 	}
 
 	/** Enters the handler of a serial port interrupt, if one waits. */
@@ -377,11 +419,11 @@ final class AtariBootRun {
 		if (waiting == 0 || (cpu.p() & 4) != 0 || inOs(cpu.pc())) {
 			return;
 		}
-		int handler = osRom ? word(VIMIRQ) : word(0xFFFE);
+		int handler = osRom ? handler(VIMIRQ) : word(0xFFFE);
 		boolean direct = handler != 0;
 		if (!direct) {
 			// The OS's own handler saves A and goes on through the vector of the cause.
-			handler = word((waiting & AtariSerialPort.INPUT_READY) != 0 ? VSERIN
+			handler = handler((waiting & AtariSerialPort.INPUT_READY) != 0 ? VSERIN
 					: (waiting & AtariSerialPort.OUTPUT_READY) != 0 ? VSEROR : VSEROC);
 			if (handler == 0) {
 				return;
@@ -424,8 +466,8 @@ final class AtariBootRun {
 			requested = -1;
 		}
 		int pc = cpu.pc();
-		if (inOs(pc)) {
-			callOs(pc);
+		if (inOs(pc) && !(os != null && pc >= FLOATING_POINT && pc < CHARACTERS)) {
+			callOs(os == null ? pc : os.entry(pc));
 			return;
 		}
 		if (interrupted < 0 && requested < 0 && fresh[pc] && (from[pc] == DISK || block(pc))) {
@@ -524,9 +566,9 @@ final class AtariBootRun {
 			}
 			case CIOV -> finish(tape == null ? 1 : tapeRequest(cpu.x() & 0x70));
 			case SYSVBV -> {
-				boolean handler = interrupted >= 0 && deferred && word(VVBLKD) != 0;
+				boolean own = interrupted >= 0 && deferred && handler(VVBLKD) != 0;
 				deferred = false;
-				cpu.setPc(handler ? word(VVBLKD) : XITVBV);
+				cpu.setPc(own ? word(VVBLKD) : XITVBV);
 			}
 			case XITVBV -> {
 				if (interrupted >= 0 || requested >= 0) {
@@ -640,6 +682,10 @@ final class AtariBootRun {
 		else if (command == 0x52) {
 			byte[] sector = readSector(word(DAUX));
 			if (driveError != 0) {
+				// The OS asks once more, and by then another copy of the sector may pass (Archon II).
+				sector = readSector(word(DAUX));
+			}
+			if (driveError != 0) {
 				status = 144; // the drive sends the data of a bad sector all the same
 			}
 			if (sector != null) {
@@ -725,6 +771,12 @@ final class AtariBootRun {
 		poke(address + 1, value >> 8);
 	}
 
+	/** The program's own handler in a page 2 vector, 0 when the OS's is there. */
+	private int handler(int vector) {
+		int address = word(vector);
+		return os != null && os.isDefault(vector, address) ? 0 : address;
+	}
+
 	private int word(int address) {
 		return (memory[address] & 0xFF) | (memory[address + 1] & 0xFF) << 8;
 	}
@@ -752,6 +804,15 @@ final class AtariBootRun {
 				return pressed() ? 0x21 : 0xFF; // the space bar
 			}
 			if (address < 0xD000 || address >= 0xD800) {
+				if (rom == null && address >= 0xC000) {
+					if (os == null && missed < 0 &&
+						(address < CHARACTERS || address >= CHARACTERS_END)) {
+						missed = address;
+					}
+					if (os != null && address < os.base()) {
+						return random(); // a 400/800 has nothing here, and what is read varies
+					}
+				}
 				return byteAt(address);
 			}
 			return switch (address) {
