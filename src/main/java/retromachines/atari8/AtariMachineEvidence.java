@@ -20,8 +20,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import retromachines.atari8.AtariLoadPlan.Init;
 import retromachines.atari8.AtariLoadPlan.Run;
@@ -117,11 +121,76 @@ final class AtariMachineEvidence {
 		return memory;
 	}
 
+	/** How far {@link #startsWithCode} looks. */
+	private static final int OPENING = 16;
+
 	private record Path(int pc, int a, int x, int y, boolean direction) {
 	}
 
 	/** Every constant stored to PORTB by code reached from {@code entry}. */
 	static List<PortStore> portStores(short[] memory, int entry) {
+		return walk(memory, entry, new HashMap<>());
+	}
+
+	/**
+	 * The address that code reached from {@code entry} puts in a zero-page vector, as boot code does
+	 * with DOSVEC.
+	 *
+	 * @param vector the address of its low byte
+	 * @return the address, or -1 unless each byte is only ever given one constant
+	 */
+	static int vectorSetTo(short[] memory, int entry, int vector) {
+		Map<Integer, Set<Integer>> zeroPage = new HashMap<>();
+		walk(memory, entry, zeroPage);
+		Set<Integer> low = zeroPage.getOrDefault(vector, Set.of());
+		Set<Integer> high = zeroPage.getOrDefault(vector + 1, Set.of());
+		if (low.size() != 1 || high.size() != 1) {
+			return -1;
+		}
+		int lo = low.iterator().next();
+		int hi = high.iterator().next();
+		return lo < 0 || hi < 0 ? -1 : lo | hi << 8;
+	}
+
+	/**
+	 * Whether the bytes at {@code entry} can be a program: no BRK, undocumented opcode or end of the
+	 * loaded bytes on the straight path up to the first call, return or indirect jump, within
+	 * {@value #OPENING} instructions.
+	 */
+	static boolean startsWithCode(short[] memory, int entry) {
+		int pc = entry;
+		for (int i = 0; i < OPENING; i++) {
+			int op = memory[pc];
+			int length = op <= 0 ? 0 : Nmos6502.length(op);
+			if (length == 0 || !Nmos6502.isDocumented(op)) {
+				return false;
+			}
+			if (op == 0x60 || op == 0x40 || op == 0x6C || op == 0x20) {
+				return true;
+			}
+			if (op == 0x4C) {
+				int lo = memory[pc + 1 & 0xFFFF];
+				int hi = memory[pc + 2 & 0xFFFF];
+				if (lo < 0 || hi < 0) {
+					return false;
+				}
+				pc = lo | hi << 8;
+				if (memory[pc] < 0) {
+					return true; // into the OS, or something loaded separately
+				}
+				continue;
+			}
+			pc = pc + length & 0xFFFF;
+		}
+		return true;
+	}
+
+	/**
+	 * Follows direct flow from {@code entry}. Returns the constants stored to PORTB and adds every
+	 * value stored to a zero-page address to {@code zeroPage}, -1 for one that is not a constant.
+	 */
+	private static List<PortStore> walk(short[] memory, int entry,
+			Map<Integer, Set<Integer>> zeroPage) {
 		List<PortStore> found = new ArrayList<>();
 		BitSet seen = new BitSet(0x10000);
 		Deque<Path> work = new ArrayDeque<>();
@@ -170,6 +239,10 @@ final class AtariMachineEvidence {
 					if (operand == PORTB && value >= 0 && !direction) {
 						found.add(new PortStore(pc, value));
 					}
+				}
+				if (op == 0x85 || op == 0x86 || op == 0x84) { // STA, STX, STY zero page
+					zeroPage.computeIfAbsent(b1, k -> new HashSet<>())
+							.add(op == 0x85 ? a : op == 0x86 ? x : y);
 				}
 				switch (op) {
 					case 0xA9 -> a = b1;

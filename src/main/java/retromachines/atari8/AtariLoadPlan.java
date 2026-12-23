@@ -29,7 +29,8 @@ import retromachines.atari8.AtariBinaryFile.Segment;
  * a routine DOS calls right after that segment; RUNAD ($02E0) names where to go when the file ends.
  * As in the atari800 emulator, INITAD counts when its high byte is written, it must be written again
  * for each call, and a file that never writes RUNAD runs from the start of its first segment. Here
- * that last guess is dropped when the file has an INIT, since such a file may run entirely from it.
+ * that last guess is dropped when the file has an INIT, since such a file may run entirely from it,
+ * and when the bytes there are not code: many files are data that a program loads for itself.
  * <p>
  * <b>Overlapping segments.</b> A later segment may load over an earlier one, usually after an INIT
  * routine has finished with it (title screens, decompressors). {@link #resident} is memory as the
@@ -163,7 +164,8 @@ record AtariLoadPlan(List<Run> resident, List<Superseded> superseded, List<Init>
 		}
 
 		boolean hasRun = memory[RUNAD] >= 0 && memory[RUNAD + 1] >= 0;
-		boolean guess = !hasRun && inits.isEmpty() && !segments.isEmpty();
+		boolean guess = !hasRun && inits.isEmpty() && !segments.isEmpty() &&
+			AtariMachineEvidence.startsWithCode(memory, segments.get(0).start());
 		int run = hasRun ? memory[RUNAD] | memory[RUNAD + 1] << 8
 				: guess ? segments.get(0).start() : -1;
 		return new AtariLoadPlan(residentRuns(segments, owner), superseded, inits, run, guess,

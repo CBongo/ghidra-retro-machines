@@ -60,8 +60,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * <p>
  * It also loads the boot sectors of a disk, a {@value AtariBootSectors#EXTENSION} member of
  * {@link AtariDiskFileSystem} (bead grm-1.11.5), whose own header gives the addresses: see
- * {@link AtariBootSectors}. The boot continuation is {@code entry} and the initialization routine
- * {@code boot_init}.
+ * {@link AtariBootSectors}. The boot continuation is {@code entry}, the initialization routine
+ * {@code boot_init}, and an address the boot code stores in DOSVEC is {@code start}.
  * <p>
  * <b>Machine.</b> The 800XL unless the program shows a 130XE extended bank
  * ({@link AtariMachineEvidence}); the {@code Machine} option overrides that. The rule that decided is
@@ -95,6 +95,11 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 	static final String SEGMENTS_PROPERTY = "Retro Machines.Atari Segments";
 	/** Bookmark category of everything this loader notes. */
 	static final String BOOKMARK_CATEGORY = "Atari load";
+
+	/** OS vector: where to go when the boot is done. */
+	private static final int DOSVEC = 0x0A;
+	/** OS vector: the routine called on every reset, first set from the boot header. */
+	private static final int DOSINI = 0x0C;
 
 	private static final String COMPILER_SPEC_ID = "default";
 	private static final String FALLBACK_LANGUAGE_ID = "6502:LE:16:nmos";
@@ -348,7 +353,7 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 			}
 			noteRegisterWrites(parsed, log);
 			if (parsed.boot() != null) {
-				markBootEntries(program, parsed.boot(), loaded, log);
+				markBootEntries(program, parsed, loaded, log);
 			}
 			else {
 				markEntries(program, plan, loaded, log);
@@ -436,8 +441,27 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	private void markBootEntries(Program program, AtariBootSectors boot, List<LoadedSlice> loaded,
+	private void markBootEntries(Program program, Parsed parsed, List<LoadedSlice> loaded,
 			MessageLog log) {
+		AtariBootSectors boot = parsed.boot();
+		short[] memory = parsed.plan().inits().get(0).memory();
+		int start = AtariMachineEvidence.vectorSetTo(memory, boot.entry(), DOSVEC);
+		if (start >= 0) {
+			markEntry(program, resolvePrgAddress(program, start, loaded), "start",
+				String.format(Locale.ROOT,
+					"Start $%04X, which the boot code puts in DOSVEC ($0A): the OS jumps there when the " +
+						"boot is done and after every SYSTEM RESET",
+					start),
+				log);
+		}
+		int reset = AtariMachineEvidence.vectorSetTo(memory, boot.entry(), DOSINI);
+		if (reset >= 0 && reset != boot.init()) {
+			markEntry(program, resolvePrgAddress(program, reset, loaded), "reset_init",
+				String.format(Locale.ROOT,
+					"Initialization $%04X, which the boot code puts in DOSINI ($0C) in place of $%04X",
+					reset, boot.init()),
+				log);
+		}
 		markEntry(program, resolvePrgAddress(program, boot.init(), loaded), "boot_init",
 			String.format(Locale.ROOT,
 				"Initialization $%04X, called by the OS after the boot and on every SYSTEM RESET",
@@ -464,8 +488,9 @@ public class AtariBinaryLoader extends AbstractDescriptorProgramLoader {
 				"INIT $%04X, called by DOS after segment %d", init.address(), init.after()), log);
 		}
 		if (plan.run() < 0) {
-			log.appendMsg("The file never writes RUNAD ($02E0): it runs from its INIT routines, so no run " +
-				"address is marked");
+			log.appendMsg("The file never writes RUNAD ($02E0), so no run address is marked: " +
+				(plan.inits().isEmpty() ? "its first segment does not start with code"
+						: "it runs from its INIT routines"));
 			return;
 		}
 		markEntry(program, resolvePrgAddress(program, plan.run(), loaded), "entry",

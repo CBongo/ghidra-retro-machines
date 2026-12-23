@@ -118,6 +118,8 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"function and label entry at $0706");
 		criterion("ATD2:init", hasFunctionAt(0x0718) && hasSymbol(0x0718, "boot_init"),
 			"function and label boot_init at $0718");
+		criterion("ATD4:dosvec", hasFunctionAt(0x0720) && hasSymbol(0x0720, "start"),
+			"function and label start at $0720, from DOSVEC");
 		criterion("ATD3:lastSector", hasFunctionAt(0x0880), "function at $0880, in sector 4");
 	}
 

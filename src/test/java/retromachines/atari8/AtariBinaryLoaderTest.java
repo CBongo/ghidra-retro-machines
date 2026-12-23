@@ -124,6 +124,49 @@ public class AtariBinaryLoaderTest extends AbstractBundledLanguageTest {
 
 	// --- the load plan ----------------------------------------------------------------------
 
+	private static short[] memory(int at, int... bytes) {
+		short[] m = new short[0x10000];
+		java.util.Arrays.fill(m, (short) -1);
+		for (int i = 0; i < bytes.length; i++) {
+			m[at + i] = (short) bytes[i];
+		}
+		return m;
+	}
+
+	/** Shapes seen on a real DOS disk: a program, and a data file with no run address. */
+	@Test
+	public void aFileThatStartsWithDataGetsNoGuessedRunAddress() {
+		AtariLoadPlan data = plan(new Xex().seg(0xA000, 2, 2, 2, 0, 3, 1, 1, 0).bytes());
+		assertEquals(-1, data.run());
+		assertFalse(data.runGuessed());
+		assertEquals("a RUNAD is believed whatever it points at", 0xA000,
+			plan(new Xex().seg(0xA000, 2, 2).vector(RUNAD, 0xA000).bytes()).run());
+
+		// JMP over a data byte; into the OS; a call, whatever follows it.
+		assertTrue(AtariMachineEvidence.startsWithCode(
+			memory(0x2000, 0x4C, 4, 0x20, 0, 0x60), 0x2000));
+		assertTrue(AtariMachineEvidence.startsWithCode(memory(0x2000, 0x4C, 0x59, 0xE4), 0x2000));
+		assertTrue(AtariMachineEvidence.startsWithCode(memory(0x2000, 0x20, 0, 0x30, 0), 0x2000));
+		// Runs off the end; BRK; ORA (zp,X) then an undocumented opcode.
+		assertFalse(AtariMachineEvidence.startsWithCode(memory(0x2000, 0xEA, 0xEA), 0x2000));
+		assertFalse(AtariMachineEvidence.startsWithCode(memory(0x2000, 0xEA, 0, 0x60), 0x2000));
+		assertFalse(AtariMachineEvidence.startsWithCode(memory(0x2000, 1, 3, 3, 3, 0x60), 0x2000));
+	}
+
+	@Test
+	public void aVectorIsKnownOnlyWhenOneConstantIsStoredInIt() {
+		// LDA #$10 / STA $0A / LDA #$08 / STA $0B / CLC / RTS
+		short[] m = memory(0x806, 0xA9, 0x10, 0x85, 0x0A, 0xA9, 0x08, 0x85, 0x0B, 0x18, 0x60);
+		assertEquals(0x0810, AtariMachineEvidence.vectorSetTo(m, 0x806, 0x0A));
+		assertEquals(-1, AtariMachineEvidence.vectorSetTo(m, 0x806, 0x0C));
+		// The high byte comes from memory.
+		m[0x80A] = 0xA5;
+		assertEquals(-1, AtariMachineEvidence.vectorSetTo(m, 0x806, 0x0A));
+		// Two different low bytes.
+		short[] two = memory(0x806, 0xA9, 0x10, 0x85, 0x0A, 0x85, 0x0B, 0xA9, 0x11, 0x85, 0x0A, 0x60);
+		assertEquals(-1, AtariMachineEvidence.vectorSetTo(two, 0x806, 0x0A));
+	}
+
 	@Test
 	public void eachInitadWriteIsOneCall() {
 		AtariLoadPlan p = plan(new Xex().seg(0x2000, 0x60, 0x60)

@@ -29,8 +29,10 @@ MAP CART_A000 a000-bfff overlay=true init=false
 MAP RAM_C000 c000-cfff overlay=true init=false
 MAP RAM_D800 d800-ffff overlay=true init=false
 MAP SELFTEST 5000-57ff overlay=true init=false
+MARK 0720 Info Start $0720, which the boot code puts in DOSVEC ($0A): the OS jumps there when the boot is done and after every SYSTEM RESET
 MARK 0718 Info Initialization $0718, called by the OS after the boot and on every SYSTEM RESET
 MARK 0706 Info Boot continuation $0706, called by the OS when the boot sectors are loaded
 FUNC 0706 entry
 FUNC 0718 boot_init
+FUNC 0720 start
 FUNC 0880 FUN_0880

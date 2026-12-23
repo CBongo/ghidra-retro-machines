@@ -274,13 +274,6 @@ Blocked on judgment, not effort.
       `<boot>` folder, (c) an opt-in choice of the boot file system over the catalog, or (d) only
       when the boot sectors are not the stock DOS 3.3 / ProDOS boot. The bead has the trade-offs.
 
-- [ ] **Pick the Atari 8-bit titles to test with** (`grm-1.11.13` P3). No Atari 8-bit disks,
-      cartridges or OS ROMs turned up on this machine (the Atari folder is all ST). Two or three
-      titles steer the order of work, because files on a DOS disk, boot disks and cartridges each
-      need a different loader. Say which titles, and where the images and the OS/BASIC ROMs will
-      live. Adventure Construction Set would compare with the C64 and Apple builds. The first
-      milestone (`grm-1.11`) uses synthetic files and does not wait for this.
-
 ---
 
 ## 5. Upstream (needs your GitHub identity)
@@ -382,6 +375,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Which Atari 8-bit titles should we test with, and where are they? | **`H:/emulators/Atari/programs` (owner, 2026-12-22).** Boulder Dash (`.com` load file), Chem Lab (DOS 2 disk), Jumpman, Seven Cities of Gold and Summer Games (boot disks), River Raid and Congo Bongo (8K and 16K cartridges), Flight Simulator II (128K bank-switched `.car`), Ballblazer (`.atx` only). No OS or BASIC ROMs; none are needed so far. | `grm-1.11.13` |
 | Where is a C64 Bard's Tale image (the later EA "PirateBusters" loader)? | **`H:/emulators/c64/d64` (owner, 2026-12-19):** `BTI.D64` is disk 1 (with `BTIC.D64`, `BTID.D64`), plus Bard's Tale II `BT2-1`..`BT2-4.D64` and III `BARD3A`..`BARD3D.D64`, among 397 D64s. That directory is not in `GRM_C64_ROM_DIR` yet; a real-ROM row needs it added there (machine-local `.claude/settings.local.json`). | `grm-i5zg` |
 | Ultima IV (4am crack side A): where does `U_LT4` really load? | **At `$4000` (owner, 2026-12-14; reference https://u4a2.com/DISK_01/overview.html).** The boot chain is INIT at `$4000` -> `BRUN B^AOOT,A$6000` -> BOOT -> `BRUN U^ALT4,A$4000`. Every load names its address with `,A$xxxx`, overriding the DOS header (`U_LT4` says `$2800`, BOOT says `$0800`), and every catalog name has a Ctrl-A after its first letter (our `_`). The original disk uses a custom DOS 3.3 with an altered encoding; the 4am crack is standard DOS 3.3. Verified on the pinned image: at `$4000`, 445/1017 internal JSR/JMP targets follow an RTS, against 9/599 at `$27FD`. **The `$27FD` shift was a false fit; do not chase it.** Fix (agent work): import the row at `$4000`. | `grm-1.10.35` |
 | Does the Mockingboard ACS play 11 semitones above the speaker one? | **No: a semitone BELOW it (owner's AppleWin ear check, 2026-12-13).** The speaker build ends Endless Fantasy on G#4, 415 Hz, exactly as modelled (note n = MIDI n+12). The Mockingboard opens on E4, 329 Hz, where the textbook AY rate 1022727 / (16 * period) predicts E5: it plays one octave below that formula, so note n = MIDI n+11. `apple2/acs/acs2midi.pl` now applies that octave (GME 78a1f73); why the octave exists is unexplained. **The C64 version is canonical** (owner, 2026-12-13: it opens on F4, 349 Hz, like the speaker build), so the tool raises the Mockingboard a semitone to that key by default; `-a` writes the flat pitch it really plays (GME 0b6d43d). | `grm-1.10.22` |
