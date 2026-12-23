@@ -21,11 +21,14 @@ package verify;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Bookmark;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.scalar.Scalar;
 
 public class VerifyAtariCriteria extends VerifyBase {
 
@@ -218,6 +221,48 @@ public class VerifyAtariCriteria extends VerifyBase {
 			"Disk read sectors from 716, buffer from $2E00");
 		criterion("ATM1:calls", calls.equals(expected), calls.toString());
 		criterion("ATM2:name", isText(0x2180, "AtasciiString", "D1:GAME.DAT\n"), "$2180");
+	}
+
+	/** ataribasic (grm-1.11.9): the listing, and the machine code that USR calls. */
+	protected void checkBasic() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		Map<Integer, Long> at = new TreeMap<>();
+		for (var d : currentProgram.getListing().getDefinedData(true)) {
+			long a = d.getMinAddress().getOffset();
+			if ("line number".equals(eol(a))) {
+				at.put((int) ((Scalar) d.getValue()).getUnsignedValue(), a);
+				println("BASIC " + preComment(a).replaceAll("[^ -~]", "?"));
+			}
+		}
+		println("=== BANKDUMP END ===");
+		criterion("ATN1:lines", at.size() == 10, at.toString());
+		if (at.size() != 10) {
+			return;
+		}
+		criterion("ATN2:listing",
+			preComment(at.get(10)).equals("10 REM MACHINE CODE") &&
+				preComment(at.get(20)).equals("20 DIM E$(20)") &&
+				preComment(at.get(40)).equals("40 X=USR(1536,A)") &&
+				preComment(at.get(70)).equals("70 X=USR(1536+A)") &&
+				preComment(at.get(90)).equals("90 IF A=0 THEN PRINT \"OK!\""),
+			preComment(at.get(90)));
+		// $14: line number 2, length 1, statement length 1, X=USR( 5, ADR( 2, string 2.
+		long literal = at.get(50) + 13;
+		long variable = at.get(30) + 9;
+		criterion("ATN3:literal", hasFunctionAt(literal) && isInstruction(literal + 12),
+			Long.toHexString(literal));
+		criterion("ATN4:variable", hasFunctionAt(variable) && isInstruction(variable + 6),
+			Long.toHexString(variable));
+		criterion("ATN5:constant", preComment(at.get(80)).equals("80 X=USR(" + variable + ")"),
+			preComment(at.get(80)));
+		criterion("ATN6:page6", hasSymbol(0x0600, "usr_0600") && !hasFunctionAt(0x0600), "$0600");
+		criterion("ATN7:basicOn", "253".equals(info("Retro Machines.Initial State")),
+			info("Retro Machines.Initial State"));
+	}
+
+	private boolean isInstruction(long at) {
+		return currentProgram.getListing().getInstructionAt(addr(at)) != null;
 	}
 
 	/** ataricart8 (grm-1.11.11): the ROM is home at $A000 and RAM below it is still RAM. */

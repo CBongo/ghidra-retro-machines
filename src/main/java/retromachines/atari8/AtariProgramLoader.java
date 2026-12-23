@@ -69,6 +69,9 @@ import retromachines.support.RetroAnalysisDefaults;
  * machine description of its own. The ROM fills {@code CART_A000} (and {@code CART_8000}), and the bank
  * state the analyzer starts from says that a cartridge is there.
  * <p>
+ * A program that Atari BASIC SAVEd (bead grm-1.11.9, {@link AtariBasicProgram}) is placed where BASIC
+ * loads it under DOS 2, and the bank state starts with the BASIC ROM on.
+ * <p>
  * <b>Machine.</b> The 800XL unless the program shows a 130XE extended bank
  * ({@link AtariMachineEvidence}); the {@code Machine} option overrides that. The rule that decided is
  * in the {@value #MACHINE_EVIDENCE_PROPERTY} Program Info property. All three machines share one
@@ -99,6 +102,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	static final String MACHINE_EVIDENCE_PROPERTY = "Retro Machines.Atari Machine Evidence";
 	/** The segments and INIT calls in load order, for a reader of Program Info. */
 	static final String SEGMENTS_PROPERTY = "Retro Machines.Atari Segments";
+	/** For a BASIC program, the LOMEM it was placed for. */
+	static final String LOMEM_PROPERTY = "Retro Machines.Atari BASIC LOMEM";
 	/** Bookmark category of everything this loader notes. */
 	static final String BOOKMARK_CATEGORY = "Atari load";
 
@@ -106,6 +111,10 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	private static final int DOSVEC = 0x0A;
 	/** OS vector: the routine called on every reset, first set from the boot header. */
 	private static final int DOSINI = 0x0C;
+
+	/** Where free memory starts with DOS 2.0S or 2.5 loaded, and with no DOS. */
+	private static final int MEMLO_DOS = 0x1CFC;
+	private static final int MEMLO_NO_DOS = 0x0700;
 
 	private static final String COMPILER_SPEC_ID = "default";
 	private static final String FALLBACK_LANGUAGE_ID = "6502:LE:16:nmos";
@@ -137,14 +146,16 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	}
 
 	/** What this call builds: the machine, and which cartridge windows are filled. */
-	private record Build(String id, boolean cart8000, boolean cartA000, boolean banked) {
+	private record Build(String id, boolean cart8000, boolean cartA000, boolean banked,
+			boolean basic) {
 		Build(Machine machine, Parsed parsed) {
-			this(parsed == null ? null : parsed.cart(), machine);
+			this(parsed == null ? null : parsed.cart(), machine, parsed != null && parsed.lomem() >= 0);
 		}
 
-		private Build(AtariCartridge cart, Machine machine) {
+		private Build(AtariCartridge cart, Machine machine, boolean basic) {
 			this(cart != null && cart.banks() > 0 ? BANKED_ID : machine.id,
-				cart != null && cart.has8000(), cart != null, cart != null && cart.banks() > 0);
+				cart != null && cart.has8000(), cart != null, cart != null && cart.banks() > 0,
+				basic);
 		}
 
 		String mapPath() {
@@ -176,12 +187,15 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		return CURRENT.orElse(DEFAULT).id();
 	}
 
-	/** The descriptor, with its initial bank state changed to show the cartridge. */
+	/**
+	 * The descriptor, with its initial bank state changed to show the cartridge or the BASIC ROM, which
+	 * is itself a cartridge on the 400/800.
+	 */
 	@Override
 	protected JsonObject loadMap() throws IOException {
 		JsonObject map = super.loadMap();
 		Build build = CURRENT.orElse(DEFAULT);
-		if (build.cartA000()) {
+		if (build.cartA000() || build.basic()) {
 			JsonObject banking = map.getAsJsonObject("banking");
 			int state = banking.get("initial_state").getAsInt();
 			int bit = 0;
@@ -189,7 +203,10 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 				JsonObject field = e.getAsJsonObject();
 				String name = field.get("name").getAsString();
 				if (name.equals("CARTA") || (name.equals("CART8") && build.cart8000())) {
-					state |= 1 << bit;
+					state |= build.cartA000() || build.id().equals(Machine.A800.id) ? 1 << bit : 0;
+				}
+				if (name.equals("BASICOFF") && build.basic()) {
+					state &= ~(1 << bit);
 				}
 				bit += field.get("bits").getAsInt();
 			}
@@ -201,10 +218,17 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	/**
 	 * A file read and worked out: its bytes, segments, load plan and default machine. {@code boot} is
 	 * the header of boot sectors and {@code cart} a cartridge; both are null for a binary load file.
+	 * {@code lomem} is where a BASIC program is placed, else -1.
 	 */
 	@SuppressWarnings("ArrayRecordComponent") // never compared; the file's own bytes
 	private record Parsed(byte[] bytes, AtariBinaryFile file, AtariLoadPlan plan,
-			AtariMachineEvidence.Result evidence, AtariBootSectors boot, AtariCartridge cart) {
+			AtariMachineEvidence.Result evidence, AtariBootSectors boot, AtariCartridge cart,
+			int lomem) {
+
+		Parsed(byte[] bytes, AtariBinaryFile file, AtariLoadPlan plan,
+				AtariMachineEvidence.Result evidence, AtariBootSectors boot, AtariCartridge cart) {
+			this(bytes, file, plan, evidence, boot, cart, -1);
+		}
 
 		/** Why the file is malformed or unsupported, or null. */
 		String problem() {
@@ -213,7 +237,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	/** Null when the provider is none of the three kinds of file, or is far too long. */
+	/** Null when the provider is none of the four kinds of file, or is far too long. */
 	private static Parsed parse(ByteProvider provider) throws IOException {
 		long length = provider.length();
 		if (lowerName(provider).endsWith(AtariBootSectors.EXTENSION) && length <= 0x10000) {
@@ -237,6 +261,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 					AtariMachineEvidence.classify(plan, bytes), null, cart);
 			}
 		}
+		if (length > AtariBasicProgram.HEADER && length <= 0x10000) {
+			Parsed basic = parseBasic(provider.readBytes(0, length));
+			if (basic != null) {
+				return basic;
+			}
+		}
 		if (length < 2 || length > MAX_LENGTH ||
 			!AtariBinaryFile.hasMarker(provider.readBytes(0, 2))) {
 			return null;
@@ -247,6 +277,24 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		return new Parsed(bytes, file, plan, AtariMachineEvidence.classify(plan, bytes), null, null);
 	}
 
+	private static Parsed parseBasic(byte[] bytes) {
+		AtariBasicProgram basic = AtariBasicProgram.parse(bytes);
+		if (basic == null) {
+			return null;
+		}
+		int lomem = basic.address(basic.end(), MEMLO_DOS) <= 0xA000 ? MEMLO_DOS : MEMLO_NO_DOS;
+		int start = basic.address(AtariBasicProgram.HEADER, lomem);
+		int end = basic.address(basic.end(), lomem) - 1;
+		if (end >= 0xA000) {
+			return null;
+		}
+		AtariLoadPlan plan =
+			new AtariLoadPlan(List.of(new Run(1, start, end, AtariBasicProgram.HEADER)), List.of(),
+				List.of(), -1, false, List.of());
+		return new Parsed(bytes, new AtariBinaryFile(List.of(), null, null), plan,
+			AtariMachineEvidence.classify(plan, bytes), null, null, lomem);
+	}
+
 	private static String lowerName(ByteProvider provider) {
 		return provider.getName() == null ? "" : provider.getName().toLowerCase(Locale.ROOT);
 	}
@@ -254,8 +302,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	/** Why the file or the options cannot be imported, or null when they can. */
 	private static String problem(Parsed parsed, List<Option> options) {
 		if (parsed == null) {
-			return "Not an Atari program: no $FFFF marker at the start, no cartridge header, and not a " +
-				AtariBootSectors.EXTENSION + " file with a disk boot header";
+			return "Not an Atari program: no $FFFF marker at the start, no cartridge header, not a SAVEd BASIC " +
+				"program, and not a " + AtariBootSectors.EXTENSION + " file with a disk boot header";
 		}
 		if (parsed.problem() != null) {
 			return parsed.problem();
@@ -432,12 +480,15 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			info.setString(SEGMENTS_PROPERTY, describe(parsed));
 			info.setString(DescriptorHints.FIXED_AFTER_INIT_MASK_PROPERTY,
 				Integer.toString(cartridgeFields(map)));
-			if (parsed.cart() != null) {
+			if (parsed.cart() != null || parsed.lomem() >= 0) {
 				info.setString(DescriptorHints.INITIAL_STATE_PROPERTY,
 					map.getAsJsonObject("banking").get("initial_state").getAsString());
-				if (parsed.cart().note() != null) {
-					log.appendMsg("Cartridge: " + parsed.cart().note());
-				}
+			}
+			if (parsed.cart() != null && parsed.cart().note() != null) {
+				log.appendMsg("Cartridge: " + parsed.cart().note());
+			}
+			if (parsed.lomem() >= 0) {
+				info.setInt(LOMEM_PROPERTY, parsed.lomem());
 			}
 			if (parsed.file().ignored() != null) {
 				log.appendMsg("Ignored " + parsed.file().ignored());
@@ -449,7 +500,7 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 			else if (parsed.cart() != null) {
 				markCartridgeEntries(program, parsed.cart(), loaded, log);
 			}
-			else {
+			else if (parsed.lomem() < 0) {
 				markEntries(program, plan, loaded, log);
 			}
 			if (choice.machine() == Machine.XE) {
@@ -514,6 +565,11 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 					h.at(), h.start(), h.flags(), h.init()));
 			}
 			return text.toString();
+		}
+		if (parsed.lomem() >= 0) {
+			Run r = parsed.plan().resident().get(0);
+			return String.format(Locale.ROOT, "BASIC program $%04X-$%04X, placed for LOMEM $%04X", r.start(),
+				r.end(), parsed.lomem());
 		}
 		StringBuilder text = new StringBuilder();
 		for (AtariBinaryFile.Segment s : parsed.file().segments()) {

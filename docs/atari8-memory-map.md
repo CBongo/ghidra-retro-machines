@@ -259,7 +259,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.3` | The `Machine` option and evidence; segments under the OS go to the RAM overlay. The shared `planSlices` refuses such a segment, because the reset state has no write target there, so the loader names the RAM itself. Done (`AtariProgramLoader`). |
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
 | `grm-1.11.7` | Symbol sets from cc65's `atari.inc`: shared ones in `atari8-common.yaml`, one OS's own in `atari800.yaml` and `atarixl-portb.yaml`. The set of DOS cells is limited to what the OS defines (DOSVEC, DOSINI, MEMLO). Done. |
-| `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
+| `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2. Done (`AtariProgramLoader.loadMap`, `AtariBasicProgram`, `AtariBasicAnalyzer`); on the 400/800 it sets `CARTA` instead. The file has no load address: it is placed for `LOMEM` = $1CFC, `MEMLO` under DOS 2.0S (general knowledge, not checked), or $0700 when it would not fit. Not yet tried on a real SAVE file. |
 | `grm-1.11.12` | `AtariDisplayListAnalyzer`; on the 130XE it places screen memory with `ANTICMAIN` and `XBANK` when port B is known where the list is set. Done. |
 | `grm-1.11.10` | `AtariCharsets`, `AtariText`, `AtariStringAnalyzer`; screen text comes from `AtariDisplayListAnalyzer`. Playfield width is taken as normal, because `DMACTL` is not read. Done. |
 | `grm-1.11.8` | `AtariIoCallAnalyzer`: reads the straight line of code before a CIO, SIO or DSKINV call; a field that a loop around the call changes is given as where it starts. Done. |

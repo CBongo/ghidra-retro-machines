@@ -89,6 +89,9 @@ that is switched in; on a 400/800 nothing is banked. Interrupt handlers set thro
 storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
 A display list whose address is stored as constants in `SDLSTL` or `DLISTL` is typed and commented, with references
 to its screen memory; one that a program builds at run time is not.
+A program that Atari BASIC SAVEd imports with the BASIC ROM on, each line listed as a comment, and the machine code
+that `USR` calls marked as functions: at a constant address, in a string literal, or in a string variable that is set
+once. It is placed where BASIC loads it under DOS 2 (`LOMEM` = `$1CFC`).
 Calls to the OS through `CIOV`, `SIOV` and `DSKINV` get a comment with the command, device, file name, sector and
 buffer that the program stored as constants before the call.
 Text is typed when something shows it is text: ATASCII lines that end in `$9B`, device names such as `E:`, tables of

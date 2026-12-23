@@ -24,6 +24,8 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
                      graphics that read as letters (grm-1.11.10)
   - atariciotest.xex calls to CIOV, SIOV and DSKINV with constant blocks, one with a command from
                      memory, and one where two paths meet (grm-1.11.8)
+  - ataribasic.bas   a SAVEd BASIC program that calls machine code in every way USR allows
+                     (grm-1.11.9)
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
@@ -219,6 +221,53 @@ def ciotest():
             seg(0x2190, b"PRESS START\x9b") + seg(RUNAD, word(0x2000)))
 
 
+def basic_number(n):
+    """A whole number below 10000 as a BASIC constant: token, exponent, five bytes of digits."""
+    digits = f"{n:04d}"
+    pairs = digits if n >= 100 else digits[2:]
+    return bytes([0x0E, 0 if n == 0 else 0x3F + len(pairs) // 2]) + bytes.fromhex(pairs.ljust(10, "0"))
+
+
+def basic_line(number, *statements):
+    """Each statement is its bytes from the token on; the length bytes are added."""
+    body, at = b"", 3
+    for s in statements:
+        at += 1 + len(s)
+        body += bytes([at]) + s
+    return word(number) + bytes([at]) + body
+
+
+def basictest():
+    """Loaded for LOMEM $1CFC, so the file's byte 14 is at $1DFC."""
+    h, num = bytes.fromhex, basic_number
+    names = b"\xc1" b"\xd8" b"E\xa4" b"\x00"               # A, X, E$
+    values = b"".join(bytes([t, i]) + bytes(6) for i, t in enumerate((0, 0, 0x80)))
+    code1 = h("68688502" "688502" "a90f8dc602" "60")      # in a literal; ends in RTS
+    code2 = h("68a9948dc802" "60")                          # in E$
+    usr = h("36812d3f3a")                                   # X=USR(
+    lines = [
+        basic_line(10, b"\x00MACHINE CODE\x9b"),
+        basic_line(20, h("14823b") + num(20) + h("2c16")),
+        basic_line(30, h("822e0f").replace(b"\x82", b"\x36\x82") + bytes([len(code2)]) + code2 + h("16")),
+        basic_line(40, usr + num(1536) + h("12802c16")),
+        basic_line(50, usr + h("433a0f") + bytes([len(code1)]) + code1 + h("2c12802c16")),
+        basic_line(60, usr + h("433a822c2c16")),
+        basic_line(70, usr + num(1536) + h("25802c16")),
+        None,
+        basic_line(90, h("0780") + h("22") + num(0) + h("1b"), h("200f034f4b2116")),
+        basic_line(32768, h("190f03443a5816")),
+    ]
+    first = 0x1CFC + 0x100 + len(names) + len(values)
+    # Line 80 calls the code of E$ by its address: after 10 and 20, and 7 bytes into line 30.
+    at = first + len(lines[0]) + len(lines[1]) + lines[2].index(code2)
+    lines[7] = basic_line(80, usr + num(at) + h("2c16"))
+    program = b"".join(lines)
+    vvt = 0x100 + len(names)
+    tab = vvt + len(values)
+    header = b"".join(map(word, (0, 0x100, vvt - 1, vvt, tab, tab, tab + len(program))))
+    return header + names + values + program
+
+
 def cart8():
     rom = bytearray(0x2000)
     rom[0:7] = bytes.fromhex("2010a04c00a0ea")   # A000 JSR $A010 / JMP $A000
@@ -281,6 +330,7 @@ def main():
     bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
     bankgen.write_bytes(outdir, "ataridltest.xex", dltest())
     bankgen.write_bytes(outdir, "atariciotest.xex", ciotest())
+    bankgen.write_bytes(outdir, "ataribasic.bas", basictest())
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
     bankgen.write_bytes(outdir, "ataricart128.car", car(14, cart128()))

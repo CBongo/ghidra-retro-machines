@@ -1,0 +1,87 @@
+FORMAT Atari 8-bit Program language=6502:LE:16:nmos map=machines/atarixl.map
+MACHINE Atari 800XL: the default; no 130XE bank switching found
+SEGMENTS BASIC program $1DFC-$1ED5, placed for LOMEM $1CFC
+MAP ZEROPAGE 0000-00ff overlay=false init=false
+MAP STACK 0100-01ff overlay=false init=false
+MAP OS_PAGE2 0200-02ff overlay=false init=false
+MAP DCB 0300-030b overlay=false init=false
+MAP OS_PAGE3 030c-033f overlay=false init=false
+MAP IOCBS 0340-03bf overlay=false init=false
+MAP OS_PAGE3_HI 03c0-06ff overlay=false init=false
+MAP RAM_MAIN_0700 0700-1dfb overlay=false init=false
+MAP PRG_1DFC 1dfc-1ed5 overlay=false init=true
+MAP RAM_MAIN_1ED6 1ed6-4fff overlay=false init=false
+MAP RAM_5000 5000-57ff overlay=false init=false
+MAP RAM_5800 5800-7fff overlay=false init=false
+MAP RAM_8000 8000-9fff overlay=false init=false
+MAP BASIC a000-bfff overlay=false init=false
+MAP OS_C000 c000-cfff overlay=false init=false
+MAP GTIA d000-d0ff overlay=false init=false
+MAP PBI_D1 d100-d1ff overlay=false init=false
+MAP POKEY d200-d2ff overlay=false init=false
+MAP PIA d300-d3ff overlay=false init=false
+MAP ANTIC d400-d4ff overlay=false init=false
+MAP CCTL d500-d5ff overlay=false init=false
+MAP PBI_D6 d600-d7ff overlay=false init=false
+MAP OS_D800 d800-ffff overlay=false init=false
+MAP CART_8000 8000-9fff overlay=true init=false
+MAP CART_A000 a000-bfff overlay=true init=false
+MAP RAM_A000 a000-bfff overlay=true init=false
+MAP RAM_C000 c000-cfff overlay=true init=false
+MAP RAM_D800 d800-ffff overlay=true init=false
+MAP SELFTEST 5000-57ff overlay=true init=false
+FUNC 1e44 usr_line_60
+FUNC 1e6d usr_line_50
+FUNC d800 AFP
+FUNC d8e6 FASC
+FUNC d9aa IFP
+FUNC d9d2 FPI
+FUNC da44 ZFR0
+FUNC da46 ZF1
+FUNC da60 FSUB
+FUNC da66 FADD
+FUNC dadb FMUL
+FUNC db28 FDIV
+FUNC dd40 PLYEVL
+FUNC dd89 FLD0R
+FUNC dd8d FLD0P
+FUNC dd98 FLD1R
+FUNC dd9c PLD1P
+FUNC dda7 FST0R
+FUNC ddab FST0P
+FUNC ddb6 FMOVE
+FUNC ddc0 EXP
+FUNC ddcc EXP10
+FUNC decd LOG
+FUNC ded1 LOG10
+FUNC e450 DISKIV
+FUNC e453 DSKINV
+FUNC e456 CIOV
+FUNC e459 SIOV
+FUNC e45c SETVBV
+FUNC e45f SYSVBV
+FUNC e462 XITVBV
+FUNC e465 SIOINV
+FUNC e468 SENDEV
+FUNC e46b INTINV
+FUNC e46e CIOINV
+FUNC e471 BLKBDV
+FUNC e474 WARMSV
+FUNC e477 COLDSV
+FUNC e47a RBLOKV
+FUNC e47d CSOPIV
+FUNC e480 PUPDIV
+FUNC e483 SLFTSV
+FUNC e486 PHENTV
+FUNC e489 PHUNLV
+FUNC e48c PHINIV
+BASIC 10 REM MACHINE CODE
+BASIC 20 DIM E$(20)
+BASIC 30 E$="h)??H??"
+BASIC 40 X=USR(1536,A)
+BASIC 50 X=USR(ADR("hh??h??)??F??"),A)
+BASIC 60 X=USR(ADR(E$))
+BASIC 70 X=USR(1536+A)
+BASIC 80 X=USR(7748)
+BASIC 90 IF A=0 THEN PRINT "OK!"
+BASIC (direct) SAVE "D:X"
