@@ -20,13 +20,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A standard Atari cartridge image (bead grm-1.11.11): 8K at $A000 or 16K at $8000, either raw or
- * in the {@code .car} container. Pure logic, no Ghidra types.
+ * An Atari cartridge image: 8K at $A000 or 16K at $8000 (bead grm-1.11.11), either raw or in the
+ * {@code .car} container, or 128K with bank switching (bead grm-1.11.22), in the container only. Pure
+ * logic, no Ghidra types.
  * <p>
  * <b>Container</b> (atari800's {@code DOC/cart.txt}): {@code CART}, then the type and the sum of the
  * ROM bytes as big-endian words, four unused bytes and the ROM. Types 1 and 2 are the standard
- * ones. Every other type has bank switching, an unusual address or is for the 5200, and is reported
- * in {@link #problem} rather than guessed at.
+ * ones. Type 14 has sixteen 8K banks: the last always at $A000, and at $8000 the one that a store to
+ * $D500-$D5FF names, bank 0 at first. Every other type switches banks another way, has an unusual
+ * address or is for the 5200, and is reported in {@link #problem} rather than guessed at.
  * <p>
  * <b>Header</b> (Operating System Reference Notes, section 10), in the last six bytes of each 8K
  * half: the start address, a zero byte that shows a cartridge is present, option flags and the
@@ -38,14 +40,19 @@ import java.util.Locale;
  *
  * @param offset where the ROM starts in the file
  * @param length the ROM size
+ * @param banks how many 8K banks take turns at $8000, or 0 without bank switching
  * @param headers the headers with a zero presence byte, the one at $BFFA first
  * @param problem why the image cannot be mapped, or null
  * @param note something to log about a usable image, or null
  */
-record AtariCartridge(int offset, int length, List<Header> headers, String problem, String note) {
+record AtariCartridge(int offset, int length, int banks, List<Header> headers, String problem,
+		String note) {
 
 	private static final int CONTAINER = 16;
-	private static final int HALF = 0x2000;
+	/** Half of a 16K cartridge, or one bank. */
+	static final int HALF = 0x2000;
+	private static final int BANKED_TYPE = 14;
+	private static final int BANKS = 16;
 	private static final int START_FLAG = 0x04;
 	private static final int DIAGNOSTIC_FLAG = 0x80;
 	private static final int KNOWN_FLAGS = DIAGNOSTIC_FLAG | START_FLAG | 0x01;
@@ -59,7 +66,12 @@ record AtariCartridge(int offset, int length, List<Header> headers, String probl
 
 	/** The first address the cartridge fills. */
 	int base() {
-		return 0xC000 - length;
+		return has8000() ? 0x8000 : 0xA000;
+	}
+
+	/** Where in the file the 8K that the CPU sees at $A000 starts. */
+	int fixedOffset() {
+		return offset + length - HALF;
 	}
 
 	/** Whether the $8000-$9FFF half is filled; $A000-$BFFF always is. */
@@ -101,7 +113,7 @@ record AtariCartridge(int offset, int length, List<Header> headers, String probl
 		if (b.length != HALF && b.length != 2 * HALF) {
 			return null;
 		}
-		AtariCartridge raw = new AtariCartridge(0, b.length, headers(b, 0, b.length), null, null);
+		AtariCartridge raw = new AtariCartridge(0, b.length, 0, headers(b, 0, b.length), null, null);
 		if (raw.headers.isEmpty() || raw.headers.get(0).at() != 0xBFFA) {
 			return null;
 		}
@@ -118,16 +130,17 @@ record AtariCartridge(int offset, int length, List<Header> headers, String probl
 	private static AtariCartridge contained(byte[] b) {
 		long type = word(b, 4);
 		int length = b.length - CONTAINER;
-		if (type != 1 && type != 2) {
+		if (type != 1 && type != 2 && type != BANKED_TYPE) {
 			return broken(length, String.format(Locale.ROOT,
-				"cartridge type %d (%dK) is not one of the standard 8K and 16K types, 1 and 2; " +
-					"bank-switched and 5200 cartridges are not mapped yet",
+				"cartridge type %d (%dK) is not one of the supported types: 1 (8K), 2 (16K) and 14 (128K in " +
+					"banks)",
 				type, length / 1024));
 		}
-		if (length != type * HALF) {
+		int banks = type == BANKED_TYPE ? BANKS : 0;
+		int expected = banks > 0 ? banks * HALF : (int) type * HALF;
+		if (length != expected) {
 			return broken(length, String.format(Locale.ROOT,
-				"cartridge type %d needs %d bytes of ROM but the file has %d", type, type * HALF,
-				length));
+				"cartridge type %d needs %d bytes of ROM but the file has %d", type, expected, length));
 		}
 		long sum = 0;
 		for (int i = CONTAINER; i < b.length; i++) {
@@ -136,17 +149,21 @@ record AtariCartridge(int offset, int length, List<Header> headers, String probl
 		String note = sum == word(b, 8) ? null : String.format(Locale.ROOT,
 			"the ROM adds up to $%08X but the file says $%08X: it may be damaged or patched", sum,
 			word(b, 8));
-		return new AtariCartridge(CONTAINER, length, headers(b, CONTAINER, length), null, note);
+		return new AtariCartridge(CONTAINER, length, banks, headers(b, CONTAINER, length), null, note);
 	}
 
 	private static AtariCartridge broken(int length, String problem) {
-		return new AtariCartridge(CONTAINER, length, List.of(), problem, null);
+		return new AtariCartridge(CONTAINER, length, 0, List.of(), problem, null);
 	}
 
 	private static List<Header> headers(byte[] b, int offset, int length) {
 		List<Header> found = new ArrayList<>();
-		for (int end = 0xC000; end > 0xC000 - length; end -= HALF) {
-			int at = offset + end - 6 - (0xC000 - length);
+		for (int end = 0xC000; end >= 0xA000; end -= HALF) {
+			if (end == 0xA000 && length == HALF) {
+				break;
+			}
+			// The first 8K of the ROM is what $8000 shows at power-up, the last is always at $A000.
+			int at = offset + (end == 0xC000 ? length : HALF) - 6;
 			if (b[at + 2] == 0) {
 				found.add(new Header(end - 6, (b[at] & 0xFF) | (b[at + 1] & 0xFF) << 8,
 					b[at + 3] & 0xFF, (b[at + 4] & 0xFF) | (b[at + 5] & 0xFF) << 8));

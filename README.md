@@ -35,7 +35,7 @@ model underneath is also proposed upstream as
 | Commodore 128 (native mode) | `Commodore 128 Native BASIC PRG` | `.prg` | [`c128.yaml`](machines/c128.yaml) |
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
-| Atari 400/800, XL/XE, 130XE | `Atari 8-bit Program` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Also standard 8K and 16K cartridges (`.car` or raw). Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
+| Atari 400/800, XL/XE, 130XE | `Atari 8-bit Program` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Also standard 8K and 16K cartridges (`.car` or raw) and 128K bank-switched ones (`.car` type 14). Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atarixl-cart128.yaml`](machines/atarixl-cart128.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
 | NES / Famicom | `NES ROM (iNES)` | `.nes` | one descriptor per board, below |
 | SNES / Super Famicom | `SNES ROM (LoROM/HiROM)` | `.sfc`/`.smc` (copier headers detected), LoROM, HiROM, ExHiROM, cartridge SRAM, SA-1 | [`snes.yaml`](machines/snes.yaml), [`snes-sa1.yaml`](machines/snes-sa1.yaml) |
 | SNES sound (SPC700) | `SPC700 Sound Snapshot (.spc)` | `.spc` sound-state snapshots (64K RAM, DSP registers, entry recovered from the stack chain); the SNES loader also recovers SPC700 driver uploads from the 65816 side into their own program | built from code |
@@ -86,15 +86,15 @@ memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 **Atari 8-bit** (epic `grm-1.11`; design in [docs/atari8-memory-map.md](docs/atari8-memory-map.md)):
 `$D301` bank switching is tracked on the XL/XE and 130XE, so references resolve to the ROM or RAM
 that is switched in; on a 400/800 nothing is banked. Interrupt handlers set through `SETVBV` or by
-storing constants in the OS vectors at `$0200-$0229` become functions.
+storing constants in the OS vectors at `$0200-$0229` or the CPU vectors at `$FFFA-$FFFF` become functions.
 Disk images (`.atr`, and `.xfd` in the standard sizes) with Atari DOS 2.0, DOS 2.5 or a MyDOS root
 directory open as containers, and their binary load files import from there. Boot sectors show as the
 member `BOOTSECTORS.boot`, with or without a file system; the program that
 a boot loader reads after them is `BOOTSTAGE.xex`, found by running the loader. Loaders that drive the
-serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. Bank-switched
-cartridges, `.atx` images, MyDOS subdirectories, SpartaDOS files, Atari BASIC and ATASCII text are not
-supported yet. A handful of real disks and cartridges have been imported by hand; the automated tests
-use synthetic files.
+serial port themselves are not followed, and neither is what a program reads later. Standard 8K and 16K cartridges start in the bank state that shows them. A 128K
+cartridge of `.car` type 14 has each of its sixteen banks in memory, and stores to `$D500-$D5FF` are
+tracked. Other bank-switched cartridges, `.atx` images, MyDOS subdirectories, SpartaDOS files, Atari
+BASIC and ATASCII text are not supported yet.
 
 Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#roadmap).
 

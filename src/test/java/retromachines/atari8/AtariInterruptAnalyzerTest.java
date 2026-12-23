@@ -84,6 +84,12 @@ public class AtariInterruptAnalyzerTest extends AbstractBundledLanguageTest {
 	}
 
 	@Test
+	public void aCpuVectorNamesAHandler() throws Exception {
+		assertEquals("[2100]", handlers("a9 00 8d fa ff a9 21 8d fb ff 60"));
+		assertEquals("[2100]", handlers("a9 00 8d fe ff a9 21 8d ff ff 60"));
+	}
+
+	@Test
 	public void anIncompleteOrUnloadedHandlerIsLeftAlone() throws Exception {
 		assertEquals("one byte", "[]", handlers("a9 00 8d 00 02 60"));
 		assertEquals("a computed byte", "[]", handlers("a5 80 8d 00 02 a9 21 8d 01 02 60"));

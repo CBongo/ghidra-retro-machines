@@ -25,7 +25,7 @@ import java.util.Random;
 
 import org.junit.Test;
 
-/** Pure-JUnit coverage of {@link AtariCartridge} (bead grm-1.11.11). */
+/** Pure-JUnit coverage of {@link AtariCartridge} (beads grm-1.11.11 and grm-1.11.22). */
 public class AtariCartridgeTest {
 
 	/** A ROM of {@code kb} K filled with NOPs, with a header in its last six bytes. */
@@ -94,14 +94,36 @@ public class AtariCartridgeTest {
 
 	@Test
 	public void otherTypesAndWrongSizesAreReported() {
-		String banked = AtariCartridge.parse(car(14, new byte[0x20000])).problem();
-		assertTrue(banked, banked.contains("type 14 (128K)"));
+		String banked = AtariCartridge.parse(car(13, new byte[0x10000])).problem();
+		assertTrue(banked, banked.contains("type 13 (64K)"));
+		String cut = AtariCartridge.parse(car(14, new byte[0x10000])).problem();
+		assertTrue(cut, cut.contains("needs 131072 bytes"));
 		String size = AtariCartridge.parse(car(2, rom(8, 0xA000, 4, 0xA000))).problem();
 		assertTrue(size, size.contains("needs 16384 bytes") && size.contains("8192"));
 		byte[] patched = car(1, rom(8, 0xA000, 4, 0xA000));
 		patched[100]++;
 		assertNotNull(AtariCartridge.parse(patched).note());
 		assertNull(AtariCartridge.parse(patched).problem());
+	}
+
+	@Test
+	public void aBankedCartridgeShowsItsFirstAndLastBanks() {
+		byte[] rom = rom(128, 0xA000, 0x04, 0xA100);
+		rom[0] = 1;
+		rom[0x2000] = 2;
+		rom[0x1E000] = 3;
+		byte[] file = car(14, rom);
+		AtariCartridge c = AtariCartridge.parse(file);
+		assertNull(c.problem());
+		assertEquals(16, c.banks());
+		assertEquals(0x8000, c.base());
+		assertEquals("only the fixed bank has a header", 1, c.headers().size());
+		assertEquals(0xA000, c.run());
+		short[] memory = AtariLoadPlan.of(c, file).inits().get(0).memory();
+		assertEquals(1, memory[0x8000]);
+		assertEquals(3, memory[0xA000]);
+		// A raw image has nothing to say which kind of 128K cartridge it is.
+		assertNull(AtariCartridge.parse(rom));
 	}
 
 	@Test

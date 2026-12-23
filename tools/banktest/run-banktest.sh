@@ -1263,11 +1263,13 @@ if selected atari-loader; then
 	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariProgramLoader "-recursive"
 	# grm-1.11.24: interrupt handlers from SETVBV and stored vectors.
 	run_one atariirqtest "$WORK/atari/atariirqtest.xex" AtariProgramLoader
-	# grm-1.11.11: standard cartridges, raw and in a .car, and a bank-switched type refused.
+	# grm-1.11.11: standard cartridges, raw and in a .car, and a type that is not mapped refused.
 	run_one ataricart8 "$WORK/atari/ataricart8.rom" AtariProgramLoader
 	run_one ataricart16 "$WORK/atari/ataricart16.car" AtariProgramLoader
+	# grm-1.11.22: 128K bank-switched cartridge; the banks follow stores to $D500-$D5FF.
+	run_one ataricart128 "$WORK/atari/ataricart128.car" AtariProgramLoader
 	run_reject ataricartneg "$WORK/atari/ataricartneg.car" AtariProgramLoader \
-		"Unsupported Atari cartridge: cartridge type 14"
+		"Unsupported Atari cartridge: cartridge type 13"
 	run_reject atarineg "$WORK/atari/atarineg.xex" AtariProgramLoader \
 		"Malformed Atari binary load file: segment 6"
 fi

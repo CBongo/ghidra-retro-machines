@@ -45,7 +45,8 @@ import retromachines.support.AnalyzerLog;
 
 /**
  * Marks the interrupt handlers an Atari program installs as code (bead grm-1.11.24). The OS jumps to
- * them through RAM vectors at {@code $0200-$0229}, so nothing in the program refers to them as code.
+ * them through RAM vectors at {@code $0200-$0229}, so nothing in the program refers to them as code. A
+ * program that turns the OS ROM off sets the CPU's vectors at {@code $FFFA-$FFFF} itself.
  * <p>
  * Recognized: both bytes of a vector stored as constants in one straight line, and a call of the OS
  * routine that sets a vertical blank vector safely:
@@ -61,7 +62,8 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 	private static final String NAME = "Atari Interrupt Handlers";
 	private static final String DESCRIPTION =
 		"Disassembles the interrupt handlers a program installs through SETVBV ($E45C) or by storing " +
-			"constants in the OS vectors at $0200-$0229, and makes them functions.";
+			"constants in the OS vectors at $0200-$0229 or the CPU vectors at $FFFA-$FFFF, and makes " +
+			"them functions.";
 
 	private static final int SETVBV = 0xE45C;
 	private static final int JSR = 0x20;
@@ -86,7 +88,11 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 		VVBLKI(0x0222),
 		VVBLKD(0x0224),
 		CDTMA1(0x0226),
-		CDTMA2(0x0228);
+		CDTMA2(0x0228),
+		/** The CPU's own vectors, which a program can write once it has turned the OS ROM off. */
+		NMI(0xFFFA),
+		RESET(0xFFFC),
+		IRQ(0xFFFE);
 
 		final int address;
 

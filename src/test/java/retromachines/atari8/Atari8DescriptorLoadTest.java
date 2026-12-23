@@ -48,7 +48,7 @@ import retromachines.support.RomFileOption;
  */
 public class Atari8DescriptorLoadTest extends AbstractBundledLanguageTest {
 
-	private static final List<String> MACHINES = List.of("atari800", "atarixl", "atari130xe");
+	private static final List<String> MACHINES = List.of("atari800", "atarixl", "atari130xe", "atarixl-cart128");
 
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
@@ -313,6 +313,13 @@ public class Atari8DescriptorLoadTest extends AbstractBundledLanguageTest {
 		assertEquals("RAM_8000", reads(map, "W8000", 0x0FF));
 		assertEquals("CART_8000!", reads(map, "W8000", 0x1FF));
 
+		// CARTBANK is above the two presence bits and does nothing until a cartridge is there.
+		JsonObject cart = new AtariLoader("atarixl-cart128").loadMap();
+		assertEquals("RAM_8000", reads(cart, "W8000", 0x4FF));
+		for (int bank = 0; bank < 16; bank++) {
+			assertEquals("CART_BANK_" + bank + "!", reads(cart, "W8000", 0x3FF | bank << 10));
+		}
+
 		JsonObject xe = new AtariLoader("atari130xe").loadMap();
 		Object[][] banks = { { 0xFF, "RAM_4000" }, { 0xE3, "XRAM_0" }, { 0xE7, "XRAM_1" },
 			{ 0xEB, "XRAM_2" }, { 0xEF, "XRAM_3" },
@@ -381,7 +388,8 @@ public class Atari8DescriptorLoadTest extends AbstractBundledLanguageTest {
 				assertEquals(id, (byte) (0x11 * (i + 1)),
 					program.getMemory().getByte(at(program, 0x9FFE + i)));
 			}
-			assertEmpty(program, "CART_8000", "CART_A000");
+			assertEmpty(program, id.equals("atarixl-cart128") ? "CART_BANK_0" : "CART_8000",
+				"CART_A000");
 		}
 	}
 

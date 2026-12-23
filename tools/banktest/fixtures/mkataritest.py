@@ -22,7 +22,9 @@ Writes into <output-dir> (all synthetic, no real program or ROM content):
   - ataricart8.rom   raw 8K cartridge, started by its header (grm-1.11.11)
   - ataricart16.car  16K cartridge in a .car, with an INIT routine in each half; it calls
                      and reads across the halves
-  - ataricartneg.car the same ROM marked as type 14, a bank-switched kind: must be refused
+  - ataricart128.car 128K bank-switched cartridge, .car type 14 (grm-1.11.22): the fixed bank calls
+                     and reads others, and sets the CPU's NMI vector
+  - ataricartneg.car the 16K ROM marked as type 13, a kind that is not mapped: must be refused
   - atarineg.xex       the last segment is cut short: refused
 """
 
@@ -185,6 +187,25 @@ def cart16():
     return bytes(rom)
 
 
+def cart128():
+    """Sixteen 8K banks. Bank n starts with LDA #n / RTS; bank 15 is the fixed one at $A000."""
+    rom = bytearray(b"\xff" * 0x20000)
+    for n in range(15):
+        rom[n * 0x2000:n * 0x2000 + 3] = bytes((0xA9, n, 0x60))
+    fixed = bytes.fromhex(
+        "a903" "8d00d5" "200080"           # A000 bank 3; A005 JSR $8000
+        "a215" "8effd5" "ad1080"           # A008 bank 5, as only four bits count; A00D LDA $8010
+        "a900" "8d00d5" "200080"           # A010 bank 0; A015 JSR $8000
+        "a9fe" "8d01d3"                    # A018 OS off
+        "a930" "8dfaff" "a9a0" "8dfbff"    # A01D NMI vector = $A030
+        "4c27a0")                          # A027 JMP $A027
+    rom[0x1E000:0x1E000 + len(fixed)] = fixed
+    rom[0x1E030:0x1E035] = bytes.fromhex("48" "e680" "68" "40")  # A030 PHA / INC $80 / PLA / RTI
+    rom[0x1E040] = 0x60                    # A040 INIT: RTS
+    rom[0x1FFFA:] = word(0xA000) + bytes((0, 0x04)) + word(0xA040)
+    return bytes(rom)
+
+
 def car(kind, rom):
     return b"CART" + kind.to_bytes(4, "big") + sum(rom).to_bytes(4, "big") + bytes(4) + rom
 
@@ -201,7 +222,8 @@ def main():
     bankgen.write_bytes(outdir, "atariirqtest.xex", irqtest())
     bankgen.write_bytes(outdir, "ataricart8.rom", cart8())
     bankgen.write_bytes(outdir, "ataricart16.car", car(2, cart16()))
-    bankgen.write_bytes(outdir, "ataricartneg.car", car(14, cart16()))
+    bankgen.write_bytes(outdir, "ataricart128.car", car(14, cart128()))
+    bankgen.write_bytes(outdir, "ataricartneg.car", car(13, cart16()))
     bankgen.write_bytes(outdir, "atarineg.xex", xextest()[:-1])
 
 

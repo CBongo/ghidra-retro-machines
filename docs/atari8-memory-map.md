@@ -16,8 +16,8 @@ Hardware facts are tagged **[hw]** and sourced in section 11. Facts about this r
   no mechanism writes (section 3). The existing `register-write` strategy tracks it.
 - **Writes under ROM are lost, not written through** (section 4). This is the main difference
   from the C64: every ROM row says `write: none`.
-- **Three machines:** `atari800` (400/800), `atarixl` (64K XL/XE) and `atari130xe`, over two
-  fragments (section 7). The default is `atarixl`, the 800XL (owner ruling 2026-12-22); the user
+- **Three machines:** `atari800` (400/800), `atarixl` (64K XL/XE) and `atari130xe`, over shared
+  fragments (section 7). A bank-switched cartridge has a fourth description, `atarixl-cart128`. The default is `atarixl`, the 800XL (owner ruling 2026-12-22); the user
   picks at import, and evidence in the file may move the default to `atari130xe`.
 - **Language:** `6502:LE:16:nmos`, with `6502:LE:16:undoc` offered as the second choice. No new
   language (section 8).
@@ -114,6 +114,7 @@ needs these:
 | Window | Rows, first match wins |
 |---|---|
 | `W8000` | `CART8: 1` -> `CART_8000`, write none; `CART8: 0` -> `RAM_8000` |
+| `W8000` (`atarixl-cart128`) | `CART8: 0` -> `RAM_8000`; then one row per `CARTBANK` value -> `CART_BANK_n`, write none |
 | `WA000` | `CARTA: 1` -> `CART_A000`, write none; `BASICOFF: 0` -> `BASIC`, write none; `BASICOFF: 1` -> `RAM_A000` |
 | `WC000`, `WD800` | `OSROM: 1` -> OS ROM, write none; `OSROM: 0` -> RAM |
 | `W5000` (`atarixl`) | `OSROM: 1, TESTOFF: 0` -> `SELFTEST`, write none; otherwise `RAM_5000` |
@@ -186,13 +187,16 @@ One I/O region per page, with the register struct at the canonical address:
 
 | File | Adds | Covers |
 |---|---|---|
-| `fragments/atari8-common.yaml` | RAM $0000-$06FF, I/O regions and types, `W8000` | all |
+| `fragments/atari8-common.yaml` | RAM $0000-$06FF, I/O regions and types | all |
+| `fragments/atari8-cart8000.yaml` | `W8000` with one cartridge ROM | all but `atarixl-cart128` |
+| `fragments/atarixl-64k.yaml` | RAM, `W5000`, 16K OS | `atarixl`, `atarixl-cart128` |
 | `fragments/atarixl-portb.yaml` | the state, mechanism and initial state of section 3; `WA000`, `WC000`, `WD800` | XL and XE |
 | `atari800.yaml` | RAM $0700-$7FFF, `WA000` without BASIC, `EXP_C000`, 10K OS | 400, 800 |
-| `atarixl.yaml` | RAM, `W5000`, 16K OS | 600XL, 800XL, 65XE; also 1200XL and XEGS with the limits below |
+| `atarixl.yaml` | nothing beyond the fragments | 600XL, 800XL, 65XE; also 1200XL and XEGS with the limits below |
 | `atari130xe.yaml` | RAM $0700-$3FFF, `W4000`, 16K OS | 130XE |
+| `atarixl-cart128.yaml` | `W8000` with sixteen 8K banks, `CARTBANK`, the $D500-$D5FF mechanism | the 800XL with a `.car` type 14 cartridge |
 
-Low RAM and `WA000` are per machine because `include:` appends list entries and cannot change or
+Low RAM, `W8000` and `WA000` are not in the common fragment because `include:` appends list entries and cannot change or
 remove one **[schema]**.
 
 - **1200XL:** no BASIC ROM, so `BASICOFF` = 0 shows an empty `BASIC` block that the machine lacks.
@@ -213,7 +217,13 @@ The self-test's 2K sits in the OS image at the offset hidden behind the $D000-$D
 **Cartridges are occupants of the same windows** as RAM and BASIC. Cartridge ROM beats BASIC, which
 beats RAM **[hw]**, and the row order says so. Presence is a fact about the import, not something
 code switches, so the cartridge loader sets `CART8`/`CARTA` in the initial state and nothing else
-writes them. Bank-switched cartridges (through $D500-$D5FF) are separate work, per `grm-1.11.11`.
+writes them.
+
+**Bank-switched cartridges** (`grm-1.11.22`). `.car` type 14, "XEGS 128 KB", has sixteen 8K banks. The
+last is always at $A000-$BFFF; a store to any address in $D500-$D5FF puts the bank named by its low
+four bits at $8000-$9FFF, and bank 0 is there at power-up **[atari800 `src/cartridge.c`]**. That is
+the existing `memory-latch` strategy. The loader picks `atarixl-cart128` from the type. Flight
+Simulator II uses its banks like a disk: it copies 1K blocks of them to RAM and jumps to $E602.
 
 **Choosing the default machine.** Owner ruling 2026-12-22: **default to the 800XL**, `atarixl`. This
 differs from the Apple II, which defaults to its oldest machine. Reuse the `Machine` loader option
@@ -250,6 +260,7 @@ device ROM at $D800-$DFFF.
 | `grm-1.11.6` | Analyzer per machine (none for `atari800`); **code change A1:** `INC`/`DEC` of a `register-write` port. Done (`AtariBankingAnalyzer`). |
 | `grm-1.11.9` | Start a BASIC program from `BASICOFF` = 0, using A2 |
 | `grm-1.11.11` | **Code change A2:** let a loader override `banking.initial_state`. Done (`AtariProgramLoader.loadMap`). |
+| `grm-1.11.22` | `atarixl-cart128` and `.car` type 14. Done. |
 | `grm-1.11.12` | Resolve display addresses in $4000-$7FFF with `ANTICMAIN` |
 
 **A2 in detail.** `AbstractDescriptorProgramLoader.realizeBankedWindows` reads the initial state only
@@ -272,6 +283,7 @@ Checked 2026-12-22.
   the memory maps, and the ROM layout (self-test at $5000-$57FF read from OS image address $D000).
 - **atari800** `src/memory.c` and `src/pia.c` (master): `MEMORY_HandlePORTB`, which agrees on every
   bit, marks the ROM ranges read-only, and copies the self-test from OS image offset $1000.
+  `src/cartridge.c`: the cartridge types and their bank switching.
 
 One web summary placed the self-test ROM at $D000-$D7FF. That is its position in the ROM image; all
 three sources above map it at $5000-$57FF.

@@ -9,6 +9,7 @@ schema: 2
 
 include:
   - fragments/atari8-common.yaml
+  - fragments/atari8-cart8000.yaml
   - fragments/atarixl-portb.yaml
 
 system:

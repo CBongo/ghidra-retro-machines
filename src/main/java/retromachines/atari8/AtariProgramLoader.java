@@ -64,8 +64,9 @@ import retromachines.support.RetroAnalysisDefaults;
  * {@link AtariBootSectors}. The boot continuation is {@code entry}, the initialization routine
  * {@code boot_init}, and an address the boot code stores in DOSVEC is {@code start}.
  * <p>
- * And it loads standard 8K and 16K cartridges, raw or {@code .car} (bead grm-1.11.11,
- * {@link AtariCartridge}). The ROM fills {@code CART_A000} (and {@code CART_8000}), and the bank
+ * And it loads cartridges (beads grm-1.11.11 and grm-1.11.22, {@link AtariCartridge}): standard 8K
+ * and 16K ones, raw or {@code .car}, and the 128K bank-switched {@code .car} type 14, which has a
+ * machine description of its own. The ROM fills {@code CART_A000} (and {@code CART_8000}), and the bank
  * state the analyzer starts from says that a cartridge is there.
  * <p>
  * <b>Machine.</b> The 800XL unless the program shows a 130XE extended bank
@@ -136,14 +137,24 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 	}
 
 	/** What this call builds: the machine, and which cartridge windows are filled. */
-	private record Build(Machine machine, boolean cart8000, boolean cartA000) {
+	private record Build(String id, boolean cart8000, boolean cartA000, boolean banked) {
 		Build(Machine machine, Parsed parsed) {
-			this(machine, parsed != null && parsed.cart() != null && parsed.cart().has8000(),
-				parsed != null && parsed.cart() != null);
+			this(parsed == null ? null : parsed.cart(), machine);
+		}
+
+		private Build(AtariCartridge cart, Machine machine) {
+			this(cart != null && cart.banks() > 0 ? BANKED_ID : machine.id,
+				cart != null && cart.has8000(), cart != null, cart != null && cart.banks() > 0);
+		}
+
+		String mapPath() {
+			return "machines/" + id + ".map";
 		}
 	}
 
-	private static final Build DEFAULT = new Build(Machine.XL, false, false);
+	/** The 800XL with a type 14 cartridge. */
+	private static final String BANKED_ID = "atarixl-cart128";
+	private static final Build DEFAULT = new Build(Machine.XL, null);
 	private static final CurrentMachine<Build> CURRENT = new CurrentMachine<>();
 
 	/** Creates the loader. */
@@ -157,12 +168,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 
 	@Override
 	protected String getMapPath() {
-		return CURRENT.orElse(DEFAULT).machine().mapPath();
+		return CURRENT.orElse(DEFAULT).mapPath();
 	}
 
 	@Override
 	protected String getMachineId() {
-		return CURRENT.orElse(DEFAULT).machine().id;
+		return CURRENT.orElse(DEFAULT).id();
 	}
 
 	/** The descriptor, with its initial bank state changed to show the cartridge. */
@@ -249,8 +260,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		if (parsed.problem() != null) {
 			return parsed.problem();
 		}
-		if (choose(parsed, options) == null) {
+		AtariMachineEvidence.Result choice = choose(parsed, options);
+		if (choice == null) {
 			return MACHINE_OPTION_NAME + ": expected 800, 800xl or 130xe";
+		}
+		if (parsed.cart() != null && parsed.cart().banks() > 0 && choice.machine() != Machine.XL) {
+			return MACHINE_OPTION_NAME + ": a bank-switched cartridge is mapped on the 800xl only";
 		}
 		return null;
 	}
@@ -260,6 +275,9 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		String text = OptionUtils.getOption(MACHINE_OPTION_NAME, options, "");
 		String wanted = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
 		if (wanted.isEmpty() || wanted.equals("auto")) {
+			if (parsed.cart() != null && parsed.cart().banks() > 0) {
+				return new AtariMachineEvidence.Result(Machine.XL, "the machine this cartridge type is mapped on");
+			}
 			return parsed.evidence();
 		}
 		for (Machine m : Machine.values()) {
@@ -347,7 +365,8 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		if (build.cartA000()) {
 			String name = window.get("name").getAsString();
 			return name.equals("WA000") ? "CART_A000"
-					: name.equals("W8000") && build.cart8000() ? "CART_8000" : null;
+					: name.equals("W8000") && build.cart8000()
+							? build.banked() ? "CART_BANK_0" : "CART_8000" : null;
 		}
 		String ram = null;
 		for (JsonElement e : window.getAsJsonArray("occupants")) {
@@ -396,8 +415,12 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 					.stream()
 					.map(r -> new SourceSpan(r.start(), r.length(), r.offset()))
 					.toList();
+			List<PrgSlice> slices = new ArrayList<>(planSlices(map, spans, "Atari program"));
+			if (parsed.cart() != null) {
+				addOtherBanks(slices, parsed.cart());
+			}
 			List<LoadedSlice> loaded = buildImage(program, settings.provider(), map, gdtMgr, romPaths,
-				planSlices(map, spans, "Atari program"), !spans.isEmpty(), log);
+				slices, !spans.isEmpty(), log);
 			for (Superseded s : plan.superseded()) {
 				keepSuperseded(program, baseSpace, s, log);
 			}
@@ -439,6 +462,14 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
+	/** The banks that are not at $8000 at power-up; {@link #planSlices} places what is there then. */
+	private static void addOtherBanks(List<PrgSlice> slices, AtariCartridge cart) {
+		for (int bank = 1; bank < cart.banks(); bank++) {
+			slices.add(new PrgSlice(new RamTarget("CART_BANK_" + bank, 0x8000, 0x9FFF, "rom"), 0x8000,
+				AtariCartridge.HALF, cart.offset() + (long) bank * AtariCartridge.HALF));
+		}
+	}
+
 	private static String overlayName(int segment) {
 		return "SEG" + segment;
 	}
@@ -453,6 +484,10 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		if (parsed.cart() != null) {
 			StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "Cartridge $%04X-$BFFF",
 				parsed.cart().base()));
+			if (parsed.cart().banks() > 0) {
+				text.append(String.format(Locale.ROOT, "; %d banks at $8000-$9FFF, the last also at $A000-$BFFF",
+					parsed.cart().banks()));
+			}
 			for (AtariCartridge.Header h : parsed.cart().headers()) {
 				text.append(String.format(Locale.ROOT, "; header $%04X: start $%04X, flags $%02X, INIT $%04X",
 					h.at(), h.start(), h.flags(), h.init()));

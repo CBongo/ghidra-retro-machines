@@ -1,5 +1,5 @@
 # Shared Atari 8-bit platform (400/800, XL/XE, 130XE): low RAM, the hardware pages, the
-# $8000-$9FFF cartridge window, register types, and the RAM and CPU vectors. Bead grm-1.11.2.
+# register types, and the RAM and CPU vectors. Bead grm-1.11.2.
 #
 # Design: docs/atari8-memory-map.md (grm-1.11.1). Main RAM above $0700, $A000-$BFFF, the PIA (its
 # port B differs by model), the ROMs and the bank state live in the including descriptor or in
@@ -31,19 +31,6 @@ memory:
     - { name: ANTIC,  start: 0xD400, end: 0xD4FF, kind: io, prg_placeable: true, type: ATARI_ANTIC, comment: "registers repeat every 16 bytes" }
     - { name: CCTL,   start: 0xD500, end: 0xD5FF, kind: io, prg_placeable: true, comment: "cartridge control: bank-switched cartridges answer here" }
     - { name: PBI_D6, start: 0xD600, end: 0xD7FF, kind: io, prg_placeable: true, comment: "XL parallel-bus devices; nothing here otherwise" }
-
-  windows:
-    # CART8 is set by a loader that knows a cartridge is present; no code writes it. A write to
-    # ROM is lost, never passed to the RAM beneath (Altirra 2.6 "Writes to ROM").
-    - name: W8000
-      start: 0x8000
-      end: 0x9FFF
-      occupants:
-        - { name: RAM_8000,  kind: ram }
-        - { name: CART_8000, kind: rom }
-      select:
-        - { when: { CART8: 1 }, read: CART_8000, write: none }
-        - { when: { CART8: 0 }, read: RAM_8000 }
 
 formats:
   prg:

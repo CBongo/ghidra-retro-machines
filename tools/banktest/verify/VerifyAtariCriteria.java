@@ -178,6 +178,32 @@ public class VerifyAtariCriteria extends VerifyBase {
 			info("Retro Machines.Initial State"));
 	}
 
+	/** ataricart128 (grm-1.11.22): each call and read resolves to the bank $D500-$D5FF selected. */
+	protected void checkCart128() {
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		println("=== BANKDUMP END ===");
+		criterion("ATJ1:machine", "machines/atarixl-cart128.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+		criterion("ATJ1:start", hasFunctionAt(0xA000) && hasSymbol(0xA000, "entry") &&
+			hasSymbol(0xA040, "cart_init"), "entry at $A000, cart_init at $A040");
+		StringBuilder first = new StringBuilder();
+		boolean placed = true;
+		for (int n = 0; n < 15; n++) {
+			String got = bytesAt(n == 0 ? null : "CART_BANK_" + n, 0x8000, 2);
+			placed &= String.format("a9 %02x", n).equals(got);
+			first.append(got).append("; ");
+		}
+		criterion("ATJ2:everyBank", placed, first.toString());
+		criterion("ATJ3:call", findOverlayRef(0xA005, "CART_BANK_3", 0x8000) != null &&
+			hasInstructionAt("CART_BANK_3", 0x8000), refsOf(0xA005));
+		criterion("ATJ3:masked", refTo(0xA00D, "CART_BANK_5", 0x8010, false), refsOf(0xA00D));
+		criterion("ATJ3:home", baseRefCount(0xA015, 0x8000) == 1 && overlayRefCount(0xA015) == 0,
+			refsOf(0xA015));
+		criterion("ATJ4:nmi", hasFunctionAt(0xA030) && hasSymbol(0xA030, "NMI_handler"),
+			"function and label NMI_handler at $A030");
+	}
+
 	private void dumpSites(long... sites) {
 		println("=== BANKDUMP BEGIN ===");
 		println("MACHINE " + info("Retro Machines.Atari Machine Evidence"));

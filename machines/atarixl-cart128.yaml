@@ -1,0 +1,71 @@
+# Atari XL/XE (64K) with a 128K bank-switched cartridge: .car type 14, "XEGS 128 KB". Bead grm-1.11.22.
+#
+# Sixteen 8K banks. The last is always at $A000-$BFFF; a store anywhere in $D500-$D5FF puts the bank
+# named by its low four bits at $8000-$9FFF (atari800 src/cartridge.c, CARTRIDGE_XEGS_128). The
+# loader picks this machine from the cartridge type; it is not a choice in the Machine option.
+
+schema: 2
+
+include:
+  - fragments/atari8-common.yaml
+  - fragments/atarixl-portb.yaml
+  - fragments/atarixl-64k.yaml
+
+system:
+  id: atarixl-cart128
+  name: Atari XL/XE (64K) with a 128K bank-switched cartridge
+  runtime_code: expected
+  cpu:
+    language: "6502:LE:16:nmos"
+
+memory:
+  windows:
+    - name: W8000
+      start: 0x8000
+      end: 0x9FFF
+      occupants:
+        - { name: RAM_8000,     kind: ram }
+        - { name: CART_BANK_0,  kind: rom }
+        - { name: CART_BANK_1,  kind: rom }
+        - { name: CART_BANK_2,  kind: rom }
+        - { name: CART_BANK_3,  kind: rom }
+        - { name: CART_BANK_4,  kind: rom }
+        - { name: CART_BANK_5,  kind: rom }
+        - { name: CART_BANK_6,  kind: rom }
+        - { name: CART_BANK_7,  kind: rom }
+        - { name: CART_BANK_8,  kind: rom }
+        - { name: CART_BANK_9,  kind: rom }
+        - { name: CART_BANK_10, kind: rom }
+        - { name: CART_BANK_11, kind: rom }
+        - { name: CART_BANK_12, kind: rom }
+        - { name: CART_BANK_13, kind: rom }
+        - { name: CART_BANK_14, kind: rom }
+        - { name: CART_BANK_15, kind: rom }
+      select:
+        - { when: { CART8: 0 }, read: RAM_8000 }
+        - { when: { CART8: 1, CARTBANK: 0 },  read: CART_BANK_0, write: none }
+        - { when: { CART8: 1, CARTBANK: 1 },  read: CART_BANK_1, write: none }
+        - { when: { CART8: 1, CARTBANK: 2 },  read: CART_BANK_2, write: none }
+        - { when: { CART8: 1, CARTBANK: 3 },  read: CART_BANK_3, write: none }
+        - { when: { CART8: 1, CARTBANK: 4 },  read: CART_BANK_4, write: none }
+        - { when: { CART8: 1, CARTBANK: 5 },  read: CART_BANK_5, write: none }
+        - { when: { CART8: 1, CARTBANK: 6 },  read: CART_BANK_6, write: none }
+        - { when: { CART8: 1, CARTBANK: 7 },  read: CART_BANK_7, write: none }
+        - { when: { CART8: 1, CARTBANK: 8 },  read: CART_BANK_8, write: none }
+        - { when: { CART8: 1, CARTBANK: 9 },  read: CART_BANK_9, write: none }
+        - { when: { CART8: 1, CARTBANK: 10 }, read: CART_BANK_10, write: none }
+        - { when: { CART8: 1, CARTBANK: 11 }, read: CART_BANK_11, write: none }
+        - { when: { CART8: 1, CARTBANK: 12 }, read: CART_BANK_12, write: none }
+        - { when: { CART8: 1, CARTBANK: 13 }, read: CART_BANK_13, write: none }
+        - { when: { CART8: 1, CARTBANK: 14 }, read: CART_BANK_14, write: none }
+        - { when: { CART8: 1, CARTBANK: 15 }, read: CART_BANK_15, write: none }
+
+banking:
+  state:
+    - { name: CARTBANK, bits: 4 }
+  mechanisms:
+    - strategy: memory-latch
+      params: { start: 0xD500, end: 0xD5FF, mask: 0x0F }
+      sets: [CARTBANK]
+  # atari800 starts such a cartridge in bank 0.
+  initial_state: { CARTBANK: 0 }

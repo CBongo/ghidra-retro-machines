@@ -8,7 +8,9 @@ schema: 2
 
 include:
   - fragments/atari8-common.yaml
+  - fragments/atari8-cart8000.yaml
   - fragments/atarixl-portb.yaml
+  - fragments/atarixl-64k.yaml
 
 system:
   id: atarixl
@@ -19,28 +21,3 @@ system:
   cpu:
     # 6502C ("SALLY"): an NMOS 6502 with a HALT input. Not a 65C02 (Altirra chapter 3).
     language: "6502:LE:16:nmos"
-
-memory:
-  regions:
-    - { name: RAM_MAIN, start: 0x0700, end: 0x4FFF, kind: ram }
-    - { name: RAM_5800, start: 0x5800, end: 0x7FFF, kind: ram }
-  windows:
-    # The self-test ROM shows only while the OS ROM is on.
-    - name: W5000
-      start: 0x5000
-      end: 0x57FF
-      occupants:
-        - { name: RAM_5000, kind: ram }
-        - { name: SELFTEST, kind: rom, image: os }
-      select:
-        - { when: { OSROM: 1, TESTOFF: 0 }, read: SELFTEST, write: none }
-        - { when: {}, read: RAM_5000 }
-
-rom_images:
-  # The 16K OS image covers $C000-$FFFF. The 2K behind the hardware pages is the self-test.
-  os:
-    size: 0x4000
-    targets:
-      - { occupant: OS_C000,  offset: 0x0000 }
-      - { occupant: SELFTEST, offset: 0x1000 }
-      - { occupant: OS_D800,  offset: 0x1800 }

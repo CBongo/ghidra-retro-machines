@@ -1,0 +1,19 @@
+# Atari 8-bit: the $8000-$9FFF window of a cartridge without bank switching. Its own fragment because
+# atarixl-cart128.yaml has a banked window there instead, and composition only appends to lists.
+# Beads grm-1.11.2, grm-1.11.22.
+
+schema: 2
+
+memory:
+  windows:
+    # CART8 is set by a loader that knows a cartridge is present; no code writes it. A write to
+    # ROM is lost, never passed to the RAM beneath (Altirra 2.6 "Writes to ROM").
+    - name: W8000
+      start: 0x8000
+      end: 0x9FFF
+      occupants:
+        - { name: RAM_8000,  kind: ram }
+        - { name: CART_8000, kind: rom }
+      select:
+        - { when: { CART8: 1 }, read: CART_8000, write: none }
+        - { when: { CART8: 0 }, read: RAM_8000 }
