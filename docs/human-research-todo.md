@@ -367,6 +367,13 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 
 Agents don't write into your ROM library or other personal directories.
 
+- [ ] **6.9 Find an Atari BASIC program to test with** (`grm-1.11.28` P3). Put one in the Atari programs
+  folder (`GRM_ATARI8_ROM_DIR`), as a file or on an `.atr` disk with Atari DOS 2.0 or 2.5, and say which it is.
+  - It must be stored with `SAVE` (usually `.BAS`). `LIST`ed text, `CSAVE` tapes, and programs for Turbo
+    BASIC XL or another BASIC do not work.
+  - Best is one that calls machine code with `USR`, for example a type-in game from a magazine.
+  - **Why it matters:** the BASIC import has only been tested on files made for the tests.
+
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 
 ---
