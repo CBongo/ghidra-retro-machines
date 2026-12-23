@@ -65,18 +65,23 @@ record AtariDiskContents(AtrImage disk, List<Member> members, List<String> probl
 				: new AtariDiskContents(disk, List.copyOf(members), List.copyOf(problems));
 	}
 
+	/** The sectors the disk boots from, or null when it is not bootable. */
+	byte[] bootSectors() {
+		Member last = members.isEmpty() ? null : members.get(members.size() - 1);
+		return last == null || !last.name().equals(AtariBootSectors.MEMBER_NAME) ? null : last.data();
+	}
+
 	/**
 	 * Adds what the boot loader reads next (bead grm-1.11.21), as {@link AtariBootRun#MEMBER_NAME}.
 	 * Separate from {@link #read} because it runs the boot code, which a mere probe should not. A disk
 	 * with DOS.SYS boots that file, so there is nothing to add.
 	 */
 	AtariDiskContents withLaterStage() {
-		Member boot = members.isEmpty() ? null : members.get(members.size() - 1);
-		if (boot == null || !boot.name().equals(AtariBootSectors.MEMBER_NAME) ||
-			members.stream().anyMatch(m -> m.name().equals("DOS.SYS"))) {
+		byte[] boot = bootSectors();
+		if (boot == null || members.stream().anyMatch(m -> m.name().equals("DOS.SYS"))) {
 			return this;
 		}
-		AtariBootRun run = AtariBootRun.run(disk, boot.data());
+		AtariBootRun run = AtariBootRun.run(disk, boot);
 		List<String> notes = new ArrayList<>(problems);
 		if (run.stage() == null) {
 			notes.add("no later boot stage found: " + run.stop());

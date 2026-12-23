@@ -135,6 +135,18 @@ final class AtariBootRun {
 	record Stage(int entry, byte[] memory, byte[] from, int bank, boolean osRom) {
 	}
 
+	/**
+	 * A stage that began, in the order they did.
+	 *
+	 * @param at where the CPU was
+	 * @param program where the program starts; not {@code at} when it called a part of itself
+	 * @param text one line for a listing comment
+	 * @param code the first bytes at {@code at} then
+	 */
+	@SuppressWarnings("ArrayRecordComponent") // never compared
+	record Begun(int at, int program, String text, byte[] code) {
+	}
+
 	/** Null when a cartridge runs. */
 	private final AtrImage disk;
 	/** The banks of a cartridge, 8K each, or null. The last is also at $A000. */
@@ -152,6 +164,8 @@ final class AtariBootRun {
 	/** The stack pointer to return to when an interrupt request handler ends, or -1 outside one. */
 	private int requested = -1;
 	private Stage stage;
+	private final List<Begun> begun = new ArrayList<>();
+	private int maxStages = Integer.MAX_VALUE;
 	private int reads;
 	/** How often each sector was read: a protected disk may answer differently each time. */
 	private final Map<Integer, Integer> turns = new HashMap<>();
@@ -186,6 +200,11 @@ final class AtariBootRun {
 		return stage;
 	}
 
+	/** Every stage up to {@link #stage}, which holds the memory of the last. */
+	List<Begun> begun() {
+		return List.copyOf(begun);
+	}
+
 	/** Why the run ended. */
 	String stop() {
 		return stop;
@@ -193,7 +212,13 @@ final class AtariBootRun {
 
 	/** Runs the boot code of {@code disk}, whose boot sectors are {@code sectors}. */
 	static AtariBootRun run(AtrImage disk, byte[] sectors) {
+		return run(disk, sectors, Integer.MAX_VALUE);
+	}
+
+	/** As {@link #run(AtrImage, byte[])}, but ends where stage number {@code maxStages} begins. */
+	static AtariBootRun run(AtrImage disk, byte[] sectors, int maxStages) {
 		AtariBootRun run = new AtariBootRun(disk, null);
+		run.maxStages = maxStages;
 		AtariBootSectors boot = AtariBootSectors.parse(sectors);
 		run.start(boot, sectors);
 		return run.run();
@@ -360,12 +385,26 @@ final class AtariBootRun {
 				boolean part = called && stage != null && Arrays.equals(memory, stage.entry,
 					stage.entry + SAME, stage.memory, stage.entry, stage.entry + SAME);
 				stage = new Stage(part ? stage.entry : pc, memory.clone(), from.clone(), bank, osRom);
+				begin(pc, part);
+				if (begun.size() >= maxStages) {
+					stop = "stopped where stage " + maxStages + " begins, as asked";
+					return;
+				}
 			}
 		}
 		called = byteAt(pc) == (JSR & 0xFF);
 		if (!cpu.step()) {
 			stop = String.format(Locale.ROOT, "opcode $%02X at $%04X", byteAt(pc), pc);
 		}
+	}
+
+	private void begin(int pc, boolean part) {
+		String how = from[pc] == DISK ? "read from the disk" : "written by the program";
+		String what = part ? String.format(Locale.ROOT, "part of the program at $%04X, %s and called",
+			stage.entry, how) : "code " + how;
+		begun.add(new Begun(pc, stage.entry, String.format(Locale.ROOT,
+			"stage %d: %s, at $%04X (%d sectors read so far)", begun.size() + 1, what, pc, reads),
+			Arrays.copyOfRange(memory, pc, Math.min(pc + SAME, memory.length))));
 	}
 
 	/** Whether an address is not RAM or cartridge: the OS ROM, or the hardware pages. */

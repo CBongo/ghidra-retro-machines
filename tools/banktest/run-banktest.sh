@@ -1261,6 +1261,11 @@ if selected atari-loader; then
 	# grm-1.11.5: a boot disk with no file system: its boot sectors, and (grm-1.11.21) the
 	# program its boot loader reads. Two programs, so the dump holds both.
 	run_one BOOTSECTORS "$WORK/atari/atrboot.atr" AtariProgramLoader "-recursive"
+	# grm-1.11.15: the same disk booted by AtariDiskBootLoader, to its first and to its second stage.
+	cp -f "$WORK/atari/atrboot.atr" "$WORK/atari/atariboot1.atr"
+	cp -f "$WORK/atari/atrboot.atr" "$WORK/atari/atariboot2.atr"
+	run_one atariboot1 "$WORK/atari/atariboot1.atr" AtariDiskBootLoader "-loader-bootStages 1"
+	run_one atariboot2 "$WORK/atari/atariboot2.atr" AtariDiskBootLoader "-loader-bootStages 2"
 	# grm-1.11.24: interrupt handlers from SETVBV and stored vectors.
 	run_one atariirqtest "$WORK/atari/atariirqtest.xex" AtariProgramLoader
 	run_one ataridltest "$WORK/atari/ataridltest.xex" AtariProgramLoader

@@ -15,6 +15,7 @@
  */
 package retromachines.atari8;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -29,10 +30,10 @@ import org.junit.Test;
 /** Pure-JUnit coverage of {@link AtariBootRun} (bead grm-1.11.21): boot disks written in hex. */
 public class AtariBootRunTest {
 
-	private static final String READ_5_TO_2000 = "a9058d0a03a9008d0403a9208d05032053e4";
+	static final String READ_5_TO_2000 = "a9058d0a03a9008d0403a9208d05032053e4";
 
 	/** One boot sector at $0700 that runs {@code code} at $0706, then sectors 5 and 6. */
-	private static byte[] disk(String code, String five, String six) {
+	static byte[] disk(String code, String five, String six) {
 		byte[] b = new byte[16 + 720 * 128];
 		put(b, 0, "96020016" + "8000");
 		put(b, 16, "00010007" + "0607" + code);
@@ -115,6 +116,22 @@ public class AtariBootRunTest {
 		assertEquals("but its bytes are there", 0x55, run.stage().memory()[0x3001]);
 		assertEquals("a first stage may be called", 0x2000,
 			run(READ_5_TO_2000 + "200020" + "4c1b07", "60", "").stage().entry());
+	}
+
+	/** Each stage in turn, and the same last one as without a limit (grm-1.11.15). */
+	@Test
+	public void aRunCanStopAtAChosenStage() {
+		AtrImage image = AtrImage.of(disk(READ_5_TO_2000 + "4c0020",
+			"a9068d0a03a9308d05032053e42000304c1020", "a95560"));
+		byte[] boot = AtariBootSectors.recover(image);
+		AtariBootRun one = AtariBootRun.run(image, boot, 1);
+		assertEquals(1, one.begun().size());
+		assertEquals("sector 6 comes later", 0, one.stage().memory()[0x3001]);
+		AtariBootRun two = AtariBootRun.run(image, boot, 2);
+		assertEquals(0x3000, two.begun().get(1).at());
+		assertEquals("a called part", 0x2000, two.begun().get(1).program());
+		assertArrayEquals(AtariBootRun.toLoadFile(AtariBootRun.run(image, boot).stage()),
+			AtariBootRun.toLoadFile(two.stage()));
 	}
 
 	@Test

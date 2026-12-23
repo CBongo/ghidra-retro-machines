@@ -142,6 +142,26 @@ public class VerifyAtariCriteria extends VerifyBase {
 		criterion("ATH2:middleStage", "a9 06 8d 0a 03".equalsIgnoreCase(middle), middle);
 	}
 
+	/** atariboot1 and atariboot2 (grm-1.11.15): the boot disk run to the stage asked for. */
+	protected void checkBootTo(int stage) {
+		int[] starts = { 0x2000, 0x3000 };
+		println("=== BANKDUMP BEGIN ===");
+		dumpProgram();
+		for (String key : new String[] { "Source", "Boot.Stages", "Boot.Stage01", "Boot.Stage02", "Boot.Stop" }) {
+			println("BOOT " + key + " = " + info("EMUSTATE." + key));
+		}
+		println("=== BANKDUMP END ===");
+		int entry = starts[stage - 1];
+		criterion("ATS1:entry", hasFunctionAt(entry) && hasSymbol(entry, "entry"),
+			String.format("function and label entry at $%04X", entry));
+		criterion("ATS2:stages", Integer.toString(stage).equals(info("EMUSTATE.Boot.Stages")),
+			info("EMUSTATE.Boot.Stages"));
+		String stop = info("EMUSTATE.Boot.Stop");
+		criterion("ATS3:stop", stop.equals("stopped where stage " + stage + " begins, as asked"), stop);
+		boolean second = currentProgram.getMemory().getBlock(addr(0x3000)).isInitialized();
+		criterion("ATS4:later", second == (stage == 2), "sector 6 at $3000 read: " + second);
+	}
+
 	/** atariirqtest (grm-1.11.24): the two handlers are functions; the timer count is not code. */
 	protected void checkInterrupts() {
 		println("=== BANKDUMP BEGIN ===");

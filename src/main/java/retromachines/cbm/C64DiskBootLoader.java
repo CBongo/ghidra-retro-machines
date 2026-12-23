@@ -19,7 +19,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -33,12 +32,7 @@ import ghidra.app.util.opinion.Loader;
 import ghidra.framework.model.DomainObject;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
-import ghidra.program.model.listing.BookmarkType;
-import ghidra.program.model.listing.CommentType;
-import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
-import ghidra.program.model.mem.MemoryAccessException;
-import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 
 import retromachines.descriptor.DescriptorResources;
@@ -77,9 +71,6 @@ public class C64DiskBootLoader extends AbstractC64StateLoader {
 
 	/** Name of the option that limits the run. */
 	public static final String STAGES_OPTION = "Boot stages (0 = all)";
-
-	/** Bookmark category of the stages. */
-	public static final String STAGE_CATEGORY = "Boot stage";
 
 	private static final String STAGES_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-bootStages";
 	private static final String KERNAL_OPTION = "KERNAL ROM path";
@@ -234,7 +225,7 @@ public class C64DiskBootLoader extends AbstractC64StateLoader {
 			}
 			try {
 				boolean code = s.kind() == C64BootRun.StageKind.WRITTEN_CODE;
-				mark(program, at, boot.stageText(i), s.code(),
+				markStage(program, at, boot.stageText(i), s.code(),
 					code ? String.format("boot_stage_%d", i + 1) : null);
 			}
 			catch (Exception e) {
@@ -252,7 +243,7 @@ public class C64DiskBootLoader extends AbstractC64StateLoader {
 		for (Cbm1541Dos.Delivery d : ((C64BootState) state).deliveries()) {
 			n++;
 			if (d.code().length > 0) {
-				mark(program, space.getAddress(d.entry()),
+				markStage(program, space.getAddress(d.entry()),
 					"delivery " + n + ": the C64 had the drive run this (" + d.kind().label + ": " +
 						d.command() + "); the import did not run it",
 					d.code(), "delivered_" + n);
@@ -260,32 +251,4 @@ public class C64DiskBootLoader extends AbstractC64StateLoader {
 		}
 	}
 
-	/**
-	 * Bookmarks a place that ran. If its code is still there, adds the text as a comment and, when
-	 * {@code label} is given, the label and a function.
-	 */
-	private void mark(Program program, Address at, String text, byte[] code, String label)
-			throws Exception {
-		boolean intact = isIntact(program, at, code);
-		program.getBookmarkManager().setBookmark(at, BookmarkType.NOTE, STAGE_CATEGORY,
-			intact ? text : text + " (since overwritten)");
-		if (!intact) {
-			return;
-		}
-		Listing listing = program.getListing();
-		String old = listing.getComment(CommentType.PLATE, at);
-		if (old == null || !old.contains(text)) {
-			listing.setComment(at, CommentType.PLATE, old == null ? text : old + "\n" + text);
-		}
-		if (label != null && !program.getSymbolTable().hasSymbol(at)) {
-			program.getSymbolTable().createLabel(at, label, SourceType.IMPORTED);
-			markAsFunction(program, label, at);
-		}
-	}
-
-	private static boolean isIntact(Program program, Address at, byte[] code)
-			throws MemoryAccessException {
-		byte[] now = new byte[code.length];
-		return program.getMemory().getBytes(at, now) == now.length && Arrays.equals(now, code);
-	}
 }

@@ -34,9 +34,9 @@ public class AtariDiskFileSystemFactory implements GFileSystemFactoryByteProvide
 		GFileSystemProbeByteProvider {
 
 	/** One sector. */
-	private static final long MIN_SIZE = 128;
+	static final long MIN_SIZE = 128;
 	/** 65535 sectors of 256 bytes, the most a 16-bit sector number reaches. */
-	private static final long MAX_SIZE = 16 + 65535 * 256L;
+	static final long MAX_SIZE = 16 + 65535 * 256L;
 
 	@Override
 	public AtariDiskFileSystem create(FSRLRoot targetFSRL, ByteProvider byteProvider,

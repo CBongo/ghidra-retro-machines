@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.AccessMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,9 +49,14 @@ import ghidra.program.database.mem.FileBytes;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
+import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.Memory;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.SystemUtilities;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -71,6 +77,9 @@ import retromachines.banking.WindowPlanner;
  */
 // Public so the banktest harness can reach getPrgPlacement through either family's loaders.
 public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWrapperLoader {
+
+	/** Bookmark category of the stages of a disk that the import booted. */
+	public static final String STAGE_CATEGORY = "Boot stage";
 
 	/** Constructs a descriptor-driven program loader. */
 	public AbstractDescriptorProgramLoader() {
@@ -1056,6 +1065,43 @@ public abstract class AbstractDescriptorProgramLoader extends AbstractProgramWra
 				"; leaving " + name + " uninitialized");
 			return null;
 		}
+	}
+
+	/**
+	 * Bookmarks a place that ran while a disk was booted (category {@value #STAGE_CATEGORY}). If its
+	 * code is still there, adds the text as a comment and, when {@code label} is given, the label and a
+	 * function.
+	 *
+	 * @param program the program
+	 * @param at where it is
+	 * @param text one line about it
+	 * @param code the first bytes there when it ran
+	 * @param label a name for it, or null
+	 * @throws Exception when the listing cannot be changed
+	 */
+	protected final void markStage(Program program, Address at, String text, byte[] code, String label)
+			throws Exception {
+		boolean intact = isIntact(program, at, code);
+		program.getBookmarkManager().setBookmark(at, BookmarkType.NOTE, STAGE_CATEGORY,
+			intact ? text : text + " (since overwritten)");
+		if (!intact) {
+			return;
+		}
+		Listing listing = program.getListing();
+		String old = listing.getComment(CommentType.PLATE, at);
+		if (old == null || !old.contains(text)) {
+			listing.setComment(at, CommentType.PLATE, old == null ? text : old + "\n" + text);
+		}
+		if (label != null && !program.getSymbolTable().hasSymbol(at)) {
+			program.getSymbolTable().createLabel(at, label, SourceType.IMPORTED);
+			markAsFunction(program, label, at);
+		}
+	}
+
+	private static boolean isIntact(Program program, Address at, byte[] code)
+			throws MemoryAccessException {
+		byte[] now = new byte[code.length];
+		return program.getMemory().getBytes(at, now) == now.length && Arrays.equals(now, code);
 	}
 
 	/** Remember the supplied ROM paths so the next GUI import defaults to them. Skipped in
