@@ -95,6 +95,47 @@ public class TmsInlineWordsTest {
 		assertEquals(TmsInlineWords.UNKNOWN, c.afterBl(0x6100));
 	}
 
+	/** The called routine takes the second word itself, as in EDITINST. */
+	@Test
+	public void aRoutineInBetweenTakesAWord() {
+		TmsInlineWords c = counter("8300 6004 c07e 06a0 6100 0380", "c0fe 1601 c0c4 045b");
+		assertEquals(4, c.afterBlwp(0x6000));
+		// One that takes a word on one of its paths only.
+		c = counter("8300 6004 c07e 06a0 6100 0380", "1601 c0fe 045b");
+		assertEquals(TmsInlineWords.UNKNOWN, c.afterBlwp(0x6000));
+	}
+
+	/** Copies of GPLLNK and XMLLNK take their word and go on in the console's workspace. */
+	@Test
+	public void linksToTheConsole() {
+		// MOV *R14+,@>83EC / LWPI >83E0 / B @>0060
+		assertEquals(2, counter("8300 6004 c83e 83ec 02e0 83e0 0460 0060", "").afterBlwp(0x6000));
+		// the same, with BL *R2 / LWPI >8300 / RTWP
+		assertEquals(2, counter("8300 6004 c83e 83e2 02e0 83e0 0692 02e0 8300 0380", "").afterBlwp(0x6000));
+	}
+
+	/** MOV *R11+,R0 / MOV R11,*R10+ / DECT R10 / MOV *R10,R11 / B *R11, and the mirror image. */
+	@Test
+	public void theAddressOnAStack() {
+		assertEquals(2, bl("c03b ce8b 04c0 064a c2da 045b"));
+		assertEquals(2, bl("c03b 064a c68b 04c0 c2fa 045b"));
+		// Two pushes; the second one, of R1, is not the address.
+		assertEquals(TmsInlineWords.UNKNOWN, bl("c03b ce8b ce81 064a c2da 045b"));
+		assertEquals(2, bl("c03b ce8b ce81 064a c07a 064a 064a c2da 045b"));
+	}
+
+	/** An address, a length and that much text, as in the disk version of Parsec. */
+	@Test
+	public void aTextWhoseLengthIsGiven() {
+		// MOV *R11+,R0 / MOV *R11+,R2 / MOV R11,R15 / MOVB *R15+,@>8C00 / DEC R2 / JGT / INC R15 / B *R15
+		String routine = "c03b c0bb c3cb d83f 8c00 0602 15fc 058f 045f";
+		assertEquals(TmsInlineWords.UNKNOWN, bl(routine));
+		assertEquals(16, counter(routine, "006a 000b").afterCall(0x6000, 0x6100, false));
+		assertEquals(16, counter(routine, "006a 000c").afterCall(0x6000, 0x6100, false));
+		assertEquals(TmsInlineWords.UNKNOWN,
+			counter(routine, "006a 7000").afterCall(0x6000, 0x6100, false));
+	}
+
 	@Test
 	public void recursionEnds() {
 		assertEquals(2, bl("c28b 06a0 6000 c07a 045a"));

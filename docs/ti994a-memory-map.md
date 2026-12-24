@@ -390,6 +390,15 @@ flat container. All 1378 disks read: 13670 files, and one left out for a bad sec
 - **Words after `BL` and `BLWP` (`grm-1.12.23`):** `TmsInlineWordsAnalyzer` follows the called
   routine's code to count the words it reads through R11 or R14, on every path. About one routine in
   ten takes some. A list with an end marker gets no count.
+- **More of the same (`grm-1.12.35`)**, from programs on disk:
+  - A return address on a stack in a register (`MOV R11,*R10+`, later `DECT R10`, `MOV *R10,R11`) is followed.
+  - When no count holds for every call, the routine is followed with the words of the call at hand. So an
+    address, a length and that much text are skipped (Parsec on disk, >A91C).
+  - A copy of GPLLNK takes its word and leaves through >0060 in the console.
+  - A routine that a `BLWP` routine calls can take words through R14 as well (EDITINST).
+  - **c99 programs:** `BL *R12` calls the function whose address is the next word, through code in the
+    scratchpad, and `BL R15` is a push. A program with at least three of each is taken for one, and its calls
+    get a reference to the function. RAMPAGE goes from 103 to 5582 instructions with it.
 - `ParamReturnAnalyzer` looks for A, X, Y and carry, so it stays off. The register file makes most of
   its work unnecessary.
 - `MapCompiler` takes the address width from the language id, so nothing there needs a change.

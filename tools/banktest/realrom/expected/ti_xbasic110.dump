@@ -19,18 +19,18 @@ REALROM block SPEECH_WRITE_PORT 9400-97ff overlay=false file=false
 REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
 REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
 REALROM count blocks.total 14
-REALROM count instructions 2093
+REALROM count instructions 2089
 REALROM count functions 84
 REALROM count loaded.bytes 8192
 REALROM count loaded.undefinedBytes 1349
-REALROM count inlineCalls 24
+REALROM count inlineCalls 28
 REALROM count workspace.83E0 84
 REALROM count convention.unknown 84
 REALROM count marks.dal 10
-REALROM count marks.sal 29
+REALROM count marks.sal 30
 REALROM count ports.CRU 4
-REALROM count ports.video 8
-REALROM count errors 2
+REALROM count ports.video 9
+REALROM count errors 1
 REALROM count warnings 0
 REALROM count symbols 82
 REALROM sample.entry 6050 XML_8E
@@ -74,11 +74,11 @@ REALROM sample.port 75a6 port: video RAM address >0374, write
 REALROM sample.port 77f6 port: video RAM address >0376, read
 REALROM sample.port 7850 port: video RAM address >0376, write
 REALROM sample.port 7860 port: video RAM address >0374, read
+REALROM sample.port 7932 port: video RAM address >0376, write
 REALROM sample.port 7afa port: video RAM address >02E0, write
 REALROM sample.port 7ca8 port: video RAM address >0392, read
 REALROM sample.port 7d6e port: video RAM address >03B7, write
 REALROM sample.error 68a6 [Bad Instruction] Failed to disassemble at 68a6 due to conflicting data at 68a8
-REALROM sample.error 6982 [Bad Instruction] Failed to disassemble at 6982 due to conflicting instruction (flow from 6982)
 REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
 REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
 REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true

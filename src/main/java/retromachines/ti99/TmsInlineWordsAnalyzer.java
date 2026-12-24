@@ -18,9 +18,12 @@ package retromachines.ti99;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
+import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -29,6 +32,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.FlowOverride;
@@ -36,6 +40,9 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -60,6 +67,10 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			"them data, and continues disassembly after them (grm-1.12.23).";
 	private static final int BL = 0x06A0;
 	private static final int BLWP = 0x0420;
+	/** {@code BL *R12} and {@code BL R15}: the c99 compiler's call and push, which are in the scratchpad. */
+	private static final int C99_CALL = 0x069C;
+	private static final int C99_PUSH = 0x068F;
+	private static final int C99_USES = 3;
 
 	/**
 	 * Console ROM routines that cartridges call and that take one word, for a program without the
@@ -93,11 +104,19 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 		PopReturnHelperAnalyzer.Resume resume = new PopReturnHelperAnalyzer.Resume();
 		Set<Function> callers = new LinkedHashSet<>();
 		AddressSet words = new AddressSet();
+		Boolean c99 = null;
 		boolean utilities = TiProgramLoader.hasUtilities(program);
 		for (Instruction call : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
 			AddressSpace space = call.getAddress().getAddressSpace();
 			int op = word(program, space, (int) call.getAddress().getOffset());
+			if (op == C99_CALL && c99 == null) {
+				c99 = isC99(program, monitor);
+			}
+			if (op == C99_CALL && c99) {
+				callC99(program, space, call, resume, words, monitor);
+				continue;
+			}
 			if (op != BL && op != BLWP) {
 				continue;
 			}
@@ -108,6 +127,11 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			int bytes = op == BL ? counter.afterBl(operand)
 					: utilities && word(program, space, operand) < 0 ? UTILITIES.getOrDefault(operand, 0)
 							: counter.afterBlwp(operand);
+			if (bytes == TmsInlineWords.UNKNOWN) {
+				int entry = op == BL ? operand : counter.started(operand);
+				bytes = entry < 0 ? bytes
+						: counter.afterCall(entry, (int) call.getAddress().getOffset() + 4, op == BLWP);
+			}
 			if (bytes <= 0 || isNonReturning(program, call)) {
 				continue;
 			}
@@ -132,6 +156,59 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "continued after the argument words of " + sites + " call(s)");
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the program is made with the c99 compiler (grm-1.12.35). Its programs use both instructions
+	 * all the time, and hardly any other program uses either.
+	 */
+	private static boolean isC99(Program program, TaskMonitor monitor) throws CancelledException {
+		int calls = 0;
+		int pushes = 0;
+		for (MemoryBlock block : program.getMemory().getBlocks()) {
+			if (!block.isInitialized() || block.isOverlay()) {
+				continue;
+			}
+			byte[] bytes = new byte[(int) block.getSize()];
+			try {
+				block.getBytes(block.getStart(), bytes);
+			}
+			catch (MemoryAccessException e) {
+				continue;
+			}
+			for (int i = (int) (block.getStart().getOffset() & 1); i + 1 < bytes.length; i += 2) {
+				monitor.checkCancelled();
+				int w = TiFile.word(bytes, i);
+				calls += w == C99_CALL ? 1 : 0;
+				pushes += w == C99_PUSH ? 1 : 0;
+			}
+		}
+		return calls >= C99_USES && pushes >= C99_USES;
+	}
+
+	/** {@code BL *R12} in a c99 program: the word after it is the function it calls. */
+	private static void callC99(Program program, AddressSpace space, Instruction call,
+			PopReturnHelperAnalyzer.Resume resume, AddressSet words, TaskMonitor monitor) {
+		Address at = call.getMaxAddress().next();
+		int to = at == null ? -1 : word(program, space, (int) at.getOffset());
+		if (to < 0 || (to & 1) != 0) {
+			return;
+		}
+		resume.plan(program, call, 2, List.of(PointerDataType.dataType));
+		words.add(at, at.add(1));
+		Address target = space.getAddress(to);
+		if (word(program, space, to) <= 0) {
+			return; // a name that is not in this file, or a routine outside it
+		}
+		program.getReferenceManager()
+				.addMemoryReference(call.getAddress(), target, RefType.UNCONDITIONAL_CALL, SourceType.ANALYSIS, 0);
+		if (program.getListing().getInstructionAt(target) == null) {
+			new DisassembleCommand(target, null, true).applyTo(program, monitor);
+		}
+		if (program.getFunctionManager().getFunctionAt(target) == null &&
+			program.getListing().getInstructionAt(target) != null) {
+			new CreateFunctionCmd(target).applyTo(program, monitor);
+		}
 	}
 
 	/**

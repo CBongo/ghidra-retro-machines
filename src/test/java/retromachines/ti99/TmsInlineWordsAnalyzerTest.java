@@ -18,6 +18,7 @@ package retromachines.ti99;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -77,6 +78,21 @@ public class TmsInlineWordsAnalyzerTest extends AbstractProgramTest {
 		});
 		analyze();
 		assertEquals(FlowOverride.CALL_RETURN, instructionAt(addr(0xA000)).getFlowOverride());
+	}
+
+	/** What c99 makes of f(1): BL R15 is a push, and BL *R12 calls the function in the next word. */
+	@Test
+	public void c99CallsTheAddressInTheWord() throws Exception {
+		put(0xA200, "06 9c a1 00 06 8f 06 9c a1 00 06 8f"); // more of both, not disassembled
+		put(0xA100, "02 2e ff fa 04 5d");
+		code(0xA000, "06 8f 06 9c a1 00 10 ff", 4);
+		analyze();
+		assertEquals(addr(0xA006), instructionAt(addr(0xA002)).getFallThrough());
+		assertNotNull(program.getFunctionManager().getFunctionAt(addr(0xA100)));
+		assertTrue(program.getReferenceManager()
+				.getReference(addr(0xA002), addr(0xA100), 0)
+				.getReferenceType()
+				.isCall());
 	}
 
 	/** BLWP @DSRLNK, whose code is not in the file. */
