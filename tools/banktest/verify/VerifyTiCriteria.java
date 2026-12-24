@@ -86,6 +86,31 @@ public class VerifyTiCriteria extends VerifyBase {
 		checkPages();
 	}
 
+	/** tiinline (grm-1.12.23): the words after each call are data, and the code goes on after them. */
+	protected void checkInline() {
+		dumpProgram();
+		var listing = currentProgram.getListing();
+		for (long[] c : new long[][] { { 0x6104, 0x6108, 3 }, { 0x610E, 0x6112, 1 },
+			{ 0x6114, 0x6118, 1 }, { 0x611A, 0x611E, 1 } }) {
+			boolean words = true;
+			for (int i = 0; i < c[2]; i++) {
+				var d = listing.getDefinedDataAt(addr(c[1] + 2 * i));
+				words &= d != null && d.getLength() == 2;
+			}
+			long next = c[1] + 2 * c[2];
+			criterion(String.format("TIC1:%04X", c[0]),
+				words && listing.getInstructionAt(addr(next)) != null,
+				c[2] + String.format(" word(s), then code at >%04X", next));
+		}
+		criterion("TIC2:none", listing.getInstructionAt(addr(0x6124)) != null,
+			"code right after a call without words");
+		criterion("TIC4:noErrors", currentProgram.getBookmarkManager().getBookmarkCount("Error") == 0,
+			"no error is left on the words");
+		var body = currentProgram.getFunctionManager().getFunctionAt(addr(0x6100)).getBody();
+		criterion("TIC3:body", body.contains(addr(0x6126)) && !body.contains(addr(0x6108)),
+			"the function has the code after the calls and not the words: " + body);
+	}
+
 	private void checkPages() {
 		criterion("TIB1:table", hasFunctionAt(0x6100) && hasSymbol(0x6100, "XML_70") &&
 			hasFunctionAt(0x6120) && hasSymbol(0x6120, "XML_71"), "XML_70 at >6100, XML_71 at >6120");

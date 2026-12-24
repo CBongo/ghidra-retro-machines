@@ -42,4 +42,9 @@ public final class AnalyzerGates {
 		return program.getLanguage().supportsPcode() &&
 			PROCESSORS.contains(program.getLanguage().getProcessor().toString());
 	}
+
+	/** True for TMS9900 programs, the TI-99/4A's CPU. */
+	public static boolean isTms9900(Program program) {
+		return "TMS9900".equals(program.getLanguage().getProcessor().toString());
+	}
 }

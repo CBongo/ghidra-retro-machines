@@ -1292,6 +1292,7 @@ if selected ti-loader; then
 	# GROM are found beside it; the same kind of cartridge as a package; and refused files.
 	run_one ticart8 "$WORK/ti/ticart8.bin" TiCartridgeLoader
 	run_one titable "$WORK/ti/titable.c" TiCartridgeLoader
+	run_one tiinline "$WORK/ti/tiinline.bin" TiCartridgeLoader  # grm-1.12.23
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
 	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
 	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \

@@ -83,11 +83,12 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 		}
 	}
 
-	/** No analyzer here is written for the TMS9900 yet. One that is belongs in this list. */
+	/** The analyzers written for the TMS9900. No other may run on it. */
 	@Test
-	public void noAnalyzerRunsOnAPlainTms9900Program() throws Exception {
+	public void onlyItsOwnAnalyzersRunOnAPlainTms9900Program() throws Exception {
 		assertTrue("the search finds this extension's analyzers",
 			accepting(program("6502:LE:16:nmos")).size() > 10);
-		assertEquals(Set.of(), accepting(program("TMS9900:BE:16:retro")));
+		assertEquals(Set.of("TmsInlineWordsAnalyzer"),
+			accepting(program("TMS9900:BE:16:retro")));
 	}
 }

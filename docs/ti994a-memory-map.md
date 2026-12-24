@@ -244,6 +244,9 @@ changes yet (`grm-1.12.10`).
 - **Fixed (same bead):** `PointerTableAnalyzer` reads its words in the program's byte order.
 - `inline_calls` types its word and pointer arguments through Ghidra data types, which follow the
   Program's byte order. Its call matching is for `JSR`; `BLWP @DSRLNK` needs `grm-1.12.14`.
+- **Words after `BL` and `BLWP` (`grm-1.12.23`):** `TmsInlineWordsAnalyzer` follows the called
+  routine's code to count the words it reads through R11 or R14, on every path. About one routine in
+  ten takes some. A list with an end marker gets no count.
 - `ParamReturnAnalyzer` looks for A, X, Y and carry, so it stays off. The register file makes most of
   its work unnecessary.
 - `MapCompiler` takes the address width from the language id, so nothing there needs a change.
