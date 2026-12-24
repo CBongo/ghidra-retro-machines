@@ -2203,6 +2203,11 @@ public final class BankAnnotationAdapter {
 			ReferenceManager refMgr, Instruction instr, BaseRefKey key, String targetSpaceName,
 			RefType refType, boolean makePrimary, Set<BaseRefKey> primaryGiven,
 			OverlayRefProvenance.Placements placed, TaskMonitor monitor, MessageLog log) {
+		if (targetSpaceName.equals("none") || targetSpaceName.equals("mechanism")) {
+			// Not occupants: the write vanishes, or is a bank switch. It reaches no memory, so
+			// there is nothing to refer to and nothing wrong with the map (grm-11h7).
+			return 0;
+		}
 		boolean primary = makePrimary && !primaryGiven.contains(key);
 		int n = addOverlayRef(analyzer, program, refMgr, instr, key.offset(), key.opIndex(),
 			targetSpaceName, refType, primary, placed, monitor, log);
