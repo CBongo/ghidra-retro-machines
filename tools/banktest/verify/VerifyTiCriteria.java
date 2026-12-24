@@ -366,6 +366,27 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TIM3:vsbw", hasSymbol(0x210C, "VSBW"), "VSBW at >210C");
 	}
 
+	/** tibasic (grm-1.12.17): the lines of a TI BASIC program, moved to end at >FFE7. */
+	protected void checkBasic() {
+		dumpFile();
+		int first = 0xFFE8 - (10 + 14 + 8 + 3);
+		criterion("TBA1:line10", "10 CALL CLEAR".equals(preComment(first)), preComment(first));
+		criterion("TBA2:line20", "20 IF A$=\"HI\" THEN 40".equals(preComment(first + 10)), preComment(first + 10));
+		criterion("TBA3:end", "40 END".equals(preComment(0xFFE5)), preComment(0xFFE5));
+	}
+
+	/** tixbasic (grm-1.12.17): CALL LINK to code in the file, to code that CALL LOAD writes, and elsewhere. */
+	protected void checkBasicLink() {
+		dumpFile();
+		criterion("TBL1:inFile", hasFunctionAt(0xFF80) && hasSymbol(0xFF80, "link_GO"), "link_GO at >FF80");
+		criterion("TBL2:poked", hasFunctionAt(0x2500) && hasSymbol(0x2500, "link_LOW"), "link_LOW at >2500");
+		criterion("TBL3:noVsbw", !hasSymbol(0x210C, "VSBW"), "no Editor/Assembler routines");
+	}
+
+	private String preComment(int at) {
+		return currentProgram.getListing().getComment(CommentType.PRE, addr(at));
+	}
+
 	/** TIDISK2 (grm-1.12.9): the second file of a program, on its own. It has no start address. */
 	protected void checkLaterFile() {
 		dumpFile();

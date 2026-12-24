@@ -269,6 +269,6 @@ public class TiProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertTrue(odd, odd.contains("even hexadecimal address"));
 		String basic = refused(new ByteArrayProvider("x", tifiles(TiFile.PROGRAM, 0, hex("0012 3456 3700 37d7"))),
 			null);
-		assertTrue(basic, basic.contains("it may be a BASIC program"));
+		assertTrue(basic, basic.contains("nor a BASIC program"));
 	}
 }

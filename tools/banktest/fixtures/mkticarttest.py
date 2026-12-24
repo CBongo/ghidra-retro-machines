@@ -25,6 +25,8 @@ Usage: mkticarttest.py <output-dir>
   - tiimage1/2.tfi  a program split over two memory images, each in a TIFILES container; the first calls into
                   the second and into the Editor/Assembler's VSBW (grm-1.12.8)
   - tiobject.v9t  object code in a v9t9 container: relocatable, REF VMBW twice, REF OTHER, DEF START
+  - tibasic.tfi   a TI BASIC program; tixbasic.tfi one in Extended BASIC's INT/VAR 254 form that starts machine
+                  code with CALL LINK (grm-1.12.17)
   - tinegcut.tfi  tiimage1.tfi without its last sector: refused
   - tigrom.g/.c   a GROM of two chips, imported by itself: programs, a subprogram, and GPL code with a call,
                   MOVE, XML, CASE and FMT; the ROM beside it has the table that XML >70 uses (grm-1.12.7)
@@ -250,6 +252,65 @@ def split_program():
             memory_image(False, 0xA100, "00" * 16 + "04c1" + RT))
 
 
+def basic_text(token, s):
+    return bytes([token, len(s)]) + s.encode("ascii")
+
+
+def basic_program(lines, hidden, big=False):
+    """A BASIC program: (number, tokens) for each line, then machine code above them. With big, as INT/VAR 254."""
+    top = 0xFFE7 if big else 0x37D7
+    bodies = [bytes([len(t) + 1]) + t + b"\0" for _, t in lines]
+    start = top + 1 - len(hidden) - sum(map(len, bodies)) - 4 * len(lines)
+    end = start + 4 * len(lines) - 1
+    at = end + 1
+    table = b""
+    for (number, _), body in zip(lines, bodies, strict=True):
+        table = words(number, at + 1) + table  # the highest line is first
+        at += len(body)
+    image = table + b"".join(bodies) + hidden
+    if not big:
+        return ti_file(words(end ^ start, end, start, top) + image, 1, 0)
+    records = [b"\xab\xcd" + words(start, end, end ^ start, top)]
+    records += [image[i:i + 254] for i in range(0, len(image), 254)]
+    sectors = [b""]
+    for r in records:
+        if len(sectors[-1]) + len(r) + 2 > 256 and sectors[-1]:
+            sectors.append(b"")
+        sectors[-1] += bytes([len(r)]) + r
+    return ti_file(b"".join((s + b"\xff")[:256].ljust(256, b"\0") for s in sectors), 0x82, 254)
+
+
+def basic_load(at, *values):
+    """The tokens of CALL LOAD(at,values)."""
+    numbers = b"".join(b"\xb3" + basic_text(0xC8, str(v)) for v in values)
+    address = (b"\xc2" if at < 0 else b"") + basic_text(0xC8, str(abs(at)))
+    return b"\x9d" + basic_text(0xC8, "LOAD") + b"\xb7" + address + numbers + b"\xb6"
+
+
+def basic_plain():
+    """TI BASIC without machine code. Line 20: IF A$="HI" THEN 40, line 30 REM."""
+    return basic_program([
+        (10, b"\x9d" + basic_text(0xC8, "CLEAR")),
+        (20, b"\x84A$\xbe" + basic_text(0xC7, "HI") + b"\xb0\xc9" + words(40)),
+        (30, b"\x9a NOTE"),
+        (40, b"\x8b"),
+    ], b"")
+
+
+def basic_link():
+    """Extended BASIC that starts code at >FF80 (in the file), code that it writes to >2500, and one in another file."""
+    code = bytes.fromhex("04c1" + RT)
+    hidden = code.rjust(0xFFE8 - 0xFF80, b"\0")[-4:] + bytes(0xFFE8 - 0xFF84)
+    link = b"\x9d" + basic_text(0xC8, "LINK") + b"\xb7"
+    return basic_program([
+        (100, b"\x9d" + basic_text(0xC8, "INIT") + b"\x82" + basic_load(16376, *b"GO    ", 0xFF, 0x80)),
+        (110, basic_load(16368, *b"LOW   ", 0x25, 0x00) + b"\x82" + basic_load(9472, *bytes.fromhex("0702" + RT))),
+        (120, link + basic_text(0xC7, "GO") + b"\xb6"),
+        (130, link + basic_text(0xC7, "LOW") + b"\xb3A\xb6"),
+        (140, link + basic_text(0xC7, "FAR") + b"\xb6"),
+    ], hidden, True)
+
+
 def disk(files):
     """A 90K disk of (name, TIFILES container, first sectors). The last piece takes what is left of the file."""
     out = bytearray(360 * 256)
@@ -389,6 +450,8 @@ def main():
     bankgen.write_bytes(outdir, "tiimage2.tfi", two)
     bankgen.write_bytes(outdir, "tinegcut.tfi", one[:-256])
     bankgen.write_bytes(outdir, "tiobject.v9t", object_code())
+    bankgen.write_bytes(outdir, "tibasic.tfi", basic_plain())
+    bankgen.write_bytes(outdir, "tixbasic.tfi", basic_link())
     bankgen.write_bytes(outdir, "tidisk.dsk", disk([("TIDISK1", one, (50, 40)), ("TIDISK2", two, (60,))]))
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
     bankgen.write_bytes(outdir, "tigrom.c", table_page())

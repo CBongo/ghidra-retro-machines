@@ -54,7 +54,7 @@ import retromachines.support.OptionTooltip;
 /**
  * Loads a TI-99/4A machine-code program from its file (bead grm-1.12.8): a memory image, which
  * Editor/Assembler option 5 runs ({@link TiMemoryImage}), or tagged object code, for option 3
- * ({@link TiObjectCode}). The file can be in a container that keeps its type ({@link TiFile}) or raw.
+ * ({@link TiObjectCode}). Also a BASIC program ({@link TiBasicProgram}, bead grm-1.12.17). The file can be in a container that keeps its type ({@link TiFile}) or raw.
  * <p>
  * The other files of a split program are looked for beside the first and loaded with it. A name that
  * object code takes from the Editor/Assembler, such as VSBW, gets its address there. One that nothing
@@ -66,6 +66,8 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 	static final String BASE_OPTION_NAME = "Address of relocatable code";
 	static final String BASE_CMD_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-relocatable";
 	static final String PROGRAM_PROPERTY = "Retro Machines.TI Program";
+	/** The first and last address of a BASIC program's line table, for {@link TiBasicAnalyzer}. */
+	static final String BASIC_PROPERTY = "Retro Machines.TI BASIC Line Table";
 	static final String BOOKMARK_CATEGORY = "TI program";
 	private static final String MAP_PATH = "machines/ti994a-ea.map";
 	private static final String FALLBACK_LANGUAGE_ID = "TMS9900:BE:16:retro";
@@ -89,10 +91,16 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 	 * @param text what was loaded
 	 * @param problem why the file cannot be loaded, or null
 	 * @param notes for the log
+	 * @param basic the value of {@link #BASIC_PROPERTY}, or null
 	 */
 	@SuppressWarnings("ArrayRecordComponent") // never compared
 	private record Parsed(byte[] image, List<SourceSpan> spans, boolean ownBytes, int entry,
-			TiObjectCode object, String text, String problem, List<String> notes) {
+			TiObjectCode object, String text, String problem, List<String> notes, String basic) {
+
+		Parsed(byte[] image, List<SourceSpan> spans, boolean ownBytes, int entry, TiObjectCode object,
+				String text, String problem, List<String> notes) {
+			this(image, spans, ownBytes, entry, object, text, problem, notes, null);
+		}
 
 		static Parsed refused(String problem) {
 			return new Parsed(null, List.of(), false, -1, null, null, problem, List.of());
@@ -117,7 +125,8 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 	/** Whether {@code program} runs with the Editor/Assembler's routines in low RAM. */
 	static boolean hasUtilities(Program program) {
 		return MAP_PATH.equals(
-			DescriptorHints.programInfoString(program, DescriptorHints.MAP_PATH_PROPERTY));
+			DescriptorHints.programInfoString(program, DescriptorHints.MAP_PATH_PROPERTY)) &&
+			DescriptorHints.programInfoString(program, BASIC_PROPERTY) == null;
 	}
 
 	/** Some cartridges have RAM there. */
@@ -144,7 +153,10 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 		TiFile file = TiFile.parse(bytes);
 		boolean preferred;
-		if (file.isFixed80() || (file.flags() < 0 && TiObjectCode.startsLike(file.data()))) {
+		if (TiBasicProgram.parse(file) != null) {
+			preferred = file.problem() == null;
+		}
+		else if (file.isFixed80() || (file.flags() < 0 && TiObjectCode.startsLike(file.data()))) {
 			if (file.data().length == 0 || !TiObjectCode.startsLike(file.data())) {
 				return specs;
 			}
@@ -235,6 +247,10 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		if (file.problem() != null) {
 			return Parsed.refused("Truncated TI-99/4A file: " + file.problem());
 		}
+		TiBasicProgram basic = TiBasicProgram.parse(file);
+		if (basic != null) {
+			return basic(basic);
+		}
 		if (file.isFixed80() || (file.flags() < 0 && TiObjectCode.startsLike(file.data()))) {
 			return object(file, base(options));
 		}
@@ -242,9 +258,33 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 			file.isProgram() || file.flags() < 0 ? TiMemoryImage.parse(file.data()) : null;
 		if (image == null) {
 			return Parsed.refused("Not a TI-99/4A memory image or object code (" + file.type() + ")" +
-				(file.isProgram() ? "; it may be a BASIC program" : ""));
+				(file.isProgram() ? ", nor a BASIC program" : ""));
 		}
 		return images(provider, file, image);
+	}
+
+	/** The program where Extended BASIC runs it, and what its CALL LOADs put in low RAM. */
+	private static Parsed basic(TiBasicProgram basic) {
+		byte[] memory = new byte[0x10000];
+		BitSet used = new BitSet();
+		System.arraycopy(basic.image(), 0, memory, basic.start(), basic.image().length);
+		used.set(basic.start(), basic.last() + 1);
+		basic.lowRam().forEach((at, value) -> {
+			memory[at] = value.byteValue();
+			used.set(at);
+		});
+		List<String> notes = new ArrayList<>();
+		if (!basic.lowRam().isEmpty()) {
+			notes.add(basic.lowRam().size() + " bytes in low RAM are what CALL LOAD puts there");
+		}
+		if (!basic.problems().isEmpty()) {
+			notes.add(basic.problems().size() + " lines cannot be read: " + basic.problems().get(0));
+		}
+		String text = String.format(Locale.ROOT, "BASIC, %d lines, >%04X->%04X", basic.lines().size(), basic.start(),
+			basic.last());
+		Parsed p = placed(memory, used, -1, null, text, notes);
+		return new Parsed(p.image(), p.spans(), p.ownBytes(), p.entry(), null, p.text(), null, notes,
+			String.format(Locale.ROOT, "%04X-%04X", basic.start(), basic.tableEnd()));
 	}
 
 	private Parsed object(TiFile file, int base) throws IOException {
@@ -442,9 +482,9 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 					.stream()
 					.anyMatch(s -> s.start() < UTILITIES_END && s.start() + s.length() > UTILITIES);
 			applySymbolSets(program, base, map, settings, log,
-				set -> covered && set.get("set").getAsString().equals("ti-ea-utilities")
-						? "the program has its own code there"
-						: null);
+				set -> !set.get("set").getAsString().equals("ti-ea-utilities") ? null
+						: covered ? "the program has its own code there"
+								: parsed.basic() != null ? "BASIC does not have them" : null);
 			if (parsed.entry() >= 0) {
 				mark(program, base.getAddress(parsed.entry()), "start", true, log);
 			}
@@ -452,6 +492,9 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 				markObject(program, base, parsed.object(), log);
 			}
 			program.getOptions(Program.PROGRAM_INFO).setString(PROGRAM_PROPERTY, parsed.text());
+			if (parsed.basic() != null) {
+				program.getOptions(Program.PROGRAM_INFO).setString(BASIC_PROPERTY, parsed.basic());
+			}
 			log.appendMsg("Program: " + parsed.text());
 			parsed.notes().forEach(n -> log.appendMsg("Program: " + n));
 			saveRomPreferences(settings);

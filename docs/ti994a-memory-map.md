@@ -360,6 +360,27 @@ the address (Barrage, Micro Pinball II), the second of two words is (Micro Tenni
 goes on after them. Barrage goes from 32 to 2512 instructions. An address that is in a register before the call
 is not found, nor is one behind a condition.
 
+### As built: BASIC programs (`grm-1.12.17`)
+
+`TiProgramLoader` also loads BASIC programs, in either form that Extended BASIC saves. `TiBasicProgram` reads them.
+
+| | PROGRAM file | INT/VAR 254 file |
+|---|---|---|
+| header | check, table end, table start, top | first record: `>ABCD`, table start, table end, check, top |
+| then | the memory from start to top | the same, in records |
+
+The check is end XOR start, negated for a protected program. The table has a number and an address for each line, the
+highest line first. The byte before that address is the length, and the line ends with 0. Of 5577 different programs on
+disks, all but 35 of the PROGRAM kind read without a fault.
+
+Most files were saved from video RAM. The loader puts every program where Extended BASIC runs it with the memory
+expansion, ending at `>FFE7`, and corrects the table. Hidden machine code is written for that place.
+
+`CALL LINK("NAME")` looks the name up in a table that goes down from `>3FF8`. A program with hidden code writes its own
+entry there with `CALL LOAD`. `TiBasicProgram` reads those that have constant values, so `TiBasicAnalyzer` can mark the
+code. It does the same for the interrupt hook at `>83C4`. What `CALL LOAD` writes to low RAM is loaded too. A name that
+comes from an object file is noted, not followed. Extended BASIC's own routines in low RAM are not named yet.
+
 ### As built: jump tables that count down (`grm-1.12.26`)
 
 Extended BASIC runs a statement by its token with `AI R7,>FEAC / JGT / MOV @>69FC(R7),R7 / JLT / B *R7`. The
