@@ -1,0 +1,168 @@
+=== REALROM BEGIN ===
+REALROM program ti_alpiner_grom.g
+REALROM sha256 1ff971ab22a65a34e4794cd24a6edf3cf1cce52ad3a8d4e2e7d94e2fd0988e12
+REALROM map machines/ti994a-grom.map
+REALROM grom program "ENGLISH" >601C; program "SVENSKA" >C080; program "NEDERLANDS" >C079; program "ESPANOL" >C072; program "ITALIANO" >C06B; program "DEUTSCH" >C064; program "FRANCAIS" >C05D
+REALROM block CARD_ROM 4000-5fff file=false
+REALROM block CART_GROM 6000-dfff file=true
+REALROM block CART_GROM_E000 e000-ffff file=false
+REALROM block CART_ROM 6000-7fff file=false
+REALROM block CONSOLE_GROM 0000-5fff file=false
+REALROM block CONSOLE_ROM 0000-1fff file=false
+REALROM block GROM_READ_PORT 9800-9bff file=false
+REALROM block GROM_WRITE_PORT 9c00-9fff file=false
+REALROM block HIGH_RAM a000-ffff file=false
+REALROM block LOW_RAM 2000-3fff file=false
+REALROM block SCRATCHPAD 8300-83ff file=false
+REALROM block SCRATCHPAD_MIRROR 8000-82ff file=false
+REALROM block SOUND_PORT 8400-87ff file=false
+REALROM block SPEECH_READ_PORT 9000-93ff file=false
+REALROM block SPEECH_WRITE_PORT 9400-97ff file=false
+REALROM block VDP_READ_PORT 8800-8bff file=false
+REALROM block VDP_WRITE_PORT 8c00-8fff file=false
+REALROM block VIDEO_RAM 0000-3fff file=false
+REALROM count blocks.total 18
+REALROM count instructions 1789
+REALROM count functions 103
+REALROM count loaded.bytes 32768
+REALROM count loaded.undefinedBytes 26792
+REALROM count argumentCalls 66
+REALROM count argumentBytes 289
+REALROM count cases 8
+REALROM count errors 0
+REALROM count warnings 0
+REALROM count symbols 125
+REALROM sample.entry 601c ENGLISH
+REALROM sample.entry c05d FRANCAIS
+REALROM sample.entry c064 DEUTSCH
+REALROM sample.entry c06b ITALIANO
+REALROM sample.entry c072 ESPANOL
+REALROM sample.entry c079 NEDERLANDS
+REALROM sample.entry c080 SVENSKA
+REALROM sample.call 6075 bytes=2
+REALROM sample.call 6180 bytes=1
+REALROM sample.call 6191 bytes=1
+REALROM sample.call 61ed bytes=10
+REALROM sample.call 61fa bytes=3
+REALROM sample.call 6201 bytes=10
+REALROM sample.call 620e bytes=3
+REALROM sample.call 6214 bytes=10
+REALROM sample.call 6221 bytes=3
+REALROM sample.call 622b bytes=37
+REALROM sample.call 6257 bytes=10
+REALROM sample.call 6264 bytes=1
+REALROM sample.call 629b bytes=2
+REALROM sample.call 6310 bytes=10
+REALROM sample.call 631d bytes=1
+REALROM sample.call 6329 bytes=10
+REALROM sample.call 6336 bytes=1
+REALROM sample.call 633f bytes=10
+REALROM sample.call 634c bytes=1
+REALROM sample.call 6355 bytes=12
+REALROM sample.call 6433 bytes=5
+REALROM sample.call 6458 bytes=1
+REALROM sample.call 646b bytes=2
+REALROM sample.call 6479 bytes=2
+REALROM sample.call 64c8 bytes=1
+REALROM sample.call 64de bytes=1
+REALROM sample.call 64eb bytes=5
+REALROM sample.call 65cd bytes=5
+REALROM sample.call 663c bytes=9
+REALROM sample.call 6663 bytes=1
+REALROM sample.call 666b bytes=1
+REALROM sample.call 67d2 bytes=13
+REALROM sample.call 67ea bytes=5
+REALROM sample.call 67f2 bytes=21
+REALROM sample.call 681f bytes=5
+REALROM sample.call 6827 bytes=5
+REALROM sample.call 69fb bytes=2
+REALROM sample.call 6c44 bytes=8
+REALROM sample.call 6cad bytes=1
+REALROM sample.call 6cc0 bytes=1
+REALROM sample.call 6cc9 bytes=1
+REALROM sample.call 6ce2 bytes=1
+REALROM sample.call 6d0b bytes=1
+REALROM sample.call 6d20 bytes=1
+REALROM sample.call 6d36 bytes=1
+REALROM sample.call 6d63 bytes=1
+REALROM sample.call 6d78 bytes=1
+REALROM sample.call 6dee bytes=1
+REALROM sample.call 6e20 bytes=1
+REALROM sample.call 6e6c bytes=1
+REALROM sample.call 6e70 bytes=8
+REALROM sample.call 6e95 bytes=1
+REALROM sample.call 6ec6 bytes=1
+REALROM sample.call 6ef5 bytes=1
+REALROM sample.call 6f39 bytes=8
+REALROM sample.call 6f65 bytes=1
+REALROM sample.call 6f6a bytes=1
+REALROM sample.call 6f8a bytes=8
+REALROM sample.call 6f98 bytes=1
+REALROM sample.call 703a bytes=2
+REALROM sample.call 704e bytes=2
+REALROM sample.call 706a bytes=2
+REALROM sample.call 7086 bytes=2
+REALROM sample.call 7260 bytes=6
+REALROM sample.call 7285 bytes=1
+REALROM sample.call 73b7 bytes=2
+REALROM sample.case 6aad targets=3
+REALROM sample.case 6ba4 targets=11
+REALROM sample.case 6bc8 targets=11
+REALROM sample.case 6bff targets=11
+REALROM sample.case 70d6 targets=4
+REALROM sample.case 70f6 targets=3
+REALROM sample.case 7355 targets=14
+REALROM sample.case 75d5 targets=3
+REALROM sample.xml 1x xml: machine code at the address in >6012
+REALROM sample.xml 1x xml: machine code at the address in >6014
+REALROM sample.xml 1x xml: machine code at the address in >6018
+REALROM sample.xml 1x xml: machine code at the address in >6022
+REALROM sample.xml 1x xml: machine code at the address in >6024
+REALROM sample.xml 2x xml: machine code at the address in >601A
+REALROM sample.xml 3x xml: machine code at the address in >601C
+REALROM sample.xml 3x xml: machine code at the address in >6020
+REALROM sample.xml 4x xml: machine code at the address in >6016
+REALROM sample.xml 5x xml: machine code at the address in >6010
+REALROM sample.xml 8x xml: machine code at the address in >601E
+REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
+REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
+REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
+REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
+REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
+REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
+REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
+REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
+REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
+REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
+REALROM sample.symbol 601c ENGLISH IMPORTED primary=true
+REALROM sample.symbol 6aad switch USER_DEFINED primary=true
+REALROM sample.symbol 6aaf case_0 USER_DEFINED primary=true
+REALROM sample.symbol 6ab1 case_1 USER_DEFINED primary=true
+REALROM sample.symbol 6ab3 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 6ba4 switch USER_DEFINED primary=true
+REALROM sample.symbol 6ba6 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 6ba8 case_1 USER_DEFINED primary=true
+REALROM sample.symbol 6baa case_2 USER_DEFINED primary=true
+REALROM sample.symbol 6bac case_3 USER_DEFINED primary=true
+REALROM sample.symbol 6bae case_4 USER_DEFINED primary=true
+REALROM sample.symbol 6bb0 case_5 USER_DEFINED primary=true
+REALROM sample.symbol 6bb2 case_6 USER_DEFINED primary=true
+REALROM sample.symbol 6bb4 case_7 USER_DEFINED primary=true
+REALROM sample.symbol 6bb6 case_8 USER_DEFINED primary=true
+REALROM sample.symbol 6bb8 case_9 USER_DEFINED primary=true
+REALROM sample.symbol 6bba case_10 USER_DEFINED primary=true
+REALROM sample.symbol 6bc8 switch USER_DEFINED primary=true
+REALROM sample.symbol 6bca case_0 USER_DEFINED primary=true
+REALROM sample.symbol 6bcc case_1 USER_DEFINED primary=true
+REALROM sample.symbol 6bce case_2 USER_DEFINED primary=true
+REALROM sample.symbol 6bd0 case_3 USER_DEFINED primary=true
+REALROM sample.symbol 6bd2 case_4 USER_DEFINED primary=true
+REALROM sample.symbol 6bd4 case_5 USER_DEFINED primary=true
+REALROM sample.symbol 6bd6 case_6 USER_DEFINED primary=true
+REALROM sample.symbol 6bd8 case_7 USER_DEFINED primary=true
+REALROM sample.symbol 6bda case_8 USER_DEFINED primary=true
+REALROM sample.symbol 6bdc case_9 USER_DEFINED primary=true
+REALROM sample.symbol 6bde case_10 USER_DEFINED primary=true
+REALROM sample.symbol 6bff switch USER_DEFINED primary=true
+REALROM sample.symbol.truncated 40 of 125
+=== REALROM END ===

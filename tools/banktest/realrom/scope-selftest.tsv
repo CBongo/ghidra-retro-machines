@@ -38,12 +38,14 @@ data/languages/658xx.sinc	snes core
 src/main/java/retromachines/snes/SnesRomLoader.java	snes
 data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
-data/languages/tms9900.slaspec	ti99
-data/languages/gpl.slaspec	ti99
-machines/ti994a.yaml	ti99
-src/main/java/retromachines/ti99/TiCartridgeLoader.java	ti99
+data/languages/tms9900.slaspec	ti99 ti99-grom
+data/languages/gpl.slaspec	ti99 ti99-grom
+machines/ti994a.yaml	ti99 ti99-grom
+src/main/java/retromachines/ti99/TiCartridgeLoader.java	ti99 ti99-grom
 tools/banktest/realrom/manifest-ti99.tsv	ti99
 tools/banktest/dump/TiRealRomDump.java	ti99
+tools/banktest/realrom/manifest-ti99-grom.tsv	ti99-grom
+tools/banktest/dump/TiGromRealRomDump.java	ti99-grom
 src/main/java/retromachines/nes/NesRomLoader.java	nes
 src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2 atari8
 src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2 atari8
@@ -79,7 +81,7 @@ src/main/java/retromachines/apple2/ProdosImage.java	apple2
 src/main/java/retromachines/apple2/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/dump/Apple2RealRomDump.java	apple2
-tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99 ti99-grom
 src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
 src/main/java/retromachines/text/PetsciiMapper.java	c64-prg c64-vsf c64-boot
 src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2 atari8

@@ -1,0 +1,124 @@
+=== REALROM BEGIN ===
+REALROM program ti_xbasic110_grom.g
+REALROM sha256 1fbe0d666e0ba6e9abb1edb8aaefbedeb75ec53b17b252dceaa6747439b5cdd7
+REALROM map machines/ti994a-grom.map
+REALROM grom program "TI EXTENDED BASIC" >6372
+REALROM block CARD_ROM 4000-5fff file=false
+REALROM block CART_GROM 6000-dfff file=true
+REALROM block CART_GROM_E000 e000-ffff file=false
+REALROM block CART_ROM 6000-7fff file=false
+REALROM block CONSOLE_GROM 0000-5fff file=false
+REALROM block CONSOLE_ROM 0000-1fff file=false
+REALROM block GROM_READ_PORT 9800-9bff file=false
+REALROM block GROM_WRITE_PORT 9c00-9fff file=false
+REALROM block HIGH_RAM a000-ffff file=false
+REALROM block LOW_RAM 2000-3fff file=false
+REALROM block SCRATCHPAD 8300-83ff file=false
+REALROM block SCRATCHPAD_MIRROR 8000-82ff file=false
+REALROM block SOUND_PORT 8400-87ff file=false
+REALROM block SPEECH_READ_PORT 9000-93ff file=false
+REALROM block SPEECH_WRITE_PORT 9400-97ff file=false
+REALROM block VDP_READ_PORT 8800-8bff file=false
+REALROM block VDP_WRITE_PORT 8c00-8fff file=false
+REALROM block VIDEO_RAM 0000-3fff file=false
+REALROM count blocks.total 18
+REALROM count instructions 2222
+REALROM count functions 96
+REALROM count loaded.bytes 32768
+REALROM count loaded.undefinedBytes 26804
+REALROM count argumentCalls 14
+REALROM count argumentBytes 18
+REALROM count cases 2
+REALROM count errors 8
+REALROM count warnings 0
+REALROM count symbols 83
+REALROM sample.entry 6372 TI_EXTENDED_BASIC
+REALROM sample.call 6d68 bytes=1
+REALROM sample.call 6e05 bytes=1
+REALROM sample.call 8d9c bytes=1
+REALROM sample.call 8da3 bytes=3
+REALROM sample.call 9179 bytes=1
+REALROM sample.call 918d bytes=1
+REALROM sample.call 9782 bytes=1
+REALROM sample.call a1f2 bytes=1
+REALROM sample.call a240 bytes=1
+REALROM sample.call a70c bytes=1
+REALROM sample.call a710 bytes=3
+REALROM sample.call cf6b bytes=1
+REALROM sample.call cf82 bytes=1
+REALROM sample.call d07e bytes=1
+REALROM sample.case a0bc targets=11
+REALROM sample.case a8ab targets=19
+REALROM sample.xml 1x xml: machine code at the address in >601C
+REALROM sample.xml 1x xml: machine code at the address in >6020
+REALROM sample.xml 1x xml: machine code at the address in >6026
+REALROM sample.xml 1x xml: machine code at the address in >6028
+REALROM sample.xml 1x xml: machine code at the address in >6032
+REALROM sample.xml 1x xml: machine code at the address in >6034
+REALROM sample.xml 1x xml: machine code at the address in >603C
+REALROM sample.xml 1x xml: machine code at the address in >6044
+REALROM sample.xml 1x xml: machine code at the address in >604C
+REALROM sample.xml 20x xml: machine code at the address in >6036
+REALROM sample.xml 2x xml: machine code at the address in >601A
+REALROM sample.xml 2x xml: machine code at the address in >602A
+REALROM sample.xml 2x xml: machine code at the address in >602E
+REALROM sample.xml 2x xml: machine code at the address in >6040
+REALROM sample.xml 2x xml: machine code at the address in >6046
+REALROM sample.xml 2x xml: machine code at the address in >6048
+REALROM sample.xml 2x xml: machine code at the address in >604E
+REALROM sample.xml 30x xml: machine code at the address in >6022
+REALROM sample.xml 3x xml: machine code at the address in >6018
+REALROM sample.xml 3x xml: machine code at the address in >602C
+REALROM sample.xml 4x xml: machine code at the address in >6014
+REALROM sample.xml 4x xml: machine code at the address in >6038
+REALROM sample.xml 6x xml: machine code at the address in >601E
+REALROM sample.error 6ffb [Bad Instruction] Failed to disassemble at grom:6ffb due to conflicting instruction at grom:6ffa (flow from grom:7b92)
+REALROM sample.error 708b [Bad Instruction] Unable to resolve constructor at grom:708b (flow from grom:7088)
+REALROM sample.error 77bd [Bad Instruction] Multiple flows produced inconsistent instruction prototype at grom:77bd - possibly due to inconsistent context (flow from grom:77bb)
+REALROM sample.error 7b9c [Bad Instruction] Unable to resolve constructor at grom:7b9c (flow from grom:7b97)
+REALROM sample.error 8ced [Bad Instruction] Unable to resolve constructor at grom:8ced (flow from grom:8cea)
+REALROM sample.error a6d9 [Bad Instruction] Unable to resolve constructor at grom:a6d9 (flow from grom:a6d1)
+REALROM sample.error a731 [Bad Instruction] Unable to resolve constructor at grom:a731 (flow from grom:a72f)
+REALROM sample.error bbce [Bad Instruction] Unable to resolve constructor at grom:bbce (flow from grom:bbca)
+REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
+REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
+REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
+REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
+REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
+REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
+REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
+REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
+REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
+REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
+REALROM sample.symbol 6372 TI_EXTENDED_BASIC IMPORTED primary=true
+REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
+REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
+REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
+REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
+REALROM sample.symbol 8375 KEY_CODE IMPORTED primary=true
+REALROM sample.symbol 8376 JOY_Y IMPORTED primary=true
+REALROM sample.symbol 8377 JOY_X IMPORTED primary=true
+REALROM sample.symbol 8378 RANDOM_NUMBER IMPORTED primary=true
+REALROM sample.symbol 8379 VDP_TIMER IMPORTED primary=true
+REALROM sample.symbol 837a SPRITES_MOVING IMPORTED primary=true
+REALROM sample.symbol 837b VDP_STATUS_COPY IMPORTED primary=true
+REALROM sample.symbol 837c GPL_STATUS IMPORTED primary=true
+REALROM sample.symbol 837d SCREEN_CHAR IMPORTED primary=true
+REALROM sample.symbol 837e SCREEN_ROW IMPORTED primary=true
+REALROM sample.symbol 837f SCREEN_COLUMN IMPORTED primary=true
+REALROM sample.symbol 83c0 RANDOM_SEED IMPORTED primary=true
+REALROM sample.symbol 83c2 INT_FLAGS IMPORTED primary=true
+REALROM sample.symbol 83c4 USER_INT_HOOK IMPORTED primary=true
+REALROM sample.symbol 83c6 KEY_DEBOUNCE IMPORTED primary=true
+REALROM sample.symbol 83cc SOUND_LIST IMPORTED primary=true
+REALROM sample.symbol 83ce SOUND_COUNT IMPORTED primary=true
+REALROM sample.symbol 83d0 SEARCH_CRU IMPORTED primary=true
+REALROM sample.symbol 83d2 SEARCH_ENTRY IMPORTED primary=true
+REALROM sample.symbol 83d4 VDP_R1_COPY IMPORTED primary=true
+REALROM sample.symbol 83d6 SCREEN_TIMEOUT IMPORTED primary=true
+REALROM sample.symbol 83d8 SCAN_RETURN IMPORTED primary=true
+REALROM sample.symbol 83e0 GPLWS IMPORTED primary=true
+REALROM sample.symbol 8400 SOUND IMPORTED primary=true
+REALROM sample.symbol 8800 VDPRD IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 83
+=== REALROM END ===

@@ -187,7 +187,7 @@ instructions. It is not a check by another source: `xga99` was not available.
   each call seen); the other console routines are taken to have none. No console GROM was available to
   check this.
 - **Known gaps:** an `XML` routine can take a byte as well (Extended BASIC >74), which is decoded as
-  code (`grm-1.12.26`); `*@>837C` is a pop, but a store to >837D does not show as writing
+  code (`grm-1.12.30`); `*@>837C` is a pop, but a store to >837D does not show as writing
   the screen; opcodes >14 to >1F, >98 to >9F, >F0 to >F3 and >FC to >FF are not decoded.
 
 ## 3. Video RAM and the CRU

@@ -84,6 +84,7 @@ tools/banktest/realrom/manifest-*.tsv
 !tools/banktest/realrom/manifest-apple2.tsv
 !tools/banktest/realrom/manifest-atari8.tsv
 !tools/banktest/realrom/manifest-ti99.tsv
+!tools/banktest/realrom/manifest-ti99-grom.tsv
 !tools/banktest/realrom/manifest-atari8-boot.tsv
 !tools/banktest/realrom/manifest-c64-boot.tsv
 !tools/banktest/realrom/manifest-c64-vsf.tsv

@@ -1,0 +1,5 @@
+id	title	sha256	mapper	board	golden	loader_opts	member	member_sha256
+ti_parsec_grom	Parsec (1982)(Texas Instruments)(Part 1 of 2)[PHM 3112].g	5eccebe74f3f567985053cc5861a9fb3136cc61a46dcd154ef487f100b273afb	-	-	ti_parsec_grom.dump	-		
+ti_alpiner_grom	Alpiner (1982)(Texas Instruments)(Part 1 of 2)[PHM 3056].g	1ff971ab22a65a34e4794cd24a6edf3cf1cce52ad3a8d4e2e7d94e2fd0988e12	-	-	ti_alpiner_grom.dump	-		
+ti_popeye_grom	Popeye (1984)(Parker Brothers)(Part 1 of 2).zip	07af99d8b78ee3f3ae5222f5570f5231f82f8c6d160318eb5270a92c4e5e1f27	-	-	ti_popeye_grom.dump	-	Popeye (1984)(Parker Brothers)(Part 1 of 2).g	39e299bc6b6676c6b474d61f6d2192a2f048e69cdb4397237c168a1f599910bc
+ti_xbasic110_grom	Extended Basic v110 (1981)(Texas Instruments)[PHM 3026].zip	a2c1342bb2c9a274fc8629571a8a8b13a5ba39945469193f568dbe498a45f333	-	-	ti_xbasic110_grom.dump	-	Extended Basic v110 (1981)(Texas Instruments)(File 3 of 3)[PHM 3026].g	1fbe0d666e0ba6e9abb1edb8aaefbedeb75ec53b17b252dceaa6747439b5cdd7
