@@ -95,6 +95,6 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 	/** The same for GPL, the TI-99/4A's byte code. */
 	@Test
 	public void onlyItsOwnAnalyzerRunsOnAPlainGplProgram() throws Exception {
-		assertEquals(Set.of("GplCaseAnalyzer"), accepting(program("GPL:BE:16:retro")));
+		assertEquals(Set.of("GplCaseAnalyzer", "GplXmlAnalyzer"), accepting(program("GPL:BE:16:retro")));
 	}
 }

@@ -1289,7 +1289,7 @@ fi
 
 if selected ti-loader; then
 	# grm-1.12.5: TiCartridgeLoader. A headered ROM; a ROM with an entry table, whose second page and
-	# GROM are found beside it; the same kind of cartridge as a package; and refused files.
+	# GROM are found beside it (the GROM is a second Program, grm-1.12.7); the same kind of cartridge as a package; and refused files.
 	run_one ticart8 "$WORK/ti/ticart8.bin" TiCartridgeLoader
 	run_one titable "$WORK/ti/titable.c" TiCartridgeLoader
 	run_one tiinline "$WORK/ti/tiinline.bin" TiCartridgeLoader  # grm-1.12.23
@@ -1298,13 +1298,12 @@ if selected ti-loader; then
 	run_one tihelper "$WORK/ti/tihelper.bin" TiCartridgeLoader  # grm-1.12.24
 	run_one tihook "$WORK/ti/tihook.bin" TiCartridgeLoader  # grm-1.12.15
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
+	run_one tigrom "$WORK/ti/tigrom.g" TiGromLoader  # grm-1.12.7
 	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
 	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \
 		"its program list, from the address >9000, leaves the ROM" "-processor TMS9900:BE:16:retro"
 	run_reject tinegsize "$WORK/ti/tinegsize.c" TiCartridgeLoader \
 		"8191 bytes is not the size of a cartridge ROM" "-processor TMS9900:BE:16:retro"
-	run_reject tineggrom "$WORK/ti/tineggrom.g" TiCartridgeLoader \
-		"This is a GROM, which is not loaded yet" "-processor TMS9900:BE:16:retro"
 fi
 
 if selected c128-loader; then

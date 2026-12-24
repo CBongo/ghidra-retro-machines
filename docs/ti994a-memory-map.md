@@ -151,8 +151,17 @@ Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the
   address ranges overlap too. The same was done for the SPC700 and the 1541.
 - The GPL language's default space is GROM. CPU RAM and video RAM are two more spaces in it, because
   GPL operands name them directly.
-- **Check first in `grm-1.12.7`:** the descriptor loader makes blocks in the default space and in
-  overlays of it. Whether it can make them in a language's second space has not been tried.
+- **Loading (`grm-1.12.7`):** `TiCartridgeLoader` makes a second Program, "NAME (GROM)", when the
+  cartridge has a GROM; `TiGromLoader` loads a `.g` dump or a package without ROM by itself. Descriptor
+  blocks and symbol sets do work in a language's second space, so `cpu` gets the memory and the
+  scratchpad names of `machines/ti994a.yaml`. `vram` is one block of 16K.
+- **Entries** are those of each header's power-up, program, DSR and subprogram lists. The lists of a
+  ROM header have the same form.
+- **`XML >nn`:** the high digit picks one of 16 tables, listed at >0CFA in the console ROM, and the low
+  digit a word in it; group 7 is >6010 and group F is >8300, in RAM. `GplXmlAnalyzer` reads the word
+  from the copy of the ROM in `cpu` and writes `xml: machine code at >6324, from >6010`.
+- **Headless analysis:** stock Ghidra analyzes and runs scripts on the first Program of an import only,
+  so the GROM's is saved but not analyzed. Import the `.g` file by itself for that.
 - Links between the two Programs are comments and labels, as for the 1541.
 
 ### The GPL language (`GPL:BE:16:retro`, `grm-1.12.6`)

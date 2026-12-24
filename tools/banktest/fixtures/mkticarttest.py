@@ -18,7 +18,8 @@ Usage: mkticarttest.py <output-dir>
   - tihook.bin    the interrupt hook >83C4: set to a constant, to a value from RAM, and to 0 (grm-1.12.15)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
-  - tineggrom.g   a GROM alone: refused
+  - tigrom.g/.c   a GROM of two chips, imported by itself: programs, a subprogram, and GPL code with a call,
+                  MOVE, XML, CASE and FMT; the ROM beside it has the table that XML >70 uses (grm-1.12.7)
 """
 
 import io
@@ -183,6 +184,25 @@ def grom():
     })
 
 
+def grom_alone():
+    first = image(0x2000, {
+        0x6000: header(programs=0x6010, subprograms=0x6020),
+        0x6010: entry(0, 0x6100, "GROM GAME"),
+        0x6020: entry(0, 0x6150, "SUB"),
+        0x6100: "066140" + "6122" + "310008a3806200" + "0ff0" + "0f70"  # CALL, BS, MOVE, XML >F0, XML >70
+                + "8a20" + "4118" + "411c" + "4120"                     # CASE @>8320 and its three BRs
+                + "be220100" + "be220200" + "902200",                   # each ends in RTN
+        0x6140: "8e2101",                                               # CZ @>8321, RTNC
+        0x6150: "08fe03014142fb0b",                                     # FMT: ROW 3, HTEXT "AB"; EXIT
+    })
+    second = image(0x1800, {
+        0x6000: header(programs=0x8010),
+        0x6010: entry(0, 0x8030, "SECOND"),
+        0x6030: "056100",                                               # B >6100
+    })
+    return first + second
+
+
 def package(files, layout):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -227,7 +247,8 @@ def main():
     bankgen.write_bytes(outdir, "tihook.bin", hook())
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
-    bankgen.write_bytes(outdir, "tineggrom.g", grom())
+    bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
+    bankgen.write_bytes(outdir, "tigrom.c", table_page())
 
 
 if __name__ == "__main__":

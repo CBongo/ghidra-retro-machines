@@ -40,7 +40,7 @@ import ghidra.util.xml.XmlUtilities;
  * @param rom the cartridge ROM as pages of 8K in order, empty when the cartridge has none
  * @param grom the GROM dump, or null
  * @param note something to log, or null
- * @param problem why it cannot be loaded, or null
+ * @param problem why {@link TiCartridgeLoader} cannot load it, or null
  */
 @SuppressWarnings("ArrayRecordComponent") // never compared; the file's own bytes
 record TiRpk(String board, byte[] rom, byte[] grom, String note, String problem) {
@@ -122,8 +122,9 @@ record TiRpk(String board, byte[] rom, byte[] grom, String note, String problem)
 		byte[] grom = sockets.get("grom_socket");
 		byte[] first = sockets.get("rom_socket");
 		if (first == null) {
-			return broken(board, grom == null ? "the package has no ROM"
-					: "the cartridge has only GROM, which is not loaded yet (grm-1.12.7)");
+			return grom == null ? broken(board, "the package has no ROM")
+					: new TiRpk(board, new byte[0], grom, notes.isEmpty() ? null : notes.toString(),
+						"the cartridge has only GROM; its loader is \"" + TiGromLoader.LOADER_NAME + '"');
 		}
 		byte[] second = sockets.get("rom2_socket");
 		byte[] rom;

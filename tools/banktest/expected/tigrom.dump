@@ -1,0 +1,31 @@
+FORMAT TI-99/4A GROM language=GPL:BE:16:retro map=machines/ti994a-grom.map
+CARTRIDGE <none>
+GROM <none>
+MAP CONSOLE_GROM 0000-5fff overlay=false init=false
+MAP CART_GROM 6000-97ff overlay=false init=true
+MAP CART_GROM_9800 9800-ffff overlay=false init=false
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=true
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM a000-ffff overlay=false init=false
+MAP VIDEO_RAM 0000-3fff overlay=false init=false
+MARK grom:6100 Info program "GROM GAME" >6100, from >6010
+MARK grom:6150 Info subprogram "SUB" >6150, from >6020
+MARK grom:8030 Info program "SECOND" >8030, from >8010
+FUNC grom:6100 GROM_GAME [[grom:6100, grom:6122]]
+FUNC grom:6140 FUN_grom_6140 [[grom:6140, grom:6142]]
+FUNC grom:6150 SUB [[grom:6150, grom:6153] [grom:6156, grom:6157]]
+FUNC grom:8030 SECOND [[grom:8030, grom:8032]]
+ENTRIES program "GROM GAME" >6100; subprogram "SUB" >6150; program "SECOND" >8030
+NOTE grom:610c xml: machine code at the address in >8300
+NOTE grom:610e xml: machine code at >6100, from >6010

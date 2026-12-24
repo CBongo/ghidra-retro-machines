@@ -47,6 +47,7 @@ import ghidra.app.util.bin.ByteProvider;
 import ghidra.app.util.bin.FileByteProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loaded;
 import ghidra.app.util.opinion.Loader.ImporterSettings;
 import ghidra.formats.gfilesystem.FileSystemService;
 import ghidra.program.database.ProgramDB;
@@ -289,7 +290,7 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 	public void whatIsOffered() throws Exception {
 		assertEquals(true, offered(new ByteArrayProvider("x.bin", headered(0x2000, "PARSEC"))));
 		assertEquals(true, offered(new ByteArrayProvider("dig.bin", headered(0x2000, "PARSEC"))));
-		assertEquals(false, offered(new ByteArrayProvider("x.g", Arrays.copyOf(grom(), 0x2000))));
+		assertNull("TiGromLoader's", offered(new ByteArrayProvider("x.g", Arrays.copyOf(grom(), 0x2000))));
 		assertEquals(false, offered(new ByteArrayProvider("x.bin", Arrays.copyOf(grom(), 0x2000))));
 		assertEquals(false, offered(new ByteArrayProvider("x.c", table())));
 		assertEquals(false, offered(new ByteArrayProvider("x.bin", table())));
@@ -327,7 +328,7 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		assertEquals("XML_71", function(p, null, 0x6120));
 		assertEquals("PAGE_1", function(p, "CART_PAGE_1", 0x6100));
 		assertEquals("game.g, 6144 bytes, programs \"GROM\"", info(p, TiCartridgeLoader.GROM_PROPERTY));
-		assertTrue(log.toString(), log.toString().contains("not loaded yet (grm-1.12.7)"));
+		assertTrue(log.toString(), log.toString().contains("a Program of its own: game.g"));
 
 		ProgramDB alone = load(provider(c), new MessageLog(), "none");
 		assertNull(alone.getAddressFactory().getAddressSpace("CART_PAGE_1"));
@@ -335,6 +336,53 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		MessageLog second = new MessageLog();
 		load(provider(d), second, null);
 		assertTrue(second.toString(), second.toString().contains("import game.c"));
+	}
+
+	/** The ROM's Program and the GROM's; the second has the ROM as data, so XML finds its table. */
+	@Test
+	public void aCartridgeWithGromGivesTwoPrograms() throws Exception {
+		File c = write("game.c", table());
+		write("game.g", grom());
+		TiCartridgeLoader loader = new TiCartridgeLoader();
+		ByteProvider p = provider(c);
+		Object consumer = new Object();
+		List<Loaded<Program>> both = loader.loadProgram(new ImporterSettings(p, "game.c", null, null, false,
+			loader.findSupportedLoadSpecs(p).iterator().next(), List.of(), consumer, new MessageLog(),
+			TaskMonitor.DUMMY));
+		assertEquals(2, both.size());
+		assertEquals("game.c (GROM)", both.get(1).getName());
+		Program grom = both.get(1).getDomainObject(this);
+		try {
+			assertEquals("GPL:BE:16:retro", grom.getLanguageID().toString());
+			assertEquals("GROM", function(grom, null, 0x6030));
+			var cpu = grom.getAddressFactory().getAddressSpace("cpu");
+			assertEquals(0x6100, grom.getMemory().getShort(cpu.getAddress(0x6010)));
+			assertEquals("VIDEO_RAM", grom.getMemory()
+					.getBlock(grom.getAddressFactory().getAddressSpace("vram").getAddress(0)).getName());
+		}
+		finally {
+			grom.release(this);
+			both.forEach(Loaded::close);
+		}
+	}
+
+	@Test
+	public void aGromAloneIsForItsOwnLoader() throws Exception {
+		TiGromLoader loader = new TiGromLoader();
+		ByteProvider pack = new ByteArrayProvider("a.rpk", rpk("standard", "", Map.of("grom_socket", grom())));
+		assertEquals(1, loader.findSupportedLoadSpecs(pack).size());
+		assertNull(offered(pack));
+		assertEquals(1, loader.findSupportedLoadSpecs(new ByteArrayProvider("x.g", grom())).size());
+		assertTrue(loader.findSupportedLoadSpecs(new ByteArrayProvider("dig.bin", headered(0x2000, "PARSEC")))
+				.isEmpty());
+		assertTrue(loader.findSupportedLoadSpecs(new ByteArrayProvider("x.c", table())).isEmpty());
+	}
+
+	@Test
+	public void xmlNumbersPickATableAndAnEntry() {
+		assertEquals(0x6010, TiGrom.xmlCell(0x70));
+		assertEquals(0x603E, TiGrom.xmlCell(0x87));
+		assertEquals(0x8300, TiGrom.xmlCell(0xF0));
 	}
 
 	@Test

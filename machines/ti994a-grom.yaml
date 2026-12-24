@@ -1,0 +1,50 @@
+# TI-99/4A GROM: the memory that GPL code runs in. Bead grm-1.12.7; design in
+# docs/ti994a-memory-map.md, section 2.
+#
+# The console's CPU reaches GROM through a port, one byte at a time, so it is a Program of its own.
+# TiGromLoader adds the CPU's memory (from ti994a.yaml) and video RAM in the language's other two
+# address spaces, which a descriptor cannot name.
+#
+# A real GROM chip holds 6K of each 8K step; cartridges that emulate GROM fill all 8K (MAME
+# bus/ti99/gromport/cartridges.cpp, gromemu).
+
+schema: 2
+
+system:
+  id: ti994a-grom
+  name: TI-99/4A GROM
+  runtime_code: expected   # nothing changes GROM, but calls into the console's are normal without its dump
+  cpu:
+    language: "GPL:BE:16:retro"
+
+memory:
+  regions:
+    - { name: CONSOLE_GROM, start: 0x0000, end: 0x5FFF, kind: rom, image: consolegrom, comment: "console GROMs 0 to 2: start-up, character sets, TI BASIC" }
+    - { name: CART_GROM, start: 0x6000, end: 0xFFFF, kind: rom, comment: "cartridge GROMs 3 to 7" }
+  windows: []
+
+rom_images:
+  # The dump MAME uses is 994a_grom.u500 to u502, 6K each; this slot takes them joined at 8K steps.
+  consolegrom:
+    size: 0x6000
+    occupant: CONSOLE_GROM
+
+symbols: []
+
+types:
+  # TiGromLoader puts this at the start of each 8K step that begins with >AA. The lists have the form
+  # of a ROM header's (TiCartridge).
+  - name: TI_GROM_HEADER
+    kind: struct
+    size: 0x10
+    comment: "header of a GROM: each list entry has the next entry's address, a GPL address and a name"
+    fields:
+      - { offset: 0x0, name: valid,       size: 1, comment: ">AA" }
+      - { offset: 0x1, name: version,     size: 1 }
+      - { offset: 0x2, name: programs,    size: 1, comment: "number of programs; not used by the console" }
+      - { offset: 0x3, name: reserved,    size: 1 }
+      - { offset: 0x4, name: powerUp,     size: 2, comment: "list of start-up routines" }
+      - { offset: 0x6, name: programList, size: 2, comment: "list of programs for the start menu" }
+      - { offset: 0x8, name: dsrList,     size: 2, comment: "list of device routines" }
+      - { offset: 0xA, name: subprograms, size: 2, comment: "list of subprograms" }
+      - { offset: 0xC, name: interrupts,  size: 2, comment: "list of interrupt routines" }

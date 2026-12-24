@@ -219,6 +219,39 @@ public class VerifyTiCriteria extends VerifyBase {
 			wanted == null ? text == null : ("port: " + wanted).equals(text), String.valueOf(text));
 	}
 
+	private void dumpGrom() {
+		dumpProgram(() -> {
+			println("ENTRIES " + info("Retro Machines.TI GROM"));
+			for (var i : currentProgram.getListing().getInstructions(true)) {
+				if (!eol(i.getMinAddress().getOffset()).isEmpty()) {
+					println("NOTE " + i.getMinAddress() + " " + eol(i.getMinAddress().getOffset()));
+				}
+			}
+		});
+		criterion("TIJ1:map", "machines/ti994a-grom.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+	}
+
+	/** tigrom (grm-1.12.7): both chips, the three address spaces, CASE, FMT and XML. */
+	protected void checkGrom() {
+		dumpGrom();
+		criterion("TIJ2:chips", hasSymbol(0x6100, "GROM_GAME") && hasFunctionAt(0x6100) &&
+			hasSymbol(0x6150, "SUB") && hasSymbol(0x8030, "SECOND"), "GROM_GAME, SUB and SECOND");
+		var factory = currentProgram.getAddressFactory();
+		var pad = currentProgram.getMemory().getBlock(factory.getAddressSpace("cpu").getAddress(0x8300));
+		var video = currentProgram.getMemory().getBlock(factory.getAddressSpace("vram").getAddress(0));
+		criterion("TIJ3:spaces", pad != null && pad.getName().equals("SCRATCHPAD") && video != null &&
+			video.getName().equals("VIDEO_RAM"), "scratchpad in cpu and video RAM in vram");
+		var body = currentProgram.getFunctionManager().getFunctionAt(addr(0x6100)).getBody();
+		criterion("TIJ4:case", body.contains(addr(0x6118)) && body.contains(addr(0x611c)) &&
+			body.contains(addr(0x6120)), "all three targets of CASE: " + body);
+		criterion("TIJ5:rom", eol(0x610e).equals("xml: machine code at >6100, from >6010"), eol(0x610e));
+		criterion("TIJ6:ram", eol(0x610c).equals("xml: machine code at the address in >8300"), eol(0x610c));
+		criterion("TIJ7:text", currentProgram.getListing().getInstructionAt(addr(0x6156)) != null &&
+			currentProgram.getListing().getInstructionAt(addr(0x6154)) == null,
+			"FMT goes on after its text, which is not code");
+	}
+
 	private void checkPages() {
 		criterion("TIB1:table", hasFunctionAt(0x6100) && hasSymbol(0x6100, "XML_70") &&
 			hasFunctionAt(0x6120) && hasSymbol(0x6120, "XML_71"), "XML_70 at >6100, XML_71 at >6120");

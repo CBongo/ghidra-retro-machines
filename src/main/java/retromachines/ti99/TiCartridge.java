@@ -198,7 +198,7 @@ record TiCartridge(byte[] rom, List<Entry> programs, List<Entry> routines, List<
 		return names;
 	}
 
-	private static String printable(byte[] rom, int at, int length) {
+	static String printable(byte[] rom, int at, int length) {
 		return new String(rom, at, length, StandardCharsets.ISO_8859_1).replaceAll("[^ -~]", " ").trim();
 	}
 

@@ -32,6 +32,7 @@ import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loaded;
 import ghidra.framework.model.DomainObject;
 import ghidra.program.database.mem.FileBytes;
 import ghidra.program.model.address.Address;
@@ -57,7 +58,7 @@ import retromachines.support.RomFileOption;
  * header or the entry table gives becomes a function: see {@link TiCartridge}.
  * <p>
  * A cartridge's GROM is found and reported, with the programs its header lists, but not loaded: GROM
- * is not CPU memory, and its Program is grm-1.12.7.
+ * is not CPU memory, so {@link TiGromLoader} makes a second Program of it.
  * <p>
  * {@link retromachines.support.RetroAnalysisDefaults} is not applied: it replaces a stock analysis
  * with this extension's own, which does not support the TMS9900.
@@ -121,17 +122,17 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 		return 40;
 	}
 
-	private static String lowerName(ByteProvider provider) {
+	static String lowerName(ByteProvider provider) {
 		return provider.getName() == null ? "" : provider.getName().toLowerCase(Locale.ROOT);
 	}
 
-	private static boolean isPackage(ByteProvider provider) throws IOException {
+	static boolean isPackage(ByteProvider provider) throws IOException {
 		return lowerName(provider).endsWith(".rpk") && provider.length() >= 4 &&
 			TiRpk.isZip(provider.readBytes(0, 4));
 	}
 
 	/** Whether the file is a dump of GROM. A name like DIG.BIN also ends in G, so code outranks it. */
-	private static boolean isGrom(String name, TiCartridge rom) {
+	static boolean isGrom(String name, TiCartridge rom) {
 		return name.endsWith(".g") || (TiCartridgeFiles.letter(name) == 'g' && !rom.certain());
 	}
 
@@ -170,9 +171,8 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 		TiCartridge rom = TiCartridge.parse(bytes);
 		if (isGrom(name, rom)) {
 			TiCartridgeFiles.Found c = TiCartridgeFiles.find(provider, 'c');
-			return Parsed.refused("This is a GROM, which is not loaded yet (grm-1.12.7)" + (c == null
-					? "; no ROM of the same cartridge was found with it"
-					: ". Import the cartridge's ROM instead: " + c.where()));
+			return Parsed.refused("This is a GROM; its loader is \"" + TiGromLoader.LOADER_NAME + '"' + (c == null
+					? "" : ". To load the whole cartridge, import its ROM: " + c.where()));
 		}
 		if (rom.problem() != null) {
 			return Parsed.refused("Bad TI-99/4A cartridge ROM: " + rom.problem());
@@ -233,8 +233,14 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			return specs;
 		}
 		boolean preferred = isPackage(provider);
+		if (preferred && TiGromLoader.gromOf(provider) != null) {
+			return specs; // TiGromLoader's
+		}
 		if (!preferred) {
 			char letter = TiCartridgeFiles.letter(lowerName(provider));
+			if (TiGromLoader.gromOf(provider) != null) {
+				return specs; // TiGromLoader's
+			}
 			boolean header = (provider.readByte(0) & 0xFF) == 0xAA;
 			boolean size = TiCartridge.plausibleSize(length);
 			if (!(header && (size || letter != 0)) && !(size && (letter == 'c' || letter == 'd' || lowerName(provider).endsWith(".bin")))) {
@@ -242,8 +248,8 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			}
 			if (size) {
 				TiCartridge rom = TiCartridge.parse(provider.readBytes(0, length));
-				preferred = !isGrom(lowerName(provider), rom) && (rom.certain() ||
-					(rom.problem() == null && letter == 'c' && hasGrom(provider, !rom.table().isEmpty())));
+				preferred = rom.certain() ||
+					(rom.problem() == null && letter == 'c' && hasGrom(provider, !rom.table().isEmpty()));
 			}
 		}
 		DescriptorResources.addLoadSpecs(this, MAP_PATH, FALLBACK_LANGUAGE_ID, COMPILER_SPEC_ID, false,
@@ -291,6 +297,31 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			return "Failed to read " + provider.getName() + ": " + e.getMessage();
 		}
 		return super.validateOptions(provider, loadSpec, options, program);
+	}
+
+	/** Loads the ROM's Program, then the GROM's when the cartridge has one (grm-1.12.7). */
+	@Override
+	protected List<Loaded<Program>> loadProgram(ImporterSettings settings)
+			throws IOException, CancelledException {
+		List<Loaded<Program>> result = new ArrayList<>(super.loadProgram(settings));
+		Parsed parsed = parse(settings.provider(), pageOption(settings.options()));
+		if (parsed.grom() == null || parsed.grom().length == 0) {
+			return result;
+		}
+		if (parsed.grom().length > TiGrom.MAX_LENGTH) {
+			settings.log().appendMsg("The GROM is not loaded: " + parsed.grom().length + " bytes do not fit");
+			return result;
+		}
+		String name = settings.importNameOnly() + " (GROM)";
+		try {
+			Program grom = new TiGromLoader().build(settings, name, parsed.grom(), parsed.rom().rom());
+			result.add(new Loaded<>(grom, name, settings.provider().getFSRL(), settings.project(),
+				settings.projectRootPath(), settings.mirrorFsLayout(), settings.consumer()));
+		}
+		catch (IOException | RuntimeException e) {
+			settings.log().appendMsg("The GROM is not loaded: " + e.getMessage());
+		}
+		return result;
 	}
 
 	@Override
@@ -414,7 +445,7 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			String grom = parsed.gromFrom() + ", " + parsed.grom().length + " bytes" +
 				(programs.isEmpty() ? "" : ", programs " + programs);
 			info.setString(GROM_PROPERTY, grom);
-			log.appendMsg("The cartridge also has a GROM, which is not loaded yet (grm-1.12.7): " + grom);
+			log.appendMsg("The cartridge's GROM is a Program of its own: " + grom);
 		}
 		parsed.notes().forEach(n -> log.appendMsg("Cartridge: " + n));
 	}
