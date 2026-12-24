@@ -55,11 +55,14 @@ final class AppleBootImage {
 
 	/** True when {@code name} (a path or a bare name) is the synthetic boot member. */
 	static boolean isBootMember(String name) {
-		if (name == null) {
-			return false;
-		}
-		int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
-		return name.substring(slash + 1).equals(MEMBER_NAME);
+		return name != null && baseName(name).equals(MEMBER_NAME);
+	}
+
+	/** {@code name} without its path and without the mark of a virtual entry. */
+	static String baseName(String name) {
+		String base = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+		return base.startsWith(AppleBootEntries.PREFIX)
+				? base.substring(AppleBootEntries.PREFIX.length()) : base;
 	}
 
 	/** The DOS logical sector holding a physical sector of a track. */

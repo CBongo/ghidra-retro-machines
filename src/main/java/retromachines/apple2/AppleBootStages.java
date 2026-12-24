@@ -110,7 +110,7 @@ final class AppleBootStages {
 		if (name == null) {
 			return -1;
 		}
-		String base = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+		String base = AppleBootImage.baseName(name);
 		if (base.equals(AppleBootImage.MEMBER_NAME)) {
 			return AppleBootImage.ENTRY;
 		}
@@ -123,7 +123,7 @@ final class AppleBootStages {
 		if (name == null) {
 			return false;
 		}
-		String base = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+		String base = AppleBootImage.baseName(name);
 		return base.equals(AppleBootImage.MEMBER_NAME) || STAGE_NAME.matcher(base).matches();
 	}
 
@@ -357,7 +357,7 @@ final class AppleBootStages {
 		return (b[at] & 0xFF) | (b[at + 1] & 0xFF) << 8;
 	}
 
-	private static String sha256(byte[] b, int offset, int length) {
+	static String sha256(byte[] b, int offset, int length) {
 		try {
 			MessageDigest md = MessageDigest.getInstance("SHA-256");
 			md.update(b, offset, length);

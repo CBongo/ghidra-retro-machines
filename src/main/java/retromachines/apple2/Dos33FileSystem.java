@@ -19,6 +19,7 @@ import static ghidra.formats.gfilesystem.fileinfo.FileAttributeType.*;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Map;
 
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
@@ -48,6 +49,7 @@ import ghidra.util.task.TaskMonitor;
 public class Dos33FileSystem extends AbstractFileSystem<Dos33Image.Member> {
 
 	private ByteProvider provider;
+	private final Map<String, byte[]> boot;
 
 	public Dos33FileSystem(FSRLRoot fsFSRL, ByteProvider provider, FileSystemService fsService)
 			throws IOException {
@@ -68,6 +70,10 @@ public class Dos33FileSystem extends AbstractFileSystem<Dos33Image.Member> {
 		for (Dos33Image.Member m : image.members()) {
 			fsIndex.storeFile(m.fileName(), fileNum++, false, m.data().length, m);
 		}
+		boot = AppleBootEntries.of(image.image());
+		for (Map.Entry<String, byte[]> b : boot.entrySet()) {
+			fsIndex.storeFile(b.getKey(), fileNum++, false, b.getValue().length, null);
+		}
 	}
 
 	@Override
@@ -87,6 +93,10 @@ public class Dos33FileSystem extends AbstractFileSystem<Dos33Image.Member> {
 
 	@Override
 	public FileAttributes getFileAttributes(GFile file, TaskMonitor monitor) {
+		byte[] data = boot.get(file.getName());
+		if (data != null) {
+			return AppleBootEntries.attributes(file.getName(), data);
+		}
 		FileAttributes result = new FileAttributes();
 		Dos33Image.Member m = fsIndex.getMetadata(file);
 		if (m != null) {
@@ -105,7 +115,8 @@ public class Dos33FileSystem extends AbstractFileSystem<Dos33Image.Member> {
 	public ByteProvider getByteProvider(GFile file, TaskMonitor monitor) throws IOException {
 		Dos33Image.Member m = fsIndex.getMetadata(file);
 		if (m == null) {
-			return null;
+			byte[] data = boot.get(file.getName());
+			return data == null ? null : new ByteArrayProvider(data, file.getFSRL());
 		}
 		return new ByteArrayProvider(m.data(), file.getFSRL());
 	}

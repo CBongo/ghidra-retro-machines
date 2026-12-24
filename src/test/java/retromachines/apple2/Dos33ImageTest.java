@@ -557,7 +557,8 @@ public class Dos33ImageTest {
 					" files=" + (d == null ? 0 : d.members().size()) + " problems=" +
 					(d == null ? 0 : d.problems().size()) + " hard=" +
 					(d == null ? "-" : d.score().hard) + "/" +
-					(d == null ? "-" : d.otherOrderScore().hard));
+					(d == null ? "-" : d.otherOrderScore().hard) + " boot=" +
+					(d == null ? "-" : AppleBootEntries.of(d.image()).keySet()));
 			}
 		}
 	}

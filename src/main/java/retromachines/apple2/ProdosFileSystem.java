@@ -19,6 +19,7 @@ import static ghidra.formats.gfilesystem.fileinfo.FileAttributeType.*;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Map;
 
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
@@ -47,6 +48,7 @@ import ghidra.util.task.TaskMonitor;
 public class ProdosFileSystem extends AbstractFileSystem<ProdosImage.Member> {
 
 	private ByteProvider provider;
+	private final Map<String, byte[]> boot;
 
 	public ProdosFileSystem(FSRLRoot fsFSRL, ByteProvider provider, FileSystemService fsService)
 			throws IOException {
@@ -70,6 +72,12 @@ public class ProdosFileSystem extends AbstractFileSystem<ProdosImage.Member> {
 		for (ProdosImage.Member m : image.members()) {
 			fsIndex.storeFile(m.path(), fileNum++, false, m.data().length, m);
 		}
+		// null, so no boot entries, for anything but a 140K floppy: no Disk II boots it
+		boot = AppleBootEntries.of(
+			AppleDskImage.of(provider.readBytes(0, provider.length()), image.order()));
+		for (Map.Entry<String, byte[]> b : boot.entrySet()) {
+			fsIndex.storeFile(b.getKey(), fileNum++, false, b.getValue().length, null);
+		}
 	}
 
 	@Override
@@ -89,6 +97,10 @@ public class ProdosFileSystem extends AbstractFileSystem<ProdosImage.Member> {
 
 	@Override
 	public FileAttributes getFileAttributes(GFile file, TaskMonitor monitor) {
+		byte[] data = boot.get(file.getName());
+		if (data != null) {
+			return AppleBootEntries.attributes(file.getName(), data);
+		}
 		FileAttributes result = new FileAttributes();
 		ProdosImage.Member m = fsIndex.getMetadata(file);
 		if (m != null) {
@@ -108,7 +120,8 @@ public class ProdosFileSystem extends AbstractFileSystem<ProdosImage.Member> {
 	public ByteProvider getByteProvider(GFile file, TaskMonitor monitor) throws IOException {
 		ProdosImage.Member m = fsIndex.getMetadata(file);
 		if (m == null) {
-			return null;
+			byte[] data = boot.get(file.getName());
+			return data == null ? null : new ByteArrayProvider(data, file.getFSRL());
 		}
 		return new ByteArrayProvider(m.data(), file.getFSRL());
 	}
