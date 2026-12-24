@@ -76,14 +76,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** "yes" makes these sites a DBR-tracking customer; "no" means they are not
     dispatch tables and the bead drops them.
 
-- [ ] **Faceball 2000 (SNES): what is the script record format?** (`grm-gipk.17`, P4). Larger than
-  the other items here. The RTL-trick dispatches at `$02:A2CB`/`$A350`/`$A4DC` read bank:word fields
-  from VARIABLE-length records (11 bytes apart at `$AE3D`, 16 at `$AF09`, 5 at `$AE79`), and entry
-  0 is not at Y=0. Where does a record's length come from (a length byte, an opcode-dependent size),
-  and is it readable from the ROM? Only this item of the bead waits on you.
-  - **Why it matters:** a statically known length lets an agent walk the records and place every
-    target; otherwise the sites stay declined.
-
 - [ ] **C64: dig up a game that prints with an inline string after `JSR`** (`grm-lpjq` P2, asked
   2026-12-15). The Apple analyzer for `JSR print / "TEXT" / $00 / next code` is being generalized
   to the C64, where the print routine usually sits inside the same PRG. A scan of every PRG under
@@ -510,3 +502,4 @@ Agents don't write into your ROM library or other personal directories.
 | Should zero-page inputs become real parameters? | **Yes, as an analysis option, on by default for now (owner, 2026-12-24).** At least two callers must set the cell; that number may be an option too. Some situations are clearer with the cells as parameters, others with global variables, which is what turning the option off gives. | `grm-etbh.7` |
 | Do our DOS 3.3 file lists match CiderPress? | **Yes for names and load addresses (owner, 2026-12-24).** File types show as the ProDOS equivalents, which is fine; do not change that. One disk is wrong: Gemstone Warrior shows only `BOOT0` instead of 30 files (`grm-1.10.44`). | `grm-1.10.21` |
 | How should a DOS 3.3 or ProDOS disk show its boot sectors? | **As a virtual entry beside the files, except when they match a stock `BOOT0` (owner, 2026-12-24).** Its name should hold a character that is unlikely or illegal in a real file name. The DOS 3.3 BOOT1 stage is a separate P4 bead, `grm-1.10.45`. | `grm-1.10.43` |
+| Faceball 2000 (SNES): what is the script record format? | **There are no such records (owner, 2026-12-24).** The tables, e.g. `$03:AE3D`, are plain 24-bit pointers of 3 bytes. DBR is `$03` for most of the game, and the exceptions restore it with PHB/PLB. Checked in the ROM: the bank byte comes first, and null entries are skipped by the code. | `grm-gipk.17` |
