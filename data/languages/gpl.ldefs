@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/language_definitions.rxg -->
+
+<language_definitions>
+
+  <language processor="GPL"
+            endian="big"
+            size="16"
+            variant="retro"
+            version="1.0"
+            slafile="gpl.sla"
+            processorspec="gpl.pspec"
+            id="GPL:BE:16:retro">
+    <description>TI Graphics Programming Language, the byte code in TI-99/4A GROMs</description>
+    <compiler name="default" spec="gpl.cspec" id="default"/>
+  </language>
+
+</language_definitions>

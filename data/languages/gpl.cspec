@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/compiler_spec.rxg -->
+
+<compiler_spec>
+  <data_organization>
+    <machine_alignment value="1"/>
+    <default_alignment value="1"/>
+    <default_pointer_alignment value="1"/>
+    <pointer_size value="2"/>
+    <short_size value="2"/>
+    <integer_size value="2"/>
+    <long_size value="4"/>
+    <size_alignment_map>
+      <entry size="1" alignment="1"/>
+      <entry size="2" alignment="1"/>
+      <entry size="4" alignment="1"/>
+    </size_alignment_map>
+  </data_organization>
+  <global>
+    <range space="grom"/>
+    <range space="cpu"/>
+    <range space="vram"/>
+  </global>
+  <!-- CALL adds 2 to the pointer at >8373 and stores the return address there. -->
+  <stackpointer register="SP" space="cpu" growth="positive"/>
+  <default_proto>
+    <!-- Values go through memory, so there are no parameters. The one thing a routine hands back
+         outside memory is the condition bit (RTNC keeps it, RTN clears it). -->
+    <prototype name="__gpl" extrapop="-2" stackshift="-2" strategy="register">
+      <input/>
+      <output>
+        <pentry minsize="1" maxsize="1">
+          <register name="COND"/>
+        </pentry>
+      </output>
+      <unaffected>
+        <register name="SP"/>
+      </unaffected>
+      <localrange>
+        <range space="stack" first="0x0" last="0xf"/>
+      </localrange>
+    </prototype>
+  </default_proto>
+</compiler_spec>

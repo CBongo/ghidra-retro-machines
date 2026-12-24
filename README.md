@@ -126,7 +126,7 @@ Other platforms (Game Boy, PS1, VIC-20, ...) have no loader; see the [Roadmap](#
 
 ## Language modules
 
-Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700, TMS9900 or usable
+Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700, TMS9900, GPL or usable
 65816, so the extension bundles its own processor languages ([`data/languages/`](data/languages/)):
 
 | Language id | For | Why it exists |
@@ -137,7 +137,8 @@ Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700,
 | `6502:LE:16:65c02` | Apple IIc, enhanced IIe | 65SC02 opcode set with corrected ADC/SBC and 65C02 decimal mode |
 | `65816:LE:24:retro` | SNES main CPU | Vendored table with M/X width modelling |
 | `SPC700:LE:16:retro` | SNES sound co-processor | Vendored decode table, p-code rewritten and checked against the SingleStepTests vectors |
-| `TMS9900:BE:16:retro` | TI-99/4A | Ghidra has none. The workspace registers are modelled as a register file, so C has parameters and results; the context field `wsRam` switches to the exact model, where they are RAM at WP. No loader uses it yet |
+| `TMS9900:BE:16:retro` | TI-99/4A | Ghidra has none. The workspace registers are modelled as a register file, so C has parameters and results; the context field `wsRam` switches to the exact model, where they are RAM at WP |
+| `GPL:BE:16:retro` | TI-99/4A GROMs | TI's Graphics Programming Language, the byte code that the console ROM interprets. CPU memory and video RAM are address spaces of their own. No loader uses it yet; import a GROM image as raw binary at `0x6000` |
 | `6502:LE:16:undoc`, `6502:LE:16:2a03undoc`, `6510:LE:16:undoc` | any of the above | Opt-in undocumented-opcode variants (`SLO`, `LAX`, `SAX`, `DCP`, ...) |
 
 The undocumented-opcode variants are deliberately not the default: once all 256 opcode bytes

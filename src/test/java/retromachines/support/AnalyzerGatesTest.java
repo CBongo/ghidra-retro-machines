@@ -91,4 +91,10 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 		assertEquals(Set.of("TmsInlineWordsAnalyzer", "TmsPortsAnalyzer", "TmsWorkspaceAnalyzer"),
 			accepting(program("TMS9900:BE:16:retro")));
 	}
+
+	/** The same for GPL, the TI-99/4A's byte code. */
+	@Test
+	public void onlyItsOwnAnalyzerRunsOnAPlainGplProgram() throws Exception {
+		assertEquals(Set.of("GplCaseAnalyzer"), accepting(program("GPL:BE:16:retro")));
+	}
 }

@@ -1,0 +1,411 @@
+# Sleigh specification for TI's Graphics Programming Language (GPL), the byte code in the GROMs of
+# the TI-99/4A, language id GPL:BE:16:retro (bead grm-1.12.6). Written for this project; no code or
+# table is taken from another module.
+#
+# Formats and effects were read from the interpreter in the console ROM: the main loop at >0070, its
+# tables at >0C36, >0C3E, >0BFE and >0C4E, the operand decoder at >077A, MOVE at >061E and FMT at
+# >04DE. Facts only. docs/ti994a-memory-map.md section 2 has the space layout.
+#
+# Spaces: grom holds the code. cpu is the TMS9900's memory, where operands of one byte name the
+# scratchpad from >8300. vram is the video chip's memory.
+#
+# Simplifications:
+#   - The status byte >837C is modelled as registers (COND, H, GT, CARRY, OVF), so code that reads
+#     or writes >837C itself is not tied to them. Logic operations leave CARRY and OVF alone; in the
+#     console they get what an earlier machine instruction left.
+#   - The subroutine stack pointer >8373 is the register SP (>8300 more than the cell). Code that
+#     changes the cell itself is not tied to it.
+#   - >837D (the character at the cursor) is plain memory; a store to it does not write the screen.
+#   - DIV does not model the unchanged operand on overflow, nor a dividend with the top bit set.
+#   - An address does not wrap at the end of its 8K GROM.
+
+define endian=big;
+define alignment=1;
+
+define space grom     type=ram_space      size=2 default;
+define space cpu      type=ram_space      size=2;
+define space vram     type=ram_space      size=2;
+define space register type=register_space size=2;
+
+define register offset=0x00 size=2 [ PC SP ];
+define register offset=0x10 size=1 [ COND H GT CARRY OVF ];
+define register offset=0x20 size=4 [ contextreg ];
+
+# fmt: 0 outside FMT, else 1 more than the number of open FOR loops.
+define context contextreg
+	fmt = (0,3)
+;
+
+define token opbyte (8)
+	op    = (0,7)
+	op6   = (2,7)
+	op7   = (1,7)
+	top3  = (5,7)
+	low5  = (0,4)
+	imm   = (1,1)
+	wide  = (0,0)
+	mDest = (4,4)
+	mReg  = (3,3)
+	mSrc  = (2,2)
+	mIdx  = (1,1)
+	mImm  = (0,0)
+;
+define token short (8)
+	s8  = (0,7)
+	s7  = (7,7)
+	sa  = (0,6)
+	vr  = (0,2)
+;
+define token long (16)
+	l15 = (15,15)
+	l14 = (14,14)
+	l13 = (13,13)
+	l12 = (12,12)
+	lx  = (8,11)
+	la  = (0,11)
+	lb  = (0,7)
+	l16 = (0,15)
+	bop = (13,15)
+	bto = (0,12)
+;
+define token data8  (8)  d8 = (0,7);
+define token data16 (16) d16 = (0,15);
+
+define pcodeop random;            # RAND: a number from 0 to n
+define pcodeop scan;              # SCAN: reads the keyboard; true for a new key
+define pcodeop backdrop;          # BACK: video register 7
+define pcodeop fillScreen;        # ALL
+define pcodeop move;              # MOVE: destination, source, count
+define pcodeop inCpu;             # an address of MOVE, in the memory that the name says
+define pcodeop inVram;
+define pcodeop inGrom;
+define pcodeop vdpRegister;       # the first video register that MOVE writes
+define pcodeop xml;               # XML: runs machine code through a table
+define pcodeop parse;             # BASIC interpreter
+define pcodeop cont;
+define pcodeop exec;
+define pcodeop rtnb;
+define pcodeop io;                # I/O: address of the operand, kind
+define pcodeop coinc;             # COINC: two positions, scale, table
+define pcodeop swgr;              # SWGR: runs GPL code in another GROM base
+define pcodeop rtgr;
+define pcodeop reset;             # EXIT
+define pcodeop fmtText;           # HTEXT: text, count
+define pcodeop fmtTextDown;
+define pcodeop fmtFill;           # HCHAR: character, count
+define pcodeop fmtFillDown;
+define pcodeop fmtRight;
+define pcodeop fmtDown;
+define pcodeop fmtFor;
+define pcodeop fmtNext;           # true while the loop goes on
+define pcodeop fmtString;         # HSTR: text in CPU RAM, count
+define pcodeop fmtBias;
+
+#
+# Operands
+#
+
+# An index is a word in the scratchpad.
+Index: "(@"^loc^")" is s8 [ loc = 0x8300 + s8; ] { export *[cpu]:2 loc; }
+
+# The address in a long operand, in CPU memory (from >8300) and in video RAM (as it is).
+CpuA: loc  is l15=1 & la                 [ loc = (0x8300 + la) & 0xffff; ] { export *[const]:2 loc; }
+CpuA: loc  is l15=1 & lx=15 & lb ; d8    [ loc = (0x8300 + (lb << 8) + d8) & 0xffff; ] { export *[const]:2 loc; }
+VramA: loc is l15=1 & la                 [ loc = la + 0; ] { export *[const]:2 loc; }
+VramA: loc is l15=1 & lx=15 & lb ; d8    [ loc = (lb << 8) + d8; ] { export *[const]:2 loc; }
+
+CpuD8: "@"^loc is s7=0 & sa             [ loc = 0x8300 + sa; ] { export *[cpu]:1 loc; }
+CpuD8: "@"^loc is l15=1 & la           [ loc = (0x8300 + la) & 0xffff; ] { export *[cpu]:1 loc; }
+CpuD8: "@"^loc is l15=1 & lx=15 & lb ; d8 [ loc = (0x8300 + (lb << 8) + d8) & 0xffff; ] { export *[cpu]:1 loc; }
+VramD8: "V@"^loc is l15=1 & la         [ loc = la + 0; ] { export *[vram]:1 loc; }
+VramD8: "V@"^loc is l15=1 & lx=15 & lb ; d8 [ loc = (lb << 8) + d8; ] { export *[vram]:1 loc; }
+
+# An operand of 1 byte. Through CPU memory a pointer is one byte, an offset from >8300; into video
+# RAM it is a word. *@>837C pops the data stack, whose pointer is at >8372.
+Mem8: CpuD8 is s7=0 & CpuD8 { export CpuD8; }
+Mem8: CpuD8 is (l15=1 & l14=0 & l13=0 & l12=0) ... & CpuD8 { export CpuD8; }
+Mem8: VramD8 is (l15=1 & l14=0 & l13=1 & l12=0) ... & VramD8 { export VramD8; }
+Mem8: "@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=0) ... & CpuA) ; Index { local a:2 = CpuA + Index; export *[cpu]:1 a; }
+Mem8: "V@"^VramA^Index is ((l15=1 & l14=1 & l13=1 & l12=0) ... & VramA) ; Index { local a:2 = VramA + Index; export *[vram]:1 a; }
+Mem8: "*@"^CpuA is (l15=1 & l14=0 & l13=0 & l12=1) ... & CpuA { local p:1 = *[cpu]:1 CpuA; local a:2 = 0x8300 + zext(p); export *[cpu]:1 a; }
+Mem8: "*@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local p:1 = *[cpu]:1 q; local a:2 = 0x8300 + zext(p); export *[cpu]:1 a; }
+Mem8: "*@"^loc is l16=0x907c [ loc = 0x837c; ] { local n:1 = *[cpu]:1 0x8372:2; *[cpu]:1 0x8372:2 = n - 1; local a:2 = 0x8300 + zext(n); export *[cpu]:1 a; }
+Mem8: "V*@"^CpuA is (l15=1 & l14=0 & l13=1 & l12=1) ... & CpuA { local a:2 = *[cpu]:2 CpuA; export *[vram]:1 a; }
+Mem8: "V*@"^CpuA^Index is ((l15=1 & l14=1 & l13=1 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local a:2 = *[cpu]:2 q; export *[vram]:1 a; }
+
+CpuD16: "@"^loc is s7=0 & sa             [ loc = 0x8300 + sa; ] { export *[cpu]:2 loc; }
+CpuD16: "@"^loc is l15=1 & la           [ loc = (0x8300 + la) & 0xffff; ] { export *[cpu]:2 loc; }
+CpuD16: "@"^loc is l15=1 & lx=15 & lb ; d8 [ loc = (0x8300 + (lb << 8) + d8) & 0xffff; ] { export *[cpu]:2 loc; }
+VramD16: "V@"^loc is l15=1 & la         [ loc = la + 0; ] { export *[vram]:2 loc; }
+VramD16: "V@"^loc is l15=1 & lx=15 & lb ; d8 [ loc = (lb << 8) + d8; ] { export *[vram]:2 loc; }
+
+# An operand of 2 bytes. Through CPU memory a pointer is one byte, an offset from >8300; into video
+# RAM it is a word. *@>837C pops the data stack, whose pointer is at >8372.
+Mem16: CpuD16 is s7=0 & CpuD16 { export CpuD16; }
+Mem16: CpuD16 is (l15=1 & l14=0 & l13=0 & l12=0) ... & CpuD16 { export CpuD16; }
+Mem16: VramD16 is (l15=1 & l14=0 & l13=1 & l12=0) ... & VramD16 { export VramD16; }
+Mem16: "@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=0) ... & CpuA) ; Index { local a:2 = CpuA + Index; export *[cpu]:2 a; }
+Mem16: "V@"^VramA^Index is ((l15=1 & l14=1 & l13=1 & l12=0) ... & VramA) ; Index { local a:2 = VramA + Index; export *[vram]:2 a; }
+Mem16: "*@"^CpuA is (l15=1 & l14=0 & l13=0 & l12=1) ... & CpuA { local p:1 = *[cpu]:1 CpuA; local a:2 = 0x8300 + zext(p); export *[cpu]:2 a; }
+Mem16: "*@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local p:1 = *[cpu]:1 q; local a:2 = 0x8300 + zext(p); export *[cpu]:2 a; }
+Mem16: "*@"^loc is l16=0x907c [ loc = 0x837c; ] { local n:1 = *[cpu]:1 0x8372:2; *[cpu]:1 0x8372:2 = n - 1; local a:2 = 0x8300 + zext(n); export *[cpu]:2 a; }
+Mem16: "V*@"^CpuA is (l15=1 & l14=0 & l13=1 & l12=1) ... & CpuA { local a:2 = *[cpu]:2 CpuA; export *[vram]:2 a; }
+Mem16: "V*@"^CpuA^Index is ((l15=1 & l14=1 & l13=1 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local a:2 = *[cpu]:2 q; export *[vram]:2 a; }
+
+# The other uses of an operand need its address, and which space it is in.
+CpuEa: "@"^loc is s7=0 & sa [ loc = 0x8300 + sa; ] { export *[const]:2 loc; }
+CpuEa: "@"^CpuA is (l15=1 & l14=0 & l13=0 & l12=0) ... & CpuA { export CpuA; }
+CpuEa: "@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=0) ... & CpuA) ; Index { local a:2 = CpuA + Index; export a; }
+CpuEa: "*@"^CpuA is (l15=1 & l14=0 & l13=0 & l12=1) ... & CpuA { local p:1 = *[cpu]:1 CpuA; local a:2 = 0x8300 + zext(p); export a; }
+CpuEa: "*@"^CpuA^Index is ((l15=1 & l14=1 & l13=0 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local p:1 = *[cpu]:1 q; local a:2 = 0x8300 + zext(p); export a; }
+VramEa: "V@"^VramA is (l15=1 & l14=0 & l13=1 & l12=0) ... & VramA { export VramA; }
+VramEa: "V@"^VramA^Index is ((l15=1 & l14=1 & l13=1 & l12=0) ... & VramA) ; Index { local a:2 = VramA + Index; export a; }
+VramEa: "V*@"^CpuA is (l15=1 & l14=0 & l13=1 & l12=1) ... & CpuA { local a:2 = *[cpu]:2 CpuA; export a; }
+VramEa: "V*@"^CpuA^Index is ((l15=1 & l14=1 & l13=1 & l12=1) ... & CpuA) ; Index { local q:2 = CpuA + Index; local a:2 = *[cpu]:2 q; export a; }
+
+Imm8:  d8  is d8  { export *[const]:1 d8; }
+Imm16: d16 is d16 { export *[const]:2 d16; }
+Near: loc is bto [ loc = (inst_next & 0xe000) | bto; ] { export *[grom]:1 loc; }
+Far: d16 is d16 { export *[grom]:1 d16; }
+
+macro logicFlags(r) {
+	H = r != 0;
+	GT = r s> 0;
+	COND = r == 0;
+}
+macro compareFlags(a, b) {
+	H = a > b;
+	GT = a s> b;
+	COND = a == b;
+}
+# The console adds the negated source to subtract, so CARRY is that of the addition.
+macro addTo(d, s) {
+	CARRY = carry(d, s);
+	OVF = scarry(d, s);
+	d = d + s;
+	logicFlags(d);
+}
+#
+# Control
+#
+:RTN    is fmt=0 & op=0x00 { COND = 0; local a:2 = *[cpu]:2 SP; SP = SP - 2; return [a]; }
+:RTNC   is fmt=0 & op=0x01 { local a:2 = *[cpu]:2 SP; SP = SP - 2; return [a]; }
+:RAND Imm8 is fmt=0 & op=0x02 ; Imm8 { *[cpu]:1 0x8378:2 = random(Imm8); }
+:SCAN   is fmt=0 & op=0x03 { COND = scan(); }
+:BACK Imm8 is fmt=0 & op=0x04 ; Imm8 { backdrop(Imm8); }
+:B Far  is fmt=0 & op=0x05 ; Far { COND = 0; goto Far; }
+:CALL Far is fmt=0 & op=0x06 ; Far { COND = 0; SP = SP + 2; *[cpu]:2 SP = inst_next; call Far; }
+:ALL Imm8 is fmt=0 & op=0x07 ; Imm8 { fillScreen(Imm8); }
+:H      is fmt=0 & op=0x09 { COND = H; }
+:GT     is fmt=0 & op=0x0a { COND = GT; }
+:EXIT   is fmt=0 & op=0x0b { reset(); return [0:2]; }
+:CARRY  is fmt=0 & op=0x0c { COND = CARRY; }
+:OVF    is fmt=0 & op=0x0d { COND = OVF; }
+:PARSE Imm8 is fmt=0 & op=0x0e ; Imm8 { COND = parse(Imm8); }
+:XML Imm8 is fmt=0 & op=0x0f ; Imm8 { COND = xml(Imm8); }
+:CONT   is fmt=0 & op=0x10 { cont(); return [0:2]; }
+:EXEC   is fmt=0 & op=0x11 { COND = exec(); }
+:RTNB   is fmt=0 & op=0x12 { rtnb(); return [0:2]; }
+:RTGR   is fmt=0 & op=0x13 { rtgr(); return [0:2]; }
+
+# Both clear the condition, whether they branch or not.
+:BR Near is fmt=0 & bop=2 & Near { local c:1 = COND; COND = 0; if (!c) goto Near; }
+:BS Near is fmt=0 & bop=3 & Near { local c:1 = COND; COND = 0; if (c) goto Near; }
+
+#
+# MOVE count, source, destination
+#
+GromA: "G@"^d16 is d16 { export *[const]:2 d16; }
+# A table can appear once in a constructor, so the second operand has its own names.
+Src8: Mem8 is Mem8 { export Mem8; }
+Src16: Mem16 is Mem16 { export Mem16; }
+Shift: Imm8 is Imm8 { export Imm8; }
+
+RamFrom: CpuEa is CpuEa { local p:2 = inCpu(CpuEa); export p; }
+RamFrom: VramEa is VramEa { local p:2 = inVram(VramEa); export p; }
+GromFrom: GromA is GromA { local p:2 = inGrom(GromA); export p; }
+GromIdxFrom: GromA^Index is GromA ; Index { local a:2 = GromA + Index; local p:2 = inGrom(a); export p; }
+RamTo: RamFrom is RamFrom { export RamFrom; }
+GromTo: GromFrom is GromFrom { export GromFrom; }
+GromIdxTo: GromIdxFrom is GromIdxFrom { export GromIdxFrom; }
+RegTo: "#"^vr is vr { local n:1 = vr; local p:2 = vdpRegister(n); export p; }
+:MOVE Imm16,RamFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=1 & mImm=1 ; Imm16 ; RamTo ; RamFrom { move(RamTo, RamFrom, Imm16); }
+:MOVE Imm16,GromFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=0 & mIdx=0 & mImm=1 ; Imm16 ; RamTo ; GromFrom { move(RamTo, GromFrom, Imm16); }
+:MOVE Imm16,GromIdxFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=0 & mIdx=1 & mImm=1 ; Imm16 ; RamTo ; GromIdxFrom { move(RamTo, GromIdxFrom, Imm16); }
+:MOVE Imm16,RamFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=1 & mImm=1 ; Imm16 ; RegTo ; RamFrom { move(RegTo, RamFrom, Imm16); }
+:MOVE Imm16,GromFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=0 & mIdx=0 & mImm=1 ; Imm16 ; RegTo ; GromFrom { move(RegTo, GromFrom, Imm16); }
+:MOVE Imm16,GromIdxFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=0 & mIdx=1 & mImm=1 ; Imm16 ; RegTo ; GromIdxFrom { move(RegTo, GromIdxFrom, Imm16); }
+:MOVE Imm16,RamFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=1 & mImm=1 ; Imm16 ; GromTo ; RamFrom { move(GromTo, RamFrom, Imm16); }
+:MOVE Imm16,GromFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=0 & mIdx=0 & mImm=1 ; Imm16 ; GromTo ; GromFrom { move(GromTo, GromFrom, Imm16); }
+:MOVE Imm16,GromIdxFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=0 & mIdx=1 & mImm=1 ; Imm16 ; GromTo ; GromIdxFrom { move(GromTo, GromIdxFrom, Imm16); }
+:MOVE Imm16,RamFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=1 & mImm=1 ; Imm16 ; GromIdxTo ; RamFrom { move(GromIdxTo, RamFrom, Imm16); }
+:MOVE Imm16,GromFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=0 & mIdx=0 & mImm=1 ; Imm16 ; GromIdxTo ; GromFrom { move(GromIdxTo, GromFrom, Imm16); }
+:MOVE Imm16,GromIdxFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=0 & mIdx=1 & mImm=1 ; Imm16 ; GromIdxTo ; GromIdxFrom { move(GromIdxTo, GromIdxFrom, Imm16); }
+:MOVE Mem16,RamFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=1 & mImm=0 ; Mem16 ; RamTo ; RamFrom { move(RamTo, RamFrom, Mem16); }
+:MOVE Mem16,GromFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=0 & mIdx=0 & mImm=0 ; Mem16 ; RamTo ; GromFrom { move(RamTo, GromFrom, Mem16); }
+:MOVE Mem16,GromIdxFrom,RamTo is fmt=0 & top3=1 & mDest=1 & mReg=0 & mSrc=0 & mIdx=1 & mImm=0 ; Mem16 ; RamTo ; GromIdxFrom { move(RamTo, GromIdxFrom, Mem16); }
+:MOVE Mem16,RamFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=1 & mImm=0 ; Mem16 ; RegTo ; RamFrom { move(RegTo, RamFrom, Mem16); }
+:MOVE Mem16,GromFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=0 & mIdx=0 & mImm=0 ; Mem16 ; RegTo ; GromFrom { move(RegTo, GromFrom, Mem16); }
+:MOVE Mem16,GromIdxFrom,RegTo is fmt=0 & top3=1 & mDest=1 & mReg=1 & mSrc=0 & mIdx=1 & mImm=0 ; Mem16 ; RegTo ; GromIdxFrom { move(RegTo, GromIdxFrom, Mem16); }
+:MOVE Mem16,RamFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=1 & mImm=0 ; Mem16 ; GromTo ; RamFrom { move(GromTo, RamFrom, Mem16); }
+:MOVE Mem16,GromFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=0 & mIdx=0 & mImm=0 ; Mem16 ; GromTo ; GromFrom { move(GromTo, GromFrom, Mem16); }
+:MOVE Mem16,GromIdxFrom,GromTo is fmt=0 & top3=1 & mDest=0 & mReg=0 & mSrc=0 & mIdx=1 & mImm=0 ; Mem16 ; GromTo ; GromIdxFrom { move(GromTo, GromIdxFrom, Mem16); }
+:MOVE Mem16,RamFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=1 & mImm=0 ; Mem16 ; GromIdxTo ; RamFrom { move(GromIdxTo, RamFrom, Mem16); }
+:MOVE Mem16,GromFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=0 & mIdx=0 & mImm=0 ; Mem16 ; GromIdxTo ; GromFrom { move(GromIdxTo, GromFrom, Mem16); }
+:MOVE Mem16,GromIdxFrom,GromIdxTo is fmt=0 & top3=1 & mDest=0 & mReg=1 & mSrc=0 & mIdx=1 & mImm=0 ; Mem16 ; GromIdxTo ; GromIdxFrom { move(GromIdxTo, GromIdxFrom, Mem16); }
+
+#
+# One operand
+#
+:ABS Mem8 is fmt=0 & op=0x80 ; Mem8 { local v:1 = Mem8; if (v s>= 0) goto <done>; Mem8 = -v; <done> }
+:DABS Mem16 is fmt=0 & op=0x81 ; Mem16 { local v:2 = Mem16; if (v s>= 0) goto <done>; Mem16 = -v; <done> }
+:NEG Mem8 is fmt=0 & op=0x82 ; Mem8 { Mem8 = -Mem8; }
+:DNEG Mem16 is fmt=0 & op=0x83 ; Mem16 { Mem16 = -Mem16; }
+:INV Mem8 is fmt=0 & op=0x84 ; Mem8 { Mem8 = ~Mem8; }
+:DINV Mem16 is fmt=0 & op=0x85 ; Mem16 { Mem16 = ~Mem16; }
+:CLR Mem8 is fmt=0 & op=0x86 ; Mem8 { Mem8 = 0; }
+:DCLR Mem16 is fmt=0 & op=0x87 ; Mem16 { Mem16 = 0; }
+:FETCH Mem8 is fmt=0 & op=0x88 ; Mem8 { local a:2 = *[cpu]:2 SP; local v:1 = *[grom]:1 a; *[cpu]:2 SP = a + 1; Mem8 = v; }
+:DFETCH Mem16 is fmt=0 & op=0x89 ; Mem16 { local a:2 = *[cpu]:2 SP; local v:1 = *[grom]:1 a; *[cpu]:2 SP = a + 1; Mem16 = sext(v); }
+:CASE Mem8 is fmt=0 & op=0x8a ; Mem8 { local v:2 = zext(Mem8); COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
+:DCASE Mem16 is fmt=0 & op=0x8b ; Mem16 { local v:2 = Mem16; COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
+:PUSH Mem8 is fmt=0 & op=0x8c ; Mem8 { local n:1 = *[cpu]:1 0x8372:2 + 1; *[cpu]:1 0x8372:2 = n; local a:2 = 0x8300 + zext(n); *[cpu]:1 a = Mem8; }
+:DPUSH Mem16 is fmt=0 & op=0x8d ; Mem16 { local n:1 = *[cpu]:1 0x8372:2 + 1; *[cpu]:1 0x8372:2 = n; local a:2 = 0x8300 + zext(n); *[cpu]:1 a = Mem16:1; }
+:CZ Mem8 is fmt=0 & op=0x8e ; Mem8 { local v:1 = Mem8; logicFlags(v); }
+:DCZ Mem16 is fmt=0 & op=0x8f ; Mem16 { local v:2 = Mem16; logicFlags(v); }
+:INC Mem8 is fmt=0 & op=0x90 ; Mem8 { addTo(Mem8, 1); }
+:DINC Mem16 is fmt=0 & op=0x91 ; Mem16 { addTo(Mem16, 1); }
+:DEC Mem8 is fmt=0 & op=0x92 ; Mem8 { addTo(Mem8, -1); }
+:DDEC Mem16 is fmt=0 & op=0x93 ; Mem16 { addTo(Mem16, -1); }
+:INCT Mem8 is fmt=0 & op=0x94 ; Mem8 { addTo(Mem8, 2); }
+:DINCT Mem16 is fmt=0 & op=0x95 ; Mem16 { addTo(Mem16, 2); }
+:DECT Mem8 is fmt=0 & op=0x96 ; Mem8 { addTo(Mem8, -2); }
+:DDECT Mem16 is fmt=0 & op=0x97 ; Mem16 { addTo(Mem16, -2); }
+
+#
+# Two operands: destination, source
+#
+:ADD Mem8,Src8 is fmt=0 & op=0xa0 ; Mem8 ; Src8 { local s:1 = Src8; addTo(Mem8, s); }
+:ADD Mem8,Imm8 is fmt=0 & op=0xa2 ; Mem8 ; Imm8 { local s:1 = Imm8; addTo(Mem8, s); }
+:DADD Mem16,Src16 is fmt=0 & op=0xa1 ; Mem16 ; Src16 { local s:2 = Src16; addTo(Mem16, s); }
+:DADD Mem16,Imm16 is fmt=0 & op=0xa3 ; Mem16 ; Imm16 { local s:2 = Imm16; addTo(Mem16, s); }
+:SUB Mem8,Src8 is fmt=0 & op=0xa4 ; Mem8 ; Src8 { local s:1 = -Src8; addTo(Mem8, s); }
+:SUB Mem8,Imm8 is fmt=0 & op=0xa6 ; Mem8 ; Imm8 { local s:1 = -Imm8; addTo(Mem8, s); }
+:DSUB Mem16,Src16 is fmt=0 & op=0xa5 ; Mem16 ; Src16 { local s:2 = -Src16; addTo(Mem16, s); }
+:DSUB Mem16,Imm16 is fmt=0 & op=0xa7 ; Mem16 ; Imm16 { local s:2 = -Imm16; addTo(Mem16, s); }
+:MUL CpuEa,Src8 is fmt=0 & op=0xa8 ; CpuEa ; Src8 { local a:2 = CpuEa; local v:1 = *[cpu]:1 a; local s:1 = Src8; *[cpu]:2 a = zext(v) * sext(s); }
+:MUL VramEa,Src8 is fmt=0 & op=0xa8 ; VramEa ; Src8 { local a:2 = VramEa; local v:1 = *[vram]:1 a; local s:1 = Src8; *[vram]:2 a = zext(v) * sext(s); }
+:MUL CpuEa,Imm8 is fmt=0 & op=0xaa ; CpuEa ; Imm8 { local a:2 = CpuEa; local v:1 = *[cpu]:1 a; local s:1 = Imm8; *[cpu]:2 a = zext(v) * sext(s); }
+:MUL VramEa,Imm8 is fmt=0 & op=0xaa ; VramEa ; Imm8 { local a:2 = VramEa; local v:1 = *[vram]:1 a; local s:1 = Imm8; *[vram]:2 a = zext(v) * sext(s); }
+:DMUL CpuEa,Src16 is fmt=0 & op=0xa9 ; CpuEa ; Src16 { local a:2 = CpuEa; local v:2 = *[cpu]:2 a; local s:2 = Src16; *[cpu]:4 a = zext(v) * zext(s); }
+:DMUL VramEa,Src16 is fmt=0 & op=0xa9 ; VramEa ; Src16 { local a:2 = VramEa; local v:2 = *[vram]:2 a; local s:2 = Src16; *[vram]:4 a = zext(v) * zext(s); }
+:DMUL CpuEa,Imm16 is fmt=0 & op=0xab ; CpuEa ; Imm16 { local a:2 = CpuEa; local v:2 = *[cpu]:2 a; local s:2 = Imm16; *[cpu]:4 a = zext(v) * zext(s); }
+:DMUL VramEa,Imm16 is fmt=0 & op=0xab ; VramEa ; Imm16 { local a:2 = VramEa; local v:2 = *[vram]:2 a; local s:2 = Imm16; *[vram]:4 a = zext(v) * zext(s); }
+:DIV CpuEa,Src8 is fmt=0 & op=0xac ; CpuEa ; Src8 { local a:2 = CpuEa; local v:2 = *[cpu]:2 a; local s:2 = sext(Src8); local hi:2 = v >> 8; local q:2 = v / s; local r:2 = v % s; *[cpu]:1 a = q:1; *[cpu]:1 (a + 1) = r:1; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DIV VramEa,Src8 is fmt=0 & op=0xac ; VramEa ; Src8 { local a:2 = VramEa; local v:2 = *[vram]:2 a; local s:2 = sext(Src8); local hi:2 = v >> 8; local q:2 = v / s; local r:2 = v % s; *[vram]:1 a = q:1; *[vram]:1 (a + 1) = r:1; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DIV CpuEa,Imm8 is fmt=0 & op=0xae ; CpuEa ; Imm8 { local a:2 = CpuEa; local v:2 = *[cpu]:2 a; local s:2 = sext(Imm8); local hi:2 = v >> 8; local q:2 = v / s; local r:2 = v % s; *[cpu]:1 a = q:1; *[cpu]:1 (a + 1) = r:1; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DIV VramEa,Imm8 is fmt=0 & op=0xae ; VramEa ; Imm8 { local a:2 = VramEa; local v:2 = *[vram]:2 a; local s:2 = sext(Imm8); local hi:2 = v >> 8; local q:2 = v / s; local r:2 = v % s; *[vram]:1 a = q:1; *[vram]:1 (a + 1) = r:1; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DDIV CpuEa,Src16 is fmt=0 & op=0xad ; CpuEa ; Src16 { local a:2 = CpuEa; local v:4 = *[cpu]:4 a; local s:4 = zext(Src16); local hi:4 = v >> 16; local q:4 = v / s; local r:4 = v % s; *[cpu]:2 a = q:2; *[cpu]:2 (a + 2) = r:2; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DDIV VramEa,Src16 is fmt=0 & op=0xad ; VramEa ; Src16 { local a:2 = VramEa; local v:4 = *[vram]:4 a; local s:4 = zext(Src16); local hi:4 = v >> 16; local q:4 = v / s; local r:4 = v % s; *[vram]:2 a = q:2; *[vram]:2 (a + 2) = r:2; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DDIV CpuEa,Imm16 is fmt=0 & op=0xaf ; CpuEa ; Imm16 { local a:2 = CpuEa; local v:4 = *[cpu]:4 a; local s:4 = zext(Imm16); local hi:4 = v >> 16; local q:4 = v / s; local r:4 = v % s; *[cpu]:2 a = q:2; *[cpu]:2 (a + 2) = r:2; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:DDIV VramEa,Imm16 is fmt=0 & op=0xaf ; VramEa ; Imm16 { local a:2 = VramEa; local v:4 = *[vram]:4 a; local s:4 = zext(Imm16); local hi:4 = v >> 16; local q:4 = v / s; local r:4 = v % s; *[vram]:2 a = q:2; *[vram]:2 (a + 2) = r:2; H = 0; GT = 0; COND = 0; CARRY = 0; OVF = s <= hi; }
+:AND Mem8,Src8 is fmt=0 & op=0xb0 ; Mem8 ; Src8 { local r:1 = Mem8 & Src8; Mem8 = r; logicFlags(r); }
+:AND Mem8,Imm8 is fmt=0 & op=0xb2 ; Mem8 ; Imm8 { local r:1 = Mem8 & Imm8; Mem8 = r; logicFlags(r); }
+:DAND Mem16,Src16 is fmt=0 & op=0xb1 ; Mem16 ; Src16 { local r:2 = Mem16 & Src16; Mem16 = r; logicFlags(r); }
+:DAND Mem16,Imm16 is fmt=0 & op=0xb3 ; Mem16 ; Imm16 { local r:2 = Mem16 & Imm16; Mem16 = r; logicFlags(r); }
+:OR Mem8,Src8 is fmt=0 & op=0xb4 ; Mem8 ; Src8 { local r:1 = Mem8 | Src8; Mem8 = r; logicFlags(r); }
+:OR Mem8,Imm8 is fmt=0 & op=0xb6 ; Mem8 ; Imm8 { local r:1 = Mem8 | Imm8; Mem8 = r; logicFlags(r); }
+:DOR Mem16,Src16 is fmt=0 & op=0xb5 ; Mem16 ; Src16 { local r:2 = Mem16 | Src16; Mem16 = r; logicFlags(r); }
+:DOR Mem16,Imm16 is fmt=0 & op=0xb7 ; Mem16 ; Imm16 { local r:2 = Mem16 | Imm16; Mem16 = r; logicFlags(r); }
+:XOR Mem8,Src8 is fmt=0 & op=0xb8 ; Mem8 ; Src8 { local r:1 = Mem8 ^ Src8; Mem8 = r; logicFlags(r); }
+:XOR Mem8,Imm8 is fmt=0 & op=0xba ; Mem8 ; Imm8 { local r:1 = Mem8 ^ Imm8; Mem8 = r; logicFlags(r); }
+:DXOR Mem16,Src16 is fmt=0 & op=0xb9 ; Mem16 ; Src16 { local r:2 = Mem16 ^ Src16; Mem16 = r; logicFlags(r); }
+:DXOR Mem16,Imm16 is fmt=0 & op=0xbb ; Mem16 ; Imm16 { local r:2 = Mem16 ^ Imm16; Mem16 = r; logicFlags(r); }
+:ST Mem8,Src8 is fmt=0 & op=0xbc ; Mem8 ; Src8 { Mem8 = Src8; }
+:ST Mem8,Imm8 is fmt=0 & op=0xbe ; Mem8 ; Imm8 { Mem8 = Imm8; }
+:DST Mem16,Src16 is fmt=0 & op=0xbd ; Mem16 ; Src16 { Mem16 = Src16; }
+:DST Mem16,Imm16 is fmt=0 & op=0xbf ; Mem16 ; Imm16 { Mem16 = Imm16; }
+:EX Mem8,Src8 is fmt=0 & op=0xc0 ; Mem8 ; Src8 { local t:1 = Mem8; Mem8 = Src8; Src8 = t; }
+:EX Mem8,Imm8 is fmt=0 & op=0xc2 ; Mem8 ; Imm8 { Mem8 = Imm8; }
+:DEX Mem16,Src16 is fmt=0 & op=0xc1 ; Mem16 ; Src16 { local t:2 = Mem16; Mem16 = Src16; Src16 = t; }
+:DEX Mem16,Imm16 is fmt=0 & op=0xc3 ; Mem16 ; Imm16 { Mem16 = Imm16; }
+:CH Mem8,Src8 is fmt=0 & op=0xc4 ; Mem8 ; Src8 { COND = Mem8 > Src8; }
+:CH Mem8,Imm8 is fmt=0 & op=0xc6 ; Mem8 ; Imm8 { COND = Mem8 > Imm8; }
+:DCH Mem16,Src16 is fmt=0 & op=0xc5 ; Mem16 ; Src16 { COND = Mem16 > Src16; }
+:DCH Mem16,Imm16 is fmt=0 & op=0xc7 ; Mem16 ; Imm16 { COND = Mem16 > Imm16; }
+:CHE Mem8,Src8 is fmt=0 & op=0xc8 ; Mem8 ; Src8 { COND = Mem8 >= Src8; }
+:CHE Mem8,Imm8 is fmt=0 & op=0xca ; Mem8 ; Imm8 { COND = Mem8 >= Imm8; }
+:DCHE Mem16,Src16 is fmt=0 & op=0xc9 ; Mem16 ; Src16 { COND = Mem16 >= Src16; }
+:DCHE Mem16,Imm16 is fmt=0 & op=0xcb ; Mem16 ; Imm16 { COND = Mem16 >= Imm16; }
+:CGT Mem8,Src8 is fmt=0 & op=0xcc ; Mem8 ; Src8 { COND = Mem8 s> Src8; }
+:CGT Mem8,Imm8 is fmt=0 & op=0xce ; Mem8 ; Imm8 { COND = Mem8 s> Imm8; }
+:DCGT Mem16,Src16 is fmt=0 & op=0xcd ; Mem16 ; Src16 { COND = Mem16 s> Src16; }
+:DCGT Mem16,Imm16 is fmt=0 & op=0xcf ; Mem16 ; Imm16 { COND = Mem16 s> Imm16; }
+:CGE Mem8,Src8 is fmt=0 & op=0xd0 ; Mem8 ; Src8 { COND = Mem8 s>= Src8; }
+:CGE Mem8,Imm8 is fmt=0 & op=0xd2 ; Mem8 ; Imm8 { COND = Mem8 s>= Imm8; }
+:DCGE Mem16,Src16 is fmt=0 & op=0xd1 ; Mem16 ; Src16 { COND = Mem16 s>= Src16; }
+:DCGE Mem16,Imm16 is fmt=0 & op=0xd3 ; Mem16 ; Imm16 { COND = Mem16 s>= Imm16; }
+:CEQ Mem8,Src8 is fmt=0 & op=0xd4 ; Mem8 ; Src8 { compareFlags(Mem8, Src8); }
+:CEQ Mem8,Imm8 is fmt=0 & op=0xd6 ; Mem8 ; Imm8 { compareFlags(Mem8, Imm8); }
+:DCEQ Mem16,Src16 is fmt=0 & op=0xd5 ; Mem16 ; Src16 { compareFlags(Mem16, Src16); }
+:DCEQ Mem16,Imm16 is fmt=0 & op=0xd7 ; Mem16 ; Imm16 { compareFlags(Mem16, Imm16); }
+:CLOG Mem8,Src8 is fmt=0 & op=0xd8 ; Mem8 ; Src8 { COND = (Mem8 & Src8) == 0; }
+:CLOG Mem8,Imm8 is fmt=0 & op=0xda ; Mem8 ; Imm8 { COND = (Mem8 & Imm8) == 0; }
+:DCLOG Mem16,Src16 is fmt=0 & op=0xd9 ; Mem16 ; Src16 { COND = (Mem16 & Src16) == 0; }
+:DCLOG Mem16,Imm16 is fmt=0 & op=0xdb ; Mem16 ; Imm16 { COND = (Mem16 & Imm16) == 0; }
+:SRA Mem8,Src8 is fmt=0 & op=0xdc ; Mem8 ; Src8 { local c:1 = ((Src8 - 1) & 15) + 1; Mem8 = Mem8 s>> c; }
+:SRA Mem8,Imm8 is fmt=0 & op=0xde ; Mem8 ; Imm8 { local c:1 = ((Imm8 - 1) & 15) + 1; Mem8 = Mem8 s>> c; }
+:DSRA Mem16,Src16 is fmt=0 & op=0xdd ; Mem16 ; Src16 { local c:1 = ((Src16:1 - 1) & 15) + 1; Mem16 = Mem16 s>> c; }
+:DSRA Mem16,Imm16 is fmt=0 & op=0xdf ; Mem16 ; Imm16 { local c:1 = ((Imm16:1 - 1) & 15) + 1; Mem16 = Mem16 s>> c; }
+:SLL Mem8,Src8 is fmt=0 & op=0xe0 ; Mem8 ; Src8 { local c:1 = ((Src8 - 1) & 15) + 1; Mem8 = Mem8 << c; }
+:SLL Mem8,Imm8 is fmt=0 & op=0xe2 ; Mem8 ; Imm8 { local c:1 = ((Imm8 - 1) & 15) + 1; Mem8 = Mem8 << c; }
+:DSLL Mem16,Src16 is fmt=0 & op=0xe1 ; Mem16 ; Src16 { local c:1 = ((Src16:1 - 1) & 15) + 1; Mem16 = Mem16 << c; }
+:DSLL Mem16,Imm16 is fmt=0 & op=0xe3 ; Mem16 ; Imm16 { local c:1 = ((Imm16:1 - 1) & 15) + 1; Mem16 = Mem16 << c; }
+:SRL Mem8,Src8 is fmt=0 & op=0xe4 ; Mem8 ; Src8 { local c:1 = ((Src8 - 1) & 15) + 1; Mem8 = Mem8 >> c; }
+:SRL Mem8,Imm8 is fmt=0 & op=0xe6 ; Mem8 ; Imm8 { local c:1 = ((Imm8 - 1) & 15) + 1; Mem8 = Mem8 >> c; }
+:DSRL Mem16,Src16 is fmt=0 & op=0xe5 ; Mem16 ; Src16 { local c:1 = ((Src16:1 - 1) & 15) + 1; Mem16 = Mem16 >> c; }
+:DSRL Mem16,Imm16 is fmt=0 & op=0xe7 ; Mem16 ; Imm16 { local c:1 = ((Imm16:1 - 1) & 15) + 1; Mem16 = Mem16 >> c; }
+:SRC Mem8,Src8 is fmt=0 & op=0xe8 ; Mem8 ; Src8 { local c:1 = ((Src8 - 1) & 15) + 1; Mem8 = (Mem8 >> (c & 7)) | (Mem8 << ((8 - (c & 7)) & 7)); }
+:SRC Mem8,Imm8 is fmt=0 & op=0xea ; Mem8 ; Imm8 { local c:1 = ((Imm8 - 1) & 15) + 1; Mem8 = (Mem8 >> (c & 7)) | (Mem8 << ((8 - (c & 7)) & 7)); }
+:DSRC Mem16,Src16 is fmt=0 & op=0xe9 ; Mem16 ; Src16 { local c:1 = ((Src16:1 - 1) & 15) + 1; Mem16 = (Mem16 >> c) | (Mem16 << (16 - c)); }
+:DSRC Mem16,Imm16 is fmt=0 & op=0xeb ; Mem16 ; Imm16 { local c:1 = ((Imm16:1 - 1) & 15) + 1; Mem16 = (Mem16 >> c) | (Mem16 << (16 - c)); }
+:COINC Mem8,Src8,Shift,GromA is fmt=0 & op=0xec ; Mem8 ; Src8 ; Shift ; GromA { COND = coinc(Mem8, Src8, Shift, GromA); }
+:COINC Mem8,Imm8,Shift,GromA is fmt=0 & op=0xee ; Mem8 ; Imm8 ; Shift ; GromA { COND = coinc(Mem8, Imm8, Shift, GromA); }
+:DCOINC Mem16,Src16,Shift,GromA is fmt=0 & op=0xed ; Mem16 ; Src16 ; Shift ; GromA { COND = coinc(Mem16, Src16, Shift, GromA); }
+:DCOINC Mem16,Imm16,Shift,GromA is fmt=0 & op=0xef ; Mem16 ; Imm16 ; Shift ; GromA { COND = coinc(Mem16, Imm16, Shift, GromA); }
+:IO CpuEa,Src8 is fmt=0 & op=0xf4 ; CpuEa ; Src8 { io(CpuEa, Src8); }
+:IO VramEa,Src8 is fmt=0 & op=0xf4 ; VramEa ; Src8 { io(VramEa, Src8); }
+:IO CpuEa,Imm8 is fmt=0 & op=0xf6 ; CpuEa ; Imm8 { io(CpuEa, Imm8); }
+:IO VramEa,Imm8 is fmt=0 & op=0xf6 ; VramEa ; Imm8 { io(VramEa, Imm8); }
+:DIO CpuEa,Src16 is fmt=0 & op=0xf5 ; CpuEa ; Src16 { io(CpuEa, Src16); }
+:DIO VramEa,Src16 is fmt=0 & op=0xf5 ; VramEa ; Src16 { io(VramEa, Src16); }
+:DIO CpuEa,Imm16 is fmt=0 & op=0xf7 ; CpuEa ; Imm16 { io(CpuEa, Imm16); }
+:DIO VramEa,Imm16 is fmt=0 & op=0xf7 ; VramEa ; Imm16 { io(VramEa, Imm16); }
+:SWGR Mem8,Src8 is fmt=0 & op=0xf8 ; Mem8 ; Src8 { swgr(Mem8, Src8); }
+:SWGR Mem8,Imm8 is fmt=0 & op=0xfa ; Mem8 ; Imm8 { swgr(Mem8, Imm8); }
+:DSWGR Mem16,Src16 is fmt=0 & op=0xf9 ; Mem16 ; Src16 { swgr(Mem16, Src16); }
+:DSWGR Mem16,Imm16 is fmt=0 & op=0xfb ; Mem16 ; Imm16 { swgr(Mem16, Imm16); }
+
+#
+# FMT: a language of its own up to its last FEND. A text is not part of its instruction, which jumps
+# over it, so that the listing can show it as a string.
+#
+:FMT is fmt=0 & op=0x08 [ fmt = 1; globalset(inst_next, fmt); ] { }
+
+Times: n is low5 [ n = low5 + 1; ] { export *[const]:1 n; }
+Past: loc is low5 [ loc = inst_start + 2 + low5; ] { export *[grom]:1 loc; }
+
+:HTEXT Times,Past is fmt!=0 & top3=0 & Times & Past { local text:2 = inst_next; fmtText(text, Times); goto Past; }
+:VTEXT Times,Past is fmt!=0 & top3=1 & Times & Past { local text:2 = inst_next; fmtTextDown(text, Times); goto Past; }
+:HCHAR Times,Imm8 is fmt!=0 & top3=2 & Times ; Imm8 { fmtFill(Imm8, Times); }
+:VCHAR Times,Imm8 is fmt!=0 & top3=3 & Times ; Imm8 { fmtFillDown(Imm8, Times); }
+:COLADD Times is fmt!=0 & top3=4 & Times { fmtRight(Times); }
+:ROWADD Times is fmt!=0 & top3=5 & Times { fmtDown(Times); }
+:FOR Times is fmt!=0 & top3=6 & Times [ fmt = fmt + 1; globalset(inst_next, fmt); ] { fmtFor(Times); }
+:HSTR Times,CpuEa is fmt!=0 & top3=7 & low5<27 & Times ; CpuEa { fmtString(CpuEa, Times); }
+:FEND is fmt=1 & op=0xfb [ fmt = 0; globalset(inst_next, fmt); ] { }
+:FEND Far is fmt>1 & op=0xfb ; Far [ fmt = fmt - 1; globalset(inst_next, fmt); ] { local more:1 = fmtNext(); if (more) goto Far; }
+:BIAS Imm8 is fmt!=0 & op=0xfc ; Imm8 { fmtBias(Imm8); }
+:BIAS Mem8 is fmt!=0 & op=0xfd ; Mem8 { fmtBias(Mem8); }
+:ROW Imm8 is fmt!=0 & op=0xfe ; Imm8 { *[cpu]:1 0x837e:2 = Imm8; }
+:COL Imm8 is fmt!=0 & op=0xff ; Imm8 { *[cpu]:1 0x837f:2 = Imm8; }

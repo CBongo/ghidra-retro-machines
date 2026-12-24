@@ -155,6 +155,25 @@ Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the
   overlays of it. Whether it can make them in a language's second space has not been tried.
 - Links between the two Programs are comments and labels, as for the 1541.
 
+### The GPL language (`GPL:BE:16:retro`, `grm-1.12.6`)
+
+The formats and effects come from the interpreter in the console ROM: main loop >0070, tables >0C36,
+>0C3E, >0BFE and >0C4E, operand decoder >077A, `MOVE` >061E, `FMT` >04DE. `tools/recon/ti99/gpl_walk.py`
+is a second decoder, written from the same reading; on Parsec's GROM both give the same 375
+instructions. It is not a check by another source: `xga99` was not available.
+
+- **Spaces:** `grom` (code), `cpu` and `vram`. An operand of one byte is an address from >8300.
+- **Condition:** `BR` and `BS` clear the condition bit, taken or not. So a second `BR` always
+  jumps, as after `CASE`. The status bits are registers; the byte >837C is not tied to them.
+- **`RTN` and `RTNC`:** a routine returns the condition, `RTN` always 0. There are no parameters.
+- **`FMT`:** its items are instructions of their own, chosen by the context field `fmt` (0 outside,
+  else 1 more than the open loops). `HTEXT` and `VTEXT` jump over their text, which stays data.
+- **`MOVE`** gives `move(inVram(0x3fe0), inGrom(0x6bbe), 6)`: destination, source, count.
+- **`CASE`:** `GplCaseAnalyzer` makes the `BR`s after it the targets of a `switch`.
+- **Known gaps:** `CALL` arguments that the routine reads with `FETCH` are still decoded as code
+  (Alpiner >6679 and >759C do this); `*@>837C` is a pop, but a store to >837D does not show as writing
+  the screen; opcodes >14 to >1F, >98 to >9F, >F0 to >F3 and >FC to >FF are not decoded.
+
 ## 3. Video RAM and the CRU
 
 - **Video RAM**, 16K behind >8800 and >8C00-8C02 **[hw]**, holds no TMS9900 code **[hw]**. It is not

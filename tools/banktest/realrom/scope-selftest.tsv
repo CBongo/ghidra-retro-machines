@@ -39,6 +39,7 @@ src/main/java/retromachines/snes/SnesRomLoader.java	snes
 data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
 data/languages/tms9900.slaspec	ti99
+data/languages/gpl.slaspec	ti99
 machines/ti994a.yaml	ti99
 src/main/java/retromachines/ti99/TiCartridgeLoader.java	ti99
 tools/banktest/realrom/manifest-ti99.tsv	ti99

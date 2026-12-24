@@ -47,4 +47,9 @@ public final class AnalyzerGates {
 	public static boolean isTms9900(Program program) {
 		return "TMS9900".equals(program.getLanguage().getProcessor().toString());
 	}
+
+	/** True for programs in GPL, the byte code of the TI-99/4A's GROMs. */
+	public static boolean isGpl(Program program) {
+		return "GPL".equals(program.getLanguage().getProcessor().toString());
+	}
 }
