@@ -43,18 +43,6 @@ bash tools/banktest/realrom-test.sh nominate <romdir>   # board-gap survey
 
 Each is minutes of work and settles something specific. Highest value per unit effort on this list.
 
-- [ ] **SPC700 Lufia driver (`spca_lufia`): data regions and the 17bd entry** (`grm-c9d.13` P3,
-  parked 2026-12-07). The jump-table bounds are settled by analysis (16/16/24/16 slots at
-  `043a`/`17bd`/`19da`/`1ba8`; stock's over-read pointers are now cleared). The 35 Error
-  bookmarks remain because code stock decoded through those pointers stays orphaned; retracting
-  it also wiped the routine holding `17bd` (parked patch on the bead). Yes/no each:
-  1. Is the `17bd` dispatch routine entered only via `043a`'s case `1664`, or also from elsewhere?
-  2. Is `$0655-$1068` sequence/pattern data, and `$05c5-$0654` instrument/ADSR data?
-  3. Is `$1f99-$1fa0` an 8-byte data table (bit masks), not TCALL opcodes?
-  4. Does the real driver use TCALL/PCALL or RAM trampolines (`$0101`/`$013F`/`$0206`) at all?
-  - **Why it matters:** (1) decides whether a reachability-based retraction is safe; (2)-(4)
-    could instead become data hints that stop the garbage decode outright.
-
 - [ ] **NES `JMP (zp)` / `JMP (abs)` through a RAM vector (1.21): callback, or a table indexed in
   the callers?** (`grm-gipk.29` P3). 31 computed jumps with no recovered table jump through a RAM
   cell that code elsewhere writes. Static analysis cannot tell a callback pointer (correct as is,
@@ -496,3 +484,4 @@ Agents don't write into your ROM library or other personal directories.
 | How should a DOS 3.3 or ProDOS disk show its boot sectors? | **As a virtual entry beside the files, except when they match a stock `BOOT0` (owner, 2026-12-24).** Its name should hold a character that is unlikely or illegal in a real file name. The DOS 3.3 BOOT1 stage is a separate P4 bead, `grm-1.10.45`. | `grm-1.10.43` |
 | Faceball 2000 (SNES): what is the script record format? | **There are no such records (owner, 2026-12-24).** The tables, e.g. `$03:AE3D`, are plain 24-bit pointers of 3 bytes. DBR is `$03` for most of the game, and the exceptions restore it with PHB/PLB. Checked in the ROM: the bank byte comes first, and null entries are skipped by the code. | `grm-gipk.17` |
 | Equinox (SNES): is DBR really not PBR at the RTS-trick sites? | **Yes: DBR is `$00` in general (owner, 2026-12-24).** The site at `81:8795` uses the word table at `$00:B5D0`, with targets in bank `$81`. Checked in the ROM, also for the tables at `$00:B566` and `$00:B4F8`. The sites at `81:94b0` and `81:b9d4` name bank `$81` in the instruction, so DBR does not matter there. | `grm-gipk.15` |
+| SPC700 Lufia driver: how is the `17bd` dispatch entered, and what is data? | **`1664` only through the table of `043a` (owner, 2026-12-24).** Wrong code from an earlier address left it in the middle of an instruction. `17a3` is where the `17bd` handlers return to, so the dispatcher loops. Checked in the driver. `$1f99-$1fa0` is a bit mask table (01 02 04 ... 80). The other data regions follow from what is reachable. | `grm-c9d.13` |
