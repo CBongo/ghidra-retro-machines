@@ -335,6 +335,17 @@ public class VerifyTiCriteria extends VerifyBase {
 		});
 	}
 
+	/** ticode (grm-1.12.29): machine code that the cartridge's GROM copies to the scratchpad and to >A000. */
+	protected void checkGromCode() {
+		dumpFlow(() -> {
+			// The blocks and functions say it all.
+		});
+		criterion("TGC1:ram", hasFunctionAt(0xA000) &&
+			hasInstructionAt(currentProgram.getAddressFactory().getDefaultAddressSpace().getName(), 0xA006),
+			"function at >A000, decoded past its call");
+		criterion("TGC2:scratchpad", hasInstructionAt("GROM_CODE_6080", 0x8304), "code in overlay GROM_CODE_6080");
+	}
+
 	/** tiimage1 (grm-1.12.8): both files of a split program, and a call to an Editor/Assembler routine. */
 	protected void checkImage() {
 		dumpFile();

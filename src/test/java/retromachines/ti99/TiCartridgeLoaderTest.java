@@ -378,6 +378,66 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		assertTrue(loader.findSupportedLoadSpecs(new ByteArrayProvider("x.c", table())).isEmpty());
 	}
 
+	/**
+	 * A GROM that starts two routines through >8300: one that it copies there with its address before it,
+	 * and one at >A000, whose address it stores. A third copy, of text, is not started (grm-1.12.29).
+	 */
+	private static byte[] gromWithCode() {
+		return rom(0x1800, 0x6000, "aa010100 0000 6010 0000 0000 0000", 0x6010, "0000 6030 04" + hex("CODE"),
+			0x6030, "31 000a 00 6080 0ff0 bf00a000 31 0010 8f1d00 6090 0ff0 31 0006 8f1e00 60a0 0b",
+			0x6080, "8302 04c0 045b", 0x6090, "04c1 045b");
+	}
+
+	private static void assertCode(Program p) throws Exception {
+		assertEquals("xml_8302", function(p, "GROM_CODE_6080", 0x8302));
+		assertEquals("xml_A000", function(p, null, 0xA000));
+		var base = p.getAddressFactory().getDefaultAddressSpace();
+		assertEquals(0x04C1, p.getMemory().getShort(base.getAddress(0xA000)));
+		assertEquals("GROM_CODE_6090", p.getMemory().getBlock(base.getAddress(0xA00F)).getName());
+		assertFalse(p.getMemory().getBlock(base.getAddress(0xA010)).isInitialized());
+		assertFalse(p.getMemory().getBlock(base.getAddress(0xA100)).isInitialized());
+		assertFalse(p.getMemory().getBlock(base.getAddress(0x8302)).isInitialized());
+	}
+
+	@Test
+	public void machineCodeInAGrom() throws Exception {
+		ByteProvider alone = provider(write("alone.g", gromWithCode()));
+		ByteProvider pair = provider(write("pair.c", table()));
+		write("pair.g", gromWithCode());
+		TiGromLoader gromLoader = new TiGromLoader();
+		TiCartridgeLoader romLoader = new TiCartridgeLoader();
+		List<Loaded<Program>> a = gromLoader.loadProgram(new ImporterSettings(alone, "alone.g", null, null,
+			false, gromLoader.findSupportedLoadSpecs(alone).iterator().next(), List.of(), new Object(),
+			new MessageLog(), TaskMonitor.DUMMY));
+		List<Loaded<Program>> b = romLoader.loadProgram(new ImporterSettings(pair, "pair.c", null, null, false,
+			romLoader.findSupportedLoadSpecs(pair).iterator().next(), List.of(), new Object(),
+			new MessageLog(), TaskMonitor.DUMMY));
+		Program code = a.get(1).getDomainObject(this);
+		Program cartridge = b.get(0).getDomainObject(this);
+		try {
+			assertEquals("alone.g (machine code)", a.get(1).getName());
+			assertCode(code);
+			assertEquals(2, b.size());
+			assertCode(cartridge);
+		}
+		finally {
+			code.release(this);
+			cartridge.release(this);
+			a.forEach(Loaded::close);
+			b.forEach(Loaded::close);
+		}
+	}
+
+	/** A name that nobody can type begins with >80; such a program name is no name. */
+	@Test
+	public void hiddenSubprogramNames() {
+		String entry = "0000 6030 04 80" + hex("V2V");
+		assertEquals(0x6030, TiGrom.entries(rom(0x1800, 0x6000, "aa010100 0000 0000 0000 6010", 0x6010, entry))
+				.get(0)
+				.start());
+		assertTrue(TiGrom.entries(rom(0x1800, 0x6000, "aa010100 0000 6010 0000 0000", 0x6010, entry)).isEmpty());
+	}
+
 	@Test
 	public void xmlNumbersPickATableAndAnEntry() {
 		assertEquals(0x6010, TiGrom.xmlCell(0x70));

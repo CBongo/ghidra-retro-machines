@@ -281,6 +281,18 @@ def grom():
     })
 
 
+def grom_with_code():
+    """Starts two routines: one copied to >8300 with its address before it, one at >A000."""
+    return image(0x1800, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6030, "CODE GAME"),
+        0x6030: "31000a006080" + "0ff0"          # MOVE >A,G@>6080,@>8300; XML >F0
+                + "bf00a000" + "3100108f1d006090" + "0ff0" + "0b",  # DST; MOVE to >A000; XML >F0; EXIT
+        0x6080: "8302" + "04c0" + RT,
+        0x6090: "06a06100" + "04c1" + STOP,      # BL into the cartridge ROM
+    })
+
+
 def grom_alone():
     first = image(0x2000, {
         0x6000: header(programs=0x6010, subprograms=0x6020),
@@ -347,6 +359,8 @@ def main():
     bankgen.write_bytes(outdir, "tipage12.d", paged12(True))
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
+    bankgen.write_bytes(outdir, "ticode.c", table_page())
+    bankgen.write_bytes(outdir, "ticode.g", grom_with_code())
     one, two = split_program()
     bankgen.write_bytes(outdir, "tiimage1.tfi", one)
     bankgen.write_bytes(outdir, "tiimage2.tfi", two)

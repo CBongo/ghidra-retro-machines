@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.google.gson.JsonObject;
@@ -39,6 +40,9 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.database.ProgramDB;
+import ghidra.program.model.lang.Language;
+import ghidra.program.model.lang.LanguageID;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
@@ -320,11 +324,69 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			Program grom = new TiGromLoader().build(settings, name, parsed.grom(), parsed.rom().rom());
 			result.add(new Loaded<>(grom, name, settings.provider().getFSRL(), settings.project(),
 				settings.projectRootPath(), settings.mirrorFsLayout(), settings.consumer()));
+			Program rom = result.get(0).getDomainObject(this);
+			try {
+				addGromCode(rom, grom, parsed.grom(), settings.log());
+			}
+			finally {
+				rom.release(this);
+			}
 		}
 		catch (IOException | RuntimeException e) {
 			settings.log().appendMsg("The GROM is not loaded: " + e.getMessage());
 		}
 		return result;
+	}
+
+	/** Adds the machine code that the GROM copies to RAM (grm-1.12.29). Returns whether there is any. */
+	private static boolean addGromCode(Program program, Program grom, byte[] bytes, MessageLog log) {
+		List<GplMachineCode.Piece> pieces = GplMachineCode.find(grom, bytes);
+		if (pieces.isEmpty()) {
+			return false;
+		}
+		int tx = program.startTransaction("Machine code from GROM");
+		boolean ok = false;
+		try {
+			GplMachineCode.place(program, bytes, pieces, log);
+			ok = true;
+		}
+		catch (Exception e) {
+			log.appendMsg("The machine code in the GROM is not loaded: " + e.getMessage());
+		}
+		finally {
+			program.endTransaction(tx, ok);
+		}
+		return ok;
+	}
+
+	/**
+	 * Makes a TMS9900 Program of the machine code that a GROM without ROM copies to RAM, or returns null
+	 * when it has none.
+	 */
+	Program buildFromGrom(ImporterSettings settings, String name, Program grom, byte[] bytes)
+			throws IOException, CancelledException {
+		Language language = getLanguageService().getLanguage(
+			new LanguageID(DescriptorResources.resolveLanguageId(loadMap(), FALLBACK_LANGUAGE_ID)));
+		ProgramDB program =
+			new ProgramDB(name, language, language.getDefaultCompilerSpec(), settings.consumer());
+		program.setEventsEnabled(false);
+		int tx = program.startTransaction("Loading machine code");
+		boolean ok = false;
+		try (ByteProvider file = new ByteArrayProvider(name, bytes); FileDataTypeManager gdtMgr = openGdt()) {
+			setProgramProperties(program, file, LOADER_NAME, settings.monitor());
+			buildImage(program, file, loadMap(), gdtMgr, Map.of(), List.of(), false, settings.log());
+			applySymbolSets(program, program.getAddressFactory().getDefaultAddressSpace(), loadMap(), settings,
+				settings.log());
+			ok = addGromCode(program, grom, bytes, settings.log());
+			return ok ? program : null;
+		}
+		finally {
+			program.endTransaction(tx, ok);
+			program.setEventsEnabled(true);
+			if (!ok) {
+				program.release(settings.consumer());
+			}
+		}
 	}
 
 	@Override

@@ -1300,6 +1300,7 @@ if selected ti-loader; then
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
 	run_one tipage16 "$WORK/ti/tipage16.bin" TiCartridgeLoader  # grm-1.12.10
 	run_one tipage12 "$WORK/ti/tipage12.c" TiCartridgeLoader  # grm-1.12.10
+	run_one ticode "$WORK/ti/ticode.c" TiCartridgeLoader  # grm-1.12.29
 	run_one tiimage1 "$WORK/ti/tiimage1.tfi" TiProgramLoader  # grm-1.12.8
 	run_one tiobject "$WORK/ti/tiobject.v9t" TiProgramLoader  # grm-1.12.8
 	# grm-1.12.9: the program of tiimage1 on a disk. Its second file is also imported on its own.

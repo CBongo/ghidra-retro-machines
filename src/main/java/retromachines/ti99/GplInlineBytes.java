@@ -20,11 +20,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
 import ghidra.program.disassemble.Disassembler;
@@ -80,6 +82,7 @@ final class GplInlineBytes {
 	private final Map<Question, Taken> answers = new HashMap<>();
 	private final Map<Question, Taken> assumed = new HashMap<>();
 	private final Map<Question, Taken> round = new HashMap<>();
+	private final SortedMap<Address, Instruction> reached = new TreeMap<>();
 	private int depth;
 	private final Set<Address> always = new HashSet<>();
 	private final Set<Address> maybe = new HashSet<>();
@@ -414,6 +417,11 @@ final class GplInlineBytes {
 		}
 	}
 
+	/** After {@link #sites}: the instructions that can be reached. */
+	SortedMap<Address, Instruction> reached() {
+		return Collections.unmodifiableSortedMap(reached);
+	}
+
 	/**
 	 * After {@link #sites}: the {@code BR}s that are only reached with the condition clear, and so always
 	 * jump.
@@ -431,6 +439,7 @@ final class GplInlineBytes {
 	Map<Address, Integer> sites(Collection<Address> entries) {
 		Map<Address, Integer> found = new TreeMap<>();
 		Set<State> seen = new HashSet<>();
+		reached.clear();
 		ArrayDeque<State> todo = new ArrayDeque<>();
 		entries.forEach(a -> todo.add(new State(a, 0, false)));
 		while (!todo.isEmpty()) {
@@ -442,6 +451,7 @@ final class GplInlineBytes {
 			if (instr == null) {
 				continue;
 			}
+			reached.put(state.at(), instr);
 			if (instr.getMnemonicString().equals("BR")) {
 				(state.clear() ? always : maybe).add(state.at());
 			}

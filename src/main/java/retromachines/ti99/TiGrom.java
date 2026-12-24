@@ -70,7 +70,7 @@ final class TiGrom {
 					if (start < BASE || start - BASE >= grom.length) {
 						break;
 					}
-					String name = i == 0 ? "" : name(grom, o + 4);
+					String name = i == 0 ? "" : name(grom, o + 4, i >= 2);
 					if (name == null) {
 						break;
 					}
@@ -82,13 +82,19 @@ final class TiGrom {
 		return List.copyOf(out);
 	}
 
-	/** The name whose length is at {@code at}, or null when it is not text. */
-	private static String name(byte[] grom, int at) {
+	/**
+	 * The name whose length is at {@code at}, or null when it is not text.
+	 *
+	 * @param hidden whether the first character can be >80, which nobody can type: a cartridge's own
+	 *            subprograms have such names (SMU Electrical Engineering Library)
+	 */
+	private static String name(byte[] grom, int at, boolean hidden) {
 		int length = at < grom.length ? grom[at] & 0xFF : 0;
 		if (length == 0 || at + 1 + length > grom.length) {
 			return null;
 		}
-		for (int i = at + 1; i <= at + length; i++) {
+		boolean skip = hidden && length > 1 && (grom[at + 1] & 0xFF) == 0x80;
+		for (int i = at + (skip ? 2 : 1); i <= at + length; i++) {
 			if (grom[i] < ' ' || grom[i] > '~') {
 				return null;
 			}

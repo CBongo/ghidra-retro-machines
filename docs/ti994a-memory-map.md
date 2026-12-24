@@ -160,6 +160,16 @@ Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the
 - **`XML >nn`:** the high digit picks one of 16 tables, listed at >0CFA in the console ROM, and the low
   digit a word in it; group 7 is >6010 and group F is >8300, in RAM. `GplXmlAnalyzer` reads the word
   from the copy of the ROM in `cpu` and writes `xml: machine code at >6324, from >6010`.
+- **Machine code that GPL copies to RAM (`grm-1.12.29`).** `XML >F0` to `>FF` jump through the words from
+  >8300. When a `MOVE` from GROM and that word are both constants, `GplMachineCode` places the code at
+  import: at its address in RAM, or in an overlay `GROM_CODE_<GROM address>` for the scratchpad, where
+  several pieces share the same bytes. It goes into the cartridge's TMS9900 Program; a GROM without ROM gets
+  a second Program for it. `tools/recon/ti99/gromcode.py` counts them: of 197 dumps 24 have such an `XML`,
+  46 in all, 17 with constants (Disk Utilities, U-Boat Jagd, Mini Memory, Frogger, Popeye). The last write
+  before the `XML` by address counts, which is a guess about the order. A piece that ends in a call that
+  never returns gets an Error bookmark at its end.
+- **Hidden names:** a DSR or subprogram name can begin with >80, so that nobody can type it. SMU Electrical
+  Engineering Library has a list of them.
 - **Headless analysis:** stock Ghidra analyzes and runs scripts on the first Program of an import only,
   so the GROM's is saved but not analyzed. Import the `.g` file by itself for that.
 - Links between the two Programs are comments and labels, as for the 1541.

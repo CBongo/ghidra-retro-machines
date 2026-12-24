@@ -31,6 +31,7 @@ import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loaded;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
@@ -155,6 +156,39 @@ public class TiGromLoader extends AbstractDescriptorProgramLoader {
 				"; importing that gives both Programs.");
 		}
 		saveRomPreferences(settings);
+	}
+
+	/** For {@link GplMachineCode}. */
+	static void markCode(Program program, String name, Address at) {
+		markAsFunction(program, name, at);
+	}
+
+	/** Loads the GROM, then the machine code that it copies to RAM, when no ROM goes with it (grm-1.12.29). */
+	@Override
+	protected List<Loaded<Program>> loadProgram(ImporterSettings settings)
+			throws IOException, CancelledException {
+		List<Loaded<Program>> result = new ArrayList<>(super.loadProgram(settings));
+		if (!TiCartridgeLoader.isPackage(settings.provider()) &&
+			TiCartridgeFiles.find(settings.provider(), 'c') != null) {
+			return result; // importing the ROM gives the code
+		}
+		String name = settings.importNameOnly() + " (machine code)";
+		Program grom = result.get(0).getDomainObject(this);
+		try {
+			Program code =
+				new TiCartridgeLoader().buildFromGrom(settings, name, grom, gromOf(settings.provider()));
+			if (code != null) {
+				result.add(new Loaded<>(code, name, settings.provider().getFSRL(), settings.project(),
+					settings.projectRootPath(), settings.mirrorFsLayout(), settings.consumer()));
+			}
+		}
+		catch (IOException | RuntimeException e) {
+			settings.log().appendMsg("The machine code in the GROM is not loaded: " + e.getMessage());
+		}
+		finally {
+			grom.release(this);
+		}
+		return result;
 	}
 
 	/**
