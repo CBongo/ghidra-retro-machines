@@ -59,7 +59,7 @@ src/main/java/retromachines/snes/*	snes	SNES loader, header, SA-1 and trampoline
 data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: every set that decodes SPC700 (snes-spc-analysis and spc-snap are opt-in, named explicitly)
 src/main/java/retromachines/spc700/*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
 # --- TI-99/4A ---------------------------------------------------------------------------------------------
-data/languages/tms9900*|data/languages/gpl.*|machines/ti99*|src/main/java/retromachines/ti99/*	ti99 ti99-grom	the TMS9900 and GPL languages, and the TI-99/4A descriptor, loader and analyzers
+data/languages/tms9900*|data/languages/gpl.*|machines/ti99*|machines/fragments/ti99*|src/main/java/retromachines/ti99/*	ti99 ti99-grom	the TMS9900 and GPL languages, and the TI-99/4A descriptor, loader and analyzers
 # --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
 src/main/java/retromachines/flow/ParamReturn*	all snes-spc-analysis spc-snap	parameter/return inference runs on every CPU, the SPC700 included, and only the opt-in sets analyze SPC700 (grm-etbh.4)
 src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking analyzer

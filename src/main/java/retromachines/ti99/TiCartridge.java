@@ -17,6 +17,7 @@ package retromachines.ti99;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -93,6 +94,16 @@ record TiCartridge(byte[] rom, List<Entry> programs, List<Entry> routines, List<
 
 	int pages() {
 		return (rom.length + PAGE - 1) / PAGE;
+	}
+
+	/** Whether there are several pages and all begin with the same 4K, so that only the rest is switched. */
+	boolean sameLowerHalf() {
+		for (int page = 1; page < pages(); page++) {
+			if (!Arrays.equals(rom, 0, PAGE / 2, rom, page * PAGE, page * PAGE + PAGE / 2)) {
+				return false;
+			}
+		}
+		return pages() > 1;
 	}
 
 	/** Whether the first page has the header byte, with or without a program list. */

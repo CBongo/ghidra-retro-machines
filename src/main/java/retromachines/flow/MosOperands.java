@@ -466,6 +466,9 @@ public final class MosOperands {
 			return false;
 		}
 		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
+		if (regs.zero() == null || regs.negative() == null) {
+			return false; // not a 6502: the bank engine runs on the TMS9900 too (grm-1.12.10)
+		}
 		for (Register r : new Register[] { regs.acc(), regs.x(), regs.y(), regs.zero().reg(),
 			regs.negative().reg() }) {
 			if (PcodeShapes.writesRegister(instr, r)) {
@@ -483,7 +486,8 @@ public final class MosOperands {
 	 */
 	public static char znSetterRegister(Instruction instr) {
 		CpuRegs regs = CpuRegs.of(instr.getProgram().getLanguage());
-		if (!PcodeShapes.writesRegister(instr, regs.zero().reg()) ||
+		if (regs.zero() == null || regs.negative() == null ||
+			!PcodeShapes.writesRegister(instr, regs.zero().reg()) ||
 			!PcodeShapes.writesRegister(instr, regs.negative().reg()) ||
 			PcodeShapes.writesMemory(instr) || PcodeShapes.hasFlowOp(instr)) {
 			return 0;

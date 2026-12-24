@@ -37,6 +37,7 @@ hardcoded.
 | Where is a pinned row's ROM image; decode its bytes | `banktest/py/dis6502.py --find <row-id>`, or `dis6502.py <rom> <map> <start> <end>` |
 | What file system and sector order is an Apple II disk image | `recon/apple2/apple2_images.py <dir>` |
 | What is in a TI-99/4A image or a directory of them: cartridge header and program names, disk names, sizes, hashes (zip members too) | `recon/ti99/cartscan.py <dir\|file>... [--match RE] [--summary]` |
+| Where do paged TI-99/4A cartridges switch ROM pages, and is the code after the switch the same in both (grm-1.12.10) | `recon/ti99/pageswitch.py [-v] <dir> [title ...]` |
 | Which instructions does a GROM hold, by a decoder that shares nothing with the SLEIGH module (grm-1.12.6) | `recon/ti99/gpl_walk.py [--list] <image.g> [BASE]` |
 | What does a TMS9900 routine in a raw ROM image do, without an import | `recon/ti99/dis9900.py <image> BASE START END...` |
 | How does C look when TMS9900 registers are RAM at WP, or a register file (prototype language, grm-1.12.1) | `recon/ti99/regmodel/run.sh WORKDIR [MODES]` |

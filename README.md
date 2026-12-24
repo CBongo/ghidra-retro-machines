@@ -36,7 +36,7 @@ model underneath is also proposed upstream as
 | Commodore PET 4032 | `Commodore PET 4032 PRG` | `.prg` | [`pet4032.yaml`](machines/pet4032.yaml) |
 | Apple IIe, enhanced IIe, IIc | `Apple II Program` | ProDOS-style BIN/SYS/BAS files named `NAME#TTAAAA`, AppleSingle, or any raw file with a load address you give; DOS 3.3 `.dsk`/`.do` 140K images and ProDOS volumes (140K in either sector order, `.po`/`.hdv`, `.2mg`) are browsable and their files load directly | [`apple2e.yaml`](machines/apple2e.yaml), [`apple2e-enhanced.yaml`](machines/apple2e-enhanced.yaml), [`apple2c.yaml`](machines/apple2c.yaml) |
 | Atari 400/800, XL/XE, 130XE | `Atari 8-bit Program` | DOS binary load files (`.xex`, `.com`, `.exe`): every segment, INIT and RUN entry points; a segment that a later one overwrites is kept in its own overlay. Also standard 8K and 16K cartridges (`.car` or raw) and 128K bank-switched ones (`.car` type 14). Builds an 800XL unless the program banks 130XE memory; the `Machine` option overrides that | [`atari800.yaml`](machines/atari800.yaml), [`atarixl.yaml`](machines/atarixl.yaml), [`atarixl-cart128.yaml`](machines/atarixl-cart128.yaml), [`atari130xe.yaml`](machines/atari130xe.yaml) |
-| TI-99/4A | `TI-99/4A Cartridge` | cartridge ROM: raw dumps of 4K or 8K pages, `C`/`D` file pairs, and `.rpk` packages. Every program in the header, and every routine the cartridge's GROM starts, becomes a function; further pages are overlays. The GROM beside the ROM, or in the package, is loaded as a second program | [`ti994a.yaml`](machines/ti994a.yaml) |
+| TI-99/4A | `TI-99/4A Cartridge` | cartridge ROM: raw dumps of 4K or 8K pages, `C`/`D` file pairs, and `.rpk` packages. Every program in the header, and every routine the cartridge's GROM starts, becomes a function; further pages are overlays, and code that switches the page is followed into the other one. The GROM beside the ROM, or in the package, is loaded as a second program | [`ti994a.yaml`](machines/ti994a.yaml), [`ti994a-paged16k.yaml`](machines/ti994a-paged16k.yaml), [`ti994a-paged12k.yaml`](machines/ti994a-paged12k.yaml) |
 | TI-99/4A | `TI-99/4A GROM` | cartridge GROM in TI's GPL byte code: `.g` dumps and `.rpk` packages without ROM. Header entries become functions, `CASE` a switch, and each `XML` says which machine code it runs | [`ti994a-grom.yaml`](machines/ti994a-grom.yaml) |
 | NES / Famicom | `NES ROM (iNES)` | `.nes` | one descriptor per board, below |
 | SNES / Super Famicom | `SNES ROM (LoROM/HiROM)` | `.sfc`/`.smc` (copier headers detected), LoROM, HiROM, ExHiROM, cartridge SRAM, SA-1 | [`snes.yaml`](machines/snes.yaml), [`snes-sa1.yaml`](machines/snes-sa1.yaml) |
@@ -313,7 +313,7 @@ Open epics, in no strict order:
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
 - **TI-99/4A** (`grm-1.12`): started. The TMS9900 and GPL languages and loaders for
-  cartridge ROM and GROM ship; next are ROM paging and program files.
+  cartridge ROM and GROM ship, with ROM paging; next are program files.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch
   cases, then the IIgs.
 - **Board-level banking** (`grm-5tl`, `grm-mej`): deferred bank requests (a bank number

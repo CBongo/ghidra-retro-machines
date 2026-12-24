@@ -677,7 +677,9 @@ public final class BankDataflowEngine {
 
 					// isHelperCallSite, not bare isCall(), is what keeps a BRK-derived IRQ/vector
 					// reference out of this whole mechanism (beads grm-htgl, grm-ktne).
-					if (helpers != null && isHelperCallSite(instr)) {
+					// Nor a store that ends with a call into the page it selects (grm-1.12.10): it is the
+					// switch itself.
+					if (helpers != null && !site.seen() && isHelperCallSite(instr)) {
 						HelperModel helper = calledHelper(program, instr, helpers, mine.get(0).out(),
 							bankResolution);
 						if (helper != null) {

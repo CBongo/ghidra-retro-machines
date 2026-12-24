@@ -289,20 +289,16 @@ in the file.
 
 - Page 0 is the home block and the others are overlays. Do `paged16k`, `gromemu` and `paged12k`
   first, all picked by address; `mbx` when a title needs it.
-- **The address picks the page and the value does not matter**, except for `mbx`. That is the
-  existing `soft-switch` strategy **[schema]**, but it lists single addresses, and here the page
-  number is a field of the address, repeated through the 8K. It needs an address-mask form, like `memory-latch`'s
-  `addr_mask`/`addr_match`. `mbx` is a plain `register-write`.
-- Both strategies recognize 6502 instructions by name. For the TI the store must be found another
-  way; p-code would serve every language. `grm-1.12.10` owns this.
+- **The address picks the page and the value does not matter**, except for `mbx`, which is a plain
+  `register-write`. The strategy is `address-latch`, which finds the store by its p-code.
 - The console writes a word as two bytes, low byte first **[hw]**, so a word write to >6002 also
   touches >6003. It picks the same page.
 
 ### As built: the cartridge loader (`grm-1.12.5`)
 
 `TiCartridgeLoader` reads a raw dump or a `.rpk` package. Page 0 is in `CART_ROM`, and the others are
-overlays `CART_PAGE_1` and up, made by the loader and not by the descriptor. Nothing follows page
-changes yet (`grm-1.12.10`).
+overlays `CART_PAGE_B1` and up, made by the loader. When every page has the same 4K at >6000, only
+>7000-7FFF is an overlay.
 
 - **Header lists.** Each start address becomes a function with the name from the list. An odd address
   is rounded down, as the CPU does. Many dumps hold other data in the header's unused words, so a
@@ -325,6 +321,23 @@ changes yet (`grm-1.12.10`).
   boards `mbx`, `super`, `pagedcru` and `paged7`, which are refused with the reason. No real `.rpk`
   was at hand: the reader is tested on packages made from MAME's description of the format.
 
+### As built: page switching (`grm-1.12.10`)
+
+`tools/recon/ti99/pageswitch.py` finds the switches in 26 paged cartridges. There are three styles:
+
+- **The code after the store is other code.** Dig Dug, Shamus, Computer War, Pole Position, Jungle Hunt,
+  Star Runner and others. The next instruction comes from the new page, at the next address.
+  `TiPageSwitchAnalyzer` continues there. A store with the language's `page` bit ends with a call, because
+  the decompiler follows only calls into another address space, and a reference gives the target.
+- **The routine that switches is in both pages**, or in the 4K that does not change. Extended BASIC, Strike
+  Three, Barrage, Micro Pinball II. The store gets a comment, and the code stays in one piece.
+- **The page address is in RAM** and the store goes through it. Pac-Man, Ms. Pac-Man, Donkey Kong, Moon
+  Patrol. Not followed yet.
+
+Where all 8K switches, code is always in a page itself, so its page is known. Where only >7000-7FFF
+does (`paged12k`), `TiBankingAnalyzer` tracks the page along the flow and sends calls and
+accesses from the fixed 4K to the right one.
+
 ## 6. What in this repo assumes a 6502 **[schema]**
 
 - **Fixed (`grm-1.12.22`):** the shared gate accepted any CPU with 16-bit addresses. It is now
@@ -339,8 +352,8 @@ changes yet (`grm-1.12.10`).
 - `ParamReturnAnalyzer` looks for A, X, Y and carry, so it stays off. The register file makes most of
   its work unnecessary.
 - `MapCompiler` takes the address width from the language id, so nothing there needs a change.
-- `BankContext` lists the bank analyzers by class; the TI's must be added, as `grm-1.11.18` did for
-  the Apple II and Atari.
+- `BankContext` lists the bank analyzers by class. The TI's is not there, because only 6502 and SPC700
+  analyzers ask it (`grm-1.12.10`).
 
 ## 7. Files
 

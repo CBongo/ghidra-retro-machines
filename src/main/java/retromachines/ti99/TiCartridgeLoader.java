@@ -45,6 +45,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 
 import retromachines.descriptor.AbstractDescriptorProgramLoader;
+import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
 import retromachines.support.OptionTooltip;
 import retromachines.support.RomFileOption;
@@ -54,7 +55,9 @@ import retromachines.support.RomFileOption;
  * {@code .rpk} package, into the memory map of {@code machines/ti994a.yaml}.
  * <p>
  * The first 8K page is in {@code CART_ROM}. Every further page is an overlay at the same addresses,
- * {@code CART_PAGE_1} and up; following page changes is grm-1.12.10. Each start address that the
+ * {@code CART_PAGE_B1} and up, as {@code machines/ti994a-paged16k.yaml} says. When every page begins with
+ * the same 4K, as in Extended BASIC, only the 4K at &gt;7000 is switched ({@code ti994a-paged12k.yaml}).
+ * {@link TiPageSwitchAnalyzer} and {@link TiBankingAnalyzer} follow the page changes. Each start address that the
  * header or the entry table gives becomes a function: see {@link TiCartridge}.
  * <p>
  * A cartridge's GROM is found and reported, with the programs its header lists, but not loaded: GROM
@@ -353,11 +356,11 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			MemoryBlock first = program.getMemory().getBlock(base.getAddress(TiCartridge.BASE));
 			first.setName(HOME_BLOCK);
 			first.setComment(rom.pages() > 1 ? "cartridge ROM, page 0 of " + rom.pages() : "cartridge ROM");
-			for (int page = 1; page < rom.pages(); page++) {
-				addPage(program, base, page, rom.pages());
+			if (rom.pages() > 1) {
+				addPages(program, base, rom);
 			}
 			applySymbolSets(program, base, map, settings, log);
-			markEntries(program, base, rom, log);
+			markEntries(program, rom, log);
 			describe(program, parsed, log);
 			saveRomPreferences(settings);
 		}
@@ -374,17 +377,35 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 		}
 	}
 
-	private static String pageName(int page) {
-		return page == 0 ? HOME_BLOCK : "CART_PAGE_" + page;
+	private void addPages(Program program, AddressSpace base, TiCartridge rom) throws Exception {
+		boolean half = rom.sameLowerHalf();
+		if (half) {
+			Address middle = base.getAddress(TiCartridge.BASE + TiCartridge.PAGE / 2);
+			MemoryBlock first = program.getMemory().getBlock(HOME_BLOCK);
+			String comment = first.getComment();
+			program.getMemory().split(first, middle);
+			first.setComment("cartridge ROM, the same in every page");
+			MemoryBlock upper = program.getMemory().getBlock(middle);
+			upper.setName(TiPages.WINDOW);
+			upper.setComment(comment);
+		}
+		for (int page = 1; page < rom.pages(); page++) {
+			addPage(program, base, page, rom.pages(), half ? TiCartridge.PAGE / 2 : 0);
+		}
+		// The regions and symbols are those of MAP_PATH; only the cartridge differs.
+		program.getOptions(Program.PROGRAM_INFO)
+				.setString(DescriptorHints.MAP_PATH_PROPERTY, half ? TiPages.MAP_12K : TiPages.MAP_16K);
 	}
 
-	private void addPage(Program program, AddressSpace base, int page, int pages) throws Exception {
+	private void addPage(Program program, AddressSpace base, int page, int pages, int skip)
+			throws Exception {
 		// buildImage stores the program file before any ROM image.
 		FileBytes bytes = program.getMemory().getAllFileBytes().get(0);
-		AddressSpace space = program.createOverlaySpace(pageName(page), base);
+		String name = TiPages.overlay(page);
+		AddressSpace space = program.createOverlaySpace(name, base);
 		MemoryBlock block = program.getMemory()
-				.createInitializedBlock(pageName(page), space.getAddressInThisSpaceOnly(TiCartridge.BASE),
-					bytes, (long) page * TiCartridge.PAGE, TiCartridge.PAGE, false);
+				.createInitializedBlock(name, space.getAddressInThisSpaceOnly(TiCartridge.BASE + skip),
+					bytes, (long) page * TiCartridge.PAGE + skip, TiCartridge.PAGE - skip, false);
 		block.setPermissions(true, false, true);
 		block.setComment("cartridge ROM, page " + page + " of " + pages);
 		block.setSourceName(LOADER_NAME);
@@ -397,12 +418,13 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 		return all;
 	}
 
-	private static void markEntries(Program program, AddressSpace base, TiCartridge rom,
-			MessageLog log) {
+	private static void markEntries(Program program, TiCartridge rom, MessageLog log) {
 		for (TiCartridge.Entry e : entries(rom)) {
-			AddressSpace space = e.page() == 0 ? base
-					: program.getAddressFactory().getAddressSpace(pageName(e.page()));
-			Address at = space.getAddress(e.start());
+			// An address below the switched 4K is one in the default space, for an overlay too.
+			Address at = TiPages.space(program, e.page()).getAddress(e.start());
+			if (e.page() > 0 && !at.getAddressSpace().isOverlaySpace()) {
+				continue; // page 0 has the same list
+			}
 			var bookmarks = program.getBookmarkManager();
 			var earlier = bookmarks.getBookmark(at, BookmarkType.INFO, BOOKMARK_CATEGORY);
 			String text = String.format(Locale.ROOT, "%s, from >%04X", e.describe(), e.at());
@@ -434,8 +456,8 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 				"code. A GROM program or another page may start it.");
 		}
 		if (rom.pages() > 1) {
-			log.appendMsg("Pages 1 to " + (rom.pages() - 1) + " are overlays (" + pageName(1) +
-				" and up). Which page a program selects is not followed yet (grm-1.12.10).");
+			log.appendMsg("Pages 1 to " + (rom.pages() - 1) + " are overlays (" + TiPages.overlay(1) +
+				" and up)" + (rom.sameLowerHalf() ? ", and all pages have the same 4K at >6000" : "") + ".");
 		}
 		if (parsed.grom() != null) {
 			String programs = TiCartridge.gromPrograms(parsed.grom())

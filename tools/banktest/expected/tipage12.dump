@@ -1,0 +1,42 @@
+FORMAT TI-99/4A Cartridge language=TMS9900:BE:16:retro map=machines/ti994a-paged12k.map
+CARTRIDGE raw dump, and page 1 from tipage12.d; 2 pages; page 0 program "HALF" >6100; page 1 program "HALF" >6100
+GROM <none>
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-6fff overlay=false init=true
+MAP CART_PAGE 7000-7fff overlay=false init=true
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM a000-ffff overlay=false init=false
+MAP CART_PAGE_B1 7000-7fff overlay=true init=true
+MARK 6100 Info program "HALF" >6100, from >6010
+FUNC 6100 HALF [[6100, 6129]]
+FUNC 6180 FUN_6180 [[6180, 6185]]
+FUNC 6190 FUN_6190 [[6190, 6195]]
+FUNC 61c0 FUN_61c0 [[61c0, 61c7]]
+FUNC 7100 FUN_7100 [[7100, 7103]]
+FUNC 7120 FUN_7120 [[7120, 7123]]
+FUNC 7140 FUN_7140 [[7140, 7143]]
+FUNC CART_PAGE_B1::7100 FUN_CART_PAGE_B1__7100 [[CART_PAGE_B1::7100, CART_PAGE_B1::7103]]
+FUNC CART_PAGE_B1::7120 FUN_CART_PAGE_B1__7120 [[CART_PAGE_B1::7120, CART_PAGE_B1::7123]]
+FLOW 6104 UNCONDITIONAL_CALL 7100*
+FLOW 6108 UNCONDITIONAL_CALL 61c0*
+FLOW 610c ; bank -> 1 (page=1)
+FLOW 6110 UNCONDITIONAL_CALL CART_PAGE_B1::7100*
+FLOW 6114 UNCONDITIONAL_CALL 61c0*
+FLOW 6118 UNCONDITIONAL_CALL 6180* ; bank -> 0 (page=0) via FUN_6180
+FLOW 611c UNCONDITIONAL_CALL 7120*
+FLOW 6120 UNCONDITIONAL_CALL 6190* ; bank -> 63 (page=63 (wraps to 1)) via FUN_6190
+FLOW 6124 UNCONDITIONAL_CALL CART_PAGE_B1::7120*
+FLOW 6128 UNCONDITIONAL_JUMP 6128*
+FLOW 6180 ; bank -> 0 (page=0)
+FLOW 6190 ; bank -> 63 (page=63 (wraps to 1))
+FLOW 61c2 UNCONDITIONAL_CALL 7140*

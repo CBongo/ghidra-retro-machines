@@ -1,4 +1,4 @@
-FORMAT TI-99/4A Cartridge language=TMS9900:BE:16:retro map=machines/ti994a.map
+FORMAT TI-99/4A Cartridge language=TMS9900:BE:16:retro map=machines/ti994a-paged16k.map
 CARTRIDGE package, board type paged; 2 pages; page 1 program "PAGE ONE" >6100; page 0 XML >70 >6100; page 0 XML >71 >6120
 GROM the package, 6144 bytes, programs "TABLE GAME"
 MAP CONSOLE_ROM 0000-1fff overlay=false init=false
@@ -15,10 +15,10 @@ MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
 MAP GROM_READ_PORT 9800-9bff overlay=false init=false
 MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
 MAP HIGH_RAM a000-ffff overlay=false init=false
-MAP CART_PAGE_1 6000-7fff overlay=true init=true
-MARK CART_PAGE_1::6100 Info program "PAGE ONE" >6100, from >6010
+MAP CART_PAGE_B1 6000-7fff overlay=true init=true
+MARK CART_PAGE_B1::6100 Info program "PAGE ONE" >6100, from >6010
 MARK 6100 Info XML >70 >6100, from >6010
 MARK 6120 Info XML >71 >6120, from >6012
 FUNC 6100 XML_70 [[6100, 6103]]
 FUNC 6120 XML_71 [[6120, 6123]]
-FUNC CART_PAGE_1::6100 PAGE_ONE [[CART_PAGE_1::6100, CART_PAGE_1::6109]]
+FUNC CART_PAGE_B1::6100 PAGE_ONE [[CART_PAGE_B1::6100, CART_PAGE_B1::6109]]

@@ -329,9 +329,9 @@ banking:
       sets: [LORAM, HIRAM, CHAREN]
 ```
 
-The strategy vocabulary (vision doc §5.2) is deliberately small: `register-write`, `soft-switch`,
+The strategy vocabulary (vision doc §5.2) is deliberately small: `register-write`, `soft-switch`, `address-latch`,
 `memory-latch`, `select-data`, `serial-shift`, `io-port`, `mode-register`.
-`register-write`, `soft-switch` (bead `grm-1.10.8`), `memory-latch`, `select-data` (bead `grm-6a7.1`), and `serial-shift`
+`register-write`, `soft-switch` (bead `grm-1.10.8`), `address-latch` (bead `grm-1.12.10`), `memory-latch`, `select-data` (bead `grm-6a7.1`), and `serial-shift`
 (bead `grm-hsv.1`) are implemented today — MMC1 and MMC3 both fold their mode bit into
 an existing mechanism's recovered byte rather than needing a standalone
 `mode-register` instance (see "Mechanisms" detail in `docs/MAP_FORMAT.md`); `io-port`
@@ -369,6 +369,11 @@ the emulators-as-oracle principle.
   `apple2-common.yaml`, `INTCXROM`/`SLOTC3ROM` in `apple2e-slots.yaml`) because each `sets` list
   must be a contiguous bit run. Not tracked yet: `PAGE2`/`HIRES`, `INTC8ROM`, the IIc `$C028`
   toggle.
+- **`address-latch`**: a store anywhere in a range sets the bank from a field of the *address*;
+  the value is ignored (TI-99/4A cartridges: a write to `>6002` gives page 1). Params: `start`/`end`
+  (the range), `shift` and `mask`: the bank is `(address >> shift) & mask`. `soft-switch` is for
+  unrelated single addresses, `memory-latch` for a bank in the value. The store is recognized by
+  p-code, so this works for every CPU, but only when the address is fixed in the instruction.
 - **`memory-latch`** — a store *anywhere* in a range latches the bank; the write hits a
   mapper register, not the ROM at that address (NES discrete mappers; GB MBC and SMS
   are the same shape). Params: `start`/`end` (the latch range), `mask` and `shift`

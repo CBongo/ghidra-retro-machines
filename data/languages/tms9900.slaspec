@@ -66,6 +66,8 @@ define context contextreg
 	sabx  = (3,7)  noflow
 	darx  = (9,12) noflow
 	dabx  = (9,13) noflow
+	# This store puts another ROM page under the program counter (see GO).
+	page  = (14,14) noflow
 	cwp   = (16,31)
 	cr0 = (32,32) noflow
 	cr1 = (33,33) noflow
@@ -320,8 +322,15 @@ macro unpackStatus(st) {
 :CB SB,DB   is op3=0x9 ... & SB ... & DB { build SB; local t:1 = SB; build DB; local u:1 = DB; compare(t, u); parity(t); }
 :A SW,DW    is op3=0xA ... & SW ... & DW { build SW; local t:2 = SW; build DW; local u:2 = DW; addFlags(u, t); u = u + t; DW = u; compareZero(u); }
 :AB SB,DB   is op3=0xB ... & SB ... & DB { build SB; local t:1 = SB; build DB; local u:1 = DB; addFlags(u, t); u = u + t; DB = u; compareZero(u); parity(u); }
-:MOV SW,DW  is op3=0xC ... & SW ... & DW { build SW; local t:2 = SW; build DW; DW = t; compareZero(t); }
-:MOVB SB,DB is op3=0xD ... & SB ... & DB { build SB; local t:1 = SB; build DB; DB = t; compareZero(t); parity(t); }
+# Cartridge ROM is switched by writing to it (grm-1.12.10). When the code that does it is itself in the
+# page that goes away, the next instruction comes from the new page, which is another address space.
+# The only flow the decompiler follows there is a call, so the store ends with one:
+# TiPageSwitchAnalyzer sets the bit and the reference that gives the call its target.
+GO: is page=0 { }
+GO: is page=1 { call [PC]; return [PC]; }
+
+:MOV SW,DW  is (op3=0xC & GO) ... & SW ... & DW { build SW; local t:2 = SW; build DW; DW = t; compareZero(t); build GO; }
+:MOVB SB,DB is (op3=0xD & GO) ... & SB ... & DB { build SB; local t:1 = SB; build DB; DB = t; compareZero(t); parity(t); build GO; }
 :SOC SW,DW  is op3=0xE ... & SW ... & DW { build SW; local t:2 = SW; build DW; t = DW | t; DW = t; compareZero(t); }
 :SOCB SB,DB is op3=0xF ... & SB ... & DB { build SB; local t:1 = SB; build DB; t = DB | t; DB = t; compareZero(t); parity(t); }
 
@@ -406,7 +415,7 @@ CBIT: cdisp is cdisp & CRUB { local bit:2 = ((CRUB >> 1) + cdisp) & 0xfff; expor
 # One general operand
 # ---------------------------------------------------------------------------------------------
 
-:CLR SW  is op10=0x013 ... & SW { SW = 0; }
+:CLR SW  is (op10=0x013 & GO) ... & SW { build SW; SW = 0; build GO; }
 :NEG SW  is op10=0x014 ... & SW { local t:2 = SW; C = t == 0; OV = t == 0x8000; t = -t; SW = t; compareZero(t); }
 :INV SW  is op10=0x015 ... & SW { local t:2 = ~SW; SW = t; compareZero(t); }
 :INC SW  is op10=0x016 ... & SW { local t:2 = SW; addFlags(t, 1); t = t + 1; SW = t; compareZero(t); }
@@ -414,7 +423,7 @@ CBIT: cdisp is cdisp & CRUB { local bit:2 = ((CRUB >> 1) + cdisp) & 0xfff; expor
 :DEC SW  is op10=0x018 ... & SW { local t:2 = SW; subFlags(t, 1); t = t - 1; SW = t; compareZero(t); }
 :DECT SW is op10=0x019 ... & SW { local t:2 = SW; subFlags(t, 2); t = t - 2; SW = t; compareZero(t); }
 :SWPB SW is op10=0x01B ... & SW { local t:2 = SW; SW = (t << 8) | (t >> 8); }
-:SETO SW is op10=0x01C ... & SW { SW = 0xffff; }
+:SETO SW is (op10=0x01C & GO) ... & SW { build SW; SW = 0xffff; build GO; }
 # The status describes the value before, not the result.
 :ABS SW  is op10=0x01D ... & SW {
 	local t:2 = SW;

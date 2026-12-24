@@ -282,9 +282,8 @@ optional — a bankless board like NES NROM has none). When present:
   a single optional `mechanism`) because boards can have several — MMC3 has a
   select-data register pair *and* a mode bit in the same physical register. Each entry:
   `strategy` (which analyzer strategy class interprets it: `register-write`,
-  `memory-latch`, `select-data`, `serial-shift`, `io-port`, `mode-register` —
-  `register-write`, `memory-latch`, `select-data`, and `serial-shift` are implemented
-  today; the rest belong to later milestones), `params` (strategy-specific, passed through from the YAML
+  `soft-switch`, `address-latch`, `memory-latch`, `select-data`, `serial-shift`, `io-port`,
+  `mode-register`; the last two are not implemented yet), `params` (strategy-specific, passed through from the YAML
   with numbers normalized to decimal ints and map keys stringified), and `sets` (which
   `state` fields this mechanism feeds, validated at compile time). For C64's
   register-write, `params.address`/`params.mask` mean: the state changes when the CPU

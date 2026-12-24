@@ -41,6 +41,7 @@ src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis
 data/languages/tms9900.slaspec	ti99 ti99-grom
 data/languages/gpl.slaspec	ti99 ti99-grom
 machines/ti994a.yaml	ti99 ti99-grom
+machines/fragments/ti994a-common.yaml	ti99 ti99-grom
 src/main/java/retromachines/ti99/TiCartridgeLoader.java	ti99 ti99-grom
 tools/banktest/realrom/manifest-ti99.tsv	ti99
 tools/banktest/dump/TiRealRomDump.java	ti99

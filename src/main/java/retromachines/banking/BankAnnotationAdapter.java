@@ -2168,6 +2168,9 @@ public final class BankAnnotationAdapter {
 		MemoryBlock ownBlock = own.isOverlaySpace()
 				? instr.getProgram().getMemory().getBlock(instr.getMinAddress()) : null;
 		for (Reference ref : instr.getReferencesFrom()) {
+			if (RefType.CALL_OVERRIDE_UNCONDITIONAL.equals(ref.getReferenceType())) {
+				continue; // states where the flow goes, in which page too (grm-1.12.10)
+			}
 			Address to = ref.getToAddress();
 			AddressSpace space = to.getAddressSpace();
 			Seed seed = new Seed(ref.getOperandIndex(), to.getOffset(), ref.getReferenceType());

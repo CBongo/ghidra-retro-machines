@@ -16,6 +16,10 @@ Usage: mkticarttest.py <output-dir>
   - tihelper.bin  helper routines that set the video address: BL with R0, with words after the call, and
                   BLWP; each called with a constant and without (grm-1.12.24)
   - tihook.bin    the interrupt hook >83C4: set to a constant, to a value from RAM, and to 0 (grm-1.12.15)
+  - tipage16.bin  two 8K pages: code that switches the page it is in, and goes on in the other one; and a
+                  routine kept in both pages, which switches and switches back (grm-1.12.10)
+  - tipage12.c/.d  the same 4K in both pages and 4K that is switched: calls to >7000 after a store, after a
+                  routine that switches, and from a place that both pages reach (grm-1.12.10)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
   - tigrom.g/.c   a GROM of two chips, imported by itself: programs, a subprogram, and GPL code with a call,
@@ -159,6 +163,44 @@ def hook():
     })
 
 
+def paged16():
+    both = {0x6200: "07207ffe" + "0694" + "07207ffc" + RT}  # SETO @>7FFE / BL *R4 / SETO @>7FFC / B *R11
+    first = image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "PAGED"),
+        0x6100: LWPI + "04e06002" + "06a07000"    # CLR @>6002 / >6108 not run: BL @>7000
+                + "00000000" + "06a06200" + STOP,  # >6110 BL @>6200 / JMP
+        0x7000: "04c1" + RT,
+        0x7100: "0581" + RT,
+        **both,
+    })
+    second = image(0x2000, {
+        0x6108: "06a07100" + "d80b6000" + STOP,   # BL @>7100 / MOVB R11,@>6000 / not run
+        0x7100: "0702" + RT,                      # SETO R2
+        **both,
+    })
+    return first + second
+
+
+def paged12(second):
+    fixed = {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "HALF"),
+        0x6100: LWPI + "06a07100"                 # >6104 BL @>7100: page 0
+                + "06a061c0"                      # >6108 BL @>61C0 in page 0
+                + "04e06002" + "06a07100"         # CLR @>6002 / >6110 BL @>7100: page 1
+                + "06a061c0"                      # >6114 BL @>61C0 in page 1
+                + "06a06180" + "06a07120"         # BL @>6180: page 0 / >611C BL @>7120
+                + "06a06190" + "06a07120" + STOP,  # BL @>6190: page 1 / >6124 BL @>7120
+        0x6180: "04e06000" + RT,
+        0x6190: "d80b7ffe" + RT,                  # MOVB R11,@>7FFE
+        0x61C0: "c28b" + "06a07140" + "045a",     # MOV R11,R10 / >61C2 BL @>7140 / B *R10
+    }
+    page = {0x7100: "04c1", 0x7120: "0581", 0x7140: "0601"} if not second else {
+        0x7100: "0702", 0x7120: "0582", 0x7140: "0602"}
+    return image(0x2000, {**fixed, **{at: code + RT for at, code in page.items()}})
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -245,6 +287,9 @@ def main():
     bankgen.write_bytes(outdir, "tiports.bin", ports())
     bankgen.write_bytes(outdir, "tihelper.bin", helper())
     bankgen.write_bytes(outdir, "tihook.bin", hook())
+    bankgen.write_bytes(outdir, "tipage16.bin", paged16())
+    bankgen.write_bytes(outdir, "tipage12.c", paged12(False))
+    bankgen.write_bytes(outdir, "tipage12.d", paged12(True))
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())

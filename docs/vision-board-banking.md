@@ -197,6 +197,7 @@ discoverable via ClassSearcher like analyzers):
 |---|---|---|
 | `register-write` | Store to fixed address; value (masked) is the state | C64 $01, Spectrum $7FFD* |
 | `soft-switch` | The ADDRESS accessed (read, write or either) is the state; the value is ignored. Indexed forms are never switches | Apple II IIe/IIc language card and $C000-$C00B switches (grm-1.10.8) |
+| `address-latch` | Store anywhere in a range; a field of the ADDRESS is the state, the value is ignored | TI-99/4A paged cartridges (grm-1.12.10) |
 | `memory-latch` | Store anywhere in a range; written value (or a field of it) is the state; optional bus-conflict rule (value AND ROM byte) | UxROM, AxROM, CNROM, GxROM, BNROM, GB MBC coarse regs, SMS $FFFC-$FFFF |
 | `select-data` | Two addresses: one selects a target state field, the other writes it | MMC3 ($8000/$8001), MMC5 in part, VRC parts |
 | `serial-shift` | N sequential writes deliver value bit-at-a-time; a reset condition aborts | MMC1 |

@@ -1,0 +1,150 @@
+# TI-99/4A with the 32K memory expansion: memory map, ports, scratchpad cells, vectors, CRU bits.
+# Bead grm-1.12.4; design in docs/ti994a-memory-map.md, section 4.
+#
+# Everything but the cartridge ROM at >6000-7FFF, which the including descriptor gives.
+#
+# This is the CPU's memory only. GROM and video RAM are behind ports and are not mapped here. No ROM is
+# shipped.
+#
+# Sources. EA: Texas Instruments, TI-99/4A Editor/Assembler manual: 16.3-16.5 (ports), 24.2 (memory),
+# 24.3.1 (scratchpad), 24.3.2 (CRU), 24.3.3 (interrupts). MAME: ti/ti99_4x.cpp and
+# bus/ti99/internal/datamux.cpp (address decoding, TMS9901 pins). ROM: read from the code of a
+# TI-99/4A console ROM, at the address given.
+
+memory:
+  regions:
+    - { name: CONSOLE_ROM, start: 0x0000, end: 0x1FFF, kind: rom, image: console, comment: "console ROM: vectors, GPL interpreter, keyboard scan, floating point (EA 24.2)" }
+    - { name: LOW_RAM, start: 0x2000, end: 0x3FFF, kind: ram, comment: "memory expansion, low 8K (EA 24.2)" }
+    - { name: CARD_ROM, start: 0x4000, end: 0x5FFF, kind: rom, image: disk, comment: "ROM of the one peripheral card whose CRU bit 0 is on (EA 24.3.2)" }
+    # Only the low 8 address bits of the scratchpad are decoded (MAME datamux).
+    - { name: SCRATCHPAD_MIRROR, start: 0x8000, end: 0x82FF, kind: ram, comment: "the scratchpad three times more: >8000, >8100 and >8200 are >8300" }
+    - { name: SCRATCHPAD, start: 0x8300, end: 0x83FF, kind: ram, comment: "the only RAM on the CPU's 16-bit bus; the console uses >8370-83FF" }
+    # Each port repeats every 4 bytes through its 1K block, at even addresses (MAME datamux).
+    - { name: SOUND_PORT,        start: 0x8400, end: 0x87FF, kind: io, comment: "TMS9919 sound generator, write only" }
+    - { name: VDP_READ_PORT,     start: 0x8800, end: 0x8BFF, kind: io, comment: "TMS9918A video processor, read" }
+    - { name: VDP_WRITE_PORT,    start: 0x8C00, end: 0x8FFF, kind: io, comment: "TMS9918A video processor, write" }
+    - { name: SPEECH_READ_PORT,  start: 0x9000, end: 0x93FF, kind: io, comment: "speech synthesizer, read" }
+    - { name: SPEECH_WRITE_PORT, start: 0x9400, end: 0x97FF, kind: io, comment: "speech synthesizer, write" }
+    - { name: GROM_READ_PORT,    start: 0x9800, end: 0x9BFF, kind: io, comment: "GROM, read" }
+    - { name: GROM_WRITE_PORT,   start: 0x9C00, end: 0x9FFF, kind: io, comment: "GROM, write" }
+    - { name: HIGH_RAM, start: 0xA000, end: 0xFFFF, kind: ram, comment: "memory expansion, high 24K (EA 24.2); the LOAD vector is its last 4 bytes" }
+
+rom_images:
+  # The dump MAME uses is two 4K halves, even bytes (994a_rom_hb.u610) and odd bytes
+  # (994a_rom_lb.u611). This slot takes the 8K they make when interleaved.
+  console:
+    size: 0x2000
+    occupant: CONSOLE_ROM
+  # DSR ROM of the TI disk controller card; optional.
+  disk:
+    size: 0x2000
+    occupant: CARD_ROM
+
+symbols:
+  # Each vector is two words: the new workspace pointer, then the new program counter.
+  - set: ti-vectors
+    default: on
+    provenance: "TI-99/4A Editor/Assembler manual 24.3.3 and the XOP instruction; TMS 9900 data manual (vector layout)"
+    inline:
+      - { addr: 0x0000, name: RESET_WP, kind: vector, comment: "reset: workspace pointer" }
+      - { addr: 0x0002, name: RESET_PC, kind: vector, comment: "reset: entry" }
+      - { addr: 0x0004, name: INT1_WP,  kind: vector, comment: "interrupt level 1, the only one wired: workspace pointer" }
+      - { addr: 0x0006, name: INT1_PC,  kind: vector, comment: "interrupt level 1: entry" }
+      - { addr: 0x0040, name: XOP0_WP,  kind: vector, comment: "XOP 0: workspace pointer" }
+      - { addr: 0x0042, name: XOP0_PC,  kind: vector, comment: "XOP 0: entry" }
+      - { addr: 0x0044, name: XOP1_WP,  kind: vector, comment: "XOP 1: workspace pointer; >FFD8, in the expansion RAM, on some consoles" }
+      - { addr: 0x0046, name: XOP1_PC,  kind: vector, comment: "XOP 1: entry; >FFF8 on some consoles" }
+      - { addr: 0x0048, name: XOP2_WP,  kind: vector, comment: "XOP 2: workspace pointer" }
+      - { addr: 0x004A, name: XOP2_PC,  kind: vector, comment: "XOP 2: entry" }
+      - { addr: 0xFFFC, name: LOAD_WP,  kind: vector, comment: "LOAD (a non-maskable interrupt): workspace pointer" }
+      - { addr: 0xFFFE, name: LOAD_PC,  kind: vector, comment: "LOAD: entry" }
+
+  # The video and GROM names are the ones the Editor/Assembler predefines (EA 16.3-16.5); it has none
+  # for sound and speech. Every port is one byte wide.
+  - set: ti-ports
+    default: on
+    provenance: "TI-99/4A Editor/Assembler manual 16.3-16.5 (video and GROM) and 24.2 (sound and speech); addresses agree with MAME bus/ti99/internal/datamux.cpp"
+    inline:
+      - { addr: 0x8400, name: SOUND,  kind: register, comment: "sound generator, write" }
+      - { addr: 0x8800, name: VDPRD,  kind: register, comment: "video RAM data, read; the address counts up" }
+      - { addr: 0x8802, name: VDPSTA, kind: register, comment: "video status, read; reading it clears the interrupt" }
+      - { addr: 0x8C00, name: VDPWD,  kind: register, comment: "video RAM data, write; the address counts up" }
+      - { addr: 0x8C02, name: VDPWA,  kind: register, comment: "video address, write, low byte first; >4000 added to write RAM, >8000 to load a register" }
+      - { addr: 0x9000, name: SPCHRD, kind: register, comment: "speech synthesizer, read" }
+      - { addr: 0x9400, name: SPCHWT, kind: register, comment: "speech synthesizer, write" }
+      - { addr: 0x9800, name: GRMRD,  kind: register, comment: "GROM data, read; the address counts up" }
+      - { addr: 0x9802, name: GRMRA,  kind: register, comment: "GROM address, read, high byte first" }
+      - { addr: 0x9C00, name: GRMWD,  kind: register, comment: "GROM data, write (GRAM only)" }
+      - { addr: 0x9C02, name: GRMWA,  kind: register, comment: "GROM address, write, high byte first" }
+
+  # The cells the console itself uses. The floating point and DSR areas below >8370, which programs
+  # reuse, are left to grm-1.12.12.
+  - set: ti-scratchpad
+    default: on
+    provenance: "TI-99/4A Editor/Assembler manual 24.3.1; each address also read from the console ROM's code"
+    inline:
+      # GPL status block, >8370-837F.
+      - { addr: 0x8370, name: VDP_TOP,        kind: label, comment: "highest free address of video RAM" }
+      - { addr: 0x8372, name: GPL_DATA_SP,    kind: label, comment: "low byte of the GPL data stack pointer; the high byte is >83" }
+      - { addr: 0x8373, name: GPL_SUB_SP,     kind: label, comment: "low byte of the GPL subroutine stack pointer; the high byte is >83" }
+      - { addr: 0x8374, name: KEY_UNIT,       kind: label, comment: "keyboard to scan: 0 = as last time, 1 and 2 = left and right half with joystick" }
+      - { addr: 0x8375, name: KEY_CODE,       kind: label, comment: "key found by the keyboard scan; >FF = none" }
+      # Console GROM table >16E0 holds the pairs the scan stores (ROM >0322): up is 04 00.
+      - { addr: 0x8376, name: JOY_Y,          kind: label, comment: "joystick: >04 up, >FC down, 0 centre" }
+      - { addr: 0x8377, name: JOY_X,          kind: label, comment: "joystick: >04 right, >FC left, 0 centre" }
+      - { addr: 0x8378, name: RANDOM_NUMBER,  kind: label, comment: "result of the GPL RAND instruction" }
+      - { addr: 0x8379, name: VDP_TIMER,      kind: label, comment: "goes up at every video interrupt (ROM >0AAC)" }
+      - { addr: 0x837A, name: SPRITES_MOVING, kind: label, comment: "number of sprites the interrupt routine moves; 0 = none" }
+      - { addr: 0x837B, name: VDP_STATUS_COPY, kind: label, comment: "VDPSTA as the interrupt routine read it (ROM >0A84)" }
+      - { addr: 0x837C, name: GPL_STATUS,     kind: label, comment: "GPL status: >80 high, >40 greater, >20 condition (new key, no such file), >10 carry, >08 overflow" }
+      - { addr: 0x837D, name: SCREEN_CHAR,    kind: label, comment: "a GPL store here also writes the screen at SCREEN_ROW, SCREEN_COLUMN" }
+      - { addr: 0x837E, name: SCREEN_ROW,     kind: label }
+      - { addr: 0x837F, name: SCREEN_COLUMN,  kind: label }
+      # Interrupt workspace, >83C0-83DF: the interrupt routine runs with these cells as R0-R15.
+      - { addr: 0x83C0, name: RANDOM_SEED,    kind: label, comment: "word" }
+      - { addr: 0x83C2, name: INT_FLAGS,      kind: label, comment: "switches off parts of the video interrupt: >80 all, >40 sprite motion, >20 sound list, >10 QUIT key (ROM >094C)" }
+      - { addr: 0x83C4, name: USER_INT_HOOK,  kind: label, comment: "routine called at every video interrupt with BL; 0 = none (ROM >0AB0)" }
+      - { addr: 0x83C6, name: KEY_DEBOUNCE,   kind: label, comment: "keyboard scan state, up to >83CB" }
+      - { addr: 0x83CC, name: SOUND_LIST,     kind: label, comment: "address of the sound list being played" }
+      - { addr: 0x83CE, name: SOUND_COUNT,    kind: label, comment: "video interrupts until the next sound list entry; 0 = not playing" }
+      - { addr: 0x83D0, name: SEARCH_CRU,     kind: label, comment: "card or cartridge search: CRU address reached (ROM >0AC2)" }
+      - { addr: 0x83D2, name: SEARCH_ENTRY,   kind: label, comment: "card or cartridge search: list entry reached" }
+      - { addr: 0x83D4, name: VDP_R1_COPY,    kind: label, comment: "copy of video register 1, used to turn the screen back on" }
+      # The manual says it counts down. The ROM adds 2 (INCT R11, >0A8E) and blanks the screen at 0.
+      - { addr: 0x83D6, name: SCREEN_TIMEOUT, kind: label, comment: "counts up by 2 at every video interrupt; the screen goes blank at 0" }
+      - { addr: 0x83D8, name: SCAN_RETURN,    kind: label, comment: "R11 saved by the keyboard scan (ROM >02B2)" }
+      - { addr: 0x83E0, name: GPLWS,          kind: label, comment: "R0-R15 of the console routines: R13 = GROM read port, R14 = system flags, R15 = VDPWA (ROM >0024)" }
+
+types:
+  # A CRU bit is not a memory address, so the names are an enum: a value is the bit number, half of
+  # what R12 holds. TMS9901 bits: EA 24.3.3, pins as in MAME ti99_4x.cpp; keyboard lines read 0 when
+  # a key is down. Card bases: EA 24.3.2; bit 0 of a card puts its ROM at >4000.
+  - name: TI_CRU_BIT
+    kind: enum
+    size: 2
+    comment: "TI-99/4A CRU bit numbers (R12 / 2 + displacement)"
+    values:
+      - { value: 0,  name: TIMER_MODE,     comment: "0: bits 1-15 are interrupts; 1: they are the timer" }
+      - { value: 1,  name: INT_EXTERNAL,   comment: "interrupt from a peripheral card" }
+      - { value: 2,  name: INT_VDP,        comment: "video interrupt" }
+      - { value: 3,  name: KEY_LINE_3,     comment: "keyboard line: = and others; joystick fire" }
+      - { value: 4,  name: KEY_LINE_4,     comment: "keyboard line: space and others; joystick left" }
+      - { value: 5,  name: KEY_LINE_5,     comment: "keyboard line: ENTER and others; joystick right" }
+      - { value: 6,  name: KEY_LINE_6,     comment: "keyboard line: 0 and others; joystick down" }
+      - { value: 7,  name: KEY_LINE_7,     comment: "keyboard line: FCTN and others; joystick up, ALPHA LOCK" }
+      - { value: 8,  name: KEY_LINE_8,     comment: "keyboard line: SHIFT and others" }
+      - { value: 9,  name: KEY_LINE_9,     comment: "keyboard line: CTRL and others" }
+      - { value: 10, name: KEY_LINE_10,    comment: "keyboard line: Z and others" }
+      - { value: 18, name: KEY_COLUMN_0,   comment: "keyboard column, low bit; columns 6 and 7 are the joysticks" }
+      - { value: 19, name: KEY_COLUMN_1,   comment: "keyboard column, middle bit" }
+      - { value: 20, name: KEY_COLUMN_2,   comment: "keyboard column, high bit" }
+      - { value: 21, name: ALPHA_LOCK,     comment: "0 to read ALPHA LOCK on bit 7" }
+      - { value: 22, name: CASSETTE_1_MOTOR }
+      - { value: 23, name: CASSETTE_2_MOTOR }
+      - { value: 24, name: AUDIO_GATE,     comment: "cassette sound to the speaker" }
+      - { value: 25, name: CASSETTE_OUT }
+      - { value: 27, name: CASSETTE_IN }
+      - { value: 0x880, name: DISK_CARD_ROM,    comment: "CRU >1100: disk controller" }
+      - { value: 0x980, name: RS232_1_CARD_ROM, comment: "CRU >1300: RS232, ports 1 and 2" }
+      - { value: 0xA80, name: RS232_2_CARD_ROM, comment: "CRU >1500: RS232, ports 3 and 4" }
+      - { value: 0xF80, name: PCODE_CARD_ROM,   comment: "CRU >1F00: P-code card" }

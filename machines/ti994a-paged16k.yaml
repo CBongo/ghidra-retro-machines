@@ -1,0 +1,37 @@
+# TI-99/4A with a cartridge whose ROM is switched 8K at a time. Bead grm-1.12.10; board types in
+# docs/ti994a-memory-map.md, section 5 (paged16k, and gromemu with more pages).
+
+schema: 2
+
+include: fragments/ti994a-common.yaml
+
+system:
+  id: ti994a-paged16k
+  name: TI-99/4A with a paged cartridge ROM
+  runtime_code: expected
+  cpu:
+    language: "TMS9900:BE:16:retro"
+
+physical:
+  - { name: CART, image: cart_rom }   # 8K steps, as TiCartridge holds them
+
+memory:
+  windows:
+    - name: CART_PAGE
+      start: 0x6000
+      end: 0x7FFF
+      maps: CART[page * 0x2000]
+      on_write: mechanism
+
+banking:
+  state:
+    - { name: page, bits: 6 }
+  # Address lines A14, A13 and up pick the page, whatever is written. A board with fewer pages leaves the
+  # higher ones unconnected: >7FFE gives page 1 of 2.
+  bank_wrap: image
+  mechanisms:
+    - strategy: address-latch
+      params: { start: 0x6000, end: 0x7FFF, shift: 1, mask: 0x3F }
+      sets: [page]
+  # MAME starts these boards in page 0 (bus/ti99/gromport/cartridges.cpp).
+  initial_state: { page: 0 }

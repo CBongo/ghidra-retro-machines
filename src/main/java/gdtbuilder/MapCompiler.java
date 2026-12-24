@@ -1461,7 +1461,8 @@ public class MapCompiler {
 	 * {@code MemoryLatchBankSwitchStrategy}, {@code select-data} ->
 	 * {@code SelectDataBankSwitchStrategy}, {@code serial-shift} ->
 	 * {@code SerialShiftBankSwitchStrategy}, {@code soft-switch} ->
-	 * {@code SoftSwitchBankSwitchStrategy}. {@link #DEFERRED_STRATEGIES} are deliberate
+	 * {@code SoftSwitchBankSwitchStrategy}, {@code address-latch} ->
+	 * {@code AddressLatchBankSwitchStrategy}. {@link #DEFERRED_STRATEGIES} are deliberate
 	 * schema-valid placeholders (docs/SCHEMA.md, docs/MAP_FORMAT.md) with no analyzer support
 	 * yet -- accepted here (not rejected), but flagged with a build-time note, since a
 	 * descriptor is entitled to declare a mechanism ahead of its implementation without that
@@ -1471,7 +1472,8 @@ public class MapCompiler {
 	// asserts every shipped BankSwitchStrategy.strategyName() is accounted for here, to
 	// notice drift between this set and src/main/java/retromachines.
 	static final Set<String> IMPLEMENTED_STRATEGIES =
-		Set.of("register-write", "memory-latch", "select-data", "serial-shift", "soft-switch");
+		Set.of("register-write", "memory-latch", "select-data", "serial-shift", "soft-switch",
+			"address-latch");
 
 	/** See {@link #IMPLEMENTED_STRATEGIES}. */
 	static final Set<String> DEFERRED_STRATEGIES = Set.of("io-port", "mode-register");

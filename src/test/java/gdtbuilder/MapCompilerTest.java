@@ -31,6 +31,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import retromachines.banking.strategy.AddressLatchBankSwitchStrategy;
 import retromachines.banking.strategy.BankSwitchStrategy;
 import retromachines.banking.strategy.MemoryLatchBankSwitchStrategy;
 import retromachines.banking.strategy.RegisterWriteBankSwitchStrategy;
@@ -479,7 +480,8 @@ public class MapCompilerTest {
 			new MemoryLatchBankSwitchStrategy(),
 			new SelectDataBankSwitchStrategy(),
 			new SerialShiftBankSwitchStrategy(),
-			new SoftSwitchBankSwitchStrategy());
+			new SoftSwitchBankSwitchStrategy(),
+			new AddressLatchBankSwitchStrategy());
 		for (BankSwitchStrategy s : implementations) {
 			assertTrue("BankSwitchStrategy '" + s.strategyName() +
 				"' (" + s.getClass().getSimpleName() +

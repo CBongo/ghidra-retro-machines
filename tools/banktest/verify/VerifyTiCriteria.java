@@ -252,13 +252,72 @@ public class VerifyTiCriteria extends VerifyBase {
 			"FMT goes on after its text, which is not code");
 	}
 
+	private void dumpFlow() {
+		dumpProgram(() -> {
+			for (var i : currentProgram.getListing().getInstructions(true)) {
+				StringBuilder to = new StringBuilder();
+				for (var r : i.getReferencesFrom()) {
+					if (r.getReferenceType().isFlow()) {
+						to.append(' ').append(r.getReferenceType()).append(' ').append(r.getToAddress())
+								.append(r.isPrimary() ? "*" : "");
+					}
+				}
+				String note = i.getComment(CommentType.EOL);
+				if (to.length() > 0 || note != null) {
+					println("FLOW " + i.getMinAddress() + to + (note == null ? "" : " ; " + note));
+				}
+			}
+		});
+	}
+
+	private boolean calls(ghidra.program.model.address.Address from, ghidra.program.model.address.Address to) {
+		for (var r : currentProgram.getReferenceManager().getReferencesFrom(from)) {
+			if (r.getReferenceType().isCall() && r.isPrimary() && r.getToAddress().equals(to)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** tipage16 (grm-1.12.10): the code goes on in the other page, and comes back. */
+	protected void checkPaged16() {
+		dumpFlow();
+		String one = "CART_PAGE_B1";
+		criterion("TIK1:map", "machines/ti994a-paged16k.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+		criterion("TIK2:over", calls(addr(0x6104), overlayAddr(one, 0x6108)) &&
+			hasInstructionAt(one, 0x6108), ">6104 of page 0 goes on at >6108 of page 1");
+		criterion("TIK3:notHere", currentProgram.getListing().getInstructionAt(addr(0x6108)) == null &&
+			!hasFunctionAt(0x7000) && !hasInstructionAt(one, 0x6110), "nothing at >6108 of page 0, nor what it would call");
+		criterion("TIK4:back", calls(overlayAddr(one, 0x610C), addr(0x6110)) && hasFunctionAt(0x6110),
+			">610C of page 1 goes on at >6110 of page 0");
+		criterion("TIK5:ownPage", calls(overlayAddr(one, 0x6108), overlayAddr(one, 0x7100)) &&
+			!hasFunctionAt(0x7100), "the call in page 1 is to page 1");
+		criterion("TIK6:kept", currentProgram.getListing().getInstructionAt(addr(0x6206)) != null,
+			"the routine that both pages have stays in one piece");
+	}
+
+	/** tipage12 (grm-1.12.10): calls from the fixed 4K to the page that was selected last. */
+	protected void checkPaged12() {
+		dumpFlow();
+		String one = "CART_PAGE_B1";
+		criterion("TIL1:map", "machines/ti994a-paged12k.map".equals(info("Retro Machine Map")),
+			info("Retro Machine Map"));
+		criterion("TIL2:start", calls(addr(0x6104), addr(0x7100)), "page 0 at the start");
+		criterion("TIL3:store", calls(addr(0x6110), overlayAddr(one, 0x7100)), "page 1 after CLR @>6002");
+		criterion("TIL4:helper0", calls(addr(0x611C), addr(0x7120)), "page 0 after a routine selects it");
+		criterion("TIL5:helper1", calls(addr(0x6124), overlayAddr(one, 0x7120)), "page 1 after a routine selects it");
+		criterion("TIL6:unknown", calls(addr(0x61C2), addr(0x7140)) &&
+			!calls(addr(0x61C2), overlayAddr(one, 0x7140)), "left alone where both pages are possible");
+	}
+
 	private void checkPages() {
 		criterion("TIB1:table", hasFunctionAt(0x6100) && hasSymbol(0x6100, "XML_70") &&
 			hasFunctionAt(0x6120) && hasSymbol(0x6120, "XML_71"), "XML_70 at >6100, XML_71 at >6120");
 		criterion("TIB2:tableEnds", !hasFunctionAt(0x6130), "no function after the end of the table");
-		var one = currentProgram.getFunctionManager().getFunctionAt(overlayAddr("CART_PAGE_1", 0x6100));
+		var one = currentProgram.getFunctionManager().getFunctionAt(overlayAddr("CART_PAGE_B1", 0x6100));
 		criterion("TIB3:page1", one != null && one.getName().equals("PAGE_ONE") &&
-			hasInstructionAt("CART_PAGE_1", 0x6104), "PAGE_ONE in CART_PAGE_1: " + one);
+			hasInstructionAt("CART_PAGE_B1", 0x6104), "PAGE_ONE in CART_PAGE_B1: " + one);
 		String grom = info("Retro Machines.TI Cartridge GROM");
 		criterion("TIB5:grom", grom.contains("6144 bytes, programs \"TABLE GAME\""), grom);
 	}

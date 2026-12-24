@@ -18,6 +18,7 @@ package retromachines.ti99;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigInteger;
@@ -29,10 +30,14 @@ import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.decompiler.DecompileResults;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractProgramTest;
@@ -194,5 +199,29 @@ public class Tms9900DecompileTest extends AbstractProgramTest {
 		assertTrue(c, c.contains("writeCruBit(0x881,1)") && c.contains("readCruBit(0x882)"));
 		assertTrue(c, c.contains("a802") || c.contains("a900"));
 		decompile(0xa900);
+	}
+
+	/** The {@code page} bit ends the store with a call, and the reference gives its target. */
+	@Test
+	public void aStoreThatSwitchesThePageContinuesInTheOtherOne() throws Exception {
+		builder.createMemory("cart", "0x6000", 0x2000);
+		builder.createOverlayMemory("CART_PAGE_B1", "0x6000", 0x2000);
+		Address other = program.getAddressFactory().getAddressSpace("CART_PAGE_B1").getAddress(0x6104);
+		builder.setBytes(other.toString(), "02 00 12 34 04 5b"); // LI R0,>1234 ; B *R11
+		builder.disassemble(other.toString(), 6, true);
+		context("page", 0x6100, 0x6101, 1);
+		put(0x6100, "04 e0 60 02 02 00 56 78 04 5b"); // CLR @>6002, then what page 0 has there
+		builder.disassemble(hex(0x6100), 4, true);
+		inTx(program, "flow", () -> {
+			var refs = program.getReferenceManager();
+			refs.setPrimary(refs.addMemoryReference(addr(0x6100), other,
+				RefType.CALL_OVERRIDE_UNCONDITIONAL, SourceType.ANALYSIS, Reference.MNEMONIC), true);
+			new CreateFunctionCmd(other).applyTo(program);
+			new CreateFunctionCmd(addr(0x6100)).applyTo(program);
+		});
+		assertNull(program.getListing().getInstructionAt(addr(0x6100)).getFallThrough());
+		String c = decompile(0x6100);
+		assertTrue(c, c.contains("CART_PAGE_B1__6104()"));
+		assertFalse(c, c.contains("0x5678"));
 	}
 }

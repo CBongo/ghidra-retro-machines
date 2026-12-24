@@ -326,12 +326,12 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		ProgramDB p = load(provider(c), log, "");
 		assertEquals("XML_70", function(p, null, 0x6100));
 		assertEquals("XML_71", function(p, null, 0x6120));
-		assertEquals("PAGE_1", function(p, "CART_PAGE_1", 0x6100));
+		assertEquals("PAGE_1", function(p, "CART_PAGE_B1", 0x6100));
 		assertEquals("game.g, 6144 bytes, programs \"GROM\"", info(p, TiCartridgeLoader.GROM_PROPERTY));
 		assertTrue(log.toString(), log.toString().contains("a Program of its own: game.g"));
 
 		ProgramDB alone = load(provider(c), new MessageLog(), "none");
-		assertNull(alone.getAddressFactory().getAddressSpace("CART_PAGE_1"));
+		assertNull(alone.getAddressFactory().getAddressSpace("CART_PAGE_B1"));
 
 		MessageLog second = new MessageLog();
 		load(provider(d), second, null);
@@ -391,7 +391,7 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		write("game.d", headered(0x2000, "WRONG1"));
 		File other = write("other.bin", headered(0x2000, "RIGHT1"));
 		assertEquals("RIGHT1",
-			function(load(provider(c), new MessageLog(), other.getPath()), "CART_PAGE_1", 0x6100));
+			function(load(provider(c), new MessageLog(), other.getPath()), "CART_PAGE_B1", 0x6100));
 		String gone = refused(provider(c), new File(tmp.getRoot(), "gone").getPath());
 		assertTrue(gone, gone.contains("there is no file"));
 		String odd = refused(provider(c), write("odd.bin", new byte[100]).getPath());
@@ -404,9 +404,9 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		System.arraycopy(headered(0x2000, "PAGE_2"), 0, rom, 0x4000, 0x2000);
 		ProgramDB p = load(new ByteArrayProvider("big.bin", rom), new MessageLog(), null);
 		assertEquals("PAGE_0", function(p, null, 0x6100));
-		assertNull(function(p, "CART_PAGE_1", 0x6100));
-		assertEquals("PAGE_2", function(p, "CART_PAGE_2", 0x6100));
-		assertFalse(p.getMemory().getBlock("CART_PAGE_2").isWrite());
+		assertNull(function(p, "CART_PAGE_B1", 0x6100));
+		assertEquals("PAGE_2", function(p, "CART_PAGE_B2", 0x6100));
+		assertFalse(p.getMemory().getBlock("CART_PAGE_B2").isWrite());
 	}
 
 	@Test
@@ -432,7 +432,7 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 			Map.of("rom_socket", table(), "rom2_socket", headered(0x2000, "PAGE_1"), "grom_socket", grom()))),
 			log, null);
 		assertEquals("XML_70", function(p, null, 0x6100));
-		assertEquals("PAGE_1", function(p, "CART_PAGE_1", 0x6100));
+		assertEquals("PAGE_1", function(p, "CART_PAGE_B1", 0x6100));
 		assertTrue(info(p, TiCartridgeLoader.GROM_PROPERTY).contains("\"GROM\""));
 		assertTrue(log.toString(), log.toString().contains("does not have the SHA-1"));
 
@@ -468,5 +468,22 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		TiRpk p = TiRpk.parse(zip(Map.of("layout.xml", xml.getBytes(StandardCharsets.UTF_8))));
 		assertNotNull(p.problem());
 		assertFalse(p.problem(), p.problem().contains("paged"));
+	}
+
+	/** Extended BASIC: both 8K halves start with the same 4K, so only the other 4K is an overlay. */
+	@Test
+	public void theHalfThatBothPagesHaveIsNotSwitched() throws Exception {
+		byte[] image = Arrays.copyOf(headered(0x2000, "HALVES"), 0x4000);
+		System.arraycopy(image, 0, image, 0x2000, 0x1000);
+		image[0x1100] = 0x04;
+		image[0x3100] = 0x05;
+		Program p = load(new ByteArrayProvider("x.bin", image), new MessageLog(), null);
+		var page = p.getMemory().getBlock("CART_PAGE_B1");
+		assertEquals(0x7000, page.getStart().getOffset());
+		assertEquals(0x1000, page.getSize());
+		assertEquals(0x05, page.getByte(page.getStart().add(0x100)));
+		assertEquals(0x04, p.getMemory().getByte(p.getMemory().getBlock("CART_PAGE").getStart().add(0x100)));
+		assertEquals(TiPages.MAP_12K, TiPages.of(p).mapPath());
+		assertEquals("HALVES", function(p, null, 0x6100));
 	}
 }
