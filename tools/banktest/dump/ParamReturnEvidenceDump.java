@@ -186,6 +186,11 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		}
 	}
 
+	/** Zero-page parameters depend on the analyzer's options, so they are not compared. */
+	private static long registerParameters(Function f) {
+		return java.util.Arrays.stream(f.getParameters()).filter(p -> !p.isMemoryVariable()).count();
+	}
+
 	private void propose(FnEvidence e, boolean is816) {
 		Proposal p = ParamReturnEvidence.propose(e, is816);
 		String sig = String.join(",", p.params()) + "->" + (p.ret() == null ? "-" : p.ret()) +
@@ -202,7 +207,7 @@ public class ParamReturnEvidenceDump extends GhidraScript {
 		props.merge("#fns", 1, Integer::sum);
 		Function f = currentProgram.getFunctionManager().getFunctionAt(e.entry);
 		if (f != null && f.getTags().stream().anyMatch(t -> t.getName().equals("grm_param_return")) &&
-			(!p.complete() || p.params().size() != f.getParameterCount() ||
+			(!p.complete() || p.params().size() != registerParameters(f) ||
 				(p.ret() == null) != (f.getReturn().getRegister() == null))) {
 			props.merge("#staleCommit", 1, Integer::sum);
 			stale.add("fn=" + e.entry + " have=" + f.getPrototypeString(true, false).replace(' ', '_') +

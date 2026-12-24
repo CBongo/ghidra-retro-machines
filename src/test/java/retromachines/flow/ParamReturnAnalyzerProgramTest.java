@@ -93,11 +93,15 @@ public class ParamReturnAnalyzerProgramTest extends AbstractProgramTest {
 	}
 
 	private int run() {
+		return run(ParamReturnAnalyzer.DEFAULT_ZP_CALLERS);
+	}
+
+	private int run(int minZpCallers) {
 		int[] n = new int[1];
 		inTx(program, "param return", () -> {
 			try {
 				n[0] = ParamReturnAnalyzer.apply(program, ParamReturnEvidence.analyze(program),
-					TaskMonitor.DUMMY);
+					minZpCallers, TaskMonitor.DUMMY);
 			}
 			catch (Exception e) {
 				throw new AssertionError(e);
@@ -232,7 +236,7 @@ public class ParamReturnAnalyzerProgramTest extends AbstractProgramTest {
 	}
 
 	@Test
-	public void zeroPageInputIsTagAndCommentOnly() throws Exception {
+	public void zeroPageInputOfOneCallerIsTagAndCommentOnly() throws Exception {
 		eachLanguage(() -> {
 			Function f = fn("0x8000", "a5 10 8e 00 02 60"); // LDA $10 / STX $0200 / RTS (X in)
 			fn("0x8100", "85 10 20 00 80 60"); // STA $10 / JSR / RTS
@@ -244,7 +248,7 @@ public class ParamReturnAnalyzerProgramTest extends AbstractProgramTest {
 	}
 
 	@Test
-	public void zeroPageInputAloneLeavesTheSignatureToTheDecompiler() throws Exception {
+	public void zeroPageInputOfOneCallerAloneLeavesTheSignatureToTheDecompiler() throws Exception {
 		eachLanguage(() -> {
 			Function f = fn("0x8000", "a5 10 60"); // LDA $10 / RTS
 			fn("0x8100", "a9 01 85 10 20 00 80 60"); // LDA #1 / STA $10 / JSR / RTS
@@ -253,6 +257,103 @@ public class ParamReturnAnalyzerProgramTest extends AbstractProgramTest {
 			assertTrue(f.getTags().stream().anyMatch(t -> t.getName().equals("zp_in:$10")));
 			assertEquals("Param/return inference: Zero-page inputs: $10",
 				program.getListing().getComment(CommentType.PLATE, f.getEntryPoint()));
+		});
+	}
+
+	/** LDA cell / RTS, called from two places that store the cell. */
+	private Function calledTwice(String cell) throws Exception {
+		Function f = fn("0x8000", "a5 " + cell + " 60");
+		fn("0x8100", "a9 01 85 " + cell + " 20 00 80 60");
+		fn("0x8200", "a9 02 85 " + cell + " 20 00 80 60");
+		return f;
+	}
+
+	private static List<String> storage(Function f) {
+		return java.util.Arrays.stream(f.getParameters())
+				.map(p -> p.getName() + "@" + p.getVariableStorage()).toList();
+	}
+
+	@Test
+	public void zeroPageInputOfTwoCallersIsAParameter() throws Exception {
+		eachLanguage(() -> {
+			Function f = calledTwice("10");
+			run();
+			assertEquals(List.of("zp10@0010:1"), storage(f));
+			assertEquals(SourceType.ANALYSIS, f.getSignatureSource());
+			long mod = program.getModificationNumber();
+			run();
+			assertEquals("a settled rerun mutates nothing", mod, program.getModificationNumber());
+		});
+	}
+
+	@Test
+	public void theCallerMinimumCanBeChanged() throws Exception {
+		eachLanguage(() -> {
+			Function f = calledTwice("10");
+			run(3);
+			assertEquals(List.of(), storage(f));
+			run(1);
+			assertEquals(List.of("zp10@0010:1"), storage(f));
+		});
+	}
+
+	@Test
+	public void turningTheOptionOffGivesTheSignatureBack() throws Exception {
+		eachLanguage(() -> {
+			Function f = calledTwice("10");
+			String convention = f.getCallingConventionName();
+			run();
+			run(ParamReturnAnalyzer.NO_ZP_PARAMETERS);
+			assertEquals(List.of(), storage(f));
+			assertEquals(SourceType.DEFAULT, f.getSignatureSource());
+			assertEquals(convention, f.getCallingConventionName());
+			assertEquals("the comment and tag stay", List.of("zp_in:$10"),
+				f.getTags().stream().map(t -> t.getName()).toList());
+		});
+	}
+
+	@Test
+	public void turningTheOptionOffKeepsRegisterParameters() throws Exception {
+		eachLanguage(() -> {
+			Function f = fn("0x8000", "a5 10 8e 00 02 60"); // LDA $10 / STX $0200 / RTS
+			fn("0x8100", "85 10 20 00 80 60");
+			fn("0x8200", "85 10 20 00 80 60");
+			run();
+			assertEquals(List.of("X", "?"), ParamReturnAnalyzer.parameterRegisters(f));
+			run(ParamReturnAnalyzer.NO_ZP_PARAMETERS);
+			assertEquals(List.of("X"), ParamReturnAnalyzer.parameterRegisters(f));
+		});
+	}
+
+	@Test
+	public void turningTheOptionOffKeepsAUsersParameter() throws Exception {
+		eachLanguage(() -> {
+			Function f = calledTwice("10");
+			run();
+			inTx(program, "user", () -> f.setSignatureSource(SourceType.USER_DEFINED));
+			run(ParamReturnAnalyzer.NO_ZP_PARAMETERS);
+			assertEquals(List.of("zp10@0010:1"), storage(f));
+		});
+	}
+
+	@Test
+	public void aPointerIsOneWordParameter() throws Exception {
+		eachLanguage(() -> {
+			Function f = fn("0x8000", "a0 00 b1 10 60"); // LDY #0 / LDA ($10),Y / RTS
+			fn("0x8100", "85 10 86 11 20 00 80 60"); // STA $10 / STX $11 / JSR / RTS
+			fn("0x8200", "85 10 86 11 20 00 80 60");
+			run();
+			assertEquals(List.of("zp10@0010:2"), storage(f));
+		});
+	}
+
+	@Test
+	public void theProcessorPortOfThe6510IsNoParameter() throws Exception {
+		eachLanguage(() -> {
+			Function f = calledTwice("01");
+			run();
+			boolean port = program.getLanguage().getProcessor().toString().equals("6510");
+			assertEquals(port ? List.of() : List.of("zp01@0001:1"), storage(f));
 		});
 	}
 }

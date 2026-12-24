@@ -170,7 +170,7 @@ All analyzers appear in Ghidra's Auto Analysis options. The ones a user will not
   ([docs/smc-survey.md](docs/smc-survey.md)).
 - **Indirect-flow recovery**: jump tables with bounds, RTS-trick and RTL-trick dispatch,
   two-level pointer dispatch, inline jump tables, callee-filled jump pointers, indexed data
-  ranges, and parameter/return inference.
+  ranges, and parameter/return inference (zero-page inputs too; an analysis option turns that off).
 - **65816 analysis**: tracked M/X widths, data bank and direct page, long-address
   references, far-call continuations, and non-returning function proofs.
 - **SNES**: mirror labels, interrupt trampolines, and SA-1 entry points, code and mailbox

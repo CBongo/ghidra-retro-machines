@@ -101,7 +101,7 @@ public class ParamReturn65816ProgramTest extends AbstractProgramTest {
 		inTx(program, "param return", () -> {
 			try {
 				n[0] = ParamReturnAnalyzer.apply(program, ParamReturnEvidence.analyze(program),
-					TaskMonitor.DUMMY);
+					ParamReturnAnalyzer.DEFAULT_ZP_CALLERS, TaskMonitor.DUMMY);
 			}
 			catch (Exception e) {
 				throw new AssertionError(e);

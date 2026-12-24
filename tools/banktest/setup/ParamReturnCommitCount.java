@@ -45,7 +45,7 @@ public class ParamReturnCommitCount extends GhidraScript {
 	@Override
 	protected void run() throws Exception {
 		String row = currentProgram.getName();
-		int fns = 0, committed = 0, withParams = 0, withReturn = 0, carry = 0, zpTag = 0;
+		int fns = 0, committed = 0, withParams = 0, withReturn = 0, carry = 0, zpTag = 0, withZpParam = 0;
 		Map<String, Integer> sigs = new TreeMap<>();
 		Map<String, Integer> conv = new TreeMap<>();
 		for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
@@ -55,8 +55,14 @@ public class ParamReturnCommitCount extends GhidraScript {
 			}
 			committed++;
 			StringBuilder sig = new StringBuilder();
+			boolean zpParam = false;
 			for (Parameter p : f.getParameters()) {
-				sig.append(p.getRegister() == null ? "?" : p.getRegister().getName()).append(',');
+				sig.append(p.getRegister() != null ? p.getRegister().getName()
+						: p.isMemoryVariable() ? "zp" + 8 * p.getLength() : "?").append(',');
+				zpParam |= p.isMemoryVariable();
+			}
+			if (zpParam) {
+				withZpParam++;
 			}
 			boolean ret = f.getReturn().getRegister() != null;
 			if (f.getParameterCount() > 0) {
@@ -78,7 +84,7 @@ public class ParamReturnCommitCount extends GhidraScript {
 		List<String> out = new ArrayList<>();
 		out.add("PRCOMMIT " + row + " fns=" + fns + " committed=" + committed + " withParams=" +
 			withParams + " withReturn=" + withReturn + " carryReturns=" + carry + " zpTagged=" +
-			zpTag + " conv=" + conv + " sigs=" + sigs);
+			zpTag + " withZpParams=" + withZpParam + " conv=" + conv + " sigs=" + sigs);
 		String callers = System.getenv("GRM_PRC_CALLERS");
 		if (callers != null && !callers.isBlank()) {
 			for (String h : callers.split(",")) {

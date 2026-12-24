@@ -20,10 +20,8 @@
 // names "dp_preserved" and that have parameters. GRM_PRDD_COUNT (default 2) functions;
 // GRM_PRDD_SITE=<hex,...> picks functions by address. GRM_PRDD_CALLERS=<n> also prints, per
 // function, its listing and the before/after C of its first n callers, with each call site's next
-// instructions (grm-etbh.1). GRM_PRDD_ZP=1 asks the other question (grm-etbh.5): BEFORE is the
-// program as analyzed, AFTER adds the function's confirmed zero-page inputs as parameters in RAM
-// storage (a word where one instruction loads both cells), which the analyzer itself never commits;
-// use it with GRM_PRDD_SITE. GRM_PRC_OUT=<dir> also appends
+// instructions (grm-etbh.1). GRM_PRDD_ZP=1 shows what the zero-page parameters do
+// (grm-etbh.7): it picks functions that have one, and BEFORE lacks only those parameters. GRM_PRC_OUT=<dir> also appends
 // everything to <dir>/<program>.prdd. Never saves. Run as REALROM_EXTRA_POSTSCRIPT.
 //@category RetroMachines.Test
 
@@ -48,21 +46,16 @@ import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.data.DataType;
-import ghidra.program.model.data.Undefined1DataType;
-import ghidra.program.model.data.Undefined2DataType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
-import ghidra.program.model.listing.ParameterImpl;
 import ghidra.program.model.listing.Variable;
 import ghidra.program.model.listing.VariableStorage;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
-import retromachines.flow.ParamReturnEvidence;
 
 public class ParamReturnDecompileDiff extends GhidraScript {
 
 	private DecompInterface ifc;
-	private ParamReturnEvidence.Result evidence;
 
 	@Override
 	protected void run() throws Exception {
@@ -78,8 +71,8 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 		}
 		List<Function> picks = new ArrayList<>();
 		for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
-			String tag = zpMode ? "zp_in:" : "grm_param_return";
-			if (f.getTags().stream().noneMatch(t -> t.getName().startsWith(tag))) {
+			if (f.getTags().stream().noneMatch(t -> t.getName().equals("grm_param_return")) ||
+				(zpMode && List.of(f.getParameters()).stream().noneMatch(Variable::isMemoryVariable))) {
 				continue;
 			}
 			if (!sites.isEmpty()) {
@@ -117,8 +110,7 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 				String changed;
 				try {
 					if (zpMode) {
-						addRamParameters(f);
-						sig = f.getPrototypeString(true, false);
+						dropRamParameters(f);
 					}
 					else {
 						f.updateFunction(null, null, Collections.emptyList(),
@@ -134,24 +126,20 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 					currentProgram.endTransaction(tx, false);
 					ifc.flushCache(); // else later functions see this callee as reverted (grm-etbh.2)
 				}
-				String before = zpMode ? asIs : changed;
-				String after = zpMode ? changed : asIs;
-				Map<Function, String> callersBefore = zpMode ? callerAsIs : callerChanged;
-				Map<Function, String> callersAfter = zpMode ? callerChanged : callerAsIs;
 				say("PRDD fn=" + f.getName() + "@" + f.getEntryPoint() + " cc=" +
 					f.getCallingConventionName());
-				say((zpMode ? "PRDD signature with RAM parameters: " : "PRDD committed signature: ") + sig);
-				say("PRDD noise before: " + noise(before) + "  after: " + noise(after));
-				say("PRDD ---- BEFORE ----\n" + before);
-				say("PRDD ---- AFTER ----\n" + after);
+				say("PRDD committed signature: " + sig);
+				say("PRDD noise before: " + noise(changed) + "  after: " + noise(asIs));
+				say("PRDD ---- BEFORE ----\n" + changed);
+				say("PRDD ---- AFTER ----\n" + asIs);
 				if (callers > 0) {
 					say("PRDD ---- LISTING ----\n" + listing(f.getEntryPoint(), 40));
 				}
 				for (Map.Entry<Function, Address> c : from.entrySet()) {
 					say("PRDD ---- CALLER " + c.getKey().getName() + " call at " + c.getValue() +
 						" ----\n" + listing(c.getValue(), 10));
-					say("PRDD ---- CALLER BEFORE ----\n" + callersBefore.get(c.getKey()));
-					say("PRDD ---- CALLER AFTER ----\n" + callersAfter.get(c.getKey()));
+					say("PRDD ---- CALLER BEFORE ----\n" + callerChanged.get(c.getKey()));
+					say("PRDD ---- CALLER AFTER ----\n" + callerAsIs.get(c.getKey()));
 				}
 			}
 		}
@@ -161,36 +149,17 @@ public class ParamReturnDecompileDiff extends GhidraScript {
 		say("PRDD done picks=" + picks.size());
 	}
 
-	/** Appends the confirmed zero-page inputs of {@code f} to its parameters, stored in RAM. */
-	private void addRamParameters(Function f) throws Exception {
-		ParamReturnEvidence.FnEvidence e = evidence().get(f.getEntryPoint());
+	/** Takes the parameters stored in RAM out of the signature of {@code f}. */
+	private void dropRamParameters(Function f) throws Exception {
 		List<Variable> params = new ArrayList<>(List.of(f.getParameters()));
-		List<Integer> cells = e.zpConfirmed();
-		Set<Integer> done = new HashSet<>();
-		for (int c : cells) {
-			if (!done.add(c)) {
-				continue;
-			}
-			boolean word = e.zpWord.contains(c) && cells.contains(c + 1) && done.add(c + 1);
-			DataType dt = word ? Undefined2DataType.dataType : Undefined1DataType.dataType;
-			Address at = f.getEntryPoint().getAddressSpace().getAddress(c);
-			params.add(new ParameterImpl(String.format("zp%02X", c), dt,
-				new VariableStorage(currentProgram, at, dt.getLength()), currentProgram,
-				SourceType.ANALYSIS));
+		params.removeIf(Variable::isMemoryVariable);
+		if (params.isEmpty() && f.getReturn().getVariableStorage().isUnassignedStorage()) {
+			f.updateFunction(null, null, Collections.emptyList(),
+				Function.FunctionUpdateType.DYNAMIC_STORAGE_FORMAL_PARAMS, true, SourceType.DEFAULT);
+			return;
 		}
-		String cc = f.getCallingConventionName(); // as the analyzer commits: never "unknown"
-		if (Function.UNKNOWN_CALLING_CONVENTION_STRING.equals(cc)) {
-			cc = currentProgram.getCompilerSpec().getDefaultCallingConvention().getName();
-		}
-		f.updateFunction(cc, f.getReturn(), params,
+		f.updateFunction(f.getCallingConventionName(), f.getReturn(), params,
 			Function.FunctionUpdateType.CUSTOM_STORAGE, true, SourceType.ANALYSIS);
-	}
-
-	private ParamReturnEvidence.Result evidence() {
-		if (evidence == null) {
-			evidence = ParamReturnEvidence.analyze(currentProgram);
-		}
-		return evidence;
 	}
 
 	/** The first {@code max} distinct functions that call {@code f}, with one call site each. */

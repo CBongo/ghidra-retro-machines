@@ -26,6 +26,8 @@ import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.framework.options.Options;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.BooleanDataType;
 import ghidra.program.model.data.DataType;
@@ -50,6 +52,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 import retromachines.dataflow.CpuRegs;
+import retromachines.flow.ParamReturnEvidence.ZpParameter;
 /**
  * Writes the parameters and return value {@link ParamReturnEvidence} proves into each 6502/6510,
  * 65816 and SPC700 function's signature (bead grm-etbh, stages E2 to E4). On the 65816 the storage
@@ -69,8 +72,12 @@ import retromachines.dataflow.CpuRegs;
  * {@code USER_DEFINED}/{@code IMPORTED} signature, or an {@code ANALYSIS} one written by someone
  * else, is never touched. The proposal's comment lines (second results, carry status, zero-page
  * inputs, Z/N use) go into ONE plate-comment segment this analyzer replaces on re-run; zero-page
- * inputs are also recorded as {@code zp_in:$NN} function tags (comment/tag only, owner ruling), on
- * functions without a committed signature too (grm-etbh.5).
+ * inputs are also recorded as {@code zp_in:$NN} function tags, on functions without a committed
+ * signature too (grm-etbh.5).
+ * <p>
+ * Zero-page inputs become parameters stored in RAM as well, unless {@link #OPT_ZP} is off (owner
+ * ruling, grm-etbh.7): some routines read better with parameters, others with global variables.
+ * Turning the option off and running the analyzer again takes these parameters out.
  */
 public class ParamReturnAnalyzer extends AbstractAnalyzer {
 
@@ -84,6 +91,15 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 	static final String TAG = "grm_param_return";
 	static final String ZP_TAG_PREFIX = "zp_in:";
 	static final String COMMENT_PREFIX = "Param/return inference:";
+
+	static final String OPT_ZP = "Zero-Page Inputs As Parameters";
+	static final String OPT_ZP_CALLERS = "Zero-Page Parameters Minimum Callers";
+	static final int DEFAULT_ZP_CALLERS = 2;
+	/** For {@link #apply}: zero-page inputs stay global variables. */
+	static final int NO_ZP_PARAMETERS = 0;
+
+	private boolean zpParameters = true;
+	private int zpCallers = DEFAULT_ZP_CALLERS;
 
 	private static final Map<Program, Long> DONE = new WeakHashMap<>();
 
@@ -99,6 +115,23 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		// GRM_NO_PARAM_RETURN: A/B knob for the real-ROM tier (analyze as if this analyzer did not
 		// exist); never set it in normal use.
 		return supportedCpu(program) && System.getenv("GRM_NO_PARAM_RETURN") == null;
+	}
+
+	@Override
+	public void registerOptions(Options options, Program program) {
+		options.registerOption(OPT_ZP, zpParameters, null,
+			"Make a zero-page (direct-page) location a parameter of a function when every caller " +
+				"stores it just before the call. Off: it stays a global variable, and is only named " +
+				"in the function's plate comment and tags.");
+		options.registerOption(OPT_ZP_CALLERS, zpCallers, null,
+			"How many places must call a function before its zero-page inputs become parameters. " +
+				"With one caller, a location set before the call may be a coincidence.");
+	}
+
+	@Override
+	public void optionsChanged(Options options, Program program) {
+		zpParameters = options.getBoolean(OPT_ZP, zpParameters);
+		zpCallers = options.getInt(OPT_ZP_CALLERS, zpCallers);
 	}
 
 	/**
@@ -128,7 +161,8 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 				return true;
 			}
 		}
-		int n = apply(program, ParamReturnEvidence.analyze(program), monitor);
+		int n = apply(program, ParamReturnEvidence.analyze(program),
+			zpParameters ? Math.max(1, zpCallers) : NO_ZP_PARAMETERS, monitor);
 		AnalyzerLog.info(this, "committed parameter/return signatures on " + n + " function(s)");
 		synchronized (DONE) {
 			DONE.put(program, program.getModificationNumber());
@@ -136,9 +170,13 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		return true;
 	}
 
-	/** Applies every committable proposal; returns the number of functions written. */
-	static int apply(Program program, ParamReturnEvidence.Result res, TaskMonitor monitor)
-			throws CancelledException {
+	/**
+	 * Applies every committable proposal; returns the number of functions written.
+	 * {@code minZpCallers} is how many call sites a function needs for zero-page parameters, or
+	 * {@link #NO_ZP_PARAMETERS}.
+	 */
+	static int apply(Program program, ParamReturnEvidence.Result res, int minZpCallers,
+			TaskMonitor monitor) throws CancelledException {
 		if (!res.supported()) {
 			return 0;
 		}
@@ -154,16 +192,65 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			tagCells(f, e);
-			if (!p.complete() || (p.params().isEmpty() && p.ret() == null)) {
+			List<ZpParameter> cells = zpParameters(program, e, minZpCallers);
+			if (!p.complete() || (p.params().isEmpty() && p.ret() == null && cells.isEmpty())) {
 				// the signature stays the decompiler's; the cells are still worth naming
+				if (ours(f) && hasMemoryParameter(f)) {
+					revert(f);
+				}
 				comment(program, f, ParamReturnEvidence.zpComment(e));
 				continue;
 			}
-			if (commit(program, f, p)) {
+			if (commit(program, f, p, cells)) {
 				n++;
 			}
 		}
 		return n;
+	}
+
+	private static List<ZpParameter> zpParameters(Program program,
+			ParamReturnEvidence.FnEvidence e, int minCallers) {
+		if (minCallers == NO_ZP_PARAMETERS) {
+			return List.of();
+		}
+		List<ZpParameter> out = ParamReturnEvidence.zpParameters(e, minCallers);
+		out.removeIf(z -> isPort(program, z.cell()));
+		return out;
+	}
+
+	/** The 6510's own I/O port ($00/$01): it selects the memory banks, so it is never a variable. */
+	private static boolean isPort(Program program, int cell) {
+		return cell < 2 && "6510".equals(program.getLanguage().getProcessor().toString());
+	}
+
+	private static boolean hasMemoryParameter(Function f) {
+		for (Parameter p : f.getParameters()) {
+			if (p.isMemoryVariable()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Gives {@code f}, whose signature is this analyzer's, back to the decompiler. */
+	private static void revert(Function f) {
+		try {
+			f.updateFunction(null, new ReturnParameterImpl(DataType.DEFAULT, f.getProgram()),
+				List.of(), FunctionUpdateType.DYNAMIC_STORAGE_FORMAL_PARAMS, true,
+				SourceType.DEFAULT);
+			// commit() named the default convention, which locks the prototype. The 65816's stack
+			// purge needs that name, and it sets the purge.
+			String dflt = defaultConvention(f.getProgram());
+			if (dflt != null && dflt.equals(f.getCallingConventionName()) &&
+				!f.isStackPurgeSizeValid()) {
+				f.setCallingConvention(Function.UNKNOWN_CALLING_CONVENTION_STRING);
+			}
+			f.removeTag(TAG);
+		}
+		catch (ghidra.util.exception.DuplicateNameException |
+				ghidra.util.exception.InvalidInputException ex) {
+			throw new IllegalStateException(ex); // no name is given and no storage is asked for
+		}
 	}
 
 	private static boolean ours(Function f) {
@@ -198,7 +285,8 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	private static boolean commit(Program program, Function f, ParamReturnEvidence.Proposal p) {
+	private static boolean commit(Program program, Function f, ParamReturnEvidence.Proposal p,
+			List<ZpParameter> cells) {
 		CpuRegs regs = CpuRegs.of(program.getLanguage());
 		List<Variable> params = new ArrayList<>();
 		for (String spec : p.params()) {
@@ -206,6 +294,14 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 				params.add(parameter(program, regs, spec));
 			}
 			catch (RuntimeException | ghidra.util.exception.InvalidInputException ex) {
+				return false;
+			}
+		}
+		for (ZpParameter z : cells) {
+			try {
+				params.add(parameter(program, z));
+			}
+			catch (ghidra.util.exception.InvalidInputException ex) {
 				return false;
 			}
 		}
@@ -310,6 +406,16 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 			SourceType.ANALYSIS);
 	}
 
+	/** Named by its address ({@code zp10}, {@code dp0610}), in the space the direct page is in. */
+	private static Variable parameter(Program program, ZpParameter z)
+			throws ghidra.util.exception.InvalidInputException {
+		String name = String.format(z.cell() < 0x100 ? "zp%02X" : "dp%04X", z.cell());
+		// not the function's own space, which is an overlay when it is in a bank
+		Address at = program.getAddressFactory().getDefaultAddressSpace().getAddress(z.cell());
+		return new ParameterImpl(name, typeOf(8 * z.bytes()),
+			new VariableStorage(program, at, z.bytes()), program, SourceType.ANALYSIS);
+	}
+
 	private static Variable returnVariable(Program program, CpuRegs regs, String ret) {
 		try {
 			if (ret == null) {
@@ -333,7 +439,7 @@ public class ParamReturnAnalyzer extends AbstractAnalyzer {
 		}
 	}
 
-	/** For tests: the parameters of {@code f} as register names. */
+	/** For tests: the parameters of {@code f} as register names, "?" for one in RAM. */
 	static List<String> parameterRegisters(Function f) {
 		List<String> out = new ArrayList<>();
 		for (Parameter pr : f.getParameters()) {

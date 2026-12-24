@@ -341,7 +341,8 @@ public final class ParamReturnEvidence {
 	 * is also a parameter: the signature would have nothing to say where that path's value comes
 	 * from ({@code return in_Y}), and it is nearly always scratch (grm-etbh.3). On the SPC700, confirmed
 	 * A and Y are one {@code YA} result when the function last wrote them, or a caller reads them, as
-	 * a word (grm-etbh.4). Zero-page inputs are comment-only.
+	 * a word (grm-etbh.4). Zero-page inputs are named in a comment here;
+	 * {@link #zpParameters} says which of them can be parameters.
 	 */
 	public static Proposal propose(FnEvidence e, boolean is65816) {
 		boolean complete = e.complete && e.analyzed;
@@ -419,6 +420,32 @@ public final class ParamReturnEvidence {
 			comments.add(cells);
 		}
 		return new Proposal(params, ret, comments, complete);
+	}
+
+	/** A zero-page input that can be a parameter: one cell, or a word of two ({@code bytes} = 2). */
+	record ZpParameter(int cell, int bytes) {}
+
+	/**
+	 * The confirmed zero-page inputs of a complete function, as parameters (owner ruling,
+	 * grm-etbh.7). At least {@code minCallers} places must call it: "every caller stores the cell"
+	 * proves little with one. Two cells are one word where an instruction loads both.
+	 */
+	static List<ZpParameter> zpParameters(FnEvidence e, int minCallers) {
+		List<ZpParameter> out = new ArrayList<>();
+		if (!e.complete || !e.analyzed || e.zpSites < minCallers) {
+			return out;
+		}
+		List<Integer> cells = e.zpConfirmed(); // ascending
+		for (int i = 0; i < cells.size(); i++) {
+			int cell = cells.get(i);
+			boolean word = e.zpWord.contains(cell) && i + 1 < cells.size() &&
+				cells.get(i + 1) == cell + 1;
+			out.add(new ZpParameter(cell, word ? 2 : 1));
+			if (word) {
+				i++;
+			}
+		}
+		return out;
 	}
 
 	/** The comment naming the confirmed zero-page inputs, or null when there are none. */
