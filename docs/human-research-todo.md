@@ -227,10 +227,6 @@ Blocked on judgment, not effort.
       design is settled on the bead (`workflow_dispatch`, a narrow version matrix). Unblock it
       whenever you want a first release.
 
-- [ ] **Compare the DOS 3.3 file lists with CiderPress** (`grm-1.10.21` P3). Open each DOS 3.3 disk
-      in CiderPress and in Ghidra's file system browser (members `NAME#TTAAAA`) and say whether the
-      lists match. The bead lists the disks and the counts the parser found.
-
 - [ ] **How should a DOS 3.3 or ProDOS disk show its boot sectors?** (`grm-1.10.43` P3). Ghidra
       opens one file system per disk, so today a disk with a catalog never shows `BOOT0#060800`.
       Pick one: (a) a `BOOT0#060800` member beside the catalog's files, (b) the same in a
@@ -518,3 +514,4 @@ Agents don't write into your ROM library or other personal directories.
 | Do the Apple ACS MIDI files sound right? | **Yes (owner, 2026-12-23):** listened to them and they sound OK; no wrong songs reported. | `grm-1.10.22.1` |
 | Do the drums in the M.U.L.E. title theme MIDI sound like the game? | **Only the mapping was wrong (owner, 2026-12-24):** `$80` is the closed hi-hat, `$40` the bass drum and `$08` the snare. The owner corrected `mulemus.pl` (e2f9529); the rest was fine. | `grm-1.11.36` |
 | Should zero-page inputs become real parameters? | **Yes, as an analysis option, on by default for now (owner, 2026-12-24).** At least two callers must set the cell; that number may be an option too. Some situations are clearer with the cells as parameters, others with global variables, which is what turning the option off gives. | `grm-etbh.7` |
+| Do our DOS 3.3 file lists match CiderPress? | **Yes for names and load addresses (owner, 2026-12-24).** File types show as the ProDOS equivalents, which is fine; do not change that. One disk is wrong: Gemstone Warrior shows only `BOOT0` instead of 30 files (`grm-1.10.44`). | `grm-1.10.21` |
