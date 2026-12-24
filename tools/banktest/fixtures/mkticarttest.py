@@ -22,6 +22,10 @@ Usage: mkticarttest.py <output-dir>
                   routine that switches, and from a place that both pages reach (grm-1.12.10)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
+  - tiimage1/2.tfi  a program split over two memory images, each in a TIFILES container; the first calls into
+                  the second and into the Editor/Assembler's VSBW (grm-1.12.8)
+  - tiobject.v9t  object code in a v9t9 container: relocatable, REF VMBW twice, REF OTHER, DEF START
+  - tinegcut.tfi  tiimage1.tfi without its last sector: refused
   - tigrom.g/.c   a GROM of two chips, imported by itself: programs, a subprogram, and GPL code with a call,
                   MOVE, XML, CASE and FMT; the ROM beside it has the table that XML >70 uses (grm-1.12.7)
 """
@@ -201,6 +205,36 @@ def paged12(second):
     return image(0x2000, {**fixed, **{at: code + RT for at, code in page.items()}})
 
 
+def ti_file(data, flags, reclen, name=None):
+    """A TIFILES container, or with a name a v9t9 one. PROGRAM files (flags 1) keep the length in the last sector."""
+    sectors = (len(data) + 255) // 256
+    end = len(data) % 256 if flags & 1 else 0
+    if name:
+        head = name.ljust(10).encode("ascii") + bytes([0, 0, flags, 0]) + words(sectors) + bytes([end, reclen])
+    else:
+        head = b"\x07TIFILES" + words(sectors) + bytes([flags, 0, end, reclen])
+    return head.ljust(128, b"\0") + data.ljust(sectors * 256, b"\0")
+
+
+def memory_image(more, load, code):
+    data = bytes.fromhex(code)
+    return ti_file(words(0xFFFF if more else 0, len(data) + 6, load) + data, 1, 0)
+
+
+def split_program():
+    # >A000 LWPI / BL @>A110 in the second file / BLWP @>210C / JMP; 256 bytes, so in two sectors
+    first = LWPI + "06a0a110" + "0420210c" + STOP
+    return (memory_image(True, 0xA000, first.ljust(512, "0")),
+            memory_image(False, 0xA100, "00" * 16 + "04c1" + RT))
+
+
+def object_code():
+    # BLWP @VMBW / BLWP @VMBW / BL @OTHER / BL @>0012 / JMP; >0012 CLR R1 / B *R11
+    records = ["00016DEMO    A0000B0420B0000B0420C0002B06A0B0000B06A0C0012B10FFB04C1B045B7F000F",
+               "30006VMBW  3000AOTHER 50000START 7F000F", ":       99/4 AS"]
+    return ti_file(b"".join(r.ljust(80).encode("ascii") for r in records), 0, 80, "TIOBJECT")
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -292,6 +326,11 @@ def main():
     bankgen.write_bytes(outdir, "tipage12.d", paged12(True))
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
+    one, two = split_program()
+    bankgen.write_bytes(outdir, "tiimage1.tfi", one)
+    bankgen.write_bytes(outdir, "tiimage2.tfi", two)
+    bankgen.write_bytes(outdir, "tinegcut.tfi", one[:-256])
+    bankgen.write_bytes(outdir, "tiobject.v9t", object_code())
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
     bankgen.write_bytes(outdir, "tigrom.c", table_page())
 

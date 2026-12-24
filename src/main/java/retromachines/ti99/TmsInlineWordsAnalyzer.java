@@ -31,6 +31,7 @@ import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.BookmarkType;
+import ghidra.program.model.listing.FlowOverride;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
@@ -67,6 +68,12 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 	 */
 	private static final Map<Integer, Integer> CONSOLE = Map.of(0x15E0, 2, 0x15E6, 2, 0x187C, 2);
 
+	/**
+	 * Vectors of Editor/Assembler routines that take one word: GPLLNK, XMLLNK and DSRLNK. The word is 8 after
+	 * 219 of about 250 calls to DSRLNK in the memory images of a disk collection.
+	 */
+	private static final Map<Integer, Integer> UTILITIES = Map.of(0x2100, 2, 0x2104, 2, 0x2120, 2);
+
 	public TmsInlineWordsAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
 		setPriority(AnalysisPriority.DISASSEMBLY.after());
@@ -86,6 +93,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 		PopReturnHelperAnalyzer.Resume resume = new PopReturnHelperAnalyzer.Resume();
 		Set<Function> callers = new LinkedHashSet<>();
 		AddressSet words = new AddressSet();
+		boolean utilities = TiProgramLoader.hasUtilities(program);
 		for (Instruction call : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
 			AddressSpace space = call.getAddress().getAddressSpace();
@@ -97,8 +105,10 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 				s -> new TmsInlineWords(at -> word(program, s, at),
 					entry -> CONSOLE.getOrDefault(entry, TmsInlineWords.UNKNOWN)));
 			int operand = word(program, space, (int) call.getAddress().getOffset() + 2) & 0xFFFE;
-			int bytes = op == BL ? counter.afterBl(operand) : counter.afterBlwp(operand);
-			if (bytes <= 0) {
+			int bytes = op == BL ? counter.afterBl(operand)
+					: utilities && word(program, space, operand) < 0 ? UTILITIES.getOrDefault(operand, 0)
+							: counter.afterBlwp(operand);
+			if (bytes <= 0 || isNonReturning(program, call)) {
 				continue;
 			}
 			resume.plan(program, call, bytes,
@@ -122,6 +132,24 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "continued after the argument words of " + sites + " call(s)");
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the called function has the non-returning flag. Then the code after the call was cut off
+	 * on purpose, by the user or by stock Ghidra's discovery. Putting it back would make that analyzer
+	 * cut it off again, without an end (grm-1.12.8).
+	 */
+	private static boolean isNonReturning(Program program, Instruction call) {
+		if (call.getFlowOverride() != FlowOverride.CALL_RETURN) {
+			return false;
+		}
+		for (Address to : call.getFlows()) {
+			Function f = program.getFunctionManager().getFunctionAt(to);
+			if (f != null && f.hasNoReturn()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The word at {@code at}, or -1. An overlay's space reads the memory under it where it has no block. */

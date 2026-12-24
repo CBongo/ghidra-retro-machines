@@ -1,0 +1,40 @@
+# TI-99/4A with 32K of expansion RAM and the Editor/Assembler, for programs loaded from a file
+# (TiProgramLoader, bead grm-1.12.8). Design in docs/ti994a-memory-map.md.
+
+schema: 2
+
+include: fragments/ti994a-common.yaml
+
+system:
+  id: ti994a-ea
+  name: TI-99/4A with the Editor/Assembler
+  runtime_code: expected
+  cpu:
+    language: "TMS9900:BE:16:retro"
+
+memory:
+  regions:
+    # A program can load here: some cartridges have RAM, and TiProgramLoader allows it.
+    - { name: CART_ROM, start: 0x6000, end: 0x7FFF, kind: rom, comment: "cartridge ROM, or RAM on some cartridges" }
+  windows: []
+
+symbols:
+  # What REF gives a program (EA 16.1-16.5, 24.4.8). The BLWP targets are vectors: workspace, then entry. On the 1378
+  # disks surveyed for grm-1.12.8, memory images call >210C 2133 times, >2110 1086 times, >2114 979 times.
+  - set: ti-ea-utilities
+    default: on
+    # Low RAM that the Editor/Assembler uses; a program loaded over the vectors gets no names there.
+    resident: { start: 0x2000, end: 0x2675 }
+    provenance: "TI-99/4A Editor/Assembler manual 16.1-16.5 and 24.4.8 (names, vectors); call counts from tools/recon/ti99/diskfiles.py's corpus"
+    inline:
+      - { addr: 0x2022, name: UTLTAB, kind: label, comment: "utility table: start address, then the free areas of high and low RAM" }
+      - { addr: 0x2100, name: GPLLNK, kind: vector, comment: "BLWP: run a GPL routine; its address is the word after the call" }
+      - { addr: 0x2104, name: XMLLNK, kind: vector, comment: "BLWP: run a console ROM routine; its number or address is the word after the call" }
+      - { addr: 0x2108, name: KSCAN,  kind: vector, comment: "BLWP: scan the keyboard; KEY_UNIT in, KEY_CODE out" }
+      - { addr: 0x210C, name: VSBW,   kind: vector, comment: "BLWP: write a byte to video RAM; R0 address, R1 byte (high half)" }
+      - { addr: 0x2110, name: VMBW,   kind: vector, comment: "BLWP: write bytes to video RAM; R0 address, R1 source, R2 count" }
+      - { addr: 0x2114, name: VSBR,   kind: vector, comment: "BLWP: read a byte from video RAM; R0 address, R1 byte (high half)" }
+      - { addr: 0x2118, name: VMBR,   kind: vector, comment: "BLWP: read bytes from video RAM; R0 address, R1 destination, R2 count" }
+      - { addr: 0x211C, name: VWTR,   kind: vector, comment: "BLWP: write a video register; R0 high half register, low half value" }
+      - { addr: 0x2120, name: DSRLNK, kind: vector, comment: "BLWP: call a device; the word after the call is 8" }
+      - { addr: 0x2124, name: LOADER, kind: vector, comment: "BLWP: load object code; the file is already described in video RAM" }

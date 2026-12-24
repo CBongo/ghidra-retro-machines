@@ -50,7 +50,7 @@ public class VerifyTiCriteria extends VerifyBase {
 		var marks = currentProgram.getBookmarkManager().getBookmarksIterator();
 		while (marks.hasNext()) {
 			Bookmark b = marks.next();
-			if (b.getCategory().equals("TI cartridge")) {
+			if (b.getCategory().equals("TI cartridge") || b.getCategory().equals("TI program")) {
 				println("MARK " + b.getAddress() + " " + b.getTypeString() + " " + b.getComment());
 			}
 		}
@@ -253,7 +253,12 @@ public class VerifyTiCriteria extends VerifyBase {
 	}
 
 	private void dumpFlow() {
+		dumpFlow(() -> { /* nothing more */ });
+	}
+
+	private void dumpFlow(Runnable more) {
 		dumpProgram(() -> {
+			more.run();
 			for (var i : currentProgram.getListing().getInstructions(true)) {
 				StringBuilder to = new StringBuilder();
 				for (var r : i.getReferencesFrom()) {
@@ -309,6 +314,44 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TIL5:helper1", calls(addr(0x6124), overlayAddr(one, 0x7120)), "page 1 after a routine selects it");
 		criterion("TIL6:unknown", calls(addr(0x61C2), addr(0x7140)) &&
 			!calls(addr(0x61C2), overlayAddr(one, 0x7140)), "left alone where both pages are possible");
+	}
+
+	private int wordAt(long at) {
+		try {
+			return currentProgram.getMemory().getShort(addr(at)) & 0xFFFF;
+		}
+		catch (ghidra.program.model.mem.MemoryAccessException e) {
+			return -1;
+		}
+	}
+
+	private void dumpFile() {
+		dumpFlow(() -> {
+			println("FILE " + info("Retro Machines.TI Program"));
+			for (var it = currentProgram.getRelocationTable().getRelocations(); it.hasNext();) {
+				var r = it.next();
+				println("RELOC " + r.getAddress() + " " + r.getSymbolName() + " " + r.getStatus());
+			}
+		});
+	}
+
+	/** tiimage1 (grm-1.12.8): both files of a split program, and a call to an Editor/Assembler routine. */
+	protected void checkImage() {
+		dumpFile();
+		criterion("TIM1:start", hasFunctionAt(0xA000) && hasSymbol(0xA000, "start"), "function start at >A000");
+		criterion("TIM2:second", hasFunctionAt(0xA110) && wordAt(0xA110) == 0x04C1,
+			"the routine in the second file, called from the first");
+		criterion("TIM3:vsbw", hasSymbol(0x210C, "VSBW"), "VSBW at >210C");
+	}
+
+	/** tiobject (grm-1.12.8): relocation, names from the Editor/Assembler and from elsewhere, a definition. */
+	protected void checkObject() {
+		dumpFile();
+		criterion("TIO1:def", hasFunctionAt(0xA000) && hasSymbol(0xA000, "START"), "function START at >A000");
+		criterion("TIO2:ref", wordAt(0xA002) == 0x2110 && wordAt(0xA006) == 0x2110, "both uses of VMBW are >2110");
+		criterion("TIO3:relocated", wordAt(0xA00E) == 0xA012 && hasFunctionAt(0xA012), "BL @>0012 is BL @>A012");
+		criterion("TIO4:missing", wordAt(0xA00A) == 0 &&
+			currentProgram.getRelocationTable().hasRelocation(addr(0xA00A)), "OTHER stays 0 and is on record");
 	}
 
 	private void checkPages() {

@@ -31,7 +31,7 @@
 #   apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 #   apple-loader  Apple II program loader: BIN/SYS/BAS, AppleSingle, DOS 3.3 B, raw, ROM slot
 #   atari-loader  Atari binary load files: INIT/RUN, overlapping segments, RAM under the OS, 130XE
-#   ti-loader     TI-99/4A cartridge ROMs: header, entry table, second page, page switches, .rpk, refused files
+#   ti-loader     TI-99/4A cartridge ROMs and program files: header, entry table, page switches, memory images, object code, refused files
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 #   nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures
@@ -1300,12 +1300,16 @@ if selected ti-loader; then
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
 	run_one tipage16 "$WORK/ti/tipage16.bin" TiCartridgeLoader  # grm-1.12.10
 	run_one tipage12 "$WORK/ti/tipage12.c" TiCartridgeLoader  # grm-1.12.10
+	run_one tiimage1 "$WORK/ti/tiimage1.tfi" TiProgramLoader  # grm-1.12.8
+	run_one tiobject "$WORK/ti/tiobject.v9t" TiProgramLoader  # grm-1.12.8
 	run_one tigrom "$WORK/ti/tigrom.g" TiGromLoader  # grm-1.12.7
 	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
 	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \
 		"its program list, from the address >9000, leaves the ROM" "-processor TMS9900:BE:16:retro"
 	run_reject tinegsize "$WORK/ti/tinegsize.c" TiCartridgeLoader \
 		"8191 bytes is not the size of a cartridge ROM" "-processor TMS9900:BE:16:retro"
+	run_reject tinegcut "$WORK/ti/tinegcut.tfi" TiProgramLoader \
+		"the TIFILES header says 262 bytes, and there are 256" "-processor TMS9900:BE:16:retro"
 fi
 
 if selected c128-loader; then

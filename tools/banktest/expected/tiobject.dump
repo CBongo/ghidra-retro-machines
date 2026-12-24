@@ -1,0 +1,29 @@
+FORMAT TI-99/4A Program language=TMS9900:BE:16:retro map=machines/ti994a-ea.map
+CARTRIDGE <none>
+GROM <none>
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=false
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP PRG_A000 a000-a015 overlay=false init=true
+MAP HIGH_RAM_A016 a016-ffff overlay=false init=false
+MARK a00a Warning this word is the address of OTHER, which another file defines
+FUNC 0000 RESET_WP [[0000, 0000]]
+FUNC a000 START [[a000, a011]]
+FUNC a012 FUN_a012 [[a012, a015]]
+FILE object code "DEMO", 22 relocatable bytes at >A000
+RELOC a002 VMBW APPLIED
+RELOC a006 VMBW APPLIED
+RELOC a00a OTHER SKIPPED
+FLOW a008 UNCONDITIONAL_CALL 0000*
+FLOW a00c UNCONDITIONAL_CALL a012*
+FLOW a010 UNCONDITIONAL_JUMP a010*

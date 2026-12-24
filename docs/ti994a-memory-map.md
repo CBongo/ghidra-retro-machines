@@ -338,6 +338,24 @@ Where all 8K switches, code is always in a page itself, so its page is known. Wh
 does (`paged12k`), `TiBankingAnalyzer` tracks the page along the flow and sends calls and
 accesses from the fixed 4K to the right one.
 
+### As built: the program loader (`grm-1.12.8`)
+
+`TiProgramLoader` reads what the Editor/Assembler runs, into `machines/ti994a-ea.yaml`: the console with 32K
+and the Editor/Assembler's routines (`VSBW` >210C and so on) in low RAM. The numbers are from 1378 disks, read with
+`tools/recon/ti99/diskfiles.py`: 1250 memory images and 1134 object files.
+
+- **Memory image** (option 5): a word that says whether another file follows (>FFFF or 0), a length, a load
+  address, then the bytes. The length counts these 6 bytes in 870 files and not in 340, so it is only an upper
+  limit. The next file has the same name with the last letter one higher; it is looked for beside the first
+  and loaded with it. The program starts at the first file's load address.
+- **Object code** (option 3): 80-byte records of tagged words, as text or compressed. Relocatable code goes
+  to >A000, or where the option says. A `REF` is a chain through the words that need the name. The
+  Editor/Assembler's names get their address; others stay 0 and are in the relocation table with their name.
+  A `DEF` is a label, and a function when it begins like a routine.
+- **Containers:** TIFILES and v9t9 headers, 128 bytes each, give the file type. A raw file is taken when its
+  length word is exact or its records are complete.
+- **Not loaded:** files over the console ROM or ports, and BASIC programs (`grm-1.12.17`).
+
 ## 6. What in this repo assumes a 6502 **[schema]**
 
 - **Fixed (`grm-1.12.22`):** the shared gate accepted any CPU with 16-bit addresses. It is now
