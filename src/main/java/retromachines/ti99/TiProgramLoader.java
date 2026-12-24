@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import com.google.gson.JsonElement;
@@ -254,7 +256,7 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		}
 		TiBasicProgram basic = TiBasicProgram.parse(file);
 		if (basic != null) {
-			return basic(basic);
+			return basic(provider, basic);
 		}
 		if (file.isFixed80() || (file.flags() < 0 && TiObjectCode.startsLike(file.data()))) {
 			return object(file, base(options));
@@ -269,7 +271,11 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 	}
 
 	/** The program where Extended BASIC runs it, and what it puts in low RAM. */
-	private static Parsed basic(TiBasicProgram basic) {
+	private static Parsed basic(ByteProvider provider, TiBasicProgram alone) {
+		List<String> notes = new ArrayList<>();
+		Map<Integer, Integer> ram = objects(provider, alone, notes);
+		TiBasicProgram basic = ram.isEmpty() ? alone
+				: TiBasicProgram.read(alone.image(), alone.start(), alone.tableEnd(), ram);
 		byte[] memory = new byte[0x10000];
 		BitSet used = new BitSet();
 		System.arraycopy(basic.image(), 0, memory, basic.start(), basic.image().length);
@@ -278,7 +284,6 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 			memory[at] = value.byteValue();
 			used.set(at);
 		});
-		List<String> notes = new ArrayList<>();
 		if (!basic.lowRam().isEmpty()) {
 			notes.add(basic.lowRam().size() + " bytes in low RAM are what the program puts there");
 		}
@@ -290,6 +295,58 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		Parsed p = placed(memory, used, -1, null, text, notes);
 		return new Parsed(p.image(), p.spans(), p.ownBytes(), p.entry(), null, p.text(), null, notes,
 			String.format(Locale.ROOT, "%04X-%04X", basic.start(), basic.tableEnd()));
+	}
+
+	/**
+	 * What CALL LOAD("DSK1.X") puts in low RAM (bead grm-1.12.41): the object code at the first free address, and the
+	 * names that it defines below those that are there.
+	 */
+	private static Map<Integer, Integer> objects(ByteProvider provider, TiBasicProgram basic, List<String> notes) {
+		Map<Integer, Integer> ram = new TreeMap<>();
+		int free = basic.poked(TiBasicProgram.FREE) > 0 ? basic.poked(TiBasicProgram.FREE)
+				: TiBasicProgram.FIRST_FREE;
+		int names = basic.poked(TiBasicProgram.NAMES) > 0 ? basic.poked(TiBasicProgram.NAMES) : 0x4000;
+		for (String path : basic.files()) {
+			String name = path.substring(path.lastIndexOf('.') + 1);
+			TiFile file = beside(provider, name);
+			String own = provider.getName();
+			if (file == null && own != null && own.lastIndexOf('.') > 0) {
+				file = beside(provider, name + own.substring(own.lastIndexOf('.'))); // as this one was copied
+			}
+			if (file == null || !(file.isFixed80() || file.flags() < 0) || !TiObjectCode.startsLike(file.data())) {
+				notes.add("the program loads " + path + ", which is not beside it as object code");
+				continue;
+			}
+			TiObjectCode code = TiObjectCode.parse(file.data(), free, n -> -1);
+			int end = free + code.relocatable() + 1 & 0xFFFE;
+			int start = names - 8 * code.definitions().size();
+			if (code.problem() != null || end > start || code.used().length() > 0x4000 ||
+				(!code.used().isEmpty() && code.used().nextSetBit(0) < 0x2000)) {
+				notes.add("the program loads " + path + ", which " + (code.problem() != null
+						? "is bad object code: " + code.problem() : "does not fit in low RAM"));
+				continue;
+			}
+			code.used().stream().forEach(at -> ram.put(at, code.memory()[at] & 0xFF));
+			for (Map.Entry<String, Integer> d : code.definitions().entrySet()) {
+				names -= 8;
+				String padded = String.format(Locale.ROOT, "%-6s", d.getKey());
+				for (int i = 0; i < 6; i++) {
+					ram.put(names + i, (int) padded.charAt(i));
+				}
+				putWord(ram, names + 6, d.getValue());
+			}
+			notes.add(String.format(Locale.ROOT, "loaded %s, %d relocatable bytes at >%04X", path, code.relocatable(),
+				free));
+			free = end;
+			putWord(ram, TiBasicProgram.FREE, free);
+			putWord(ram, TiBasicProgram.NAMES, names);
+		}
+		return ram;
+	}
+
+	private static void putWord(Map<Integer, Integer> ram, int at, int word) {
+		ram.put(at, word >> 8 & 0xFF);
+		ram.put(at + 1, word & 0xFF);
 	}
 
 	private Parsed object(TiFile file, int base) throws IOException {
@@ -434,6 +491,12 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 
 	/** The memory image in the file {@code name} beside {@code provider}, or null. */
 	private static TiMemoryImage image(ByteProvider provider, String name) {
+		TiFile file = beside(provider, name);
+		return file == null || !(file.isProgram() || file.flags() < 0) ? null : TiMemoryImage.parse(file.data());
+	}
+
+	/** The file {@code name} beside {@code provider}, or null when it is not there or is cut. */
+	private static TiFile beside(ByteProvider provider, String name) {
 		FSRL own = provider.getFSRL();
 		if (own == null || own.getPath() == null) {
 			return null;
@@ -450,8 +513,7 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 			try (ByteProvider other = service.getByteProvider(fsrl, false, TaskMonitor.DUMMY)) {
 				byte[] bytes = read(other);
 				TiFile file = bytes == null ? null : TiFile.parse(bytes);
-				return file == null || file.problem() != null || !(file.isProgram() || file.flags() < 0) ? null
-						: TiMemoryImage.parse(file.data());
+				return file == null || file.problem() != null ? null : file;
 			}
 		}
 		catch (IOException | CancelledException e) {

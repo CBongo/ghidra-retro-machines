@@ -106,4 +106,17 @@ public class TmsInlineWordsAnalyzerTest extends AbstractProgramTest {
 		analyze();
 		assertEquals(addr(0xA006), instructionAt(addr(0xA000)).getFallThrough());
 	}
+
+	/** BLWP @ERR in the machine code of an Extended BASIC program. */
+	@Test
+	public void extendedBasicsErrorRoutineDoesNotReturn() throws Exception {
+		code(0xA000, "04 20 20 34 04 20 20 18 00 20 10 ff", 10);
+		analyze();
+		assertEquals(addr(0xA004), instructionAt(addr(0xA000)).getFallThrough());
+		inTx(program, "basic", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(TiProgramLoader.BASIC_PROPERTY, "A100-A103"));
+		analyze();
+		assertNull(instructionAt(addr(0xA000)).getFallThrough());
+		assertEquals(addr(0xA00A), instructionAt(addr(0xA004)).getFallThrough()); // XMLLNK takes a word
+	}
 }

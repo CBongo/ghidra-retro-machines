@@ -357,6 +357,16 @@ def object_code():
     return ti_file(b"".join(r.ljust(80).encode("ascii") for r in records), 0, 80, "TIOBJECT")
 
 
+def basic_object():
+    """Extended BASIC that loads XOBJ, and the object code in it: MYSUB B @x / x CLR R1 / B *R11."""
+    line = (b"\x9d" + basic_text(0xC8, "INIT") + b"\x82\x9d" + basic_text(0xC8, "LOAD") + b"\xb7"
+            + basic_text(0xC7, "DSK1.XOBJ") + b"\xb6")
+    link = b"\x9d" + basic_text(0xC8, "LINK") + b"\xb7" + basic_text(0xC7, "MYSUB") + b"\xb6"
+    records = ["0000CXOBJ    A0000B0000B0460C0008B0000B04C1B045B7F000F", "50002MYSUB 7F000F", ":       99/4 AS"]
+    return (basic_program([(10, line), (20, link)], b""),
+            ti_file(b"".join(r.ljust(80).encode("ascii") for r in records), 0, 80))
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -471,6 +481,9 @@ def main():
     bankgen.write_bytes(outdir, "tibasic.tfi", basic_plain())
     bankgen.write_bytes(outdir, "tixbasic.tfi", basic_link())
     bankgen.write_bytes(outdir, "tixhidden.tfi", basic_hidden())
+    program, code = basic_object()
+    bankgen.write_bytes(outdir, "tixload.tfi", program)
+    bankgen.write_bytes(outdir, "XOBJ.tfi", code)
     bankgen.write_bytes(outdir, "tidisk.dsk", disk([("TIDISK1", one, (50, 40)), ("TIDISK2", two, (60,))]))
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
     bankgen.write_bytes(outdir, "tigrom.c", table_page())

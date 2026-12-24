@@ -379,7 +379,9 @@ expansion, ending at `>FFE7`, and corrects the table. Hidden machine code is wri
 `CALL LINK("NAME")` looks the name up in a table that goes down from `>3FF8`. A program with hidden code writes its own
 entry there with `CALL LOAD`. `TiBasicProgram` reads those that have constant values, so `TiBasicAnalyzer` can mark the
 code. It does the same for the interrupt hook at `>83C4`. What `CALL LOAD` writes to low RAM is loaded too. A name that
-comes from an object file is noted, not followed.
+comes from an object file, `CALL LOAD("DSK1.X")`, needs that file. The loader looks for it beside the program, also in a
+disk image, and loads it as Extended BASIC does (`grm-1.12.41`): at the first free address, `>24F4` at first, with its
+names below those in the table. On disks, 217 such files are beside their program and define 311 of the names.
 
 Most hidden code runs in low RAM. The program first starts a small routine, `CALL LINK("A")` at `>FF30`, that copies four
 words to `>2000`, the names up to `>3FFF` and the code to `>24F4` (`grm-1.12.39`). The lengths and addresses are in a

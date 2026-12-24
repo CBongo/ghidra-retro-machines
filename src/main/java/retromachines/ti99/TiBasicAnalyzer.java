@@ -15,7 +15,10 @@
  */
 package retromachines.ti99;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.IntUnaryOperator;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.cmd.function.CreateFunctionCmd;
@@ -85,6 +88,20 @@ public class TiBasicAnalyzer extends AbstractAnalyzer {
 				: new int[] { Integer.parseInt(s.substring(0, 4), 16), Integer.parseInt(s.substring(5), 16) };
 	}
 
+	/** What the loader put there: also the files that the program loads. */
+	private static Map<Integer, Integer> lowRam(Program program) {
+		Map<Integer, Integer> ram = new HashMap<>();
+		IntUnaryOperator words = TiPages.words(program, program.getAddressFactory().getDefaultAddressSpace());
+		for (int at = 0x2000; at < 0x4000; at += 2) {
+			int word = words.applyAsInt(at);
+			if (word >= 0) {
+				ram.put(at, word >> 8);
+				ram.put(at + 1, word & 0xFF);
+			}
+		}
+		return ram;
+	}
+
 	@Override
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
@@ -101,7 +118,7 @@ public class TiBasicAnalyzer extends AbstractAnalyzer {
 			log.appendMsg(NAME + ": the program is not in memory: " + e.getMessage());
 			return false;
 		}
-		TiBasicProgram basic = TiBasicProgram.read(image, table[0], table[1]);
+		TiBasicProgram basic = TiBasicProgram.read(image, table[0], table[1], lowRam(program));
 		Marker marker = new Marker(program, log);
 		marker.label(marker.address(table[0]), "basic_line_table");
 		for (TiBasicProgram.Link link : basic.links()) {

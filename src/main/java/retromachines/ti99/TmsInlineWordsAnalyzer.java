@@ -86,6 +86,8 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 	private static final Map<Integer, Integer> UTILITIES = Map.of(0x2100, 2, 0x2104, 2, 0x2120, 2);
 	/** The same for Extended BASIC's: only XMLLNK has a word. */
 	private static final Map<Integer, Integer> BASIC_UTILITIES = Map.of(0x2018, 2);
+	/** Extended BASIC's ERR stops the program. */
+	private static final int BASIC_ERROR = 0x2034;
 
 	public TmsInlineWordsAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -106,6 +108,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 		PopReturnHelperAnalyzer.Resume resume = new PopReturnHelperAnalyzer.Resume();
 		Set<Function> callers = new LinkedHashSet<>();
 		AddressSet words = new AddressSet();
+		Set<Function> stopped = new LinkedHashSet<>();
 		Boolean c99 = null;
 		Map<Integer, Integer> utilities = TiProgramLoader.hasUtilities(program) ? UTILITIES
 				: TiProgramLoader.isBasic(program) ? BASIC_UTILITIES : null;
@@ -127,6 +130,20 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 				s -> new TmsInlineWords(at -> word(program, s, at),
 					entry -> CONSOLE.getOrDefault(entry, TmsInlineWords.UNKNOWN)));
 			int operand = word(program, space, (int) call.getAddress().getOffset() + 2) & 0xFFFE;
+			if (op == BLWP && operand == BASIC_ERROR && TiProgramLoader.isBasic(program) &&
+				word(program, space, operand) < 0) {
+				if (call.getFlowOverride() == FlowOverride.NONE) {
+					call.setFlowOverride(FlowOverride.CALL_RETURN);
+					// Where the code went on into nothing.
+					program.getBookmarkManager()
+							.removeBookmarks(new AddressSet(call.getAddress()), BookmarkType.ERROR, monitor);
+					Function f = program.getFunctionManager().getFunctionContaining(call.getAddress());
+					if (f != null) {
+						stopped.add(f);
+					}
+				}
+				continue;
+			}
 			int bytes = op == BL ? counter.afterBl(operand)
 					: utilities != null && word(program, space, operand) < 0 ? utilities.getOrDefault(operand, 0)
 							: counter.afterBlwp(operand);
@@ -154,6 +171,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 				program.getBookmarkManager().removeBookmarks(new AddressSet(a), BookmarkType.ERROR, monitor);
 			}
 		}
+		PopReturnHelperAnalyzer.fixBodies(program, stopped, monitor);
 		if (sites > 0) {
 			PopReturnHelperAnalyzer.fixBodies(program, callers, monitor);
 			AnalyzerLog.info(this, "continued after the argument words of " + sites + " call(s)");

@@ -1307,6 +1307,7 @@ if selected ti-loader; then
 	run_one tibasic "$WORK/ti/tibasic.tfi" TiProgramLoader  # grm-1.12.17
 	run_one tixbasic "$WORK/ti/tixbasic.tfi" TiProgramLoader  # grm-1.12.17
 	run_one tixhidden "$WORK/ti/tixhidden.tfi" TiProgramLoader  # grm-1.12.39
+	run_one tixload "$WORK/ti/tixload.tfi" TiProgramLoader  # grm-1.12.41
 	# grm-1.12.9: the program of tiimage1 on a disk. Its second file is also imported on its own.
 	run_one TIDISK1 "$WORK/ti/tidisk.dsk" TiProgramLoader "-recursive"
 	run_one tigrom "$WORK/ti/tigrom.g" TiGromLoader  # grm-1.12.7

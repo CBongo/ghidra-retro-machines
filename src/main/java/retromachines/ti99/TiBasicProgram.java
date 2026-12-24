@@ -41,7 +41,7 @@ import java.util.TreeMap;
  */
 @SuppressWarnings("ArrayRecordComponent") // never compared
 record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram.Line> lines, List<String> problems,
-		Map<Integer, Integer> pokes, List<TiBasicProgram.Link> links) {
+		Map<Integer, Integer> pokes, List<TiBasicProgram.Link> links, List<String> files) {
 
 	/** Where Extended BASIC ends a program in the memory expansion. */
 	static final int TOP = 0xFFE7;
@@ -55,6 +55,11 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 	private static final int FIRST_NAME = 0x2000;
 	private static final int LOW_RAM = 0x2000;
 	private static final int LOW_RAM_END = 0x4000;
+	/** The words there are the first free address and the start of the names. */
+	static final int FREE = 0x2002;
+	static final int NAMES = 0x2004;
+	/** The first free address after CALL INIT. */
+	static final int FIRST_FREE = 0x24F4;
 	private static final int LI = 0x0200;
 	/** How far after its first copy the routine in {@link #unpack} sets the address for the last one. */
 	private static final int COPIES = 48;
@@ -157,7 +162,7 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 			image[i] = (byte) (address >> 8);
 			image[i + 1] = (byte) address;
 		}
-		TiBasicProgram p = read(image, start + move, end + move);
+		TiBasicProgram p = read(image, start + move, end + move, Map.of());
 		return p.lines.size() <= p.problems.size() ? null : p;
 	}
 
@@ -180,10 +185,11 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 	 *
 	 * @param start the address of the table and of {@code image}
 	 * @param tableEnd the last address of the table
+	 * @param ram what is known to be in low RAM besides
 	 */
-	static TiBasicProgram read(byte[] image, int start, int tableEnd) {
+	static TiBasicProgram read(byte[] image, int start, int tableEnd, Map<Integer, Integer> ram) {
 		TiBasicProgram p = new TiBasicProgram(image, start, tableEnd, new ArrayList<>(), new ArrayList<>(),
-			new TreeMap<>(), new ArrayList<>());
+			new TreeMap<>(), new ArrayList<>(), new ArrayList<>());
 		int above = 0x10000;
 		for (int entry = tableEnd - 3; entry >= start; entry -= 4) { // in the order that they run
 			int number = p.word(entry);
@@ -200,9 +206,11 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 			}
 			p.lines.add(p.line(number, entry, at, length));
 		}
+		ram.forEach(p.pokes::putIfAbsent);
 		p.resolve(); // what unpack() copies replaces the entry of the routine that does the copy
 		p.unpack();
 		p.resolve();
+		p.addNames();
 		int hook = p.poked(HOOK);
 		if (hook > 0) {
 			p.links.add(new Link(null, 0, hook));
@@ -239,14 +247,24 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 			copy(block, LOW_RAM, 8);
 			copy(word(block + 10), names, nameLength);
 			copy(word(block + 14), to, codeLength);
-			for (int entry = names; entry < LOW_RAM_END; entry += 8) {
-				String name = text(new Span(word(block + 10) + entry - names, 6)).stripTrailing();
-				if (links.stream().noneMatch(l -> l.name().stripTrailing().equals(name)) &&
-					poked(entry + 6) >= to && poked(entry + 6) < codeEnd) {
-					links.add(new Link(name, 0, -1));
-				}
-			}
 			return;
+		}
+	}
+
+	/** Adds the names in the table that the program does not start itself; the user can. */
+	private void addNames() {
+		int names = poked(NAMES);
+		for (int entry = LAST_NAME; names >= LOW_RAM && entry >= names; entry -= 8) {
+			StringBuilder b = new StringBuilder();
+			for (int i = 0; i < 6; i++) {
+				b.append((char) pokes.getOrDefault(entry + i, 0).intValue());
+			}
+			String name = b.toString().stripTrailing();
+			int to = poked(entry + 6);
+			if (name.chars().allMatch(c -> c > ' ' && c < 0x7F) && !name.isEmpty() && pokes.containsKey(to) &&
+				links.stream().noneMatch(l -> l.name().stripTrailing().equals(name))) {
+				links.add(new Link(name, 0, to));
+			}
 		}
 	}
 
@@ -393,8 +411,11 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 		int to = -1;
 		boolean first = true;
 		for (Object a : arguments) {
-			if (a instanceof String) { // a file, or "" before another address
+			if (a instanceof String s) { // a file, or "" before another address
 				first = true;
+				if (!s.isEmpty() && !files.contains(s)) {
+					files.add(s);
+				}
 			}
 			else if (first) {
 				to = a instanceof Integer i ? i & 0xFFFF : -1;
@@ -456,7 +477,8 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 		links.replaceAll(l -> l.address() >= 0 ? l : new Link(l.name(), l.line(), defined(l.name())));
 	}
 
-	private int poked(int address) {
+	/** The word that the program puts at {@code address}, or -1. */
+	int poked(int address) {
 		Integer high = pokes.get(address);
 		Integer low = pokes.get(address + 1);
 		return high == null || low == null ? -1 : high << 8 | low;

@@ -395,6 +395,14 @@ public class VerifyTiCriteria extends VerifyBase {
 			currentProgram.getListing().getInstructionAt(addr(0x2500)) != null, "the word after XMLLNK is data");
 	}
 
+	/** tixload (grm-1.12.41): object code in the file XOBJ, which the program loads. */
+	protected void checkBasicLoad() {
+		dumpFile();
+		criterion("TBO1:name", hasFunctionAt(0x24F6) && hasSymbol(0x24F6, "link_MYSUB"), "link_MYSUB at >24F6");
+		criterion("TBO2:relocated", wordAt(0x24F8) == 0x24FC, "B @>0008 is B @>24FC");
+		criterion("TBO3:pointers", wordAt(0x2002) == 0x2500 && wordAt(0x2004) == 0x3FF8, "free from >2500, names from >3FF8");
+	}
+
 	private String preComment(int at) {
 		return currentProgram.getListing().getComment(CommentType.PRE, addr(at));
 	}
