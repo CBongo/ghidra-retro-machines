@@ -68,14 +68,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
   - **Why it matters:** these are the bulk of the remaining "no table" sites; a "callback" answer
     retires them from the reachability backlog, a "table" answer becomes a recognizer bead.
 
-- [ ] **Equinox (SNES): is DBR really not PBR at the RTS-trick sites?** (`grm-gipk.15` item 2, P4).
-  At `81:8795`, `81:c1db`, `81:f211` and `81:94b0..81:b9d4`, the table load read as bank `$81`
-  gives words of `$0000`/`$0001`, so it is not a table there. The analyzer assumes DBR = PBR.
-  Yes/no: is DBR something other than `$81` at those loads, and if so, which bank holds the
-  tables? Only this item of the bead waits on you; the rest is agent work.
-  - **Why it matters:** "yes" makes these sites a DBR-tracking customer; "no" means they are not
-    dispatch tables and the bead drops them.
-
 - [ ] **C64: dig up a game that prints with an inline string after `JSR`** (`grm-lpjq` P2, asked
   2026-12-15). The Apple analyzer for `JSR print / "TEXT" / $00 / next code` is being generalized
   to the C64, where the print routine usually sits inside the same PRG. A scan of every PRG under
@@ -503,3 +495,4 @@ Agents don't write into your ROM library or other personal directories.
 | Do our DOS 3.3 file lists match CiderPress? | **Yes for names and load addresses (owner, 2026-12-24).** File types show as the ProDOS equivalents, which is fine; do not change that. One disk is wrong: Gemstone Warrior shows only `BOOT0` instead of 30 files (`grm-1.10.44`). | `grm-1.10.21` |
 | How should a DOS 3.3 or ProDOS disk show its boot sectors? | **As a virtual entry beside the files, except when they match a stock `BOOT0` (owner, 2026-12-24).** Its name should hold a character that is unlikely or illegal in a real file name. The DOS 3.3 BOOT1 stage is a separate P4 bead, `grm-1.10.45`. | `grm-1.10.43` |
 | Faceball 2000 (SNES): what is the script record format? | **There are no such records (owner, 2026-12-24).** The tables, e.g. `$03:AE3D`, are plain 24-bit pointers of 3 bytes. DBR is `$03` for most of the game, and the exceptions restore it with PHB/PLB. Checked in the ROM: the bank byte comes first, and null entries are skipped by the code. | `grm-gipk.17` |
+| Equinox (SNES): is DBR really not PBR at the RTS-trick sites? | **Yes: DBR is `$00` in general (owner, 2026-12-24).** The site at `81:8795` uses the word table at `$00:B5D0`, with targets in bank `$81`. Checked in the ROM, also for the tables at `$00:B566` and `$00:B4F8`. The sites at `81:94b0` and `81:b9d4` name bank `$81` in the instruction, so DBR does not matter there. | `grm-gipk.15` |
