@@ -75,9 +75,10 @@ unknown WP costs a repair and not the whole routine. Mode 0 is the exact one: th
    back was the value given to the console routine. Repair **[proto]**: a second register file, which
    the context selects for the instructions between the two `LWPI`s.
 3. **`BLWP` arguments.** The callee reads the caller's registers as `*R13` and `@2n(R13)`, that is
-   from RAM, where mode 2 does not put them. In the callee this reads well (`in_R13[1]`). **In the
-   caller, a register that the callee changed keeps its old value in the C. Not solved**; it is for
-   `grm-1.12.11`. An idea: context at the `BLWP` that marks the registers its callee writes.
+   from RAM, where mode 2 does not put them. In the callee this reads well (`unaff_R13[1]`). In the
+   caller, a register that the callee changed kept its old value in the C. Repair (`grm-1.12.11`):
+   context on the `BLWP` names the caller's registers that the routine reads and writes, and the
+   instruction then copies those to RAM before the call and back after it.
 4. **A computed pointer into the workspace.** Not detectable in general. Not modelled.
 
 ### As built (`grm-1.12.2`)
@@ -99,8 +100,32 @@ bits, so that a new Program is in the readable model with nothing set:
   `CZC`, which change EQ alone.
 - R0 to R9 are declared as inputs. A call that only passes its caller's registers through still
   shows no arguments until the callee has a signature.
-- **For `grm-1.12.11`:** a call made in the second workspace is still taken to use R0-R9 and to
-  return R0 of the first. It needs a second prototype in the compiler spec, on X0-X9.
+- A call made in the second workspace needs a prototype on X0-X9: `__asm2`, see below.
+
+### As built: the workspace analyzer (`grm-1.12.11`)
+
+`TmsWorkspaceAnalyzer` ("TI-99/4A Workspaces") does the three repairs. It works everything out again
+on each run and writes only the differences.
+
+- **WP at each function**, from all its callers, through `LWPI`, `BL`, jumps to other functions, and
+  jumps into the middle of one (Burger Builder). It is set only where all of them agree. Code that the
+  console starts has WP >83E0, except where the header has a {workspace, start} pair (Popeye).
+- **Going back to the console is not a return.** A routine that sets WP to >83E0 and leaves does not
+  come back to its caller (Parsec, >7CD0), so it does not count for the WP after the call.
+- **`BLWP @vector`**: the vector becomes two pointers, the start a function with the convention
+  `__blwp` (no register arguments, no result), the workspace a label `WS_xxxx`.
+- **Caller's registers**: `cr0`-`cr15` and `cw0`-`cw15` on the `BLWP`. They are found by following
+  `*R13`, `*R13+` and `@2n(R13)` through the routine and the `BL`s in it, and fixed addresses that
+  are inside the caller's workspace.
+- **Second workspace in a function**: `wsAlt` on that code. A routine called only from such code gets
+  `wsAlt` as a whole and the convention `__asm2` (X0-X9 in, X0 out).
+
+Limits: a pointer into the workspace that is computed (repair 4); more than two workspaces in one
+function, where only two are told apart (the analyzer logs how many functions); two workspaces that
+overlap in RAM, whose shared registers are not connected.
+
+Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the other two), and 204
+`BLWP`s are marked (Burger Builder 144, Popeye 51, Parsec 9).
 
 ### Rules for the language bead
 
@@ -269,7 +294,7 @@ and `GPL`, both `BE:16`.
 | `grm-1.12.5` cartridges | Section 5's types. |
 | `grm-1.12.6`, `.7` GPL, GROM | Section 2. |
 | `grm-1.12.10` paging | Section 5: address mask, and stores found without 6502 names. |
-| `grm-1.12.11` workspaces | Section 1: set WP, mark aliases, mark the second workspace, solve repair 3. |
+| `grm-1.12.11` workspaces | Done, see section 1. |
 | `grm-1.12.13` ports | Section 3. |
 
 ## 9. Sources

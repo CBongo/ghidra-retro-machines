@@ -27,10 +27,12 @@ import org.junit.Test;
 
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Program;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractProgramTest;
@@ -74,14 +76,19 @@ public class Tms9900DecompileTest extends AbstractProgramTest {
 	private String decompile(long start) {
 		Function fn = program.getFunctionManager().getFunctionAt(addr(start));
 		assertNotNull(fn);
+		return decompile(program, fn);
+	}
+
+	static String decompile(Program program, Function fn) {
 		DecompInterface ifc = new DecompInterface();
+		ifc.setOptions(new DecompileOptions()); // reads read-only memory, as in the tool
 		try {
 			assertTrue(ifc.getLastMessage(), ifc.openProgram(program));
 			DecompileResults r = ifc.decompileFunction(fn, 60, TaskMonitor.DUMMY);
 			assertTrue(r.getErrorMessage(), r.decompileCompleted());
 			String c = r.getDecompiledFunction().getC();
 			if (System.getenv("GRM_PRINT_C") != null) {
-				System.out.println("==== " + hex(start) + c);
+				System.out.println("==== " + fn.getEntryPoint() + c);
 			}
 			assertFalse(c, c.contains("halt_baddata") || c.contains("UNRECOVERED"));
 			return c;

@@ -34,6 +34,10 @@ public class VerifyTiCriteria extends VerifyBase {
 	}
 
 	private void dumpProgram() {
+		dumpProgram(() -> { /* nothing more */ });
+	}
+
+	private void dumpProgram(Runnable more) {
 		println("=== BANKDUMP BEGIN ===");
 		println("FORMAT " + currentProgram.getExecutableFormat() + " language=" +
 			currentProgram.getLanguageID() + " map=" + info("Retro Machine Map"));
@@ -52,6 +56,7 @@ public class VerifyTiCriteria extends VerifyBase {
 		for (var f : currentProgram.getFunctionManager().getFunctions(true)) {
 			println("FUNC " + f.getEntryPoint() + " " + f.getName() + " " + f.getBody());
 		}
+		more.run();
 		println("=== BANKDUMP END ===");
 	}
 
@@ -109,6 +114,46 @@ public class VerifyTiCriteria extends VerifyBase {
 		var body = currentProgram.getFunctionManager().getFunctionAt(addr(0x6100)).getBody();
 		criterion("TIC3:body", body.contains(addr(0x6126)) && !body.contains(addr(0x6108)),
 			"the function has the code after the calls and not the words: " + body);
+	}
+
+	private long context(String register, long at) {
+		var v = currentProgram.getProgramContext()
+				.getValue(currentProgram.getRegister(register), addr(at), false);
+		return v == null ? -1 : v.longValue();
+	}
+
+	private void dumpWorkspaces() {
+		for (var f : currentProgram.getFunctionManager().getFunctions(true)) {
+			println(String.format("WP %s %04X %s", f.getEntryPoint(),
+				context("WP", f.getEntryPoint().getOffset()), f.getCallingConventionName()));
+		}
+		for (var i : currentProgram.getListing().getInstructions(true)) {
+			long at = i.getAddress().getOffset();
+			if (context("wsAlt", at) > 0 || context("sal", at) > 0 || context("cr0", at) > 0) {
+				println("USES " + i.getAddress() + " " + i);
+			}
+		}
+	}
+
+	/** tiwork (grm-1.12.11): vectors, WP at entries, both register files, and a jump table. */
+	protected void checkWorkspaces() {
+		dumpProgram(this::dumpWorkspaces);
+		var callee = currentProgram.getFunctionManager().getFunctionAt(addr(0x6190));
+		criterion("TID1:vector", callee != null &&
+			callee.getCallingConventionName().equals("__blwp") && context("WP", 0x6190) == 0x8320,
+			"the BLWP routine at >6190 has WP >8320");
+		criterion("TID2:caller", context("cr0", 0x6108) == 1 && context("cw1", 0x6108) == 1 &&
+			context("cr1", 0x6108) != 1, "the BLWP reads R0 and writes R1 of its caller");
+		criterion("TID3:second", context("wsAlt", 0x6146) == 1 && context("wsAlt", 0x614E) != 1,
+			"the code between the two LWPIs has its own registers");
+		criterion("TID4:alias", context("sal", 0x6110) == 1, "MOV @>8302,R3 reads R1");
+		boolean all = true;
+		for (long at : new long[] { 0x6230, 0x6234, 0x6238, 0x623C }) {
+			all &= currentProgram.getListing().getInstructionAt(addr(at)) != null;
+		}
+		criterion("TID5:table", all, "the four targets of the jump table are code");
+		criterion("TID6:noErrors",
+			currentProgram.getBookmarkManager().getBookmarkCount("Error") == 0, "no error bookmarks");
 	}
 
 	private void checkPages() {

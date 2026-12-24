@@ -10,6 +10,8 @@ Usage: mkticarttest.py <output-dir>
   - tipack.rpk    the same three in a package with a layout.xml
   - tiinline.bin  calls with argument words after them: BL to a routine that reads them through R11, to one
                   that saves R11 first, to one in the console ROM, a BLWP, and a list with an end marker
+  - tiwork.bin    two workspaces: a BLWP routine that reads and writes its caller's registers through R13,
+                  code between two LWPIs, a register read by its address, and a jump table (grm-1.12.11)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
   - tineggrom.g   a GROM alone: refused
@@ -79,6 +81,24 @@ def inline():
     })
 
 
+def work():
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "WORK"),
+        0x6100: LWPI + "02000005" + "04206180"       # LI R0,5 / BLWP @>6180
+                + "c8012000" + "c0e08302"            # MOV R1,@>2000 / >6110 MOV @>8302,R3
+                + "06a06140" + "06a06200" + STOP,    # BL @>6140 / BL @>6200 / JMP
+        0x6140: "c28b" + "02e083e0" + "02000007"     # MOV R11,R10 / LWPI >83E0 / LI R0,7
+                + "02e08300" + "0580" + "045a",      # LWPI >8300 / INC R0 / B *R10
+        0x6180: "83206190",                          # vector: WP >8320, >6190
+        0x6190: "c09d" + "0582" + "cb420002" + "0380",  # MOV *R13,R2 / INC R2 / MOV R2,@2(R13) / RTWP
+        0x6200: "02410003" + "0a11"                  # ANDI R1,3 / SLA R1,1
+                + "c0a16220" + "0452",               # MOV @>6220(R1),R2 / B *R2
+        0x6220: words(0x6230, 0x6234, 0x6238, 0x623C),
+        0x6230: "04c0" + RT + "0580" + RT + "0600" + RT + "0700" + RT,
+    })
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -142,6 +162,7 @@ def main():
     bankgen.write_bytes(outdir, "tipack.rpk", package(
         {"packc.bin": table_page(), "packd.bin": second_page(), "packg.bin": grom()}, LAYOUT))
     bankgen.write_bytes(outdir, "tiinline.bin", inline())
+    bankgen.write_bytes(outdir, "tiwork.bin", work())
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
     bankgen.write_bytes(outdir, "tineggrom.g", grom())

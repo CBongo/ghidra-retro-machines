@@ -70,7 +70,125 @@
       <unaffected>
         <register name="SP"/>
         <register name="WP"/>
+        <register name="X0"/>
+        <register name="X1"/>
+        <register name="X2"/>
+        <register name="X3"/>
+        <register name="X4"/>
+        <register name="X5"/>
+        <register name="X6"/>
+        <register name="X7"/>
+        <register name="X8"/>
+        <register name="X9"/>
+        <register name="X10"/>
+        <register name="X11"/>
+        <register name="X12"/>
+        <register name="X13"/>
+        <register name="X14"/>
+        <register name="X15"/>
       </unaffected>
     </prototype>
   </default_proto>
+  <!-- A routine called only from code in the second workspace (wsAlt): __asm on the other file. -->
+  <prototype name="__asm2" extrapop="0" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="2">
+        <register name="X0"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X1"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X2"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X3"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X4"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X5"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X6"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X7"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X8"/>
+      </pentry>
+      <pentry minsize="1" maxsize="2">
+        <register name="X9"/>
+      </pentry>
+    </input>
+    <output>
+      <pentry minsize="1" maxsize="2">
+        <register name="X0"/>
+      </pentry>
+    </output>
+    <unaffected>
+      <register name="SP"/>
+      <register name="WP"/>
+      <register name="R0"/>
+      <register name="R1"/>
+      <register name="R2"/>
+      <register name="R3"/>
+      <register name="R4"/>
+      <register name="R5"/>
+      <register name="R6"/>
+      <register name="R7"/>
+      <register name="R8"/>
+      <register name="R9"/>
+      <register name="R10"/>
+      <register name="R11"/>
+      <register name="R12"/>
+      <register name="R13"/>
+      <register name="R14"/>
+      <register name="R15"/>
+    </unaffected>
+  </prototype>
+  <!-- A routine entered by BLWP or an interrupt. It has its own registers, so its caller's stay as
+       they are; the BLWP instruction itself copies the ones that the routine reaches in RAM. -->
+  <prototype name="__blwp" extrapop="0" stackshift="0" strategy="register">
+    <input/>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="WP"/>
+      <register name="R0"/>
+      <register name="R1"/>
+      <register name="R2"/>
+      <register name="R3"/>
+      <register name="R4"/>
+      <register name="R5"/>
+      <register name="R6"/>
+      <register name="R7"/>
+      <register name="R8"/>
+      <register name="R9"/>
+      <register name="R10"/>
+      <register name="R11"/>
+      <register name="R12"/>
+      <register name="R13"/>
+      <register name="R14"/>
+      <register name="R15"/>
+      <register name="X0"/>
+      <register name="X1"/>
+      <register name="X2"/>
+      <register name="X3"/>
+      <register name="X4"/>
+      <register name="X5"/>
+      <register name="X6"/>
+      <register name="X7"/>
+      <register name="X8"/>
+      <register name="X9"/>
+      <register name="X10"/>
+      <register name="X11"/>
+      <register name="X12"/>
+      <register name="X13"/>
+      <register name="X14"/>
+      <register name="X15"/>
+    </unaffected>
+  </prototype>
 </compiler_spec>

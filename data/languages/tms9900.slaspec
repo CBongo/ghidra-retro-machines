@@ -42,13 +42,16 @@ define register offset=0x80 size=2 [ PC WP SP ];
 # overflow, odd parity, XOP; and the four-bit interrupt mask.
 define register offset=0x90 size=1 [ LGT AGT EQ C OV OP XF IM ];
 
-define register offset=0xA0 size=4 [ contextreg ];
+define register offset=0xA0 size=8 [ contextreg ];
 
 # wsRam flows, so that an emulator started with it stays in it. wsAlt covers exactly the addresses
 # it is set on.
 # sal/dal: this instruction's source/destination operand is a constant address inside the current
 # workspace; sab/dab say which byte of it (sar/dar: which word). An analyzer sets them. They are
 # noflow, or the disassembler would carry them on to the next instruction.
+# cr0-cr15, cw0-cw15: on a BLWP, the called routine reads or writes this register of its caller. It
+# does so in RAM, through R13 or by address, so BLWP copies the register there before the call (cr)
+# and back after it (cw). An analyzer sets them (grm-1.12.11).
 # cwp: the workspace pointer where it is known, 0 where it is not. LWPI sets it.
 define context contextreg
 	wsRam = (0,0)
@@ -64,6 +67,38 @@ define context contextreg
 	darx  = (9,12) noflow
 	dabx  = (9,13) noflow
 	cwp   = (16,31)
+	cr0 = (32,32) noflow
+	cr1 = (33,33) noflow
+	cr2 = (34,34) noflow
+	cr3 = (35,35) noflow
+	cr4 = (36,36) noflow
+	cr5 = (37,37) noflow
+	cr6 = (38,38) noflow
+	cr7 = (39,39) noflow
+	cr8 = (40,40) noflow
+	cr9 = (41,41) noflow
+	cr10 = (42,42) noflow
+	cr11 = (43,43) noflow
+	cr12 = (44,44) noflow
+	cr13 = (45,45) noflow
+	cr14 = (46,46) noflow
+	cr15 = (47,47) noflow
+	cw0 = (48,48) noflow
+	cw1 = (49,49) noflow
+	cw2 = (50,50) noflow
+	cw3 = (51,51) noflow
+	cw4 = (52,52) noflow
+	cw5 = (53,53) noflow
+	cw6 = (54,54) noflow
+	cw7 = (55,55) noflow
+	cw8 = (56,56) noflow
+	cw9 = (57,57) noflow
+	cw10 = (58,58) noflow
+	cw11 = (59,59) noflow
+	cw12 = (60,60) noflow
+	cw13 = (61,61) noflow
+	cw14 = (62,62) noflow
+	cw15 = (63,63) noflow
 ;
 
 define token op(16)
@@ -416,12 +451,114 @@ macro saveContext(oldwp, ret) {
 	*:2 a = oldwp;
 }
 
-:BLWP "@"^CW is wsRam=0 & op16=0x0420; CW & VPC {
+# The caller's registers that a BLWP routine uses, copied to RAM and back (see cr0 and cw0 above).
+PUT0: "" is cr0=0 { }
+PUT0: "" is cr0=1 & wsAlt=0 { *:2 WP = R0; }
+PUT0: "" is cr0=1 & wsAlt=1 { *:2 WP = X0; }
+GET0: "" is cw0=0 { }
+GET0: "" is cw0=1 & wsAlt=0 { R0 = *:2 WP; }
+GET0: "" is cw0=1 & wsAlt=1 { X0 = *:2 WP; }
+PUT1: "" is cr1=0 { }
+PUT1: "" is cr1=1 & wsAlt=0 { local a:2 = WP + 2; *:2 a = R1; }
+PUT1: "" is cr1=1 & wsAlt=1 { local a:2 = WP + 2; *:2 a = X1; }
+GET1: "" is cw1=0 { }
+GET1: "" is cw1=1 & wsAlt=0 { local a:2 = WP + 2; R1 = *:2 a; }
+GET1: "" is cw1=1 & wsAlt=1 { local a:2 = WP + 2; X1 = *:2 a; }
+PUT2: "" is cr2=0 { }
+PUT2: "" is cr2=1 & wsAlt=0 { local a:2 = WP + 4; *:2 a = R2; }
+PUT2: "" is cr2=1 & wsAlt=1 { local a:2 = WP + 4; *:2 a = X2; }
+GET2: "" is cw2=0 { }
+GET2: "" is cw2=1 & wsAlt=0 { local a:2 = WP + 4; R2 = *:2 a; }
+GET2: "" is cw2=1 & wsAlt=1 { local a:2 = WP + 4; X2 = *:2 a; }
+PUT3: "" is cr3=0 { }
+PUT3: "" is cr3=1 & wsAlt=0 { local a:2 = WP + 6; *:2 a = R3; }
+PUT3: "" is cr3=1 & wsAlt=1 { local a:2 = WP + 6; *:2 a = X3; }
+GET3: "" is cw3=0 { }
+GET3: "" is cw3=1 & wsAlt=0 { local a:2 = WP + 6; R3 = *:2 a; }
+GET3: "" is cw3=1 & wsAlt=1 { local a:2 = WP + 6; X3 = *:2 a; }
+PUT4: "" is cr4=0 { }
+PUT4: "" is cr4=1 & wsAlt=0 { local a:2 = WP + 8; *:2 a = R4; }
+PUT4: "" is cr4=1 & wsAlt=1 { local a:2 = WP + 8; *:2 a = X4; }
+GET4: "" is cw4=0 { }
+GET4: "" is cw4=1 & wsAlt=0 { local a:2 = WP + 8; R4 = *:2 a; }
+GET4: "" is cw4=1 & wsAlt=1 { local a:2 = WP + 8; X4 = *:2 a; }
+PUT5: "" is cr5=0 { }
+PUT5: "" is cr5=1 & wsAlt=0 { local a:2 = WP + 10; *:2 a = R5; }
+PUT5: "" is cr5=1 & wsAlt=1 { local a:2 = WP + 10; *:2 a = X5; }
+GET5: "" is cw5=0 { }
+GET5: "" is cw5=1 & wsAlt=0 { local a:2 = WP + 10; R5 = *:2 a; }
+GET5: "" is cw5=1 & wsAlt=1 { local a:2 = WP + 10; X5 = *:2 a; }
+PUT6: "" is cr6=0 { }
+PUT6: "" is cr6=1 & wsAlt=0 { local a:2 = WP + 12; *:2 a = R6; }
+PUT6: "" is cr6=1 & wsAlt=1 { local a:2 = WP + 12; *:2 a = X6; }
+GET6: "" is cw6=0 { }
+GET6: "" is cw6=1 & wsAlt=0 { local a:2 = WP + 12; R6 = *:2 a; }
+GET6: "" is cw6=1 & wsAlt=1 { local a:2 = WP + 12; X6 = *:2 a; }
+PUT7: "" is cr7=0 { }
+PUT7: "" is cr7=1 & wsAlt=0 { local a:2 = WP + 14; *:2 a = R7; }
+PUT7: "" is cr7=1 & wsAlt=1 { local a:2 = WP + 14; *:2 a = X7; }
+GET7: "" is cw7=0 { }
+GET7: "" is cw7=1 & wsAlt=0 { local a:2 = WP + 14; R7 = *:2 a; }
+GET7: "" is cw7=1 & wsAlt=1 { local a:2 = WP + 14; X7 = *:2 a; }
+PUT8: "" is cr8=0 { }
+PUT8: "" is cr8=1 & wsAlt=0 { local a:2 = WP + 16; *:2 a = R8; }
+PUT8: "" is cr8=1 & wsAlt=1 { local a:2 = WP + 16; *:2 a = X8; }
+GET8: "" is cw8=0 { }
+GET8: "" is cw8=1 & wsAlt=0 { local a:2 = WP + 16; R8 = *:2 a; }
+GET8: "" is cw8=1 & wsAlt=1 { local a:2 = WP + 16; X8 = *:2 a; }
+PUT9: "" is cr9=0 { }
+PUT9: "" is cr9=1 & wsAlt=0 { local a:2 = WP + 18; *:2 a = R9; }
+PUT9: "" is cr9=1 & wsAlt=1 { local a:2 = WP + 18; *:2 a = X9; }
+GET9: "" is cw9=0 { }
+GET9: "" is cw9=1 & wsAlt=0 { local a:2 = WP + 18; R9 = *:2 a; }
+GET9: "" is cw9=1 & wsAlt=1 { local a:2 = WP + 18; X9 = *:2 a; }
+PUT10: "" is cr10=0 { }
+PUT10: "" is cr10=1 & wsAlt=0 { local a:2 = WP + 20; *:2 a = R10; }
+PUT10: "" is cr10=1 & wsAlt=1 { local a:2 = WP + 20; *:2 a = X10; }
+GET10: "" is cw10=0 { }
+GET10: "" is cw10=1 & wsAlt=0 { local a:2 = WP + 20; R10 = *:2 a; }
+GET10: "" is cw10=1 & wsAlt=1 { local a:2 = WP + 20; X10 = *:2 a; }
+PUT11: "" is cr11=0 { }
+PUT11: "" is cr11=1 & wsAlt=0 { local a:2 = WP + 22; *:2 a = R11; }
+PUT11: "" is cr11=1 & wsAlt=1 { local a:2 = WP + 22; *:2 a = X11; }
+GET11: "" is cw11=0 { }
+GET11: "" is cw11=1 & wsAlt=0 { local a:2 = WP + 22; R11 = *:2 a; }
+GET11: "" is cw11=1 & wsAlt=1 { local a:2 = WP + 22; X11 = *:2 a; }
+PUT12: "" is cr12=0 { }
+PUT12: "" is cr12=1 & wsAlt=0 { local a:2 = WP + 24; *:2 a = R12; }
+PUT12: "" is cr12=1 & wsAlt=1 { local a:2 = WP + 24; *:2 a = X12; }
+GET12: "" is cw12=0 { }
+GET12: "" is cw12=1 & wsAlt=0 { local a:2 = WP + 24; R12 = *:2 a; }
+GET12: "" is cw12=1 & wsAlt=1 { local a:2 = WP + 24; X12 = *:2 a; }
+PUT13: "" is cr13=0 { }
+PUT13: "" is cr13=1 & wsAlt=0 { local a:2 = WP + 26; *:2 a = R13; }
+PUT13: "" is cr13=1 & wsAlt=1 { local a:2 = WP + 26; *:2 a = X13; }
+GET13: "" is cw13=0 { }
+GET13: "" is cw13=1 & wsAlt=0 { local a:2 = WP + 26; R13 = *:2 a; }
+GET13: "" is cw13=1 & wsAlt=1 { local a:2 = WP + 26; X13 = *:2 a; }
+PUT14: "" is cr14=0 { }
+PUT14: "" is cr14=1 & wsAlt=0 { local a:2 = WP + 28; *:2 a = R14; }
+PUT14: "" is cr14=1 & wsAlt=1 { local a:2 = WP + 28; *:2 a = X14; }
+GET14: "" is cw14=0 { }
+GET14: "" is cw14=1 & wsAlt=0 { local a:2 = WP + 28; R14 = *:2 a; }
+GET14: "" is cw14=1 & wsAlt=1 { local a:2 = WP + 28; X14 = *:2 a; }
+PUT15: "" is cr15=0 { }
+PUT15: "" is cr15=1 & wsAlt=0 { local a:2 = WP + 30; *:2 a = R15; }
+PUT15: "" is cr15=1 & wsAlt=1 { local a:2 = WP + 30; *:2 a = X15; }
+GET15: "" is cw15=0 { }
+GET15: "" is cw15=1 & wsAlt=0 { local a:2 = WP + 30; R15 = *:2 a; }
+GET15: "" is cw15=1 & wsAlt=1 { local a:2 = WP + 30; X15 = *:2 a; }
+PUT: "" is PUT0 & PUT1 & PUT2 & PUT3 & PUT4 & PUT5 & PUT6 & PUT7 & PUT8 & PUT9 & PUT10 & PUT11 & PUT12 & PUT13 & PUT14 & PUT15 { build PUT0; build PUT1; build PUT2; build PUT3; build PUT4; build PUT5; build PUT6; build PUT7; build PUT8; build PUT9; build PUT10; build PUT11; build PUT12; build PUT13; build PUT14; build PUT15; }
+GET: "" is GET0 & GET1 & GET2 & GET3 & GET4 & GET5 & GET6 & GET7 & GET8 & GET9 & GET10 & GET11 & GET12 & GET13 & GET14 & GET15 { build GET0; build GET1; build GET2; build GET3; build GET4; build GET5; build GET6; build GET7; build GET8; build GET9; build GET10; build GET11; build GET12; build GET13; build GET14; build GET15; }
+
+:BLWP "@"^CW is wsRam=0 & op16=0x0420 & PUT & GET; CW & VPC {
+	build PUT;
 	local old:2 = WP;
 	local to:2 = VPC;
 	WP = CW;
 	call [to];
 	WP = old;
+	build GET;
 }
 :BLWP "@"^CW is wsRam=1 & op16=0x0420; CW & VPC {
 	local old:2 = WP;
