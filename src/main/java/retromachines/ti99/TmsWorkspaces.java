@@ -72,6 +72,13 @@ final class TmsWorkspaces {
 			return entry < 0 ? UNKNOWN : entry;
 		}
 
+		/** The entry, and the places in the middle that other functions jump to. */
+		Set<Address> starts() {
+			Set<Address> all = new HashSet<>(inflow.keySet());
+			all.add(function.getEntryPoint());
+			return all;
+		}
+
 		private int resolved(int value) {
 			return value == ENTRY ? entry() : value;
 		}

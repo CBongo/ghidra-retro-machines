@@ -187,6 +187,23 @@ public final class AnalyzerCommentRecord {
 	}
 
 	/**
+	 * Takes back a comment of {@link #replaceOwn} that is no longer true (bead grm-1.12.13). Only when
+	 * the whole comment is that recorded segment: once somebody has edited or added to it, it stays.
+	 */
+	public static void withdrawOwn(Program program, Address addr, CommentType type, String ownPrefix) {
+		String existing = program.getListing().getComment(type, addr);
+		if (existing == null || !existing.startsWith(ownPrefix) ||
+			!recorded(program, addr, type).equals(List.of(existing))) {
+			return;
+		}
+		program.getListing().setComment(addr, type, null);
+		AnalyzerCommentRecord rec = open(program, type);
+		if (rec != null) {
+			rec.map.remove(addr);
+		}
+	}
+
+	/**
 	 * The comment {@link #replaceOwn} should install, or null for "leave the listing alone"
 	 * (settled, or a foreign comment). Pure, like {@link BankCommentProvenance#plan}:
 	 * <ul>

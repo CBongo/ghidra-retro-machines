@@ -20,6 +20,7 @@ package verify;
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Bookmark;
+import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 
@@ -154,6 +155,29 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TID5:table", all, "the four targets of the jump table are code");
 		criterion("TID6:noErrors",
 			currentProgram.getBookmarkManager().getBookmarkCount("Error") == 0, "no error bookmarks");
+	}
+
+	/** tiports (grm-1.12.13): a comment on each constant port access, and none on the others. */
+	protected void checkPorts() {
+		int[] count = new int[2];
+		StringBuilder all = new StringBuilder();
+		dumpProgram(() -> {
+			for (var i : currentProgram.getListing().getInstructions(true)) {
+				String text = i.getComment(CommentType.EOL);
+				if (text != null && text.startsWith("port: ")) {
+					println("PORT " + i.getAddress() + " " + text);
+					all.append(text).append('\n');
+					count[i.getAddress().getOffset() < 0x6200 ? 0 : 1]++;
+				}
+			}
+		});
+		for (String wanted : new String[] { "video RAM address >0300, write", "video register 7 = >17",
+			"GROM address >6012", "tone 1 period 254, 440 Hz", "speak external",
+			"CRU bits 18 to 20, KEY_COLUMN_0 to KEY_COLUMN_2", "bit 0 of card >1100, DISK_CARD_ROM" }) {
+			criterion("TIE1:" + wanted.replace(' ', '_'), all.indexOf(wanted) >= 0, wanted);
+		}
+		criterion("TIE2:constant", count[0] == 9, count[0] + " comments on constant accesses");
+		criterion("TIE3:notConstant", count[1] == 0, count[1] + " comments on the others");
 	}
 
 	private void checkPages() {

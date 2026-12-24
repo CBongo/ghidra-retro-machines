@@ -164,6 +164,26 @@ Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the
   and `STCR` become user operations with the bit address, count and value as inputs, so the
   decompiler keeps them and an analyzer can name the bit. R12 holds twice the bit number **[hw]**.
 
+### As built: the ports analyzer (`grm-1.12.13`)
+
+`TmsPortsAnalyzer` ("TI-99/4A Ports") writes a comment, starting with `port:`, where the value is
+constant: the video RAM address with read or write, or the video register, on the second byte; the
+GROM address on its second byte; each sound byte, with the frequency once both halves of a period are
+known; speech commands; a store to `SOUND_LIST`; and the bits of each CRU instruction, with their
+names from `TI_CRU_BIT`. Values that are not constant get no comment.
+
+- `TmsConstants` keeps known bytes by RAM address, because programs send the low byte of a register by
+  its address: `MOVB @>8301,@>8C02`.
+- R13 = >9800 and R15 = >8C02 in the console's workspace, from the console ROM at >0024, so
+  `MOVB R1,*R15` is found. A program that uses >83FA or >83FE for something else, in another routine,
+  would be read wrongly.
+- After a call, a half-sent address is taken to be finished, and nothing else is known.
+- A word store to a video port sends its high byte only. For the other ports it says nothing.
+- **Sound lists are not marked as data.** The console plays them from video RAM or GROM, never from
+  cartridge ROM (`SOUND_LIST` >83CC), so their address is not one of this Program.
+- **Not done:** most games give the address to a small routine, where it is not constant. A comment at
+  the call would be needed there; `grm-1.12.24` has the numbers.
+
 ## 4. Memory map and machine
 
 | Range | Contents **[hw]** | Descriptor |

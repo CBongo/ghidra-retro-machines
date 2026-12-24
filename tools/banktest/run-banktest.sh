@@ -1294,6 +1294,7 @@ if selected ti-loader; then
 	run_one titable "$WORK/ti/titable.c" TiCartridgeLoader
 	run_one tiinline "$WORK/ti/tiinline.bin" TiCartridgeLoader  # grm-1.12.23
 	run_one tiwork "$WORK/ti/tiwork.bin" TiCartridgeLoader  # grm-1.12.11
+	run_one tiports "$WORK/ti/tiports.bin" TiCartridgeLoader  # grm-1.12.13
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
 	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
 	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \

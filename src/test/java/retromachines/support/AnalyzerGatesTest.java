@@ -88,7 +88,7 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 	public void onlyItsOwnAnalyzersRunOnAPlainTms9900Program() throws Exception {
 		assertTrue("the search finds this extension's analyzers",
 			accepting(program("6502:LE:16:nmos")).size() > 10);
-		assertEquals(Set.of("TmsInlineWordsAnalyzer", "TmsWorkspaceAnalyzer"),
+		assertEquals(Set.of("TmsInlineWordsAnalyzer", "TmsPortsAnalyzer", "TmsWorkspaceAnalyzer"),
 			accepting(program("TMS9900:BE:16:retro")));
 	}
 }

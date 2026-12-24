@@ -12,6 +12,7 @@ Usage: mkticarttest.py <output-dir>
                   that saves R11 first, to one in the console ROM, a BLWP, and a list with an end marker
   - tiwork.bin    two workspaces: a BLWP routine that reads and writes its caller's registers through R13,
                   code between two LWPIs, a register read by its address, and a jump table (grm-1.12.11)
+  - tiports.bin   each port and the CRU with constant values, then the same with values that are not (grm-1.12.13)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
   - tineggrom.g   a GROM alone: refused
@@ -99,6 +100,25 @@ def work():
     })
 
 
+def ports():
+    pair = "06c0" + "d8008c02"  # SWPB R0 / MOVB R0,@VDPWA
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "PORTS"),
+        0x6100: LWPI + "06a06140" + "06a06200" + STOP,
+        0x6140: "02004300" + pair + pair             # video RAM >0300, write
+                + "02008717" + pair + pair           # video register 7 = >17
+                + "02016012" + "d8019c02" + "06c1" + "d8019c02"  # GROM >6012
+                + "02018e0f" + "d8018400" + "06c1" + "d8018400"  # 440 Hz
+                + "02016000" + "d8019400"            # speak external
+                + "020c0024" + "30c1"                # LI R12,>24 / LDCR R1,3
+                + "020c1100" + "1d00" + "1e00" + RT,  # SBO 0 / SBZ 0
+        # The same with R0, R1 and R12 from the caller.
+        0x6200: pair + pair + "d8019c02" + "06c1" + "d8019c02" + "d8018400" + "d8019400"
+                + "30c1" + "1d00" + RT,
+    })
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -163,6 +183,7 @@ def main():
         {"packc.bin": table_page(), "packd.bin": second_page(), "packg.bin": grom()}, LAYOUT))
     bankgen.write_bytes(outdir, "tiinline.bin", inline())
     bankgen.write_bytes(outdir, "tiwork.bin", work())
+    bankgen.write_bytes(outdir, "tiports.bin", ports())
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
     bankgen.write_bytes(outdir, "tineggrom.g", grom())
