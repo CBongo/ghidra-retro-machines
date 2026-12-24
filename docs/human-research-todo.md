@@ -179,26 +179,6 @@ Answered table. The per-mapper fact-sheet checklist above stands for whenever th
 
 Blocked on judgment, not effort.
 
-- [ ] **Decide: should zero-page inputs become real parameters?** (`grm-etbh.7`, P3, asked
-  2026-12-17; this is the RAM-storage decompile you asked to see first.) Cells that EVERY caller
-  stores just before the call are named in a plate comment and `zp_in:` tags. Nothing is committed
-  to the signature. Committed as parameters, two real divide routines would read:
-
-  | Row | Today | With parameters |
-  |---|---|---|
-  | megaman2 `c84e`, called from `f25a` | `DAT_0001 = DAT_004a; DAT_0002 = 100; FUN_c84e();` | the same two stores, then `FUN_c84e(DAT_004a,100);` |
-  | w_ff2 `02852b`, called from `0286bf` | `uBus000028 = 1000; FUN_02852b();` | `uBus000028 = 1000; FUN_02852b(uBus000026,1000);` (then 100, then 10: a number printer) |
-
-  Full C, before and after: `GRM_PRC_OUT=<dir> GRM_PRDD_ZP=1 GRM_PRDD_CALLERS=2
-  GRM_PRDD_SITE=c84e,2852b REALROM_EXTRA_POSTSCRIPT=ParamReturnDecompileDiff.java bash
-  tools/banktest/realrom-test.sh check nes snes-analysis --only megaman2,w_ff2`.
-  1. Commit them as parameters, or keep comment and tags?
-  2. If yes, from how many callers? With a single caller, "every caller sets it" proves little.
-  - **What it costs:** inside the function the cell turns into a variable (`zp01 = zp01 << 1`), so
-    the C no longer shows that RAM `$01` changes. A routine that only hands the cell on to another
-    shows an unused parameter (ff1 `ec95`) unless the inner routine has it too.
-  - **Suggested:** yes, from two callers up.
-
 - [ ] **Community disassembly licensing survey** (`grm-hb6.6` P3). The bead names licensing as "the
       gating constraint and a per-source judgment, not a policy set once". Deliverable: a table of
       *project · URL · license · redistributable? · symbol format · maintenance state* for Zelda
@@ -537,3 +517,4 @@ Agents don't write into your ROM library or other personal directories.
 | Image your original Bard's Tale as a `.g64` (6.7)? | **Done (owner, 2026-12-19):** side 1 as the machine-local `bardstale1boot.g64` in the C64 folder. It carries **PirateBusters 2.0** (Hatlelid and Pickell; same `EA` as Ultimate Wizard), a later version than the PirateSlayer on Marble Madness and Bard's Tale II, so it is not the uncracked PirateSlayer the item hoped for. Boot status in VICE is being checked. | `grm-i5zg` |
 | Do the Apple ACS MIDI files sound right? | **Yes (owner, 2026-12-23):** listened to them and they sound OK; no wrong songs reported. | `grm-1.10.22.1` |
 | Do the drums in the M.U.L.E. title theme MIDI sound like the game? | **Only the mapping was wrong (owner, 2026-12-24):** `$80` is the closed hi-hat, `$40` the bass drum and `$08` the snare. The owner corrected `mulemus.pl` (e2f9529); the rest was fine. | `grm-1.11.36` |
+| Should zero-page inputs become real parameters? | **Yes, as an analysis option, on by default for now (owner, 2026-12-24).** At least two callers must set the cell; that number may be an option too. Some situations are clearer with the cells as parameters, others with global variables, which is what turning the option off gives. | `grm-etbh.7` |
