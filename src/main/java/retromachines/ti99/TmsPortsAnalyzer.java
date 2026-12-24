@@ -28,6 +28,8 @@ import java.util.TreeMap;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
+import ghidra.app.cmd.disassemble.DisassembleCommand;
+import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -40,12 +42,17 @@ import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.symbol.Symbol;
 import ghidra.util.exception.CancelledException;
+import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
@@ -65,11 +72,13 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 	private static final String NAME = "TI-99/4A Ports";
 	private static final String DESCRIPTION =
 		"Comments constant accesses to the video, GROM, sound and speech ports and to the CRU with " +
-			"the address, register or bit they use (grm-1.12.13).";
+			"the address, register or bit they use, and makes a function of the routine in the " +
+			"interrupt hook (grm-1.12.13).";
 	private static final String PREFIX = "port: ";
 	private static final String ARCHIVE = "machines/ti994a.gdt";
 	private static final String CRU_ENUM = "TI_CRU_BIT";
 	private static final int MOST_IN_A_CALL = 3;
+	private static final String HOOK_NAME = "interrupt_hook";
 
 	public TmsPortsAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -99,9 +108,10 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		TmsWorkspaces spaces = new TmsWorkspaces(program, entries);
 		Map<Address, String> found = new HashMap<>();
 		Map<Address, List<Access>> calls = new HashMap<>();
+		Map<Address, Address> hooks = new TreeMap<>();
 		for (TmsWorkspaces.Routine r : spaces.routines()) {
 			monitor.checkCancelled();
-			new Follow(program, r, bits, found, calls).run(monitor);
+			new Follow(program, r, bits, found, calls, hooks).run(monitor);
 		}
 		Map<Address, String> atCalls = new HashMap<>();
 		calls.forEach((at, accesses) -> {
@@ -125,10 +135,63 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 				}
 			}
 		}
+		calls.values()
+				.stream()
+				.flatMap(List::stream)
+				.filter(a -> a.hook > 0)
+				.forEach(a -> hooks.putIfAbsent(a.at.getNewAddress(a.hook), a.at));
+		for (Map.Entry<Address, Address> e : hooks.entrySet()) {
+			seed(program, e.getKey(), e.getValue(), monitor);
+		}
 		if (comments > 0) {
 			AnalyzerLog.info(this, comments + " constant port access(es) have a comment");
 		}
 		return true;
+	}
+
+	/** Makes a function of the routine that {@code site} stores in the interrupt hook (grm-1.12.15). */
+	private void seed(Program program, Address entry, Address site, TaskMonitor monitor) {
+		Set<Address> async = new LinkedHashSet<>(DescriptorHints.parseAsyncEntryPoints(program));
+		if (async.contains(entry) || (entry.getOffset() & 1) != 0) {
+			return;
+		}
+		Listing listing = program.getListing();
+		if (listing.getInstructionAt(entry) == null) {
+			MemoryBlock b = program.getMemory().getBlock(entry);
+			if (b == null || !b.isInitialized() || listing.getInstructionContaining(entry) != null ||
+				listing.getDefinedDataContaining(entry) != null) {
+				AnalyzerLog.info(this, "interrupt hook routine " + entry + ", set at " + site +
+					", is not code that can be disassembled");
+				return;
+			}
+			new DisassembleCommand(entry, null, true).applyTo(program, monitor);
+			if (listing.getInstructionAt(entry) == null) {
+				return;
+			}
+		}
+		program.getSymbolTable().addExternalEntryPoint(entry);
+		if (program.getFunctionManager().getFunctionAt(entry) == null) {
+			new CreateFunctionCmd(entry).applyTo(program, monitor);
+		}
+		Symbol had = program.getSymbolTable().getPrimarySymbol(entry);
+		if (had == null || had.getSource() == SourceType.DEFAULT) {
+			boolean taken = program.getSymbolTable().getSymbols(HOOK_NAME).hasNext();
+			try {
+				program.getSymbolTable().createLabel(entry,
+					taken ? String.format("%s_%04x", HOOK_NAME, entry.getOffset()) : HOOK_NAME,
+					SourceType.ANALYSIS);
+			}
+			catch (InvalidInputException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+		AnalyzerCommentRecord.set(program, entry, CommentType.PRE,
+			"The console calls this at every video interrupt, with WP = >83E0: USER_INT_HOOK (>83C4) is " +
+				"set at " + site + " (grm-1.12.15)");
+		async.add(entry);
+		program.getOptions(Program.PROGRAM_INFO).setString(DescriptorHints.ASYNC_ENTRY_POINTS_PROPERTY,
+			DescriptorHints.formatAsyncEntryPoints(async));
+		AnalyzerLog.info(this, "interrupt hook routine " + entry + ", set at " + site);
 	}
 
 	/**
@@ -177,13 +240,14 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 	/**
 	 * A constant port access in a called routine.
 	 *
+	 * @param hook the interrupt hook routine that it sets, or a number that is not above 0
 	 * @param via the calls that led to it inside that routine, innermost first
 	 */
-	private record Access(Address at, String text, List<Address> via) {
+	private record Access(Address at, String text, int hook, List<Address> via) {
 		Access through(Address call) {
 			List<Address> longer = new ArrayList<>(via);
 			longer.add(call);
-			return new Access(at, text, longer);
+			return new Access(at, text, hook, longer);
 		}
 
 		/** Whether a comment further in, at the access or at one of the calls to it, says this already. */
@@ -217,14 +281,19 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		private final Deque<Address> todo = new ArrayDeque<>();
 		private final Map<Address, String> found;
 		private final Map<Address, List<Access>> calls;
+		private final Map<Address, Address> hooks;
+		/** What the last {@link #plain} instruction stored in the interrupt hook, or not above 0. */
+		private int hook;
 
 		Follow(Program program, TmsWorkspaces.Routine routine, Map<Integer, String> bits,
-				Map<Address, String> found, Map<Address, List<Access>> calls) {
+				Map<Address, String> found, Map<Address, List<Access>> calls,
+				Map<Address, Address> hooks) {
 			this.program = program;
 			this.routine = routine;
 			this.bits = bits;
 			this.found = found;
 			this.calls = calls;
+			this.hooks = hooks;
 		}
 
 		void run(TaskMonitor monitor) throws CancelledException {
@@ -254,6 +323,9 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			before.forEach((at, state) -> {
 				List<Access> inside = new ArrayList<>();
 				String text = step(program.getListing().getInstructionAt(at), state.copy(), inside);
+				if (hook > 0 && inside.isEmpty()) {
+					hooks.putIfAbsent(at.getNewAddress(hook), at);
+				}
 				if (!inside.isEmpty()) {
 					calls.put(at, inside);
 				}
@@ -290,6 +362,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			if (c == null) {
 				return null;
 			}
+			hook = 0;
 			now.values.workspace(routine.at(at));
 			if (c.isBlwp() || c.isBl()) {
 				if (!new Call(inside).follow(c, at, now)) {
@@ -319,6 +392,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			if (read >= 0) {
 				now.ports.read(read);
 			}
+			hook = store != null && store.address() == TmsPorts.INTERRUPT_HOOK ? store.word() : 0;
 			String text = store == null ? null : now.ports.write(store);
 			return cru != null ? cru : text != null ? text : "";
 		}
@@ -349,6 +423,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 				if (after == null) {
 					return false;
 				}
+				hook = 0;
 				now.values.become(after.values);
 				now.ports.become(after.ports);
 				if (accesses != null) {
@@ -478,7 +553,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 				next.addAll(List.of(ins.getFlows()));
 				String text = plain(c, at, now);
 				if (!text.isEmpty()) {
-					made.add(new Access(at, text, List.of()));
+					made.add(new Access(at, text, hook, List.of()));
 				}
 				return next;
 			}

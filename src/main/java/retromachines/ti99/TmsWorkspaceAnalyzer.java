@@ -51,6 +51,7 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.descriptor.DescriptorHints;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 
@@ -163,6 +164,10 @@ public class TmsWorkspaceAnalyzer extends AbstractAnalyzer {
 					entries.put(a, pair ? TmsWorkspaces.word(program, a.getNewAddress(0x6002))
 							: TmsWorkspaces.GPL_WORKSPACE);
 				}
+			}
+			// The console calls the interrupt hook routine from there, too (TmsPortsAnalyzer).
+			for (Address a : DescriptorHints.parseAsyncEntryPoints(program)) {
+				entries.put(a, TmsWorkspaces.GPL_WORKSPACE);
 			}
 			for (int v : VECTORS) {
 				Address at = program.getAddressFactory().getDefaultAddressSpace().getAddress(v);

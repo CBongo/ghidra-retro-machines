@@ -182,11 +182,13 @@ names from `TI_CRU_BIT`. Values that are not constant get no comment.
   return address, so words after the call are read from ROM, and `B *Rn` is a return only when Rn has
   that address. It gives up at 3 levels, 96 instructions, code that is not there, or an unknown jump;
   after such a call a half-sent address is taken to be finished, and nothing else is known.
+- **Interrupt hook** (`grm-1.12.15`): a constant stored to `USER_INT_HOOK` >83C4 becomes the function
+  `interrupt_hook`, entered with WP >83E0 as the console does it (ROM >0AA0).
 - An access that is the same for every caller has its comment inside the routine only.
 - A word store to a video port sends its high byte only. For the other ports it says nothing.
 - **Sound lists are not marked as data.** The console plays them from video RAM or GROM, never from
   cartridge ROM (`SOUND_LIST` >83CC), so their address is not one of this Program.
-- Measured on five cartridges: 207 comments (Burger Builder 98, Parsec 69, Popeye 18, Extended BASIC
+- Measured on five cartridges: 209 comments (Burger Builder 98, Parsec 71, Popeye 18, Extended BASIC
   12, Alpiner 10), of which 17 were found without following calls.
 
 ## 4. Memory map and machine

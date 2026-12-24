@@ -15,6 +15,7 @@ Usage: mkticarttest.py <output-dir>
   - tiports.bin   each port and the CRU with constant values, then the same with values that are not (grm-1.12.13)
   - tihelper.bin  helper routines that set the video address: BL with R0, with words after the call, and
                   BLWP; each called with a constant and without (grm-1.12.24)
+  - tihook.bin    the interrupt hook >83C4: set to a constant, to a value from RAM, and to 0 (grm-1.12.15)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
   - tineggrom.g   a GROM alone: refused
@@ -144,6 +145,19 @@ def helper():
     })
 
 
+def hook():
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "HOOK"),
+        0x6100: LWPI + "02046200" + "c80483c4"  # LI R4,>6200 / >6108 MOV R4,@>83C4
+                + "c1206300" + "a120a000" + "c80483c4"  # MOV @>6300,R4 / A @>A000,R4 / >6114 MOV R4,@>83C4
+                + "04e083c4" + STOP,             # >6118 CLR @>83C4
+        0x6200: "05a083d0" + RT,                 # INC @>83D0; only the hook leads here
+        0x6220: "05a083d2" + RT,                 # what the word at >6300 points to: must not be found
+        0x6300: "6220",
+    })
+
+
 def table_page():
     return image(0x2000, {
         0x6010: words(0x6100, 0x6120, 0x0000, 0x6130),  # XML >70 and >71; the 0 ends the table
@@ -210,6 +224,7 @@ def main():
     bankgen.write_bytes(outdir, "tiwork.bin", work())
     bankgen.write_bytes(outdir, "tiports.bin", ports())
     bankgen.write_bytes(outdir, "tihelper.bin", helper())
+    bankgen.write_bytes(outdir, "tihook.bin", hook())
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
     bankgen.write_bytes(outdir, "tineggrom.g", grom())

@@ -1,0 +1,20 @@
+FORMAT TI-99/4A Cartridge language=TMS9900:BE:16:retro map=machines/ti994a.map
+CARTRIDGE raw dump; 1 page; program "HOOK" >6100
+GROM <none>
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=true
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM a000-ffff overlay=false init=false
+MARK 6100 Info program "HOOK" >6100, from >6010
+FUNC 6100 HOOK [[6100, 611d]]
+FUNC 6200 interrupt_hook [[6200, 6205]]

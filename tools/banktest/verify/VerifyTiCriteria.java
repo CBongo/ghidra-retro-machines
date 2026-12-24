@@ -200,6 +200,18 @@ public class VerifyTiCriteria extends VerifyBase {
 		checkPort(0x612A, null); // it is not certain that the routine returns
 	}
 
+	/** tihook (grm-1.12.15): the constant routine is a named function, the computed one is not. */
+	protected void checkHook() {
+		dumpProgram();
+		criterion("TIG1:constant", hasFunctionAt(0x6200) && hasSymbol(0x6200, "interrupt_hook") &&
+			context("WP", 0x6200) == 0x83E0, "function interrupt_hook at >6200 with WP >83E0");
+		checkPort(0x6108, "interrupt hook, routine at >6200");
+		checkPort(0x6114, null);
+		checkPort(0x6118, "interrupt hook off");
+		criterion("TIG2:computed", !hasFunctionAt(0x6220), "no function at >6220");
+		criterion("TIG3:zero", !hasFunctionAt(0), "no function at 0");
+	}
+
 	private void checkPort(long at, String wanted) {
 		var ins = currentProgram.getListing().getInstructionAt(addr(at));
 		String text = ins == null ? "no code" : ins.getComment(CommentType.EOL);

@@ -24,6 +24,8 @@ import java.util.function.IntFunction;
 final class TmsPorts {
 
 	static final int UNKNOWN = TmsConstants.UNKNOWN;
+	/** The console calls the address in this cell at every video interrupt, unless it is 0. */
+	static final int INTERRUPT_HOOK = 0x83C4;
 	private static final int NONE = -2;
 	private static final String[] VIDEO_REGISTERS = { "mode, external video", "mode, screen on, interrupt, sprite size",
 		"screen table", "color table", "pattern table", "sprite attribute table",
@@ -129,6 +131,10 @@ final class TmsPorts {
 			default:
 				if (s.address() == 0x83CC && s.word() > 0) {
 					return String.format("sound list at >%04X of video RAM or GROM", s.word());
+				}
+				if (s.address() == INTERRUPT_HOOK && s.word() >= 0) {
+					return s.word() == 0 ? "interrupt hook off"
+							: String.format("interrupt hook, routine at >%04X", s.word());
 				}
 				return null;
 		}

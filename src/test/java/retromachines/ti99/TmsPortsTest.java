@@ -132,6 +132,13 @@ public class TmsPortsTest {
 	}
 
 	@Test
+	public void interruptHook() {
+		assertEquals("interrupt hook, routine at >7E84", only(0x8300, "0204 7E84 C804 83C4"));
+		assertEquals("interrupt hook off", only(0x8300, "04E0 83C4"));
+		assertEquals("R4 is not known", Map.of(), run(0x8300, "C804 83C4"));
+	}
+
+	@Test
 	public void cru() {
 		// LI R12,>24 / LDCR R1,3 ; SBO 0 ; and with R12 = >1100
 		Map<Integer, String> found = run(0x8300, "020C 0024 30C1 1D00 020C 1100 1D00 1EFF");
