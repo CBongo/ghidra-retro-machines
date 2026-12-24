@@ -22,14 +22,14 @@ REALROM block VDP_READ_PORT 8800-8bff file=false
 REALROM block VDP_WRITE_PORT 8c00-8fff file=false
 REALROM block VIDEO_RAM 0000-3fff file=false
 REALROM count blocks.total 18
-REALROM count instructions 2222
-REALROM count functions 96
+REALROM count instructions 2145
+REALROM count functions 109
 REALROM count loaded.bytes 32768
-REALROM count loaded.undefinedBytes 26804
+REALROM count loaded.undefinedBytes 26848
 REALROM count argumentCalls 14
 REALROM count argumentBytes 18
 REALROM count cases 2
-REALROM count errors 8
+REALROM count errors 7
 REALROM count warnings 0
 REALROM count symbols 83
 REALROM sample.entry 6372 TI_EXTENDED_BASIC
@@ -49,8 +49,8 @@ REALROM sample.call cf82 bytes=1
 REALROM sample.call d07e bytes=1
 REALROM sample.case a0bc targets=11
 REALROM sample.case a8ab targets=19
+REALROM sample.xml 1x xml: machine code at the address in >6012
 REALROM sample.xml 1x xml: machine code at the address in >601C
-REALROM sample.xml 1x xml: machine code at the address in >6020
 REALROM sample.xml 1x xml: machine code at the address in >6026
 REALROM sample.xml 1x xml: machine code at the address in >6028
 REALROM sample.xml 1x xml: machine code at the address in >6032
@@ -59,25 +59,25 @@ REALROM sample.xml 1x xml: machine code at the address in >603C
 REALROM sample.xml 1x xml: machine code at the address in >6044
 REALROM sample.xml 1x xml: machine code at the address in >604C
 REALROM sample.xml 20x xml: machine code at the address in >6036
-REALROM sample.xml 2x xml: machine code at the address in >601A
 REALROM sample.xml 2x xml: machine code at the address in >602A
 REALROM sample.xml 2x xml: machine code at the address in >602E
 REALROM sample.xml 2x xml: machine code at the address in >6040
-REALROM sample.xml 2x xml: machine code at the address in >6046
 REALROM sample.xml 2x xml: machine code at the address in >6048
 REALROM sample.xml 2x xml: machine code at the address in >604E
 REALROM sample.xml 30x xml: machine code at the address in >6022
-REALROM sample.xml 3x xml: machine code at the address in >6018
-REALROM sample.xml 3x xml: machine code at the address in >602C
+REALROM sample.xml 3x xml: machine code at the address in >601A
+REALROM sample.xml 3x xml: machine code at the address in >6020
+REALROM sample.xml 3x xml: machine code at the address in >6046
 REALROM sample.xml 4x xml: machine code at the address in >6014
+REALROM sample.xml 4x xml: machine code at the address in >6018
 REALROM sample.xml 4x xml: machine code at the address in >6038
-REALROM sample.xml 6x xml: machine code at the address in >601E
+REALROM sample.xml 5x xml: machine code at the address in >602C
+REALROM sample.xml 8x xml: machine code at the address in >601E
 REALROM sample.error 6ffb [Bad Instruction] Failed to disassemble at grom:6ffb due to conflicting instruction at grom:6ffa (flow from grom:7b92)
 REALROM sample.error 708b [Bad Instruction] Unable to resolve constructor at grom:708b (flow from grom:7088)
 REALROM sample.error 77bd [Bad Instruction] Multiple flows produced inconsistent instruction prototype at grom:77bd - possibly due to inconsistent context (flow from grom:77bb)
 REALROM sample.error 7b9c [Bad Instruction] Unable to resolve constructor at grom:7b9c (flow from grom:7b97)
 REALROM sample.error 8ced [Bad Instruction] Unable to resolve constructor at grom:8ced (flow from grom:8cea)
-REALROM sample.error a6d9 [Bad Instruction] Unable to resolve constructor at grom:a6d9 (flow from grom:a6d1)
 REALROM sample.error a731 [Bad Instruction] Unable to resolve constructor at grom:a731 (flow from grom:a72f)
 REALROM sample.error bbce [Bad Instruction] Unable to resolve constructor at grom:bbce (flow from grom:bbca)
 REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true

@@ -173,7 +173,9 @@ instructions. It is not a check by another source: `xga99` was not available.
 
 - **Spaces:** `grom` (code), `cpu` and `vram`. An operand of one byte is an address from >8300.
 - **Condition:** `BR` and `BS` clear the condition bit, taken or not. So a second `BR` always
-  jumps, as after `CASE`. The status bits are registers; the byte >837C is not tied to them.
+  jumps, as after `CASE`. `CALL` clears it too, and most instructions leave it alone: `BR`, `ST`, `BR`
+  is a test and then a jump past the other case. `GplInlineBytes.unconditional` finds these. The
+  status bits are registers; the byte >837C is not tied to them.
 - **`RTN` and `RTNC`:** a routine returns the condition, `RTN` always 0. There are no parameters.
 - **`FMT`:** its items are instructions of their own, chosen by the context field `fmt` (0 outside,
   else 1 more than the open loops). `HTEXT` and `VTEXT` jump over their text, which stays data.
@@ -183,9 +185,9 @@ instructions. It is not a check by another source: `xga99` was not available.
 - **`CALL` arguments:** a routine can read the bytes after its `CALL` with `FETCH`. `GplInlineBytes`
   counts them by following the routine to its `RTN`: a fixed number, a list up to a constant, or a
   number that the fetched bytes decide. `GplArgumentDataAnalyzer` makes them data before disassembly
-  and `GplInlineBytesAnalyzer` goes on after them. The console's >0010 takes one byte (>08 or >0A at
-  each call seen); the other console routines are taken to have none. No console GROM was available to
-  check this.
+  and `GplInlineBytesAnalyzer` goes on after them. The console's routines are listed by hand,
+  from the console GROMs (MAME's `ti99_4a`): >0010 takes one byte (>08 or >0A), >001A two, >001C and
+  >001E an unknown number, the others none.
 - **Known gaps:** an `XML` routine can take a byte as well (Extended BASIC >74), which is decoded as
   code (`grm-1.12.30`); `*@>837C` is a pop, but a store to >837D does not show as writing
   the screen; opcodes >14 to >1F, >98 to >9F, >F0 to >F3 and >FC to >FF are not decoded.

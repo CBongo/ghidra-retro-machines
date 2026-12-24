@@ -17,6 +17,7 @@ package retromachines.ti99;
 
 import java.math.BigInteger;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -37,6 +38,7 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.ByteMemBufferImpl;
 import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.model.scalar.Scalar;
 import ghidra.util.task.TaskMonitor;
 
@@ -54,7 +56,6 @@ final class GplInlineBytes {
 	/** No way to a return has been found: the routine has none, or only by way of itself. */
 	private static final int NEVER = -2;
 	private static final int MOST_ROUNDS = 12;
-	private static final int LINK = 0x0010;
 	private static final int MOST_STATES = 1500;
 	private static final int LONGEST_LIST = 256;
 	private static final int LONGEST_INSTRUCTION = 16;
@@ -74,6 +75,7 @@ final class GplInlineBytes {
 	private final Disassembler decoder;
 	private final Register fmtField;
 	private final Register contextField;
+	private final Register condition;
 	private final Map<Address, Instruction> decoded = new HashMap<>();
 	private final Map<Question, Taken> answers = new HashMap<>();
 	private final Map<Question, Taken> assumed = new HashMap<>();
@@ -86,6 +88,7 @@ final class GplInlineBytes {
 		this.program = program;
 		decoder = Disassembler.getDisassembler(program, false, false, false, TaskMonitor.DUMMY, null);
 		fmtField = program.getRegister("fmt");
+		condition = program.getRegister("COND");
 		contextField = program.getLanguage().getContextBaseRegister();
 	}
 
@@ -126,12 +129,18 @@ final class GplInlineBytes {
 	}
 
 	/**
-	 * The link to a device's or a subprogram's machine code, >0010, takes a byte that says which: >08 or
-	 * >0A at each of its calls in the cartridges looked at (Alpiner, Extended BASIC). What follows calls
-	 * of the others there (character sets, tones, >0012 to >004A) is code.
+	 * What the console's routines take, read from the console GROMs (994a_grom0, 1 and 2 of MAME's
+	 * ti99_4a). >0010, the link to a device's or a subprogram's machine code, takes a byte that says
+	 * which. >001C and >001E fetch too, but how much is not known. The others that the table at >0010
+	 * leads to take nothing.
 	 */
 	private static int consoleTakes(Address at) {
-		return at.getOffset() == LINK ? 1 : 0;
+		return switch ((int) at.getOffset()) {
+			case 0x0010 -> 1;
+			case 0x001a -> 2;
+			case 0x001c, 0x001e -> UNKNOWN;
+			default -> 0;
+		};
 	}
 
 	/** What the routine at {@code entry} takes: from the bytes at {@code arguments}, or from any if null. */
@@ -180,21 +189,13 @@ final class GplInlineBytes {
 		return taken;
 	}
 
-	/** A branch leaves the condition clear, so a BR that it leads to is taken: where that goes. */
-	private Address taken(Address at) {
-		for (int i = 0; i < 8; i++) {
-			Instruction instr = inConsole(at) ? null : decode(at);
-			if (instr == null || !instr.getMnemonicString().equals("BR")) {
-				return at;
-			}
-			always.add(at);
-			at = instr.getFlows()[0];
-		}
-		return at;
-	}
-
-	/** A place in the routine, with the bytes fetched so far. */
-	private record State(Address at, int fetched) {
+	/**
+	 * A place in the routine.
+	 *
+	 * @param fetched the number of bytes fetched so far
+	 * @param clear whether the condition is known to be clear, so that a BR jumps
+	 */
+	private record State(Address at, int fetched, boolean clear) {
 	}
 
 	/**
@@ -208,7 +209,7 @@ final class GplInlineBytes {
 		Set<State> seen = new HashSet<>();
 		Map<Address, Integer> fetched = new HashMap<>();
 		ArrayDeque<State> todo = new ArrayDeque<>();
-		todo.add(new State(entry, 0));
+		todo.add(new State(entry, 0, true)); // CALL leaves the condition clear
 		int result = NEVER;
 		while (!todo.isEmpty()) {
 			State state = todo.remove();
@@ -224,6 +225,9 @@ final class GplInlineBytes {
 			boolean console = inConsole(state.at()); // which returns to our caller
 			Instruction instr = console ? null : decode(state.at());
 			if (console) {
+				if (consoleTakes(state.at()) == UNKNOWN) {
+					return UNKNOWN;
+				}
 				n += consoleTakes(state.at());
 			}
 			if (console || (instr != null && instr.getMnemonicString().startsWith("RTN") &&
@@ -237,19 +241,20 @@ final class GplInlineBytes {
 			if (instr == null) {
 				return UNKNOWN;
 			}
-			Address[] next = next(instr);
-			if (next.length == 0 && instr.getFlowType().isCall() && after(instr) == UNKNOWN) {
+			List<Address> next = next(instr, state.clear());
+			if (next.isEmpty() && instr.getFlowType().isCall() && after(instr) == UNKNOWN) {
 				return UNKNOWN; // a call whose own arguments cannot be counted
 			}
 			if (instr.getMnemonicString().endsWith("FETCH")) {
 				Test test = arguments == null ? null : test(instr);
 				if (test != null) {
-					next = new Address[] { test.after(byteAt(arguments, n)) };
+					todo.add(new State(test.after(byteAt(arguments, n)), n + 1, true));
+					continue;
 				}
 				n++;
 			}
 			for (Address a : next) {
-				todo.add(new State(a, n));
+				todo.add(new State(a, n, clearAfter(instr, state.clear())));
 			}
 		}
 		return result;
@@ -301,29 +306,40 @@ final class GplInlineBytes {
 	}
 
 	/** Where control goes from {@code instr} inside this routine. */
-	private Address[] next(Instruction instr) {
+	private List<Address> next(Instruction instr, boolean clear) {
 		Address through = end(instr);
 		if (instr.getFlowType().isCall()) {
 			int skip = after(instr);
-			return skip < 0 || through == null ? new Address[0] : new Address[] { through.add(skip) };
+			return skip < 0 || through == null ? List.of() : List.of(through.add(skip));
 		}
 		if (instr.getFlowType().isJump() && instr.getFlowType().isComputed()) { // CASE
-			return GplCaseAnalyzer.row(program, instr).stream().map(this::taken).toArray(Address[]::new);
+			return GplCaseAnalyzer.row(program, instr);
 		}
-		Address[] flows = instr.getFlows();
-		if (instr.getFlowType().isJump()) {
-			for (int i = 0; i < flows.length; i++) {
-				flows[i] = taken(flows[i]);
-			}
-			through = through == null ? null : taken(through);
+		List<Address> all = new ArrayList<>(List.of(instr.getFlows()));
+		if (instr.getFlowType().hasFallthrough() && through != null &&
+			!(clear && instr.getMnemonicString().equals("BR"))) {
+			all.add(through);
 		}
-		if (!instr.getFlowType().hasFallthrough() || through == null) {
-			return flows;
-		}
-		Address[] all = new Address[flows.length + 1];
-		System.arraycopy(flows, 0, all, 0, flows.length);
-		all[flows.length] = through;
 		return all;
+	}
+
+	/**
+	 * Whether the condition is known to be clear after {@code instr}: the branches clear it, and most
+	 * others leave it as it was. A called routine can return with it set.
+	 */
+	private boolean clearAfter(Instruction instr, boolean before) {
+		if (instr.getFlowType().isJump()) {
+			return true;
+		}
+		if (!before || instr.getFlowType().isCall()) {
+			return false;
+		}
+		for (PcodeOp op : instr.getPcode()) {
+			if (op.getOutput() != null && op.getOutput().getAddress().equals(condition.getAddress())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -414,33 +430,36 @@ final class GplInlineBytes {
 	 */
 	Map<Address, Integer> sites(Collection<Address> entries) {
 		Map<Address, Integer> found = new TreeMap<>();
-		Set<Address> seen = new HashSet<>();
-		ArrayDeque<Address> todo = new ArrayDeque<>(entries);
+		Set<State> seen = new HashSet<>();
+		ArrayDeque<State> todo = new ArrayDeque<>();
+		entries.forEach(a -> todo.add(new State(a, 0, false)));
 		while (!todo.isEmpty()) {
-			Address at = todo.remove();
-			if (!seen.add(at) || inConsole(at)) {
+			State state = todo.remove();
+			if (!seen.add(state) || inConsole(state.at())) {
 				continue;
 			}
-			Instruction instr = decode(at);
+			Instruction instr = decode(state.at());
 			if (instr == null) {
 				continue;
 			}
+			if (instr.getMnemonicString().equals("BR")) {
+				(state.clear() ? always : maybe).add(state.at());
+			}
 			if (instr.getFlowType().isCall()) {
 				for (Address to : instr.getFlows()) {
-					todo.add(taken(to)); // CALL leaves the condition clear as well
+					todo.add(new State(to, 0, true));
 				}
 				int count = after(instr);
 				if (count > 0) {
 					found.put(end(instr), count);
 				}
 				else if (count < 0) {
-					todo.add(end(instr)); // the disassembler goes on there too
+					todo.add(new State(end(instr), 0, false)); // the disassembler goes on there too
 				}
 			}
-			else if (!instr.getFlowType().isJump() && instr.getFlowType().hasFallthrough()) {
-				maybe.add(end(instr));
+			for (Address a : next(instr, state.clear())) {
+				todo.add(new State(a, 0, clearAfter(instr, state.clear())));
 			}
-			todo.addAll(List.of(next(instr)));
 		}
 		return found;
 	}

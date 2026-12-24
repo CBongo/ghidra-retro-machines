@@ -20,6 +20,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -95,6 +96,25 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 	public void consoleRoutines() throws Exception {
 		builder.setBytes("0x6100", "06 00 18 06 00 10 08 88 00 00"); // CALL, CALL and >08, FETCH, RTN
 		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6106"), 1), sites("f0 00"));
+	}
+
+	/** >001A takes two, and what >001C takes is not known. */
+	@Test
+	public void consoleRoutinesThatFetch() throws Exception {
+		builder.setBytes("0x6100", "06 00 1a 01 02 88 00 00"); // CALL and two bytes, FETCH, RTN
+		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6103"), 2), sites("f0 00"));
+		builder.setBytes("0x6100", "06 00 1c 88 00 00 00 00");
+		assertEquals(Map.of(), sites("00 00"));
+	}
+
+	/** As the console's >0036: DST leaves the condition clear, so the BR jumps over the FETCH. */
+	@Test
+	public void aBranchThatAlwaysJumps() throws Exception {
+		builder.setBytes("0x6100", "bf 58 04 84 41 08 88 00 00"); // DST, BR >6108, FETCH, RTN
+		builder.setBytes("0x6000", "06 61 00 00");
+		GplInlineBytes counter = new GplInlineBytes(program);
+		assertEquals(Map.of(), counter.sites(List.of(addr("0x6000"))));
+		assertEquals(Set.of(addr("0x6104")), counter.unconditional());
 	}
 
 	@Test
