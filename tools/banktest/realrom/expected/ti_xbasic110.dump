@@ -19,21 +19,21 @@ REALROM block SPEECH_WRITE_PORT 9400-97ff overlay=false file=false
 REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
 REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
 REALROM count blocks.total 14
-REALROM count instructions 2141
-REALROM count functions 84
+REALROM count instructions 2119
+REALROM count functions 83
 REALROM count loaded.bytes 8192
-REALROM count loaded.undefinedBytes 1347
+REALROM count loaded.undefinedBytes 1353
 REALROM count inlineCalls 29
-REALROM count workspace.83E0 83
+REALROM count workspace.83E0 82
 REALROM count workspace.unknown 1
-REALROM count convention.unknown 84
+REALROM count convention.unknown 83
 REALROM count marks.dal 10
 REALROM count marks.sal 30
 REALROM count ports.CRU 4
 REALROM count ports.video 9
 REALROM count errors 0
 REALROM count warnings 0
-REALROM count symbols 82
+REALROM count symbols 110
 REALROM sample.entry 6050 XML_8E
 REALROM sample.entry 6070 XML_73
 REALROM sample.entry 6076 XML_7F
@@ -103,21 +103,21 @@ REALROM sample.symbol 6410 XML_79 IMPORTED primary=true
 REALROM sample.symbol 6470 XML_74 IMPORTED primary=true
 REALROM sample.symbol 64c4 XML_75 IMPORTED primary=true
 REALROM sample.symbol 6500 XML_76 IMPORTED primary=true
+REALROM sample.symbol 65a4 switch USER_DEFINED primary=true
+REALROM sample.symbol 65c4 case_1 USER_DEFINED primary=true
 REALROM sample.symbol 65cc XML_81 IMPORTED primary=true
+REALROM sample.symbol 65e6 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 65f0 case_8 USER_DEFINED primary=true
 REALROM sample.symbol 6630 XML_82 IMPORTED primary=true
+REALROM sample.symbol 664e case_0 USER_DEFINED primary=true
+REALROM sample.symbol 665e case_9 USER_DEFINED primary=true
+REALROM sample.symbol 66d6 case_4 USER_DEFINED primary=true
+REALROM sample.symbol 66da case_13 USER_DEFINED primary=true
+REALROM sample.symbol 673a case_6 USER_DEFINED primary=true
+REALROM sample.symbol 675c case_5 USER_DEFINED primary=true
+REALROM sample.symbol 67f8 case_7 USER_DEFINED primary=true
+REALROM sample.symbol 68a6 case_3 USER_DEFINED primary=true
+REALROM sample.symbol 6948 case_11 USER_DEFINED primary=false
 REALROM sample.symbol 6c2a XML_78 IMPORTED primary=true
-REALROM sample.symbol 6ee2 XML_7E IMPORTED primary=true
-REALROM sample.symbol 6f98 XML_89 IMPORTED primary=true
-REALROM sample.symbol 72ce XML_72 IMPORTED primary=true
-REALROM sample.symbol 74aa XML_80 IMPORTED primary=true
-REALROM sample.symbol 7ada XML_83 IMPORTED primary=true
-REALROM sample.symbol 7b48 XML_84 IMPORTED primary=true
-REALROM sample.symbol 7c56 XML_8F IMPORTED primary=true
-REALROM sample.symbol 7ea6 XML_8C IMPORTED primary=true
-REALROM sample.symbol 7eb4 XML_85 IMPORTED primary=true
-REALROM sample.symbol 7eca XML_8D IMPORTED primary=true
-REALROM sample.symbol 7ed8 XML_86 IMPORTED primary=true
-REALROM sample.symbol 7ef4 XML_87 IMPORTED primary=true
-REALROM sample.symbol 7f7e XML_88 IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 82
+REALROM sample.symbol.truncated 40 of 110
 === REALROM END ===

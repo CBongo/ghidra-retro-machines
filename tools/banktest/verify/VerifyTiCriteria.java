@@ -21,8 +21,10 @@ package verify;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.Bookmark;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
 
 public class VerifyTiCriteria extends VerifyBase {
 
@@ -333,6 +335,22 @@ public class VerifyTiCriteria extends VerifyBase {
 				println("RELOC " + r.getAddress() + " " + r.getSymbolName() + " " + r.getStatus());
 			}
 		});
+	}
+
+	/** tijump (grm-1.12.37): a jump through a table of three addresses, whose length no code tells. */
+	protected void checkJumpTable() {
+		dumpFlow();
+		int computed = 0;
+		for (Reference r : currentProgram.getReferenceManager().getReferencesFrom(addr(0x6206))) {
+			computed += r.getReferenceType().isComputed() ? 1 : 0;
+		}
+		criterion("TJT1:targets", computed == 3 && currentProgram.getListing().getInstructionAt(addr(0x6330)) != null,
+			computed + " targets");
+		Function f = currentProgram.getFunctionManager().getFunctionAt(addr(0x6200));
+		criterion("TJT2:body", f != null && f.getBody().contains(addr(0x6330)), "the cases are in the function");
+		criterion("TJT3:table", wordAt(0x6304) == 0x6330 &&
+			currentProgram.getListing().getDefinedDataAt(addr(0x6304)) != null &&
+			currentProgram.getListing().getDefinedDataAt(addr(0x6306)) == null, "three words of data");
 	}
 
 	/** tifar (grm-1.12.33): calls into the other page through routines that take a word. */

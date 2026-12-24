@@ -3,7 +3,7 @@ REALROM program w_kotr.sfc
 REALROM sha256 fb601ead645edce139b0483d3155b4e3d7ab245bf87a3a66cb88c0a617c0a526
 REALROM language 65816:LE:24:retro
 REALROM instrs 73961
-REALROM functions 2498
+REALROM functions 2497
 REALROM ctx E0M0X0 46280
 REALROM ctx E0M1X0 27327
 REALROM ctx E0M1X1 352
@@ -30,7 +30,7 @@ REALROM vector EMU_ABORT 00ffff code=no function=false
 REALROM vector EMU_NMI 00ffff code=no function=false
 REALROM vector EMU_RESET 008000 code=yes ctx=E1M1X1 function=true
 REALROM vector EMU_IRQBRK 00ffff code=no function=false
-REALROM calls direct=6771 decodedTarget=6771 widthDisagree=1615 distinctTargets=324
+REALROM calls direct=6769 decodedTarget=6769 widthDisagree=1615 distinctTargets=324
 REALROM calls.disagree 80851a E0M0X0 -> 808544 E0M1X0
 REALROM calls.disagree 8093f3 E0M1X0 -> 80a16e E0M0X0
 REALROM calls.disagree 809444 E0M1X0 -> 81a596 E0M0X0
@@ -72,15 +72,15 @@ REALROM calls.disagree 809ef3 E0M1X0 -> 8090a6 E0M0X0
 REALROM calls.disagree 809f48 E0M0X0 -> 80a167 E0M1X0
 REALROM calls.disagree 809fb9 E0M0X0 -> 8091ee E0M1X0
 REALROM calls.disagree.truncated 40 of 1615
-REALROM widtheffect callees=1466 needsM=190 needsX=660
-REALROM widtheffect exitM preserves=536 sets0=375 sets1=158 mixedOrNone=397
-REALROM widtheffect exitX preserves=962 sets0=13 sets1=4 mixedOrNone=487
-REALROM widthconflict sites=6771 entry=0 entryTargets=0 return=4 returnTargets=1
+REALROM widtheffect callees=1465 needsM=190 needsX=659
+REALROM widtheffect exitM preserves=536 sets0=375 sets1=157 mixedOrNone=397
+REALROM widtheffect exitX preserves=961 sets0=13 sets1=4 mixedOrNone=487
+REALROM widthconflict sites=6769 entry=0 entryTargets=0 return=4 returnTargets=1
 REALROM widthconflict.return 80c17e -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d228 -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d3be -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d436 -> 809201 returns=M1 continuation=M0X0
-REALROM exitwidth functions=2498 returnsAtOtherWidth=369
+REALROM exitwidth functions=2497 returnsAtOtherWidth=370
 REALROM exitwidth 008218 entry=M1X0 exits=M0X0
 REALROM exitwidth 008235 entry=M1X0 exits=M0X0
 REALROM exitwidth 008249 entry=M1X0 exits=M0X0
@@ -105,6 +105,7 @@ REALROM exitwidth 809a78 entry=M0X0 exits=M1X0
 REALROM exitwidth 809eba entry=M0X0 exits=M1X0
 REALROM exitwidth 80a1ef entry=M0X0 exits=M1X0
 REALROM exitwidth 80a224 entry=M0X0 exits=M1X0
+REALROM exitwidth 80abf9 entry=M0X0 exits=M1X0
 REALROM exitwidth 80adb8 entry=M0X0 exits=M1X0
 REALROM exitwidth 80aeb9 entry=M0X0 exits=M1X0
 REALROM exitwidth 80b07a entry=M0X0 exits=M1X0
@@ -120,8 +121,7 @@ REALROM exitwidth 80c0a4 entry=M0X0 exits=M1X0
 REALROM exitwidth 80c196 entry=M0X0 exits=M1X0
 REALROM exitwidth 80c305 entry=M0X0 exits=M1X0
 REALROM exitwidth 80d186 entry=M0X0 exits=M1X0
-REALROM exitwidth 80da9c entry=M0X0 exits=M1X0
-REALROM exitwidth.truncated 40 of 369
+REALROM exitwidth.truncated 40 of 370
 REALROM computed BRK 0xn sites=1 withTargets=1
 REALROM computed JML [!$0x4] sites=8 withTargets=6
 REALROM computed JML [!$0xc] sites=1 withTargets=0

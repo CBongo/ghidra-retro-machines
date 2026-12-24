@@ -59,6 +59,12 @@ public final class RetroAnalysisDefaults {
 		options.setBoolean(ALLOW_CONDITIONAL_TAIL_CALLS, true);
 		log.appendMsg(loaderName + ": " + ALLOW_CONDITIONAL_TAIL_CALLS + " on for this program " +
 			"(conditional tail calls and shared RTS tails are idiomatic 6502; see grm-6m24)");
+		replaceContiguousScan(program, log, loaderName);
+	}
+
+	/** The part of {@link #apply} that holds for every processor with switches (TMS9900: grm-1.12.37). */
+	public static void replaceContiguousScan(Program program, MessageLog log, String loaderName) {
+		Options options = program.getOptions(Program.ANALYSIS_PROPERTIES);
 		// grm-q83o: the stock scan reads a switch as a jump to its first case and, on 65816
 		// switch bodies, re-queues analysis forever in the GUI. ContiguousFunctionJumpAnalyzer
 		// runs the same scan without that bug, and only while this is off.

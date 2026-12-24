@@ -38,6 +38,7 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.FlowType;
+import ghidra.program.model.symbol.Namespace;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
@@ -104,13 +105,14 @@ public class ContiguousFunctionJumpAnalyzer extends AbstractAnalyzer {
 		"Shared Return Calls.Assume Contiguous Functions Only";
 
 	/**
-	 * Every processor a loader that calls {@link RetroAnalysisDefaults#apply} produces: that call
-	 * turns the stock scan off, so a processor missing here gets no scan at all. SPC700
+	 * Every processor a loader that calls {@link RetroAnalysisDefaults#apply} or
+	 * {@link RetroAnalysisDefaults#replaceContiguousScan} produces: those calls
+	 * turn the stock scan off, so a processor missing here gets no scan at all. SPC700
 	 * ({@code SpcSnapshotLoader}) was missing until grm-c9d.12, and every .spc snapshot lost the
 	 * functions at its plain JMP targets.
 	 */
 	private static final Set<String> SUPPORTED_PROCESSORS =
-		Set.of("6502", "6510", "65816", "SPC700");
+		Set.of("6502", "6510", "65816", "SPC700", "TMS9900");
 
 	public ContiguousFunctionJumpAnalyzer() {
 		this(AnalyzerType.FUNCTION_ANALYZER);
@@ -386,7 +388,31 @@ public class ContiguousFunctionJumpAnalyzer extends AbstractAnalyzer {
 		if (couldHaveFallThruTo(program, entry)) {
 			return; // if there could be, even later in analysis, don't create the function
 		}
+		if (isNamedInsideAFunction(program, entry)) {
+			return;
+		}
 		AutoAnalysisManager.getAnalysisManager(program).createFunction(entry, false);
+	}
+
+	/**
+	 * Whether the label at {@code entry} is in a namespace inside a function, as the labels of a jump
+	 * table override are ({@code FUN_x::override::jmp_y::case_n}). {@code CreateFunctionCmd} gives a new
+	 * function the name and namespace of the label. A function cannot be inside another one, so that
+	 * fails, but only after the code was taken out of the function that it was in (grm-1.12.37).
+	 */
+	@SuppressWarnings("ReferenceEquality") // the symbol types are constants, compared as in stock
+	static boolean isNamedInsideAFunction(Program program, Address entry) {
+		Symbol label = program.getSymbolTable().getPrimarySymbol(entry);
+		if (label == null || label.isDynamic() ||
+			label.getParentNamespace().getSymbol().getSymbolType() == SymbolType.FUNCTION) {
+			return false; // the command puts a function named by a local label in the global namespace
+		}
+		for (Namespace n = label.getParentNamespace(); n != null && !n.isGlobal(); n = n.getParentNamespace()) {
+			if (n.getSymbol().getSymbolType() == SymbolType.FUNCTION) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@SuppressWarnings("ReferenceEquality") // RefType.TERMINATOR is a singleton, compared as in stock

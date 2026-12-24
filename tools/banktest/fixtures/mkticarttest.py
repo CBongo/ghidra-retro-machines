@@ -188,6 +188,20 @@ def paged16():
     return first + second
 
 
+def jump_table():
+    """>6200: SRL R4,1 / MOV @>6300(R4),R4 / B *R4, with 3 addresses and then a word that is none."""
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "JUMP"),
+        0x6100: LWPI + "06a06200" + STOP,
+        0x6200: "0914" + "c1246300" + "0454",
+        0x6300: words(0x6310, 0x6320, 0x6330, 0x701D),
+        0x6310: "0581" + RT,
+        0x6320: "0582" + RT,
+        0x6330: "0583" + RT,
+    })
+
+
 def far_calls():
     """Both pages have two far-call routines: >6200 takes an address, >6240 a number in a table at >6260."""
     both = {
@@ -466,6 +480,7 @@ def main():
     bankgen.write_bytes(outdir, "tihelper.bin", helper())
     bankgen.write_bytes(outdir, "tihook.bin", hook())
     bankgen.write_bytes(outdir, "tipage16.bin", paged16())
+    bankgen.write_bytes(outdir, "tijump.bin", jump_table())
     bankgen.write_bytes(outdir, "tifar.bin", far_calls())
     bankgen.write_bytes(outdir, "tipage12.c", paged12(False))
     bankgen.write_bytes(outdir, "tipage12.d", paged12(True))

@@ -83,12 +83,14 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 		}
 	}
 
-	/** The analyzers written for the TMS9900. No other may run on it. */
+	/** The analyzers for the TMS9900, and the scan that replaces a stock one (grm-1.12.37). No other may run on it. */
 	@Test
 	public void onlyItsOwnAnalyzersRunOnAPlainTms9900Program() throws Exception {
 		assertTrue("the search finds this extension's analyzers",
 			accepting(program("6502:LE:16:nmos")).size() > 10);
-		assertEquals(Set.of("TmsInlineWordsAnalyzer", "TmsNegativeTableAnalyzer", "TmsPortsAnalyzer",
+		assertEquals(Set.of("ContiguousFunctionJumpAnalyzer",
+			"ContiguousFunctionJumpInstructionAnalyzer", "TmsInlineWordsAnalyzer", "TmsJumpTableAnalyzer",
+			"TmsJumpTableOverrideAnalyzer", "TmsPortsAnalyzer",
 			"TmsWorkspaceAnalyzer"),
 			accepting(program("TMS9900:BE:16:retro")));
 	}

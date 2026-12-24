@@ -530,6 +530,7 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 			log.appendMsg(parsed.problem());
 			throw new IOException(parsed.problem());
 		}
+		TiAnalysisDefaults.apply(program, log, LOADER_NAME);
 		var romPaths = readRomPaths(settings);
 		JsonObject map = loadMap();
 		List<PrgSlice> slices = planSlices(map, parsed.spans(), "TI-99/4A program");

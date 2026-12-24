@@ -100,6 +100,6 @@ REALROM dp operands=2569 known=2323 withRef=2323 knownWithRef=2323
 REALROM dp writer PLD sites=1 knownAfter=0
 REALROM dp writer TCD sites=2 knownAfter=2
 REALROM dp value 0000=2323
-REALROM dp entry assumedPastUnknown=37 conflict=0
+REALROM dp entry assumedPastUnknown=36 conflict=0
 REALROM long operands=221 withRef=221
 === REALROM END ===

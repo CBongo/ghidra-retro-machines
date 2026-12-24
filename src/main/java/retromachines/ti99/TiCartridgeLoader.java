@@ -67,8 +67,7 @@ import retromachines.support.RomFileOption;
  * A cartridge's GROM is found and reported, with the programs its header lists, but not loaded: GROM
  * is not CPU memory, so {@link TiGromLoader} makes a second Program of it.
  * <p>
- * {@link retromachines.support.RetroAnalysisDefaults} is not applied: it replaces a stock analysis
- * with this extension's own, which does not support the TMS9900.
+ * {@link TiAnalysisDefaults} sets the analysis options.
  */
 public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 
@@ -398,6 +397,7 @@ public class TiCartridgeLoader extends AbstractDescriptorProgramLoader {
 			log.appendMsg(parsed.problem());
 			throw new IOException(parsed.problem());
 		}
+		TiAnalysisDefaults.apply(program, log, LOADER_NAME);
 		TiCartridge rom = parsed.rom();
 		var romPaths = readRomPaths(settings);
 		JsonObject map = loadMap();

@@ -391,13 +391,26 @@ the 1446 names that those programs start. The loader makes the same copy, and ev
 `CALL INIT` puts Extended BASIC's routines at `>2000` to `>24F3`, with vectors from `>2008` (NUMASG) to `>2034` (ERR). They are
 the symbol set `ti-xb-utilities`, for BASIC programs only.
 
-### As built: jump tables that count down (`grm-1.12.26`)
+### As built: jump tables (`grm-1.12.26`, `grm-1.12.37`)
 
-Extended BASIC runs a statement by its token with `AI R7,>FEAC / JGT / MOV @>69FC(R7),R7 / JLT / B *R7`. The
-index is never above 0, so the table ends at `>69FC`. That the token is `>80` or more is known only from the status
-that the routine at `>6C74` leaves. The decompiler does not see that. It took the table to begin at `>68A8`, in code.
-`TmsNegativeTableAnalyzer` runs before the stock switch analyzer and reads the table backwards from its end, until a
-word is in known code or is no address in ROM. v100, v110 and v2.5 have this code; no other title on hand does.
+The decompiler does not know that the CPU reads words at even addresses only, nor often how long a table is. In 90
+cartridges it got 17 of about 55 tables wrong (Parsec, Frogger, Q*bert, Extended BASIC), and missed others.
+`TmsJumpTableAnalyzer` runs before the stock switch analyzer and reads the tables itself. `TmsJumpTableOverrideAnalyzer`
+gives them to the decompiler, so that the C has them too.
+
+`TmsJumpTable` looks back from the `B` for the word that is loaded from a table. It does with each word what the code does
+on the way to the jump: nothing, when the words are addresses, or for instance `ANDI R2,>FF / AI R2,>6606`. The table
+ends before a word that leads to no code, at its own lowest target, where the table of another jump begins, or at the
+limit that a `CI` gives. Without such a load, `B @x(Rn)` can jump into a row of `B @y` or `JMP`.
+
+The labels of an override are in a namespace inside the function. Stock Ghidra's scan for contiguous functions reads a
+switch as a jump to its first case and tries to make a function there. With such a label that fails, after the case was
+taken out of its function: a thousand bytes of Parsec were in no function, and had lost their port comments. So the TI
+loaders turn that scan off (`TiAnalysisDefaults`), and `ContiguousFunctionJumpAnalyzer` runs in its place (`grm-q83o`).
+In a program that was imported before this, the option is still on, and the analyzer writes no overrides.
+
+`TmsNegativeTable` is for one form more. Extended BASIC runs a statement by its token with `AI R7,>FEAC / JGT /
+MOV @>69FC(R7),R7 / JLT / B *R7`. The index is never above 0, so the table ends at `>69FC` and is read backwards.
 
 ### As built: the program loader (`grm-1.12.8`)
 
