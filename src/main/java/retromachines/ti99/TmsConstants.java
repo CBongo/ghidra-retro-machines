@@ -51,9 +51,7 @@ final class TmsConstants {
 	}
 
 	TmsConstants(TmsConstants other) {
-		System.arraycopy(other.pad, 0, pad, 0, pad.length);
-		System.arraycopy(other.registers, 0, registers, 0, registers.length);
-		wp = other.wp;
+		become(other);
 	}
 
 	/**
@@ -67,6 +65,13 @@ final class TmsConstants {
 		pad[0xFB] = 0x00;
 		pad[0xFE] = 0x8C;
 		pad[0xFF] = 0x02;
+	}
+
+	/** Takes over everything from {@code other}. */
+	void become(TmsConstants other) {
+		System.arraycopy(other.pad, 0, pad, 0, pad.length);
+		System.arraycopy(other.registers, 0, registers, 0, registers.length);
+		wp = other.wp;
 	}
 
 	/** Sets WP for the next instruction; {@link #UNKNOWN} is allowed. */
@@ -144,6 +149,20 @@ final class TmsConstants {
 			return UNKNOWN;
 		}
 		return new TmsConstants(this).place(o).at;
+	}
+
+	void setRegister(int n, int value) {
+		set(2 * n, value);
+	}
+
+	/** WP as {@link #workspace} last set it. */
+	int workspace() {
+		return wp;
+	}
+
+	/** Whether the registers are in the scratchpad, where another workspace's code can reach them. */
+	boolean registersInPad() {
+		return inPad();
 	}
 
 	/** Where an operand is: a register byte (0 to 31), or memory, or unknown. */

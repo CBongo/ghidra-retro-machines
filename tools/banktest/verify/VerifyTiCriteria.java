@@ -180,6 +180,33 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TIE3:notConstant", count[1] == 0, count[1] + " comments on the others");
 	}
 
+	/** tihelper (grm-1.12.24): the comment is on the call when the caller gives the address. */
+	protected void checkHelpers() {
+		dumpProgram(() -> {
+			for (var i : currentProgram.getListing().getInstructions(true)) {
+				String text = i.getComment(CommentType.EOL);
+				if (text != null && text.startsWith("port: ")) {
+					println("PORT " + i.getAddress() + " " + text);
+				}
+			}
+		});
+		checkPort(0x6108, "video RAM address >0300, write"); // BL, R0
+		checkPort(0x610C, "video RAM address >0345, read"); // BL, a word after the call
+		checkPort(0x6116, "video RAM address >0360, write"); // BLWP
+		checkPort(0x611A, "video RAM address >0360, write"); // R0 is still known
+		checkPort(0x6122, null); // not constant
+		checkPort(0x6126, null); // the same for every caller, so it is at >6286
+		checkPort(0x6286, "video RAM address >0380, write");
+		checkPort(0x612A, null); // it is not certain that the routine returns
+	}
+
+	private void checkPort(long at, String wanted) {
+		var ins = currentProgram.getListing().getInstructionAt(addr(at));
+		String text = ins == null ? "no code" : ins.getComment(CommentType.EOL);
+		criterion(String.format("TIF1:%04X", at),
+			wanted == null ? text == null : ("port: " + wanted).equals(text), String.valueOf(text));
+	}
+
 	private void checkPages() {
 		criterion("TIB1:table", hasFunctionAt(0x6100) && hasSymbol(0x6100, "XML_70") &&
 			hasFunctionAt(0x6120) && hasSymbol(0x6120, "XML_71"), "XML_70 at >6100, XML_71 at >6120");

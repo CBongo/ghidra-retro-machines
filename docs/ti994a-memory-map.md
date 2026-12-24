@@ -177,12 +177,17 @@ names from `TI_CRU_BIT`. Values that are not constant get no comment.
 - R13 = >9800 and R15 = >8C02 in the console's workspace, from the console ROM at >0024, so
   `MOVB R1,*R15` is found. A program that uses >83FA or >83FE for something else, in another routine,
   would be read wrongly.
-- After a call, a half-sent address is taken to be finished, and nothing else is known.
+- **Calls are followed** (`grm-1.12.24`), because most programs give the address to a small routine.
+  The routine is run with what the caller knows, and the comment goes on the call. R11 is then the real
+  return address, so words after the call are read from ROM, and `B *Rn` is a return only when Rn has
+  that address. It gives up at 3 levels, 96 instructions, code that is not there, or an unknown jump;
+  after such a call a half-sent address is taken to be finished, and nothing else is known.
+- An access that is the same for every caller has its comment inside the routine only.
 - A word store to a video port sends its high byte only. For the other ports it says nothing.
 - **Sound lists are not marked as data.** The console plays them from video RAM or GROM, never from
   cartridge ROM (`SOUND_LIST` >83CC), so their address is not one of this Program.
-- **Not done:** most games give the address to a small routine, where it is not constant. A comment at
-  the call would be needed there; `grm-1.12.24` has the numbers.
+- Measured on five cartridges: 207 comments (Burger Builder 98, Parsec 69, Popeye 18, Extended BASIC
+  12, Alpiner 10), of which 17 were found without following calls.
 
 ## 4. Memory map and machine
 

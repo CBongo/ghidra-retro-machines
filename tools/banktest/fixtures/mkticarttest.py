@@ -13,6 +13,8 @@ Usage: mkticarttest.py <output-dir>
   - tiwork.bin    two workspaces: a BLWP routine that reads and writes its caller's registers through R13,
                   code between two LWPIs, a register read by its address, and a jump table (grm-1.12.11)
   - tiports.bin   each port and the CRU with constant values, then the same with values that are not (grm-1.12.13)
+  - tihelper.bin  helper routines that set the video address: BL with R0, with words after the call, and
+                  BLWP; each called with a constant and without (grm-1.12.24)
   - tineglist.bin the program list is outside the ROM: refused
   - tinegsize.c   one byte short: refused
   - tineggrom.g   a GROM alone: refused
@@ -105,7 +107,8 @@ def ports():
     return image(0x2000, {
         0x6000: header(programs=0x6010),
         0x6010: entry(0, 0x6100, "PORTS"),
-        0x6100: LWPI + "06a06140" + "06a06200" + STOP,
+        0x6100: LWPI + "06a06140" + "c020a000" + "c060a002" + "c320a004"  # MOV @>A000,R0 / R1 / R12
+                + "06a06200" + STOP,
         0x6140: "02004300" + pair + pair             # video RAM >0300, write
                 + "02008717" + pair + pair           # video register 7 = >17
                 + "02016012" + "d8019c02" + "06c1" + "d8019c02"  # GROM >6012
@@ -116,6 +119,28 @@ def ports():
         # The same with R0, R1 and R12 from the caller.
         0x6200: pair + pair + "d8019c02" + "06c1" + "d8019c02" + "d8018400" + "d8019400"
                 + "30c1" + "1d00" + RT,
+    })
+
+
+def helper():
+    write = "d82083018c02" + "d8008c02"  # MOVB @>8301,@VDPWA / MOVB R0,@VDPWA
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "HELPER"),
+        0x6100: LWPI + "02000300" + "06a06200"       # LI R0,>300 / BL @>6200: write
+                + "06a06220" + "0345"                # >610C BL @>6220 / DATA >0345: read
+                + "02000360" + "04206240"            # LI R0,>360 / >6116 BLWP @>6240: write
+                + "0420" + "6240"                    # >611A again: the BLWP leaves R0 alone
+                + "c020a000" + "06a06200"            # MOV @>A000,R0 / >6122 BL @>6200: not constant
+                + "06a06280"                         # >6126 BL @>6280: constant inside, comment there
+                + "06a062a0" + STOP,                 # >612A BL @>62A0: may not come back
+        0x6200: "02604000" + write + RT,             # ORI R0,>4000
+        0x6220: "c03b" + write + RT,                 # MOV *R11+,R0
+        0x6240: "83206250",
+        0x6250: "c01d" + "02604000" + "d82083218c02" + "d8008c02" + "0380",  # MOV *R13,R0 / ORI ...
+        0x6280: "c28b" + "02000380" + "06a06200" + "045a",  # >6286 BL @>6200 / B *R10
+        0x62A0: "02000300" + "06c0" + "d8008c02" + "06c0" + "d8008c02"
+                + "c0a0a002" + "0452",               # MOV @>A002,R2 / B *R2
     })
 
 
@@ -184,6 +209,7 @@ def main():
     bankgen.write_bytes(outdir, "tiinline.bin", inline())
     bankgen.write_bytes(outdir, "tiwork.bin", work())
     bankgen.write_bytes(outdir, "tiports.bin", ports())
+    bankgen.write_bytes(outdir, "tihelper.bin", helper())
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))
     bankgen.write_bytes(outdir, "tinegsize.c", cart8()[:-1])
     bankgen.write_bytes(outdir, "tineggrom.g", grom())

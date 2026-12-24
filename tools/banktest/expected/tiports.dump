@@ -16,7 +16,7 @@ MAP GROM_READ_PORT 9800-9bff overlay=false init=false
 MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
 MAP HIGH_RAM a000-ffff overlay=false init=false
 MARK 6100 Info program "PORTS" >6100, from >6010
-FUNC 6100 PORTS [[6100, 610d]]
+FUNC 6100 PORTS [[6100, 6119]]
 FUNC 6140 FUN_6140 [[6140, 6193]]
 FUNC 6200 FUN_6200 [[6200, 6223]]
 PORT 614c port: video RAM address >0300, write

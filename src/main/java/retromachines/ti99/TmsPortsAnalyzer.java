@@ -20,10 +20,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.Collectors;
 
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
@@ -53,6 +56,9 @@ import retromachines.support.AnalyzerLog;
  * of the line: the video RAM address or video register after its second byte, the GROM address, the
  * CRU bit, the tone. {@link TmsConstants} follows the values, {@link TmsPorts} knows the chips.
  * Where a value is not constant there is no comment.
+ * <p>
+ * Most programs give the address to a small routine. So a call is followed into the routine with what
+ * is known at the call, and gets the comment itself (bead grm-1.12.24).
  */
 public class TmsPortsAnalyzer extends AbstractAnalyzer {
 
@@ -63,6 +69,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 	private static final String PREFIX = "port: ";
 	private static final String ARCHIVE = "machines/ti994a.gdt";
 	private static final String CRU_ENUM = "TI_CRU_BIT";
+	private static final int MOST_IN_A_CALL = 3;
 
 	public TmsPortsAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -90,10 +97,22 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		TmsWorkspaces spaces = new TmsWorkspaces(program, entries);
-		int comments = 0;
+		Map<Address, String> found = new HashMap<>();
+		Map<Address, List<Access>> calls = new HashMap<>();
 		for (TmsWorkspaces.Routine r : spaces.routines()) {
 			monitor.checkCancelled();
-			Map<Address, String> found = new Follow(program, r, bits).run(monitor);
+			new Follow(program, r, bits, found, calls).run(monitor);
+		}
+		Map<Address, String> atCalls = new HashMap<>();
+		calls.forEach((at, accesses) -> {
+			String text = describe(accesses.stream().filter(a -> !a.isKnown(found, calls)).toList());
+			if (text != null) {
+				atCalls.put(at, text);
+			}
+		});
+		found.putAll(atCalls);
+		int comments = 0;
+		for (TmsWorkspaces.Routine r : spaces.routines()) {
 			for (Instruction ins : program.getListing().getInstructions(r.function.getBody(), true)) {
 				Address at = ins.getAddress();
 				String text = found.get(at);
@@ -110,6 +129,22 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, comments + " constant port access(es) have a comment");
 		}
 		return true;
+	}
+
+	/**
+	 * What a call does to the ports: the accesses in the called routine that are constant because of
+	 * this caller, or null.
+	 */
+	private static String describe(List<Access> accesses) {
+		Set<String> texts = new LinkedHashSet<>();
+		for (Access a : accesses) {
+			texts.add(a.text);
+		}
+		if (texts.isEmpty()) {
+			return null;
+		}
+		String all = texts.stream().limit(MOST_IN_A_CALL).collect(Collectors.joining("; "));
+		return texts.size() > MOST_IN_A_CALL ? all + "; ..." : all;
 	}
 
 	private Map<Integer, String> cruBits(MessageLog log) {
@@ -139,6 +174,27 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		return bits;
 	}
 
+	/**
+	 * A constant port access in a called routine.
+	 *
+	 * @param via the calls that led to it inside that routine, innermost first
+	 */
+	private record Access(Address at, String text, List<Address> via) {
+		Access through(Address call) {
+			List<Address> longer = new ArrayList<>(via);
+			longer.add(call);
+			return new Access(at, text, longer);
+		}
+
+		/** Whether a comment further in, at the access or at one of the calls to it, says this already. */
+		boolean isKnown(Map<Address, String> found, Map<Address, List<Access>> calls) {
+			return text.equals(found.get(at)) || via.stream()
+					.anyMatch(call -> calls.getOrDefault(call, List.of())
+							.stream()
+							.anyMatch(a -> a.at.equals(at) && a.text.equals(text)));
+		}
+	}
+
 	/** What is known before one instruction. */
 	private record State(TmsConstants values, TmsPorts ports) {
 		State copy() {
@@ -159,14 +215,19 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		private final Map<Integer, String> bits;
 		private final Map<Address, State> before = new TreeMap<>();
 		private final Deque<Address> todo = new ArrayDeque<>();
+		private final Map<Address, String> found;
+		private final Map<Address, List<Access>> calls;
 
-		Follow(Program program, TmsWorkspaces.Routine routine, Map<Integer, String> bits) {
+		Follow(Program program, TmsWorkspaces.Routine routine, Map<Integer, String> bits,
+				Map<Address, String> found, Map<Address, List<Access>> calls) {
 			this.program = program;
 			this.routine = routine;
 			this.bits = bits;
+			this.found = found;
+			this.calls = calls;
 		}
 
-		Map<Address, String> run(TaskMonitor monitor) throws CancelledException {
+		void run(TaskMonitor monitor) throws CancelledException {
 			// Any place that is reached from outside starts with nothing known.
 			for (Address a : routine.starts()) {
 				reach(a, new State(new TmsConstants(), new TmsPorts()));
@@ -176,7 +237,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 				Address at = todo.pop();
 				State now = before.get(at).copy();
 				Instruction ins = program.getListing().getInstructionAt(at);
-				if (ins == null || step(ins, now) == null) {
+				if (ins == null || step(ins, now, null) == null) {
 					continue;
 				}
 				Address next = ins.getFallThrough();
@@ -190,14 +251,16 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			// Only now are the states final: a loop can take back what its first pass knew.
-			Map<Address, String> found = new HashMap<>();
 			before.forEach((at, state) -> {
-				String text = step(program.getListing().getInstructionAt(at), state.copy());
+				List<Access> inside = new ArrayList<>();
+				String text = step(program.getListing().getInstructionAt(at), state.copy(), inside);
+				if (!inside.isEmpty()) {
+					calls.put(at, inside);
+				}
 				if (text != null && !text.isEmpty()) {
 					found.put(at, text);
 				}
 			});
-			return found;
 		}
 
 		private void reach(Address to, State now) {
@@ -215,31 +278,214 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			}
 		}
 
-		/** Does one instruction to {@code now}; returns its comment, "" for none, null if it is no code. */
-		private String step(Instruction ins, State now) {
+		/**
+		 * Does one instruction to {@code now}.
+		 *
+		 * @param inside gets the port accesses of a called routine; may be null
+		 * @return its comment, "" for none, null if it is no code
+		 */
+		private String step(Instruction ins, State now, List<Access> inside) {
+			Address at = ins.getAddress();
 			TmsCode c = TmsWorkspaces.decode(program, ins);
 			if (c == null) {
 				return null;
 			}
-			now.values.workspace(routine.at(ins.getAddress()));
-			if (c.isBlwp()) {
-				now.values.afterBlwp(writtenBy(ins));
-				now.ports.afterCall();
+			now.values.workspace(routine.at(at));
+			if (c.isBlwp() || c.isBl()) {
+				if (!new Call(inside).follow(c, at, now)) {
+					if (c.isBlwp()) {
+						now.values.afterBlwp(writtenBy(ins));
+					}
+					else {
+						now.values.forget();
+					}
+					now.ports.afterCall();
+				}
 				return "";
 			}
-			if (c.isBl() || ins.getFlowType().isCall()) {
+			if (ins.getFlowType().isCall()) {
 				now.values.forget();
 				now.ports.afterCall();
 				return "";
 			}
+			return plain(c, at, now);
+		}
+
+		/** An instruction that is no call. */
+		private String plain(TmsCode c, Address at, State now) {
 			String cru = TmsPorts.cru(c, now.values.register(12), bits::get);
 			int read = now.values.fixedRead(c);
-			TmsConstants.Store store = now.values.step(c, rom(ins.getAddress()));
+			TmsConstants.Store store = now.values.step(c, rom(at));
 			if (read >= 0) {
 				now.ports.read(read);
 			}
 			String text = store == null ? null : now.ports.write(store);
 			return cru != null ? cru : text != null ? text : "";
+		}
+
+		/**
+		 * Runs a called routine with what the caller knows. It works by address, whatever functions the
+		 * code belongs to, and gives up when the routine is long, or when it is not certain that it
+		 * goes back to the caller.
+		 */
+		private final class Call {
+			private static final int MOST_DEPTH = 3;
+			private static final int MOST_CODE = 96;
+			private static final int MOST_STEPS = 4000;
+			/** The words after a call that a routine can take as arguments. */
+			private static final int MOST_INLINE = 16;
+
+			private final List<Access> accesses;
+			private int steps;
+
+			Call(List<Access> accesses) {
+				this.accesses = accesses;
+			}
+
+			/** Returns whether it could be followed; {@code now} is then the state after the call. */
+			boolean follow(TmsCode c, Address at, State now) {
+				List<Access> made = new ArrayList<>();
+				State after = enter(c, at, now, 1, made);
+				if (after == null) {
+					return false;
+				}
+				now.values.become(after.values);
+				now.ports.become(after.ports);
+				if (accesses != null) {
+					accesses.addAll(made);
+				}
+				return true;
+			}
+
+			private State enter(TmsCode c, Address at, State now, int depth, List<Access> made) {
+				int back = (int) at.getOffset() + c.length();
+				int caller = now.values.workspace();
+				int target = c.target();
+				if (target < 0 || depth > MOST_DEPTH) {
+					return null;
+				}
+				State start = now.copy();
+				if (c.isBl()) {
+					start.values.setRegister(TmsCode.LINK, back);
+					return run(at.getNewAddress(target), start, back, -1, depth, made);
+				}
+				int wp = TmsWorkspaces.word(program, at.getNewAddress(target));
+				int pc = TmsWorkspaces.word(program, at.getNewAddress(target + 2 & 0xFFFE));
+				// Elsewhere the registers have no address, and the routine could not find them.
+				if (wp <= 0 || pc <= 0 || !start.values.registersInPad()) {
+					return null;
+				}
+				start.values.workspace(wp & 0xFFFE);
+				start.values.setRegister(13, caller);
+				start.values.setRegister(14, back);
+				start.values.setRegister(15, TmsConstants.UNKNOWN);
+				State after =
+					run(at.getNewAddress(pc & 0xFFFE), start, back, caller, depth, made);
+				if (after != null) {
+					after.values.workspace(caller);
+				}
+				return after;
+			}
+
+			/** Follows the code to its returns, and gives what is known at all of them, or null. */
+			private State run(Address entry, State start, int back, int caller, int depth,
+					List<Access> made) {
+				Map<Address, State> states = new TreeMap<>();
+				Deque<Address> open = new ArrayDeque<>();
+				states.put(entry, start);
+				open.push(entry);
+				while (!open.isEmpty()) {
+					Address at = open.pop();
+					Instruction ins = program.getListing().getInstructionAt(at);
+					State now = states.get(at).copy();
+					if (ins == null || ++steps > MOST_STEPS || states.size() > MOST_CODE) {
+						return null;
+					}
+					List<Address> next = one(ins, now, back, caller, depth, new ArrayList<>());
+					if (next == null) {
+						return null;
+					}
+					for (Address to : next) {
+						State had = states.get(to);
+						if (had == null) {
+							states.put(to, now.copy());
+							open.push(to);
+						}
+						else if (had.join(now)) {
+							open.push(to);
+						}
+					}
+				}
+				State end = null;
+				for (Map.Entry<Address, State> e : states.entrySet()) {
+					Instruction ins = program.getListing().getInstructionAt(e.getKey());
+					State now = e.getValue().copy();
+					List<Address> next = one(ins, now, back, caller, depth, made);
+					if (next == null) {
+						return null;
+					}
+					if (next.isEmpty()) {
+						if (end == null) {
+							end = now;
+						}
+						else {
+							end.join(now);
+						}
+					}
+				}
+				return end;
+			}
+
+			/** One instruction: where it goes, nowhere if it returns, or null if that is not certain. */
+			private List<Address> one(Instruction ins, State now, int back, int caller, int depth,
+					List<Access> made) {
+				Address at = ins.getAddress();
+				TmsCode c = TmsWorkspaces.decode(program, ins);
+				if (c == null) {
+					return null;
+				}
+				List<Address> next = new ArrayList<>();
+				if (ins.getFallThrough() != null) {
+					next.add(ins.getFallThrough());
+				}
+				if (c.isBl() || c.isBlwp()) {
+					List<Access> inner = new ArrayList<>();
+					State after = enter(c, at, now, depth + 1, inner);
+					if (after == null) {
+						return null;
+					}
+					inner.forEach(a -> made.add(a.through(at)));
+					now.values.become(after.values);
+					now.ports.become(after.ports);
+					return next.isEmpty() ? null : next;
+				}
+				if (c.isRtwp()) {
+					return caller >= 0 && now.values.register(13) == caller &&
+						isBack(now.values.register(14), back) ? next : null;
+				}
+				if (c.isB() && c.target() < 0) {
+					boolean returns = caller < 0 && c.source().mode() == 1 &&
+						isBack(now.values.register(c.source().register()), back);
+					return returns ? List.of() : null;
+				}
+				if (c.isLwpi()) {
+					now.values.workspace(c.immediate() & 0xFFFE);
+					return next;
+				}
+				if (ins.getFlowType().isCall() || (next.isEmpty() && ins.getFlows().length == 0)) {
+					return null;
+				}
+				next.addAll(List.of(ins.getFlows()));
+				String text = plain(c, at, now);
+				if (!text.isEmpty()) {
+					made.add(new Access(at, text, List.of()));
+				}
+				return next;
+			}
+
+			private static boolean isBack(int address, int back) {
+				return address >= back && address <= back + MOST_INLINE;
+			}
 		}
 
 		/** The caller's registers that a BLWP changes, as TmsWorkspaceAnalyzer marked them. */

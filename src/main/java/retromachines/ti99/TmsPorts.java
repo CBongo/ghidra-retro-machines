@@ -41,6 +41,11 @@ final class TmsPorts {
 	}
 
 	TmsPorts(TmsPorts other) {
+		become(other);
+	}
+
+	/** Takes over everything from {@code other}. */
+	void become(TmsPorts other) {
 		video = other.video;
 		grom = other.grom;
 		tone = other.tone;
