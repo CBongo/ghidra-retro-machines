@@ -360,6 +360,14 @@ the address (Barrage, Micro Pinball II), the second of two words is (Micro Tenni
 goes on after them. Barrage goes from 32 to 2512 instructions. An address that is in a register before the call
 is not found, nor is one behind a condition.
 
+### As built: jump tables that count down (`grm-1.12.26`)
+
+Extended BASIC runs a statement by its token with `AI R7,>FEAC / JGT / MOV @>69FC(R7),R7 / JLT / B *R7`. The
+index is never above 0, so the table ends at `>69FC`. That the token is `>80` or more is known only from the status
+that the routine at `>6C74` leaves. The decompiler does not see that. It took the table to begin at `>68A8`, in code.
+`TmsNegativeTableAnalyzer` runs before the stock switch analyzer and reads the table backwards from its end, until a
+word is in known code or is no address in ROM. v100, v110 and v2.5 have this code; no other title on hand does.
+
 ### As built: the program loader (`grm-1.12.8`)
 
 `TiProgramLoader` reads what the Editor/Assembler runs, into `machines/ti994a-ea.yaml`: the console with 32K
