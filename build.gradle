@@ -775,6 +775,22 @@ test {
 	dependsOn 'buildMap', 'buildGdt'
 	inputs.files(fileTree(dir: 'data/machines')).withPropertyName('machineDescriptors')
 
+	// AcsForthYamlDriftTest runs a Python script over files outside the classpath, and acs.yaml
+	// records the submodule's commit. Undeclared, a moved submodule left this task UP-TO-DATE and
+	// the gate green over a stale acs.yaml (2026-12-24). `files` ignores what is not checked out.
+	inputs.files(files('machines/games/acs.yaml', 'tools/forth/forthhex2desc.py',
+		'external/game-music-extraction/c64/acs/forthhex.pl').filter { it.isFile() })
+		.withPropertyName('acsForthSources')
+	inputs.property('gameMusicExtractionCommit', provider {
+		try {
+			return ['git', '-C', file('external/game-music-extraction').path, 'rev-parse', 'HEAD']
+				.execute().text.trim()
+		}
+		catch (IOException ignored) {
+			return '' // no git: the test skips without a checkout
+		}
+	})
+
 	// Spc700VectorSampleTest's baseline-regeneration switch (bead grm-c9d.2) must be forwarded
 	// explicitly: `test` forks a separate worker JVM that does NOT inherit -D properties from
 	// the launching `gradle` invocation, so `gradle test -Dgrm.spc700.regenerateBaseline=true`
