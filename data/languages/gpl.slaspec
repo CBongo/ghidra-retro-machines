@@ -32,8 +32,11 @@ define register offset=0x10 size=1 [ COND H GT CARRY OVF ];
 define register offset=0x20 size=4 [ contextreg ];
 
 # fmt: 0 outside FMT, else 1 more than the number of open FOR loops.
+# clear: the instruction before this one is a BR, BS or CASE, which leave the condition clear. A BR here
+# always jumps, and what follows it can be data.
 define context contextreg
-	fmt = (0,3)
+	fmt   = (0,3)
+	clear = (4,4) noflow
 ;
 
 define token opbyte (8)
@@ -209,8 +212,9 @@ macro addTo(d, s) {
 :RTGR   is fmt=0 & op=0x13 { rtgr(); return [0:2]; }
 
 # Both clear the condition, whether they branch or not.
-:BR Near is fmt=0 & bop=2 & Near { local c:1 = COND; COND = 0; if (!c) goto Near; }
-:BS Near is fmt=0 & bop=3 & Near { local c:1 = COND; COND = 0; if (c) goto Near; }
+:BR Near is fmt=0 & clear=1 & bop=2 & Near [ clear = 1; globalset(inst_next, clear); ] { COND = 0; goto Near; }
+:BR Near is fmt=0 & clear=0 & bop=2 & Near [ clear = 1; globalset(inst_next, clear); ] { local c:1 = COND; COND = 0; if (!c) goto Near; }
+:BS Near is fmt=0 & bop=3 & Near [ clear = 1; globalset(inst_next, clear); ] { local c:1 = COND; COND = 0; if (c) goto Near; }
 
 #
 # MOVE count, source, destination
@@ -267,8 +271,8 @@ RegTo: "#"^vr is vr { local n:1 = vr; local p:2 = vdpRegister(n); export p; }
 :DCLR Mem16 is fmt=0 & op=0x87 ; Mem16 { Mem16 = 0; }
 :FETCH Mem8 is fmt=0 & op=0x88 ; Mem8 { local a:2 = *[cpu]:2 SP; local v:1 = *[grom]:1 a; *[cpu]:2 SP = a + 1; Mem8 = v; }
 :DFETCH Mem16 is fmt=0 & op=0x89 ; Mem16 { local a:2 = *[cpu]:2 SP; local v:1 = *[grom]:1 a; *[cpu]:2 SP = a + 1; Mem16 = sext(v); }
-:CASE Mem8 is fmt=0 & op=0x8a ; Mem8 { local v:2 = zext(Mem8); COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
-:DCASE Mem16 is fmt=0 & op=0x8b ; Mem16 { local v:2 = Mem16; COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
+:CASE Mem8 is fmt=0 & op=0x8a ; Mem8 [ clear = 1; globalset(inst_next, clear); ] { local v:2 = zext(Mem8); COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
+:DCASE Mem16 is fmt=0 & op=0x8b ; Mem16 [ clear = 1; globalset(inst_next, clear); ] { local v:2 = Mem16; COND = 0; local a:2 = inst_next + v * 2; goto [a]; }
 :PUSH Mem8 is fmt=0 & op=0x8c ; Mem8 { local n:1 = *[cpu]:1 0x8372:2 + 1; *[cpu]:1 0x8372:2 = n; local a:2 = 0x8300 + zext(n); *[cpu]:1 a = Mem8; }
 :DPUSH Mem16 is fmt=0 & op=0x8d ; Mem16 { local n:1 = *[cpu]:1 0x8372:2 + 1; *[cpu]:1 0x8372:2 = n; local a:2 = 0x8300 + zext(n); *[cpu]:1 a = Mem16:1; }
 :CZ Mem8 is fmt=0 & op=0x8e ; Mem8 { local v:1 = Mem8; logicFlags(v); }

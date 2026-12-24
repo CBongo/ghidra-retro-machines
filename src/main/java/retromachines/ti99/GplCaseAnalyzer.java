@@ -75,6 +75,30 @@ public class GplCaseAnalyzer extends AbstractAnalyzer {
 	@Override
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
+		Map<Instruction, List<Address>> cases = addTargets(program, set, monitor);
+		for (Map.Entry<Instruction, List<Address>> e : cases.entrySet()) {
+			Address at = e.getKey().getMinAddress();
+			Function owner = program.getFunctionManager().getFunctionContaining(at);
+			if (owner != null) {
+				PopReturnHelperAnalyzer.fixBodies(program, Set.of(owner), monitor);
+				TwoLevelPointerDispatchAnalyzer.writeOverride(this, program, owner, at, e.getValue(),
+					log);
+			}
+		}
+		if (!cases.isEmpty()) {
+			AnalyzerLog.info(this, "gave " + cases.size() + " CASE instruction(s) their targets");
+		}
+		return true;
+	}
+
+	/**
+	 * Gives each CASE in {@code set} its row as targets. {@link GplInlineBytesAnalyzer} does this first,
+	 * right after disassembly: Ghidra's switch analyzer leaves a jump with targets alone, and would
+	 * otherwise take the operand for any byte and run far past the row. The decompiler's override is
+	 * written later, as it needs the function.
+	 */
+	static Map<Instruction, List<Address>> addTargets(Program program, AddressSetView set,
+			TaskMonitor monitor) throws CancelledException {
 		Map<Instruction, List<Address>> cases = new LinkedHashMap<>();
 		AddressSet rows = new AddressSet();
 		for (Instruction instr : program.getListing().getInstructions(set, true)) {
@@ -86,7 +110,7 @@ public class GplCaseAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		if (cases.isEmpty()) {
-			return true;
+			return cases;
 		}
 		new DisassembleCommand(rows, null, true).applyTo(program, monitor);
 		cases.forEach((instr, row) -> {
@@ -94,20 +118,11 @@ public class GplCaseAnalyzer extends AbstractAnalyzer {
 				instr.addMnemonicReference(target, RefType.COMPUTED_JUMP, SourceType.ANALYSIS);
 			}
 		});
-		for (Map.Entry<Instruction, List<Address>> e : cases.entrySet()) {
-			Address at = e.getKey().getMinAddress();
-			Function owner = program.getFunctionManager().getFunctionContaining(at);
-			if (owner != null) {
-				PopReturnHelperAnalyzer.fixBodies(program, Set.of(owner), monitor);
-				TwoLevelPointerDispatchAnalyzer.writeOverride(this, program, owner, at, e.getValue(),
-					log);
-			}
-		}
-		AnalyzerLog.info(this, "gave " + cases.size() + " CASE instruction(s) their targets");
-		return true;
+		return cases;
 	}
 
-	private static List<Address> row(Program program, Instruction instr) {
+	/** The addresses of the BR instructions after {@code instr}, a CASE. */
+	static List<Address> row(Program program, Instruction instr) {
 		List<Address> row = new ArrayList<>();
 		try {
 			Address at = instr.getMaxAddress().addNoWrap(1);

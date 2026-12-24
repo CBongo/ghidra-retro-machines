@@ -142,7 +142,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 - Bank analysis: `BankContextProbe`, `BankConsumerProbe`, `BankReachProbe`, `HelperShapeProbe`,
   `MapperWriteCensus`, `CopyEvidenceProbe`, `WindowCallCoverageProbe`, `BaseSpaceCensus`,
   `PlausibilityCensus`.
-- Bookmarks: `ErrorBookmarkProbe` (every Error bookmark, with the flow source it names).
+- Bookmarks: `ErrorBookmarkProbe` (every Error bookmark, with the flow source it names and the chain of instructions that led there).
 - No-return: `NoReturnProbe`, `NoReturnEvidenceProbe`, `NoReturnFlagCensus`,
   `DispatchRepairProbe`.
 - 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`, `LongRefMissProbe`,

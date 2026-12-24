@@ -48,22 +48,33 @@ final class TiGrom {
 		return false;
 	}
 
-	/** The entries of every header. A list ends where an address on it is outside the image. */
+	/** The entries of every header. A list ends where an address on it is outside the image, or a name is no text. */
 	static List<TiCartridge.Entry> entries(byte[] grom) {
 		List<TiCartridge.Entry> out = new ArrayList<>();
 		for (int chip = 0; chip + 12 <= grom.length; chip += TiCartridge.PAGE) {
 			if (!isHeader(grom, chip)) {
 				continue;
 			}
+			int lowest = Integer.MAX_VALUE;
 			for (int i = 0; i < LISTS.length; i++) {
+				if (BASE + chip + 4 + 2 * i >= lowest) {
+					break; // a short header, with its first list right after it (Popeye)
+				}
 				int at = word(grom, chip + 4 + 2 * i);
+				if (at >= BASE + chip + 6) {
+					lowest = Math.min(lowest, at);
+				}
 				for (int n = 0; n < MAX_LIST && at >= BASE && at - BASE + 4 <= grom.length; n++) {
 					int o = at - BASE;
 					int start = word(grom, o + 2);
 					if (start < BASE || start - BASE >= grom.length) {
 						break;
 					}
-					out.add(new TiCartridge.Entry(0, at, start, LISTS[i], i == 0 ? "" : name(grom, o + 4)));
+					String name = i == 0 ? "" : name(grom, o + 4);
+					if (name == null) {
+						break;
+					}
+					out.add(new TiCartridge.Entry(0, at, start, LISTS[i], name));
 					at = word(grom, o);
 				}
 			}
@@ -71,9 +82,18 @@ final class TiGrom {
 		return List.copyOf(out);
 	}
 
+	/** The name whose length is at {@code at}, or null when it is not text. */
 	private static String name(byte[] grom, int at) {
 		int length = at < grom.length ? grom[at] & 0xFF : 0;
-		return at + 1 + length > grom.length ? "" : TiCartridge.printable(grom, at + 1, length);
+		if (length == 0 || at + 1 + length > grom.length) {
+			return null;
+		}
+		for (int i = at + 1; i <= at + length; i++) {
+			if (grom[i] < ' ' || grom[i] > '~') {
+				return null;
+			}
+		}
+		return TiCartridge.printable(grom, at + 1, length);
 	}
 
 	private static int word(byte[] b, int at) {

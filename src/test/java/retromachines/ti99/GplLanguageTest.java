@@ -131,6 +131,18 @@ public class GplLanguageTest extends AbstractProgramTest {
 		assertTrue(decode("00").getFlowType().isTerminal());
 	}
 
+	/** BR and BS clear the condition, so a BR after one always jumps. */
+	@Test
+	public void aBranchAfterABranchIsUnconditional() throws Exception {
+		builder.setBytes("0x6000", "61 00 41 10 ff");
+		inTx(program, "flow", () -> {
+			new DisassembleCommand(addr("0x6000"), null, true).applyTo(program);
+		});
+		assertEquals(addr("0x6002"), instructionAt("0x6000").getFallThrough());
+		assertNull(instructionAt("0x6002").getFallThrough());
+		assertEquals(addr("0x6110"), instructionAt("0x6002").getFlows()[0]);
+	}
+
 	/** Text is skipped, a loop's FEND goes back, and the last FEND ends the sub-language. */
 	@Test
 	public void fmt() throws Exception {

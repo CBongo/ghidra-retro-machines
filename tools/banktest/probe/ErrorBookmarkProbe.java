@@ -18,11 +18,17 @@
 // mapped memory block" bookmarks). One line per bookmark:
 //   ERRBM <addr> block=<block> cat=<category> | <comment>
 //     from <addr> <instruction> fn=<function> tags=<function tags> block=<block>
-// The "from" line is printed when the comment names a flow source. Ends with `ERRBM total <n>`.
+//     chain <addr> <mnemonic> <- ...
+// The "from" line is printed when the comment names a flow source. A "chain" line follows the flow back
+// from that source, and from the instruction that is in the way when the comment names one: by the
+// fall-through, else (marked *) by the first flow reference. Errors whose chains join at one instruction
+// have one cause (grm-1.12.27: a CASE whose table was read too long). Ends with `ERRBM total <n>`.
 // Run as REALROM_EXTRA_POSTSCRIPT or as a snes-rom-sweep.sh --script. Read-only.
 
 package probe;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,10 +40,14 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionTag;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
 
 public class ErrorBookmarkProbe extends GhidraScript {
 
-	private static final Pattern FROM = Pattern.compile("flow from ([0-9A-Fa-f:]+)");
+	private static final Pattern FROM = Pattern.compile("flow from ([\\w:]+)");
+	private static final Pattern CONFLICT =
+		Pattern.compile("conflicting instruction at ([\\w:]+)");
+	private static final int CHAIN = 24;
 
 	@Override
 	protected void run() throws Exception {
@@ -49,7 +59,12 @@ public class ErrorBookmarkProbe extends GhidraScript {
 			println(String.format("ERRBM %s block=%s cat=%s | %s", b.getAddress(),
 				block(b.getAddress()), b.getCategory(), b.getComment()));
 			Matcher m = FROM.matcher(b.getComment());
-			if (!m.find()) {
+			boolean flow = m.find();
+			Matcher c = CONFLICT.matcher(b.getComment());
+			if (c.find()) {
+				chain(c.group(1));
+			}
+			if (!flow) {
 				continue;
 			}
 			Address from = currentProgram.getAddressFactory().getAddress(m.group(1));
@@ -64,8 +79,35 @@ public class ErrorBookmarkProbe extends GhidraScript {
 			println(String.format("ERRBM   from %s %s fn=%s tags=%s block=%s", from,
 				in == null ? "-" : in.toString(), f == null ? "-" : f.getName() + "@" +
 					f.getEntryPoint(), tags.length() == 0 ? "-" : tags, block(from)));
+			chain(m.group(1));
 		}
 		println("ERRBM total " + n);
+	}
+
+	private void chain(String start) {
+		Address a = currentProgram.getAddressFactory().getAddress(start);
+		StringBuilder s = new StringBuilder("ERRBM   chain");
+		Set<Address> seen = new HashSet<>();
+		for (int i = 0; i < CHAIN && a != null && seen.add(a); i++) {
+			Instruction in = getInstructionContaining(a);
+			if (in == null) {
+				s.append(" <- ").append(a).append(" -");
+				break;
+			}
+			s.append(i == 0 ? " " : " <- ").append(in.getMinAddress()).append(' ')
+					.append(in.getMnemonicString());
+			a = in.getFallFrom();
+			if (a == null) {
+				for (Reference r : getReferencesTo(in.getMinAddress())) {
+					if (r.getReferenceType().isFlow()) {
+						a = r.getFromAddress();
+						s.append('*');
+						break;
+					}
+				}
+			}
+		}
+		println(s.toString());
 	}
 
 	private String block(Address a) {

@@ -179,8 +179,15 @@ instructions. It is not a check by another source: `xga99` was not available.
   else 1 more than the open loops). `HTEXT` and `VTEXT` jump over their text, which stays data.
 - **`MOVE`** gives `move(inVram(0x3fe0), inGrom(0x6bbe), 6)`: destination, source, count.
 - **`CASE`:** `GplCaseAnalyzer` makes the `BR`s after it the targets of a `switch`.
-- **Known gaps:** `CALL` arguments that the routine reads with `FETCH` are still decoded as code
-  (Alpiner >6679 and >759C do this); `*@>837C` is a pop, but a store to >837D does not show as writing
+  They are set before Ghidra's own switch analyzer runs, which would read past the row.
+- **`CALL` arguments:** a routine can read the bytes after its `CALL` with `FETCH`. `GplInlineBytes`
+  counts them by following the routine to its `RTN`: a fixed number, a list up to a constant, or a
+  number that the fetched bytes decide. `GplArgumentDataAnalyzer` makes them data before disassembly
+  and `GplInlineBytesAnalyzer` goes on after them. The console's >0010 takes one byte (>08 or >0A at
+  each call seen); the other console routines are taken to have none. No console GROM was available to
+  check this.
+- **Known gaps:** an `XML` routine can take a byte as well (Extended BASIC >74), which is decoded as
+  code (`grm-1.12.26`); `*@>837C` is a pop, but a store to >837D does not show as writing
   the screen; opcodes >14 to >1F, >98 to >9F, >F0 to >F3 and >FC to >FF are not decoded.
 
 ## 3. Video RAM and the CRU
