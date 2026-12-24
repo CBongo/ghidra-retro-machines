@@ -164,10 +164,25 @@ bits, so that a new Program is in the readable model with nothing set:
 - **Cards share >4000-5FFF.** Which one is on is not tracked. A loaded program never lands there.
 - Vectors, each a {WP, PC} pair: reset at >0000, the console's interrupt at >0004, XOP 1 at >0044
   and XOP 2 at >0048, and `LOAD` at >FFFC **[hw]**. XOP 1 leads to >FFD8 on some consoles.
-- The console's interrupt routine calls the address in a user hook cell on the 4A **[hw]**. The cell is
-  taken to be >83C4 from the order of the manual's list; **not confirmed** (section 9).
+- The console's interrupt routine calls the address in a user hook cell, >83C4, on the 4A **[hw]**. The
+  console ROM does `MOV @>83C4,R12`, `JEQ`, `BL *R12` at >0AB0: 0 means no hook, and the hook runs with
+  WP = >83E0.
 - **WP at entry:** the console runs in >83E0, so a program started from the menu is taken to begin
   there until it does `LWPI`. Not checked against the console ROM.
+
+### As built (`grm-1.12.4`)
+
+`machines/ti994a.yaml`; `Ti994aDescriptorLoadTest` loads it into Programs. Each fact names its source
+in the file.
+
+- Ports are labels with the Editor/Assembler's names (`VDPWA`, `GRMRD`), not structures.
+- The scratchpad cells were checked one by one against the console ROM's code. The manual says the
+  screen time-out at >83D6 counts down; the ROM adds 2 at each interrupt and blanks the screen at 0.
+- CRU bits are the enum `TI_CRU_BIT` in the type archive, by bit number (half of R12). Nothing applies
+  it yet: `grm-1.12.13`.
+- The console ROM slot takes one 8K file. MAME keeps two 4K halves (even and odd bytes), which have to
+  be interleaved first; a half alone is refused.
+- The console GROMs have no slot here. They belong to the GROM Program (`grm-1.12.7`).
 
 ## 5. Cartridge ROM pages **[hw]**
 
@@ -233,7 +248,9 @@ and `GPL`, both `BE:16`.
   RAM), 24.3.1 (scratchpad), 24.3.2 (CRU), 24.3.3 (interrupts), 4.1 (addressing), and the `XOP`
   section. Read from a scan's text layer, which is often misread; addresses were cross-checked with
   MAME where both have them. The text layer lost the addresses of the cells >83C2-83DF (manual page 406,
-  "24.3.1"), so the interrupt hook's address must be read from the page itself: `grm-1.12.4`.
+  "24.3.1"); they were read from the console ROM's code instead.
+- A TI-99/4A console ROM (SHA-256 of the joined 8K starts `599da51e`): scratchpad cells, interrupt
+  routine. Addresses only; no code was copied.
 - Texas Instruments, *TMS 9900 Microprocessor Data Manual*: byte operands, vectors.
 - MAME: `ti/ti99_4x.cpp`, `bus/ti99/internal/datamux.cpp` (decoding and mirrors),
   `bus/ti99/gromport/cartridges.cpp` (page schemes), `cpu/tms9900/tms9900.cpp`,
