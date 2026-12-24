@@ -57,6 +57,7 @@ import retromachines.descriptor.AbstractDescriptorProgramLoader;
 import retromachines.descriptor.CurrentMachine;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.support.ChoiceOption;
 import retromachines.support.OptionTooltip;
 import retromachines.support.RetroAnalysisDefaults;
 
@@ -422,15 +423,17 @@ public class AtariProgramLoader extends AbstractDescriptorProgramLoader {
 		List<Option> options = CURRENT.call(new Build(auto == null ? Machine.XL : auto.machine(), null),
 			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 				mirrorFsLayout));
-		options.add(Option.newString(MACHINE_OPTION_NAME)
-				.value("")
-				.commandLineArgument(MACHINE_CMD_ARG)
-				.description(OptionTooltip.of("Machine descriptor to build: 800, 800xl or 130xe. " +
-					"Empty (auto) picks from evidence" + (auto == null ? "" : ", and picked " +
-						auto.machine().display + ": " + auto.rule()) + ". The 400/800 is " +
-					"picked only when you give its OS ROM, which is 10K, not 16K.",
-					MACHINE_CMD_ARG + " 130xe"))
-				.build());
+		List<ChoiceOption.Choice> machines = new ArrayList<>();
+		machines.add(new ChoiceOption.Choice("", "Auto-detect"));
+		for (Machine m : Machine.values()) {
+			machines.add(new ChoiceOption.Choice(m.optionValue, m.display));
+		}
+		options.add(new ChoiceOption(MACHINE_OPTION_NAME, "", MACHINE_CMD_ARG,
+			OptionTooltip.of("Machine to build. Auto-detect picks from evidence" +
+				(auto == null ? "" : ", and picked " + auto.machine().display + ": " + auto.rule()) +
+				". The 400/800 is picked only when you give its OS ROM, which is 10K, not 16K. " +
+				"Headless values: auto, 800, 800xl, 130xe.", MACHINE_CMD_ARG + " 130xe"),
+			machines));
 		return options;
 	}
 

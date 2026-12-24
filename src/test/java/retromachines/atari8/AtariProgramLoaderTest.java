@@ -12,6 +12,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JComboBox;
+
 import org.junit.Test;
 
 import ghidra.app.util.Option;
@@ -26,7 +28,9 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.descriptor.DescriptorHints;
 import retromachines.support.AbstractBundledLanguageTest;
+import retromachines.support.ChoiceOption;
 
 /** The Atari binary load file loader (bead grm-1.11.3): parsing, load plan, machine and import. */
 public class AtariProgramLoaderTest extends AbstractBundledLanguageTest {
@@ -388,6 +392,28 @@ public class AtariProgramLoaderTest extends AbstractBundledLanguageTest {
 		assertEquals(2, p.getMemory().getByte(at(p, "RAM_C000", 0xCFFF)));
 		assertNotNull(p.getFunctionManager().getFunctionAt(at(p, "RAM_D800", 0xD800)));
 		assertFalse(p.getMemory().getBlock("OS_D800").isInitialized());
+	}
+
+	/** grm-1.11.34: every machine is in the list, and the loader takes each value in it. */
+	@Test
+	public void theMachineIsChosenFromAList() throws Exception {
+		byte[] file = new Xex().seg(0x2000, 0x60).vector(RUNAD, 0x2000).bytes();
+		Option machine = new AtariProgramLoader()
+				.getDefaultOptions(new ByteArrayProvider("t.xex", file), null, null, false, false)
+				.stream()
+				.filter(o -> o.getName().equals(AtariProgramLoader.MACHINE_OPTION_NAME))
+				.findFirst()
+				.orElseThrow();
+		assertEquals("", machine.getValue());
+		JComboBox<?> list = (JComboBox<?>) machine.copy().getCustomEditorComponent(null);
+		List<String> maps = new ArrayList<>();
+		for (int i = 0; i < list.getItemCount(); i++) {
+			String value = ((ChoiceOption.Choice) list.getItemAt(i)).value();
+			maps.add(list.getItemAt(i) + "=" + info(load(file, new MessageLog(), value),
+				DescriptorHints.MAP_PATH_PROPERTY));
+		}
+		assertEquals("[Auto-detect=machines/atarixl.map, Atari 400/800=machines/atari800.map, " +
+			"Atari 800XL=machines/atarixl.map, Atari 130XE=machines/atari130xe.map]", maps.toString());
 	}
 
 	@Test
