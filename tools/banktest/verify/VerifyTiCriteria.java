@@ -344,6 +344,13 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TIM3:vsbw", hasSymbol(0x210C, "VSBW"), "VSBW at >210C");
 	}
 
+	/** TIDISK2 (grm-1.12.9): the second file of a program, on its own. It has no start address. */
+	protected void checkLaterFile() {
+		dumpFile();
+		criterion("TIM4:later", wordAt(0xA110) == 0x04C1 && !hasSymbol(0xA100, "start"),
+			"the second file's bytes, and no start");
+	}
+
 	/** tiobject (grm-1.12.8): relocation, names from the Editor/Assembler and from elsewhere, a definition. */
 	protected void checkObject() {
 		dumpFile();

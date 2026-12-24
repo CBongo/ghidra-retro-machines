@@ -228,6 +228,27 @@ def split_program():
             memory_image(False, 0xA100, "00" * 16 + "04c1" + RT))
 
 
+def disk(files):
+    """A 90K disk of (name, TIFILES container, first sectors). The last piece takes what is left of the file."""
+    out = bytearray(360 * 256)
+    out[0:16] = b"TIDISK".ljust(10) + words(360) + b"\x09DSK"
+    for n, (name, container, starts) in enumerate(files):
+        out[256 + 2 * n:258 + 2 * n] = words(2 + n)
+        data = container[128:]
+        pieces = b""
+        last = -1
+        for i, first in enumerate(starts):
+            count = 1 if i < len(starts) - 1 else len(data) // 256 - last - 1
+            out[first * 256:(first + count) * 256] = data[(last + 1) * 256:(last + 1 + count) * 256]
+            last += count
+            pieces += bytes([first & 0xFF, first >> 8 | (last & 0x0F) << 4, last >> 4])
+        descriptor = (name.ljust(10).encode("ascii") + bytes([0, 0]) + container[10:12] + container[8:10]
+                      + container[12:16]).ljust(28, b"\0") + pieces
+        at = (2 + n) * 256
+        out[at:at + len(descriptor)] = descriptor
+    return bytes(out)
+
+
 def object_code():
     # BLWP @VMBW / BLWP @VMBW / BL @OTHER / BL @>0012 / JMP; >0012 CLR R1 / B *R11
     records = ["00016DEMO    A0000B0420B0000B0420C0002B06A0B0000B06A0C0012B10FFB04C1B045B7F000F",
@@ -331,6 +352,7 @@ def main():
     bankgen.write_bytes(outdir, "tiimage2.tfi", two)
     bankgen.write_bytes(outdir, "tinegcut.tfi", one[:-256])
     bankgen.write_bytes(outdir, "tiobject.v9t", object_code())
+    bankgen.write_bytes(outdir, "tidisk.dsk", disk([("TIDISK1", one, (50, 40)), ("TIDISK2", two, (60,))]))
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
     bankgen.write_bytes(outdir, "tigrom.c", table_page())
 

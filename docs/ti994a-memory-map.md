@@ -356,6 +356,19 @@ and the Editor/Assembler's routines (`VSBW` >210C and so on) in low RAM. The num
   length word is exact or its records are complete.
 - **Not loaded:** files over the console ROM or ports, and BASIC programs (`grm-1.12.17`).
 
+### As built: disk images (`grm-1.12.9`)
+
+`TiDiskFileSystem` opens a sector dump (`.dsk`, 90K to 360K, up to 768 more bytes for a bad-sector map) as a
+flat container. All 1378 disks read: 13670 files, and one left out for a bad sector list.
+
+- Sector 0 has the name, the number of sectors at 10 and `DSK` at 13; sector 1 lists the file descriptors.
+- A descriptor gives the pieces of a file from byte 28, three bytes each: 12 bits for the first sector, 12 for
+  the number of the piece's last sector counted in the file.
+- **A member is the file in a TIFILES container**, because the type is only in the descriptor. The program
+  loader reads it, and finds the later files of a split program on the same disk.
+- Characters that a path cannot have become `_`, so `GAME/O` is `GAME_O`. The disk's own name is an attribute.
+- Track dumps (PC99) are not read: none of the disks is one.
+
 ## 6. What in this repo assumes a 6502 **[schema]**
 
 - **Fixed (`grm-1.12.22`):** the shared gate accepted any CPU with 16-bit addresses. It is now

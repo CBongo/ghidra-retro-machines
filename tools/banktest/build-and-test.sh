@@ -73,7 +73,7 @@ apple-loader  Apple II program loader: ProDOS BIN/SYS/BAS, AppleSingle, DOS 3.3 
 atari-loader  Atari binary load files (.xex): INIT and RUN entries, overlapping segments, RAM under
               the OS ROM, 130XE evidence, $D301 bank tracking, a program inside a DOS 2 .atr,
               the boot sectors of a boot disk, 8K and 16K cartridges, and bad files refused
-ti-loader     TI-99/4A cartridge ROMs and program files: header lists, page switches, .rpk, memory images, object code, bad files refused
+ti-loader     TI-99/4A cartridge ROMs and program files: header lists, page switches, .rpk, memory images, object code, a disk, bad files refused
 nes-banking   NES banking and MMC fixtures
 petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures

@@ -1302,6 +1302,8 @@ if selected ti-loader; then
 	run_one tipage12 "$WORK/ti/tipage12.c" TiCartridgeLoader  # grm-1.12.10
 	run_one tiimage1 "$WORK/ti/tiimage1.tfi" TiProgramLoader  # grm-1.12.8
 	run_one tiobject "$WORK/ti/tiobject.v9t" TiProgramLoader  # grm-1.12.8
+	# grm-1.12.9: the program of tiimage1 on a disk. Its second file is also imported on its own.
+	run_one TIDISK1 "$WORK/ti/tidisk.dsk" TiProgramLoader "-recursive"
 	run_one tigrom "$WORK/ti/tigrom.g" TiGromLoader  # grm-1.12.7
 	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
 	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \
