@@ -379,7 +379,15 @@ expansion, ending at `>FFE7`, and corrects the table. Hidden machine code is wri
 `CALL LINK("NAME")` looks the name up in a table that goes down from `>3FF8`. A program with hidden code writes its own
 entry there with `CALL LOAD`. `TiBasicProgram` reads those that have constant values, so `TiBasicAnalyzer` can mark the
 code. It does the same for the interrupt hook at `>83C4`. What `CALL LOAD` writes to low RAM is loaded too. A name that
-comes from an object file is noted, not followed. Extended BASIC's own routines in low RAM are not named yet.
+comes from an object file is noted, not followed.
+
+Most hidden code runs in low RAM. The program first starts a small routine, `CALL LINK("A")` at `>FF30`, that copies four
+words to `>2000`, the names up to `>3FFF` and the code to `>24F4` (`grm-1.12.39`). The lengths and addresses are in a
+block that the routine names, and they must fit each other. All 225 programs with this routine do. They resolve 1417 of
+the 1446 names that those programs start. The loader makes the same copy, and every name in the table becomes a function.
+
+`CALL INIT` puts Extended BASIC's routines at `>2000` to `>24F3`, with vectors from `>2008` (NUMASG) to `>2034` (ERR). They are
+the symbol set `ti-xb-utilities`, for BASIC programs only.
 
 ### As built: jump tables that count down (`grm-1.12.26`)
 

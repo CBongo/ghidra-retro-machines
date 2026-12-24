@@ -38,3 +38,23 @@ symbols:
       - { addr: 0x211C, name: VWTR,   kind: vector, comment: "BLWP: write a video register; R0 high half register, low half value" }
       - { addr: 0x2120, name: DSRLNK, kind: vector, comment: "BLWP: call a device; the word after the call is 8" }
       - { addr: 0x2124, name: LOADER, kind: vector, comment: "BLWP: load object code; the file is already described in video RAM" }
+  # What CALL INIT copies from Extended BASIC's GROM (v110, >C600) to >2000. Only for BASIC programs (TiProgramLoader).
+  - set: ti-xb-utilities
+    default: on
+    resident: { start: 0x2000, end: 0x24F3 }
+    provenance: "vectors and routines read in the copy that CALL INIT makes, bead grm-1.12.39; names as in the Extended BASIC manual's assembly support"
+    inline:
+      - { addr: 0x2002, name: XB_FREE_START, kind: label, comment: "first free address of low RAM" }
+      - { addr: 0x2004, name: XB_NAMES, kind: label, comment: "start of the names that CALL LINK knows; they end at >3FFF" }
+      - { addr: 0x2008, name: NUMASG, kind: vector, comment: "BLWP: store the number in FAC in a variable; R0 element, R1 argument number" }
+      - { addr: 0x200C, name: NUMREF, kind: vector, comment: "BLWP: read a numeric argument to FAC; R0 element, R1 argument number" }
+      - { addr: 0x2010, name: STRASG, kind: vector, comment: "BLWP: store a string in a variable; R0 element, R1 argument number, R2 string with its length first" }
+      - { addr: 0x2014, name: STRREF, kind: vector, comment: "BLWP: read a string argument; R0 element, R1 argument number, R2 buffer, its size in its first byte" }
+      - { addr: 0x2018, name: XMLLNK, kind: vector, comment: "BLWP: run a console ROM routine; its number or address is the word after the call" }
+      - { addr: 0x201C, name: KSCAN,  kind: vector, comment: "BLWP: scan the keyboard; KEY_UNIT in, KEY_CODE out" }
+      - { addr: 0x2020, name: VSBW,   kind: vector, comment: "BLWP: write a byte to video RAM; R0 address, R1 byte (high half)" }
+      - { addr: 0x2024, name: VMBW,   kind: vector, comment: "BLWP: write bytes to video RAM; R0 address, R1 source, R2 count" }
+      - { addr: 0x2028, name: VSBR,   kind: vector, comment: "BLWP: read a byte from video RAM; R0 address, R1 byte (high half)" }
+      - { addr: 0x202C, name: VMBR,   kind: vector, comment: "BLWP: read bytes from video RAM; R0 address, R1 destination, R2 count" }
+      - { addr: 0x2030, name: VWTR,   kind: vector, comment: "BLWP: write a video register; R0 high half register, low half value" }
+      - { addr: 0x2034, name: ERR,    kind: vector, comment: "BLWP: stop with an error; R0 its number" }

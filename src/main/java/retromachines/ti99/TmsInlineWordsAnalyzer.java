@@ -84,6 +84,8 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 	 * 219 of about 250 calls to DSRLNK in the memory images of a disk collection.
 	 */
 	private static final Map<Integer, Integer> UTILITIES = Map.of(0x2100, 2, 0x2104, 2, 0x2120, 2);
+	/** The same for Extended BASIC's: only XMLLNK has a word. */
+	private static final Map<Integer, Integer> BASIC_UTILITIES = Map.of(0x2018, 2);
 
 	public TmsInlineWordsAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -105,7 +107,8 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 		Set<Function> callers = new LinkedHashSet<>();
 		AddressSet words = new AddressSet();
 		Boolean c99 = null;
-		boolean utilities = TiProgramLoader.hasUtilities(program);
+		Map<Integer, Integer> utilities = TiProgramLoader.hasUtilities(program) ? UTILITIES
+				: TiProgramLoader.isBasic(program) ? BASIC_UTILITIES : null;
 		for (Instruction call : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
 			AddressSpace space = call.getAddress().getAddressSpace();
@@ -125,7 +128,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 					entry -> CONSOLE.getOrDefault(entry, TmsInlineWords.UNKNOWN)));
 			int operand = word(program, space, (int) call.getAddress().getOffset() + 2) & 0xFFFE;
 			int bytes = op == BL ? counter.afterBl(operand)
-					: utilities && word(program, space, operand) < 0 ? UTILITIES.getOrDefault(operand, 0)
+					: utilities != null && word(program, space, operand) < 0 ? utilities.getOrDefault(operand, 0)
 							: counter.afterBlwp(operand);
 			if (bytes == TmsInlineWords.UNKNOWN) {
 				int entry = op == BL ? operand : counter.started(operand);

@@ -1,0 +1,33 @@
+FORMAT TI-99/4A Program language=TMS9900:BE:16:retro map=machines/ti994a-ea.map
+CARTRIDGE <none>
+GROM <none>
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP PRG_2000 2000-2007 overlay=false init=true
+MAP LOW_RAM_2008 2008-24f3 overlay=false init=false
+MAP PRG_24F4 24f4-2505 overlay=false init=true
+MAP LOW_RAM_2506 2506-3fef overlay=false init=false
+MAP PRG_3FF0 3ff0-3fff overlay=false init=true
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=false
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM_A000 a000-fecf overlay=false init=false
+MAP PRG_FED0 fed0-ffe7 overlay=false init=true
+MAP HIGH_RAM_FFE8 ffe8-ffff overlay=false init=false
+FUNC 24f4 link_TON [[24f4, 24fd] [2500, 2501]]
+FUNC 2502 link_TOFF [[2502, 2505]]
+FUNC ff30 link_A [[ff30, ff63]]
+FUNC ff70 FUN_ff70 [[ff70, ff77]]
+FILE BASIC, 2 lines, >FED0->FFE7
+FLOW 24fa FALL_THROUGH 2500*
+FLOW ff3e UNCONDITIONAL_CALL ff70*
+FLOW ff4e UNCONDITIONAL_CALL ff70*
+FLOW ff5e UNCONDITIONAL_CALL ff70*
+FLOW ff74 CONDITIONAL_JUMP ff70*

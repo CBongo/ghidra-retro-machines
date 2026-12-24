@@ -142,6 +142,28 @@ public class TiBasicProgramTest {
 		assertEquals(Integer.valueOf(44), ram.get(9462)); // 300, one byte of it
 	}
 
+	/** The routine that most programs with hidden code start first. */
+	@Test
+	public void unpacksHiddenCode() {
+		int[] words = { 0x0200, 0xFFC0, 0x0201, 0x2000, 0x0202, 4, 0x06A0, 0xFFB8, 0x0201, 0x24F4, 0x045B, 0, // >FFA0
+			0, 0, 0, 0, // >FFB8
+			0x205A, 0x24F8, 0x3FF0, 0xAA55, 8, 0xFFD0, 2, 0xFFE0, // >FFC0
+			0x544F, 0x4E20, 0x2020, 0x24F4, 0x544F, 0x4646, 0x2020, 0x24F6, // >FFD0 TON, TOFF
+			0x04C1, 0x045B, 0, 0 }; // >FFE0
+		byte[] hidden = new byte[2 * words.length];
+		for (int i = 0; i < words.length; i++) {
+			put(hidden, 2 * i, words[i]);
+		}
+		byte[] line = tokens(0x9D, plain("LINK"), 0xB7, quoted("TON"), 0xB6);
+		TiBasicProgram p = parse(file(hidden, line));
+		assertEquals(List.of(new TiBasicProgram.Link("TON", 10, 0x24F4), new TiBasicProgram.Link("TOFF", 0, 0x24F6)),
+			p.links());
+		assertEquals(8 + 4 + 16, p.lowRam().size());
+		assertEquals(Integer.valueOf(0x5B), p.lowRam().get(0x24F7));
+		put(hidden, 2 * 17, 0x24FA); // the code does not end where it says
+		assertEquals(0, parse(file(hidden, line)).lowRam().size());
+	}
+
 	@Test
 	public void aBadLineDoesNotStopTheOthers() {
 		byte[] f = file(new byte[0], tokens(0x8B), tokens(0x98), tokens(0x9C));

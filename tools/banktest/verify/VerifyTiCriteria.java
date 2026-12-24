@@ -383,6 +383,18 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion("TBL3:noVsbw", !hasSymbol(0x210C, "VSBW"), "no Editor/Assembler routines");
 	}
 
+	/** tixhidden (grm-1.12.39): code that the program's first routine copies to low RAM. */
+	protected void checkBasicHidden() {
+		dumpFile();
+		criterion("TBH1:mover", hasFunctionAt(0xFF30) && hasSymbol(0xFF30, "link_A"), "link_A at >FF30");
+		criterion("TBH2:copied", hasFunctionAt(0x24F4) && hasSymbol(0x24F4, "link_TON"), "link_TON at >24F4");
+		criterion("TBH3:unused", hasFunctionAt(0x2502) && hasSymbol(0x2502, "link_TOFF"),
+			"link_TOFF at >2502, which no line starts");
+		criterion("TBH4:names", hasSymbol(0x2020, "VSBW") && !hasSymbol(0x210C, "VSBW"), "VSBW at >2020");
+		criterion("TBH5:word", currentProgram.getListing().getInstructionAt(addr(0x24FE)) == null &&
+			currentProgram.getListing().getInstructionAt(addr(0x2500)) != null, "the word after XMLLNK is data");
+	}
+
 	private String preComment(int at) {
 		return currentProgram.getListing().getComment(CommentType.PRE, addr(at));
 	}

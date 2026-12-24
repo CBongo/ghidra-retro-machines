@@ -165,6 +165,7 @@ public class TiBasicAnalyzer extends AbstractAnalyzer {
 
 		void link(TiBasicProgram.Link link, TaskMonitor monitor) {
 			String who = link.name() == null ? "the console's interrupt"
+					: link.line() == 0 ? String.format(Locale.ROOT, "CALL LINK(\"%s\")", link.name())
 					: String.format(Locale.ROOT, "CALL LINK(\"%s\") on line %d", link.name(), link.line());
 			if (link.address() < 0) {
 				note(address(table(program)[0]), who + ": the program does not say where that is. Code that " +

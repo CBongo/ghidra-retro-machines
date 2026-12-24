@@ -53,6 +53,11 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 	/** The names that CALL LINK knows: 6 characters and an address each, from the top of low RAM down. */
 	private static final int LAST_NAME = 0x3FF8;
 	private static final int FIRST_NAME = 0x2000;
+	private static final int LOW_RAM = 0x2000;
+	private static final int LOW_RAM_END = 0x4000;
+	private static final int LI = 0x0200;
+	/** How far after its first copy the routine in {@link #unpack} sets the address for the last one. */
+	private static final int COPIES = 48;
 
 	private static final String[] KEYWORDS = new String[0x100];
 	private static final int FIRST_FUNCTION = 0xCA;
@@ -98,6 +103,7 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 	 * Machine code that the program starts.
 	 *
 	 * @param name the name after CALL LINK, or null for the interrupt routine
+	 * @param line the line of the CALL LINK, or 0 when the name is only defined
 	 * @param address where it is, or -1 when the program does not say
 	 */
 	record Link(String name, int line, int address) {
@@ -194,8 +200,64 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 			}
 			p.lines.add(p.line(number, entry, at, length));
 		}
+		p.resolve(); // what unpack() copies replaces the entry of the routine that does the copy
+		p.unpack();
 		p.resolve();
+		int hook = p.poked(HOOK);
+		if (hook > 0) {
+			p.links.add(new Link(null, 0, hook));
+		}
 		return p;
+	}
+
+	/**
+	 * Copies hidden machine code to low RAM (bead grm-1.12.39), as a routine in the program does that it
+	 * starts first, mostly at &gt;FF30. That routine is in 225 of 1235 programs with CALL LINK. It copies four words to
+	 * &gt;2000, which have the end of the code and the start of the names, then the names and the code. The
+	 * lengths and addresses are after the four words. They must fit each other.
+	 */
+	private void unpack() {
+		for (int at = tableEnd + 2 & 0xFFFE; at + COPIES < last(); at += 2) {
+			if (word(at) != LI || word(at + 4) != LI + 1 || word(at + 6) != LOW_RAM || word(at + 8) != LI + 2 ||
+				word(at + 10) != 4) {
+				continue;
+			}
+			int block = word(at + 2);
+			int codeEnd = word(block + 2);
+			int names = word(block + 4);
+			int nameLength = 2 * word(block + 8);
+			int codeLength = 2 * word(block + 12);
+			int to = codeEnd - codeLength;
+			boolean fits = false;
+			for (int i = at + 12; i < at + COPIES; i += 2) {
+				fits |= word(i) == LI + 1 && word(i + 2) == to;
+			}
+			if (!fits || to < LOW_RAM || codeEnd > names || names + nameLength != LOW_RAM_END ||
+				!holds(word(block + 10), nameLength) || !holds(word(block + 14), codeLength)) {
+				continue;
+			}
+			copy(block, LOW_RAM, 8);
+			copy(word(block + 10), names, nameLength);
+			copy(word(block + 14), to, codeLength);
+			for (int entry = names; entry < LOW_RAM_END; entry += 8) {
+				String name = text(new Span(word(block + 10) + entry - names, 6)).stripTrailing();
+				if (links.stream().noneMatch(l -> l.name().stripTrailing().equals(name)) &&
+					poked(entry + 6) >= to && poked(entry + 6) < codeEnd) {
+					links.add(new Link(name, 0, -1));
+				}
+			}
+			return;
+		}
+	}
+
+	private boolean holds(int address, int length) {
+		return length > 0 && address > tableEnd && address + length - 1 <= last();
+	}
+
+	private void copy(int from, int to, int length) {
+		for (int i = 0; i < length; i++) {
+			pokes.put(to + i, at(from + i));
+		}
 	}
 
 	/** The last address. */
@@ -389,13 +451,9 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 		return s.matches("[0-9]{1,5}") ? (Object) (minus ? -Integer.parseInt(s) : Integer.parseInt(s)) : false;
 	}
 
-	/** Looks the names up in the table that the program itself has written with CALL LOAD. */
+	/** Looks the names up in the table in low RAM, as it is now. */
 	private void resolve() {
-		links.replaceAll(l -> new Link(l.name(), l.line(), defined(l.name())));
-		int hook = poked(HOOK);
-		if (hook > 0) {
-			links.add(new Link(null, 0, hook));
-		}
+		links.replaceAll(l -> l.address() >= 0 ? l : new Link(l.name(), l.line(), defined(l.name())));
 	}
 
 	private int poked(int address) {
@@ -418,7 +476,7 @@ record TiBasicProgram(byte[] image, int start, int tableEnd, List<TiBasicProgram
 		return -1;
 	}
 
-	/** What CALL LOAD puts in low RAM. */
+	/** What CALL LOAD, or the routine that {@link #unpack} knows, puts in low RAM. */
 	Map<Integer, Integer> lowRam() {
 		return Collections.unmodifiableMap(((TreeMap<Integer, Integer>) pokes).subMap(0x2000, 0x4000));
 	}

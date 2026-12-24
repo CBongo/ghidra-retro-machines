@@ -311,6 +311,24 @@ def basic_link():
     ], hidden, True)
 
 
+def basic_hidden():
+    """Extended BASIC whose LINK("A") at >FF30 copies names and code to low RAM; then LINK("TON"). TOFF is not used."""
+    code = bytes.fromhex("c04b" + "04202020" + "04202018" + "0020" + "0451" + "0702" + RT)  # >24F4; TOFF >2502
+    names = b"TON   " + words(0x24F4) + b"TOFF  " + words(0x2502)
+    mover = bytes.fromhex("c28b"                                  # MOV R11,R10
+                          + "0200ff80" + "02012000" + "02020004" + "06a0ff70"
+                          + "c020ff8a" + "c0602004" + "c0a0ff88" + "06a0ff70"
+                          + "c020ff8e" + "020124f4" + "c0a0ff8c" + "06a0ff70" + "045a")
+    copy = bytes.fromhex("cc70" + "0602" + "16fd" + RT)           # MOV *R0+,*R1+ / DEC R2 / JNE / B *R11
+    block = words(0x205A, 0x24F4 + len(code), 0x3FF0, 0xAA55, len(names) // 2, 0xFF90, len(code) // 2, 0xFFA0)
+    hidden = (mover.ljust(0x40, b"\0") + copy.ljust(0x10, b"\0") + block + names + code).ljust(0xFFE8 - 0xFF30, b"\0")
+    link = b"\x9d" + basic_text(0xC8, "LINK") + b"\xb7"
+    return basic_program([
+        (10, basic_load(16376, *b"A     ", 0xFF, 0x30) + b"\x82" + link + basic_text(0xC7, "A") + b"\xb6"),
+        (20, link + basic_text(0xC7, "TON") + b"\xb6"),
+    ], hidden)
+
+
 def disk(files):
     """A 90K disk of (name, TIFILES container, first sectors). The last piece takes what is left of the file."""
     out = bytearray(360 * 256)
@@ -452,6 +470,7 @@ def main():
     bankgen.write_bytes(outdir, "tiobject.v9t", object_code())
     bankgen.write_bytes(outdir, "tibasic.tfi", basic_plain())
     bankgen.write_bytes(outdir, "tixbasic.tfi", basic_link())
+    bankgen.write_bytes(outdir, "tixhidden.tfi", basic_hidden())
     bankgen.write_bytes(outdir, "tidisk.dsk", disk([("TIDISK1", one, (50, 40)), ("TIDISK2", two, (60,))]))
     bankgen.write_bytes(outdir, "tigrom.g", grom_alone())
     bankgen.write_bytes(outdir, "tigrom.c", table_page())

@@ -122,11 +122,16 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		return "ti994a";
 	}
 
+	/** Whether {@code program} is in BASIC, and has Extended BASIC's routines in low RAM. */
+	static boolean isBasic(Program program) {
+		return DescriptorHints.programInfoString(program, BASIC_PROPERTY) != null;
+	}
+
 	/** Whether {@code program} runs with the Editor/Assembler's routines in low RAM. */
 	static boolean hasUtilities(Program program) {
 		return MAP_PATH.equals(
 			DescriptorHints.programInfoString(program, DescriptorHints.MAP_PATH_PROPERTY)) &&
-			DescriptorHints.programInfoString(program, BASIC_PROPERTY) == null;
+			!isBasic(program);
 	}
 
 	/** Some cartridges have RAM there. */
@@ -263,7 +268,7 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		return images(provider, file, image);
 	}
 
-	/** The program where Extended BASIC runs it, and what its CALL LOADs put in low RAM. */
+	/** The program where Extended BASIC runs it, and what it puts in low RAM. */
 	private static Parsed basic(TiBasicProgram basic) {
 		byte[] memory = new byte[0x10000];
 		BitSet used = new BitSet();
@@ -275,7 +280,7 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 		});
 		List<String> notes = new ArrayList<>();
 		if (!basic.lowRam().isEmpty()) {
-			notes.add(basic.lowRam().size() + " bytes in low RAM are what CALL LOAD puts there");
+			notes.add(basic.lowRam().size() + " bytes in low RAM are what the program puts there");
 		}
 		if (!basic.problems().isEmpty()) {
 			notes.add(basic.problems().size() + " lines cannot be read: " + basic.problems().get(0));
@@ -482,9 +487,12 @@ public class TiProgramLoader extends AbstractDescriptorProgramLoader {
 					.stream()
 					.anyMatch(s -> s.start() < UTILITIES_END && s.start() + s.length() > UTILITIES);
 			applySymbolSets(program, base, map, settings, log,
-				set -> !set.get("set").getAsString().equals("ti-ea-utilities") ? null
-						: covered ? "the program has its own code there"
-								: parsed.basic() != null ? "BASIC does not have them" : null);
+				set -> switch (set.get("set").getAsString()) {
+					case "ti-ea-utilities" -> parsed.basic() != null ? "BASIC does not have them"
+							: covered ? "the program has its own code there" : null;
+					case "ti-xb-utilities" -> parsed.basic() == null ? "only Extended BASIC has them" : null;
+					default -> null;
+				});
 			if (parsed.entry() >= 0) {
 				mark(program, base.getAddress(parsed.entry()), "start", true, log);
 			}
