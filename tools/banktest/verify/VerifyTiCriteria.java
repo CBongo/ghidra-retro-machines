@@ -335,6 +335,17 @@ public class VerifyTiCriteria extends VerifyBase {
 		});
 	}
 
+	/** tifar (grm-1.12.33): calls into the other page through routines that take a word. */
+	protected void checkFarCalls() {
+		dumpFlow();
+		String one = "CART_PAGE_B1";
+		criterion("TFC1:address", calls(addr(0x6104), overlayAddr(one, 0x7000)) && wordAt(0x6108) == 0x7000 &&
+			currentProgram.getListing().getInstructionAt(addr(0x610A)) != null,
+			">6104 calls >7000 of page 1, and goes on after the word");
+		criterion("TFC2:table", calls(overlayAddr(one, 0x7002), addr(0x7180)) && hasFunctionAt(0x7180) &&
+			hasInstructionAt(one, 0x7008), ">7002 of page 1 calls number 1 of page 0's table");
+	}
+
 	/** ticode (grm-1.12.29): machine code that the cartridge's GROM copies to the scratchpad and to >A000. */
 	protected void checkGromCode() {
 		dumpFlow(() -> {

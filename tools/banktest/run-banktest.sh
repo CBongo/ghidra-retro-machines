@@ -1299,6 +1299,7 @@ if selected ti-loader; then
 	run_one tihook "$WORK/ti/tihook.bin" TiCartridgeLoader  # grm-1.12.15
 	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
 	run_one tipage16 "$WORK/ti/tipage16.bin" TiCartridgeLoader  # grm-1.12.10
+	run_one tifar "$WORK/ti/tifar.bin" TiCartridgeLoader  # grm-1.12.33
 	run_one tipage12 "$WORK/ti/tipage12.c" TiCartridgeLoader  # grm-1.12.10
 	run_one ticode "$WORK/ti/ticode.c" TiCartridgeLoader  # grm-1.12.29
 	run_one tiimage1 "$WORK/ti/tiimage1.tfi" TiProgramLoader  # grm-1.12.8

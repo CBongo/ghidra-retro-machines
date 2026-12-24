@@ -186,6 +186,28 @@ def paged16():
     return first + second
 
 
+def far_calls():
+    """Both pages have two far-call routines: >6200 takes an address, >6240 a number in a table at >6260."""
+    both = {
+        0x6200: "c13b" + "07206002" + "c80b8370" + "0694" + "07206000" + "c2e08370" + RT,
+        0x6240: "c03b" + "c80b8346" + "c80b6000" + "c040" + "0a11" + "c0216260" + "0450",
+        0x6280: "c80b6002" + "c2e08346" + RT,  # the way back
+    }
+    first = image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "FAR"),
+        0x6100: LWPI + "06a06200" + "7000" + STOP,
+        0x6260: words(0x7100, 0x7180),
+        0x7180: "0581" + "04606280",
+        **both,
+    })
+    second = image(0x2000, {
+        0x7000: "c28b" + "06a06240" + "0001" + "045a",
+        **both,
+    })
+    return first + second
+
+
 def paged12(second):
     fixed = {
         0x6000: header(programs=0x6010),
@@ -355,6 +377,7 @@ def main():
     bankgen.write_bytes(outdir, "tihelper.bin", helper())
     bankgen.write_bytes(outdir, "tihook.bin", hook())
     bankgen.write_bytes(outdir, "tipage16.bin", paged16())
+    bankgen.write_bytes(outdir, "tifar.bin", far_calls())
     bankgen.write_bytes(outdir, "tipage12.c", paged12(False))
     bankgen.write_bytes(outdir, "tipage12.d", paged12(True))
     bankgen.write_bytes(outdir, "tineglist.bin", cart8(programs=0x9000))

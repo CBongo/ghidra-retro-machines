@@ -348,6 +348,18 @@ Where all 8K switches, code is always in a page itself, so its page is known. Wh
 does (`paged12k`), `TiBankingAnalyzer` tracks the page along the flow and sends calls and
 accesses from the fixed 4K to the right one.
 
+### As built: calls into the other ROM page (`grm-1.12.33`)
+
+Many paged cartridges have a far-call routine in every page. It switches the page, jumps to an address that the
+words after the `BL` give, and comes back. `TiFarCall` runs that routine for each call, with everything it does
+not know left open, until it jumps to a computed address. So it needs no list of forms. Those seen: the word is
+the address (Barrage, Micro Pinball II), the second of two words is (Micro Tennis), it is a number in a table
+(Strike Three), or it goes into a `B @x` written to RAM (Junkman Junior).
+
+`TiFarCallAnalyzer` gives the call the routine in the other page as its target, makes the words data and
+goes on after them. Barrage goes from 32 to 2512 instructions. An address that is in a register before the call
+is not found, nor is one behind a condition.
+
 ### As built: the program loader (`grm-1.12.8`)
 
 `TiProgramLoader` reads what the Editor/Assembler runs, into `machines/ti994a-ea.yaml`: the console with 32K
