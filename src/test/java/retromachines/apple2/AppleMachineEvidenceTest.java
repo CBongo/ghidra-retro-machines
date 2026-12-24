@@ -23,6 +23,8 @@ import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JComboBox;
+
 import org.junit.Test;
 
 import ghidra.app.util.Option;
@@ -33,6 +35,7 @@ import ghidra.formats.gfilesystem.FSRL;
 import retromachines.apple2.AppleProgramLoader.Machine;
 
 import retromachines.support.AbstractBundledLanguageTest;
+import retromachines.support.ChoiceOption;
 /** The evidence-based Apple machine default (bead grm-1.10.24). */
 public class AppleMachineEvidenceTest extends AbstractBundledLanguageTest {
 
@@ -301,6 +304,30 @@ public class AppleMachineEvidenceTest extends AbstractBundledLanguageTest {
 		ByteProvider gs = provider("A#060800", code(0x18, 0xFB, 0xC2, 0x30, 0x60));
 		assertTrue(specFor(gs, W65816).isPreferred());
 		assertEquals(Machine.IIGS, AppleProgramLoader.evidenceFor(gs).machine());
+	}
+
+	/** grm-m8cc: every machine is in the list, and each value passes under its own CPU's language. */
+	@Test
+	public void theMachineIsChosenFromAList() throws Exception {
+		AppleProgramLoader loader = new AppleProgramLoader();
+		ByteProvider p = provider("A#060800", code(0xA9, 0x01, 0x60));
+		JComboBox<?> list = (JComboBox<?>) loader
+				.getDefaultOptions(p, specFor(p, NMOS), null, true, false)
+				.stream()
+				.filter(o -> o.getName().equals(AppleProgramLoader.MACHINE_OPTION_NAME))
+				.findFirst().orElseThrow().copy().getCustomEditorComponent(null);
+		List<String> labels = new ArrayList<>();
+		String[] languages = { NMOS, NMOS, CMOS, CMOS, W65816 };
+		for (int i = 0; i < list.getItemCount(); i++) {
+			ChoiceOption.Choice choice = (ChoiceOption.Choice) list.getItemAt(i);
+			labels.add(choice.label());
+			LoadSpec spec = specFor(p, languages[i]);
+			List<Option> options = loader.getDefaultOptions(p, spec, null, true, false);
+			setMachine(options, choice.value());
+			assertNull(choice.label(), loader.validateOptions(p, spec, options, null));
+		}
+		assertEquals(List.of("Auto-detect", "Apple IIe", "Apple IIe (enhanced)", "Apple IIc",
+			"Apple IIgs"), labels);
 	}
 
 	@Test

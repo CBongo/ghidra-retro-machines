@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -70,6 +71,7 @@ import retromachines.descriptor.DescriptorResources;
 import retromachines.descriptor.GameDescriptorRegistry;
 import retromachines.descriptor.GameIdentities;
 import retromachines.nes.NesRomLoader;
+import retromachines.support.ChoiceOption;
 import retromachines.support.OptionTooltip;
 import retromachines.support.ProgramInfoDisplay;
 import retromachines.flow.ProvablyReturningFlagAnalyzer;
@@ -187,13 +189,13 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 					"views of the canonical blocks. Unchecked, mirrored addresses are left " +
 					"unmapped."))
 				.build());
-		options.add(Option.newString(OPTION_LAYOUT)
-				.value(Mode.AUTO.label())
-				.commandLineArgument(LAYOUT_CMD_ARG)
-				.description(OptionTooltip.of("How the image is arranged in the file: Auto " +
-					"(detect interleaving), Off (canonical layout only) or Force (always " +
-					"de-interleave).", LAYOUT_CMD_ARG + " Off"))
-				.build());
+		options.add(new ChoiceOption(OPTION_LAYOUT, Mode.AUTO.label(), LAYOUT_CMD_ARG,
+			OptionTooltip.of("How the image is arranged in the file: Auto (detect interleaving), " +
+				"Off (canonical layout only) or Force (always de-interleave).",
+				LAYOUT_CMD_ARG + " Off"),
+			Arrays.stream(Mode.values())
+					.map(m -> new ChoiceOption.Choice(m.label(), m.label()))
+					.toList()));
 		options.add(Option.newBoolean(OPTION_CANONICAL_REFS)
 				.value(Boolean.TRUE)
 				.commandLineArgument(CANONICAL_CMD_ARG)

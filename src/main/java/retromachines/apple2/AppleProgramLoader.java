@@ -47,6 +47,7 @@ import ghidra.util.exception.CancelledException;
 import retromachines.descriptor.AbstractDescriptorProgramLoader;
 import retromachines.descriptor.CurrentMachine;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.support.ChoiceOption;
 import retromachines.support.OptionTooltip;
 import retromachines.support.RetroAnalysisDefaults;
 /**
@@ -303,15 +304,17 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 		List<Option> options = CURRENT.call(machineOfSpec(loadSpec),
 			() -> super.getDefaultOptions(provider, loadSpec, domainObject, loadIntoProgram,
 				mirrorFsLayout));
-		options.add(Option.newString(MACHINE_OPTION_NAME)
-				.value("")
-				.commandLineArgument(MACHINE_CMD_ARG)
-				.description(OptionTooltip.of("Machine descriptor to build: iie, iie-enhanced, " +
-					"iic or iigs. Empty (auto) picks from evidence, and picked " + auto.machine().display +
-					": " + auto.rule() + ". A language that is the other CPU overrides auto; " +
-					"an explicit machine must match the language's CPU.",
-					MACHINE_CMD_ARG + " iic"))
-				.build());
+		List<ChoiceOption.Choice> machines = new ArrayList<>();
+		machines.add(new ChoiceOption.Choice("", "Auto-detect"));
+		for (Machine m : Machine.values()) {
+			machines.add(new ChoiceOption.Choice(m.optionValue, m.display));
+		}
+		options.add(new ChoiceOption(MACHINE_OPTION_NAME, "", MACHINE_CMD_ARG,
+			OptionTooltip.of("Machine to build. Auto-detect picks from evidence, and picked " +
+				auto.machine().display + ": " + auto.rule() + ". A language for another CPU " +
+				"overrides Auto-detect; a machine chosen here must match the language's CPU. " +
+				"Headless values: auto, iie, iie-enhanced, iic, iigs.", MACHINE_CMD_ARG + " iic"),
+			machines));
 		options.add(Option.newString(LOAD_ADDRESS_OPTION_NAME)
 				.value("")
 				.commandLineArgument(LOAD_ADDRESS_CMD_ARG)

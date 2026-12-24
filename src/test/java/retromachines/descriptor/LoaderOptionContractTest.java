@@ -23,6 +23,8 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 import java.util.Set;
 
+import javax.swing.JComboBox;
+
 import org.junit.Test;
 
 import ghidra.app.util.Option;
@@ -36,7 +38,9 @@ import retromachines.cbm.C128PrgLoader;
 import retromachines.cbm.C64PrgLoader;
 import retromachines.nes.NesRomLoader;
 import retromachines.cbm.PetPrgLoader;
+import retromachines.support.ChoiceOption;
 import retromachines.support.RomFileOption;
+import retromachines.snes.SnesImageLayout;
 import retromachines.snes.SnesRomLoader;
 import retromachines.spc700.SpcSnapshotLoader;
 /**
@@ -117,6 +121,23 @@ public class LoaderOptionContractTest extends AbstractBundledLanguageTest {
 		assertTrue("-loader-romLayout".equalsIgnoreCase(layout.getArg()));
 		assertTrue(layout.parseAndSetValueByType("Off", null));
 		assertEquals("Off", layout.getValue());
+	}
+
+	/** grm-m8cc: the layouts are a list, and the loader reads back each value in it. */
+	@Test
+	public void snesLayoutIsChosenFromAList() {
+		Option layout = defaults(new SnesRomLoader()).stream()
+				.filter(o -> o.getName().equals(SnesRomLoader.OPTION_LAYOUT))
+				.findFirst()
+				.orElseThrow();
+		JComboBox<?> list = (JComboBox<?>) layout.copy().getCustomEditorComponent(null);
+		assertEquals("Auto", list.getSelectedItem().toString());
+		SnesImageLayout.Mode[] modes = SnesImageLayout.Mode.values();
+		assertEquals(modes.length, list.getItemCount());
+		for (int i = 0; i < modes.length; i++) {
+			assertEquals(modes[i],
+				SnesImageLayout.Mode.parse(((ChoiceOption.Choice) list.getItemAt(i)).value()));
+		}
 	}
 
 	@Test
