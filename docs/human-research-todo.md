@@ -43,6 +43,11 @@ bash tools/banktest/realrom-test.sh nominate <romdir>   # board-gap survey
 
 Each is minutes of work and settles something specific. Highest value per unit effort on this list.
 
+- [ ] **Listen to the M.U.L.E. title theme MIDI** (`grm-1.11.36`). Make it with
+      `external/game-music-extraction/atari8/mule/mulemus.pl <disk.atr>`. Notes and timing are checked
+      against the driver; the drums and instruments are guesses. Noise values `$80`, `$40` and `$08` play
+      as bass drum, snare and closed hi-hat. Do they sound like the game?
+
 - [ ] **SPC700 Lufia driver (`spca_lufia`): data regions and the 17bd entry** (`grm-c9d.13` P3,
   parked 2026-12-07). The jump-table bounds are settled by analysis (16/16/24/16 slots at
   `043a`/`17bd`/`19da`/`1ba8`; stock's over-read pointers are now cleared). The 35 Error
@@ -256,6 +261,13 @@ Blocked on judgment, not effort.
       Pick one: (a) a `BOOT0#060800` member beside the catalog's files, (b) the same in a
       `<boot>` folder, (c) an opt-in choice of the boot file system over the catalog, or (d) only
       when the boot sectors are not the stock DOS 3.3 / ProDOS boot. The bead has the trade-offs.
+
+- [ ] **Atari chip registers in the listing: comments, or one label per register?** (`grm-1.11.35`;
+      deferred by you, 2026-12-23.) The decompiler now shows `r.RANDOM` for a read of `$D20A`, but the
+      listing shows `UNION_ATARI_POKEY_d200+0xa`. Neither option is tested yet.
+      **A (recommended):** keep the unions and add a comment with the register name to each access,
+      by direction. **B:** replace the unions with one labelled byte per register. The listing then
+      reads `LDA RANDOM` and `STA SKRES`, but the decompiler shows the read name on direct stores too.
 
 ---
 

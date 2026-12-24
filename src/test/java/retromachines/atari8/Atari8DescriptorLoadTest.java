@@ -260,6 +260,8 @@ public class Atari8DescriptorLoadTest extends AbstractBundledLanguageTest {
 			DataType gtia = typeAt(program, 0xD000);
 			assertEquals(id, "ATARI_GTIA", gtia.getName());
 			assertEquals(id, 0x20, gtia.getLength());
+			// grm-1.11.35: the decompiler shows the first member for a read.
+			assertEquals(id, "r", ((Union) gtia).getComponent(0).getFieldName());
 			assertEquals(id, "HPOSP0", fieldAt(member(gtia, "w"), 0x00));
 			assertEquals(id, "M0PF", fieldAt(member(gtia, "r"), 0x00));
 			assertEquals(id, "COLBK", fieldAt(member(gtia, "w"), 0x1A));

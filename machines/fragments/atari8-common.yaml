@@ -97,11 +97,38 @@ symbols:
 
 types:
   # Most addresses are one register when written and another when read, so each chip is a union:
-  # w = what a store reaches, r = what a load returns.
+  # w = what a store reaches, r = what a load returns. r must be first: the decompiler does not look at
+  # the direction of an access, and where both have a register it takes the first (grm-1.11.35).
   - name: ATARI_GTIA
     kind: union
     comment: "CTIA/GTIA, $D000-$D01F (HW section V)"
     members:
+      - name: r
+        size: 0x20
+        comment: "registers as read"
+        fields:
+          - { offset: 0x00, name: M0PF, size: 1, comment: "missile 0 to playfield collisions" }
+          - { offset: 0x01, name: M1PF, size: 1 }
+          - { offset: 0x02, name: M2PF, size: 1 }
+          - { offset: 0x03, name: M3PF, size: 1 }
+          - { offset: 0x04, name: P0PF, size: 1, comment: "player 0 to playfield collisions" }
+          - { offset: 0x05, name: P1PF, size: 1 }
+          - { offset: 0x06, name: P2PF, size: 1 }
+          - { offset: 0x07, name: P3PF, size: 1 }
+          - { offset: 0x08, name: M0PL, size: 1, comment: "missile 0 to player collisions" }
+          - { offset: 0x09, name: M1PL, size: 1 }
+          - { offset: 0x0A, name: M2PL, size: 1 }
+          - { offset: 0x0B, name: M3PL, size: 1 }
+          - { offset: 0x0C, name: P0PL, size: 1, comment: "player 0 to player collisions" }
+          - { offset: 0x0D, name: P1PL, size: 1 }
+          - { offset: 0x0E, name: P2PL, size: 1 }
+          - { offset: 0x0F, name: P3PL, size: 1 }
+          - { offset: 0x10, name: TRIG0, size: 1, comment: "joystick trigger 0; 0 = pressed" }
+          - { offset: 0x11, name: TRIG1, size: 1 }
+          - { offset: 0x12, name: TRIG2, size: 1 }
+          - { offset: 0x13, name: TRIG3, size: 1, comment: "joystick trigger 3; on the XL/XE, 1 = cartridge present at $A000 (Altirra 2.8)" }
+          - { offset: 0x14, name: PAL,   size: 1, comment: "PAL/NTSC" }
+          - { offset: 0x1F, name: CONSOL, size: 1, comment: "START, SELECT and OPTION keys" }
       - name: w
         size: 0x20
         comment: "registers as written"
@@ -138,37 +165,29 @@ types:
           - { offset: 0x1D, name: GRACTL, size: 1, comment: "graphics control" }
           - { offset: 0x1E, name: HITCLR, size: 1, comment: "any write clears the collision registers" }
           - { offset: 0x1F, name: CONSOL, size: 1, comment: "console speaker" }
-      - name: r
-        size: 0x20
-        comment: "registers as read"
-        fields:
-          - { offset: 0x00, name: M0PF, size: 1, comment: "missile 0 to playfield collisions" }
-          - { offset: 0x01, name: M1PF, size: 1 }
-          - { offset: 0x02, name: M2PF, size: 1 }
-          - { offset: 0x03, name: M3PF, size: 1 }
-          - { offset: 0x04, name: P0PF, size: 1, comment: "player 0 to playfield collisions" }
-          - { offset: 0x05, name: P1PF, size: 1 }
-          - { offset: 0x06, name: P2PF, size: 1 }
-          - { offset: 0x07, name: P3PF, size: 1 }
-          - { offset: 0x08, name: M0PL, size: 1, comment: "missile 0 to player collisions" }
-          - { offset: 0x09, name: M1PL, size: 1 }
-          - { offset: 0x0A, name: M2PL, size: 1 }
-          - { offset: 0x0B, name: M3PL, size: 1 }
-          - { offset: 0x0C, name: P0PL, size: 1, comment: "player 0 to player collisions" }
-          - { offset: 0x0D, name: P1PL, size: 1 }
-          - { offset: 0x0E, name: P2PL, size: 1 }
-          - { offset: 0x0F, name: P3PL, size: 1 }
-          - { offset: 0x10, name: TRIG0, size: 1, comment: "joystick trigger 0; 0 = pressed" }
-          - { offset: 0x11, name: TRIG1, size: 1 }
-          - { offset: 0x12, name: TRIG2, size: 1 }
-          - { offset: 0x13, name: TRIG3, size: 1, comment: "joystick trigger 3; on the XL/XE, 1 = cartridge present at $A000 (Altirra 2.8)" }
-          - { offset: 0x14, name: PAL,   size: 1, comment: "PAL/NTSC" }
-          - { offset: 0x1F, name: CONSOL, size: 1, comment: "START, SELECT and OPTION keys" }
 
   - name: ATARI_POKEY
     kind: union
     comment: "POKEY, $D200-$D20F (HW section V)"
     members:
+      - name: r
+        size: 0x10
+        comment: "registers as read"
+        fields:
+          - { offset: 0x0, name: POT0,   size: 1, comment: "paddle 0 position" }
+          - { offset: 0x1, name: POT1,   size: 1 }
+          - { offset: 0x2, name: POT2,   size: 1 }
+          - { offset: 0x3, name: POT3,   size: 1 }
+          - { offset: 0x4, name: POT4,   size: 1 }
+          - { offset: 0x5, name: POT5,   size: 1 }
+          - { offset: 0x6, name: POT6,   size: 1 }
+          - { offset: 0x7, name: POT7,   size: 1 }
+          - { offset: 0x8, name: ALLPOT, size: 1, comment: "paddle scan status, one bit each" }
+          - { offset: 0x9, name: KBCODE, size: 1, comment: "keyboard code" }
+          - { offset: 0xA, name: RANDOM, size: 1, comment: "random number" }
+          - { offset: 0xD, name: SERIN,  size: 1, comment: "serial input" }
+          - { offset: 0xE, name: IRQST,  size: 1, comment: "IRQ status; 0 = pending" }
+          - { offset: 0xF, name: SKSTAT, size: 1, comment: "serial port and keyboard status" }
       - name: w
         size: 0x10
         comment: "registers as written"
@@ -188,29 +207,19 @@ types:
           - { offset: 0xD, name: SEROUT, size: 1, comment: "serial output" }
           - { offset: 0xE, name: IRQEN,  size: 1, comment: "IRQ enable" }
           - { offset: 0xF, name: SKCTL,  size: 1, comment: "serial port and keyboard control" }
-      - name: r
-        size: 0x10
-        comment: "registers as read"
-        fields:
-          - { offset: 0x0, name: POT0,   size: 1, comment: "paddle 0 position" }
-          - { offset: 0x1, name: POT1,   size: 1 }
-          - { offset: 0x2, name: POT2,   size: 1 }
-          - { offset: 0x3, name: POT3,   size: 1 }
-          - { offset: 0x4, name: POT4,   size: 1 }
-          - { offset: 0x5, name: POT5,   size: 1 }
-          - { offset: 0x6, name: POT6,   size: 1 }
-          - { offset: 0x7, name: POT7,   size: 1 }
-          - { offset: 0x8, name: ALLPOT, size: 1, comment: "paddle scan status, one bit each" }
-          - { offset: 0x9, name: KBCODE, size: 1, comment: "keyboard code" }
-          - { offset: 0xA, name: RANDOM, size: 1, comment: "random number" }
-          - { offset: 0xD, name: SERIN,  size: 1, comment: "serial input" }
-          - { offset: 0xE, name: IRQST,  size: 1, comment: "IRQ status; 0 = pending" }
-          - { offset: 0xF, name: SKSTAT, size: 1, comment: "serial port and keyboard status" }
 
   - name: ATARI_ANTIC
     kind: union
     comment: "ANTIC, $D400-$D40F (HW section V)"
     members:
+      - name: r
+        size: 0x10
+        comment: "registers as read"
+        fields:
+          - { offset: 0xB, name: VCOUNT, size: 1, comment: "scan line / 2" }
+          - { offset: 0xC, name: PENH,   size: 1, comment: "light pen horizontal" }
+          - { offset: 0xD, name: PENV,   size: 1, comment: "light pen vertical" }
+          - { offset: 0xF, name: NMIST,  size: 1, comment: "NMI status" }
       - name: w
         size: 0x10
         comment: "registers as written"
@@ -226,14 +235,6 @@ types:
           - { offset: 0xA, name: WSYNC,  size: 1, comment: "any write halts the CPU until horizontal blank" }
           - { offset: 0xE, name: NMIEN,  size: 1, comment: "NMI enable" }
           - { offset: 0xF, name: NMIRES, size: 1, comment: "any write resets NMIST" }
-      - name: r
-        size: 0x10
-        comment: "registers as read"
-        fields:
-          - { offset: 0xB, name: VCOUNT, size: 1, comment: "scan line / 2" }
-          - { offset: 0xC, name: PENH,   size: 1, comment: "light pen horizontal" }
-          - { offset: 0xD, name: PENV,   size: 1, comment: "light pen vertical" }
-          - { offset: 0xF, name: NMIST,  size: 1, comment: "NMI status" }
 
   - name: ATARI_DCB
     kind: struct
