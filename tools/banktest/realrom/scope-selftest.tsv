@@ -40,6 +40,7 @@ data/languages/spc700ops.sinc	snes-spc snes-spc-analysis spc-snap
 src/main/java/retromachines/spc700/SpcStackChain.java	snes-spc snes-spc-analysis snes-analysis spc-snap
 data/languages/tms9900.slaspec	none
 machines/ti994a.yaml	none
+src/main/java/retromachines/ti99/TiCartridgeLoader.java	none
 src/main/java/retromachines/nes/NesRomLoader.java	nes
 src/main/java/retromachines/dataflow/StoredValueScanner.java	nes c64-prg apple2 atari8
 src/main/java/retromachines/banking/strategy/RegisterWriteBankSwitchStrategy.java	nes c64-prg apple2 atari8

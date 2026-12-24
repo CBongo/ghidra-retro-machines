@@ -209,6 +209,33 @@ in the file.
 - The console writes a word as two bytes, low byte first **[hw]**, so a word write to >6002 also
   touches >6003. It picks the same page.
 
+### As built: the cartridge loader (`grm-1.12.5`)
+
+`TiCartridgeLoader` reads a raw dump or a `.rpk` package. Page 0 is in `CART_ROM`, and the others are
+overlays `CART_PAGE_1` and up, made by the loader and not by the descriptor. Nothing follows page
+changes yet (`grm-1.12.10`).
+
+- **Header lists.** Each start address becomes a function with the name from the list. An odd address
+  is rounded down, as the CPU does. Many dumps hold other data in the header's unused words, so a
+  list that leaves the ROM is ignored; only a bad program list in page 0 refuses the file.
+- **Entry table.** A ROM started by GPL usually has no header. `XML >70`-`>7F` jump through the words at
+  >6010, `>80`-`>8F` through those at >6030 (console ROM, table at >0CFA). Nothing gives the length, so
+  reading stops at the first word that cannot be a code address, or where the code begins. The
+  functions are `XML_70` and so on.
+- **Workspace vector.** Frogger, Popeye and Q-Bert (Parker Brothers) start with >55, a count, and a
+  {workspace, start} pair at >6002. That start is labelled `start`. How their GROM uses it was not checked.
+- **ROM or GROM.** Both start with >AA and lists at >6000. The first instruction of each program tells
+  them apart: in 284 titles all 86 ROM pages with a program list pass, and 2 of 155 GROMs do.
+- **Dumps in several files.** C is the ROM, D its second page, G the GROM, as the extension or the last
+  letter of the name. The others are looked for beside the file, in its zip, and in the zips beside
+  that. A 12K cartridge dumped this way has its fixed 4K in both files.
+- **Which files are claimed.** Preferred: a package, a ROM with a program list that starts like code,
+  and a `.c` file without a header when its GROM is with it. Other `.c`, `.d` and `.bin` files of a
+  possible size are offered only.
+- **Not loaded:** GROM, which is reported with its program names (`grm-1.12.7`), and packages for the
+  boards `mbx`, `super`, `pagedcru` and `paged7`, which are refused with the reason. No real `.rpk`
+  was at hand: the reader is tested on packages made from MAME's description of the format.
+
 ## 6. What in this repo assumes a 6502 **[schema]**
 
 - **Fixed (`grm-1.12.22`):** the shared gate accepted any CPU with 16-bit addresses. It is now

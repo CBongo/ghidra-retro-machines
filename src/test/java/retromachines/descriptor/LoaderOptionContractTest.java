@@ -39,6 +39,7 @@ import retromachines.cbm.C64PrgLoader;
 import retromachines.nes.NesRomLoader;
 import retromachines.cbm.PetPrgLoader;
 import retromachines.support.ChoiceOption;
+import retromachines.ti99.TiCartridgeLoader;
 import retromachines.support.RomFileOption;
 import retromachines.snes.SnesImageLayout;
 import retromachines.snes.SnesRomLoader;
@@ -109,6 +110,11 @@ public class LoaderOptionContractTest extends AbstractBundledLanguageTest {
 	@Test
 	public void appleOptionsHonourContract() {
 		assertContract(new AppleProgramLoader());
+	}
+
+	@Test
+	public void tiOptionsHonourContract() {
+		assertContract(new TiCartridgeLoader());
 	}
 
 	/** The arg was the bare "romLayout" until grm-vrkk.1, which no headless flag matched. */

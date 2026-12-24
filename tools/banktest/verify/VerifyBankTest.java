@@ -86,6 +86,7 @@ public class VerifyBankTest extends GhidraScript {
 	private VerifyNesCriteria nes;
 	private VerifyAppleCriteria apple;
 	private VerifyAtariCriteria atari;
+	private VerifyTiCriteria ti;
 
 	/** One fixture's verification body; may throw like run() itself. */
 	private interface Check {
@@ -131,6 +132,7 @@ public class VerifyBankTest extends GhidraScript {
 		nes = new VerifyNesCriteria(this, verdict);
 		apple = new VerifyAppleCriteria(this, verdict);
 		atari = new VerifyAtariCriteria(this, verdict);
+		ti = new VerifyTiCriteria(this, verdict);
 		// Focused checks (no dump()): the emulation/PRG/copy/BASIC/SNES families.
 		focused("emurecoverytest", cbm::checkEmuRecovery);
 		focused("c000emutest", cbm::checkC000EmuRecovery);
@@ -200,6 +202,9 @@ public class VerifyBankTest extends GhidraScript {
 		focused("ataritape", atari::checkTape);
 		focused("atariirqtest", atari::checkInterrupts);
 		focused("ataricart8", atari::checkCart8);
+		focused("ticart8", ti::checkHeader);
+		focused("titable", ti::checkTable);
+		focused("tipack", ti::checkPackage);
 		focused("ataricart16", atari::checkCart16);
 		focused("ataridltest", atari::checkDisplayList);
 		focused("atariciotest", atari::checkIoCalls);

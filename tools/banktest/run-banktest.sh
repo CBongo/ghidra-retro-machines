@@ -31,6 +31,7 @@
 #   apple-fs      Apple DOS 3.3 (Dos33FileSystem) and ProDOS (ProdosFileSystem) images drilled into with -recursive
 #   apple-loader  Apple II program loader: BIN/SYS/BAS, AppleSingle, DOS 3.3 B, raw, ROM slot
 #   atari-loader  Atari binary load files: INIT/RUN, overlapping segments, RAM under the OS, 130XE
+#   ti-loader     TI-99/4A cartridge ROMs: header, entry table, second page, .rpk, refused files
 #   nes-banking   all NES banking/MMC fixtures
 #   petscii-strings PetsciiStringAnalyzer C64 PRG fixture
 #   nes-text      NES + SNES .tbl text-table loader option + TblStringAnalyzer fixtures
@@ -403,6 +404,7 @@ if selected apple-fs; then
 fi
 if selected apple-loader; then generate mkappletest.py "$WORK/apple"; fi
 if selected atari-loader; then generate mkataritest.py "$WORK/atari"; fi
+if selected ti-loader; then generate mkticarttest.py "$WORK/ti"; fi
 if selected nes-banking; then
 	generate mknesbanktest.py "$WORK/nes"
 	generate mknescopytest.py "$WORK/nes"
@@ -1283,6 +1285,21 @@ if selected atari-loader; then
 		"Unsupported Atari cartridge: cartridge type 13"
 	run_reject atarineg "$WORK/atari/atarineg.xex" AtariProgramLoader \
 		"Malformed Atari binary load file: segment 6"
+fi
+
+if selected ti-loader; then
+	# grm-1.12.5: TiCartridgeLoader. A headered ROM; a ROM with an entry table, whose second page and
+	# GROM are found beside it; the same kind of cartridge as a package; and refused files.
+	run_one ticart8 "$WORK/ti/ticart8.bin" TiCartridgeLoader
+	run_one titable "$WORK/ti/titable.c" TiCartridgeLoader
+	run_one tipack "$WORK/ti/tipack.rpk" TiCartridgeLoader
+	# (-processor is needed: a bad file's spec is never preferred, so headless will not pick a language.)
+	run_reject tineglist "$WORK/ti/tineglist.bin" TiCartridgeLoader \
+		"its program list, from the address >9000, leaves the ROM" "-processor TMS9900:BE:16:retro"
+	run_reject tinegsize "$WORK/ti/tinegsize.c" TiCartridgeLoader \
+		"8191 bytes is not the size of a cartridge ROM" "-processor TMS9900:BE:16:retro"
+	run_reject tineggrom "$WORK/ti/tineggrom.g" TiCartridgeLoader \
+		"This is a GROM, which is not loaded yet" "-processor TMS9900:BE:16:retro"
 fi
 
 if selected c128-loader; then
