@@ -43,11 +43,6 @@ bash tools/banktest/realrom-test.sh nominate <romdir>   # board-gap survey
 
 Each is minutes of work and settles something specific. Highest value per unit effort on this list.
 
-- [ ] **Listen to the M.U.L.E. title theme MIDI** (`grm-1.11.36`). Make it with
-      `external/game-music-extraction/atari8/mule/mulemus.pl <disk.atr>`. Notes and timing are checked
-      against the driver; the drums and instruments are guesses. Noise values `$80`, `$40` and `$08` play
-      as bass drum, snare and closed hi-hat. Do they sound like the game?
-
 - [ ] **SPC700 Lufia driver (`spca_lufia`): data regions and the 17bd entry** (`grm-c9d.13` P3,
   parked 2026-12-07). The jump-table bounds are settled by analysis (16/16/24/16 slots at
   `043a`/`17bd`/`19da`/`1ba8`; stock's over-read pointers are now cleared). The 35 Error
@@ -541,3 +536,4 @@ Agents don't write into your ROM library or other personal directories.
 | Install vice-mcp so an agent can drive VICE live (6.8)? | **Installed (owner, 2026-12-19)** in the machine-local `HeadlessVICE-windows-x86_64` folder. No Claude harness config is needed: the agent starts it on demand (`tools/recon/c64/vice_mcp.py start`, 127.0.0.1 only, empty config) and calls it over HTTP. Checked on Bard's Tale II: it boots through the UCF intro to the game with the registers the trace gives. Its snapshots use post-3.10 module names (MAINC64CPU 1.5, VIC-IISC 1.4), and it exposes no drive CPU, so drive code still comes from snapshots. Research only: **do not make the importer or the real-ROM tier depend on it.** | `grm-e9uf` |
 | Image your original Bard's Tale as a `.g64` (6.7)? | **Done (owner, 2026-12-19):** side 1 as the machine-local `bardstale1boot.g64` in the C64 folder. It carries **PirateBusters 2.0** (Hatlelid and Pickell; same `EA` as Ultimate Wizard), a later version than the PirateSlayer on Marble Madness and Bard's Tale II, so it is not the uncracked PirateSlayer the item hoped for. Boot status in VICE is being checked. | `grm-i5zg` |
 | Do the Apple ACS MIDI files sound right? | **Yes (owner, 2026-12-23):** listened to them and they sound OK; no wrong songs reported. | `grm-1.10.22.1` |
+| Do the drums in the M.U.L.E. title theme MIDI sound like the game? | **Only the mapping was wrong (owner, 2026-12-24):** `$80` is the closed hi-hat, `$40` the bass drum and `$08` the snare. The owner corrected `mulemus.pl` (e2f9529); the rest was fine. | `grm-1.11.36` |
