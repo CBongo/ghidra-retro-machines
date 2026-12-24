@@ -29,6 +29,7 @@ tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot	the C64 disk boot manifest
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
 tools/banktest/realrom/manifest-atari8-boot.tsv	atari8-boot	the Atari disk boot manifest with an OS ROM (opt-in)
 tools/banktest/realrom/manifest-atari8.tsv	atari8	the Atari 8-bit manifest
+tools/banktest/realrom/manifest-ti99.tsv	ti99	the TI-99/4A manifest
 tools/banktest/realrom/*	core	driver tables (sets/platforms/scope map): smoke the driver
 # --- real-ROM dump scripts: one platform each, except the shared support ---------------------------------
 tools/banktest/dump/RealRomDump.java	nes c64-prg	the NES dump script (also the base of the C64 one)
@@ -42,7 +43,8 @@ tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump scri
 tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot	the C64 .vsf snapshot dump script
 tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
 tools/banktest/dump/AtariRealRomDump.java	atari8 atari8-boot	the Atari 8-bit dump script
-tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8	container-member extractor (D64, .atr and nested zip/.dsk rows)
+tools/banktest/dump/TiRealRomDump.java	ti99	the TI-99/4A dump script
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99	container-member extractor (D64, .atr, .zip and nested zip/.dsk rows)
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
@@ -55,7 +57,7 @@ src/main/java/retromachines/snes/*	snes	SNES loader, header, SA-1 and trampoline
 data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: every set that decodes SPC700 (snes-spc-analysis and spc-snap are opt-in, named explicitly)
 src/main/java/retromachines/spc700/*	snes-spc snes-spc-analysis snes-analysis spc-snap	SPC upload recovery, materializer and snapshot loader
 # --- TI-99/4A ---------------------------------------------------------------------------------------------
-data/languages/tms9900*|machines/ti99*|src/main/java/retromachines/ti99/*	none	the TMS9900 language, TI-99/4A descriptor and cartridge loader: no real-ROM row uses it yet (grm-1.12.19 adds the platform)
+data/languages/tms9900*|machines/ti99*|src/main/java/retromachines/ti99/*	ti99	the TMS9900 language, and the TI-99/4A descriptor, loader and analyzers
 # --- NES / 6502 (REQUIRED set: grm-6kv) -------------------------------------------------------------------
 src/main/java/retromachines/flow/ParamReturn*	all snes-spc-analysis spc-snap	parameter/return inference runs on every CPU, the SPC700 included, and only the opt-in sets analyze SPC700 (grm-etbh.4)
 src/main/java/retromachines/nes/*	nes	NES loader, board registry and banking analyzer

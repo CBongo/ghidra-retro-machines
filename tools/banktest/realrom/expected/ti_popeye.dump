@@ -1,0 +1,100 @@
+=== REALROM BEGIN ===
+REALROM program ti_popeye.c
+REALROM sha256 b23fca7ffc2bd1fc77638133d3ff457b71ededdd61f52ffd78b67cb9f92984a8
+REALROM map machines/ti994a.map
+REALROM cartridge raw dump; 1 page; start >6006
+REALROM handlers -
+REALROM block CARD_ROM 4000-5fff overlay=false file=false
+REALROM block CART_ROM 6000-7fff overlay=false file=true
+REALROM block CONSOLE_ROM 0000-1fff overlay=false file=false
+REALROM block GROM_READ_PORT 9800-9bff overlay=false file=false
+REALROM block GROM_WRITE_PORT 9c00-9fff overlay=false file=false
+REALROM block HIGH_RAM a000-ffff overlay=false file=false
+REALROM block LOW_RAM 2000-3fff overlay=false file=false
+REALROM block SCRATCHPAD 8300-83ff overlay=false file=false
+REALROM block SCRATCHPAD_MIRROR 8000-82ff overlay=false file=false
+REALROM block SOUND_PORT 8400-87ff overlay=false file=false
+REALROM block SPEECH_READ_PORT 9000-93ff overlay=false file=false
+REALROM block SPEECH_WRITE_PORT 9400-97ff overlay=false file=false
+REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
+REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
+REALROM count blocks.total 14
+REALROM count instructions 2398
+REALROM count functions 82
+REALROM count loaded.bytes 8192
+REALROM count loaded.undefinedBytes 595
+REALROM count inlineCalls 0
+REALROM count workspace.8308 71
+REALROM count workspace.8334 10
+REALROM count workspace.83E0 1
+REALROM count convention.__asm2 1
+REALROM count convention.__blwp 8
+REALROM count convention.unknown 73
+REALROM count marks.callerRegisters 51
+REALROM count marks.wsAlt 1
+REALROM count ports.sound 7
+REALROM count ports.video 11
+REALROM count errors 0
+REALROM count warnings 0
+REALROM count symbols 51
+REALROM sample.entry 6006 start
+REALROM sample.port 60aa port: video RAM address >1EE4, read
+REALROM sample.port 612e port: video RAM address >1F03, write
+REALROM sample.port 614a port: sound list at >1CAC of video RAM or GROM
+REALROM sample.port 614e port: video RAM address >1EE4, read
+REALROM sample.port 6784 port: video RAM address >1F43, write
+REALROM sample.port 6808 port: sound list at >1DBA of video RAM or GROM
+REALROM sample.port 6966 port: sound list at >3CEC of video RAM or GROM
+REALROM sample.port 6a08 port: sound list at >3E0A of video RAM or GROM
+REALROM sample.port 6a98 port: video RAM address >1F0C, read
+REALROM sample.port 6af0 port: video RAM address >1F43, write
+REALROM sample.port 6c80 port: video RAM address >1F0C, read
+REALROM sample.port 6d5c port: video RAM address >1F3C, read
+REALROM sample.port 7198 port: sound list at >3B20 of video RAM or GROM
+REALROM sample.port 71f6 port: video RAM address >1F0C, read
+REALROM sample.port 732a port: video RAM address >1F03, write
+REALROM sample.port 7350 port: sound list at >1CAC of video RAM or GROM
+REALROM sample.port 765c port: video RAM address >1F10, read
+REALROM sample.port 7eac port: sound list at >1B01 of video RAM or GROM
+REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
+REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
+REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
+REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
+REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
+REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
+REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
+REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
+REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
+REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
+REALROM sample.symbol 6006 start IMPORTED primary=true
+REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
+REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
+REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
+REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
+REALROM sample.symbol 8375 KEY_CODE IMPORTED primary=true
+REALROM sample.symbol 8376 JOY_Y IMPORTED primary=true
+REALROM sample.symbol 8377 JOY_X IMPORTED primary=true
+REALROM sample.symbol 8378 RANDOM_NUMBER IMPORTED primary=true
+REALROM sample.symbol 8379 VDP_TIMER IMPORTED primary=true
+REALROM sample.symbol 837a SPRITES_MOVING IMPORTED primary=true
+REALROM sample.symbol 837b VDP_STATUS_COPY IMPORTED primary=true
+REALROM sample.symbol 837c GPL_STATUS IMPORTED primary=true
+REALROM sample.symbol 837d SCREEN_CHAR IMPORTED primary=true
+REALROM sample.symbol 837e SCREEN_ROW IMPORTED primary=true
+REALROM sample.symbol 837f SCREEN_COLUMN IMPORTED primary=true
+REALROM sample.symbol 83c0 RANDOM_SEED IMPORTED primary=true
+REALROM sample.symbol 83c2 INT_FLAGS IMPORTED primary=true
+REALROM sample.symbol 83c4 USER_INT_HOOK IMPORTED primary=true
+REALROM sample.symbol 83c6 KEY_DEBOUNCE IMPORTED primary=true
+REALROM sample.symbol 83cc SOUND_LIST IMPORTED primary=true
+REALROM sample.symbol 83ce SOUND_COUNT IMPORTED primary=true
+REALROM sample.symbol 83d0 SEARCH_CRU IMPORTED primary=true
+REALROM sample.symbol 83d2 SEARCH_ENTRY IMPORTED primary=true
+REALROM sample.symbol 83d4 VDP_R1_COPY IMPORTED primary=true
+REALROM sample.symbol 83d6 SCREEN_TIMEOUT IMPORTED primary=true
+REALROM sample.symbol 83d8 SCAN_RETURN IMPORTED primary=true
+REALROM sample.symbol 83e0 GPLWS IMPORTED primary=true
+REALROM sample.symbol 8400 SOUND IMPORTED primary=true
+REALROM sample.symbol 8800 VDPRD IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 51
+=== REALROM END ===

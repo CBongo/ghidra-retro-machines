@@ -1,0 +1,6 @@
+id	title	sha256	mapper	board	golden	loader_opts	member	member_sha256
+ti_parsec	Parsec (1982)(Texas Instruments)(Part 2 of 2)[PHM 3112].c	c0a03e2376d7928a914fffd14f3d9a3dbf52bb4455ed1202cb596aa91cee202b	-	-	ti_parsec.dump	-		
+ti_alpiner	Alpiner (1982)(Texas Instruments)(Part 2 of 2)[PHM 3056].c	ba6deb54e0b40397a43782d317dec315781bc342dae3ea1ce716225307328f33	-	-	ti_alpiner.dump	-		
+ti_popeye	Popeye (1984)(Parker Brothers)(Part 2 of 2).zip	02c172602971c42495ca053eefb98ec246290f80f074a0ed3e28a39bd7251360	-	-	ti_popeye.dump	-	Popeye (1984)(Parker Brothers)(Part 2 of 2).c	b23fca7ffc2bd1fc77638133d3ff457b71ededdd61f52ffd78b67cb9f92984a8
+ti_burgerbuilder	Burger Builder (1983)(DaTaBioTics).zip	4d71fcfa2a4fcf358628e440c6004be7764a9e730a2424084796a0f5200fb2d2	-	-	ti_burgerbuilder.dump	-	Burger Builder (1983)(DaTaBioTics).c	44e3ae86e018f807851c43e88ab0d20ff60b0a239490743e5fa10bbc239100bb
+ti_xbasic110	Extended Basic v110 (1981)(Texas Instruments)[PHM 3026].zip	a2c1342bb2c9a274fc8629571a8a8b13a5ba39945469193f568dbe498a45f333	-	-	ti_xbasic110.dump	-	Extended Basic v110 (1981)(Texas Instruments)(File 1 of 3)[PHM 3026].c	bc4609b3127f74ef330e658cc74eb9c52f6d8d1e4fd5b8a576510c6b5abeaed0

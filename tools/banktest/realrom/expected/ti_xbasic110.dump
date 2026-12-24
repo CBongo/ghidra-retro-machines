@@ -1,0 +1,123 @@
+=== REALROM BEGIN ===
+REALROM program ti_xbasic110.c
+REALROM sha256 bc4609b3127f74ef330e658cc74eb9c52f6d8d1e4fd5b8a576510c6b5abeaed0
+REALROM map machines/ti994a.map
+REALROM cartridge raw dump; 1 page; XML >70 >619C; XML >71 >61A2; XML >72 >72CE; XML >73 >6070; XML >74 >6470; XML >75 >64C4; XML >76 >6500; XML >77 >61BA; XML >78 >6C2A; XML >79 >6410; XML >7A >61B4; XML >7B >61A8; XML >7C >61AE; XML >7D >618C; XML >7E >6EE2; XML >7F >6076; XML >80 >74AA; XML >81 >65CC; XML >82 >6630; XML >83 >7ADA; XML >84 >7B48; XML >85 >7EB4; XML >86 >7ED8; XML >87 >7EF4; XML >88 >7F7E; XML >89 >6F98; XML >8A >7FC0; XML >8B >7FDA; XML >8C >7EA6; XML >8D >7ECA; XML >8E >6050; XML >8F >7C56
+REALROM handlers -
+REALROM block CARD_ROM 4000-5fff overlay=false file=false
+REALROM block CART_ROM 6000-7fff overlay=false file=true
+REALROM block CONSOLE_ROM 0000-1fff overlay=false file=false
+REALROM block GROM_READ_PORT 9800-9bff overlay=false file=false
+REALROM block GROM_WRITE_PORT 9c00-9fff overlay=false file=false
+REALROM block HIGH_RAM a000-ffff overlay=false file=false
+REALROM block LOW_RAM 2000-3fff overlay=false file=false
+REALROM block SCRATCHPAD 8300-83ff overlay=false file=false
+REALROM block SCRATCHPAD_MIRROR 8000-82ff overlay=false file=false
+REALROM block SOUND_PORT 8400-87ff overlay=false file=false
+REALROM block SPEECH_READ_PORT 9000-93ff overlay=false file=false
+REALROM block SPEECH_WRITE_PORT 9400-97ff overlay=false file=false
+REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
+REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
+REALROM count blocks.total 14
+REALROM count instructions 2093
+REALROM count functions 84
+REALROM count loaded.bytes 8192
+REALROM count loaded.undefinedBytes 1349
+REALROM count inlineCalls 24
+REALROM count workspace.83E0 84
+REALROM count convention.unknown 84
+REALROM count marks.dal 10
+REALROM count marks.sal 29
+REALROM count ports.CRU 4
+REALROM count ports.video 8
+REALROM count errors 2
+REALROM count warnings 0
+REALROM count symbols 82
+REALROM sample.entry 6050 XML_8E
+REALROM sample.entry 6070 XML_73
+REALROM sample.entry 6076 XML_7F
+REALROM sample.entry 618c XML_7D
+REALROM sample.entry 619c XML_70
+REALROM sample.entry 61a2 XML_71
+REALROM sample.entry 61a8 XML_7B
+REALROM sample.entry 61ae XML_7C
+REALROM sample.entry 61b4 XML_7A
+REALROM sample.entry 61ba XML_77
+REALROM sample.entry 6410 XML_79
+REALROM sample.entry 6470 XML_74
+REALROM sample.entry 64c4 XML_75
+REALROM sample.entry 6500 XML_76
+REALROM sample.entry 65cc XML_81
+REALROM sample.entry 6630 XML_82
+REALROM sample.entry 6c2a XML_78
+REALROM sample.entry 6ee2 XML_7E
+REALROM sample.entry 6f98 XML_89
+REALROM sample.entry 72ce XML_72
+REALROM sample.entry 74aa XML_80
+REALROM sample.entry 7ada XML_83
+REALROM sample.entry 7b48 XML_84
+REALROM sample.entry 7c56 XML_8F
+REALROM sample.entry 7ea6 XML_8C
+REALROM sample.entry 7eb4 XML_85
+REALROM sample.entry 7eca XML_8D
+REALROM sample.entry 7ed8 XML_86
+REALROM sample.entry 7ef4 XML_87
+REALROM sample.entry 7f7e XML_88
+REALROM sample.entry 7fc0 XML_8A
+REALROM sample.entry 7fda XML_8B
+REALROM sample.port 6552 port: CRU bits 18 to 20, KEY_COLUMN_0 to KEY_COLUMN_2
+REALROM sample.port 655a port: CRU bits 3 to 10, KEY_LINE_3 to KEY_LINE_10
+REALROM sample.port 6566 port: CRU bits 18 to 20, KEY_COLUMN_0 to KEY_COLUMN_2
+REALROM sample.port 656e port: CRU bits 3 to 10, KEY_LINE_3 to KEY_LINE_10
+REALROM sample.port 7530 port: video RAM address >0820, write
+REALROM sample.port 75a6 port: video RAM address >0374, write
+REALROM sample.port 77f6 port: video RAM address >0376, read
+REALROM sample.port 7850 port: video RAM address >0376, write
+REALROM sample.port 7860 port: video RAM address >0374, read
+REALROM sample.port 7afa port: video RAM address >02E0, write
+REALROM sample.port 7ca8 port: video RAM address >0392, read
+REALROM sample.port 7d6e port: video RAM address >03B7, write
+REALROM sample.error 68a6 [Bad Instruction] Failed to disassemble at 68a6 due to conflicting data at 68a8
+REALROM sample.error 6982 [Bad Instruction] Failed to disassemble at 6982 due to conflicting instruction (flow from 6982)
+REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
+REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
+REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
+REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
+REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
+REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
+REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
+REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
+REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
+REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
+REALROM sample.symbol 6050 XML_8E IMPORTED primary=true
+REALROM sample.symbol 6070 XML_73 IMPORTED primary=true
+REALROM sample.symbol 6076 XML_7F IMPORTED primary=true
+REALROM sample.symbol 618c XML_7D IMPORTED primary=true
+REALROM sample.symbol 619c XML_70 IMPORTED primary=true
+REALROM sample.symbol 61a2 XML_71 IMPORTED primary=true
+REALROM sample.symbol 61a8 XML_7B IMPORTED primary=true
+REALROM sample.symbol 61ae XML_7C IMPORTED primary=true
+REALROM sample.symbol 61b4 XML_7A IMPORTED primary=true
+REALROM sample.symbol 61ba XML_77 IMPORTED primary=true
+REALROM sample.symbol 6410 XML_79 IMPORTED primary=true
+REALROM sample.symbol 6470 XML_74 IMPORTED primary=true
+REALROM sample.symbol 64c4 XML_75 IMPORTED primary=true
+REALROM sample.symbol 6500 XML_76 IMPORTED primary=true
+REALROM sample.symbol 65cc XML_81 IMPORTED primary=true
+REALROM sample.symbol 6630 XML_82 IMPORTED primary=true
+REALROM sample.symbol 6c2a XML_78 IMPORTED primary=true
+REALROM sample.symbol 6ee2 XML_7E IMPORTED primary=true
+REALROM sample.symbol 6f98 XML_89 IMPORTED primary=true
+REALROM sample.symbol 72ce XML_72 IMPORTED primary=true
+REALROM sample.symbol 74aa XML_80 IMPORTED primary=true
+REALROM sample.symbol 7ada XML_83 IMPORTED primary=true
+REALROM sample.symbol 7b48 XML_84 IMPORTED primary=true
+REALROM sample.symbol 7c56 XML_8F IMPORTED primary=true
+REALROM sample.symbol 7ea6 XML_8C IMPORTED primary=true
+REALROM sample.symbol 7eb4 XML_85 IMPORTED primary=true
+REALROM sample.symbol 7eca XML_8D IMPORTED primary=true
+REALROM sample.symbol 7ed8 XML_86 IMPORTED primary=true
+REALROM sample.symbol 7ef4 XML_87 IMPORTED primary=true
+REALROM sample.symbol 7f7e XML_88 IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 82
+=== REALROM END ===
