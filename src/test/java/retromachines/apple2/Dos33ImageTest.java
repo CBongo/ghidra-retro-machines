@@ -428,6 +428,24 @@ public class Dos33ImageTest {
 		assertFalse(Dos33Image.looksLikeDos33(few.build(Order.DOS)));
 	}
 
+	/** Gemstone Warrior: the last catalog sector is overwritten, after all the files (grm-1.10.44). */
+	@Test
+	public void probeToleratesABrokenCatalogEndAfterEnoughFiles() {
+		assertFalse("the wrong order", Dos33Image.score(brokenCatalogEnd(9), Order.PRODOS).clean());
+		assertTrue(Dos33Image.looksLikeDos33(brokenCatalogEnd(9)));
+		assertEquals(9, Dos33Image.parse(brokenCatalogEnd(9)).members().size());
+		assertFalse(Dos33Image.looksLikeDos33(brokenCatalogEnd(7)));
+	}
+
+	private static byte[] brokenCatalogEnd(int files) {
+		Builder b = new Builder();
+		for (int i = 0; i < files; i++) {
+			b.file("OK" + i, 0x04, bFile(0x2000, 900, ramp(900, i)));
+		}
+		b.sec[17][files > 7 ? 14 : 15][1] = (byte) 255; // the link of the last catalog sector
+		return b.build(Order.DOS);
+	}
+
 	@Test
 	public void catalogLoopIsGuarded() {
 		Builder b = new Builder();

@@ -61,6 +61,7 @@ import java.util.Set;
 public final class Dos33Image {
 
 	private static final int VTOC_TRACK = 17;
+	private static final int MIN_FILES_WITH_BROKEN_CATALOG = 8;
 	private static final int MAX_CATALOG_SECTORS = 560;
 	private static final int MAX_LIST_SECTORS = 600;
 	private static final int ENTRIES_PER_SECTOR = 7;
@@ -158,11 +159,14 @@ public final class Dos33Image {
 		 * True when the catalog chain is intact and a file exists, and at most one live entry in
 		 * four is broken: real disks carry the odd junk entry (copy-protection or label entries
 		 * with an impossible type byte or T/S list): Oregon Trail has one in 43, Gemstone Warrior
-		 * three in 30. The wrong sector order breaks nearly every file, so this stays far from it.
+		 * two in 30. The wrong sector order breaks nearly every file, so this stays far from it.
+		 * One break in the catalog chain counts like a broken file when there are enough files to
+		 * judge by: Gemstone Warrior's last catalog sector, past its files, is overwritten
+		 * (grm-1.10.44).
 		 */
 		public boolean clean() {
-			return vtocOk && catalogHard == 0 && liveFiles > 0 &&
-				(hard - catalogHard) * 4 <= liveFiles;
+			return vtocOk && liveFiles > 0 && hard * 4 <= liveFiles &&
+				(catalogHard == 0 || liveFiles >= MIN_FILES_WITH_BROKEN_CATALOG);
 		}
 	}
 
