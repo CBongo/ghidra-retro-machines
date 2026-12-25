@@ -143,6 +143,25 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 00"));
 	}
 
+	/** Computer Math Games II: bytes that one way reads as items of FMT are code on another. */
+	@Test
+	public void codeThatIsAlsoInAFormat() throws Exception {
+		builder.setBytes("0x6100", "88 00 8e 00 61 10 41 12"); // FETCH @>8300 / CZ @>8300 / BS >6110 / BR >6112
+		builder.setBytes("0x6110", "08 80 88 00 00 fb 00"); // FMT COL+, COL+, HTEXT, FEND / RTN; at >6112 FETCH / RTN
+		assertEquals(Map.of(addr("0x6003"), 2), sites("f0 f1 00"));
+		assertEquals(Map.of(addr("0x6003"), 1), sites("00 00"));
+	}
+
+	/** Diagnostic Tests: a key leads back to the menu, from where nothing returns to the caller. */
+	@Test
+	public void aWayBackToTheMenu() throws Exception {
+		builder.setBytes("0x6000", "aa 01 01 00 00 00 60 10 00 00 00 00 00 00 00 00"); // a header with one program
+		builder.setBytes("0x6010", "00 00 60 20 01 41");
+		builder.setBytes("0x6020", "06 61 00 f0 88 10 05 60 20"); // CALL >6100, a byte / FETCH @>8310 / B >6020
+		builder.setBytes("0x6100", "88 00 8e 75 61 07 00 05 60 20"); // FETCH / CZ @>8375 / BS >6107 / RTN / B >6020
+		assertEquals(Map.of(addr("0x6023"), 1), new GplInlineBytes(program).sites(List.of(addr("0x6020"))));
+	}
+
 	/** Video Chess: each branch past a store doubles what can be known, and none of it matters. */
 	@Test
 	public void manyBranchesPastStores() throws Exception {

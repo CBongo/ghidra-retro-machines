@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +34,7 @@ import ghidra.program.disassemble.Disassembler;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressOverflowException;
+import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.lang.InstructionBlock;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.lang.RegisterValue;
@@ -61,7 +63,8 @@ final class GplInlineBytes {
 	static final int UNKNOWN = -1;
 	/** No way to a return has been found: the routine has none, or only by way of itself. */
 	private static final int NEVER = -2;
-	private static final int MOST_ROUNDS = 12;
+	/** A chain of calls takes a round for each. */
+	private static final int MOST_ROUNDS = 32;
 	private static final int MOST_STATES = 1500;
 	/** The same for one call: each round of a loop over the bytes counts. */
 	private static final int MOST_STATES_OF_A_CALL = 20000;
@@ -101,22 +104,34 @@ final class GplInlineBytes {
 		}
 	}
 
+	/** An answer, or the addresses that a routine stores in, and the questions of the round before that it is from. */
+	private record Found<T>(T value, Set<Question> from) {
+	}
+
+	private static class Round {
+		private final Map<Question, Found<Taken>> answers = new HashMap<>();
+		private final Map<Address, Found<Set<Integer>>> stores = new HashMap<>();
+		private Found<Set<Address>> topLevel;
+	}
+
 	private static final Taken NOT_KNOWN = new Taken(UNKNOWN);
 
 	private final Program program;
-	private final Disassembler decoder;
 	private final Register fmtField;
 	private final Register contextField;
 	private final Register condition;
 	private final boolean extendedBasic;
 	private final Map<Address, Instruction> decoded = new HashMap<>();
 	private final Map<Question, Taken> answers = new HashMap<>();
-	private final Map<Question, Taken> assumed = new HashMap<>();
-	private final Map<Question, Taken> round = new HashMap<>();
-	/** What a routine stores in, for {@link #written}; for one round. */
-	private final Map<Address, Set<Integer>> stores = new HashMap<>();
+	/** The round from which on an answer stays the same. */
+	private final Map<Question, Integer> settled = new HashMap<>();
+	/** What each round of {@link #solve} has worked out so far. */
+	private final List<Round> rounds = new ArrayList<>();
+	/** The questions whose answers have been used for what is worked out now. */
+	private Set<Question> used = new HashSet<>();
 	private final SortedMap<Address, Instruction> reached = new TreeMap<>();
-	private int depth;
+	/** The round that is worked out, or 0 outside {@link #solve}. */
+	private int now;
 	/** Whether {@link #follow} counts the constants that are added to the return address. */
 	private boolean countMoves = true;
 	/** Whether it has met one. */
@@ -126,16 +141,34 @@ final class GplInlineBytes {
 	 * one can double the states at a branch, so it goes down when there are too many.
 	 */
 	private int knows = STEPPED;
+	/** Whether a way ends for {@link #follow} where it goes to the {@link #topLevel}. */
+	private boolean restarts;
+	/** Where the programs in the headers start. */
+	private final List<Address> starts;
 	private final Set<Address> always = new HashSet<>();
 	private final Set<Address> maybe = new HashSet<>();
 
 	GplInlineBytes(Program program) {
 		this.program = program;
-		decoder = Disassembler.getDisassembler(program, false, false, false, TaskMonitor.DUMMY, null);
 		fmtField = program.getRegister("fmt");
 		condition = program.getRegister("COND");
 		contextField = program.getLanguage().getContextBaseRegister();
 		extendedBasic = ExtendedBasicXml.applies(program);
+		starts = starts(program);
+	}
+
+	private static List<Address> starts(Program program) {
+		AddressSpace space = program.getAddressFactory().getDefaultAddressSpace();
+		byte[] grom = new byte[TiGrom.MAX_LENGTH];
+		int length;
+		try {
+			length = program.getMemory().getBytes(space.getAddress(TiGrom.BASE), grom);
+		}
+		catch (MemoryAccessException e) {
+			return List.of(); // nothing is loaded there
+		}
+		return TiGrom.entries(Arrays.copyOf(grom, length)).stream().filter(e -> e.kind().equals("program"))
+				.map(e -> space.getAddress(e.start())).toList();
 	}
 
 	/** Whether {@code instr} runs one of the cartridge's own {@code XML} routines that {@link ExtendedBasicXml} knows. */
@@ -243,54 +276,98 @@ final class GplInlineBytes {
 	}
 
 	/**
-	 * Routines can call each other in a circle, so this is a fixed point: a routine is first taken never
-	 * to return, which makes a way through itself count for nothing, and all is worked out again until
-	 * the answers are the assumptions.
+	 * Routines can call each other in a circle, so this is a fixed point: in round 0 no routine returns, which
+	 * makes a way through a call count for nothing, and each round works out an answer from those of the one
+	 * before, until they stay the same. There can be more than one fixed point, so nothing here may depend on
+	 * what was asked before (grm-1.12.50): a round uses no other answer of the same round, and one that is
+	 * settled only counts from the round in which it was.
 	 */
 	private Taken solve(Question question) {
-		Taken known = answers.get(question);
-		if (known == null) {
-			known = round.get(question);
+		if (now > 0) {
+			used.add(question);
+			return inRound(question, now - 1);
 		}
+		Taken known = answers.get(question);
 		if (known != null) {
 			return known;
 		}
-		if (depth > 0) {
-			return answer(question);
-		}
-		for (int i = 0; i < MOST_ROUNDS; i++) {
-			round.clear();
-			stores.clear();
-			Taken taken = answer(question);
-			boolean stable = round.equals(assumed);
-			assumed.clear();
-			assumed.putAll(round);
-			if (stable) {
-				answers.putAll(round);
-				return taken;
+		for (int i = 1; i <= MOST_ROUNDS; i++) {
+			if (settles(question, i)) {
+				return answers.get(question);
 			}
 		}
-		assumed.clear();
-		answers.put(question, NOT_KNOWN);
-		return NOT_KNOWN;
+		// Something in the program goes round and round. That need not matter for this answer.
+		known = inRound(question, MOST_ROUNDS);
+		for (int i = MOST_ROUNDS / 2; i < MOST_ROUNDS; i++) {
+			if (!inRound(question, i).equals(known)) {
+				known = NOT_KNOWN;
+				break;
+			}
+		}
+		answers.put(question, known);
+		return known;
+	}
+
+	/** Whether the answer to {@code question}, and all that it is from, are in round {@code i} as in the one before. */
+	private boolean settles(Question question, int i) {
+		Set<Question> all = new LinkedHashSet<>();
+		ArrayDeque<Question> todo = new ArrayDeque<>(List.of(question));
+		while (!todo.isEmpty()) {
+			Question q = todo.remove();
+			if (settled.getOrDefault(q, i) < i || !all.add(q)) {
+				continue;
+			}
+			if (!inRound(q, i).equals(inRound(q, i - 1))) {
+				return false;
+			}
+			todo.addAll(rounds.get(i).answers.get(q).from());
+		}
+		for (Question q : all) {
+			answers.put(q, inRound(q, i));
+			settled.put(q, i);
+		}
+		return true;
+	}
+
+	/** The answer to {@code question} in round {@code i}. */
+	private Taken inRound(Question question, int i) {
+		if (i == 0) {
+			return new Taken(NEVER);
+		}
+		if (settled.getOrDefault(question, i) < i) {
+			return answers.get(question);
+		}
+		while (rounds.size() <= i) {
+			rounds.add(new Round());
+		}
+		Found<Taken> found = rounds.get(i).answers.get(question);
+		if (found == null) {
+			int caller = now;
+			Set<Question> callerUsed = used;
+			now = i;
+			used = new HashSet<>();
+			found = new Found<>(answer(question), used);
+			now = caller;
+			used = callerUsed;
+			rounds.get(i).answers.put(question, found);
+		}
+		return found.value();
 	}
 
 	private Taken answer(Question question) {
-		round.put(question, assumed.getOrDefault(question, new Taken(NEVER)));
 		int listEnd = listEnd(question.entry());
 		if (listEnd >= 0) {
-			Taken list = new Taken(UNKNOWN, listEnd, true);
-			round.put(question, list);
-			return list;
+			return new Taken(UNKNOWN, listEnd, true);
 		}
 		// The caller can be on its second try, without these. What is found here is kept for others.
 		boolean callerCountsMoves = countMoves;
 		int callerKnows = knows;
 		boolean callerMetMove = metMove;
+		boolean callerRestarts = restarts;
 		countMoves = true;
 		knows = STEPPED;
-		depth++;
 		metMove = false;
+		restarts = false;
 		Taken taken = follow(question.entry(), question.arguments(), false);
 		if (taken.count() == UNKNOWN && metMove && countMoves) {
 			// Only some ways move the return address: a skip over the BR after the CALL, which is code.
@@ -304,12 +381,48 @@ final class GplInlineBytes {
 				taken = follow(question.entry(), null, true);
 			}
 		}
-		depth--;
+		if (taken.count() == UNKNOWN && taken.marker() < 0 && !topLevel().contains(question.entry())) {
+			restarts = true;
+			taken = follow(question.entry(), question.arguments(), false);
+		}
 		countMoves = callerCountsMoves;
 		knows = callerKnows;
 		metMove = callerMetMove;
-		round.put(question, taken);
+		restarts = callerRestarts;
 		return taken;
+	}
+
+	/**
+	 * The code that the programs of the headers run outside of any {@code CALL}. It has no caller to return
+	 * to, so a routine that jumps there, to a menu for one, starts again and does not come back (Diagnostic
+	 * Tests). Only for a routine that has no count otherwise: a program and a routine can share their end.
+	 */
+	private Set<Address> topLevel() {
+		Found<Set<Address>> found = rounds.get(now).topLevel;
+		if (found != null) {
+			used.addAll(found.from());
+			return found.value();
+		}
+		Set<Question> callerUsed = used;
+		used = new HashSet<>();
+		Set<Address> all = new HashSet<>();
+		Set<State> seen = new HashSet<>();
+		ArrayDeque<State> todo = new ArrayDeque<>();
+		starts.forEach(a -> todo.add(new State(a, 0, false)));
+		while (!todo.isEmpty()) {
+			State state = todo.remove();
+			Instruction instr = !seen.add(state) || inConsole(state.at()) ? null : decode(state.at());
+			if (instr != null) {
+				all.add(state.at());
+				for (Address a : next(instr, state.clear())) {
+					todo.add(new State(a, 0, clearAfter(instr, state.clear())));
+				}
+			}
+		}
+		rounds.get(now).topLevel = new Found<>(all, used);
+		callerUsed.addAll(used);
+		used = callerUsed;
+		return all;
 	}
 
 	/**
@@ -341,6 +454,7 @@ final class GplInlineBytes {
 		Map<Address, Integer> fetched = new HashMap<>();
 		ArrayDeque<State> todo = new ArrayDeque<>();
 		todo.add(new State(entry, 0, true)); // CALL leaves the condition clear
+		Set<Address> top = restarts ? topLevel() : Set.of();
 		int result = NEVER;
 		int givenUp = NEVER;
 		while (!todo.isEmpty()) {
@@ -349,6 +463,10 @@ final class GplInlineBytes {
 				continue;
 			}
 			int n = state.fetched();
+			if (restarts && top.contains(state.at())) {
+				givenUp = givenUp == NEVER || givenUp == n ? n : UNKNOWN;
+				continue;
+			}
 			Integer before = fetched.putIfAbsent(state.at(), n);
 			if (seen.size() > (arguments == null ? MOST_STATES : MOST_STATES_OF_A_CALL) || n > LONGEST_LIST ||
 				(arguments == null && before != null && before != n)) {
@@ -600,9 +718,13 @@ final class GplInlineBytes {
 	 * not known. One walk goes through all of them, since they can call each other in a circle.
 	 */
 	private Set<Integer> written(Address entry) {
-		if (stores.containsKey(entry)) {
-			return stores.get(entry);
+		Found<Set<Integer>> found = rounds.get(now).stores.get(entry);
+		if (found != null) {
+			used.addAll(found.from());
+			return found.value();
 		}
+		Set<Question> callerUsed = used;
+		used = new HashSet<>();
 		Set<Integer> all = new HashSet<>();
 		Set<Address> seen = new HashSet<>();
 		ArrayDeque<Address> todo = new ArrayDeque<>(List.of(entry));
@@ -626,7 +748,9 @@ final class GplInlineBytes {
 				}
 			}
 		}
-		stores.put(entry, all);
+		rounds.get(now).stores.put(entry, new Found<>(all, used));
+		callerUsed.addAll(used);
+		used = callerUsed;
 		return all;
 	}
 
@@ -862,6 +986,10 @@ final class GplInlineBytes {
 			int n = program.getMemory().getBytes(at, bytes);
 			RegisterValue context = new RegisterValue(contextField, BigInteger.ZERO)
 				.assign(fmtField, new RegisterValue(fmtField, BigInteger.valueOf(fmt)));
+			// A new one each time: it keeps the context that an item of FMT sets for the address after it, and
+			// would decode code there as another item (grm-1.12.50).
+			Disassembler decoder =
+				Disassembler.getDisassembler(program, false, false, false, TaskMonitor.DUMMY, null);
 			InstructionBlock block = decoder.pseudoDisassembleBlock(
 				new ByteMemBufferImpl(at, Arrays.copyOf(bytes, n), true), context, 1);
 			return block == null ? null : block.getInstructionAt(at);

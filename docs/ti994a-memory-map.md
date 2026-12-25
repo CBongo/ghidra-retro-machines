@@ -212,7 +212,10 @@ ours; the interpreter decides each one:
   (`grm-1.12.43`). So is a constant that the routine stores, as entries do that share a body, also after `INC` and
   `DEC`, so a list with its length in front is counted. A `CASE` on a known byte goes one way. Each known
   byte can double the states at a branch, so when there are too many the count is tried again without `INC` and
-  `DEC`, and then with only the fetched bytes (Video Chess, `grm-1.12.48`). A routine can also add a constant to its return address on the stack, `*@>8373`
+  `DEC`, and then with only the fetched bytes (Video Chess, `grm-1.12.48`). A way that
+  goes to code which the program runs outside of any `CALL`, such as its menu, does not come back, and is left out when
+  the routine has no count otherwise (Diagnostic Tests). What a call takes does not depend on which call is asked
+  about first (`grm-1.12.50`). A routine can also add a constant to its return address on the stack, `*@>8373`
   (`DADD`, `DINC`, `DINCT`), without a `FETCH`; that counts the same when every way through the routine does
   it. When only some do, it is a return past the `BR` after the `CALL`, and that is code. Computer Math Games III and IV copy
   the address and read a text from there up to >FF, a byte that the code never names: it takes >F1 away and
