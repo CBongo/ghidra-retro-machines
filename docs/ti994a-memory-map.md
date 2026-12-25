@@ -179,7 +179,19 @@ Measured on five cartridges: WP is known at 264 of 266 functions (Parsec has the
 The formats and effects come from the interpreter in the console ROM: main loop >0070, tables >0C36,
 >0C3E, >0BFE and >0C4E, operand decoder >077A, `MOVE` >061E, `FMT` >04DE. `tools/recon/ti99/gpl_walk.py`
 is a second decoder, written from the same reading; on Parsec's GROM both give the same 375
-instructions. It is not a check by another source: `xga99` was not available.
+instructions.
+
+Another source agrees (`grm-1.12.28`): `tools/recon/ti99/gpl_cases.py` makes 1062 cases, every opcode
+with every operand form, and compares them with the disassembler and assembler of xdt99 (`xdg99` 3.5.2,
+`xga99` 3.6.5). `GplDecodeCasesTest` holds our language to the same cases. No difference was an error of
+ours; the interpreter decides each one:
+
+- `COINC` is >ED and >EF in xdt99. The interpreter runs the same routine for >EC and >EE, so our names
+  are `COINC` for those and `DCOINC` for >ED and >EF. The console GROM uses >ED at >4570.
+- The three bytes after `COINC` are read by the interpreter, so they are part of our instruction.
+- `DFETCH`, `DPUSH` and three of the four forms of `IO` are missing in xdt99. The console GROM uses
+  `IO` >F4 at >13E8.
+- `MOVE` with a source in RAM and the index bit set: the interpreter ignores the bit, xdt99 refuses it.
 
 - **Spaces:** `grom` (code), `cpu` and `vram`. An operand of one byte is an address from >8300.
 - **Condition:** `BR` and `BS` clear the condition bit, taken or not. So a second `BR` always

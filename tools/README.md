@@ -42,6 +42,7 @@ hardcoded.
 | Which TI-99/4A GROMs copy machine code to RAM and start it with `XML >F0`-`>FF`, and from where (grm-1.12.29) | `recon/ti99/gromcode.py [--list] <dir\|image.g>...` |
 | Where do paged TI-99/4A cartridges switch ROM pages, and is the code after the switch the same in both (grm-1.12.10) | `recon/ti99/pageswitch.py [-v] <dir> [title ...]` |
 | Which instructions does a GROM hold, by a decoder that shares nothing with the SLEIGH module (grm-1.12.6) | `recon/ti99/gpl_walk.py [--list] <image.g> [BASE]` |
+| Does our GPL language decode like the xdt99 tools; also writes the cases of `GplDecodeCasesTest` (grm-1.12.28) | `recon/ti99/gpl_cases.py --xdt99 DIR \| --write FILE` |
 | What does a TMS9900 routine in a raw ROM image do, without an import | `recon/ti99/dis9900.py <image> BASE START END...` |
 | How does C look when TMS9900 registers are RAM at WP, or a register file (prototype language, grm-1.12.1) | `recon/ti99/regmodel/run.sh WORKDIR [MODES]` |
 | List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
