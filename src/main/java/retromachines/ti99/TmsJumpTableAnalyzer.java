@@ -16,19 +16,16 @@
 package retromachines.ti99;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
-import ghidra.program.database.function.OverlappingFunctionException;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
@@ -124,7 +121,7 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 	/**
 	 * Gives the function of a jump the cases that are in no function, also where the stock analyzer found
 	 * them. Ghidra leaves such cases when it makes or repairs a function that shares code with this one:
-	 * that takes all code between the two entries. This takes no code from other functions.
+	 * that takes all code between the two entries. {@link TmsFunctionBodiesAnalyzer} does the rest later.
 	 */
 	private static final class Cases extends AbstractAnalyzer {
 
@@ -147,21 +144,7 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 				if (f == null || jump.getFlows().length == 0) {
 					continue;
 				}
-				AddressSet free = new AddressSet(
-					CreateFunctionCmd.getFunctionBody(program, f.getEntryPoint(), false, monitor));
-				free.delete(f.getBody());
-				for (Iterator<Function> i = program.getFunctionManager().getFunctionsOverlapping(free); i.hasNext();) {
-					free = free.subtract(i.next().getBody());
-				}
-				if (free.isEmpty()) {
-					continue;
-				}
-				try {
-					f.setBody(free.union(f.getBody()));
-				}
-				catch (OverlappingFunctionException e) {
-					log.appendMsg(NAME + ": " + f.getEntryPoint() + ": " + e.getMessage());
-				}
+				TmsFunctionBodiesAnalyzer.extend(program, f, monitor, log);
 			}
 			return true;
 		}
@@ -172,10 +155,11 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 	 *
 	 * @param start its first word
 	 * @param words how many words it has, 0 for a row of jumps
+	 * @param width how many words an entry has
 	 * @param targets where the jump goes
-	 * @param pointers whether the words are addresses
+	 * @param pointers whether the first word of an entry is an address
 	 */
-	private record Table(int start, int words, List<Integer> targets, boolean pointers) {
+	private record Table(int start, int words, int width, List<Integer> targets, boolean pointers) {
 	}
 
 	private static Table find(Program program, Instruction jump) {
@@ -183,12 +167,12 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 		View view = new View(program, jump.getAddress().getAddressSpace());
 		TmsNegativeTable down = TmsNegativeTable.at(view::word, at, view::isCode, view::isInitialized);
 		if (down != null) {
-			return new Table(down.start(), down.entries().size(),
+			return new Table(down.start(), down.entries().size(), 1,
 				down.entries().stream().filter(down::isTarget).distinct().toList(), true);
 		}
 		TmsJumpTable up = TmsJumpTable.at(view, at);
 		return up == null ? null
-				: new Table(up.start(), up.words(), up.targets(),
+				: new Table(up.start(), up.words(), up.width(), up.targets(),
 					up.words() > 0 && up.targets().contains(view.word(up.start())));
 	}
 
@@ -287,7 +271,9 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 			if (DataUtilities.isUndefinedRange(program, a, a.add(1))) {
 				try {
 					program.getListing()
-							.createData(a, table.pointers() ? PointerDataType.dataType : WordDataType.dataType, 2);
+							.createData(a, table.pointers() && (at - start) / 2 % table.width() == 0
+									? PointerDataType.dataType
+									: WordDataType.dataType, 2);
 				}
 				catch (CodeUnitInsertionException e) {
 					log.appendMsg(NAME + ": " + a + ": " + e.getMessage());

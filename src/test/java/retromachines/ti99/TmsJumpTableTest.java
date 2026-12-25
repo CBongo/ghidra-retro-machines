@@ -130,6 +130,14 @@ public class TmsJumpTableTest {
 				0x0452));
 	}
 
+	/** Frogger: pairs of a routine and its data. LI R4 / MOV *R4+,R8 / JEQ / MOV *R4+,R10 / LI R11 / B *R8. */
+	@Test
+	public void pairsFromAList() {
+		put(0x6300, 0x6456, 0x65B0, 0x644C, 0x658C, 0x6460, 0x657A, 0x6456, 0x65CA, 0, 0x0060);
+		assertEquals(new TmsJumpTable(0x6300, 9, 2, List.of(0x6456, 0x644C, 0x6460)),
+			read(0x6100, 0x0204, 0x6300, 0xC234, 0x1350, 0xC2B4, 0x020B, 0x6150, 0x0458));
+	}
+
 	/** Extended BASIC: the same in a loop with a count; the negative offsets go elsewhere. */
 	@Test
 	public void offsetsFromALoop() {

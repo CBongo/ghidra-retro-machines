@@ -401,12 +401,17 @@ gives them to the decompiler, so that the C has them too.
 `TmsJumpTable` looks back from the `B` for the word that is loaded from a table. It does with each word what the code does
 on the way to the jump: nothing, when the words are addresses, or for instance `ANDI R2,>FF / AI R2,>6606`. The table
 ends before a word that leads to no code, at its own lowest target, where the table of another jump begins, or at the
-limit that a `CI` gives. Without such a load, `B @x(Rn)` can jump into a row of `B @y` or `JMP`.
+limit that a `CI` gives. Without such a load, `B @x(Rn)` can jump into a row of `B @y` or `JMP`. An entry can have more
+than one word: Frogger's list at >6160 has pairs, `MOV *R4+,R8 / MOV *R4+,R10 / B *R8`.
 
 The labels of an override are in a namespace inside the function. Stock Ghidra's scan for contiguous functions reads a
 switch as a jump to its first case and tries to make a function there. With such a label that fails, after the case was
 taken out of its function: a thousand bytes of Parsec were in no function, and had lost their port comments. So the TI
 loaders turn that scan off (`TiAnalysisDefaults`), and `ContiguousFunctionJumpAnalyzer` runs in its place (`grm-q83o`).
+
+`TmsFunctionBodiesAnalyzer` (`grm-1.12.38`) adds code that is in no function to the function that jumps to it, and makes
+a function of the target of a computed call. It runs after the stock constant analysis, which finds some targets only
+while the code is in no function.
 In a program that was imported before this, the option is still on, and the analyzer writes no overrides.
 
 `TmsNegativeTable` is for one form more. Extended BASIC runs a statement by its token with `AI R7,>FEAC / JGT /

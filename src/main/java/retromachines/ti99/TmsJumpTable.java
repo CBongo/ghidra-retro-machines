@@ -36,9 +36,15 @@ import java.util.function.IntUnaryOperator;
  *
  * @param start the address of the first word, or -1 for a row of jumps
  * @param words how many words the table has
+ * @param width how many words an entry has; the first one leads to the target
  * @param targets where the jump goes, without duplicates
  */
-record TmsJumpTable(int start, int words, List<Integer> targets) {
+record TmsJumpTable(int start, int words, int width, List<Integer> targets) {
+
+	/** A table with one word in each entry. */
+	TmsJumpTable(int start, int words, List<Integer> targets) {
+		this(start, words, 1, targets);
+	}
 
 	private static final int MAX_BACK = 16;
 	private static final int MAX_WORDS = 256;
@@ -164,6 +170,11 @@ record TmsJumpTable(int start, int words, List<Integer> targets) {
 		return c.op() >> 12 == 0xC && c.dest().mode() == 0 && c.dest().register() == register;
 	}
 
+	/** Whether {@code c} is {@code MOV *Rn+,x} with this register. */
+	private static boolean isNextWord(TmsCode c, int register) {
+		return c.op() >> 12 == 0xC && c.source().mode() == 3 && c.source().register() == register;
+	}
+
 	/** The index of the {@code MOV} that loads {@code register}. The others before it are arithmetic. */
 	private static int lastWrite(List<Step> back, int from, int register, boolean arithmetic) {
 		for (int i = from; i < back.size(); i++) {
@@ -210,7 +221,8 @@ record TmsJumpTable(int start, int words, List<Integer> targets) {
 		TmsCode.Operand from = back.get(load).code().source();
 		int start = NONE;
 		int limit = MAX_WORDS;
-		boolean one = false; // the code goes through the table word by word, up to a 0
+		boolean one = false; // the code goes through the table entry by entry, up to a 0
+		int width = 1;
 		if (from.mode() == 2 && from.register() != 0) {
 			start = from.address();
 			limit = limit(view, back, load, from.register());
@@ -224,6 +236,10 @@ record TmsJumpTable(int start, int words, List<Integer> targets) {
 						start = c.immediate();
 						one = (c.op() & 0xFFF0) == 0x0200 && from.mode() == 3 && r != register &&
 							back.subList(load + 1, i).stream().noneMatch(s -> writes(s.code(), r));
+						if (one) {
+							// MOV *R4+,R8 / MOV *R4+,R10 / B *R8 (bead grm-1.12.42)
+							width += (int) back.subList(0, load).stream().filter(s -> isNextWord(s.code(), r)).count();
+						}
 					}
 				}
 				else if (writes(c, r) && c.op() >> 12 != 0xA) { // A Rx,Rn between LI Rn and this
@@ -235,20 +251,21 @@ record TmsJumpTable(int start, int words, List<Integer> targets) {
 			return null;
 		}
 		start = start + 1 & 0xFFFE; // the CPU leaves out bit 0; the index is odd when the address is
-		return words(view, back, load, register, base, start, limit, one);
+		return words(view, back, load, register, base, start, limit, one, width);
 	}
 
 	private static TmsJumpTable words(View view, List<Step> back, int load, int register, int base, int start,
-			int limit, boolean one) {
+			int limit, boolean one, int width) {
 		List<Integer> targets = new ArrayList<>();
 		int lowest = 0x10000;
 		int count = 0;
+		int end = 0;
 		for (; count < limit; count++) {
-			int at = start + 2 * count;
+			int at = start + 2 * width * count;
 			int word = at >= lowest || view.isCode(at) || (count > 0 && view.isStart(at)) ? NONE : view.word(at);
 			int target = word < 0 ? NONE : follow(back, load, register, word);
 			if (target == END && one) {
-				count++;
+				end = 1;
 				break;
 			}
 			if (target == NO_JUMP || target == END) {
@@ -265,7 +282,7 @@ record TmsJumpTable(int start, int words, List<Integer> targets) {
 				targets.add(target);
 			}
 		}
-		return targets.size() < 2 ? null : new TmsJumpTable(start, count, List.copyOf(targets));
+		return targets.size() < 2 ? null : new TmsJumpTable(start, width * count + end, width, List.copyOf(targets));
 	}
 
 	private static boolean isTarget(View view, int target) {

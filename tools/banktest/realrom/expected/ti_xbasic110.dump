@@ -24,8 +24,7 @@ REALROM count functions 83
 REALROM count loaded.bytes 8192
 REALROM count loaded.undefinedBytes 1353
 REALROM count inlineCalls 29
-REALROM count workspace.83E0 82
-REALROM count workspace.unknown 1
+REALROM count workspace.83E0 83
 REALROM count convention.unknown 83
 REALROM count marks.dal 10
 REALROM count marks.sal 30

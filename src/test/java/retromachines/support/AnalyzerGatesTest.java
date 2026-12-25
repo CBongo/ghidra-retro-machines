@@ -89,7 +89,8 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 		assertTrue("the search finds this extension's analyzers",
 			accepting(program("6502:LE:16:nmos")).size() > 10);
 		assertEquals(Set.of("ContiguousFunctionJumpAnalyzer",
-			"ContiguousFunctionJumpInstructionAnalyzer", "TmsInlineWordsAnalyzer", "TmsJumpTableAnalyzer",
+			"ContiguousFunctionJumpInstructionAnalyzer", "TmsFunctionBodiesAnalyzer",
+			"TmsInlineWordsAnalyzer", "TmsJumpTableAnalyzer",
 			"TmsJumpTableOverrideAnalyzer", "TmsPortsAnalyzer",
 			"TmsWorkspaceAnalyzer"),
 			accepting(program("TMS9900:BE:16:retro")));

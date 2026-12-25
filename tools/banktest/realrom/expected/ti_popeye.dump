@@ -22,7 +22,7 @@ REALROM count blocks.total 14
 REALROM count instructions 2398
 REALROM count functions 82
 REALROM count loaded.bytes 8192
-REALROM count loaded.undefinedBytes 595
+REALROM count loaded.undefinedBytes 593
 REALROM count inlineCalls 0
 REALROM count workspace.8308 71
 REALROM count workspace.8334 10
@@ -32,8 +32,8 @@ REALROM count convention.__blwp 8
 REALROM count convention.unknown 73
 REALROM count marks.callerRegisters 51
 REALROM count marks.wsAlt 1
-REALROM count ports.sound 7
-REALROM count ports.video 11
+REALROM count ports.sound 9
+REALROM count ports.video 12
 REALROM count errors 0
 REALROM count warnings 0
 REALROM count symbols 51
@@ -44,6 +44,9 @@ REALROM sample.port 614a port: sound list at >1CAC of video RAM or GROM
 REALROM sample.port 614e port: video RAM address >1EE4, read
 REALROM sample.port 6784 port: video RAM address >1F43, write
 REALROM sample.port 6808 port: sound list at >1DBA of video RAM or GROM
+REALROM sample.port 689e port: sound list at >3D36 of video RAM or GROM
+REALROM sample.port 68e0 port: video RAM address >1F3C, read
+REALROM sample.port 691e port: sound list at >3C94 of video RAM or GROM
 REALROM sample.port 6966 port: sound list at >3CEC of video RAM or GROM
 REALROM sample.port 6a08 port: sound list at >3E0A of video RAM or GROM
 REALROM sample.port 6a98 port: video RAM address >1F0C, read
