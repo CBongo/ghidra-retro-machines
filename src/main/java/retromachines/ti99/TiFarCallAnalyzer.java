@@ -16,6 +16,7 @@
 package retromachines.ti99;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -87,6 +88,7 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 		TiFarCall.Rom rom = (page, address) -> page < 0 && pages.switched(address) ? -1
 				: TiPages.words(program, TiPages.space(program, Math.max(page, 0))).applyAsInt(address);
 		Map<Instruction, TiFarCall.Result> calls = new LinkedHashMap<>();
+		Map<Integer, Map<Integer, Integer>> cells = new HashMap<>();
 		for (Instruction call : listing.getInstructions(set, true)) {
 			monitor.checkCancelled();
 			int at = (int) call.getAddress().getOffset();
@@ -100,7 +102,8 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 			if (routine < 0 || !TiFarCall.isRom(routine)) {
 				continue;
 			}
-			TiFarCall.Result r = TiFarCall.of(pages, rom, page, at + 4, routine & 0xFFFE);
+			TiFarCall.Result r = TiFarCall.of(pages, rom, page, at + 4, routine & 0xFFFE,
+				cells.computeIfAbsent(page, p -> TiFarCall.pageCells(pages, rom, p)));
 			if (r != null && TmsCode.at(TiPages.words(program, TiPages.space(program, r.page())), r.target()) != null) {
 				calls.put(call, r);
 			}

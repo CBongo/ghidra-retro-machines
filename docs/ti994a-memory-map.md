@@ -350,7 +350,7 @@ overlays `CART_PAGE_B1` and up, made by the loader. When every page has the same
 - **The routine that switches is in both pages**, or in the 4K that does not change. Extended BASIC, Strike
   Three, Barrage, Micro Pinball II. The store gets a comment, and the code stays in one piece.
 - **The page address is in RAM** and the store goes through it. Pac-Man, Ms. Pac-Man, Donkey Kong, Moon
-  Patrol. Not followed yet.
+  Patrol. All four do it in a far-call routine, see the next section.
 
 Where all 8K switches, code is always in a page itself, so its page is known. Where only >7000-7FFF
 does (`paged12k`), `TiBankingAnalyzer` tracks the page along the flow and sends calls and
@@ -367,6 +367,12 @@ the address (Barrage, Micro Pinball II), the second of two words is (Micro Tenni
 `TiFarCallAnalyzer` gives the call the routine in the other page as its target, makes the words data and
 goes on after them. Barrage goes from 32 to 2512 instructions. An address that is in a register before the call
 is not found, nor is one behind a condition.
+
+Pac-Man, Ms. Pac-Man, Donkey Kong and Moon Patrol keep the address that selects the current page in a RAM word
+(>83BE, >8304 or >8300). Their routine flips it with `XOR` and stores through it (`grm-1.12.32`). The
+start-up code of each page sets the word to its own page, `LI R0,>6022 / MOV R0,@>8304`, so
+`TiFarCall.pageCells` finds the word and its value in the ROM, and the run starts with it. Pac-Man goes from 1784
+to 2623 instructions.
 
 ### As built: BASIC programs (`grm-1.12.17`)
 

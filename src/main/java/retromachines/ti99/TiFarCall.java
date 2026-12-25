@@ -27,6 +27,9 @@ import java.util.Map;
  * address in a {@code B @x} that it writes to RAM (Junkman Junior). So the routine is run, with the
  * registers and memory that are not known left open. It ends at the first jump to a computed address.
  * Anything that depends on what is not known gives no answer.
+ * <p>
+ * One thing in RAM is known: the address of the current page, when a cartridge keeps it there and
+ * switches with a store through it (Pac-Man, Donkey Kong; bead grm-1.12.32), see {@link #pageCells}.
  */
 final class TiFarCall {
 
@@ -58,13 +61,39 @@ final class TiFarCall {
 	private int page;
 	private int used;
 
-	private TiFarCall(TiPages pages, Rom rom, int page, int after) {
+	private TiFarCall(TiPages pages, Rom rom, int page, int after, Map<Integer, Integer> cells) {
 		this.pages = pages;
 		this.rom = rom;
 		this.page = page;
 		this.after = after;
 		Arrays.fill(registers, UNKNOWN);
 		registers[LINK] = after;
+		ram.putAll(cells);
+	}
+
+	/**
+	 * The RAM cells that hold the address which selects {@code page} while that page is selected, with
+	 * that address. The start-up code of each page sets them: {@code LI R0,>6022 / MOV R0,@>8304}.
+	 */
+	static Map<Integer, Integer> pageCells(TiPages pages, Rom rom, int page) {
+		Map<Integer, Integer> cells = new HashMap<>();
+		if (page < 0) {
+			return cells;
+		}
+		int end = TiCartridge.BASE + TiCartridge.PAGE - 6;
+		for (int a = TiCartridge.BASE; a <= end; a += 2) {
+			int load = rom.word(page, a);
+			if ((load & 0xFFF0) != 0x0200) {
+				continue;
+			}
+			int address = rom.word(page, a + 2);
+			int cell = rom.word(page, a + 6);
+			if (rom.word(page, a + 4) == (0xC800 | (load & 15)) && isRom(address) && !isRom(cell) && cell >= 0 &&
+				pages.selectedBy(address) == page) {
+				cells.put(cell & 0xFFFE, address);
+			}
+		}
+		return cells;
 	}
 
 	/**
@@ -73,10 +102,11 @@ final class TiFarCall {
 	 * @param page the page that the call and the routine are in, or -1 when they are in the half that all
 	 *            pages share, and {@code rom} then has no word for the other half
 	 * @param after the address after the {@code BL}
+	 * @param cells the RAM words that are known, from {@link #pageCells}
 	 * @return null when the routine does not go to another page, or that cannot be found out
 	 */
-	static Result of(TiPages pages, Rom rom, int page, int after, int routine) {
-		Result r = new TiFarCall(pages, rom, page, after).run(routine);
+	static Result of(TiPages pages, Rom rom, int page, int after, int routine, Map<Integer, Integer> cells) {
+		Result r = new TiFarCall(pages, rom, page, after, cells).run(routine);
 		return r == null || r.page() == page || !pages.switched(r.target()) || (r.target() & 1) != 0 ? null : r;
 	}
 
@@ -162,6 +192,12 @@ final class TiFarCall {
 			}
 			return store(d, to, (move || add || subtract) && d.size() == 2 ? value : UNKNOWN);
 		}
+		if (op >> 10 == 0xA) { // XOR
+			int r = op >> 6 & 15;
+			int v = c.source().mode() == 0 ? registers[c.source().register()] : readAt(address(c.source()));
+			registers[r] = v < 0 || registers[r] < 0 ? UNKNOWN : v ^ registers[r];
+			return true;
+		}
 		if (op >= 0x0800 && op < 0x0C00) { // SRA, SRL, SLA, SRC
 			int n = op >> 4 & 15;
 			int r = op & 15;
@@ -177,6 +213,7 @@ final class TiFarCall {
 			int v = o.mode() == 0 ? registers[o.register()] : o.read() ? readAt(to) : UNKNOWN;
 			int result = switch (op >> 6) {
 				case 0x13 -> 0; // CLR
+				case 0x14 -> v < 0 ? UNKNOWN : -v & 0xFFFF; // NEG
 				case 0x1C -> 0xFFFF; // SETO
 				case 0x16 -> plus(v, 1);
 				case 0x17 -> plus(v, 2);

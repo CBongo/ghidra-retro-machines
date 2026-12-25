@@ -36,7 +36,8 @@ public class TiFarCallTest {
 		}
 		System.arraycopy(words, 0, pages[0], 0x82, words.length);
 		System.arraycopy(table1, 0, pages[1], 0x180, table1.length);
-		return TiFarCall.of(TWO, (page, a) -> pages[page][(a - 0x6000) / 2], 0, 0x6104, 0x6200);
+		TiFarCall.Rom rom = (page, a) -> pages[page][(a - 0x6000) / 2];
+		return TiFarCall.of(TWO, rom, 0, 0x6104, 0x6200, TiFarCall.pageCells(TWO, rom, 0));
 	}
 
 	private static final int[] NONE = {};
@@ -69,6 +70,19 @@ public class TiFarCallTest {
 	public void aJumpWrittenToRam() {
 		assertEquals(new TiFarCall.Result(1, 0x7658, 2), call(new int[] { 0x7658 }, NONE, 0xC83B, 0x83EA, 0x04E0,
 			0x6002, 0xC820, 0x6220, 0x83E8, 0x0460, 0x83E8, 0, 0, 0, 0, 0, 0, 0, 0x0460));
+	}
+
+	/** Pac-Man: MOV *R11+,R12 / NEG R11 / flips the page address in >83BE, and stores through it. */
+	@Test
+	public void thePageAddressIsInRam() {
+		int[] code = { 0xC33B, 0x050B, 0xC020, 0x83BE, 0x2820, 0x6220, 0xC800, 0x83BE, 0xD420, 0x6220, 0x045C, 0, 0,
+			0, 0, 0, 0x0002 };
+		assertNull(call(new int[] { 0x7000 }, NONE, code));
+		// LI R0,>601C / MOV R0,@>83BE
+		assertEquals(new TiFarCall.Result(1, 0x7000, 2),
+			call(new int[] { 0x7000, 0x0200, 0x601C, 0xC800, 0x83BE }, NONE, code));
+		// >601E is page 1, so the cell is not that of page 0.
+		assertNull(call(new int[] { 0x7000, 0x0200, 0x601E, 0xC800, 0x83BE }, NONE, code));
 	}
 
 	@Test

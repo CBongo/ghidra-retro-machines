@@ -1,0 +1,136 @@
+=== REALROM BEGIN ===
+REALROM program ti_pacman.c
+REALROM sha256 d66e0903032c9df72970bd0902307fe3b5ef538e416f8a0cd0481fe2ae2974d1
+REALROM map machines/ti994a-paged16k.map
+REALROM cartridge raw dump, and page 1 from b261be1b.rom; 2 pages; page 0 program "PAC-MAN" >6052; page 1 program "PAC-MAN" >6086
+REALROM handlers -
+REALROM block CARD_ROM 4000-5fff overlay=false file=false
+REALROM block CART_PAGE_B1 6000-7fff overlay=true file=true
+REALROM block CART_ROM 6000-7fff overlay=false file=true
+REALROM block CONSOLE_ROM 0000-1fff overlay=false file=false
+REALROM block GROM_READ_PORT 9800-9bff overlay=false file=false
+REALROM block GROM_WRITE_PORT 9c00-9fff overlay=false file=false
+REALROM block HIGH_RAM a000-ffff overlay=false file=false
+REALROM block LOW_RAM 2000-3fff overlay=false file=false
+REALROM block SCRATCHPAD 8300-83ff overlay=false file=false
+REALROM block SCRATCHPAD_MIRROR 8000-82ff overlay=false file=false
+REALROM block SOUND_PORT 8400-87ff overlay=false file=false
+REALROM block SPEECH_READ_PORT 9000-93ff overlay=false file=false
+REALROM block SPEECH_WRITE_PORT 9400-97ff overlay=false file=false
+REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
+REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
+REALROM count blocks.total 15
+REALROM count instructions 2623
+REALROM count functions 98
+REALROM count loaded.bytes 16384
+REALROM count loaded.undefinedBytes 7521
+REALROM count inlineCalls 79
+REALROM count workspace.8350 65
+REALROM count workspace.83E0 3
+REALROM count workspace.unknown 30
+REALROM count convention.unknown 98
+REALROM count marks.wsAlt 2
+REALROM count ports.sound 2
+REALROM count ports.video 25
+REALROM count pageFlows 26
+REALROM count errors 1
+REALROM count warnings 0
+REALROM count symbols 52
+REALROM sample.entry 6052 PAC_MAN
+REALROM sample.entry 6086 PAC_MAN
+REALROM sample.port 609e port: video register 0 = >02, mode, external video
+REALROM sample.port 60a4 port: video register 1 = >82, mode, screen on, interrupt, sprite size
+REALROM sample.port 60aa port: video register 2 = >06, screen table at >1800
+REALROM sample.port 60b0 port: video register 3 = >FF, color table at >3FC0
+REALROM sample.port 60b6 port: video register 4 = >03, pattern table at >1800
+REALROM sample.port 60bc port: video register 1 = >E2, mode, screen on, interrupt, sprite size
+REALROM sample.port 60bc port: video register 5 = >3E, sprite attribute table at >1F00
+REALROM sample.port 60c2 port: video register 6 = >03, sprite pattern table at >1800
+REALROM sample.port 60c8 port: video register 7 = >01, text and backdrop color
+REALROM sample.port 60d2 port: video RAM address >1800, write
+REALROM sample.port 60f0 port: video register 1 = >E2, mode, screen on, interrupt, sprite size
+REALROM sample.port 6112 port: video RAM address >1A1F, write
+REALROM sample.port 6120 port: video RAM address >1A3F, write
+REALROM sample.port 6136 port: video RAM address >3800, write
+REALROM sample.port 6214 port: video register 1 = >82, mode, screen on, interrupt, sprite size
+REALROM sample.port 6294 port: video register 1 = >82, mode, screen on, interrupt, sprite size
+REALROM sample.port 6644 port: video RAM address >1F10, read
+REALROM sample.port 6660 port: video RAM address >1F10, write
+REALROM sample.port 6760 port: video RAM address >0000, write
+REALROM sample.port 67c0 port: video RAM address >2000, write
+REALROM sample.port 6b5c port: video register 1 = >82, mode, screen on, interrupt, sprite size
+REALROM sample.port 6b64 port: video register 1 = >E2, mode, screen on, interrupt, sprite size
+REALROM sample.port 6b94 port: video register 1 = >82, mode, screen on, interrupt, sprite size
+REALROM sample.port 6bde port: video RAM address >2630, write
+REALROM sample.port 6cf0 port: sound list at >3800 of video RAM or GROM
+REALROM sample.port 7430 port: video register 1 = >E2, mode, screen on, interrupt, sprite size
+REALROM sample.port 7e44 port: sound list at >3800 of video RAM or GROM
+REALROM sample.pageFlow 607a CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::605e
+REALROM sample.pageFlow 6080 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6046
+REALROM sample.pageFlow 6086 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::606a
+REALROM sample.pageFlow 60cc CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6062
+REALROM sample.pageFlow 6160 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6062
+REALROM sample.pageFlow 629a CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::606e
+REALROM sample.pageFlow 6326 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6062
+REALROM sample.pageFlow 644c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::607a
+REALROM sample.pageFlow 646c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 64bc CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::607e
+REALROM sample.pageFlow 658c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 65ce CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 669c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 69f0 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::604e
+REALROM sample.pageFlow 6a9c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6082
+REALROM sample.pageFlow 6b8c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 6d7c CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6076
+REALROM sample.pageFlow 6e60 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6066
+REALROM sample.pageFlow 71f6 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6052
+REALROM sample.pageFlow 726e CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6072
+REALROM sample.pageFlow 7368 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::604a
+REALROM sample.pageFlow CART_PAGE_B1::6144 CALL_OVERRIDE_UNCONDITIONAL 6046
+REALROM sample.pageFlow CART_PAGE_B1::660c CALL_OVERRIDE_UNCONDITIONAL 604a
+REALROM sample.pageFlow CART_PAGE_B1::6a60 UNCONDITIONAL_CALL 000e
+REALROM sample.pageFlow CART_PAGE_B1::6a8c CALL_OVERRIDE_UNCONDITIONAL 604e
+REALROM sample.pageFlow CART_PAGE_B1::6acc UNCONDITIONAL_CALL 000e
+REALROM sample.error 7020 [Bad Instruction] Failed to disassemble at 7020 due to conflicting instruction at 7022 (flow from 701c)
+REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
+REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
+REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
+REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
+REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
+REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
+REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
+REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
+REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
+REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
+REALROM sample.symbol 6052 PAC_MAN IMPORTED primary=true
+REALROM sample.symbol 6086 PAC_MAN IMPORTED primary=true
+REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
+REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
+REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
+REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
+REALROM sample.symbol 8375 KEY_CODE IMPORTED primary=true
+REALROM sample.symbol 8376 JOY_Y IMPORTED primary=true
+REALROM sample.symbol 8377 JOY_X IMPORTED primary=true
+REALROM sample.symbol 8378 RANDOM_NUMBER IMPORTED primary=true
+REALROM sample.symbol 8379 VDP_TIMER IMPORTED primary=true
+REALROM sample.symbol 837a SPRITES_MOVING IMPORTED primary=true
+REALROM sample.symbol 837b VDP_STATUS_COPY IMPORTED primary=true
+REALROM sample.symbol 837c GPL_STATUS IMPORTED primary=true
+REALROM sample.symbol 837d SCREEN_CHAR IMPORTED primary=true
+REALROM sample.symbol 837e SCREEN_ROW IMPORTED primary=true
+REALROM sample.symbol 837f SCREEN_COLUMN IMPORTED primary=true
+REALROM sample.symbol 83c0 RANDOM_SEED IMPORTED primary=true
+REALROM sample.symbol 83c2 INT_FLAGS IMPORTED primary=true
+REALROM sample.symbol 83c4 USER_INT_HOOK IMPORTED primary=true
+REALROM sample.symbol 83c6 KEY_DEBOUNCE IMPORTED primary=true
+REALROM sample.symbol 83cc SOUND_LIST IMPORTED primary=true
+REALROM sample.symbol 83ce SOUND_COUNT IMPORTED primary=true
+REALROM sample.symbol 83d0 SEARCH_CRU IMPORTED primary=true
+REALROM sample.symbol 83d2 SEARCH_ENTRY IMPORTED primary=true
+REALROM sample.symbol 83d4 VDP_R1_COPY IMPORTED primary=true
+REALROM sample.symbol 83d6 SCREEN_TIMEOUT IMPORTED primary=true
+REALROM sample.symbol 83d8 SCAN_RETURN IMPORTED primary=true
+REALROM sample.symbol 83e0 GPLWS IMPORTED primary=true
+REALROM sample.symbol 8400 SOUND IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 52
+=== REALROM END ===
