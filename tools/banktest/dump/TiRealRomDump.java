@@ -162,10 +162,12 @@ public class TiRealRomDump extends GhidraScript {
 		}
 		println("REALROM count errors " + errors.size());
 		println("REALROM count warnings " + warnings.size());
+		println("REALROM count texts " + texts().size());
 		println("REALROM count symbols " + symbols.size());
 		out.emitSample("sample.entry", entries, SAMPLE);
 		out.emitSample("sample.port", ports, SAMPLE);
 		out.emitSample("sample.pageFlow", pageFlows, SAMPLE);
+		out.emitSample("sample.text", texts(), SAMPLE);
 		out.emitSample("sample.pab", comments("PAB: "), SAMPLE);
 		out.emitSample("sample.link", comments("link: "), SAMPLE);
 		out.emitSample("sample.error", errors, SAMPLE);
@@ -207,6 +209,17 @@ public class TiRealRomDump extends GhidraScript {
 			String eol = cu.getComment(CommentType.EOL);
 			if (eol != null && eol.contains(marker)) {
 				found.add(fmt(cu.getMinAddress()) + " " + eol);
+			}
+		}
+		return found;
+	}
+
+	/** Where text is typed, as what and how long; never the text (grm-1.12.16). */
+	private List<String> texts() {
+		List<String> found = new ArrayList<>();
+		for (var d : currentProgram.getListing().getDefinedData(true)) {
+			if (d.hasStringValue()) {
+				found.add(fmt(d.getMinAddress()) + " " + d.getDataType().getName() + " " + d.getLength());
 			}
 		}
 		return found;

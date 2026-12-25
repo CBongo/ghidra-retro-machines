@@ -36,6 +36,7 @@ REALROM count ports.video 9
 REALROM count pageFlows 10
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 1
 REALROM count symbols 128
 REALROM sample.entry 6050 XML_8E
 REALROM sample.entry 6070 XML_73
@@ -92,6 +93,7 @@ REALROM sample.pageFlow CART_PAGE_B1::7caa UNCONDITIONAL_CALL 610e
 REALROM sample.pageFlow CART_PAGE_B1::7cb4 UNCONDITIONAL_CALL 6fba
 REALROM sample.pageFlow CART_PAGE_B1::7e00 UNCONDITIONAL_CALL 6fe2
 REALROM sample.pageFlow CART_PAGE_B1::7fac UNCONDITIONAL_CALL 6fba
+REALROM sample.text 616d string 27
 REALROM sample.symbol 6050 XML_8E IMPORTED primary=true
 REALROM sample.symbol 6070 XML_73 IMPORTED primary=true
 REALROM sample.symbol 6076 XML_7F IMPORTED primary=true

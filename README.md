@@ -315,8 +315,9 @@ Open epics, in no strict order:
   binary load file (`.xex`) loader, `$D301` bank tracking and `.atr` disk images ship. Stock Atari BASIC is not a Microsoft
   BASIC, so it needs its own line walker; the shared BASIC layer planned for CBM and Applesoft
   (`grm-1.10.30`) keeps the walker separate from the reporting so Atari can reuse the latter.
-- **TI-99/4A** (`grm-1.12`): started. The TMS9900 and GPL languages and loaders for
-  cartridge ROM and GROM, program files and disk images ship; next is TI BASIC.
+- **TI-99/4A** (`grm-1.12`): in progress. The TMS9900 and GPL languages, loaders for cartridge ROM
+  and GROM, program files, TI BASIC programs and disk images, and text detection (charset
+  `x-ti-basic-screen` for BASIC's screen codes) ship; next are checks against independent tools.
 - **Apple II completion** (`grm-1.10`): Applesoft detokenizing, the remaining soft-switch
   cases, then the IIgs.
 - **Board-level banking** (`grm-5tl`, `grm-mej`): deferred bank requests (a bank number

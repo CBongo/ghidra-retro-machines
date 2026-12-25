@@ -24,8 +24,10 @@ import java.util.HexFormat;
 
 import org.junit.Test;
 
+import generic.test.AbstractGenericTest;
+
 /** Constant file control blocks and the names of console routines (bead grm-1.12.14). */
-public class TiPabTest {
+public class TiPabTest extends AbstractGenericTest { // the descriptors need its Application
 
 	private static TiPab at(String header, String name) {
 		String text = HexFormat.of().formatHex(name.getBytes(java.nio.charset.StandardCharsets.US_ASCII));

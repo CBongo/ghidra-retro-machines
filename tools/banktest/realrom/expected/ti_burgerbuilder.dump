@@ -22,7 +22,7 @@ REALROM count blocks.total 14
 REALROM count instructions 1337
 REALROM count functions 33
 REALROM count loaded.bytes 8192
-REALROM count loaded.undefinedBytes 2942
+REALROM count loaded.undefinedBytes 2747
 REALROM count inlineCalls 0
 REALROM count workspace.8300 6
 REALROM count workspace.8320 13
@@ -36,6 +36,7 @@ REALROM count ports.sound 9
 REALROM count ports.video 89
 REALROM count errors 0
 REALROM count warnings 1
+REALROM count texts 19
 REALROM count symbols 69
 REALROM sample.entry 601e BURGER_BUILDER
 REALROM sample.port 6be8 port: video register 0 = >00, mode, external video
@@ -136,6 +137,25 @@ REALROM sample.port 7e04 port: video RAM address >02E7, write
 REALROM sample.port 7e20 port: video RAM address >0318, write
 REALROM sample.port 7e48 port: video RAM address >1820, read
 REALROM sample.port 7e70 port: video RAM address >1800, read
+REALROM sample.text 68ec string 4
+REALROM sample.text 68f0 string 5
+REALROM sample.text 68f8 string 14
+REALROM sample.text 6906 string 6
+REALROM sample.text 690c string 27
+REALROM sample.text 6938 string 8
+REALROM sample.text 6a83 PascalString255 16
+REALROM sample.text 6aab PascalString255 23
+REALROM sample.text 6ac3 PascalString255 26
+REALROM sample.text 6ae0 PascalString255 25
+REALROM sample.text 6afa PascalString255 23
+REALROM sample.text 6b12 PascalString255 10
+REALROM sample.text 6b1d PascalString255 23
+REALROM sample.text 6b35 PascalString255 17
+REALROM sample.text 6b47 PascalString255 10
+REALROM sample.text 6b52 PascalString255 21
+REALROM sample.text 6b68 PascalString255 9
+REALROM sample.text 6b72 PascalString255 17
+REALROM sample.text 6b84 PascalString255 26
 REALROM sample.warn 6fd8 [Bad Instruction] Disassembly not permitted within uninitialized memory block (flow from 6fd8)
 REALROM sample.symbol 601e BURGER_BUILDER IMPORTED primary=true
 === REALROM END ===

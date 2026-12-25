@@ -65,7 +65,7 @@ import retromachines.support.AnalyzerLog;
  * Where a value is not constant there is no comment.
  * <p>
  * Most programs give the address to a small routine. So a call is followed into the routine with what
- * is known at the call, and gets the comment itself (bead grm-1.12.24).
+ * is known at the call, and gets the comment itself (bead grm-1.12.24). Text that a call is given is typed.
  */
 public class TmsPortsAnalyzer extends AbstractAnalyzer {
 
@@ -109,9 +109,10 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		Map<Address, String> found = new HashMap<>();
 		Map<Address, List<Access>> calls = new HashMap<>();
 		Map<Address, Address> hooks = new TreeMap<>();
+		Map<Address, Integer> texts = new TreeMap<>();
 		for (TmsWorkspaces.Routine r : spaces.routines()) {
 			monitor.checkCancelled();
-			new Follow(program, r, bits, found, calls, hooks).run(monitor);
+			new Follow(program, r, bits, found, calls, hooks, texts).run(monitor);
 		}
 		Map<Address, String> atCalls = new HashMap<>();
 		calls.forEach((at, accesses) -> {
@@ -143,6 +144,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		for (Map.Entry<Address, Address> e : hooks.entrySet()) {
 			seed(program, e.getKey(), e.getValue(), monitor);
 		}
+		texts.forEach((at, length) -> TiStringAnalyzer.ofLength(program, at, length));
 		if (comments > 0) {
 			AnalyzerLog.info(this, comments + " constant port access(es) have a comment");
 		}
@@ -282,18 +284,21 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		private final Map<Address, String> found;
 		private final Map<Address, List<Access>> calls;
 		private final Map<Address, Address> hooks;
+		/** The bytes that calls were given in R1, and how many in R2. */
+		private final Map<Address, Integer> texts;
 		/** What the last {@link #plain} instruction stored in the interrupt hook, or not above 0. */
 		private int hook;
 
 		Follow(Program program, TmsWorkspaces.Routine routine, Map<Integer, String> bits,
 				Map<Address, String> found, Map<Address, List<Access>> calls,
-				Map<Address, Address> hooks) {
+				Map<Address, Address> hooks, Map<Address, Integer> texts) {
 			this.program = program;
 			this.routine = routine;
 			this.bits = bits;
 			this.found = found;
 			this.calls = calls;
 			this.hooks = hooks;
+			this.texts = texts;
 		}
 
 		void run(TaskMonitor monitor) throws CancelledException {
@@ -321,6 +326,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 			}
 			// Only now are the states final: a loop can take back what its first pass knew.
 			before.forEach((at, state) -> {
+				text(at, state.values);
 				List<Access> inside = new ArrayList<>();
 				String text = step(program.getListing().getInstructionAt(at), state.copy(), inside);
 				if (hook > 0 && inside.isEmpty()) {
@@ -333,6 +339,19 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 					found.put(at, text);
 				}
 			});
+		}
+
+		/**
+		 * VMBW and its like take the address of the bytes in R1 and their number in R2. Whether they are text is
+		 * for {@link TiText} to say (bead grm-1.12.16).
+		 */
+		private void text(Address at, TmsConstants values) {
+			Instruction ins = program.getListing().getInstructionAt(at);
+			int from = values.register(1);
+			int length = values.register(2);
+			if (ins.getFlowType().isCall() && from > 0 && length > 0 && length <= TiText.LONGEST) {
+				texts.putIfAbsent(at.getNewAddress(from), length);
+			}
 		}
 
 		private void reach(Address to, State now) {

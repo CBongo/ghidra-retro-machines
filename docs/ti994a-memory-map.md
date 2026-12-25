@@ -324,6 +324,23 @@ each address was checked in the console's ROM and GROM.
   them: 308 in 932 programs from disks, 73 in 198 GROMs, 15 in 163 ROMs. A block that the program builds, or one whose
   name is typed in, is not found.
 
+### As built: text (`grm-1.12.16`)
+
+- **Two forms:** ASCII, and ASCII + >60, which is how TI BASIC and Extended BASIC keep characters on the screen (charset
+  `x-ti-basic-screen`, types `TiScreenString` and `TiScreenPascalString`). The two have no byte in common. Small letters
+  are shown as small capitals; the listing shows them as they are.
+- **Evidence:** graphics often read as letters, and TI text seldom ends in a 0, so something must give the length:
+  - the text of a GPL `HTEXT` or `VTEXT`; ASCII is accepted as it is, the other form must read as words;
+  - what a GPL `MOVE` copies from a constant GROM address, when the count is constant too;
+  - a byte with the length before the text;
+  - R1 and R2 at a `BL` or `BLWP`, when they are constant (`TmsPortsAnalyzer`): VMBW takes the address and count there.
+- **Words:** except in `HTEXT`, three letters in a row, a vowel, and three quarters letters or digits. In the higher form
+  also only capitals, and no four codes in order: games draw pictures with those.
+- In 174 GROMs this and Ghidra's own search type some 12,600 texts, in 91 cartridge ROMs 510 and in 70 programs from
+  disks 950, and the code found stays the same.
+- **Not found:** a table of texts of one length, and text whose address or length is computed or stands in words after
+  the call.
+
 ## 5. Cartridge ROM pages **[hw]**
 
 | MAME type | Entries | Pages |

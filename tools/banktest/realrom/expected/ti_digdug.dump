@@ -23,7 +23,7 @@ REALROM count blocks.total 15
 REALROM count instructions 1950
 REALROM count functions 84
 REALROM count loaded.bytes 16384
-REALROM count loaded.undefinedBytes 10012
+REALROM count loaded.undefinedBytes 9996
 REALROM count inlineCalls 0
 REALROM count workspace.8300 67
 REALROM count workspace.83E0 4
@@ -35,6 +35,7 @@ REALROM count ports.video 13
 REALROM count pageFlows 2
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 2
 REALROM count symbols 70
 REALROM sample.entry 602e DIG_DUG
 REALROM sample.entry 603c DIG_DUG
@@ -60,6 +61,8 @@ REALROM sample.port 6c80 port: sound: tone 3 off
 REALROM sample.port 6c86 port: sound: white noise, rate of tone 3
 REALROM sample.pageFlow 6020 CALL_OVERRIDE_UNCONDITIONAL CART_PAGE_B1::6024
 REALROM sample.pageFlow CART_PAGE_B1::602a CALL_OVERRIDE_UNCONDITIONAL 602e
+REALROM sample.text 6014 PascalString255 8
+REALROM sample.text 6014 PascalString255 8
 REALROM sample.symbol 602e DIG_DUG IMPORTED primary=true
 REALROM sample.symbol 603c DIG_DUG IMPORTED primary=true
 === REALROM END ===

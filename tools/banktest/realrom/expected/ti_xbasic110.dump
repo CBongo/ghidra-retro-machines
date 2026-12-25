@@ -32,6 +32,7 @@ REALROM count ports.CRU 4
 REALROM count ports.video 9
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 1
 REALROM count symbols 128
 REALROM sample.entry 6050 XML_8E
 REALROM sample.entry 6070 XML_73
@@ -78,6 +79,7 @@ REALROM sample.port 7932 port: video RAM address >0376, write
 REALROM sample.port 7afa port: video RAM address >02E0, write
 REALROM sample.port 7ca8 port: video RAM address >0392, read
 REALROM sample.port 7d6e port: video RAM address >03B7, write
+REALROM sample.text 616d string 27
 REALROM sample.symbol 6050 XML_8E IMPORTED primary=true
 REALROM sample.symbol 6070 XML_73 IMPORTED primary=true
 REALROM sample.symbol 6076 XML_7F IMPORTED primary=true

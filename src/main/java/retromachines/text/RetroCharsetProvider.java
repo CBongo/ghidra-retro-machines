@@ -129,6 +129,7 @@ public final class RetroCharsetProvider extends CharsetProvider {
 			registerIfBuildable(all, byLowerName, AtariCharsets::atascii);
 			registerIfBuildable(all, byLowerName, AtariCharsets::screen);
 			registerIfBuildable(all, byLowerName, AtariCharsets::colorScreen);
+			registerIfBuildable(all, byLowerName, TiCharsets::basicScreen);
 
 			return new Registry(Collections.unmodifiableList(all),
 				Collections.unmodifiableMap(byLowerName));

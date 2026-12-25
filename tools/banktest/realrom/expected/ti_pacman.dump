@@ -23,7 +23,7 @@ REALROM count blocks.total 15
 REALROM count instructions 2623
 REALROM count functions 110
 REALROM count loaded.bytes 16384
-REALROM count loaded.undefinedBytes 7521
+REALROM count loaded.undefinedBytes 7505
 REALROM count inlineCalls 79
 REALROM count workspace.8350 65
 REALROM count workspace.83E0 2
@@ -35,6 +35,7 @@ REALROM count ports.video 25
 REALROM count pageFlows 26
 REALROM count errors 1
 REALROM count warnings 0
+REALROM count texts 4
 REALROM count symbols 70
 REALROM sample.entry 6052 PAC_MAN
 REALROM sample.entry 6086 PAC_MAN
@@ -91,6 +92,10 @@ REALROM sample.pageFlow CART_PAGE_B1::660c CALL_OVERRIDE_UNCONDITIONAL 604a
 REALROM sample.pageFlow CART_PAGE_B1::6a60 UNCONDITIONAL_CALL 000e
 REALROM sample.pageFlow CART_PAGE_B1::6a8c CALL_OVERRIDE_UNCONDITIONAL 604e
 REALROM sample.pageFlow CART_PAGE_B1::6acc UNCONDITIONAL_CALL 000e
+REALROM sample.text 6014 PascalString255 8
+REALROM sample.text 7fe7 string 21
+REALROM sample.text 6014 PascalString255 8
+REALROM sample.text 6fea string 18
 REALROM sample.error 7020 [Bad Instruction] Failed to disassemble at 7020 due to conflicting instruction at 7022 (flow from 701c)
 REALROM sample.symbol 6052 PAC_MAN IMPORTED primary=true
 REALROM sample.symbol 6086 PAC_MAN IMPORTED primary=true

@@ -25,14 +25,18 @@ REALROM count blocks.total 18
 REALROM count instructions 388
 REALROM count functions 36
 REALROM count loaded.bytes 24576
-REALROM count loaded.undefinedBytes 22970
+REALROM count loaded.undefinedBytes 22914
 REALROM count argumentCalls 0
 REALROM count argumentBytes 0
 REALROM count cases 0
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 3
 REALROM count symbols 93
 REALROM sample.entry 601d PARSEC
 REALROM sample.xml 2x xml: machine code at the address in >6010
+REALROM sample.text 604b string 11
+REALROM sample.text 605d string 22
+REALROM sample.text 6084 string 23
 REALROM sample.symbol 601d PARSEC IMPORTED primary=true
 === REALROM END ===

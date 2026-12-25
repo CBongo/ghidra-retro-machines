@@ -25,14 +25,16 @@ REALROM count blocks.total 18
 REALROM count instructions 49
 REALROM count functions 25
 REALROM count loaded.bytes 38912
-REALROM count loaded.undefinedBytes 38772
+REALROM count loaded.undefinedBytes 38754
 REALROM count argumentCalls 0
 REALROM count argumentBytes 0
 REALROM count cases 0
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 1
 REALROM count symbols 93
 REALROM sample.entry e022 PARKER_BROTHERS_GAME
 REALROM sample.xml 1x xml: machine code at the address in >8300
+REALROM sample.text e047 string 18
 REALROM sample.symbol e022 PARKER_BROTHERS_GAME IMPORTED primary=true
 === REALROM END ===

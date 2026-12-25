@@ -23,7 +23,7 @@ REALROM count blocks.total 15
 REALROM count instructions 3389
 REALROM count functions 163
 REALROM count loaded.bytes 16384
-REALROM count loaded.undefinedBytes 5391
+REALROM count loaded.undefinedBytes 5382
 REALROM count inlineCalls 31
 REALROM count workspace.8380 62
 REALROM count workspace.83E0 1
@@ -37,6 +37,7 @@ REALROM count ports.video 101
 REALROM count pageFlows 24
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 4
 REALROM count symbols 70
 REALROM sample.entry 6022 COMPUTER_WAR
 REALROM sample.entry 6022 COMPUTER_WAR
@@ -165,5 +166,9 @@ REALROM sample.pageFlow CART_PAGE_B1::6022 CALL_OVERRIDE_UNCONDITIONAL 6028
 REALROM sample.pageFlow CART_PAGE_B1::60ec CALL_OVERRIDE_UNCONDITIONAL 60f2
 REALROM sample.pageFlow CART_PAGE_B1::6100 CALL_OVERRIDE_UNCONDITIONAL 6106
 REALROM sample.pageFlow CART_PAGE_B1::6114 CALL_OVERRIDE_UNCONDITIONAL 611a
+REALROM sample.text 6014 PascalString255 13
+REALROM sample.text 635a string 5
+REALROM sample.text 6364 string 4
+REALROM sample.text 6014 PascalString255 13
 REALROM sample.symbol 6022 COMPUTER_WAR IMPORTED primary=true
 === REALROM END ===

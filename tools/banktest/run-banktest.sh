@@ -1294,6 +1294,8 @@ if selected ti-loader; then
 	run_one titable "$WORK/ti/titable.c" TiCartridgeLoader
 	run_one tiinline "$WORK/ti/tiinline.bin" TiCartridgeLoader  # grm-1.12.23
 	run_one tilinks "$WORK/ti/tilinks.bin" TiCartridgeLoader  # grm-1.12.14
+	run_one titext "$WORK/ti/titext.bin" TiCartridgeLoader  # grm-1.12.16
+	run_one tigtext "$WORK/ti/tigtext.g" TiGromLoader  # grm-1.12.16
 	run_one tiwork "$WORK/ti/tiwork.bin" TiCartridgeLoader  # grm-1.12.11
 	run_one tiports "$WORK/ti/tiports.bin" TiCartridgeLoader  # grm-1.12.13
 	run_one tihelper "$WORK/ti/tihelper.bin" TiCartridgeLoader  # grm-1.12.24

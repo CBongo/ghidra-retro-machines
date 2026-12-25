@@ -1,0 +1,71 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.data;
+
+import ghidra.program.model.data.AbstractStringDataType;
+import ghidra.program.model.data.CharDataType;
+import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.DataTypeManager;
+import ghidra.program.model.data.StringLayoutEnum;
+
+/**
+ * Text after a byte with its length as TI BASIC keeps it on the TI-99/4A's screen, in the {@code x-ti-basic-screen}
+ * charset (bead grm-1.12.16).
+ */
+public class TiScreenPascalStringDataType extends AbstractStringDataType {
+
+	/** Shared built-in instance used by Ghidra's data-type registration. */
+	public static final TiScreenPascalStringDataType dataType = new TiScreenPascalStringDataType();
+
+	/** Creates the built-in data type without a data-type manager. */
+	public TiScreenPascalStringDataType() {
+		this(null);
+	}
+
+	/**
+	 * Creates this data type associated with the supplied manager.
+	 *
+	 * @param dtm the data-type manager, or {@code null} for an unmanaged instance
+	 */
+	public TiScreenPascalStringDataType(DataTypeManager dtm) {
+		super("TiScreenPascalString", // data type name
+			"tiscreen-p", // mnemonic
+			"TISCREEN", // default label
+			"TSTR", // default label prefix
+			"ts", // default abbrev label prefix
+			"Text as TI BASIC keeps it on the screen: ASCII + 60h (length in the first byte)", // description
+			"x-ti-basic-screen", // charset
+			CharDataType.dataType, // replacement data type
+			StringLayoutEnum.PASCAL_255, // StringLayoutEnum
+			dtm// data type manager
+		);
+	}
+
+	/**
+	 * Returns this instance when it already belongs to {@code dtm}, otherwise creates a clone.
+	 *
+	 * @param dtm the target data-type manager
+	 * @return this data type or an equivalent instance owned by {@code dtm}
+	 */
+	@Override
+	@SuppressWarnings("ReferenceEquality") // same manager instance is the contract
+	public DataType clone(DataTypeManager dtm) {
+		if (dtm == getDataTypeManager()) {
+			return this;
+		}
+		return new TiScreenPascalStringDataType(dtm);
+	}
+}

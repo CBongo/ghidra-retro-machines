@@ -41,6 +41,7 @@ REALROM count ports.speech 1
 REALROM count ports.video 48
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 0
 REALROM count symbols 85
 REALROM sample.entry 6324 XML_70
 REALROM sample.entry 7e84 interrupt_hook

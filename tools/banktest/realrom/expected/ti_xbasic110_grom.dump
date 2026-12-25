@@ -25,12 +25,13 @@ REALROM count blocks.total 18
 REALROM count instructions 3135
 REALROM count functions 178
 REALROM count loaded.bytes 32768
-REALROM count loaded.undefinedBytes 23714
+REALROM count loaded.undefinedBytes 22728
 REALROM count argumentCalls 59
 REALROM count argumentBytes 71
 REALROM count cases 5
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 80
 REALROM count symbols 150
 REALROM sample.entry 6372 TI_EXTENDED_BASIC
 REALROM sample.call 64f3 bytes=1
@@ -129,6 +130,86 @@ REALROM sample.xml 6x xml: machine code at the address in >6018
 REALROM sample.xml 7x xml: machine code at the address in >6014
 REALROM sample.xml 8x xml: machine code at the address in >601A
 REALROM sample.xml 9x xml: machine code at the address in >6046
+REALROM sample.text 6038 TiScreenString 8
+REALROM sample.text 6040 TiScreenPascalString 8
+REALROM sample.text 605c TiScreenString 9
+REALROM sample.text 6065 TiScreenPascalString 17
+REALROM sample.text 6076 TiScreenPascalString 13
+REALROM sample.text 6083 TiScreenPascalString 25
+REALROM sample.text 609c TiScreenPascalString 17
+REALROM sample.text 60ad TiScreenPascalString 14
+REALROM sample.text 60bb TiScreenPascalString 23
+REALROM sample.text 60d2 TiScreenPascalString 18
+REALROM sample.text 60e4 TiScreenPascalString 21
+REALROM sample.text 60f9 TiScreenPascalString 23
+REALROM sample.text 6110 TiScreenPascalString 12
+REALROM sample.text 611c TiScreenPascalString 12
+REALROM sample.text 6128 TiScreenPascalString 15
+REALROM sample.text 6137 TiScreenPascalString 17
+REALROM sample.text 6148 TiScreenPascalString 17
+REALROM sample.text 6159 TiScreenPascalString 22
+REALROM sample.text 616f TiScreenPascalString 26
+REALROM sample.text 6189 TiScreenPascalString 15
+REALROM sample.text 6198 TiScreenPascalString 21
+REALROM sample.text 61ad TiScreenPascalString 17
+REALROM sample.text 61be TiScreenPascalString 14
+REALROM sample.text 61cc TiScreenPascalString 15
+REALROM sample.text 61db TiScreenPascalString 16
+REALROM sample.text 61eb TiScreenPascalString 15
+REALROM sample.text 61fa TiScreenPascalString 27
+REALROM sample.text 6215 TiScreenPascalString 24
+REALROM sample.text 622d TiScreenPascalString 13
+REALROM sample.text 623a TiScreenPascalString 19
+REALROM sample.text 624d TiScreenPascalString 10
+REALROM sample.text 6257 TiScreenPascalString 24
+REALROM sample.text 626f TiScreenPascalString 12
+REALROM sample.text 627b TiScreenPascalString 11
+REALROM sample.text 6286 TiScreenPascalString 21
+REALROM sample.text 629b TiScreenPascalString 11
+REALROM sample.text 62a6 TiScreenPascalString 10
+REALROM sample.text 62b0 TiScreenPascalString 21
+REALROM sample.text 62c5 TiScreenPascalString 14
+REALROM sample.text 62d3 TiScreenString 10
+REALROM sample.text 62dd TiScreenString 19
+REALROM sample.text 62f0 TiScreenString 16
+REALROM sample.text 6300 TiScreenString 10
+REALROM sample.text 630a TiScreenString 15
+REALROM sample.text 6319 TiScreenString 11
+REALROM sample.text 6324 TiScreenPascalString 23
+REALROM sample.text 633f PascalString255 18
+REALROM sample.text 6351 PascalString255 10
+REALROM sample.text a028 PascalString255 6
+REALROM sample.text a032 PascalString255 6
+REALROM sample.text a03c PascalString255 6
+REALROM sample.text a046 PascalString255 6
+REALROM sample.text a050 PascalString255 6
+REALROM sample.text a05a PascalString255 6
+REALROM sample.text a075 PascalString255 6
+REALROM sample.text a07f PascalString255 7
+REALROM sample.text a08a PascalString255 8
+REALROM sample.text ae08 PascalString255 7
+REALROM sample.text ae13 PascalString255 10
+REALROM sample.text ae21 PascalString255 9
+REALROM sample.text ae2e PascalString255 6
+REALROM sample.text ae38 PascalString255 8
+REALROM sample.text ae44 PascalString255 7
+REALROM sample.text ae4f PascalString255 7
+REALROM sample.text ae5a PascalString255 8
+REALROM sample.text ae66 PascalString255 9
+REALROM sample.text ae7b PascalString255 6
+REALROM sample.text ae85 PascalString255 8
+REALROM sample.text be08 PascalString255 7
+REALROM sample.text be13 PascalString255 10
+REALROM sample.text be21 PascalString255 9
+REALROM sample.text be2e PascalString255 6
+REALROM sample.text be38 PascalString255 8
+REALROM sample.text be44 PascalString255 7
+REALROM sample.text be4f PascalString255 7
+REALROM sample.text be5a PascalString255 8
+REALROM sample.text be66 PascalString255 9
+REALROM sample.text be7b PascalString255 6
+REALROM sample.text be85 PascalString255 8
+REALROM sample.text c036 PascalString255 8
 REALROM sample.symbol 6372 TI_EXTENDED_BASIC IMPORTED primary=true
 REALROM sample.symbol 6433 switch USER_DEFINED primary=false
 REALROM sample.symbol 6435 case_0 USER_DEFINED primary=true

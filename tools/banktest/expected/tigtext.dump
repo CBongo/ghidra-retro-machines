@@ -1,0 +1,51 @@
+FORMAT TI-99/4A GROM language=GPL:BE:16:retro map=machines/ti994a-grom.map
+CARTRIDGE <none>
+GROM <none>
+MAP CONSOLE_GROM 0000-5fff overlay=false init=false
+MAP CART_GROM 6000-77ff overlay=false init=true
+MAP CART_GROM_7800 7800-ffff overlay=false init=false
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=false
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM a000-ffff overlay=false init=false
+MAP VIDEO_RAM 0000-3fff overlay=false init=false
+MARK grom:6030 Info program "TEXT" >6030, from >6010
+FUNC grom:0010 DSRLNK [[grom:0010, grom:0010]]
+FUNC grom:0012 DSR_RETURN [[grom:0012, grom:0012]]
+FUNC grom:0014 STR [[grom:0014, grom:0014]]
+FUNC grom:0016 LOAD_STANDARD_CHARS [[grom:0016, grom:0016]]
+FUNC grom:0018 LOAD_SMALL_CAPITALS [[grom:0018, grom:0018]]
+FUNC grom:001a BASIC_WARNING [[grom:001a, grom:001a]]
+FUNC grom:001c BASIC_ERROR [[grom:001c, grom:001c]]
+FUNC grom:001e RUN_BASIC_IN_GROM [[grom:001e, grom:001e]]
+FUNC grom:0020 POWER_UP [[grom:0020, grom:0020]]
+FUNC grom:0022 INT [[grom:0022, grom:0022]]
+FUNC grom:0024 POWER [[grom:0024, grom:0024]]
+FUNC grom:0026 SQR [[grom:0026, grom:0026]]
+FUNC grom:0028 EXP [[grom:0028, grom:0028]]
+FUNC grom:002a LOG [[grom:002a, grom:002a]]
+FUNC grom:002c COS [[grom:002c, grom:002c]]
+FUNC grom:002e SIN [[grom:002e, grom:002e]]
+FUNC grom:0030 TAN [[grom:0030, grom:0030]]
+FUNC grom:0032 ATN [[grom:0032, grom:0032]]
+FUNC grom:0034 ACCEPT_TONE [[grom:0034, grom:0034]]
+FUNC grom:0036 BAD_RESPONSE_TONE [[grom:0036, grom:0036]]
+FUNC grom:0038 GET_STRING_SPACE [[grom:0038, grom:0038]]
+FUNC grom:003b REVERSE_BITS [[grom:003b, grom:003b]]
+FUNC grom:003d CASSETTE_DSR [[grom:003d, grom:003d]]
+FUNC grom:004a LOAD_LOWER_CASE [[grom:004a, grom:004a]]
+FUNC grom:6030 TEXT [[grom:6030, grom:6033] [grom:6036, grom:6036] [grom:603a, grom:603a] [grom:6046, grom:6055]]
+TEXT grom:6034 string 2
+TEXT grom:603b TiScreenString 11
+TEXT grom:6100 string 11
+TEXT grom:6140 PascalString255 8

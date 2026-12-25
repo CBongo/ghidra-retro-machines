@@ -34,6 +34,7 @@ REALROM count ports.sound 9
 REALROM count ports.video 12
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 0
 REALROM count symbols 69
 REALROM sample.entry 6006 start
 REALROM sample.port 60aa port: video RAM address >1EE4, read

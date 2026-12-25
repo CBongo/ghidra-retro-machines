@@ -12,6 +12,8 @@ Usage: mkticarttest.py <output-dir>
                   that saves R11 first, to one in the console ROM, a BLWP, and a list with an end marker
   - tilinks.bin   a program's own DSRLNK, GPLLNK and XMLLNK, a routine that is none of them, a file control
                   block, and text with a device name in it (grm-1.12.14)
+  - titext.bin    text in both forms: given to a routine in R1 and R2, and after a byte with its length; and graphics
+                  that read as letters; tigtext.g the same for GPL's FMT and MOVE (grm-1.12.16)
   - tiwork.bin    two workspaces: a BLWP routine that reads and writes its caller's registers through R13,
                   code between two LWPIs, a register read by its address, and a jump table (grm-1.12.11)
   - tiports.bin   each port and the CRU with constant values, then the same with values that are not (grm-1.12.13)
@@ -112,6 +114,30 @@ def links():
         0x62C0: "832062c4" + "c17e" + "0380",
         0x6300: b"\x05\x00\x10\x00\x00\x00\x22\x00\x00\x0aDSK1.UTIL1",
         0x6320: b"IS NO PAB: \x07DSK1.MG",
+    })
+
+
+def screen(text):
+    """As BASIC keeps it on the screen."""
+    return bytes(c + 0x60 for c in text.encode("ascii"))
+
+
+def text():
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "TEXT"),
+        0x6100: LWPI + "02000040" + "02016300" + "0202000b" + "06a06200"  # R0 = >40, R1 = >6300, R2 = 11; BL
+                + "02016320" + "02020009" + "04206240"                    # >6114 the next one through a BLWP
+                + "02016340" + "02020008" + "06a06200" + STOP,            # >6120 graphics
+        0x6200: "0580" + "d831" + "8c00" + "0602" + "16fc" + RT,          # MOVB *R1+,@>8C00 / DEC R2 / JNE
+        0x6240: "83206244" + "0380",
+        0x6300: b"PRESS START",                 # its length is in R2 only
+        0x6320: screen("GAME OVER"),
+        0x6340: b"DHP`PHD ",                    # graphics that read as letters
+        0x6360: b"\x0aHIGH SCORE",
+        0x6380: b"\x09" + screen("BAD VALUE"),
+        0x63A0: b"\x05QcQcQ",                   # graphics after a byte that could be their length
+        0x63C0: b"NOTHING SAYS THIS IS TEXT\xff",
     })
 
 
@@ -456,6 +482,20 @@ def grom_alone():
     return first + second
 
 
+def grom_text():
+    return image(0x1800, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6030, "TEXT"),
+        0x6030: "08" + "fe03" + "012f20" + "02c1c2c3"         # FMT: ROW 3, HTEXT "/ ", HTEXT in codes of its own
+                + "0a" + screen("NEW RECORD!").hex() + "fb"   # HTEXT, 11 characters; end
+                + "31000ba0406100"                            # MOVE >B,G@>6100,V@>40
+                + "310008a0406120" + "0b",                    # MOVE of graphics; EXIT
+        0x6100: b"PLAY AGAIN?" + b"\x01",
+        0x6120: b"DHP`PHD ",
+        0x6140: b"\x07SCREENS\x00",
+    })
+
+
 def package(files, layout):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -495,6 +535,8 @@ def main():
         {"packc.bin": table_page(), "packd.bin": second_page(), "packg.bin": grom()}, LAYOUT))
     bankgen.write_bytes(outdir, "tiinline.bin", inline())
     bankgen.write_bytes(outdir, "tilinks.bin", links())
+    bankgen.write_bytes(outdir, "titext.bin", text())
+    bankgen.write_bytes(outdir, "tigtext.g", grom_text())
     bankgen.write_bytes(outdir, "tiwork.bin", work())
     bankgen.write_bytes(outdir, "tiports.bin", ports())
     bankgen.write_bytes(outdir, "tihelper.bin", helper())

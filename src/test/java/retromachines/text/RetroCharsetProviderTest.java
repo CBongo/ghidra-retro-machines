@@ -291,6 +291,21 @@ public class RetroCharsetProviderTest {
 		}
 	}
 
+	/** What TI BASIC keeps on the screen (grm-1.12.16): every character survives the way there and back. */
+	@Test
+	public void tiBasicScreen() throws CharacterCodingException {
+		Charset cs = Charset.forName("ti-basic-screen");
+		assertEquals("Hi 5~\u2588", decodeHex(cs, "a8c98095de7e"));
+		StringBuilder all = new StringBuilder();
+		for (char c = ' '; c <= '~'; c++) {
+			all.append(c);
+		}
+		ByteBuffer bytes = cs.newEncoder().encode(CharBuffer.wrap(all));
+		assertEquals((byte) 0x80, bytes.get(0));
+		assertEquals(all.toString(), cs.newDecoder().decode(bytes).toString());
+		assertEquals(cs, Charset.availableCharsets().get(cs.name()));
+	}
+
 	private static String decodeHex(Charset cs, String hex) throws CharacterCodingException {
 		return cs.newDecoder().decode(
 			ByteBuffer.wrap(java.util.HexFormat.of().parseHex(hex))).toString();

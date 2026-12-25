@@ -153,6 +153,46 @@ public class VerifyTiCriteria extends VerifyBase {
 		criterion(String.format("TIX1:%04X", at), java.util.Objects.equals(wanted, text), String.valueOf(text));
 	}
 
+	private void dumpText() {
+		dumpProgram(() -> {
+			for (var d : currentProgram.getListing().getDefinedData(true)) {
+				if (d.hasStringValue()) {
+					println("TEXT " + d.getAddress() + " " + d.getDataType().getName() + " " + d.getLength());
+				}
+			}
+		});
+	}
+
+	private void checkTextAt(String id, long at, String type, String text) {
+		var d = currentProgram.getListing().getDefinedDataAt(addr(at));
+		criterion(String.format("%s:%04X", id, at), text == null ? d == null || !d.hasStringValue()
+				: d != null && d.getDataType().getName().equals(type) && text.equals(d.getValue()),
+			d == null ? "nothing" : d.getDataType().getName() + " " + d.getValue());
+	}
+
+	/** titext (grm-1.12.16): text that a call or a byte gives the length of, and none in graphics. */
+	protected void checkText() {
+		dumpText();
+		checkTextAt("TIY1", 0x6300, "string", "PRESS START");
+		checkTextAt("TIY1", 0x6320, "TiScreenString", "GAME OVER");
+		checkTextAt("TIY2", 0x6340, null, null);
+		checkTextAt("TIY1", 0x6360, "PascalString255", "HIGH SCORE");
+		checkTextAt("TIY1", 0x6380, "TiScreenPascalString", "BAD VALUE");
+		checkTextAt("TIY2", 0x63A0, null, null);
+		checkTextAt("TIY2", 0x63C0, null, null);
+	}
+
+	/** tigtext (grm-1.12.16): the texts of FMT and MOVE. */
+	protected void checkGromText() {
+		dumpText();
+		checkTextAt("TIZ1", 0x6034, "string", "/ ");
+		checkTextAt("TIZ2", 0x6037, null, null);
+		checkTextAt("TIZ1", 0x603B, "TiScreenString", "NEW RECORD!");
+		checkTextAt("TIZ1", 0x6100, "string", "PLAY AGAIN?");
+		checkTextAt("TIZ2", 0x6120, null, null);
+		checkTextAt("TIZ1", 0x6140, "PascalString255", "SCREENS");
+	}
+
 	private long context(String register, long at) {
 		var v = currentProgram.getProgramContext()
 				.getValue(currentProgram.getRegister(register), addr(at), false);

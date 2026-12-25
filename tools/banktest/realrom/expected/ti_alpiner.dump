@@ -33,6 +33,7 @@ REALROM count marks.wsAlt 37
 REALROM count ports.video 10
 REALROM count errors 0
 REALROM count warnings 0
+REALROM count texts 0
 REALROM count symbols 79
 REALROM sample.entry 614a XML_70
 REALROM sample.entry 6304 XML_72
