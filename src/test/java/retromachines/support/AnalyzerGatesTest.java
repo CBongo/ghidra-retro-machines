@@ -89,7 +89,7 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 		assertTrue("the search finds this extension's analyzers",
 			accepting(program("6502:LE:16:nmos")).size() > 10);
 		assertEquals(Set.of("ContiguousFunctionJumpAnalyzer",
-			"ContiguousFunctionJumpInstructionAnalyzer", "TmsFunctionBodiesAnalyzer",
+			"ContiguousFunctionJumpInstructionAnalyzer", "TiStaleErrorsAnalyzer", "TmsFunctionBodiesAnalyzer",
 			"TmsInlineWordsAnalyzer", "TmsJumpTableAnalyzer",
 			"TmsJumpTableOverrideAnalyzer", "TmsPortsAnalyzer",
 			"TmsWorkspaceAnalyzer"),
@@ -100,6 +100,6 @@ public class AnalyzerGatesTest extends AbstractBundledLanguageTest {
 	@Test
 	public void onlyItsOwnAnalyzerRunsOnAPlainGplProgram() throws Exception {
 		assertEquals(Set.of("GplArgumentDataAnalyzer", "GplCaseAnalyzer", "GplInlineBytesAnalyzer",
-			"GplXmlAnalyzer"), accepting(program("GPL:BE:16:retro")));
+			"GplXmlAnalyzer", "TiStaleErrorsAnalyzer"), accepting(program("GPL:BE:16:retro")));
 	}
 }

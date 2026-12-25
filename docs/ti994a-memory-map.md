@@ -195,9 +195,14 @@ instructions. It is not a check by another source: `xga99` was not available.
 - **`CALL` arguments:** a routine can read the bytes after its `CALL` with `FETCH`. `GplInlineBytes`
   counts them by following the routine to its `RTN`: a fixed number, a list up to a constant, or a
   number that the fetched bytes decide. `GplArgumentDataAnalyzer` makes them data before disassembly
-  and `GplInlineBytesAnalyzer` goes on after them. The console's routines are listed by hand,
-  from the console GROMs (MAME's `ti99_4a`): >0010 takes one byte (>08 or >0A), >001A two, >001C and
-  >001E an unknown number, the others none.
+  and `GplInlineBytesAnalyzer` goes on after them. A routine that loops over the bytes up to an end byte
+  is followed with the bytes of each call: a fetched byte is known until something is stored over it
+  (`grm-1.12.43`). `TiStaleErrorsAnalyzer` then removes the disassembler's error marks that came from
+  code which is gone. The console's routines are listed by hand,
+  from the console GROMs (MAME's `ti99_4a`): >0010 takes one byte (>08 or >0A), >001A and >001C two (the
+  address of a message of BASIC; the error >001C does not come back), >001E four (it runs a BASIC program in GROM:
+  the start and the end of its table of lines), the others none. In eleven titles the program itself follows
+  the four bytes, so nothing goes on there (`grm-1.12.43`).
 - **Error exits (`grm-1.12.30`):** >8373 points to the return addresses of GPL. A routine that stores a
   constant there can give up its callers, so nothing follows a `CALL` of it but its argument bytes. When an
   `RTN` follows, it goes to the outermost caller, which can be the one at hand (Diagnostic Tests). Extended

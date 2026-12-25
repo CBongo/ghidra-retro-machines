@@ -102,13 +102,38 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6106"), 1), sites("f0 00"));
 	}
 
-	/** >001A takes two, and what >001C takes is not known. */
+	/** >001A and >001C take two; >001C is an error, after which nothing goes on. */
 	@Test
 	public void consoleRoutinesThatFetch() throws Exception {
 		builder.setBytes("0x6100", "06 00 1a 01 02 88 00 00"); // CALL and two bytes, FETCH, RTN
 		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6103"), 2), sites("f0 00"));
 		builder.setBytes("0x6100", "06 00 1c 88 00 00 00 00");
-		assertEquals(Map.of(), sites("00 00"));
+		assertEquals(Map.of(addr("0x6103"), 2), sites("00 00"));
+	}
+
+	/** >001E runs a BASIC program; code follows only when the program is not there itself. */
+	@Test
+	public void aBasicProgramAfterItsCall() throws Exception {
+		builder.setBytes("0x6200", "00 14 62 09 00 0a 62 00"); // lines 20 and 10
+		builder.setBytes("0x6000", "06 00 1e 62 00 62 07 05 60 20");
+		GplInlineBytes counter = new GplInlineBytes(program);
+		assertEquals(Map.of(addr("0x6003"), 4), counter.sites(List.of(addr("0x6000"))));
+		assertTrue(counter.reached().containsKey(addr("0x6007")));
+		builder.setBytes("0x6206", "60 07");
+		counter = new GplInlineBytes(program);
+		assertEquals(Map.of(addr("0x6003"), 4), counter.sites(List.of(addr("0x6000"))));
+		assertEquals(1, counter.reached().size());
+	}
+
+	/** Household Budget Management: a loop up to >FF, with other tests and a call between. */
+	@Test
+	public void aLanguageUpToAnEndByte() throws Exception {
+		// FETCH @>8329 / CALL >6200 / CHE @>8329,>E0 / BS >610E / CLR @>8330 / BR >6100 / CEQ @>8329,>FF / BR >6100 / RTN
+		builder.setBytes("0x6100", "88 29 06 62 00 ca 29 e0 61 0e 86 30 41 00 d6 29 ff 41 00 00");
+		builder.setBytes("0x6200", "86 31 00"); // CLR @>8331 / RTN
+		assertEquals(Map.of(addr("0x6003"), 4), sites("01 e5 02 ff 00"));
+		builder.setBytes("0x6200", "86 29 00"); // changes the byte: the end is not known
+		assertEquals(Map.of(), sites("01 e5 02 ff 00"));
 	}
 
 	/** As the console's >0036: DST leaves the condition clear, so the BR jumps over the FETCH. */
@@ -131,7 +156,7 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 	@Test
 	public void aRoutineThatCanGiveUpItsCallers() throws Exception {
 		builder.setBytes("0x6100", "88 00 8e 01 61 07 00 be 73 8a 88 01 06 00 1c"); // ... BS >6107, RTN, ST ...
-		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 00"));
+		assertEquals(Map.of(addr("0x6003"), 1, addr("0x610f"), 2), sites("f0 00"));
 	}
 
 	/** One that then returns goes to the outermost caller, which can be this one. */
@@ -147,8 +172,8 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 	@Test
 	public void aRoutineThatGivesUpItsCallers() throws Exception {
 		builder.setBytes("0x6100", "88 00 be 73 8a 05 62 00"); // FETCH, ST @>8373,>8A, B >6200
-		builder.setBytes("0x6200", "88 01 06 00 1c"); // FETCH, CALL >001C: no count
-		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 06 61 00 f1"));
+		builder.setBytes("0x6200", "88 01 06 00 1c"); // FETCH of another byte, CALL >001C
+		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6205"), 2), sites("f0 06 61 00 f1"));
 		builder.setBytes("0x6000", "8e 00 60 08 06 61 00 f0 06 61 00 f1"); // CZ, BS over the first call
 		analyze();
 		assertNull(program.getListing().getInstructionAt(addr("0x6004")).getFallThrough());
