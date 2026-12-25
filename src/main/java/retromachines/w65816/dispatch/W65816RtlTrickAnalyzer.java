@@ -17,6 +17,8 @@ package retromachines.w65816.dispatch;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +48,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.flow.EntryReferences;
 import retromachines.dispatch.JumpTableArrays;
 import retromachines.dispatch.TableScorer;
+import retromachines.w65816.W65816TrackedDbr;
 import retromachines.w65816.W65816WidthEffects;
 /**
  * Resolves the 65816 RTL trick (grm-gipk.14): {@code bank PHA / word PHA / RTL} through a table of
@@ -58,7 +61,7 @@ import retromachines.w65816.W65816WidthEffects;
  * <li>adds a {@link RefType#COMPUTED_JUMP} reference from the {@code RTL} to each target;</li>
  * <li>stamps the {@code RTL}'s E/M/X at each undecoded target and disassembles it.</li>
  * </ol>
- * Each {@code RTL} is handled once per program; one that already has flow references is left alone.
+ * Each {@code RTL} is handled once per program and table address; one that already has flow references is left alone.
  * The sibling of {@link W65816RtsTrickAnalyzer}, whose behaviour this does not touch.
  */
 public class W65816RtlTrickAnalyzer extends AbstractAnalyzer {
@@ -73,15 +76,31 @@ public class W65816RtlTrickAnalyzer extends AbstractAnalyzer {
 	/** Record strides tried, in tie-break order. */
 	private static final int[] STRIDES = { 3, 4 };
 
-	/** RTL sites already handled, per program. */
-	private static final Map<Program, Set<Address>> DONE =
+	/**
+	 * RTL sites already handled, per program: the tables each was tried with, or {@link #HAS_FLOW}
+	 * when it had flow references of its own. Shared with {@link W65816RtlTrickPostDbrAnalyzer}.
+	 */
+	private static final Map<Program, Map<Address, Set<Address>>> DONE =
 		Collections.synchronizedMap(new WeakHashMap<>());
 
+	/** {@link #DONE} value for an {@code RTL} left alone because it already had flow. */
+	private static final Set<Address> HAS_FLOW = Set.of();
+
 	public W65816RtlTrickAnalyzer() {
-		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
-		setPriority(AnalysisPriority.BLOCK_ANALYSIS.after());
+		this(NAME, DESCRIPTION, AnalysisPriority.BLOCK_ANALYSIS.after());
+	}
+
+	/** For {@link W65816RtlTrickPostDbrAnalyzer}: the same pass under another name and priority. */
+	protected W65816RtlTrickAnalyzer(String name, String description, AnalysisPriority priority) {
+		super(name, description, AnalyzerType.INSTRUCTION_ANALYZER);
+		setPriority(priority);
 		setDefaultEnablement(true);
 		setSupportsOneTimeAnalysis();
+	}
+
+	/** As {@link W65816RtsTrickAnalyzer#usualBank}. */
+	protected int usualBank(Program program) {
+		return W65816TrackedDbr.UNKNOWN;
 	}
 
 	@Override
@@ -93,22 +112,26 @@ public class W65816RtlTrickAnalyzer extends AbstractAnalyzer {
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
 		Listing listing = program.getListing();
-		Set<Address> done =
-			DONE.computeIfAbsent(program, p -> Collections.synchronizedSet(new LinkedHashSet<>()));
+		Map<Address, Set<Address>> done =
+			DONE.computeIfAbsent(program, p -> Collections.synchronizedMap(new LinkedHashMap<>()));
 		W65816WidthEffects effects = new W65816WidthEffects(program);
 		List<Instruction> sites = new ArrayList<>();
 		for (Instruction in : listing.getInstructions(set, true)) {
-			if ("RTL".equals(in.getMnemonicString()) && !done.contains(in.getMinAddress())) {
+			if ("RTL".equals(in.getMnemonicString()) && !HAS_FLOW.equals(done.get(in.getMinAddress()))) {
 				sites.add(in);
 			}
 		}
 		// Every dispatch in this pass names where its table starts; one table's walk must not run on
 		// into another's first record (ABC Monday Night Football $84B9 into $84E1).
+		int usual = usualBank(program);
 		Set<Address> starts = new LinkedHashSet<>();
 		for (Instruction rtl : sites) {
 			W65816RtlTrick.Shape other = hasFlow(rtl) ? null : W65816RtlTrick.recognize(program, rtl);
 			if (other != null) {
 				starts.add(other.table());
+				if (other.bankAssumed() && usual != W65816TrackedDbr.UNKNOWN) {
+					starts.add(other.inBank(usual).table());
+				}
 			}
 		}
 		int resolved = 0;
@@ -117,113 +140,140 @@ public class W65816RtlTrickAnalyzer extends AbstractAnalyzer {
 			monitor.checkCancelled();
 			Address rtlAddr = rtl.getMinAddress();
 			if (hasFlow(rtl)) {
-				done.add(rtlAddr);
+				done.put(rtlAddr, HAS_FLOW);
 				continue;
 			}
 			W65816RtlTrick.Shape shape = W65816RtlTrick.recognize(program, rtl);
 			if (shape == null) {
 				continue;   // not final: a later pass may decode the window
 			}
-			done.add(rtlAddr);
-			Map<Register, Integer> ctx = W65816JumpTableAnalyzer.context(program, rtl);
-			if (effects.emulation(rtl)) {
-				continue;
-			}
-			Address table = shape.table();
-			List<Long> targets = new ArrayList<>();
-			int stride = 0;
-			int n = 0;
-			boolean shared = false;
-			for (int s : STRIDES) {
-				int laid = JumpTableArrays.laidRecords(program, table, s, shape.bankFirst());
-				if (laid > 0) {
-					stride = s;
-					n = Math.min(laid, capFor(shape, s));
-					for (int e = 0; e < n; e++) {
-						Long t = entryTarget(program, shape, s, e);
-						if (t == null) {
-							n = e;
-							break;
-						}
-						targets.add(t);
-					}
-					shared = true;
-					break;
+			Set<Address> tried = done.computeIfAbsent(rtlAddr, a -> new HashSet<>());
+			int n =
+				tried.add(shape.table()) ? resolve(program, rtl, shape, 1, starts, effects, monitor) : -1;
+			if (n < 0 && shape.bankAssumed() && usual != W65816TrackedDbr.UNKNOWN) {
+				W65816RtlTrick.Shape guess = shape.inBank(usual);
+				if (W65816RtsTrick.isRom(program, guess.table()) && tried.add(guess.table())) {
+					n = resolve(program, rtl, guess, W65816RtsTrickAnalyzer.MIN_GUESSED, starts,
+						effects, monitor);
 				}
 			}
-			if (!shared) {
-				Set<Address> own = Set.copyOf(shape.own());
-				List<TableScorer.Candidate<Integer>> cands = new ArrayList<>();
-				for (int s : STRIDES) {
-					cands.add(new TableScorer.Candidate<>(s, 1.0));
-				}
-				var ranked = TableScorer.rank(cands,
-					s -> walkTable(program, shape, s, ctx, own, starts));
-				var best = ranked.get(0);
-				stride = best.key();
-				targets.addAll(best.result().targets());
-				n = best.result().count();
-				while (n > 0 && targets.get(n - 1) == W65816JumpTables.UNUSED_ENTRY) {
-					targets.remove(--n);   // trailing placeholders are not part of the table
-				}
-				StringBuilder sb = new StringBuilder();
-				for (var r : ranked) {
-					sb.append(sb.length() == 0 ? "" : ", ").append("stride ").append(r.key())
-							.append(" keeps ").append(r.result().count()).append(" (")
-							.append(r.result().endedBy()).append(')');
-				}
-				AnalyzerLog.info(this, "RTL " + rtlAddr + ": table " + table + " " +
-					(shape.bankFirst() ? "bank-first" : "word-first") + ", stride " + stride +
-					" chosen: " + sb);
+			if (n >= 0) {
+				resolved++;
+				decoded += n;
 			}
-			long real = targets.stream().filter(t -> t != W65816JumpTables.UNUSED_ENTRY).count();
-			if (real < 2) {
-				AnalyzerLog.info(this, "RTL " + rtlAddr + ": only " + real + " plausible entr" +
-					(real == 1 ? "y" : "ies") + " at " + table);
-				continue;
-			}
-			List<Address> entryAddrs = new ArrayList<>();
-			for (long t : targets) {
-				entryAddrs.add(t == W65816JumpTables.UNUSED_ENTRY ? null : table.getNewAddress(t));
-			}
-			if (!shared && !JumpTableArrays.layRecords(program, table, stride, shape.bankFirst(),
-				entryAddrs)) {
-				AnalyzerLog.info(this, "RTL " + rtlAddr + ": could not define table at " + table);
-				continue;
-			}
-			Set<Address> unique = new LinkedHashSet<>();
-			for (Address t : entryAddrs) {
-				if (t != null) {
-					unique.add(t);
-				}
-			}
-			for (Address t : unique) {
-				program.getReferenceManager().addMemoryReference(rtlAddr, t,
-					RefType.COMPUTED_JUMP, SourceType.ANALYSIS, CodeUnit.MNEMONIC);
-			}
-			for (Address t : unique) {
-				monitor.checkCancelled();
-				Instruction existing = listing.getInstructionAt(t);
-				if (existing != null) {
-					W65816JumpTableAnalyzer.warnIfOtherWidth(program, effects, rtl, existing);
-				}
-				else if (W65816JumpTableAnalyzer.stampAndDisassemble(this, program, t, ctx,
-					monitor)) {
-					decoded++;
-				}
-			}
-			AnalyzerCommentRecord.replaceOwn(program, rtlAddr, CommentType.EOL,
-				COMMENT_PREFIX + table + ": " + n + " records of " + stride + " bytes (" + real +
-					" used), " +
-					unique.size() + " target(s) decoded at " + W65816JumpTableAnalyzer.describe(ctx),
-				COMMENT_PREFIX);
-			resolved++;
 		}
 		if (resolved > 0) {
 			AnalyzerLog.info(this, "resolved " + resolved + " RTL-trick dispatch(es); decoded " +
 				decoded + " new target(s)");
 		}
 		return true;
+	}
+
+	/**
+	 * Lays the table of {@code shape} and decodes its targets, when it has at least {@code minTargets}
+	 * different ones. Returns the number of targets newly decoded, or -1 when it is no table.
+	 */
+	private int resolve(Program program, Instruction rtl, W65816RtlTrick.Shape shape, int minTargets,
+			Set<Address> starts, W65816WidthEffects effects, TaskMonitor monitor)
+			throws CancelledException {
+		Listing listing = program.getListing();
+		Address rtlAddr = rtl.getMinAddress();
+		Map<Register, Integer> ctx = W65816JumpTableAnalyzer.context(program, rtl);
+		if (effects.emulation(rtl)) {
+			return -1;
+		}
+		int decoded = 0;
+		Address table = shape.table();
+		List<Long> targets = new ArrayList<>();
+		int stride = 0;
+		int n = 0;
+		boolean shared = false;
+		for (int s : STRIDES) {
+			int laid = JumpTableArrays.laidRecords(program, table, s, shape.bankFirst());
+			if (laid > 0) {
+				stride = s;
+				n = Math.min(laid, capFor(shape, s));
+				for (int e = 0; e < n; e++) {
+					Long t = entryTarget(program, shape, s, e);
+					if (t == null) {
+						n = e;
+						break;
+					}
+					targets.add(t);
+				}
+				shared = true;
+				break;
+			}
+		}
+		if (!shared) {
+			Set<Address> own = Set.copyOf(shape.own());
+			List<TableScorer.Candidate<Integer>> cands = new ArrayList<>();
+			for (int s : STRIDES) {
+				cands.add(new TableScorer.Candidate<>(s, 1.0));
+			}
+			var ranked = TableScorer.rank(cands,
+				s -> walkTable(program, shape, s, ctx, own, starts));
+			var best = ranked.get(0);
+			stride = best.key();
+			targets.addAll(best.result().targets());
+			n = best.result().count();
+			while (n > 0 && targets.get(n - 1) == W65816JumpTables.UNUSED_ENTRY) {
+				targets.remove(--n);   // trailing placeholders are not part of the table
+			}
+			StringBuilder sb = new StringBuilder();
+			for (var r : ranked) {
+				sb.append(sb.length() == 0 ? "" : ", ").append("stride ").append(r.key())
+						.append(" keeps ").append(r.result().count()).append(" (")
+						.append(r.result().endedBy()).append(')');
+			}
+			AnalyzerLog.info(this, "RTL " + rtlAddr + ": table " + table + " " +
+				(shape.bankFirst() ? "bank-first" : "word-first") + ", stride " + stride +
+				" chosen: " + sb);
+		}
+		long real = targets.stream().filter(t -> t != W65816JumpTables.UNUSED_ENTRY).count();
+		long different =
+			targets.stream().filter(t -> t != W65816JumpTables.UNUSED_ENTRY).distinct().count();
+		if (real < 2 || different < minTargets) {
+			AnalyzerLog.info(this, "RTL " + rtlAddr + ": only " + real + " plausible entr" +
+				(real == 1 ? "y" : "ies") + " at " + table + ", " + different + " different");
+			return -1;
+		}
+		List<Address> entryAddrs = new ArrayList<>();
+		for (long t : targets) {
+			entryAddrs.add(t == W65816JumpTables.UNUSED_ENTRY ? null : table.getNewAddress(t));
+		}
+		if (!shared && !JumpTableArrays.layRecords(program, table, stride, shape.bankFirst(),
+			entryAddrs)) {
+			AnalyzerLog.info(this, "RTL " + rtlAddr + ": could not define table at " + table);
+			return -1;
+		}
+		Set<Address> unique = new LinkedHashSet<>();
+		for (Address t : entryAddrs) {
+			if (t != null) {
+				unique.add(t);
+			}
+		}
+		for (Address t : unique) {
+			program.getReferenceManager().addMemoryReference(rtlAddr, t,
+				RefType.COMPUTED_JUMP, SourceType.ANALYSIS, CodeUnit.MNEMONIC);
+		}
+		for (Address t : unique) {
+			monitor.checkCancelled();
+			Instruction existing = listing.getInstructionAt(t);
+			if (existing != null) {
+				W65816JumpTableAnalyzer.warnIfOtherWidth(program, effects, rtl, existing);
+			}
+			else if (W65816JumpTableAnalyzer.stampAndDisassemble(this, program, t, ctx,
+				monitor)) {
+				decoded++;
+			}
+		}
+		AnalyzerCommentRecord.replaceOwn(program, rtlAddr, CommentType.EOL,
+			COMMENT_PREFIX + table + ": " + n + " records of " + stride + " bytes (" + real +
+				" used), " +
+				unique.size() + " target(s) decoded at " + W65816JumpTableAnalyzer.describe(ctx),
+			COMMENT_PREFIX);
+		return decoded;
 	}
 
 	private static boolean hasFlow(Instruction in) {
@@ -252,6 +302,9 @@ public class W65816RtlTrickAnalyzer extends AbstractAnalyzer {
 				return null;
 			}
 			long bank = program.getMemory().getByte(bankAt) & 0xffL;
+			if (w == 0 && shape.zeroIsNone()) {
+				return W65816JumpTables.UNUSED_ENTRY;
+			}
 			int offset = (w + shape.bias()) & 0xffff;
 			return offset == 0 ? W65816JumpTables.UNUSED_ENTRY : (bank << 16) | offset;
 		}

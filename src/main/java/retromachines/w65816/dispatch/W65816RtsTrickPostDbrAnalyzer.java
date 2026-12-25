@@ -16,8 +16,10 @@
 package retromachines.w65816.dispatch;
 
 import ghidra.app.services.AnalysisPriority;
+import ghidra.program.model.listing.Program;
 
 import retromachines.w65816.W65816DataBankAnalyzer;
+import retromachines.w65816.W65816UsualDbr;
 /**
  * The {@link W65816RtsTrickAnalyzer} pass again, just after {@link W65816DataBankAnalyzer}
  * (grm-9nxj.45), so an abs-operand RTS-trick table is read in the TRACKED data bank.
@@ -29,6 +31,10 @@ import retromachines.w65816.W65816DataBankAnalyzer;
  * {@code $8000}); a site already tried with the same table, or that has flow, is skipped. The record
  * is shared with the first pass. A tracked DBR of {@code $7E}/{@code $7F} declines in {@link
  * W65816RtsTrick}, as before.
+ *
+ * <p>Where DBR stays unknown and the program bank has no table, the data bank the program usually
+ * runs with ({@link W65816UsualDbr}) is tried, and kept only when the table proves it with several
+ * different targets (grm-gipk.15: Equinox, whose tables are in bank $00 and its code in $81).
  *
  * <p>Limitation: like every instruction analyzer this sees only newly-added code, so a DBR stamp
  * that changes in a LATER analysis round (new callers found) does not bring an old {@code RTS}
@@ -44,5 +50,10 @@ public class W65816RtsTrickPostDbrAnalyzer extends W65816RtsTrickAnalyzer {
 	public W65816RtsTrickPostDbrAnalyzer() {
 		super(NAME, DESCRIPTION,
 			AnalysisPriority.REFERENCE_ANALYSIS.before().before().before());
+	}
+
+	@Override
+	protected int usualBank(Program program) {
+		return W65816UsualDbr.of(program);
 	}
 }

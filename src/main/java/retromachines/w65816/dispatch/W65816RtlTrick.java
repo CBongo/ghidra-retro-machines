@@ -51,7 +51,8 @@ import retromachines.w65816.W65816Shapes;
  * push, anything that leaves the stack alone is noise. Joins and RAM tables are declined exactly as
  * {@link W65816RtsTrick} does: a non-fallthrough flow into anything after the bank load up to and
  * including the word push; abs operands below {@code $8000}, long operands below {@code $8000} or
- * in bank {@code $7E}/{@code $7F}. An abs operand is taken in the {@code RTL}'s bank.
+ * in bank {@code $7E}/{@code $7F}. An abs operand is taken in the tracked data bank, else in the
+ * {@code RTL}'s bank ({@link W65816RtsTrick#tableBank}).
  *
  * <p>Out of scope: a 16-bit load before the {@code SEP} (the bank is a word's low byte), a
  * {@code PHA/PLB} bank, RAM tables and the call-like {@code PHK/PEA} forms.
@@ -79,9 +80,19 @@ final class W65816RtlTrick {
 	 * @param bias added to each word to get the target offset ({@code 1 - k})
 	 * @param indexMax the largest index value the index register can hold
 	 * @param own the dispatch's own instructions (loads and the return), for reference tests
+	 * @param bankAssumed DBR is not known at the load; the table's bank is the program bank for want
+	 *            of a better one
+	 * @param zeroIsNone the code skips a record whose word is 0
 	 */
 	record Shape(Address rtl, Address table, boolean bankFirst, int bias, int indexMax,
-			List<Address> own) {
+			List<Address> own, boolean bankAssumed, boolean zeroIsNone) {
+
+		/** The same dispatch with the table read in data bank {@code dbr}. */
+		Shape inBank(int dbr) {
+			return new Shape(rtl,
+				table.getNewAddress((long) dbr << 16 | (table.getOffset() & 0xffff)), bankFirst, bias,
+				indexMax, own, false, zeroIsNone);
+		}
 	}
 
 	/** The shape ending at {@code rtl}, or null when it is not conclusively this idiom. */
@@ -155,12 +166,10 @@ final class W65816RtlTrick {
 		}
 		long lowB = bankOperand & 0xffff;
 		long lowW = wordOperand & 0xffff;
-		if (lowB < 0x8000 || lowW < 0x8000) {
+		W65816RtsTrick.TableBank in =
+			W65816RtsTrick.tableBank(program, wordLoad, wordOperand, isLong, rtl.getMinAddress());
+		if (in == null) {
 			return null;   // RAM or I/O table
-		}
-		long bank = isLong ? bankOperand & 0xff0000L : rtl.getMinAddress().getOffset() & 0xff0000L;
-		if (isLong && (bank == 0x7e0000L || bank == 0x7f0000L)) {
-			return null;
 		}
 		boolean bankFirst;
 		if (lowW - lowB == 1) {
@@ -177,10 +186,29 @@ final class W65816RtlTrick {
 				return null;
 			}
 		}
-		Address table = rtl.getMinAddress().getNewAddress(bank | Math.min(lowB, lowW));
+		Address table = rtl.getMinAddress().getNewAddress(in.bank() | Math.min(lowB, lowW));
 		int indexMax = flag(wordLoad, "ctx_XF") == 1 ? 0xff : 0xffff;   // X and Y share the flag
 		return new Shape(rtl.getMinAddress(), table, bankFirst, 1 - k, indexMax,
-			List.of(rtl.getMinAddress(), bankLoad.getMinAddress(), wordLoad.getMinAddress()));
+			List.of(rtl.getMinAddress(), bankLoad.getMinAddress(), wordLoad.getMinAddress()),
+			in.assumed(), testsWord(listing, bankLoad, op, wordOperand, isLong));
+	}
+
+	/**
+	 * Whether the code loads the same word and branches away when it is 0 before it loads the bank
+	 * ({@code LDA word,R / BEQ / [SEP] / LDA bank,R}): then a zero word is no target.
+	 */
+	private static boolean testsWord(Listing listing, Instruction bankLoad, int op,
+			long wordOperand, boolean isLong) {
+		Instruction in = listing.getInstructionBefore(bankLoad.getMinAddress());
+		if (in != null && in.getMnemonicString().equalsIgnoreCase("SEP")) {
+			in = listing.getInstructionBefore(in.getMinAddress());
+		}
+		if (in == null || opcode(in) != 0xf0) {
+			return false;
+		}
+		Instruction test = listing.getInstructionBefore(in.getMinAddress());
+		return test != null && in.getMinAddress().equals(test.getFallThrough()) &&
+			opcode(test) == op && flag(test, "ctx_MF") == 0 && operand(test, isLong) == wordOperand;
 	}
 
 	/** The flag's value at {@code in}, or -1 when unknown. */

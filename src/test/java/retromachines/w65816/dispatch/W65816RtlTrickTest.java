@@ -306,4 +306,60 @@ public class W65816RtlTrickTest extends AbstractProgramTest {
 	public void rtsIsNotMatched() throws Exception {
 		assertNull(recognize(dispatcher("e2 20 bd 02 81 48 c2 20 bd 00 81 48 60")));
 	}
+
+	/** Gives 288 instructions data bank {@code bank}, so that it is the program's usual one. */
+	private void usualBank(int bank) throws Exception {
+		builder.setBytes("0x8800", "ea ".repeat(288).trim(), false);
+		builder.disassemble("0x8800", 288, false);
+		inTx(program, "DBR", () -> program.getProgramContext().setValue(
+			program.getRegister("DBR"), addr(0x8800), addr(0x891f), BigInteger.valueOf(bank)));
+	}
+
+	private void analyzeAfterDataBank(Address rtl) throws Exception {
+		W65816RtlTrickAnalyzer post = new W65816RtlTrickPostDbrAnalyzer();
+		inTx(program, "post", () -> post.added(program, new AddressSet(addr(0x8000), rtl),
+			TaskMonitor.DUMMY, new MessageLog()));
+	}
+
+	/** LDA $8101,Y / BEQ / SEP / LDA $8100,Y / PHA / REP / LDA $8101,Y / PHA / RTL (bank-first). */
+	private static final String TESTED = "b9 01 81 f0 0d e2 20 b9 00 81 48 c2 20 b9 01 81 48 6b";
+
+	/** Five records in bank 1, all-zero ones first and in the middle, as in Faceball 2000. */
+	private static final String SPARSE =
+		"00 00 00 00 ff 81 00 0f 82 00 00 00 00 1f 82 00 2f 82 00 3f 82 7e 00 00";
+
+	@Test
+	public void theUsualDataBankIsTriedAndZeroWordsAreSkipped() throws Exception {
+		usualBank(1);
+		builder.setBytes("0x018100", SPARSE, false);
+		Address rtl = dispatcher(TESTED);
+		assertTrue(recognize(rtl).zeroIsNone());
+		analyze(rtl);
+		assertEquals(0, jumpTargets(rtl).size()); // bank 0 has no table
+		analyzeAfterDataBank(rtl);
+		assertTargets(rtl, 0x8200, 0x8210, 0x8220, 0x8230, 0x8240);
+		assertRecords(0x018100, 7, 3);
+	}
+
+	@Test
+	public void aZeroWordEndsTheTableWhereTheCodeDoesNotTestIt() throws Exception {
+		usualBank(1);
+		builder.setBytes("0x018100", SPARSE, false);
+		Address rtl = dispatcher("e2 20 b9 00 81 48 c2 20 b9 01 81 48 6b");
+		assertFalse(recognize(rtl).zeroIsNone());
+		analyze(rtl);
+		analyzeAfterDataBank(rtl);
+		assertEquals(0, jumpTargets(rtl).size());
+	}
+
+	@Test
+	public void theTrackedDataBankNamesTheTable() throws Exception {
+		builder.setBytes("0x018100", "ff 81 00 0f 82 00 1f 82 7e", false);
+		Address rtl = dispatcher(WORD_FIRST);
+		inTx(program, "DBR", () -> program.getProgramContext().setValue(
+			program.getRegister("DBR"), addr(0x8000), rtl, BigInteger.ONE));
+		assertEquals(addr(0x018100), recognize(rtl).table());
+		analyze(rtl);
+		assertTargets(rtl, 0x8200, 0x8210);
+	}
 }

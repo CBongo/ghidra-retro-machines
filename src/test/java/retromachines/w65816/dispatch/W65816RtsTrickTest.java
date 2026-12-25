@@ -420,4 +420,38 @@ public class W65816RtsTrickTest extends AbstractProgramTest {
 		Instruction in = instructionAt(dispatcher("0a aa 60"));
 		assertNull(W65816RtsTrick.recognize(program, in));
 	}
+
+	/** Gives 288 instructions data bank {@code bank}, so that it is the program's usual one. */
+	private void usualBank(int bank) throws Exception {
+		builder.setBytes("0x8800", "ea ".repeat(288).trim(), false);
+		builder.disassemble("0x8800", 288, false);
+		inTx(program, "DBR", () -> program.getProgramContext().setValue(
+			program.getRegister("DBR"), addr(0x8800), addr(0x891f), BigInteger.valueOf(bank)));
+	}
+
+	/** LDA $8400,X / PHA / RTS at $8000, the table in bank 1; returns the jump targets. */
+	private int targetsWithUsualBank(String table) throws Exception {
+		usualBank(1);
+		builder.setBytes("0x018400", table, false);
+		builder.setBytes("0x8000", "bd 00 84 48 60", false);
+		builder.disassemble("0x8000", 5, false);
+		Address rts = addr(0x8004);
+		for (W65816RtsTrickAnalyzer a : new W65816RtsTrickAnalyzer[] { new W65816RtsTrickAnalyzer(),
+			new W65816RtsTrickPostDbrAnalyzer() }) {
+			inTx(program, "analyze", () -> a.added(program, new AddressSet(addr(0x8000), rts),
+				TaskMonitor.DUMMY, new MessageLog()));
+		}
+		return program.getReferenceManager().getReferencesFrom(rts).length;
+	}
+
+	/** grm-gipk.15: Equinox, code in bank $81 with its tables in the usual data bank $00. */
+	@Test
+	public void theUsualDataBankIsTriedWhenDbrIsUnknown() throws Exception {
+		assertEquals(4, targetsWithUsualBank("ff 81 0f 82 1f 82 2f 82 00 00"));
+	}
+
+	@Test
+	public void threeTargetsDoNotProveAGuessedBank() throws Exception {
+		assertEquals(0, targetsWithUsualBank("ff 81 0f 82 1f 82 0f 82 00 00"));
+	}
 }

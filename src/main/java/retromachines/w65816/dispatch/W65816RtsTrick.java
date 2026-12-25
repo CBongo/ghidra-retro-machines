@@ -86,9 +86,17 @@ public final class W65816RtsTrick {
 
 	/**
 	 * A recognized dispatch: the table's first byte (24-bit), the bias added to each word, and the
-	 * most entries the index reaches.
+	 * most entries the index reaches. {@code bankAssumed}: DBR is not known at the load, the table's
+	 * bank is the program bank for want of a better one.
 	 */
-	record Shape(Address rts, Address table, int bias, int cap) {
+	record Shape(Address rts, Address table, int bias, int cap, boolean bankAssumed) {
+
+		/** The same dispatch with the table read in data bank {@code dbr}. */
+		Shape inBank(int dbr) {
+			return new Shape(rts,
+				table.getNewAddress((long) dbr << 16 | (table.getOffset() & 0xffff)), bias, cap,
+				false);
+		}
 	}
 
 	/** The shape ending at {@code rts}, or null when it is not conclusively this idiom. */
@@ -147,41 +155,16 @@ public final class W65816RtsTrick {
 		catch (MemoryAccessException e) {
 			return null;
 		}
-		// grm-9nxj.43: an abs operand is read in bank DBR. Use the tracked value (program context)
-		// where known; DBR == PBR is the fallback.
-		int dbr = isLong ? W65816TrackedDbr.UNKNOWN : W65816TrackedDbr.at(program, load.getMinAddress());
-		boolean tracked = dbr != W65816TrackedDbr.UNKNOWN;
-		long bank;
-		if (isLong) {
-			bank = operand & 0xff0000L;
-		}
-		else if (tracked) {
-			bank = (long) dbr << 16;
-		}
-		else {
-			bank = rts.getMinAddress().getOffset() & 0xff0000L;
-		}
-		if ((isLong || tracked) && (bank == 0x7e0000L || bank == 0x7f0000L)) {
-			return null;   // WRAM table (a long operand, or a tracked DBR of $7E/$7F)
-		}
-		if (tracked) {
-			// The offset rule below guesses ROM from the offset alone; with the bank known, ask
-			// the memory map instead (HiROM tables sit at $xx:0000-$7FFF of banks $C0+).
-			var blk = program.getMemory().getBlock(
-				rts.getMinAddress().getNewAddress(bank | (operand & 0xffff)));
-			if (blk == null || blk.isWrite() || !blk.isInitialized()) {
-				return null;
-			}
-		}
-		else if ((operand & 0xffff) < 0x8000) {
-			return null;   // RAM or I/O table
+		TableBank in = tableBank(program, load, operand, isLong, rts.getMinAddress());
+		if (in == null) {
+			return null;
 		}
 		for (int j = i + 1; j <= pha; j++) {
 			if (RtsTrickDispatch.hasNonFallThroughFlowInto(program, w[j].getMinAddress())) {
 				return null;
 			}
 		}
-		Address table = rts.getMinAddress().getNewAddress(bank | (operand & 0xffff));
+		Address table = rts.getMinAddress().getNewAddress(in.bank() | (operand & 0xffff));
 		int cap;
 		if (op == LDA_LONG_X || op == LDA_ABS_X) {
 			cap = W65816JumpTableAnalyzer.indexCap(listing, load);
@@ -190,7 +173,41 @@ public final class W65816RtsTrick {
 			BigInteger xf = load.getValue(program.getRegister("ctx_XF"), false);
 			cap = xf != null && xf.intValue() == 1 ? 128 : W65816JumpTables.MAX_ENTRIES;
 		}
-		return new Shape(rts.getMinAddress(), table, 1 - k, cap);
+		return new Shape(rts.getMinAddress(), table, 1 - k, cap, in.assumed());
+	}
+
+	/** The bank (bits 16-23) a table is read in; {@code assumed} when DBR == PBR is only a guess. */
+	record TableBank(long bank, boolean assumed) {
+	}
+
+	/**
+	 * The bank the table load {@code load} reads {@code operand} in, or null for a table that is not
+	 * in ROM. grm-9nxj.43: an abs operand is read in bank DBR. The tracked value (program context) is
+	 * used where known; DBR == PBR, the bank of {@code ret}, is the fallback.
+	 */
+	static TableBank tableBank(Program program, Instruction load, long operand, boolean isLong,
+			Address ret) {
+		int dbr = isLong ? W65816TrackedDbr.UNKNOWN
+				: W65816TrackedDbr.at(program, load.getMinAddress());
+		boolean tracked = dbr != W65816TrackedDbr.UNKNOWN;
+		long bank = isLong ? operand & 0xff0000L
+				: tracked ? (long) dbr << 16 : ret.getOffset() & 0xff0000L;
+		if ((isLong || tracked) && (bank == 0x7e0000L || bank == 0x7f0000L)) {
+			return null;   // WRAM table (a long operand, or a tracked DBR of $7E/$7F)
+		}
+		if (tracked) {
+			// The offset rule below guesses ROM from the offset alone; with the bank known, ask
+			// the memory map instead (HiROM tables sit at $xx:0000-$7FFF of banks $C0+).
+			return isRom(program, ret.getNewAddress(bank | (operand & 0xffff)))
+					? new TableBank(bank, false) : null;
+		}
+		return (operand & 0xffff) < 0x8000 ? null : new TableBank(bank, !isLong);
+	}
+
+	/** Whether {@code a} is in an initialized block that is not writable. */
+	static boolean isRom(Program program, Address a) {
+		var block = program.getMemory().getBlock(a);
+		return block != null && !block.isWrite() && block.isInitialized();
 	}
 
 	private static boolean flagIsZero(Instruction in, String reg) {
