@@ -95,6 +95,104 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 		assertEquals(Map.of(addr("0x6003"), 1, addr("0x6207"), 1), sites("f0 00"));
 	}
 
+	/** Touch Typing Tutor and others add to the return address on the stack instead of a FETCH. */
+	@Test
+	public void aRoutineThatMovesItsReturnAddress() throws Exception {
+		builder.setBytes("0x6100", "a3 90 73 00 04 00"); // DADD *@>8373,>4 / RTN
+		assertEquals(Map.of(addr("0x6003"), 4), sites("f0 f1 f2 f3 00"));
+		builder.setBytes("0x6100", "95 90 73 91 90 73 00"); // DINCT, DINC, RTN
+		assertEquals(Map.of(addr("0x6003"), 3), sites("f0 f1 f2 00"));
+		builder.setBytes("0x6100", "a3 21 00 04 95 21 00"); // the same to another cell
+		assertEquals(Map.of(), sites("00"));
+	}
+
+	/** Computer Math Games IV: two entries store a number that later decides how much is fetched. */
+	@Test
+	public void aConstantThatTheEntryStores() throws Exception {
+		// CLR @>8310 / BR >6107 / ST @>8310,>1 / FETCH / CEQ @>8310,>1 / BR >6110 / FETCH / RTN
+		builder.setBytes("0x6100", "86 10 41 07 be 10 01 88 00 d6 10 01 41 10 88 01 00");
+		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 00"));
+		builder.setBytes("0x6000", "06 61 04 f0 f1 00");
+		assertEquals(Map.of(addr("0x6003"), 2), new GplInlineBytes(program).sites(List.of(addr("0x6000"))));
+	}
+
+	/** A CASE on the fetched byte: the first way fetches one more, the second does not. */
+	@Test
+	public void aCaseOnTheFetchedByte() throws Exception {
+		// FETCH @>8300 / CASE @>8300 / BR >6108 / BR >610A / FETCH @>8301 / RTN
+		builder.setBytes("0x6100", "88 00 8a 00 41 08 41 0a 88 01 00");
+		assertEquals(Map.of(addr("0x6003"), 2), sites("00 f1 00"));
+		assertEquals(Map.of(addr("0x6003"), 1), sites("01 00"));
+	}
+
+	/** Touch Typing Tutor: the first byte tells how many follow, and a counter goes up to it. */
+	@Test
+	public void aListWithItsLengthInFront() throws Exception {
+		// FETCH @>834C / ST @>834E,>1 / BR >6109 / INC @>834E / CGT @>834E,@>834C / BS >6112 /
+		// FETCH @>8351 / BR >6107 / RTN
+		builder.setBytes("0x6100", "88 4c be 4e 01 41 09 90 4e cc 4e 4c 61 12 88 51 41 07 00");
+		assertEquals(Map.of(addr("0x6003"), 4), sites("03 f0 f1 f2 00"));
+		assertEquals(Map.of(addr("0x6003"), 1), sites("00 00"));
+	}
+
+	/** Two loops that wait, one in the other, have too many rounds to count along with. */
+	@Test
+	public void aLoopThatWaits() throws Exception {
+		// FETCH / CLR @>8310 / CLR @>8311 / INC @>8311 / CZ @>8311 / BR >6106 / INC @>8310 / CZ @>8310 / BR >6104 / RTN
+		builder.setBytes("0x6100", "88 00 86 10 86 11 90 11 8e 11 41 06 90 10 8e 10 41 04 00");
+		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 00"));
+	}
+
+	/** Video Chess: each branch past a store doubles what can be known, and none of it matters. */
+	@Test
+	public void manyBranchesPastStores() throws Exception {
+		builder.setBytes("0x6100", "88 00 8e 00 61 08 88 01"); // FETCH @>8300 / CZ @>8300 / BS >6108 / FETCH @>8301
+		int at = 0x6108;
+		for (int i = 0; i < 16; i++, at += 6) { // CZ @>8340 / BS past / CLR @>8310+i
+			builder.setBytes("0x%x".formatted(at), "8e 40 61 %02x 86 %02x".formatted(at + 6 & 0xFF, 0x10 + i));
+		}
+		builder.setBytes("0x%x".formatted(at), "00");
+		assertEquals(Map.of(addr("0x6003"), 2), sites("f0 f1 00"));
+		assertEquals(Map.of(addr("0x6003"), 1), sites("00 00"));
+	}
+
+	/** Routines that call each other in a circle, one of which changes the cell that ends a loop. */
+	@Test
+	public void aCircleOfCallsThatChangesAKnownCell() throws Exception {
+		// FETCH @>8300 / CZ @>8300 / BS >6108 / FETCH @>8301 /
+		// CALL >6200 / CLR @>8310 / CALL >6300 / CZ @>8310 / BS >610D / RTN
+		builder.setBytes("0x6100", "88 00 8e 00 61 08 88 01 06 62 00 86 10 06 63 00 8e 10 61 0d 00");
+		// CZ @>8320 / BS >6207 / CALL >6300 / ST @>8310,@>8322 / RTN
+		builder.setBytes("0x6200", "8e 20 62 07 06 63 00 bc 10 22 00");
+		builder.setBytes("0x6300", "8e 21 63 07 06 62 00 00"); // CZ @>8321 / BS >6307 / CALL >6200 / RTN
+		assertEquals(Map.of(addr("0x6003"), 2), sites("f0 f1 00"));
+		assertEquals(Map.of(addr("0x6003"), 1), sites("00 00"));
+	}
+
+	/** Diagnostic Tests: one way returns past the BR after the CALL, which is code. */
+	@Test
+	public void aReturnThatSkipsABranch() throws Exception {
+		// CEQ @>8300,>5 / BS >6108 / DINCT *@>8373 / RTN; the caller calls >6200 after its BR
+		builder.setBytes("0x6100", "d6 00 05 61 08 95 90 73 00");
+		builder.setBytes("0x6200", "88 00 00"); // FETCH / RTN
+		assertEquals(Map.of(addr("0x6008"), 1), sites("40 09 06 62 00 f0 00"));
+	}
+
+	/** Computer Math Games III and IV: the copied return address is put back at a byte that is computed. */
+	@Test
+	public void aTextReadThroughACopyOfTheReturnAddress() throws Exception {
+		// BR >6102 / MOVE / DST @>8331,*@>8373 / CALL >6200 / CZ / BS >6119 / CEQ @>8333,>E / BS >611A /
+		// RTN / DST *@>8373,@>8331 / RTN
+		builder.setBytes("0x6100", "41 02 35 00 14 af 11 43 02 bd 31 90 73 06 62 00 8e 07 61 19 " +
+			"d6 33 0e 61 1a 00 bd 90 73 31 00");
+		builder.setBytes("0x6200", "be 07 01 a6 33 f1 00"); // ST / SUB @>8333,>F1 / RTN
+		assertEquals(Map.of(addr("0x6003"), 3), sites("f2 38 ff 00"));
+		builder.setBytes("0x6200", "be 07 01 a6 33 f0 00"); // >FE ends it
+		assertEquals(Map.of(addr("0x6003"), 2), sites("f2 fe ff 00"));
+		builder.setBytes("0x6200", "be 07 01 a6 34 f1 00"); // another cell: the end is not known
+		assertEquals(Map.of(), sites("f2 38 ff 00"));
+	}
+
 	/** The console's GROM is not loaded: >0010 is known to take a byte, >0018 none. */
 	@Test
 	public void consoleRoutines() throws Exception {

@@ -209,7 +209,14 @@ ours; the interpreter decides each one:
   number that the fetched bytes decide. `GplArgumentDataAnalyzer` makes them data before disassembly
   and `GplInlineBytesAnalyzer` goes on after them. A routine that loops over the bytes up to an end byte
   is followed with the bytes of each call: a fetched byte is known until something is stored over it
-  (`grm-1.12.43`). `TiStaleErrorsAnalyzer` then removes the disassembler's error marks that came from
+  (`grm-1.12.43`). So is a constant that the routine stores, as entries do that share a body, also after `INC` and
+  `DEC`, so a list with its length in front is counted. A `CASE` on a known byte goes one way. Each known
+  byte can double the states at a branch, so when there are too many the count is tried again without `INC` and
+  `DEC`, and then with only the fetched bytes (Video Chess, `grm-1.12.48`). A routine can also add a constant to its return address on the stack, `*@>8373`
+  (`DADD`, `DINC`, `DINCT`), without a `FETCH`; that counts the same when every way through the routine does
+  it. When only some do, it is a return past the `BR` after the `CALL`, and that is code. Computer Math Games III and IV copy
+  the address and read a text from there up to >FF, a byte that the code never names: it takes >F1 away and
+  compares with >E (`grm-1.12.48`). `TiStaleErrorsAnalyzer` then removes the disassembler's error marks that came from
   code which is gone. The console's routines are listed by hand,
   from the console GROMs (MAME's `ti99_4a`): >0010 takes one byte (>08 or >0A), >001A and >001C two (the
   address of a message of BASIC; the error >001C does not come back), >001E four (it runs a BASIC program in GROM:

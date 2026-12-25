@@ -52,7 +52,8 @@ import ghidra.util.task.TaskMonitor;
  * same number on every path, a loop that ends when a fetched byte equals a constant, and one that tests
  * the bytes it fetches; that is followed with the bytes of the call at hand. Such a routine can be a loop
  * with a small language of its own, up to an end byte, so a fetched byte is known until something
- * is stored over it (bead grm-1.12.43).
+ * is stored over it (bead grm-1.12.43). A routine can also add a constant to its return address on the
+ * stack, or copy that address and read a list from there (bead grm-1.12.48).
  */
 final class GplInlineBytes {
 
@@ -66,6 +67,12 @@ final class GplInlineBytes {
 	private static final int MOST_STATES_OF_A_CALL = 20000;
 	private static final int LONGEST_LIST = 256;
 	private static final int LONGEST_INSTRUCTION = 16;
+	/** Only the bytes after the call. */
+	private static final int FETCHED = 0;
+	/** And constants that are stored. */
+	private static final int STORED = 1;
+	/** And those that {@code INC} and {@code DEC} make from them. */
+	private static final int STEPPED = 2;
 	/** The number of instructions in which an RTN is looked for. */
 	private static final int SOON = 8;
 	/** The console's routine that shows an error of BASIC. It gives up the callers of a running program. */
@@ -78,6 +85,8 @@ final class GplInlineBytes {
 	private static final int ROW = 0x837E;
 	/** The byte of the scratchpad that points to the last return address of GPL. */
 	private static final int RETURN_STACK = 0x8373;
+	/** The return address itself, as an operand. */
+	private static final String RETURN_ADDRESS = "*@0x8373";
 
 	/**
 	 * What a routine takes.
@@ -108,6 +117,15 @@ final class GplInlineBytes {
 	private final Map<Address, Set<Integer>> stores = new HashMap<>();
 	private final SortedMap<Address, Instruction> reached = new TreeMap<>();
 	private int depth;
+	/** Whether {@link #follow} counts the constants that are added to the return address. */
+	private boolean countMoves = true;
+	/** Whether it has met one. */
+	private boolean metMove;
+	/**
+	 * Which bytes {@link #follow} knows: {@link #FETCHED}, also {@link #STORED}, or also {@link #STEPPED}. Each
+	 * one can double the states at a branch, so it goes down when there are too many.
+	 */
+	private int knows = STEPPED;
 	private final Set<Address> always = new HashSet<>();
 	private final Set<Address> maybe = new HashSet<>();
 
@@ -252,14 +270,34 @@ final class GplInlineBytes {
 				return taken;
 			}
 		}
+		assumed.clear();
 		answers.put(question, NOT_KNOWN);
 		return NOT_KNOWN;
 	}
 
 	private Taken answer(Question question) {
 		round.put(question, assumed.getOrDefault(question, new Taken(NEVER)));
+		int listEnd = listEnd(question.entry());
+		if (listEnd >= 0) {
+			Taken list = new Taken(UNKNOWN, listEnd, true);
+			round.put(question, list);
+			return list;
+		}
+		// The caller can be on its second try, without these. What is found here is kept for others.
+		boolean callerCountsMoves = countMoves;
+		int callerKnows = knows;
+		boolean callerMetMove = metMove;
+		countMoves = true;
+		knows = STEPPED;
 		depth++;
+		metMove = false;
 		Taken taken = follow(question.entry(), question.arguments(), false);
+		if (taken.count() == UNKNOWN && metMove && countMoves) {
+			// Only some ways move the return address: a skip over the BR after the CALL, which is code.
+			countMoves = false;
+			taken = follow(question.entry(), question.arguments(), false);
+			countMoves = true;
+		}
 		if (taken.count() == UNKNOWN && question.arguments() == null) {
 			taken = marker(question.entry());
 			if (taken.marker() < 0) {
@@ -267,6 +305,9 @@ final class GplInlineBytes {
 			}
 		}
 		depth--;
+		countMoves = callerCountsMoves;
+		knows = callerKnows;
+		metMove = callerMetMove;
 		round.put(question, taken);
 		return taken;
 	}
@@ -276,7 +317,8 @@ final class GplInlineBytes {
 	 *
 	 * @param fetched the number of bytes fetched so far
 	 * @param clear whether the condition is known to be clear, so that a BR jumps
-	 * @param bytes the bytes in the scratchpad that were fetched from after the call at hand
+	 * @param bytes the bytes in the scratchpad that are known: fetched from after the call at hand, or stored
+	 *            as constants
 	 * @param truth the condition when these decide it, or null
 	 */
 	private record State(Address at, int fetched, boolean clear, Map<Integer, Integer> bytes, Boolean truth) {
@@ -310,6 +352,14 @@ final class GplInlineBytes {
 			Integer before = fetched.putIfAbsent(state.at(), n);
 			if (seen.size() > (arguments == null ? MOST_STATES : MOST_STATES_OF_A_CALL) || n > LONGEST_LIST ||
 				(arguments == null && before != null && before != n)) {
+				if (arguments != null && knows > FETCHED) {
+					// A loop that waits, perhaps: without the count, its rounds are all the same. Or many
+					// branches past stores that do not matter (Video Chess).
+					knows--;
+					Taken taken = follow(entry, arguments, exits);
+					knows++;
+					return taken;
+				}
 				return NOT_KNOWN;
 			}
 			boolean console = inConsole(state.at()); // which returns to our caller
@@ -339,9 +389,7 @@ final class GplInlineBytes {
 			if (next.isEmpty() && instr.getFlowType().isCall() && after(instr) == UNKNOWN) {
 				return NOT_KNOWN; // a call whose own arguments cannot be counted
 			}
-			if (instr.getMnemonicString().endsWith("FETCH")) {
-				n++;
-			}
+			n += skipped(instr);
 			if (arguments == null) {
 				for (Address a : next) {
 					todo.add(new State(a, n, clearAfter(instr, state.clear())));
@@ -351,6 +399,12 @@ final class GplInlineBytes {
 			if (state.truth() != null && isBranch(instr)) {
 				boolean jumps = state.truth() == instr.getMnemonicString().equals("BS");
 				next = List.of(jumps ? instr.getFlows()[0] : end(instr));
+			}
+			if (instr.getMnemonicString().equals("CASE") && next.size() > 1) {
+				Integer index = known(instr, 0, state.bytes());
+				if (index != null && index < next.size()) {
+					next = List.of(next.get(index));
+				}
 			}
 			Map<Integer, Integer> bytes = bytesAfter(instr, state.bytes(), byteAt(arguments, n - 1));
 			Boolean truth = compare(instr, state.bytes());
@@ -369,6 +423,98 @@ final class GplInlineBytes {
 		return new Taken(result);
 	}
 
+	/**
+	 * How far {@code instr} moves the return address: one for a {@code FETCH}, and a constant that
+	 * {@code DADD}, {@code DINC} or {@code DINCT} adds to it.
+	 */
+	private int skipped(Instruction instr) {
+		String name = instr.getMnemonicString();
+		if (name.endsWith("FETCH")) {
+			return 1;
+		}
+		if (instr.getNumOperands() == 0 ||
+			!instr.getDefaultOperandRepresentation(0).equals(RETURN_ADDRESS)) {
+			return 0;
+		}
+		int moved = switch (name) {
+			case "DINC" -> 1;
+			case "DINCT" -> 2;
+			case "DADD" -> Math.max(constant(instr, 1), 0);
+			default -> 0;
+		};
+		metMove |= moved != 0;
+		return countMoves ? moved : 0;
+	}
+
+	/** The constant that is operand {@code n} of {@code instr}, or -1. */
+	private static int constant(Instruction instr, int n) {
+		return instr.getNumOperands() > n && instr.getOpObjects(n).length == 1 &&
+			instr.getOpObjects(n)[0] instanceof Scalar value ? (int) value.getUnsignedValue() : -1;
+	}
+
+	/**
+	 * The byte that ends the list after a call of the text routine of Computer Math Games III and IV, or
+	 * -1. It copies its return address to a cell ({@code DST @x,*@>8373}) and calls a reader, which takes a
+	 * constant from the byte it finds there ({@code SUB @y,>F1}). A test ({@code CEQ @y,>E}) leads to where
+	 * the cell is put back, so the last byte is the sum of the two constants.
+	 */
+	private int listEnd(Address entry) {
+		Address at = entry;
+		Instruction instr = decode(at);
+		if (instr != null && instr.getMnemonicString().equals("BR")) { // CALL leaves the condition clear
+			at = instr.getFlows()[0];
+			instr = decode(at);
+		}
+		if (instr != null && instr.getMnemonicString().equals("MOVE")) {
+			instr = decode(end(instr));
+		}
+		if (instr == null || !instr.getMnemonicString().equals("DST") ||
+			!instr.getDefaultOperandRepresentation(1).equals(RETURN_ADDRESS)) {
+			return -1;
+		}
+		String cell = instr.getDefaultOperandRepresentation(0);
+		Instruction call = decode(end(instr));
+		if (call == null || !call.getFlowType().isCall() || call.getFlows().length != 1) {
+			return -1;
+		}
+		instr = call;
+		for (int i = 0; i < SOON; i++) {
+			instr = decode(end(instr));
+			if (instr == null) {
+				return -1;
+			}
+			Instruction branch = instr.getMnemonicString().equals("CEQ") ? decode(end(instr)) : null;
+			if (branch != null && branch.getMnemonicString().equals("BS")) {
+				Instruction back = decode(branch.getFlows()[0]);
+				int base = subtracted(call.getFlows()[0], instr.getDefaultOperandRepresentation(0));
+				if (base >= 0 && constant(instr, 1) >= 0 && back != null &&
+					back.getMnemonicString().equals("DST") &&
+					back.getDefaultOperandRepresentation(0).equals(RETURN_ADDRESS) &&
+					back.getDefaultOperandRepresentation(1).equals(cell)) {
+					return base + constant(instr, 1) & 0xFF;
+				}
+			}
+		}
+		return -1;
+	}
+
+	/** The constant that the routine at {@code entry} takes from {@code cell} on its way straight down, or -1. */
+	private int subtracted(Address entry, String cell) {
+		Address at = entry;
+		for (int i = 0; i < 2 * SOON; i++) {
+			Instruction instr = decode(at);
+			if (instr == null || instr.getFlowType().isTerminal()) {
+				return -1;
+			}
+			if (instr.getMnemonicString().equals("SUB") &&
+				instr.getDefaultOperandRepresentation(0).equals(cell)) {
+				return constant(instr, 1);
+			}
+			at = end(instr);
+		}
+		return -1;
+	}
+
 	private static boolean isBranch(Instruction instr) {
 		return (instr.getMnemonicString().equals("BS") || instr.getMnemonicString().equals("BR")) &&
 			instr.getFlows().length == 1;
@@ -380,10 +526,16 @@ final class GplInlineBytes {
 
 	/** The known bytes after {@code instr}, where {@code fetched} is the byte that a FETCH takes. */
 	private Map<Integer, Integer> bytesAfter(Instruction instr, Map<Integer, Integer> before, int fetched) {
-		PcodeOp[] ops = instr.getPcode();
-		Varnode last = ops.length == 0 ? null : ops[ops.length - 1].getOutput();
-		boolean fetch = instr.getMnemonicString().equals("FETCH") && fetched >= 0 && isCpu(last);
-		if (before.isEmpty() && !fetch) {
+		int cell = cell(instr, 0);
+		int value = cell < 0 ? -1 : switch (instr.getMnemonicString()) {
+			case "FETCH" -> fetched;
+			case "CLR" -> knows >= STORED ? 0 : -1;
+			case "ST" -> knows >= STORED ? constant(instr, 1) : -1;
+			case "INC" -> step(instr, before, 1);
+			case "DEC" -> step(instr, before, -1);
+			default -> -1;
+		};
+		if (before.isEmpty() && value < 0) {
 			return before;
 		}
 		Set<Integer> stored = instr.getFlowType().isCall() ? instr.getFlows().length == 1 ? written(instr.getFlows()[0])
@@ -392,8 +544,8 @@ final class GplInlineBytes {
 		if (stored != null) {
 			after.keySet().removeAll(stored);
 		}
-		if (fetch) {
-			after.put((int) last.getOffset(), fetched);
+		if (value >= 0) {
+			after.put(cell, value & 0xFF);
 		}
 		return after;
 	}
@@ -443,12 +595,14 @@ final class GplInlineBytes {
 		return all;
 	}
 
-	/** The addresses that the routine at {@code entry} stores in, or null when they are not known. */
+	/**
+	 * The addresses that the routine at {@code entry} and all that it calls store in, or null when they are
+	 * not known. One walk goes through all of them, since they can call each other in a circle.
+	 */
 	private Set<Integer> written(Address entry) {
 		if (stores.containsKey(entry)) {
 			return stores.get(entry);
 		}
-		stores.put(entry, Set.of()); // a routine that calls itself
 		Set<Integer> all = new HashSet<>();
 		Set<Address> seen = new HashSet<>();
 		ArrayDeque<Address> todo = new ArrayDeque<>(List.of(entry));
@@ -458,46 +612,61 @@ final class GplInlineBytes {
 				continue;
 			}
 			Instruction instr = inConsole(at) ? null : decode(at);
-			Set<Integer> some = instr == null || seen.size() > MOST_STATES ? null
-					: instr.getFlowType().isCall() ? instr.getFlows().length == 1 ? written(instr.getFlows()[0]) : null
-							: stores(instr);
+			boolean call = instr != null && instr.getFlowType().isCall();
+			Set<Integer> some = instr == null || seen.size() > MOST_STATES_OF_A_CALL ? null
+					: !call ? stores(instr) : instr.getFlows().length == 1 ? Set.of() : null;
 			if (some == null) {
 				all = null;
 			}
 			else {
 				all.addAll(some);
 				todo.addAll(next(instr, false));
+				if (call) {
+					todo.add(instr.getFlows()[0]);
+				}
 			}
 		}
 		stores.put(entry, all);
 		return all;
 	}
 
-	/** What a comparison of a known byte with a constant gives, or null. */
+	/** The known byte that {@code instr} leaves when it adds {@code by} to its cell, or -1. */
+	private int step(Instruction instr, Map<Integer, Integer> bytes, int by) {
+		Integer before = knows >= STEPPED ? known(instr, 0, bytes) : null;
+		return before == null ? -1 : before + by & 0xFF;
+	}
+
+	/** The known byte in the cell that is operand {@code n} of {@code instr}, an instruction on bytes, or null. */
+	private static Integer known(Instruction instr, int n, Map<Integer, Integer> bytes) {
+		int cell = cell(instr, n);
+		return cell < 0 ? null : bytes.get(cell);
+	}
+
+	/** The address of the scratchpad or CPU RAM that is operand {@code n} of {@code instr}, or -1. */
+	private static int cell(Instruction instr, int n) {
+		String text = instr.getNumOperands() > n ? instr.getDefaultOperandRepresentation(n) : "";
+		return text.matches("@0x[0-9a-f]+") ? Integer.decode(text.substring(1)) : -1;
+	}
+
+	/** What a comparison of a known byte with a constant or another one gives, or null. */
 	private static Boolean compare(Instruction instr, Map<Integer, Integer> bytes) {
 		String name = instr.getMnemonicString();
 		if (bytes.isEmpty() || !COMPARISONS.contains(name)) {
 			return null;
 		}
-		Varnode cell = null;
-		for (PcodeOp op : instr.getPcode()) {
-			for (Varnode v : op.getInputs()) {
-				cell = cell == null && isCpu(v) ? v : cell;
-			}
-		}
-		Integer known = cell == null || cell.getSize() != 1 || !instr.getDefaultOperandRepresentation(0).startsWith("@")
-				? null : bytes.get((int) cell.getOffset());
+		Integer known = known(instr, 0, bytes);
 		if (known == null) {
 			return null;
 		}
 		if (name.equals("CZ")) {
 			return known == 0;
 		}
-		if (instr.getOpObjects(1).length != 1 || !(instr.getOpObjects(1)[0] instanceof Scalar constant)) {
+		Integer other = constant(instr, 1) >= 0 ? Integer.valueOf(constant(instr, 1)) : known(instr, 1, bytes);
+		if (other == null) {
 			return null;
 		}
 		int a = known;
-		int b = (int) constant.getUnsignedValue() & 0xFF;
+		int b = other & 0xFF;
 		return switch (name) {
 			case "CEQ" -> a == b;
 			case "CH" -> a > b;
