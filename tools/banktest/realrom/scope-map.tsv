@@ -47,6 +47,7 @@ tools/banktest/dump/AtariRealRomDump.java	atari8 atari8-boot	the Atari 8-bit dum
 tools/banktest/dump/TiRealRomDump.java	ti99	the TI-99/4A dump script
 tools/banktest/dump/TiGromRealRomDump.java	ti99-grom	the TI-99/4A GROM dump script
 tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99 ti99-grom	container-member extractor (D64, .atr, .zip and nested zip/.dsk rows)
+tools/banktest/py/zipmember.py	ti99	stages the second ROM page of a paged TI-99/4A row
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs

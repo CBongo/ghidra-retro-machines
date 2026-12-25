@@ -1236,11 +1236,16 @@ platform_row_hash() {
 }
 
 # Prints the first @VAR option of $1 whose variable does not name a file (bead grm-5c93.5: a C64
-# disk boot needs the user's own KERNAL and BASIC images); fails when there is none.
+# disk boot needs the user's own KERNAL and BASIC images); fails when there is none. A word
+# @zip:<zip sha256>:<member sha256> is a file in another indexed zip (grm-1.12.34: page 2 of a cartridge).
 missing_opt_file() {
 	local word
 	for word in $1; do
 		case "$word" in
+			@zip:*)
+				word="${word#@zip:}"
+				[ -n "${ROM_BY_SHA[${word%%:*}]:-}" ] || { printf 'the option @zip:%s' "$word"; return 0; }
+				;;
 			@*)
 				word="${word#@}"
 				[ -f "${!word:-}" ] || { printf '%s' "$word"; return 0; }
@@ -1270,6 +1275,7 @@ realrom_cache_key() {
 		local word
 		for word in $opts; do
 			case "$word" in
+				@zip:*) ;;	# its hashes are in $opts
 				@*) word="${word#@}"; sha256sum "${!word:-/dev/null}" 2>/dev/null | cut -d' ' -f1 ;;
 			esac
 		done
@@ -1556,6 +1562,15 @@ rr_headless_args() {
 	# the file that environment variable names (missing_opt_file has checked it).
 	for word in $opts; do
 		case "$word" in
+			@zip:*)
+				# On failure the file is missing, the loader refuses the import and the row FAILs.
+				word="${word#@zip:}"
+				mkdir -p "$WORK/zip"
+				copy="$WORK/zip/$(printf '%.8s' "${word##*:}").rom"
+				python -I "$(native "$SCRIPT_DIR/py/zipmember.py")" "$(native "${ROM_BY_SHA[${word%%:*}]}")" \
+					"${word##*:}" "$(native "$copy")" >&2 || true
+				RR_ARGS+=("$(native "$copy")")
+				;;
 			@*)
 				# A copy under a safe name, as for the ROMs: analyzeHeadless.bat chokes on
 				# parentheses and spaces. The base name stays, because a loader may record it.
@@ -1871,6 +1886,7 @@ extract_member() {
 	container="$cstage"
 	member="${member//(/~lp~}"
 	member="${member//)/~rp~}"
+	member="${member//&/~amp~}"	# the batch file would start a second command there (Dig Dug)
 	run_headless_timed 1 "extract $id" "$log" "$(native "$proj")" \
 		"$GHIDRA_HEADLESS" "$(native "$proj")" headless \
 		-scriptPath "$(native "$SCRIPT_DIR")" \

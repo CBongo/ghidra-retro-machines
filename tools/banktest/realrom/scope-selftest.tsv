@@ -83,6 +83,7 @@ src/main/java/retromachines/apple2/ProdosFileSystem.java	apple2
 tools/banktest/realrom/manifest-apple2.tsv	apple2
 tools/banktest/dump/Apple2RealRomDump.java	apple2
 tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99 ti99-grom
+tools/banktest/py/zipmember.py	ti99
 src/main/java/retromachines/flow/ParamReturnEvidence.java	all snes-spc-analysis spc-snap
 src/main/java/retromachines/text/PetsciiMapper.java	c64-prg c64-vsf c64-boot
 src/main/java/retromachines/banking/strategy/AbstractRangeBankSwitchStrategy.java	nes c64-prg apple2 atari8

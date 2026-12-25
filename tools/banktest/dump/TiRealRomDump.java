@@ -32,6 +32,7 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
 
 public class TiRealRomDump extends GhidraScript {
 
@@ -65,6 +66,7 @@ public class TiRealRomDump extends GhidraScript {
 		Map<String, Integer> marks = new TreeMap<>();
 		Map<String, Integer> portKinds = new TreeMap<>();
 		List<String> ports = new ArrayList<>();
+		List<String> pageFlows = new ArrayList<>();
 		for (Instruction instr : currentProgram.getListing().getInstructions(true)) {
 			instructions++;
 			if (instr.isFallThroughOverridden() && instr.getFlowType().isCall()) {
@@ -79,6 +81,13 @@ public class TiRealRomDump extends GhidraScript {
 				if (isSet(instr, "cr" + n) || isSet(instr, "cw" + n)) {
 					marks.merge("callerRegisters", 1, Integer::sum);
 					break;
+				}
+			}
+			for (Reference r : instr.getReferencesFrom()) {
+				if (r.getReferenceType().isFlow() && r.isMemoryReference() &&
+					!r.getToAddress().getAddressSpace().equals(instr.getMinAddress().getAddressSpace())) {
+					pageFlows.add(instr.getMinAddress() + " " + r.getReferenceType() + " " +
+						r.getToAddress());
 				}
 			}
 			String eol = instr.getComment(CommentType.EOL);
@@ -121,7 +130,7 @@ public class TiRealRomDump extends GhidraScript {
 			}
 		}
 		List<String> symbols = out.deliberateSymbols(4, true);
-		for (List<String> l : List.of(blocks, ports, errors, warnings, entries)) {
+		for (List<String> l : List.of(blocks, ports, pageFlows, errors, warnings, entries)) {
 			Collections.sort(l);
 		}
 		Options info = currentProgram.getOptions(Program.PROGRAM_INFO);
@@ -143,11 +152,15 @@ public class TiRealRomDump extends GhidraScript {
 		counts("convention", conventions);
 		counts("marks", marks);
 		counts("ports", portKinds);
+		if (!pageFlows.isEmpty()) {
+			println("REALROM count pageFlows " + pageFlows.size());
+		}
 		println("REALROM count errors " + errors.size());
 		println("REALROM count warnings " + warnings.size());
 		println("REALROM count symbols " + symbols.size());
 		out.emitSample("sample.entry", entries, SAMPLE);
 		out.emitSample("sample.port", ports, SAMPLE);
+		out.emitSample("sample.pageFlow", pageFlows, SAMPLE);
 		out.emitSample("sample.error", errors, SAMPLE);
 		out.emitSample("sample.warn", warnings, SAMPLE);
 		out.emitSample("sample.symbol", symbols, SAMPLE_SYMBOLS);
