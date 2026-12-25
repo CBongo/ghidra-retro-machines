@@ -32,7 +32,8 @@ public class TmsInlineWordsTest {
 			byte[] part = at >= 0x6100 ? b : a;
 			int i = at - (at >= 0x6100 ? 0x6100 : 0x6000);
 			return i < 0 || i + 1 >= part.length ? -1 : ((part[i] & 0xFF) << 8) | (part[i + 1] & 0xFF);
-		}, entry -> entry == 0x15E0 ? 2 : TmsInlineWords.UNKNOWN);
+		}, entry -> entry == 0x15E0 ? 2 : TmsInlineWords.UNKNOWN,
+			(after, routine) -> routine == 0x7000 ? 2 : TmsInlineWords.UNKNOWN);
 	}
 
 	private static int bl(String code) {
@@ -156,6 +157,58 @@ public class TmsInlineWordsTest {
 		assertEquals(TmsInlineWords.UNKNOWN, bl(routine));
 		assertEquals(6, counter(routine, "0000 9936 00ff 0620").afterCall(0x6000, 0x6100, false));
 		assertEquals(10, counter(routine, "0000 00ff 0e20 7000 00ff").afterCall(0x6000, 0x6100, false));
+	}
+
+	/** Moon Patrol >6A98: up to three pairs of bytes, and a second byte of zero ends them. */
+	@Test
+	public void pairsOfBytesWithACounter() {
+		// LI R0,3 / CLR R2 / MOVB *R11+,R2 / LI R12,>24 / MOVB *R11+,R12 / SRL R12,8 / JEQ / DEC R0 / JNE / B *R11
+		String routine = "0200 0003 04c2 d0bb 020c 0024 d33b 098c 1302 0600 16f7 045b";
+		assertEquals(TmsInlineWords.UNKNOWN, bl(routine));
+		assertEquals(4, counter(routine, "0008 0000 1615").afterCall(0x6000, 0x6100, false));
+		assertEquals(6, counter(routine, "0008 0108 0208 0308").afterCall(0x6000, 0x6100, false));
+	}
+
+	/** The counter is not known after a call of a routine that changes it. */
+	@Test
+	public void aCallThatChangesTheCounter() {
+		// MOV R11,R9 / LI R0,2 / MOV *R9+,R1 / BL @>7000 or >6100 / DEC R0 / JNE / B *R9
+		String routine = "c24b 0200 0002 c079 06a0 %s 0600 16fb 0459";
+		assertEquals(4, counter(routine.formatted("6100"), "04c1 045b").afterCall(0x6000, 0x6100, false));
+		assertEquals(TmsInlineWords.UNKNOWN,
+			counter(routine.formatted("6100"), "c001 045b").afterCall(0x6000, 0x6100, false));
+	}
+
+	/** Donkey Kong page 1 >62DE: the word after the far call at >7000 is not an instruction. */
+	@Test
+	public void aFarCallOnTheWay() {
+		// MOV *R11+,R1 / MOV R11,*R14+ / BL @>7000 / S @>06C2(R10),R1 / DECT R14 / MOV *R14,R11 / B *R11
+		assertEquals(2, bl("c07b cf8b 06a0 7000 606a 064e c2de 045b"));
+	}
+
+	/** Donkey Kong >621E: the routine adds to the first word of a pair in a loop with an end that is not known. */
+	@Test
+	public void aWordThatIsCountedWith() {
+		// MOV *R11+,R1 / CI R1,>00FF / JNE / B *R11 / MOV *R11+,R6 / INC R1 / MOVB *R6+,R3 / JNE to INC / JMP back
+		String routine = "c07b 0281 00ff 1601 045b c1bb 0581 d0f6 16fd 10f6";
+		assertEquals(10, counter(routine, "0718 7436 0758 7436 00ff").afterCall(0x6000, 0x6100, false));
+	}
+
+	/** Moon Patrol >6456: two words, and on the way a call with a list of its own, up to >00FF. */
+	@Test
+	public void aListOnTheWay() {
+		// MOV *R11+,R2 / MOV R11,R9 / BL @>6100 / >0384 >00FF / S @>06C2(R10),R1 / B *R9
+		String routine = "c0bb c24b 06a0 6100 0384 00ff 606a 06c2 0459";
+		assertEquals(2, counter(routine, "c03b 0280 00ff 16fc 045b").afterBl(0x6000));
+	}
+
+	/** Moon Patrol >70C2: MOV *R11,R3 / B *R11 goes back to the word. */
+	@Test
+	public void theReturnToTheWord() {
+		assertEquals(0, bl("c0db 045b"));
+		assertEquals(true, counter("c0db 045b", "").returnsToItsWord(0x6000));
+		assertEquals(false, counter("c0fb 045b", "").returnsToItsWord(0x6000));
+		assertEquals(false, counter("04c3 045b", "").returnsToItsWord(0x6000));
 	}
 
 	@Test

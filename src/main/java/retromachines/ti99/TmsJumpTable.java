@@ -32,7 +32,8 @@ import java.util.function.IntUnaryOperator;
  * leads to no code, at the first address that it leads to, where the table of another
  * jump begins, or at the limit that a {@code CI} gives.
  * <p>
- * Without such a load, {@code B @x(Rn)} can jump into a row of {@code B @y} or {@code JMP}.
+ * Without such a load, {@code B @x(Rn)} can jump into a row of {@code B @y} or {@code JMP}, and {@code B *Rn}
+ * into pieces of code of one size (bead grm-1.12.45).
  *
  * @param start the address of the first word, or -1 for a row of jumps
  * @param words how many words the table has
@@ -110,7 +111,7 @@ record TmsJumpTable(int start, int words, int width, List<Integer> targets) {
 		List<Step> back = back(view, jump);
 		int load = lastWrite(back, 0, register, true);
 		TmsJumpTable table = load < 0 ? null : read(view, back, load, register, base);
-		return table != null || base == 0 ? table : row(view, base);
+		return table != null ? table : base != 0 ? row(view, base) : pieces(view, back, register);
 	}
 
 	/** The instructions before {@code jump}, the nearest first, up to a call. */
@@ -350,6 +351,44 @@ record TmsJumpTable(int start, int words, int width, List<Integer> targets) {
 			}
 		}
 		return MAX_WORDS;
+	}
+
+	/**
+	 * {@code MOVB x,R6 / SRL R6,5 / AI R6,base / B *R6}: a number selects one of the pieces of code at
+	 * {@code base}, here of 8 bytes. Each begins with a {@code B} or {@code BL}, but the last one can be any
+	 * code.
+	 */
+	private static TmsJumpTable pieces(View view, List<Step> back, int register) {
+		if (back.size() < 2 || back.get(0).code().op() != (0x0220 | register)) { // AI
+			return null;
+		}
+		int shift = back.get(1).code().op();
+		int n = shift >> 4 & 15;
+		if ((shift & 0xFF0F) != (0x0900 | register) || n < 2 || n > 6) { // SRL
+			return null;
+		}
+		boolean isByte = false;
+		for (int i = 2; i < back.size(); i++) {
+			TmsCode c = back.get(i).code();
+			if (writes(c, register)) {
+				isByte = c.op() >> 12 == 0xD && c.dest().mode() == 0 && c.dest().register() == register;
+				break;
+			}
+		}
+		int size = 1 << (8 - n);
+		int base = back.get(0).code().immediate();
+		if (!isByte || (base & 1) != 0) {
+			return null;
+		}
+		List<Integer> targets = new ArrayList<>();
+		for (int at = base; targets.size() < MAX_WORDS && isTarget(view, at); at += size) {
+			targets.add(at);
+			int op = view.word(at);
+			if (op != 0x0460 && op != 0x06A0) {
+				break;
+			}
+		}
+		return targets.size() < 3 ? null : new TmsJumpTable(NONE, 0, List.copyOf(targets));
 	}
 
 	/** Jumps in a row at {@code base}. */

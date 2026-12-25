@@ -476,6 +476,16 @@ flat container. All 1378 disks read: 13670 files, and one left out for a bad sec
   for every call. It is counted for each call, from the words there, when the routine tests them with
   `CI`, also after `SWPB` or `ANDI` (`grm-1.12.44`): Donkey Kong and Moon Patrol send words to the video
   chip up to one with the low byte >81.
+- **Loops over the arguments (`grm-1.12.45`)**, from Moon Patrol, Donkey Kong and Ms. Pac-Man:
+  - A word that the routine counts with, such as a place on the screen, is forgotten at the first `INC`.
+  - If that gives no count, the numbers that the routine puts in registers are followed too, for
+    a list that is read with a counter. A call on the way forgets the registers that it can change.
+  - A far call or a list call inside the routine takes its own words.
+  - Moon Patrol >70C2 reads its word with `MOV *R11,R3` and returns to it. A word below >0200 is no
+    instruction, and the CPU goes on after it, so it becomes data.
+  - Zeros after a far call mean that it does not come back (Ms. Pac-Man, page 1 >73D4).
+- **Pieces of code of one size (`grm-1.12.45`):** `MOVB x,R6 / SRL R6,5 / AI R6,base / B *R6` jumps to one of
+  several pieces of 8 bytes. `TmsJumpTable` counts those that begin with `B` or `BL`, and the one after them.
 - **More of the same (`grm-1.12.35`)**, from programs on disk:
   - A return address on a stack in a register (`MOV R11,*R10+`, later `DECT R10`, `MOV *R10,R11`) is followed.
   - When no count holds for every call, the routine is followed with the words of the call at hand. So an

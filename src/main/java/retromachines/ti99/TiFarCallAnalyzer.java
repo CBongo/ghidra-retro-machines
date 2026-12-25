@@ -77,6 +77,12 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 		return AnalyzerGates.isTms9900(program) && TiPages.of(program) != null;
 	}
 
+	/** The ROM of a program. Without a page, it has only the half that all pages share. */
+	static TiFarCall.Rom rom(Program program, TiPages pages) {
+		return (page, address) -> page < 0 && pages.switched(address) ? -1
+				: TiPages.words(program, TiPages.space(program, Math.max(page, 0))).applyAsInt(address);
+	}
+
 	@Override
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
@@ -85,8 +91,7 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 			return false;
 		}
 		Listing listing = program.getListing();
-		TiFarCall.Rom rom = (page, address) -> page < 0 && pages.switched(address) ? -1
-				: TiPages.words(program, TiPages.space(program, Math.max(page, 0))).applyAsInt(address);
+		TiFarCall.Rom rom = rom(program, pages);
 		Map<Instruction, TiFarCall.Result> calls = new LinkedHashMap<>();
 		Map<Integer, Map<Integer, Integer>> cells = new HashMap<>();
 		for (Instruction call : listing.getInstructions(set, true)) {
@@ -95,7 +100,7 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 			int page = pages.pageOf(call.getAddress());
 			// In the half that all pages share, the page is not known until the routine selects one.
 			if (!TiFarCall.isRom(at) || (page < 0 && call.getAddress().getAddressSpace().isOverlaySpace()) ||
-				rom.word(page, at) != BL) {
+				rom.word(page, at) != BL || TmsInlineWordsAnalyzer.isNonReturning(program, call)) {
 				continue;
 			}
 			int routine = rom.word(page, at + 2);
@@ -115,12 +120,21 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 		PopReturnHelperAnalyzer.Resume resume = new PopReturnHelperAnalyzer.Resume();
 		ReferenceManager references = program.getReferenceManager();
 		AddressSet words = new AddressSet();
+		AddressSet stops = new AddressSet();
 		AddressSet starts = new AddressSet();
 		Set<Function> callers = new LinkedHashSet<>();
 		calls.forEach((call, r) -> {
 			Address at = call.getAddress();
 			Address target = TiPages.space(program, r.page()).getAddress(r.target());
-			if (r.bytes() > 0) {
+			int after = rom.word(pages.pageOf(at), (int) at.getOffset() + 4 + r.bytes());
+			if (after >= 0 && after < TmsInlineWordsAnalyzer.NO_INSTRUCTION) {
+				// Ms. Pac-Man, page 1 >73D4: filled up with a 0, because the routine does not come back.
+				if (call.getFallThrough() != null) {
+					resume.planStop(program, call, Collections.nCopies(r.bytes() / 2, WordDataType.dataType));
+					stops.add(call.getMaxAddress().next(), call.getMaxAddress().add(r.bytes() + 1L));
+				}
+			}
+			else if (r.bytes() > 0) {
 				resume.plan(program, call, r.bytes(), Collections.nCopies(r.bytes() / 2, WordDataType.dataType));
 				Address first = call.getMaxAddress().next();
 				words.add(first, first.add(r.bytes() - 1));
@@ -139,6 +153,7 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 			}
 		});
 		int moved = resume.apply(program, monitor);
+		program.getBookmarkManager().removeBookmarks(stops, BookmarkType.ERROR, monitor);
 		for (Address a : words.getAddresses(true)) {
 			if (listing.getDefinedDataContaining(a) != null) {
 				// Left by the disassembler, which took the word for an instruction.

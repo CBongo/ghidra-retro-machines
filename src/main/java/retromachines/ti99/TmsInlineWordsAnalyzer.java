@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntBinaryOperator;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.cmd.function.CreateFunctionCmd;
@@ -42,6 +43,7 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -67,6 +69,8 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			"them data, and continues disassembly after them (grm-1.12.23).";
 	private static final int BL = 0x06A0;
 	private static final int BLWP = 0x0420;
+	/** Words below this one are no instructions. */
+	static final int NO_INSTRUCTION = 0x0200;
 	/** {@code BL *R12} and {@code BL R15}: the c99 compiler's call and push, which are in the scratchpad. */
 	private static final int C99_CALL = 0x069C;
 	private static final int C99_PUSH = 0x068F;
@@ -128,7 +132,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			}
 			TmsInlineWords counter = counters.computeIfAbsent(space,
 				s -> new TmsInlineWords(at -> word(program, s, at),
-					entry -> CONSOLE.getOrDefault(entry, TmsInlineWords.UNKNOWN)));
+					entry -> CONSOLE.getOrDefault(entry, TmsInlineWords.UNKNOWN), farCalls(program, s)));
 			int operand = word(program, space, (int) call.getAddress().getOffset() + 2) & 0xFFFE;
 			if (op == BLWP && operand == BASIC_ERROR && TiProgramLoader.isBasic(program) &&
 				word(program, space, operand) < 0) {
@@ -151,6 +155,10 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 				int entry = op == BL ? operand : counter.started(operand);
 				bytes = entry < 0 ? bytes
 						: counter.afterCall(entry, (int) call.getAddress().getOffset() + 4, op == BLWP);
+			}
+			int after = word(program, space, (int) call.getAddress().getOffset() + 4);
+			if (bytes == 0 && op == BL && after >= 0 && after < NO_INSTRUCTION && counter.returnsToItsWord(operand)) {
+				bytes = 2; // the CPU does nothing for it, and goes on
 			}
 			if (bytes <= 0 || isNonReturning(program, call)) {
 				continue;
@@ -177,6 +185,25 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "continued after the argument words of " + sites + " call(s)");
 		}
 		return true;
+	}
+
+	/** Gives the bytes that a call to a cartridge's far-call routine takes. */
+	private static IntBinaryOperator farCalls(Program program, AddressSpace space) {
+		TiPages pages = TiPages.of(program);
+		if (pages == null) {
+			return (after, routine) -> TmsInlineWords.UNKNOWN;
+		}
+		TiFarCall.Rom rom = TiFarCallAnalyzer.rom(program, pages);
+		Map<Integer, Map<Integer, Integer>> cells = new HashMap<>();
+		return (after, routine) -> {
+			if (!TiFarCall.isRom(after) || !TiFarCall.isRom(routine)) {
+				return TmsInlineWords.UNKNOWN;
+			}
+			int page = pages.pageOf(space.getAddress(after));
+			TiFarCall.Result r = TiFarCall.of(pages, rom, page, after, routine,
+				cells.computeIfAbsent(page, p -> TiFarCall.pageCells(pages, rom, p)));
+			return r == null ? TmsInlineWords.UNKNOWN : r.bytes();
+		};
 	}
 
 	/**
@@ -237,12 +264,21 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 	 * on purpose, by the user or by stock Ghidra's discovery. Putting it back would make that analyzer
 	 * cut it off again, without an end (grm-1.12.8).
 	 */
-	private static boolean isNonReturning(Program program, Instruction call) {
+	static boolean isNonReturning(Program program, Instruction call) {
 		if (call.getFlowOverride() != FlowOverride.CALL_RETURN) {
 			return false;
 		}
 		for (Address to : call.getFlows()) {
 			Function f = program.getFunctionManager().getFunctionAt(to);
+			if (f != null && f.hasNoReturn()) {
+				return true;
+			}
+		}
+		// A far call: the routine in the other page.
+		for (Reference r : call.getReferencesFrom()) {
+			Function f = RefType.CALL_OVERRIDE_UNCONDITIONAL.equals(r.getReferenceType())
+					? program.getFunctionManager().getFunctionAt(r.getToAddress())
+					: null;
 			if (f != null && f.hasNoReturn()) {
 				return true;
 			}

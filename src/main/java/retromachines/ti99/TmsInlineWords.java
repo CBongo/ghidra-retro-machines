@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.IntBinaryOperator;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -39,6 +40,10 @@ import java.util.function.IntUnaryOperator;
  * The return address is also followed through a stack that the program keeps in a register. When no
  * count holds for every call, the routine is followed with the words of the call at hand: they can
  * give the length of a text after them, or be a list that ends with a certain one (grm-1.12.44).
+ * When that gives no count either, there are two more ways (grm-1.12.45). One forgets a word that the
+ * routine counts with, for instance the place on the screen where it writes: that is another number each time
+ * round a loop, without an end. The other one also knows the numbers that the routine itself puts in registers,
+ * for a list that is read in a loop with a counter.
  * <p>
  * Paths that leave the readable memory, or return through something not followed, say nothing.
  * A routine called on the way is assumed to keep the caller's registers other than R11, and R14 in a
@@ -71,18 +76,32 @@ final class TmsInlineWords {
 
 	private final IntUnaryOperator memory;
 	private final IntUnaryOperator known;
+	private final IntBinaryOperator far;
+	private final Map<Integer, Integer> written = new HashMap<>();
+	private final Map<Integer, Integer> lists = new HashMap<>();
+	/** The routines that are being counted. */
+	private final Set<Integer> active = new HashSet<>();
 	private final Map<Integer, Integer> done = new HashMap<>();
 	private final Map<Integer, Integer> moves = new HashMap<>();
 	/** Where the words of the call at hand are, or {@link #UNKNOWN}. */
 	private int arguments = UNKNOWN;
+	/** Whether the numbers that the routine puts in registers are kept too. */
+	private boolean constants;
+	/** Whether a number is still known after {@code INC} and the like. */
+	private boolean counting = true;
+	/** Whether the last routine that was followed reads the word at its return address in place. */
+	private boolean looked;
 
 	/**
 	 * @param memory gives the word at an even address, or a negative number where there is none
 	 * @param known gives the bytes that a routine outside {@code memory} takes, or {@link #UNKNOWN}
+	 * @param far gives the bytes that a far-call routine takes, from the address after the call and the
+	 *            routine, or {@link #UNKNOWN}
 	 */
-	TmsInlineWords(IntUnaryOperator memory, IntUnaryOperator known) {
+	TmsInlineWords(IntUnaryOperator memory, IntUnaryOperator known, IntBinaryOperator far) {
 		this.memory = memory;
 		this.known = known;
+		this.far = far;
 	}
 
 	/** Bytes after a {@code BL} to {@code entry}, or {@link #UNKNOWN}. */
@@ -103,11 +122,109 @@ final class TmsInlineWords {
 		}
 		arguments = words;
 		try {
-			return walk(entry, blwp ? RETURN : LINK, 0);
+			int n = walk(entry, blwp ? RETURN : LINK, 0);
+			if (n == UNKNOWN) {
+				counting = false;
+				n = walk(entry, blwp ? RETURN : LINK, 0);
+				counting = true;
+			}
+			if (n == UNKNOWN) {
+				constants = true;
+				n = walk(entry, blwp ? RETURN : LINK, 0);
+			}
+			return n;
 		}
 		finally {
 			arguments = UNKNOWN;
+			constants = false;
+			counting = true;
 		}
+	}
+
+	/** As {@link #afterCall} for a {@code BL} that a routine makes on the way. */
+	private int list(int entry, int words) {
+		Integer before = lists.get(words);
+		if (before != null) {
+			return before;
+		}
+		if (active.contains(entry)) {
+			return UNKNOWN;
+		}
+		lists.put(words, UNKNOWN); // a routine that calls itself
+		int outer = arguments;
+		boolean kept = constants;
+		boolean counted = counting;
+		constants = false;
+		counting = true;
+		int n = afterCall(entry, words, false);
+		arguments = outer;
+		constants = kept;
+		counting = counted;
+		lists.put(words, n);
+		return n;
+	}
+
+	/**
+	 * Whether the routine at {@code entry}, called with {@code BL}, reads the word after the call and
+	 * returns to that word, not past it: {@code MOV *R11,R3}, later {@code B *R11}.
+	 */
+	boolean returnsToItsWord(int entry) {
+		looked = false;
+		return afterBl(entry) == 0 && walk(entry, LINK, 0) == 0 && looked;
+	}
+
+	/** The registers that the routine at {@code entry} may change, a bit for each. */
+	private int written(int entry, int depth) {
+		Integer before = written.get(entry);
+		if (before != null) {
+			return before;
+		}
+		if (depth > MAX_DEPTH) {
+			return 0xFFFF;
+		}
+		written.put(entry, 0); // a routine that calls itself
+		int all = 1 << LINK;
+		Deque<Integer> todo = new ArrayDeque<>();
+		Set<Integer> seen = new HashSet<>();
+		todo.push(entry);
+		while (!todo.isEmpty()) {
+			int at = todo.pop();
+			if (!seen.add(at)) {
+				continue;
+			}
+			TmsCode c = TmsCode.at(memory, at);
+			if (c == null || seen.size() > MAX_STEPS || c.isLwpi()) {
+				all = 0xFFFF;
+				break;
+			}
+			all |= changes(c.source()) | changes(c.dest());
+			if (c.op() >= 0x3800 && c.op() < 0x4000) { // MPY and DIV have a register pair
+				all |= changes(c.dest()) << 1 & 0xFFFF;
+			}
+			int next = at + c.length() & 0xFFFE;
+			if (c.isBl()) {
+				int inner = c.target() < 0 ? UNKNOWN : count(c.target(), LINK, MAX_DEPTH);
+				all |= c.target() < 0 ? 0xFFFF : written(c.target(), depth + 1);
+				next += Math.max(inner, 0);
+			}
+			if (c.isJump()) {
+				todo.push(next + 2 * (byte) c.op() & 0xFFFE);
+			}
+			if (c.isB()) {
+				if (c.target() >= 0) {
+					todo.push(c.target());
+				}
+			}
+			else if ((c.op() & 0xFF00) != 0x1000 && !c.isRtwp()) {
+				todo.push(next);
+			}
+		}
+		written.put(entry, all);
+		return all;
+	}
+
+	private static int changes(TmsCode.Operand o) {
+		return o != null && (o.mode() == 3 || (o.mode() == 0 && o.write())) ? 1 << o.register() : 0;
 	}
 
 	/** The routine that the vector at {@code vector} starts, or {@link #UNKNOWN}. */
@@ -150,7 +267,11 @@ final class TmsInlineWords {
 			return UNKNOWN;
 		}
 		done.put(key, UNKNOWN); // a routine that calls itself
+		boolean added = active.add(entry);
 		int n = walk(entry, link, depth);
+		if (added) {
+			active.remove(entry);
+		}
 		done.put(key, n);
 		return n;
 	}
@@ -271,6 +392,10 @@ final class TmsInlineWords {
 			this.depth = depth;
 		}
 
+		private boolean keeps() {
+			return constants && oneCall;
+		}
+
 		private int fetch() {
 			int w = memory.applyAsInt(pc);
 			pc = pc + 2 & 0xFFFF;
@@ -378,8 +503,8 @@ final class TmsInlineWords {
 				next = op == 0 ? new int[] { to } : op > 12 ? new int[] { pc } : new int[] { pc, to };
 			}
 			else if (w >= 0x0800) {
-				if (w < 0x0C00) { // shifts
-					forget(w & 15);
+				if (w < 0x0C00) {
+					shift(w);
 					next = new int[] { pc };
 				}
 			}
@@ -396,12 +521,20 @@ final class TmsInlineWords {
 			operand(w, size);
 			int source = key >= 0 ? key : pointer >= 0 ? place : -1;
 			Integer value = source < 0 ? null : held.get(source);
+			looked |= depth == 0 && through == 0 && (w >> 4 & 3) == 1;
 			int number = !oneCall || through < 0 ? UNKNOWN
 					: size == 2 && (through & 1) == 0 ? memory.applyAsInt(arguments + through) : UNKNOWN;
 			if (key >= 0 && size == 2) {
 				number = values.getOrDefault(key, UNKNOWN);
 			}
+			int high = !keeps() || size != 1 ? UNKNOWN
+					: key >= 0 ? values.getOrDefault(key, UNKNOWN) & 0xFF00
+							: oneCall && through >= 0 ? argument(through) : UNKNOWN;
+			if (key >= 0 && !values.containsKey(key)) {
+				high = UNKNOWN;
+			}
 			operand(w >> 6, size);
+			Integer low = key >= 0 ? values.get(key) : null;
 			int op = w >> 13;
 			if (op != 4 && key >= 0) { // C and CB store nothing
 				forget(key);
@@ -411,6 +544,12 @@ final class TmsInlineWords {
 				if (op == 6 && number >= 0 && key < CELL) {
 					values.put(key, number);
 					values.put(FLAGS, number);
+				}
+				if (op == 6 && high >= 0) { // MOVB leaves the low byte alone
+					if (low != null && key < CELL) {
+						values.put(key, high | (low & 0xFF));
+					}
+					values.put(FLAGS, high);
 				}
 			}
 			else if (op != 4 && pointer >= 0) {
@@ -425,15 +564,49 @@ final class TmsInlineWords {
 			next = new int[] { pc };
 		}
 
+		/** The argument byte at {@code distance}, as the high byte of a word, or {@link #UNKNOWN}. */
+		private int argument(int distance) {
+			int word = memory.applyAsInt(arguments + (distance & ~1));
+			return word < 0 ? UNKNOWN : (distance & 1) == 0 ? word & 0xFF00 : word << 8 & 0xFF00;
+		}
+
+		private void shift(int w) {
+			int r = w & 15;
+			int n = w >> 4 & 15;
+			Integer number = keeps() && n != 0 ? values.get(r) : null;
+			forget(r);
+			if (number != null) {
+				int v = number;
+				int result = switch (w >> 8) {
+					case 0x08 -> (short) v >> n;
+					case 0x09 -> v >> n;
+					case 0x0A -> v << n;
+					default -> v >> n | v << (16 - n);
+				} & 0xFFFF;
+				values.put(r, result);
+				values.put(FLAGS, result);
+			}
+		}
+
 		private void immediate(int w) {
 			int r = w & 15;
 			switch (w & 0xFFE0) {
 				case 0x0200 -> { // LI
-					fetch();
+					int by = fetch();
 					forget(r);
+					if (keeps()) {
+						values.put(r, by);
+						values.put(FLAGS, by);
+					}
 				}
 				case 0x0220 -> { // AI
-					move(r, (short) fetch());
+					int by = fetch();
+					Integer number = keeps() ? values.get(r) : null;
+					move(r, (short) by);
+					if (number != null) {
+						values.put(r, number + by & 0xFFFF);
+						values.put(FLAGS, number + by & 0xFFFF);
+					}
 				}
 				case 0x0240, 0x0260 -> { // ANDI, ORI
 					int by = fetch();
@@ -503,6 +676,16 @@ final class TmsInlineWords {
 						return; // runs the code after the call, which are then not arguments
 					}
 					int n = fixed < 0 ? UNKNOWN : count(fixed & 0xFFFE, LINK, depth + 1);
+					int changed = !keeps() ? 0 : fixed < 0 ? 0xFFFF : written(fixed & 0xFFFE, 0);
+					if (n == UNKNOWN && fixed >= 0) {
+						n = far.applyAsInt(pc, fixed & 0xFFFE);
+						changed = n == UNKNOWN ? changed : 0xFFFF;
+					}
+					if (n == UNKNOWN && fixed >= 0) {
+						n = list(fixed & 0xFFFE, pc);
+					}
+					int gone = changed;
+					values.keySet().removeIf(k -> k >= 0 && k < 16 && (gone >> k & 1) != 0);
 					forget(LINK);
 					Integer back = blwp && fixed >= 0 ? held.get(RETURN) : null;
 					if (back != null) {
@@ -523,6 +706,12 @@ final class TmsInlineWords {
 							case 0x17 -> step(2);
 							case 0x18 -> step(-1);
 							case 0x19 -> step(-2);
+							case 0x13 -> { // CLR
+								forget(key);
+								if (keeps() && key < CELL) {
+									values.put(key, 0);
+								}
+							}
 							case 0x1B -> { // SWPB
 								Integer number = values.get(key);
 								forget(key);
@@ -543,7 +732,7 @@ final class TmsInlineWords {
 		private void step(int by) {
 			Integer number = values.get(key);
 			move(key, by);
-			if (number != null) {
+			if (number != null && counting) {
 				values.put(key, number + by & 0xFFFF);
 				values.put(FLAGS, number + by & 0xFFFF);
 			}
