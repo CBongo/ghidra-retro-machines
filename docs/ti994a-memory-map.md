@@ -314,7 +314,7 @@ each address was checked in the console's ROM and GROM.
 
 - `TmsLinkedCallsAnalyzer` comments a `BLWP` with one word after it: `link: GPLLNK >0034: ACCEPT_TONE, ...`. The names
   come from the symbol sets above. Most programs have copies of these routines, told by what they do: DSRLNK has
-  `AI R12,>0100` (the next card), GPLLNK leaves through `B @>0060`, XMLLNK reads the table at >0CFA. In 70 programs from
+  `AI R12,>0100` (the next card) or puts the word in >836D for the console, GPLLNK leaves through `B @>0060`, XMLLNK reads the table at >0CFA. In 70 programs from
   disks it named 165 calls. The other 480 go to the programs' own routines; ten of these have the word 8 or 10, for a
   delay.
 - `GplXmlAnalyzer` gives the same names to `XML >06` and so on in GPL, also without a console ROM.
@@ -536,6 +536,11 @@ flat container. All 1378 disks read: 13670 files, and one left out for a bad sec
   - Zeros after a far call mean that it does not come back (Ms. Pac-Man, page 1 >73D4).
 - **Pieces of code of one size (`grm-1.12.45`):** `MOVB x,R6 / SRL R6,5 / AI R6,base / B *R6` jumps to one of
   several pieces of 8 bytes. `TmsJumpTable` counts those that begin with `B` or `BL`, and the one after them.
+- **Back in its own workspace (`grm-1.12.40`):** a routine that `BLWP` started can use the console's registers with `LWPI
+  >83E0` and then go back to its own with `LWPI`. Its R14 is then still there. The vector says which workspace is its own.
+  Copies of DSRLNK in Infocom's loaders and five other programs do this.
+- **Return address in the last branch (`grm-1.12.40`):** `MOV R11,@x`, where x is the operand of the `B @>0000` at the
+  end. 41 of 932 disk programs have such routines.
 - **More of the same (`grm-1.12.35`)**, from programs on disk:
   - A return address on a stack in a register (`MOV R11,*R10+`, later `DECT R10`, `MOV *R10,R11`) is followed.
   - When no count holds for every call, the routine is followed with the words of the call at hand. So an

@@ -64,6 +64,21 @@ public class TmsInlineWordsTest {
 		assertEquals(TmsInlineWords.UNKNOWN, bl("c03b 02e0 8320 045b")); // another workspace's R11
 	}
 
+	/** MOV *R11+,R1 / MOV R11,@>600A / CLR R0 / B @>0000, whose address the MOV has replaced. */
+	@Test
+	public void theAddressIsPutInTheLastBranch() {
+		assertEquals(2, bl("c07b c80b 600a 04c0 0460 0000"));
+		assertEquals(0, bl("c80b 6008 04c0 0460 0000"));
+	}
+
+	/** MOV R12,R12 / JNE over LWPI >83E0, CLR R1, LWPI >8300 / INCT R14 / RTWP. */
+	@Test
+	public void theRoutineGoesBackToItsOwnWorkspace() {
+		assertEquals(2, counter("8300 6004 c30c 1605 02e0 83e0 04c1 02e0 8300 05ce 0380", "").afterBlwp(0x6000));
+		assertEquals("not its own", TmsInlineWords.UNKNOWN,
+			counter("8320 6004 c30c 1605 02e0 83e0 04c1 02e0 8300 05ce 0380", "").afterBlwp(0x6000));
+	}
+
 	@Test
 	public void everyPathMustAgree() {
 		assertEquals(2, bl("c03b 1301 04c0 045b"));             // JEQ over an instruction

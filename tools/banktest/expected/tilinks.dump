@@ -29,13 +29,16 @@ FUNC 0ff4 FDIV [[0ff4, 0ff4]]
 FUNC 0ff8 SDIV [[0ff8, 0ff8]]
 FUNC 11ae CSN [[11ae, 11ae]]
 FUNC 12b8 CFI [[12b8, 12b8]]
-FUNC 6100 LINKS [[6100, 6107] [610a, 610d] [6110, 6113] [6116, 6119] [611c, 611d]]
+FUNC 6100 LINKS [[6100, 6107] [610a, 610d] [6110, 6113] [6116, 6119] [611c, 611f] [6122, 6125] [6128, 6129]]
 FUNC 6204 FUN_6204 [[6204, 620b]]
 FUNC 6244 FUN_6244 [[6244, 6249]]
 FUNC 6284 FUN_6284 [[6284, 628b]]
 FUNC 62c4 FUN_62c4 [[62c4, 62c7]]
+FUNC 62d4 FUN_62d4 [[62d4, 62e7]]
+FUNC 62f0 FUN_62f0 [[62f0, 62fb]]
 NOTE 6104 link: DSRLNK, call the device named in the PAB
 NOTE 610a link: GPLLNK >0034: ACCEPT_TONE, sound for a good answer
 NOTE 6110 link: XMLLNK >0600: FADD, FAC = ARG + FAC
+NOTE 611c link: DSRLNK, call the device named in the PAB
 DATA 6300 TI_PAB 10 PAB: load, up to >2200 bytes; buffer >1000 in video RAM
 DATA 630a string 10 null

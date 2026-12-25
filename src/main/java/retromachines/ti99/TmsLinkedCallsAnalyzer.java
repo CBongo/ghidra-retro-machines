@@ -39,7 +39,8 @@ import retromachines.support.AnalyzerLog;
 /**
  * Says which routine the word after a {@code BLWP @GPLLNK}, {@code @XMLLNK} or {@code @DSRLNK} picks (bead
  * grm-1.12.14). {@link TmsInlineWordsAnalyzer} finds the word. Many programs have copies of these routines. They
- * are told by what they do: DSRLNK goes through the cards with {@code AI R12,>0100}, GPLLNK leaves through the
+ * are told by what they do: DSRLNK goes through the cards with {@code AI R12,>0100}, or lets the console do that
+ * and gives it the word in >836D; GPLLNK leaves through the
  * console's GPL interpreter at >0060, and XMLLNK reads the console's table at >0CFA.
  */
 public class TmsLinkedCallsAnalyzer extends AbstractAnalyzer {
@@ -54,6 +55,9 @@ public class TmsLinkedCallsAnalyzer extends AbstractAnalyzer {
 	private static final int B = 0x0460;
 	private static final int AI_R12 = 0x022C;
 	private static final int NEXT_CARD = 0x0100;
+	/** {@code MOVB *R14+,@>836D}: where the console's search for a device has the kind of list. */
+	private static final int MOVB_WORD = 0xD83E;
+	private static final int LIST_KIND = 0x836D;
 	private static final int INTERPRETER = 0x0060;
 	private static final int XML_TABLES = 0x0CFA;
 	private static final int LONGEST = 0x180;
@@ -141,23 +145,24 @@ public class TmsLinkedCallsAnalyzer extends AbstractAnalyzer {
 		if (entry < 0 || (entry & 1) != 0) {
 			return null;
 		}
-		boolean returned = false;
 		for (int at = entry; at < entry + LONGEST; at += 2) {
 			int op = word(program, space, at);
 			int next = word(program, space, at + 2);
 			if (op < 0) {
 				return null;
 			}
-			if (op == AI_R12 && next == NEXT_CARD) {
+			if ((op == AI_R12 && next == NEXT_CARD) || (op == MOVB_WORD && next == LIST_KIND)) {
 				return Link.DSRLNK;
 			}
-			if (!returned && op == B && next == INTERPRETER) {
+			if (op == B && next == INTERPRETER) {
 				return Link.GPLLNK;
 			}
-			if (!returned && op == XML_TABLES) {
+			if (op == XML_TABLES) {
 				return Link.XMLLNK;
 			}
-			returned |= op == RTWP;
+			if (op == RTWP) {
+				return null; // what follows is another routine
+			}
 		}
 		return null;
 	}

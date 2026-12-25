@@ -139,7 +139,8 @@ public class VerifyTiCriteria extends VerifyBase {
 		checkLink(0x610A, "link: GPLLNK >0034: ACCEPT_TONE, sound for a good answer");
 		checkLink(0x6110, "link: XMLLNK >0600: FADD, FAC = ARG + FAC");
 		checkLink(0x6116, null);
-		criterion("TIX2:after", currentProgram.getListing().getInstructionAt(addr(0x611C)) != null,
+		checkLink(0x611C, "link: DSRLNK, call the device named in the PAB");
+		criterion("TIX2:after", currentProgram.getListing().getInstructionAt(addr(0x6128)) != null,
 			"the code goes on after the last word");
 		var pab = currentProgram.getListing().getDefinedDataAt(addr(0x6300));
 		var name = currentProgram.getListing().getDefinedDataAt(addr(0x630A));

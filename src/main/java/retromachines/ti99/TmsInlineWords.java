@@ -83,6 +83,8 @@ final class TmsInlineWords {
 	private final Set<Integer> active = new HashSet<>();
 	private final Map<Integer, Integer> done = new HashMap<>();
 	private final Map<Integer, Integer> moves = new HashMap<>();
+	/** The workspace of each routine that a vector starts. */
+	private final Map<Integer, Integer> workspaces = new HashMap<>();
 	/** Where the words of the call at hand are, or {@link #UNKNOWN}. */
 	private int arguments = UNKNOWN;
 	/** Whether the numbers that the routine puts in registers are kept too. */
@@ -230,13 +232,17 @@ final class TmsInlineWords {
 	/** The routine that the vector at {@code vector} starts, or {@link #UNKNOWN}. */
 	int started(int vector) {
 		int entry = memory.applyAsInt((vector + 2) & 0xFFFE);
-		return entry < 0 || (entry & 1) != 0 ? UNKNOWN : entry;
+		if (entry < 0 || (entry & 1) != 0) {
+			return UNKNOWN;
+		}
+		workspaces.putIfAbsent(entry, memory.applyAsInt(vector & 0xFFFE));
+		return entry;
 	}
 
 	/** Bytes after a {@code BLWP} through the vector at {@code vector}, or {@link #UNKNOWN}. */
 	int afterBlwp(int vector) {
-		int entry = memory.applyAsInt((vector + 2) & 0xFFFE);
-		return entry < 0 || (entry & 1) != 0 ? UNKNOWN : count(entry, 14, 0);
+		int entry = started(vector);
+		return entry < 0 ? UNKNOWN : count(entry, RETURN, 0);
 	}
 
 	/**
@@ -296,6 +302,7 @@ final class TmsInlineWords {
 			}
 			Step step = new Step(s, depth);
 			step.blwp = link == RETURN;
+			step.workspace = link == RETURN ? workspaces.getOrDefault(entry, UNKNOWN) : UNKNOWN;
 			step.oneCall = oneCall;
 			step.run();
 			for (int distance : step.held.values()) {
@@ -376,6 +383,8 @@ final class TmsInlineWords {
 		private final int depth;
 		/** Whether this is a routine that {@code BLWP} started, so that R14 is where it returns to. */
 		private boolean blwp;
+		/** The workspace that {@code BLWP} gave the routine, or {@link #UNKNOWN}. */
+		private int workspace = UNKNOWN;
 		private int pc;
 		private int returned = UNKNOWN;
 		private int[] next = {};
@@ -627,14 +636,15 @@ final class TmsInlineWords {
 				}
 				case 0x0300 -> fetch(); // LIMI
 				case 0x02A0, 0x02C0 -> forget(r); // STWP, STST
-				case 0x02E0 -> { // LWPI: other registers
-					fetch();
+				case 0x02E0 -> { // LWPI: other registers, or the routine's own again (grm-1.12.40)
+					boolean own = fetch() == workspace;
 					Integer back = blwp ? held.getOrDefault(RETURN, held.get(AWAY)) : null;
 					held.keySet().removeIf(k -> k < CELL || k >= SLOT);
 					stacks.clear();
 					values.clear();
 					if (back != null) {
-						held.put(AWAY, back);
+						held.remove(AWAY);
+						held.put(own ? RETURN : AWAY, back);
 					}
 				}
 				case 0x0380 -> { // RTWP
@@ -661,8 +671,13 @@ final class TmsInlineWords {
 					next = new int[] { pc + Math.max(n, 0) };
 				}
 				case 0x11 -> { // B
+					// The routine can have put the return address in this instruction (grm-1.12.40).
+					Integer patched = fixed < 0 ? null : held.get(CELL + (pc - 2 & 0xFFFE));
 					if (through != UNKNOWN) {
 						leave(through);
+					}
+					else if (patched != null) {
+						leave(patched);
 					}
 					else if (fixed >= 0) {
 						tail(fixed);
@@ -739,8 +754,8 @@ final class TmsInlineWords {
 		}
 
 		private int blwp(int vector) {
-			int entry = memory.applyAsInt((vector + 2) & 0xFFFE);
-			return entry < 0 || (entry & 1) != 0 ? UNKNOWN : count(entry, 14, depth + 1);
+			int entry = started(vector);
+			return entry < 0 ? UNKNOWN : count(entry, RETURN, depth + 1);
 		}
 
 		/** {@code B @x}: more of this routine, or a jump to one that is not readable. */
