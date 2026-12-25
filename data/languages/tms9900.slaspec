@@ -202,10 +202,10 @@ CRUB: "" is wsRam=0 & wsAlt=1 { export X12; }
 CRUB: "" is wsRam=1 { local a:2 = WP + 24; export *:2 a; }
 OLDWP: "" is wsRam=0 & wsAlt=0 { export R13; }
 OLDWP: "" is wsRam=0 & wsAlt=1 { export X13; }
-OLDWP: "" is wsRam=1 { local a:2 = WP + 26; export *:2 a; }
+OLDWP: "" is wsRam=1 { local a:2 = WP + 26; a = *:2 a & 0xfffe; export a; }
 OLDPC: "" is wsRam=0 & wsAlt=0 { export R14; }
 OLDPC: "" is wsRam=0 & wsAlt=1 { export X14; }
-OLDPC: "" is wsRam=1 { local a:2 = WP + 28; export *:2 a; }
+OLDPC: "" is wsRam=1 { local a:2 = WP + 28; a = *:2 a & 0xfffe; export a; }
 OLDST: "" is wsRam=0 & wsAlt=0 { export R15; }
 OLDST: "" is wsRam=0 & wsAlt=1 { export X15; }
 OLDST: "" is wsRam=1 { local a:2 = WP + 30; export *:2 a; }
@@ -272,7 +272,8 @@ DB: "@"^DCB       is (wsRam=0 & wsAlt=1 & dal=1 & dabx & td=2 & dn=0) ... & DCB 
 DB: "@"^DADDR(RD) is (td=2 & dn!=0 & RD) ... & DADDR { local a:2 = RD + DADDR; export *:1 a; }
 
 # The operand's ADDRESS: what B, BL, BLWP and XOP use. A register's address is in the workspace.
-# TGT is a constant one, so that flow can follow it.
+# TGT is a constant one, so that flow can follow it. Bit 0 of a branch target and of a new WP does not
+# exist on the chip; the exact model drops it (MAME agrees, grm-1.12.3).
 TGT: "@"^CW      is ts=2 & sn=0; CW { export CW; }
 IND: s           is ts=0 & s & sn { local a:2 = WP + 2 * sn; export a; }
 IND: "*"^RS      is ts=1 & RS { local a:2 = RS; export a; }
@@ -437,12 +438,17 @@ CBIT: cdisp is cdisp & CRUB { local bit:2 = ((CRUB >> 1) + cdisp) & 0xfff; expor
 # Branches and calls
 # ---------------------------------------------------------------------------------------------
 
-:B TGT  is op10=0x011 ... & TGT { goto TGT; }
-:B IND  is op10=0x011 ... & IND { goto [IND]; }
+:B TGT  is (wsRam=0 & op10=0x011) ... & TGT { goto TGT; }
+:B TGT  is (wsRam=1 & op10=0x011) ... & TGT { goto TGT; }
+:B IND  is (wsRam=0 & op10=0x011) ... & IND { goto [IND]; }
+:B IND  is (wsRam=1 & op10=0x011) ... & IND { local a:2 = IND & 0xfffe; goto [a]; }
 # There is no return instruction. BL leaves the return address in R11 and B *R11 goes back.
-:B "*"^s is op16=0x045B & s & LINK { local a:2 = LINK; return [a]; }
-:BL TGT is (op10=0x01A & LINK) ... & TGT { LINK = inst_next; call TGT; }
-:BL IND is (op10=0x01A & LINK) ... & IND { build IND; build LINK; LINK = inst_next; call [IND]; }
+:B "*"^s is wsRam=0 & op16=0x045B & s & LINK { local a:2 = LINK; return [a]; }
+:B "*"^s is wsRam=1 & op16=0x045B & s & LINK { local a:2 = LINK & 0xfffe; return [a]; }
+:BL TGT is (wsRam=0 & op10=0x01A & LINK) ... & TGT { LINK = inst_next; call TGT; }
+:BL TGT is (wsRam=1 & op10=0x01A & LINK) ... & TGT { LINK = inst_next; call TGT; }
+:BL IND is (wsRam=0 & op10=0x01A & LINK) ... & IND { build IND; build LINK; LINK = inst_next; call [IND]; }
+:BL IND is (wsRam=1 & op10=0x01A & LINK) ... & IND { build IND; local a:2 = IND & 0xfffe; build LINK; LINK = inst_next; call [a]; }
 
 # BLWP and XOP switch workspace through a {WP, PC} vector and RTWP switches back. The WP after the
 # call is put back for the decompiler; an emulator gets it from RTWP. The PC half of the vector is
@@ -571,10 +577,10 @@ GET: "" is GET0 & GET1 & GET2 & GET3 & GET4 & GET5 & GET6 & GET7 & GET8 & GET9 &
 }
 :BLWP "@"^CW is wsRam=1 & op16=0x0420; CW & VPC {
 	local old:2 = WP;
-	WP = CW;
+	WP = CW & 0xfffe;
 	local ret:2 = inst_next;
 	saveContext(old, ret);
-	local to:2 = VPC;
+	local to:2 = VPC & 0xfffe;
 	call [to];
 	WP = old;
 }
@@ -590,11 +596,11 @@ GET: "" is GET0 & GET1 & GET2 & GET3 & GET4 & GET5 & GET6 & GET7 & GET8 & GET9 &
 :BLWP IND is (wsRam=1 & op10=0x010) ... & IND {
 	local v:2 = IND & 0xfffe;
 	local old:2 = WP;
-	WP = *:2 v;
+	WP = *:2 v & 0xfffe;
 	local ret:2 = inst_next;
 	saveContext(old, ret);
 	v = v + 2;
-	local to:2 = *:2 v;
+	local to:2 = *:2 v & 0xfffe;
 	call [to];
 	WP = old;
 }
@@ -625,13 +631,13 @@ XPC: ea is num [ ea = 0x42 + 4 * num; ] { export *:2 ea; }
 :XOP EA,num is (wsRam=1 & op6=0x0B & num & XWP & XPC) ... & EA {
 	local arg:2 = EA;
 	local old:2 = WP;
-	WP = XWP;
+	WP = XWP & 0xfffe;
 	local a:2 = WP + 22;
 	*:2 a = arg;
 	local ret:2 = inst_next;
 	saveContext(old, ret);
 	XF = 1;
-	local to:2 = XPC;
+	local to:2 = XPC & 0xfffe;
 	call [to];
 	WP = old;
 }
@@ -690,7 +696,8 @@ SHC: cnt is shc=0 & cnt & CNT0 { local n:1 = CNT0:1 & 0xf; n = n + ((n == 0) << 
 :CI RS,i16   is op12=0x028 & RS; i16 { local t:2 = RS; compare(t, i16); }
 :STWP RS     is op12=0x02A & RS { RS = WP; }
 :STST RS     is op12=0x02C & RS { local st:2 = 0; packStatus(st); RS = st; }
-:LWPI i16    is op16=0x02E0; i16 [ cwp = i16; globalset(inst_next, cwp); ] { WP = i16; }
+NEWWP: ea is i16 [ ea = i16 & 0xfffe; ] { export *[const]:2 ea; }
+:LWPI i16    is op16=0x02E0; i16 & NEWWP [ cwp = i16 & 0xfffe; globalset(inst_next, cwp); ] { WP = NEWWP; }
 :LIMI i16    is op16=0x0300; i16 { local t:2 = i16; IM = t:1 & 0xf; }
 :IDLE        is op16=0x0340 { idle(); }
 :RSET        is op16=0x0360 { IM = 0; resetExternal(); }

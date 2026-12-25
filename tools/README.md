@@ -209,7 +209,9 @@ Detail and worked examples: `recon/README.md`.
   `find_path`/`find_many`/`find_sha`, `parse_ines`, `cpu_of`); import it, do not re-split
   `GRM_ROM_DIR` or re-parse `manifest*.tsv`. Not a CLI.
 - `vectors/sample-vectors.py --cpu {mos6502,w65816,spc700}` - vendor a sample of the SingleStepTests
-  suites (consumed by JUnit). `spc700/extract-upload-blocks.py` - SPC700 upload stream from a
+  suites (consumed by JUnit). `vectors/ti9900-vectors.py` - make TMS9900 vectors by running random
+  instructions on an installed MAME (`ti9900-record.lua` is its half inside MAME; grm-1.12.3).
+  `spc700/extract-upload-blocks.py` - SPC700 upload stream from a
   SNES ROM.
 - No 65816 or SPC700 disassembler lives in tools/: use the Ghidra listing (probes) or
   pyghidra-mcp.

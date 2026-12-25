@@ -823,6 +823,13 @@ test {
 			System.getProperty('grm.mos6502.regenerateBaseline')
 	}
 
+	// Tms9900VectorSampleTest's own regeneration switch (bead grm-1.12.3), forwarded for the same
+	// reason as the ones above.
+	if (System.getProperty('grm.tms9900.regenerateBaseline') != null) {
+		systemProperty 'grm.tms9900.regenerateBaseline',
+			System.getProperty('grm.tms9900.regenerateBaseline')
+	}
+
 	// Spc700VectorExhaustiveTest (bead grm-c9d.2) is its OWN chunk (`spc700-vectors`), not part
 	// of `unit`/`all`: it needs a large, user-supplied vector clone (GRM_SPC700_VECTORS) this
 	// repo cannot ship, mirroring why the real-ROM tier is excluded from the default gate. If it
@@ -845,6 +852,10 @@ test {
 	// is excluded for the same reason (same GRM_6502_VECTORS clone, refuses loudly when unset).
 	// mos65c02VectorTest below runs it, and only it.
 	exclude '**/vectors/Mos65c02VectorExhaustiveTest.class'
+
+	// Tms9900VectorExhaustiveTest (bead grm-1.12.3) needs a full set of vectors, made locally by
+	// tools/vectors/ti9900-vectors.py. tms9900VectorTest below runs it, and only it.
+	exclude '**/vectors/Tms9900VectorExhaustiveTest.class'
 
 	// Spc700DisCorpusTest (bead grm-uy9s) is excluded for the same "user-supplied data this repo
 	// cannot ship" reason: it reads the project owner's game-music-extraction .dis listings via
@@ -1002,6 +1013,15 @@ optInTest('mos65c02VectorTest',
 	'1g', '**/vectors/Mos65c02VectorExhaustiveTest.class',
 	[needsLanguages: true, languageInput: true,
 		forwardProps: ['grm.mos65c02.regenerateExhaustiveBaseline']])
+
+// TMS9900 (bead grm-1.12.3): 67 instructions, 1500 cases each, made by running MAME.
+optInTest('tms9900VectorTest',
+	"Exhaustive TMS9900 vector regression (grm-1.12.3); requires a set made by " +
+		"tools/vectors/ti9900-vectors.py (refuses loudly otherwise). Not part of `test`/`unit`/`all` -- see " +
+		"build-and-test.sh's `tms9900-vectors` chunk.",
+	'1g', '**/vectors/Tms9900VectorExhaustiveTest.class',
+	[needsLanguages: true, languageInput: true,
+		forwardProps: ['grm.tms9900.regenerateExhaustiveBaseline']])
 
 //----------------------------------------------------------------------------------
 // Bundled sleigh language build (bead grm-bk6): compile data/languages/*.slaspec -> .sla.

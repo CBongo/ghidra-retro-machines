@@ -209,7 +209,8 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 | `snes-rom-corpus` | `SnesRomHeader.parse` survey over a large local SNES cartridge collection (`gradle snesRomCorpusTest`); needs `GRM_SNES_ROM_DIR`, Assume-skips otherwise; opt-in, **not** included by `all`. A reporting tier, not a gate — the distribution it measures is per-machine and must never be pinned. See its own section below |
 | `6502-vectors` | exhaustive NMOS 6502 p-code vector regression, 10,000 cases/opcode (2,560,000 total) vs. the `unit` chunk's 32/opcode sample (`gradle mos6502VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below |
 | `65c02-vectors` | exhaustive 65C02 p-code vector regression for `6502:LE:16:65c02`, 10,000 cases/opcode (2,560,000 total) against the `synertek65c02/` set of the same clone (`gradle mos65c02VectorTest`); needs `GRM_6502_VECTORS`, refuses loudly otherwise; opt-in, **not** included by `all`. See the 65C02 section below |
-| `all` | every chunk (the default when no chunk is given) — **except** `spc700-vectors`, `spc700-dis-corpus`, `spc-ipl-corpus`, `snes-rom-corpus`, `w65816-vectors`, `6502-vectors`, and `65c02-vectors`, which must be named explicitly |
+| `tms9900-vectors` | exhaustive TMS9900 p-code vector regression, 1500 cases for each of 67 instructions vs. the `unit` chunk's 32 (`gradle tms9900VectorTest`); needs a set made with MAME by `tools/vectors/ti9900-vectors.py`, refuses loudly otherwise; opt-in, **not** included by `all`. See its own section below |
+| `all` | every chunk (the default when no chunk is given) — **except** `spc700-vectors`, `spc700-dis-corpus`, `spc-ipl-corpus`, `snes-rom-corpus`, `w65816-vectors`, `6502-vectors`, `65c02-vectors`, and `tms9900-vectors`, which must be named explicitly |
 
 **The C64 boot run (`C64BootRunTest`, bead `grm-5c93.4`) and its loader (`C64DiskBootLoaderTest`,
 `grm-5c93.5`) need real ROMs.** They run in the `unit` chunk, but their
@@ -653,6 +654,31 @@ enhanced IIe. Its decimal-mode ADC/SBC are the 65C02 ones (N and Z valid).
   SBC row (all modes, `(zp)` included) 10000/10000 with `D` randomized. Regenerate with `gradle
   mos65c02VectorTest -Dgrm.mos65c02.regenerateExhaustiveBaseline=true`, `GRM_6502_VECTORS` set.
 - Run it, with `6502-vectors`, after any change to `6502core.sinc` or `65c02.sinc`.
+
+### TMS9900 vector harness (`grm-1.12.3`)
+
+No published vectors for this processor were found, so `tools/vectors/ti9900-vectors.py` makes them: it runs random
+instructions on an installed MAME (0.285 was used) and logs the bus. Its Lua half supplies all of memory, loads each case's
+WP, PC and ST with `RTWP` and gets them back with `XOP 1`, so it never sets a register from outside and reads no ROM byte.
+A full set of 1500 cases for each of 67 instructions takes about 15 seconds and is the same for the same `--seed`.
+
+```bash
+python -I tools/vectors/ti9900-vectors.py --mame <mame.exe> --rompath <dir with ti99_4a.zip>  # build/tms9900-vectors
+bash tools/banktest/build-and-test.sh check tms9900-vectors
+```
+
+- **Two rows per instruction.** `A000` is the exact model (registers in RAM at WP), `A000.R` the register-file model that
+  programs are analyzed with. `BLWP`, `RTWP` and `XOP` have only the first.
+- **`(N corpus-defect)`:** MAME differs from TI's data manual, and the language follows the manual. `JH` and `JLE` test
+  "equal" too, and `RSET` clears the interrupt mask.
+- **`(N unmodelled)`,** register-file rows only: a register reached by its address, an odd word address or branch target
+  held in a register, and the "equal" bit in `JH` and `JLE`.
+- **Not covered:** `X`, `IDLE` and `XOP 1`; bits 4-8 of the status register, which the language does not have.
+
+The arithmetic, status bits and CRU operations agreed on the first run. What did not was bit 0 of WP and of a branch
+target, which the chip lacks and the exact model kept. Run the chunk after any change to `tms9900.slaspec`. New baselines:
+`gradle test -Dgrm.tms9900.regenerateBaseline=true --tests '*Tms9900VectorSampleTest'` and `gradle tms9900VectorTest
+-Dgrm.tms9900.regenerateExhaustiveBaseline=true`; the sample is the first 32 cases of each file (`--sample`).
 
 ### Disassembly-text corpus differential (`grm-uy9s`)
 

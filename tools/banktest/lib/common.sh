@@ -1185,7 +1185,7 @@ GRM_HEADLESS_CHUNKS=(c64-banking c64-loader c64-recovery basic-petscii basic-dia
 	apple-fs apple-loader atari-loader ti-loader)
 # shellcheck disable=SC2034 # read by build-and-test.sh and run-banktest.sh, which source this file
 GRM_OPTIN_CHUNKS=(spc700-vectors spc700-dis-corpus spc-ipl-corpus snes-rom-corpus
-	w65816-vectors 6502-vectors 65c02-vectors)
+	w65816-vectors 6502-vectors 65c02-vectors tms9900-vectors)
 
 # grm_chunk_in <name> <array-elements...>: success when <name> is one of the elements.
 grm_chunk_in() {

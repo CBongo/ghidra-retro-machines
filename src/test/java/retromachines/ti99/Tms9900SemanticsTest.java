@@ -38,8 +38,7 @@ import retromachines.support.AbstractBundledLanguageTest;
 /**
  * Runs single TMS9900 instructions and checks registers, memory and status against values worked
  * out by hand from the data manual (bead grm-1.12.2). Every register case runs in both register
- * models, which must agree. This is a smoke test: vectors from an independent emulator are
- * grm-1.12.3.
+ * models, which must agree. Vectors from an independent emulator: Tms9900VectorSampleTest.
  */
 public class Tms9900SemanticsTest extends AbstractBundledLanguageTest {
 

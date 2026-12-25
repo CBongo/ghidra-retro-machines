@@ -58,6 +58,10 @@ NCR/GTE opcode set), refuses loudly when unset, is excluded from `all`, and has 
 harness proves each is undecoded; the same stack-wrap and `JSR` exemptions as the NMOS tier are
 counted as `(N unmodelled)`. A new FAIL row or changed ratio is a regression to explain.
 
+**The TMS9900 vector tier (`tms9900-vectors` chunk, bead `grm-1.12.3`)** needs a set made on this machine with MAME by
+`tools/vectors/ti9900-vectors.py` (about 15 s; default place `build/tms9900-vectors`, else `GRM_TMS9900_VECTORS`). It refuses
+loudly without one and is not in `all`. **Run it after any change to `data/languages/tms9900*`.** No row may be FAIL.
+
 **The SPC700 disassembly-text corpus differential (`spc700-dis-corpus` chunk) is a REPORTING
 tier, not a gate**, and the tier with the weakest claim on you. It needs
 `GRM_SPC700_DIS_CORPUS` (the project owner's game-music-extraction `snes/` directory) and

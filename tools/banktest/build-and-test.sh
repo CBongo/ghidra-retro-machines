@@ -86,7 +86,8 @@ snes-rom-corpus SnesRomHeader.parse over a local SNES cartridge collection (need
 w65816-vectors Exhaustive W65816 vector regression (needs GRM_W65816_VECTORS; opt-in, not in `all`)
 6502-vectors  Exhaustive NMOS 6502 vector regression (needs GRM_6502_VECTORS; opt-in, not in `all`)
 65c02-vectors Exhaustive 65C02 (Synertek set) vector regression (needs GRM_6502_VECTORS; opt-in, not in `all`)
-all           Every chunk (the default; does NOT include spc700-vectors/spc700-dis-corpus/spc-ipl-corpus/snes-rom-corpus/w65816-vectors/6502-vectors/65c02-vectors -- see their rows)
+tms9900-vectors Exhaustive TMS9900 vector regression (needs a set from tools/vectors/ti9900-vectors.py; opt-in, not in `all`)
+all           Every chunk (the default; does NOT include spc700-vectors/spc700-dis-corpus/spc-ipl-corpus/snes-rom-corpus/w65816-vectors/6502-vectors/65c02-vectors/tms9900-vectors -- see their rows)
 EOF
 }
 
@@ -191,6 +192,7 @@ has_chunk() {
 # reporting tier.
 # 65c02-vectors (bead grm-1.10.2) is the same shape for the 65C02 language, reading the
 # synertek65c02/ set of the same GRM_6502_VECTORS clone.
+# tms9900-vectors (bead grm-1.12.3) needs a set that tools/vectors/ti9900-vectors.py makes with MAME.
 RUN_HEADLESS=0
 RUNNER_CHUNKS=()
 RUN_JUNIT=0
@@ -201,6 +203,7 @@ RUN_SNES_ROM_CORPUS=0
 RUN_W65816_VECTORS=0
 RUN_MOS6502_VECTORS=0
 RUN_MOS65C02_VECTORS=0
+RUN_TMS9900_VECTORS=0
 if has_chunk all; then
 	RUN_HEADLESS=1
 	RUNNER_CHUNKS=(all)
@@ -237,6 +240,9 @@ fi
 if has_chunk 65c02-vectors; then
 	RUN_MOS65C02_VECTORS=1
 fi
+if has_chunk tms9900-vectors; then
+	RUN_TMS9900_VECTORS=1
+fi
 GRADLE_CHECKS=()
 [ "$RUN_JUNIT" -eq 1 ] && GRADLE_CHECKS+=(test)
 [ "$RUN_SPC700_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(spc700VectorTest)
@@ -246,6 +252,7 @@ GRADLE_CHECKS=()
 [ "$RUN_W65816_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(w65816VectorTest)
 [ "$RUN_MOS6502_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(mos6502VectorTest)
 [ "$RUN_MOS65C02_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(mos65c02VectorTest)
+[ "$RUN_TMS9900_VECTORS" -eq 1 ] && GRADLE_CHECKS+=(tms9900VectorTest)
 
 if [ "$MODE" = "bless" ] && [ "$RUN_HEADLESS" -ne 1 ]; then
 	echo "FAIL: bless requires at least one headless chunk with golden output" >&2

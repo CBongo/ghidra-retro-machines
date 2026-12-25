@@ -567,7 +567,7 @@ and `GPL`, both `BE:16`.
 | Bead | From this file |
 |---|---|
 | `grm-1.12.2` language | Section 1, starting from the prototype. |
-| `grm-1.12.3` vectors | Run in mode 0; repeat a sample in mode 2 for the register operands. |
+| `grm-1.12.3` vectors | Done: every case runs in mode 0 and, where it applies, in mode 2 ([testing.md](testing.md)). |
 | `grm-1.12.4` descriptor | Section 4. |
 | `grm-1.12.5` cartridges | Section 5's types. |
 | `grm-1.12.6`, `.7` GPL, GROM | Section 2. |

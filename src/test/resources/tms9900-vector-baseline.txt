@@ -1,0 +1,136 @@
+# tms9900-vector-baseline.txt -- written by Tms9900VectorSampleTest; see that class for how.
+# Review the diff, do not hand-edit. Format: retromachines.vectors.OpcodeBaseline.
+# A000 is the exact model (registers in RAM), A000.R the register-file model. What
+# (N corpus-defect) and (N unmodelled) leave out: Tms9900VectorHarnessSupport,
+# mameDiffers and unmodelled.
+0200  -  PASS  32/32
+0200.R  -  PASS  32/32
+0220  -  PASS  32/32
+0220.R  -  PASS  32/32
+0240  -  PASS  32/32
+0240.R  -  PASS  32/32
+0260  -  PASS  32/32
+0260.R  -  PASS  32/32
+0280  -  PASS  32/32
+0280.R  -  PASS  32/32
+02A0  -  PASS  32/32
+02A0.R  -  PASS  32/32
+02C0  -  PASS  32/32
+02C0.R  -  PASS  32/32
+02E0  -  PASS  32/32
+02E0.R  -  PASS  32/32
+0300  -  PASS  32/32
+0300.R  -  PASS  32/32
+0360  -  PASS  3/3  (29 corpus-defect)
+0360.R  -  PASS  3/3  (29 corpus-defect)
+0380  -  PASS  32/32
+03A0  -  PASS  32/32
+03A0.R  -  PASS  32/32
+03C0  -  PASS  32/32
+03C0.R  -  PASS  32/32
+03E0  -  PASS  32/32
+03E0.R  -  PASS  32/32
+0400  -  PASS  32/32
+0440  -  PASS  32/32
+0440.R  -  PASS  31/31  (1 unmodelled)
+04C0  -  PASS  32/32
+04C0.R  -  PASS  26/26  (6 unmodelled)
+0500  -  PASS  32/32
+0500.R  -  PASS  30/30  (2 unmodelled)
+0540  -  PASS  32/32
+0540.R  -  PASS  30/30  (2 unmodelled)
+0580  -  PASS  32/32
+0580.R  -  PASS  29/29  (3 unmodelled)
+05C0  -  PASS  32/32
+05C0.R  -  PASS  29/29  (3 unmodelled)
+0600  -  PASS  32/32
+0600.R  -  PASS  31/31  (1 unmodelled)
+0640  -  PASS  32/32
+0640.R  -  PASS  29/29  (3 unmodelled)
+0680  -  PASS  32/32
+0680.R  -  PASS  29/29  (3 unmodelled)
+06C0  -  PASS  32/32
+06C0.R  -  PASS  32/32
+0700  -  PASS  32/32
+0700.R  -  PASS  31/31  (1 unmodelled)
+0740  -  PASS  32/32
+0740.R  -  PASS  30/30  (2 unmodelled)
+0800  -  PASS  32/32
+0800.R  -  PASS  32/32
+0900  -  PASS  32/32
+0900.R  -  PASS  32/32
+0A00  -  PASS  32/32
+0A00.R  -  PASS  32/32
+0B00  -  PASS  32/32
+0B00.R  -  PASS  32/32
+1000  -  PASS  32/32
+1000.R  -  PASS  32/32
+1100  -  PASS  32/32
+1100.R  -  PASS  32/32
+1200  -  PASS  23/23  (9 corpus-defect)
+1200.R  -  PASS  23/23  (9 unmodelled)
+1300  -  PASS  32/32
+1300.R  -  PASS  32/32
+1400  -  PASS  32/32
+1400.R  -  PASS  32/32
+1500  -  PASS  32/32
+1500.R  -  PASS  32/32
+1600  -  PASS  32/32
+1600.R  -  PASS  32/32
+1700  -  PASS  32/32
+1700.R  -  PASS  32/32
+1800  -  PASS  32/32
+1800.R  -  PASS  32/32
+1900  -  PASS  32/32
+1900.R  -  PASS  32/32
+1A00  -  PASS  32/32
+1A00.R  -  PASS  32/32
+1B00  -  PASS  20/20  (12 corpus-defect)
+1B00.R  -  PASS  20/20  (12 unmodelled)
+1C00  -  PASS  32/32
+1C00.R  -  PASS  32/32
+1D00  -  PASS  32/32
+1D00.R  -  PASS  32/32
+1E00  -  PASS  32/32
+1E00.R  -  PASS  32/32
+1F00  -  PASS  32/32
+1F00.R  -  PASS  32/32
+2000  -  PASS  32/32
+2000.R  -  PASS  30/30  (2 unmodelled)
+2400  -  PASS  32/32
+2400.R  -  PASS  29/29  (3 unmodelled)
+2800  -  PASS  32/32
+2800.R  -  PASS  29/29  (3 unmodelled)
+2C00  -  PASS  32/32
+3000  -  PASS  32/32
+3000.R  -  PASS  24/24  (8 unmodelled)
+3400  -  PASS  32/32
+3400.R  -  PASS  25/25  (7 unmodelled)
+3800  -  PASS  32/32
+3800.R  -  PASS  28/28  (4 unmodelled)
+3C00  -  PASS  32/32
+3C00.R  -  PASS  27/27  (5 unmodelled)
+4000  -  PASS  32/32
+4000.R  -  PASS  26/26  (6 unmodelled)
+5000  -  PASS  32/32
+5000.R  -  PASS  30/30  (2 unmodelled)
+6000  -  PASS  32/32
+6000.R  -  PASS  24/24  (8 unmodelled)
+7000  -  PASS  32/32
+7000.R  -  PASS  30/30  (2 unmodelled)
+8000  -  PASS  32/32
+8000.R  -  PASS  27/27  (5 unmodelled)
+9000  -  PASS  32/32
+9000.R  -  PASS  29/29  (3 unmodelled)
+A000  -  PASS  32/32
+A000.R  -  PASS  28/28  (4 unmodelled)
+B000  -  PASS  32/32
+B000.R  -  PASS  30/30  (2 unmodelled)
+C000  -  PASS  32/32
+C000.R  -  PASS  24/24  (8 unmodelled)
+D000  -  PASS  32/32
+D000.R  -  PASS  30/30  (2 unmodelled)
+E000  -  PASS  32/32
+E000.R  -  PASS  26/26  (6 unmodelled)
+F000  -  PASS  32/32
+F000.R  -  PASS  30/30  (2 unmodelled)

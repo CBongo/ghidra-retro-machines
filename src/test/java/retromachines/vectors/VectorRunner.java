@@ -30,13 +30,16 @@ import ghidra.pcode.exec.PcodeArithmetic;
 import ghidra.pcode.exec.PcodeArithmetic.Purpose;
 import ghidra.pcode.exec.PcodeExecutorState;
 import ghidra.pcode.exec.PcodeExecutorStatePiece.Reason;
+import ghidra.pcode.exec.PcodeFrame;
 import ghidra.pcode.exec.PcodeProgram;
+import ghidra.pcode.exec.PcodeUseropLibrary;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.lang.Language;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.pcode.PcodeOp;
 
 import retromachines.recovery.EmulationRecovery;
 import retromachines.vectors.VectorCase.RamByte;
@@ -160,6 +163,7 @@ public final class VectorRunner {
 	// chain (see its own doc). Absent (the default) reproduces today's exact
 	// overrideContextWithDefault() behaviour for every existing caller.
 	private Function<VectorCase, RegisterValue> contextProvider;
+	private UseropHandler useropHandler;
 
 	// Not final: withCounterAddressProvider() below is the sibling of withContextProvider() above
 	// (bead grm-9nxj.3), same builder-style shape and same "absent reproduces today's exact
@@ -316,6 +320,24 @@ public final class VectorRunner {
 			throw new IllegalArgumentException("bankSizeBytes must be >= 0, got " + bankSizeBytes);
 		}
 		this.bankWrapSizeBytes = bankSizeBytes;
+		return this;
+	}
+
+	/** Stands in for the p-code user operations of a language, which have no behavior of their own. */
+	@FunctionalInterface
+	public interface UseropHandler {
+		/** Returns the operation's result, which is ignored if it has none. */
+		long apply(String name, long[] arguments);
+	}
+
+	/**
+	 * Hands every user operation to {@code handler} (bead grm-1.12.3, for the TMS9900's CRU).
+	 * Without one, a case that runs a user operation fails.
+	 *
+	 * @return this runner, for chaining
+	 */
+	public VectorRunner withUseropHandler(UseropHandler handler) {
+		this.useropHandler = handler;
 		return this;
 	}
 
@@ -627,7 +649,7 @@ public final class VectorRunner {
 	 * it is one field assignment per instruction, and making it conditional would put a branch on
 	 * the same path for no measurable gain.
 	 */
-	private static final class InstructionCapture implements PcodeEmulationCallbacks<byte[]> {
+	private final class InstructionCapture implements PcodeEmulationCallbacks<byte[]> {
 
 		private Instruction instruction;
 
@@ -635,6 +657,26 @@ public final class VectorRunner {
 		public void beforeExecuteInstruction(PcodeThread<byte[]> thread, Instruction instruction,
 				PcodeProgram program) {
 			this.instruction = instruction;
+		}
+
+		@Override
+		public boolean handleMissingUserop(PcodeThread<byte[]> thread, PcodeOp op,
+				PcodeFrame frame, String opName, PcodeUseropLibrary<byte[]> library) {
+			if (useropHandler == null) {
+				return false;
+			}
+			long[] arguments = new long[op.getNumInputs() - 1];
+			for (int i = 0; i < arguments.length; i++) {
+				arguments[i] = arithmetic.toLong(
+					thread.getState().getVar(op.getInput(i + 1), Reason.EXECUTE_READ),
+					Purpose.INSPECT);
+			}
+			long result = useropHandler.apply(opName, arguments);
+			if (op.getOutput() != null) {
+				thread.getState().setVar(op.getOutput(),
+					arithmetic.fromConst(result, op.getOutput().getSize()));
+			}
+			return true;
 		}
 	}
 }

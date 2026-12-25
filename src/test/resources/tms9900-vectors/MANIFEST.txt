@@ -1,0 +1,8 @@
+# TMS9900 single-instruction vectors, a sample of what tools/vectors/ti9900-vectors.py makes.
+# Not copied from anywhere: random cases, run on MAME 0.285's ti99_4a machine, bus activity logged.
+# No MAME code and no ROM contents are in here.
+#
+# seed: 1
+# full set: 1500 cases for each of 67 instructions
+# cases_per_file: 32 (the first of each file)
+# file name: the opcode with zero operand fields
