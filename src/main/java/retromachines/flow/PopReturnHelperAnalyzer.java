@@ -300,6 +300,24 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		}
 
 		/**
+		 * As {@link #plan(Program, Instruction, int, List)} for a {@code call} that never comes back: its
+		 * bytes are laid out, and nothing goes on after them.
+		 */
+		public void planStop(Program program, Instruction call, List<DataType> layout) {
+			Address after = call.getMaxAddress().next();
+			call.setFallThrough(null);
+			sites++;
+			if (after == null || layout.isEmpty()) {
+				return;
+			}
+			if (clearable(program, after)) {
+				clear.add(after);
+			}
+			inline.put(after, layout.size());
+			layouts.put(after, layout);
+		}
+
+		/**
 		 * As {@link #plan(Program, Instruction, int)}, with the {@code skip} inline bytes typed as
 		 * one {@code string} (a string data type whose length is the byte count).
 		 */

@@ -16,6 +16,8 @@
 package retromachines.ti99;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -27,7 +29,9 @@ import org.junit.Test;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.task.TaskMonitor;
 
@@ -123,11 +127,73 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 		assertEquals(Map.of(), sites("00"));
 	}
 
-	/** The bytes are data, the code goes on after them, and a CASE has its row and no more. */
+	/** The way to an error exit says nothing about how many bytes the routine takes when all is well. */
 	@Test
-	public void theAnalyzersLayTheBytesOut() throws Exception {
-		builder.setBytes("0x6100", "88 00 88 01 00");
-		builder.setBytes("0x6000", "06 61 00 f0 f1 8a 00 41 00 41 00 00");
+	public void aRoutineThatCanGiveUpItsCallers() throws Exception {
+		builder.setBytes("0x6100", "88 00 8e 01 61 07 00 be 73 8a 88 01 06 00 1c"); // ... BS >6107, RTN, ST ...
+		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 00"));
+	}
+
+	/** One that then returns goes to the outermost caller, which can be this one. */
+	@Test
+	public void aRoutineThatReturnsToTheOutermostCaller() throws Exception {
+		builder.setBytes("0x6100", "88 00 be 73 80 00"); // FETCH, ST @>8373,>80, RTN
+		builder.setBytes("0x6000", "06 61 00 f0 00");
+		analyze();
+		assertEquals(addr("0x6004"), program.getListing().getInstructionAt(addr("0x6000")).getFallThrough());
+	}
+
+	/** An error exit takes the number of the error, empties the stack of return addresses and goes on. */
+	@Test
+	public void aRoutineThatGivesUpItsCallers() throws Exception {
+		builder.setBytes("0x6100", "88 00 be 73 8a 05 62 00"); // FETCH, ST @>8373,>8A, B >6200
+		builder.setBytes("0x6200", "88 01 06 00 1c"); // FETCH, CALL >001C: no count
+		assertEquals(Map.of(addr("0x6003"), 1), sites("f0 06 61 00 f1"));
+		builder.setBytes("0x6000", "8e 00 60 08 06 61 00 f0 06 61 00 f1"); // CZ, BS over the first call
+		analyze();
+		assertNull(program.getListing().getInstructionAt(addr("0x6004")).getFallThrough());
+		assertTrue(program.getListing().getDataAt(addr("0x6007")).isDefined());
+		assertNotNull(program.getListing().getInstructionAt(addr("0x6008")));
+	}
+
+	/** XML >74 takes a byte and XML >7E as many as its first one says, in a title that has these routines. */
+	@Test
+	public void machineCodeOfExtendedBasic() throws Exception {
+		builder.setBytes("0x6000", "0f 74 b6 0f 7e 00 b3 0f 7e 01 0f 7e 02 01 02 03 0f 84 03 08 04 0f 75 0f 74 b6");
+		List<Address> start = List.of(addr("0x6000"));
+		assertEquals(Map.of(), new GplInlineBytes(program).sites(start));
+		extendedBasic();
+		assertEquals(Map.of(addr("0x6002"), 1, addr("0x6005"), 2, addr("0x6009"), 1, addr("0x600c"), 4,
+			addr("0x6012"), 3), new GplInlineBytes(program).sites(start));
+	}
+
+	/** XML >8F with >02 goes to one of the BRs after it, each of which jumps. */
+	@Test
+	public void aCaseInMachineCode() throws Exception {
+		builder.setBytes("0x6000", "0f 8f 00 0f 8f 02 41 00 41 10 41 20 00");
+		builder.setBytes("0x6100", "00");
+		builder.setBytes("0x6110", "0f 75 00");
+		builder.setBytes("0x6120", "00");
+		extendedBasic();
+		analyze();
+		analyze();
+		var listing = program.getListing();
+		assertEquals(addr("0x6006"), listing.getInstructionAt(addr("0x6003")).getFallThrough());
+		assertEquals(Set.of(addr("0x6006"), addr("0x6008"), addr("0x600a")),
+			Set.of(listing.getInstructionAt(addr("0x6003")).getFlows()));
+		for (String at : new String[] { "0x6100", "0x6110", "0x6120" }) {
+			assertNotNull(at, listing.getInstructionAt(addr(at)));
+		}
+		assertNull(listing.getInstructionAt(addr("0x600c")));
+		assertNull(listing.getInstructionAt(addr("0x6110")).getFallThrough());
+	}
+
+	private void extendedBasic() throws Exception {
+		inTx(program, "title", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(TiGromLoader.GROM_PROPERTY, "program \"TI EXTENDED BASIC\" >6000"));
+	}
+
+	private void analyze() throws Exception {
 		inTx(program, "analyze", () -> {
 			program.getSymbolTable().addExternalEntryPoint(addr("0x6000"));
 			var log = new MessageLog();
@@ -137,6 +203,14 @@ public class GplInlineBytesTest extends AbstractProgramTest {
 			new GplInlineBytesAnalyzer().added(program, all, TaskMonitor.DUMMY, log);
 			new GplInlineBytesAnalyzer().added(program, all, TaskMonitor.DUMMY, log);
 		});
+	}
+
+	/** The bytes are data, the code goes on after them, and a CASE has its row and no more. */
+	@Test
+	public void theAnalyzersLayTheBytesOut() throws Exception {
+		builder.setBytes("0x6100", "88 00 88 01 00");
+		builder.setBytes("0x6000", "06 61 00 f0 f1 8a 00 41 00 41 00 00");
+		analyze();
 		var listing = program.getListing();
 		assertTrue(listing.getDataAt(addr("0x6003")).isDefined());
 		assertTrue(listing.getDataAt(addr("0x6004")).isDefined());

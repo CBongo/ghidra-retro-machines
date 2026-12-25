@@ -61,23 +61,32 @@ final class GplInlineBytes {
 	private static final int MOST_STATES = 1500;
 	private static final int LONGEST_LIST = 256;
 	private static final int LONGEST_INSTRUCTION = 16;
+	/** The number of instructions in which an RTN is looked for. */
+	private static final int SOON = 8;
+	/** The byte of the scratchpad that points to the last return address of GPL. */
+	private static final int RETURN_STACK = 0x8373;
 
 	/**
 	 * What a routine takes.
 	 *
 	 * @param count the number of bytes, or {@link #UNKNOWN}
 	 * @param marker when positive or zero, the bytes go up to and with the first one of this value
+	 * @param returns whether it comes back to its caller; an error exit does not
 	 */
-	private record Taken(int count, int marker) {
+	private record Taken(int count, int marker, boolean returns) {
+		Taken(int count) {
+			this(count, UNKNOWN, true);
+		}
 	}
 
-	private static final Taken NOT_KNOWN = new Taken(UNKNOWN, UNKNOWN);
+	private static final Taken NOT_KNOWN = new Taken(UNKNOWN);
 
 	private final Program program;
 	private final Disassembler decoder;
 	private final Register fmtField;
 	private final Register contextField;
 	private final Register condition;
+	private final boolean extendedBasic;
 	private final Map<Address, Instruction> decoded = new HashMap<>();
 	private final Map<Question, Taken> answers = new HashMap<>();
 	private final Map<Question, Taken> assumed = new HashMap<>();
@@ -93,21 +102,36 @@ final class GplInlineBytes {
 		fmtField = program.getRegister("fmt");
 		condition = program.getRegister("COND");
 		contextField = program.getLanguage().getContextBaseRegister();
+		extendedBasic = ExtendedBasicXml.applies(program);
 	}
 
-	/** The number of bytes after {@code call}, a {@code CALL}, that are not code, or a negative number. */
+	/** Whether {@code instr} runs one of the cartridge's own {@code XML} routines that {@link ExtendedBasicXml} knows. */
+	private boolean isKnownXml(Instruction instr) {
+		return extendedBasic && instr.getMnemonicString().equals("XML");
+	}
+
+	/** Whether {@code instr}, a {@code CALL} or an {@code XML}, does not go on to what follows it. */
+	boolean neverReturns(Instruction instr) {
+		return instr.getFlowType().isCall() ? !of(instr).returns()
+				: isKnownXml(instr) && ExtendedBasicXml.neverReturns(program, instr);
+	}
+
+	/** Whether {@code instr} is an {@code XML} that acts as a {@code CASE}. */
+	boolean isCase(Instruction instr) {
+		return isKnownXml(instr) && ExtendedBasicXml.isCase(program, instr);
+	}
+
+	/**
+	 * The number of bytes after {@code call}, a {@code CALL} or an {@code XML}, that are not code, or a
+	 * negative number.
+	 */
 	int after(Instruction call) {
-		Address[] to = call.getFlows();
-		if (to.length != 1) {
-			return UNKNOWN;
+		if (!call.getFlowType().isCall()) {
+			return isKnownXml(call) ? ExtendedBasicXml.bytes(program, call) : 0;
 		}
-		if (inConsole(to[0])) {
-			return consoleTakes(to[0]);
-		}
-		Taken taken = solve(new Question(to[0], null));
+		Taken taken = of(call);
 		if (taken.marker() < 0) {
-			return taken.count() != UNKNOWN ? taken.count()
-					: solve(new Question(to[0], call.getMinAddress().add(call.getLength()))).count();
+			return taken.count();
 		}
 		try {
 			for (int n = 0; n < LONGEST_LIST; n++) {
@@ -121,6 +145,20 @@ final class GplInlineBytes {
 			// The list leaves the image.
 		}
 		return UNKNOWN;
+	}
+
+	/** What the routine that {@code call} calls takes there. */
+	private Taken of(Instruction call) {
+		Address[] to = call.getFlows();
+		if (to.length != 1) {
+			return NOT_KNOWN;
+		}
+		if (inConsole(to[0])) {
+			return new Taken(consoleTakes(to[0]));
+		}
+		Taken taken = solve(new Question(to[0], null));
+		return taken.marker() >= 0 || taken.count() != UNKNOWN ? taken
+				: solve(new Question(to[0], call.getMinAddress().add(call.getLength())));
 	}
 
 	/**
@@ -182,11 +220,15 @@ final class GplInlineBytes {
 	}
 
 	private Taken answer(Question question) {
-		round.put(question, assumed.getOrDefault(question, new Taken(NEVER, UNKNOWN)));
+		round.put(question, assumed.getOrDefault(question, new Taken(NEVER)));
 		depth++;
-		int count = follow(question.entry(), question.arguments());
-		Taken taken = count == UNKNOWN && question.arguments() == null ? marker(question.entry())
-				: new Taken(count, UNKNOWN);
+		Taken taken = follow(question.entry(), question.arguments(), false);
+		if (taken.count() == UNKNOWN && question.arguments() == null) {
+			taken = marker(question.entry());
+			if (taken.marker() < 0) {
+				taken = follow(question.entry(), null, true);
+			}
+		}
 		depth--;
 		round.put(question, taken);
 		return taken;
@@ -207,13 +249,16 @@ final class GplInlineBytes {
 	 *
 	 * @param arguments the bytes after one call, which decide the tests made on them, or null to find a
 	 *            number that holds for every call
+	 * @param exits whether a way ends where it gives up the callers. When all that end do so, the result is
+	 *            the number on the way there, and the routine does not return
 	 */
-	private int follow(Address entry, Address arguments) {
+	private Taken follow(Address entry, Address arguments, boolean exits) {
 		Set<State> seen = new HashSet<>();
 		Map<Address, Integer> fetched = new HashMap<>();
 		ArrayDeque<State> todo = new ArrayDeque<>();
 		todo.add(new State(entry, 0, true)); // CALL leaves the condition clear
 		int result = NEVER;
+		int givenUp = NEVER;
 		while (!todo.isEmpty()) {
 			State state = todo.remove();
 			if (!seen.add(state)) {
@@ -223,30 +268,34 @@ final class GplInlineBytes {
 			Integer before = fetched.putIfAbsent(state.at(), n);
 			if (seen.size() > MOST_STATES || n > LONGEST_LIST ||
 				(arguments == null && before != null && before != n)) {
-				return UNKNOWN;
+				return NOT_KNOWN;
 			}
 			boolean console = inConsole(state.at()); // which returns to our caller
 			Instruction instr = console ? null : decode(state.at());
 			if (console) {
 				if (consoleTakes(state.at()) == UNKNOWN) {
-					return UNKNOWN;
+					return NOT_KNOWN;
 				}
 				n += consoleTakes(state.at());
 			}
 			if (console || (instr != null && instr.getMnemonicString().startsWith("RTN") &&
 				instr.getFlowType().isTerminal())) {
 				if (result != NEVER && result != n) {
-					return UNKNOWN;
+					return NOT_KNOWN;
 				}
 				result = n;
 				continue;
 			}
 			if (instr == null) {
-				return UNKNOWN;
+				return NOT_KNOWN;
+			}
+			if ((exits && givesUpCallers(instr)) || (instr.getFlowType().isCall() && neverReturns(instr))) {
+				givenUp = givenUp == NEVER || givenUp == n ? n : UNKNOWN;
+				continue;
 			}
 			List<Address> next = next(instr, state.clear());
 			if (next.isEmpty() && instr.getFlowType().isCall() && after(instr) == UNKNOWN) {
-				return UNKNOWN; // a call whose own arguments cannot be counted
+				return NOT_KNOWN; // a call whose own arguments cannot be counted
 			}
 			if (instr.getMnemonicString().endsWith("FETCH")) {
 				Test test = arguments == null ? null : test(instr);
@@ -260,7 +309,40 @@ final class GplInlineBytes {
 				todo.add(new State(a, n, clearAfter(instr, state.clear())));
 			}
 		}
-		return result;
+		return result == NEVER && givenUp != NEVER ? new Taken(givenUp, UNKNOWN, false) : new Taken(result);
+	}
+
+	/**
+	 * Whether {@code instr} stores a constant in the pointer to the stack of return addresses, as code does
+	 * that goes back to the main loop from anywhere. With an {@code RTN} soon after, it goes back to the
+	 * outermost caller instead, and that can be the one at hand (Diagnostic Tests).
+	 */
+	private boolean givesUpCallers(Instruction instr) {
+		if (!setsStack(instr)) {
+			return false;
+		}
+		Instruction next = instr;
+		for (int i = 0; i < SOON; i++) {
+			next = decode(end(next));
+			if (next == null || next.getMnemonicString().startsWith("RTN")) {
+				return false;
+			}
+			if (!next.getFlowType().isFallthrough()) {
+				return true;
+			}
+		}
+		return true;
+	}
+
+	private static boolean setsStack(Instruction instr) {
+		for (PcodeOp op : instr.getPcode()) {
+			if (op.getOpcode() == PcodeOp.COPY && op.getInput(0).isConstant() &&
+				op.getOutput().getOffset() == RETURN_STACK &&
+				op.getOutput().getAddress().getAddressSpace().getName().equals(TiGromLoader.CPU_SPACE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** What follows a FETCH that is tested at once: where to go when the byte equals the value, and else. */
@@ -313,13 +395,22 @@ final class GplInlineBytes {
 		Address through = end(instr);
 		if (instr.getFlowType().isCall()) {
 			int skip = after(instr);
-			return skip < 0 || through == null ? List.of() : List.of(through.add(skip));
+			return skip < 0 || neverReturns(instr) || through == null ? List.of() : List.of(through.add(skip));
 		}
 		if (instr.getFlowType().isJump() && instr.getFlowType().isComputed()) { // CASE
-			return GplCaseAnalyzer.row(program, instr);
+			return GplCaseAnalyzer.row(program, through);
+		}
+		if (neverReturns(instr) || through == null) {
+			return List.of();
+		}
+		if (isCase(instr)) {
+			return GplCaseAnalyzer.row(program, through.add(after(instr)));
+		}
+		if (isKnownXml(instr)) {
+			return List.of(through.add(after(instr)));
 		}
 		List<Address> all = new ArrayList<>(List.of(instr.getFlows()));
-		if (instr.getFlowType().hasFallthrough() && through != null &&
+		if (instr.getFlowType().hasFallthrough() &&
 			!(clear && instr.getMnemonicString().equals("BR"))) {
 			all.add(through);
 		}
@@ -331,7 +422,7 @@ final class GplInlineBytes {
 	 * others leave it as it was. A called routine can return with it set.
 	 */
 	private boolean clearAfter(Instruction instr, boolean before) {
-		if (instr.getFlowType().isJump()) {
+		if (instr.getFlowType().isJump() || isCase(instr)) {
 			return true;
 		}
 		if (!before || instr.getFlowType().isCall()) {
@@ -358,8 +449,9 @@ final class GplInlineBytes {
 			}
 			Test test = test(instr);
 			if (test != null) {
-				return follow(test.equal(), null) == 0 && test.value() != 0 ? new Taken(UNKNOWN, test.value())
-						: NOT_KNOWN;
+				Taken end = follow(test.equal(), null, false);
+				return end.count() == 0 && end.returns() && test.value() != 0
+						? new Taken(UNKNOWN, test.value(), true) : NOT_KNOWN;
 			}
 			if (instr.getMnemonicString().endsWith("FETCH")) {
 				break;
@@ -433,7 +525,7 @@ final class GplInlineBytes {
 	}
 
 	/**
-	 * Every {@code CALL} with arguments that can be reached from {@code entries}, and how many bytes it
+	 * Every {@code CALL} and {@code XML} with arguments that can be reached from {@code entries}, and how many bytes it
 	 * has. It does not need the code to be disassembled.
 	 */
 	Map<Address, Integer> sites(Collection<Address> entries) {
@@ -466,6 +558,9 @@ final class GplInlineBytes {
 				else if (count < 0) {
 					todo.add(new State(end(instr), 0, false)); // the disassembler goes on there too
 				}
+			}
+			else if (after(instr) > 0) {
+				found.put(end(instr), after(instr));
 			}
 			for (Address a : next(instr, state.clear())) {
 				todo.add(new State(a, 0, clearAfter(instr, state.clear())));

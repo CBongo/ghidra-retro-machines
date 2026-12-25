@@ -198,8 +198,16 @@ instructions. It is not a check by another source: `xga99` was not available.
   and `GplInlineBytesAnalyzer` goes on after them. The console's routines are listed by hand,
   from the console GROMs (MAME's `ti99_4a`): >0010 takes one byte (>08 or >0A), >001A two, >001C and
   >001E an unknown number, the others none.
-- **Known gaps:** an `XML` routine can take a byte as well (Extended BASIC >74), which is decoded as
-  code (`grm-1.12.30`); `*@>837C` is a pop, but a store to >837D does not show as writing
+- **Error exits (`grm-1.12.30`):** >8373 points to the return addresses of GPL. A routine that stores a
+  constant there can give up its callers, so nothing follows a `CALL` of it but its argument bytes. When an
+  `RTN` follows, it goes to the outermost caller, which can be the one at hand (Diagnostic Tests). Extended
+  BASIC's calls of its error routine stand in a row, each with one byte for the message.
+- **`XML` arguments (`grm-1.12.30`):** machine code can read bytes after the `XML` too, through `*R13`, the
+  GROM read port. `ExtendedBasicXml` lists them for Extended BASIC v100, v110 and V2.5 and Super Extended
+  Basic, which share the code: >74, >7F and >8F take one byte, >7E 2 after >00, 4 after >02 and else 1, >84 3
+  from >03 on and else 1. >75 continues the parser and never comes back. >8F with >02 is a `CASE` on the
+  next BASIC token, over the `BR`s after it; with >00 it uses the row of the >02 after it.
+- **Known gaps:** `XML` arguments in other titles are decoded as code; `*@>837C` is a pop, but a store to >837D does not show as writing
   the screen; opcodes >14 to >1F, >98 to >9F, >F0 to >F3 and >FC to >FF are not decoded.
 
 ## 3. Video RAM and the CRU

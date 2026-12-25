@@ -17,8 +17,10 @@ package retromachines.ti99;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,6 +33,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.DataType;
 import ghidra.program.model.listing.Bookmark;
 import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.Function;
@@ -45,7 +48,8 @@ import retromachines.support.AnalyzerLog;
 
 /**
  * Continues disassembly past the argument bytes that follow a GPL {@code CALL} (bead grm-1.12.27), as
- * {@link TmsInlineWordsAnalyzer} does for machine code. {@link GplInlineBytes} counts them.
+ * {@link TmsInlineWordsAnalyzer} does for machine code. {@link GplInlineBytes} counts them. The same goes
+ * for the {@code XML}s of Extended BASIC (grm-1.12.30).
  */
 public class GplInlineBytesAnalyzer extends AbstractAnalyzer {
 
@@ -77,32 +81,47 @@ public class GplInlineBytesAnalyzer extends AbstractAnalyzer {
 		PopReturnHelperAnalyzer.Resume resume = new PopReturnHelperAnalyzer.Resume();
 		Set<Function> callers = new LinkedHashSet<>();
 		AddressSet arguments = new AddressSet();
+		Map<Instruction, List<Address>> rows = new LinkedHashMap<>();
 		for (Instruction call : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
-			if (!call.getMnemonicString().equals("CALL") || call.isFallThroughOverridden()) {
+			String mnemonic = call.getMnemonicString();
+			if (!(mnemonic.equals("CALL") || mnemonic.equals("XML")) || call.isFallThroughOverridden()) {
 				continue;
 			}
-			int bytes = counter.after(call);
-			if (bytes <= 0) {
+			boolean stops = counter.neverReturns(call);
+			int bytes = Math.max(0, counter.after(call));
+			if (bytes == 0 && !stops) {
 				continue;
 			}
 			Address first = call.getMaxAddress().next();
 			if (first == null || !program.getMemory().contains(first, first.add(bytes))) {
 				continue;
 			}
-			resume.plan(program, call, bytes, Collections.nCopies(bytes, ByteDataType.dataType));
-			arguments.add(first, first.add(bytes - 1));
+			List<DataType> layout = Collections.nCopies(bytes, ByteDataType.dataType);
+			if (stops) {
+				resume.planStop(program, call, layout);
+			}
+			else {
+				resume.plan(program, call, bytes, layout);
+			}
+			if (counter.isCase(call)) {
+				rows.put(call, GplCaseAnalyzer.row(program, first.add(bytes)));
+			}
+			if (bytes > 0) {
+				arguments.add(first, first.add(bytes - 1));
+			}
 			Function caller = program.getFunctionManager().getFunctionContaining(call.getMinAddress());
 			if (caller != null) {
 				callers.add(caller);
 			}
 		}
 		int sites = resume.apply(program, monitor);
+		GplCaseAnalyzer.addTargets(program, rows, monitor);
 		if (sites > 0) {
 			// Left by the disassembler, which took the bytes for instructions.
 			removeErrors(program, arguments, monitor);
 			PopReturnHelperAnalyzer.fixBodies(program, callers, monitor);
-			AnalyzerLog.info(this, "continued after the argument bytes of " + sites + " call(s)");
+			AnalyzerLog.info(this, "laid out the argument bytes after " + sites + " call(s)");
 		}
 		return true;
 	}

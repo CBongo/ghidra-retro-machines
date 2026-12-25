@@ -100,33 +100,41 @@ public class GplCaseAnalyzer extends AbstractAnalyzer {
 	static Map<Instruction, List<Address>> addTargets(Program program, AddressSetView set,
 			TaskMonitor monitor) throws CancelledException {
 		Map<Instruction, List<Address>> cases = new LinkedHashMap<>();
-		AddressSet rows = new AddressSet();
 		for (Instruction instr : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
 			if (instr.getFlowType().isJump() && instr.getFlowType().isComputed()) {
-				List<Address> row = row(program, instr);
+				List<Address> row = row(program, instr.getMaxAddress().next());
 				cases.put(instr, row);
-				row.forEach(rows::add);
 			}
 		}
-		if (cases.isEmpty()) {
-			return cases;
-		}
-		new DisassembleCommand(rows, null, true).applyTo(program, monitor);
-		cases.forEach((instr, row) -> {
-			for (Address target : row) {
-				instr.addMnemonicReference(target, RefType.COMPUTED_JUMP, SourceType.ANALYSIS);
-			}
-		});
+		addTargets(program, cases, monitor);
 		return cases;
 	}
 
-	/** The addresses of the BR instructions after {@code instr}, a CASE. */
-	static List<Address> row(Program program, Instruction instr) {
+	/** Disassembles each row and makes it the targets of its instruction. */
+	static void addTargets(Program program, Map<Instruction, List<Address>> cases, TaskMonitor monitor) {
+		if (cases.isEmpty()) {
+			return;
+		}
+		AddressSet rows = new AddressSet();
+		cases.values().forEach(row -> row.forEach(rows::add));
+		new DisassembleCommand(rows, null, true).applyTo(program, monitor);
+		cases.forEach((instr, row) -> {
+			for (Address target : row) {
+				// An XML goes on to its first one, and a jump there would replace that reference.
+				if (!target.equals(instr.getFallThrough())) {
+					instr.addMnemonicReference(target, RefType.COMPUTED_JUMP, SourceType.ANALYSIS);
+				}
+			}
+		});
+	}
+
+	/** The addresses of the BR instructions from {@code start}, right after a CASE. */
+	static List<Address> row(Program program, Address start) {
 		List<Address> row = new ArrayList<>();
 		try {
-			Address at = instr.getMaxAddress().addNoWrap(1);
-			while (row.size() < MOST && (program.getMemory().getByte(at) & 0xE0) == 0x40) {
+			Address at = start;
+			while (at != null && row.size() < MOST && (program.getMemory().getByte(at) & 0xE0) == 0x40) {
 				row.add(at);
 				at = at.addNoWrap(2);
 			}
