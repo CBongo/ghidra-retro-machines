@@ -25,7 +25,7 @@ REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
 REALROM info Banking = %111/NONE
 REALROM info Banking.Windows = $8000=RAM $A000=BASIC $D000=IO $E000=KERNAL
-REALROM info Boot.Instructions = 3802428
+REALROM info Boot.Instructions = 3804270
 REALROM info Boot.Stage01 = stage 1: LOAD "*", went on at $0102
 REALROM info Boot.Stage02 = stage 2: drive 8 runs delivered code at drive $0745 (M-E: M-EE<07>)
 REALROM info Boot.Stage03 = stage 3: LOAD "EA", went on at $01E2
@@ -42,7 +42,7 @@ REALROM info CIA1.LatchA = $4295
 REALROM info CIA1.LatchB = $0000
 REALROM info CIA1.ORA = $7F
 REALROM info CIA1.ORB = $00
-REALROM info CIA1.TA = $05E3
+REALROM info CIA1.TA = $2BB1
 REALROM info CIA1.TB = $FFFF
 REALROM info CIA2.CRA = $08
 REALROM info CIA2.CRB = $08
@@ -51,7 +51,7 @@ REALROM info CIA2.DDRB = $42
 REALROM info CIA2.IER = $00
 REALROM info CIA2.LatchA = $0000
 REALROM info CIA2.LatchB = $0000
-REALROM info CIA2.ORA = $D7
+REALROM info CIA2.ORA = $C7
 REALROM info CIA2.ORB = $00
 REALROM info CIA2.TA = $FFFF
 REALROM info CIA2.TB = $FFFF
@@ -95,7 +95,7 @@ REALROM plate PC=$0880 A=C2 X=09 Y=03 SP=FF P=A0
 REALROM plate $00 (DDR)=2F $01 (data)=37
 REALROM plate Banked in at capture: port %111: $A000=BASIC $D000=IO $E000=KERNAL
 REALROM plate The RAM image is what the boot left there. Timing is only rough, and NMIs and the drive's own CPU are not modelled.
-REALROM plate CIA1: TA=05E3 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=01
+REALROM plate CIA1: TA=2BB1 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=01
 REALROM plate CIA2: TA=FFFF (latch 0000) TB=FFFF (latch 0000) CRA=08 CRB=08 IER=00
 REALROM plate $DD00&3=3: VIC bank $0000
 REALROM plate VIC-II: $D011=1B $D016=08 $D018=14
@@ -105,6 +105,6 @@ REALROM stage 02d0 - stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 0880 entry stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM count instructions 2377
 REALROM count functions 171
-REALROM count symbols 220
+REALROM count symbols 221
 REALROM count bookmarks.error 16
 === REALROM END ===

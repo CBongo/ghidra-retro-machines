@@ -124,11 +124,15 @@ public class C64BootRunTest {
 	}
 
 	/** 10 SYS2061 followed by {@code code} at $080D. */
-	private static byte[] sysDisk(int... code) {
+	private static byte[] basicStub(int... code) {
 		byte[] head = bytes(0x01, 0x08, 0x0B, 0x08, 10, 0, 0x9E, '2', '0', '6', '1', 0, 0, 0);
 		byte[] prg = Arrays.copyOf(head, head.length + code.length);
 		System.arraycopy(bytes(code), 0, prg, head.length, code.length);
-		return disk(prg);
+		return prg;
+	}
+
+	private static byte[] sysDisk(int... code) {
+		return disk(basicStub(code));
 	}
 
 	/** The KERNAL's own timer interrupt moves the jiffy clock. */
@@ -203,6 +207,73 @@ public class C64BootRunTest {
 		assertEquals(C64BootRun.StageKind.LOAD, r.stages().get(0).kind());
 		assertEquals(0x2A7, r.stages().get(0).entry());
 		assertTrue(r.stop(), r.stop().contains("opcode $00 at $02AA"));
+	}
+
+	/**
+	 * The stock KERNAL's own serial code against {@link C64SerialDrive}: copied to RAM with the ROM
+	 * switched off, no hook applies and its LOAD has to work over the lines (grm-5c93.11).
+	 */
+	@Test
+	public void aRamCopyOfTheKernalLoadsOverTheSerialLines() throws IOException {
+		byte[] boot = basicStub(0x78, // 080D SEI
+			0xA9, 0x00, 0x85, 0xFB, 0xA9, 0xE0, 0x85, 0xFC, 0xA0, 0x00, // $FB = $E000, Y = 0
+			0xB1, 0xFB, 0x91, 0xFB, 0xC8, 0xD0, 0xF9, 0xE6, 0xFC, 0xD0, 0xF5, // copy up to $FFFF
+			0xA9, 0x35, 0x85, 0x01, // 0823 ROMs off
+			0xA9, 0x01, 0xA2, 0x08, 0xA0, 0x01, 0x20, 0xBA, 0xFF, // 0827 SETLFS 1,8,1
+			0xA9, 0x04, 0xA2, 0x3F, 0xA0, 0x08, 0x20, 0xBD, 0xFF, // 0830 SETNAM "DATA" at $083F
+			0xA9, 0x00, 0x20, 0xD5, 0xFF, // 0839 LOAD; its name is what follows the BRK
+			0x00, 'D', 'A', 'T', 'A');
+		byte[] data = new byte[2 + 700];
+		data[1] = (byte) 0xC0; // $C000
+		for (int i = 2; i < data.length; i++) {
+			data[i] = (byte) (i * 7 ^ i >> 8);
+		}
+		C64BootRun m = machine(new D64ImageTest.Builder(D64Image.SIZE_35)
+				.file(0x82, bytes('B', 'O', 'O', 'T'), boot)
+				.file(0x82, bytes('D', 'A', 'T', 'A'), data).img);
+		C64BootRun.Result r = m.run(99, 20_000_000);
+		print(r);
+		assertTrue(r.stop(), r.stop().contains("opcode $00 at $083E"));
+		assertEquals("no error", 0, m.cpu().p() & 1);
+		assertInMemory(data, m);
+	}
+
+	/** The VIC's bank shares $DD00 with the serial lines, and CIA registers repeat (grm-5c93.11). */
+	@Test
+	public void selectingTheVicBankIsNotACustomLoader() throws IOException {
+		// 080D: LDA #$FF / STA $DD00 / BRK
+		C64BootRun.Result all = machine(sysDisk(0xA9, 0xFF, 0x8D, 0x00, 0xDD, 0x00)).run(99,
+			C64BootRun.DEFAULT_STEPS);
+		assertTrue(all.stop(), all.stop().contains("opcode $00 at $0812"));
+		// 080D: LDA $DD80 / AND #$FC / STA $DD80 / BRK
+		C64BootRun m = machine(sysDisk(0xAD, 0x80, 0xDD, 0x29, 0xFC, 0x8D, 0x80, 0xDD, 0x00));
+		C64BootRun.Result r = m.run(99, C64BootRun.DEFAULT_STEPS);
+		assertTrue(r.stop(), r.stop().contains("opcode $00 at $0815"));
+		assertEquals("bank bits cleared, lines free", 0x04, m.ioRegister(0xDD00) & 0x3F);
+	}
+
+	/** QuantumLink calls LISTEN past its first instructions; what it sends then is drive code. */
+	@Test
+	public void aCommandSentThroughTheMiddleOfListenArrives() throws IOException {
+		C64BootRun m = machine(sysDisk(
+			0xA9, 0x28, 0x20, 0x11, 0xED, 0xA9, 0x6F, 0x20, 0x93, 0xFF, // LISTEN 8, channel 15
+			0xA2, 0x00, 0xBD, 0x2F, 0x08, 0x20, 0xA8, 0xFF, 0xE8, 0xE0, 0x05, 0xD0, 0xF5, // 0817
+			0x20, 0xAE, 0xFF, // 0824 UNLISTEN
+			0xA9, 0x27, 0x8D, 0x00, 0xDD, 0x00, 0x00, 0x00, // 0827 LDA #$27 / STA $DD00 / BRK
+			'M', '-', 'E', 0x00, 0x05));
+		C64BootRun.Result r = m.run(99, C64BootRun.DEFAULT_STEPS);
+		print(r);
+		assertEquals(0x500, m.dos().deliveries().get(0).entry());
+		assertTrue(r.stop(), r.stop().contains("after giving the drive code"));
+	}
+
+	/** Flight Simulator II brings its own serial routines and loads the game with them. */
+	@Test
+	public void flightSimulatorLoadsWithItsOwnSerialRoutines() throws IOException {
+		C64BootRun.Result r = machine(realDisk("flightsim2_mhi.d64")).run(3, 15_000_000);
+		print(r);
+		assertEquals(3, r.stages().size());
+		assertEquals(0xA7E2, r.stages().get(2).entry());
 	}
 
 	/** Seven Cities counts frames in its raster handler: its title waits at $103A for $14. */

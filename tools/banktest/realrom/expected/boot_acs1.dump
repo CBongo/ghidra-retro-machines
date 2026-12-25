@@ -25,7 +25,7 @@ REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
 REALROM info Banking = %101/NONE
 REALROM info Banking.Windows = $8000=RAM $A000=RAM $D000=IO $E000=RAM
-REALROM info Boot.Instructions = 4489059
+REALROM info Boot.Instructions = 4490118
 REALROM info Boot.Stage01 = stage 1: LOAD "*", went on at $02B8
 REALROM info Boot.Stage02 = stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM info Boot.Stage03 = stage 3: entered code the program wrote at $0400-$9FFF, went on at $0880
@@ -56,7 +56,7 @@ REALROM info CIA2.DDRB = $42
 REALROM info CIA2.IER = $00
 REALROM info CIA2.LatchA = $0000
 REALROM info CIA2.LatchB = $0000
-REALROM info CIA2.ORA = $D7
+REALROM info CIA2.ORA = $C7
 REALROM info CIA2.ORB = $00
 REALROM info CIA2.TA = $FFFF
 REALROM info CIA2.TB = $FFFF
@@ -113,6 +113,6 @@ REALROM stage 11ca - stage 9: LOAD "@0:M", went on at $11CA
 REALROM stage 800c entry stage 10: entered code the program wrote at $8009-$8DBC, went on at $800C
 REALROM count instructions 2381
 REALROM count functions 173
-REALROM count symbols 222
+REALROM count symbols 223
 REALROM count bookmarks.error 16
 === REALROM END ===

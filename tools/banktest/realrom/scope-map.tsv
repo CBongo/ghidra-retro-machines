@@ -68,7 +68,7 @@ src/main/java/retromachines/banking/Board*.java|src/main/java/retromachines/bank
 src/main/java/retromachines/flow/Mos*|src/main/java/retromachines/dataflow/PartialInterpreter6502.java|data/languages/6502*|data/languages/2a03*	nes c64-prg apple2 atari8	6502-family analysis and language
 # --- C64 / CBM --------------------------------------------------------------------------------------------
 src/main/java/retromachines/cbm/C64VsfSnapshotLoader.java|src/main/java/retromachines/cbm/VsfSnapshot.java|src/main/java/retromachines/cbm/EmuState.java|src/main/java/retromachines/cbm/AbstractC64StateLoader.java|src/main/java/retromachines/cbm/C64MachineState.java	c64-vsf c64-boot	the VICE .vsf snapshot loader and parser, and the stopped-machine loader under it (opt-in set, named explicitly)
-src/main/java/retromachines/cbm/C64Boot*|src/main/java/retromachines/cbm/C64DiskBootLoader.java|src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot	the disk boot loader, its run and its 1541 model (opt-in set, named explicitly)
+src/main/java/retromachines/cbm/C64Boot*|src/main/java/retromachines/cbm/C64DiskBootLoader.java|src/main/java/retromachines/cbm/Cbm1541Dos.java|src/main/java/retromachines/cbm/C64SerialDrive.java	c64-boot	the disk boot loader, its run and its 1541 model (opt-in set, named explicitly)
 data/languages/6510*|src/main/java/retromachines/cbm/*|src/main/java/retromachines/text/Petscii*	c64-prg c64-vsf c64-boot	C64/CBM loaders and Forth analyzers
 src/main/java/retromachines/basic/*	c64-prg apple2	Microsoft BASIC layer: CBM and Applesoft programs (grm-1.10.11)
 # --- machine descriptors compiled into the extension ------------------------------------------------------

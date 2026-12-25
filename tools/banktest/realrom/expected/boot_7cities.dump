@@ -25,7 +25,7 @@ REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
 REALROM info Banking = %111/NONE
 REALROM info Banking.Windows = $8000=RAM $A000=BASIC $D000=IO $E000=KERNAL
-REALROM info Boot.Instructions = 1888329
+REALROM info Boot.Instructions = 1889369
 REALROM info Boot.Stage01 = stage 1: LOAD "*", went on at $02B8
 REALROM info Boot.Stage02 = stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM info Boot.Stage03 = stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
@@ -40,7 +40,7 @@ REALROM info CIA1.LatchA = $4295
 REALROM info CIA1.LatchB = $0000
 REALROM info CIA1.ORA = $7F
 REALROM info CIA1.ORB = $00
-REALROM info CIA1.TA = $1099
+REALROM info CIA1.TA = $0059
 REALROM info CIA1.TB = $FFFF
 REALROM info CIA2.CRA = $08
 REALROM info CIA2.CRB = $08
@@ -49,7 +49,7 @@ REALROM info CIA2.DDRB = $00
 REALROM info CIA2.IER = $00
 REALROM info CIA2.LatchA = $0000
 REALROM info CIA2.LatchB = $0000
-REALROM info CIA2.ORA = $D7
+REALROM info CIA2.ORA = $C7
 REALROM info CIA2.ORB = $00
 REALROM info CIA2.TA = $FFFF
 REALROM info CIA2.TB = $FFFF
@@ -88,7 +88,7 @@ REALROM plate PC=$1000 A=C2 X=09 Y=03 SP=FF P=A0
 REALROM plate $00 (DDR)=2F $01 (data)=37
 REALROM plate Banked in at capture: port %111: $A000=BASIC $D000=IO $E000=KERNAL
 REALROM plate The RAM image is what the boot left there. Timing is only rough, and NMIs and the drive's own CPU are not modelled.
-REALROM plate CIA1: TA=1099 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=01
+REALROM plate CIA1: TA=0059 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=01
 REALROM plate CIA2: TA=FFFF (latch 0000) TB=FFFF (latch 0000) CRA=08 CRB=08 IER=00
 REALROM plate $DD00&3=3: VIC bank $0000
 REALROM plate VIC-II: $D011=1B $D016=08 $D018=14
@@ -97,6 +97,6 @@ REALROM stage 02d0 - stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 1000 entry stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
 REALROM count instructions 4016
 REALROM count functions 224
-REALROM count symbols 292
+REALROM count symbols 294
 REALROM count bookmarks.error 21
 === REALROM END ===

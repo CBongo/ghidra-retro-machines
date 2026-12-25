@@ -216,7 +216,7 @@ final acceptance and commits**. `build-and-test.sh --list-chunks` prints the cur
 `grm-5c93.5`) need real ROMs.** They run in the `unit` chunk, but their
 runs skip unless `GRM_C64_KERNAL` and `GRM_C64_BASIC` name an 8K KERNAL and BASIC image (VICE ships both). The
 real-disk cases also look in `GRM_C64_ROM_DIR`. A skip is not a pass: set both after changing `C64BootRun`,
-`Cbm1541Dos` or `Nmos6502`, and run `realrom-test.sh check c64-boot` too.
+`C64SerialDrive`, `Cbm1541Dos` or `Nmos6502`, and run `realrom-test.sh check c64-boot` too.
 
 **The shipped `ghidra_scripts/` front-ends are regression-tested inside these chunks, and nowhere
 else.** The GUI plugins are untestable here (see below), so a headless fixture that drives the
