@@ -38,6 +38,7 @@ hardcoded.
 | What file system and sector order is an Apple II disk image | `recon/apple2/apple2_images.py <dir>` |
 | What is in a TI-99/4A image or a directory of them: cartridge header and program names, disk names, sizes, hashes (zip members too) | `recon/ti99/cartscan.py <dir\|file>... [--match RE] [--summary]` |
 | Which files do TI-99/4A disks hold, which are programs, and get those out in TIFILES containers (grm-1.12.8) | `recon/ti99/diskfiles.py [--summary] [--extract DIR] <dir\|image>...` |
+| Which constant file control blocks (PABs) do TI-99/4A programs hold, and which routines do DSRLNK, GPLLNK and XMLLNK run (grm-1.12.14) | `recon/ti99/pabs.py [--list] <dir\|image>...` |
 | Which TI-99/4A GROMs copy machine code to RAM and start it with `XML >F0`-`>FF`, and from where (grm-1.12.29) | `recon/ti99/gromcode.py [--list] <dir\|image.g>...` |
 | Where do paged TI-99/4A cartridges switch ROM pages, and is the code after the switch the same in both (grm-1.12.10) | `recon/ti99/pageswitch.py [-v] <dir> [title ...]` |
 | Which instructions does a GROM hold, by a decoder that shares nothing with the SLEIGH module (grm-1.12.6) | `recon/ti99/gpl_walk.py [--list] <image.g> [BASE]` |

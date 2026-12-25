@@ -15,6 +15,8 @@
  */
 package retromachines.ti99;
 
+import java.io.IOException;
+
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -33,6 +35,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
+import retromachines.support.AnalyzerLog;
 
 /**
  * Says which machine code {@code XML >nn} runs (bead grm-1.12.7). The number picks a word in one of
@@ -63,12 +66,21 @@ public class GplXmlAnalyzer extends AbstractAnalyzer {
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
 		AddressSpace cpu = program.getAddressFactory().getAddressSpace(TiGromLoader.CPU_SPACE);
+		TiConsoleRoutines console = null;
+		try {
+			console = new TiConsoleRoutines();
+		}
+		catch (IOException e) {
+			AnalyzerLog.warn(this, log, "The console's routines have no names: " + e.getMessage());
+		}
 		for (Instruction instr : program.getListing().getInstructions(set, true)) {
 			monitor.checkCancelled();
 			if (!instr.getMnemonicString().equals("XML")) {
 				continue;
 			}
-			Address cell = cpu.getAddress(TiGrom.xmlCell((int) instr.getScalar(0).getUnsignedValue()));
+			int number = (int) instr.getScalar(0).getUnsignedValue();
+			String known = console == null ? null : console.xml(number);
+			Address cell = cpu.getAddress(TiGrom.xmlCell(number));
 			String text;
 			try {
 				text = String.format("machine code at >%04X, from >%04X",
@@ -77,8 +89,8 @@ public class GplXmlAnalyzer extends AbstractAnalyzer {
 			catch (MemoryAccessException e) {
 				text = String.format("machine code at the address in >%04X", cell.getOffset());
 			}
-			AnalyzerCommentRecord.append(program, instr.getMinAddress(), CommentType.EOL, MARKER + text,
-				MARKER);
+			AnalyzerCommentRecord.append(program, instr.getMinAddress(), CommentType.EOL,
+				MARKER + (known == null ? text : known), MARKER);
 			if (program.getMemory().contains(cell)) {
 				instr.addOperandReference(0, cell, RefType.READ, SourceType.ANALYSIS);
 			}

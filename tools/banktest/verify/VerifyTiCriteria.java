@@ -119,6 +119,40 @@ public class VerifyTiCriteria extends VerifyBase {
 			"the function has the code after the calls and not the words: " + body);
 	}
 
+	/** tilinks (grm-1.12.14): what the word after each call picks, and the file control block. */
+	protected void checkLinks() {
+		dumpProgram(() -> {
+			for (var i : currentProgram.getListing().getInstructions(true)) {
+				String text = i.getComment(CommentType.EOL);
+				if (text != null) {
+					println("NOTE " + i.getAddress() + " " + text);
+				}
+			}
+			for (var d : currentProgram.getListing().getDefinedData(addr(0x6300), true)) {
+				if (d.getAddress().getOffset() < 0x6400) {
+					println("DATA " + d.getAddress() + " " + d.getDataType().getName() + " " + d.getLength() + " " +
+						d.getComment(CommentType.EOL));
+				}
+			}
+		});
+		checkLink(0x6104, "link: DSRLNK, call the device named in the PAB");
+		checkLink(0x610A, "link: GPLLNK >0034: ACCEPT_TONE, sound for a good answer");
+		checkLink(0x6110, "link: XMLLNK >0600: FADD, FAC = ARG + FAC");
+		checkLink(0x6116, null);
+		criterion("TIX2:after", currentProgram.getListing().getInstructionAt(addr(0x611C)) != null,
+			"the code goes on after the last word");
+		var pab = currentProgram.getListing().getDefinedDataAt(addr(0x6300));
+		var name = currentProgram.getListing().getDefinedDataAt(addr(0x630A));
+		criterion("TIX3:pab", pab != null && pab.getDataType().getName().equals("TI_PAB") &&
+			hasSymbol(0x6300, "PAB_DSK1_UTIL1"), "TI_PAB with the label PAB_DSK1_UTIL1");
+		criterion("TIX4:name", name != null && "DSK1.UTIL1".equals(name.getValue()), "the name is a string");
+	}
+
+	private void checkLink(long at, String wanted) {
+		String text = currentProgram.getListing().getInstructionAt(addr(at)).getComment(CommentType.EOL);
+		criterion(String.format("TIX1:%04X", at), java.util.Objects.equals(wanted, text), String.valueOf(text));
+	}
+
 	private long context(String register, long at) {
 		var v = currentProgram.getProgramContext()
 				.getValue(currentProgram.getRegister(register), addr(at), false);

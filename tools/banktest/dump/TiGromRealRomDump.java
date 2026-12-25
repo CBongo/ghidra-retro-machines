@@ -133,6 +133,7 @@ public class TiGromRealRomDump extends GhidraScript {
 		out.emitSample("sample.call", calls, SAMPLE);
 		out.emitSample("sample.case", cases, SAMPLE);
 		out.emitSample("sample.xml", xmls, SAMPLE);
+		out.emitSample("sample.pab", comments("PAB: "), SAMPLE);
 		out.emitSample("sample.error", errors, SAMPLE);
 		out.emitSample("sample.warn", warnings, SAMPLE);
 		out.emitSample("sample.symbol", ownSymbols(symbols), SAMPLE_SYMBOLS);
@@ -154,6 +155,18 @@ public class TiGromRealRomDump extends GhidraScript {
 		}
 		Collections.sort(own);
 		return own;
+	}
+
+	/** The comments that start with {@code marker}, on code or data (grm-1.12.14). */
+	private List<String> comments(String marker) {
+		List<String> found = new ArrayList<>();
+		for (CodeUnit cu : currentProgram.getListing().getCodeUnits(true)) {
+			String eol = cu.getComment(CommentType.EOL);
+			if (eol != null && eol.contains(marker)) {
+				found.add(fmt(cu.getMinAddress()) + " " + eol);
+			}
+		}
+		return found;
 	}
 
 	private static boolean fromFile(MemoryBlock block) {

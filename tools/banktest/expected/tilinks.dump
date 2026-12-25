@@ -1,0 +1,41 @@
+FORMAT TI-99/4A Cartridge language=TMS9900:BE:16:retro map=machines/ti994a.map
+CARTRIDGE raw dump; 1 page; program "LINKS" >6100
+GROM <none>
+MAP CONSOLE_ROM 0000-1fff overlay=false init=false
+MAP LOW_RAM 2000-3fff overlay=false init=false
+MAP CARD_ROM 4000-5fff overlay=false init=false
+MAP CART_ROM 6000-7fff overlay=false init=true
+MAP SCRATCHPAD_MIRROR 8000-82ff overlay=false init=false
+MAP SCRATCHPAD 8300-83ff overlay=false init=false
+MAP SOUND_PORT 8400-87ff overlay=false init=false
+MAP VDP_READ_PORT 8800-8bff overlay=false init=false
+MAP VDP_WRITE_PORT 8c00-8fff overlay=false init=false
+MAP SPEECH_READ_PORT 9000-93ff overlay=false init=false
+MAP SPEECH_WRITE_PORT 9400-97ff overlay=false init=false
+MAP GROM_READ_PORT 9800-9bff overlay=false init=false
+MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
+MAP HIGH_RAM a000-ffff overlay=false init=false
+MARK 6100 Info program "LINKS" >6100, from >6010
+FUNC 000e SCAN [[000e, 000e]]
+FUNC 0d3a FCOMP [[0d3a, 0d3a]]
+FUNC 0d46 SCOMP [[0d46, 0d46]]
+FUNC 0d74 SSUB [[0d74, 0d74]]
+FUNC 0d7c FSUB [[0d7c, 0d7c]]
+FUNC 0d80 FADD [[0d80, 0d80]]
+FUNC 0d84 SADD [[0d84, 0d84]]
+FUNC 0e88 FMUL [[0e88, 0e88]]
+FUNC 0e8c SMUL [[0e8c, 0e8c]]
+FUNC 0ff4 FDIV [[0ff4, 0ff4]]
+FUNC 0ff8 SDIV [[0ff8, 0ff8]]
+FUNC 11ae CSN [[11ae, 11ae]]
+FUNC 12b8 CFI [[12b8, 12b8]]
+FUNC 6100 LINKS [[6100, 6107] [610a, 610d] [6110, 6113] [6116, 6119] [611c, 611d]]
+FUNC 6204 FUN_6204 [[6204, 620b]]
+FUNC 6244 FUN_6244 [[6244, 6249]]
+FUNC 6284 FUN_6284 [[6284, 628b]]
+FUNC 62c4 FUN_62c4 [[62c4, 62c7]]
+NOTE 6104 link: DSRLNK, call the device named in the PAB
+NOTE 610a link: GPLLNK >0034: ACCEPT_TONE, sound for a good answer
+NOTE 6110 link: XMLLNK >0600: FADD, FAC = ARG + FAC
+DATA 6300 TI_PAB 10 PAB: load, up to >2200 bytes; buffer >1000 in video RAM
+DATA 630a string 10 null

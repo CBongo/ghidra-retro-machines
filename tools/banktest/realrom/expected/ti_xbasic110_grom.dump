@@ -100,8 +100,8 @@ REALROM sample.case a8ab targets=19
 REALROM sample.xml 10x xml: machine code at the address in >6020
 REALROM sample.xml 10x xml: machine code at the address in >602C
 REALROM sample.xml 14x xml: machine code at the address in >601E
-REALROM sample.xml 1x xml: machine code at the address in >12A0
-REALROM sample.xml 1x xml: machine code at the address in >12A4
+REALROM sample.xml 1x xml: CFI, FAC to an integer, in the first word of FAC; >8354 = 3 when it does not fit
+REALROM sample.xml 1x xml: CSN, string to number; >8356 points to the string in video RAM, FAC is the result
 REALROM sample.xml 1x xml: machine code at the address in >6010
 REALROM sample.xml 1x xml: machine code at the address in >6016
 REALROM sample.xml 1x xml: machine code at the address in >601C

@@ -310,6 +310,20 @@ each address was checked in the console's ROM and GROM.
   RAM for their own variables, and the names would be wrong there.
 - `ti-ea-utilities` and `ti-xb-utilities`: the routines in low RAM, for programs loaded from a file.
 
+### As built: linked routines and file control blocks (`grm-1.12.14`)
+
+- `TmsLinkedCallsAnalyzer` comments a `BLWP` with one word after it: `link: GPLLNK >0034: ACCEPT_TONE, ...`. The names
+  come from the symbol sets above. Most programs have copies of these routines, told by what they do: DSRLNK has
+  `AI R12,>0100` (the next card), GPLLNK leaves through `B @>0060`, XMLLNK reads the table at >0CFA. In 70 programs from
+  disks it named 165 calls. The other 480 go to the programs' own routines; ten of these have the word 8 or 10, for a
+  delay.
+- `GplXmlAnalyzer` gives the same names to `XML >06` and so on in GPL, also without a console ROM.
+- `TiPabAnalyzer` types a constant file control block (`TI_PAB`) and its name, with a comment such as `PAB: open, DIS/VAR
+  80, output; buffer >1000 in video RAM`. It looks for a device name after nine bytes that fit and its length,
+  because the program copies the block to video RAM and nothing points to it there. `tools/recon/ti99/pabs.py` counts
+  them: 308 in 932 programs from disks, 73 in 198 GROMs, 15 in 163 ROMs. A block that the program builds, or one whose
+  name is typed in, is not found.
+
 ## 5. Cartridge ROM pages **[hw]**
 
 | MAME type | Entries | Pages |

@@ -10,6 +10,8 @@ Usage: mkticarttest.py <output-dir>
   - tipack.rpk    the same three in a package with a layout.xml
   - tiinline.bin  calls with argument words after them: BL to a routine that reads them through R11, to one
                   that saves R11 first, to one in the console ROM, a BLWP, and a list with an end marker
+  - tilinks.bin   a program's own DSRLNK, GPLLNK and XMLLNK, a routine that is none of them, a file control
+                  block, and text with a device name in it (grm-1.12.14)
   - tiwork.bin    two workspaces: a BLWP routine that reads and writes its caller's registers through R13,
                   code between two LWPIs, a register read by its address, and a jump table (grm-1.12.11)
   - tiports.bin   each port and the CRU with constant values, then the same with values that are not (grm-1.12.13)
@@ -93,6 +95,23 @@ def inline():
         0x6240: "83206244" + "c07e" + "0380",        # vector; MOV *R14+,R1 / RTWP
         0x6300: "06a06320" + "61006200ffff",         # not called: a list that ends with >FFFF
         0x6320: "c03b" + "0280ffff" + "16fc" + RT,
+    })
+
+
+def links():
+    return image(0x2000, {
+        0x6000: header(programs=0x6010),
+        0x6010: entry(0, 0x6100, "LINKS"),
+        0x6100: LWPI + "04206200" + "0008"           # BLWP @>6200 / DATA 8
+                + "04206240" + "0034"                # >610A BLWP @>6240 / DATA >0034
+                + "04206280" + "0600"                # >6110 BLWP @>6280 / DATA >0600
+                + "042062c0" + "0008" + STOP,        # >6116 BLWP @>62C0 / DATA 8: another routine
+        0x6200: "83206204" + "c17e" + "022c0100" + "0380",  # MOV *R14+,R5 / AI R12,>100 / RTWP
+        0x6240: "83206244" + "c17e" + "04600060",           # ... / B @>0060
+        0x6280: "83206284" + "c17e" + "c0a50cfa" + "0380",  # ... / MOV @>0CFA(R5),R2 / RTWP
+        0x62C0: "832062c4" + "c17e" + "0380",
+        0x6300: b"\x05\x00\x10\x00\x00\x00\x22\x00\x00\x0aDSK1.UTIL1",
+        0x6320: b"IS NO PAB: \x07DSK1.MG",
     })
 
 
@@ -475,6 +494,7 @@ def main():
     bankgen.write_bytes(outdir, "tipack.rpk", package(
         {"packc.bin": table_page(), "packd.bin": second_page(), "packg.bin": grom()}, LAYOUT))
     bankgen.write_bytes(outdir, "tiinline.bin", inline())
+    bankgen.write_bytes(outdir, "tilinks.bin", links())
     bankgen.write_bytes(outdir, "tiwork.bin", work())
     bankgen.write_bytes(outdir, "tiports.bin", ports())
     bankgen.write_bytes(outdir, "tihelper.bin", helper())

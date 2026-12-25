@@ -153,6 +153,21 @@ symbols:
       - { addr: 0x836E, name: VSPTR, kind: label, comment: "value stack pointer, an address in video RAM" }
 
 types:
+  # In video RAM while in use; TiPabAnalyzer types the constant ones that a program copies there (grm-1.12.14).
+  - name: TI_PAB
+    kind: struct
+    size: 0xA
+    comment: "file control block (PAB), before the name (EA 18.2)"
+    fields:
+      - { offset: 0x0, name: operation,    size: 1, comment: "0 open, 1 close, 2 read, 3 write, 4 rewind, 5 load, 6 save, 7 delete, 8 scratch a record, 9 status" }
+      - { offset: 0x1, name: flags,        size: 1, comment: ">E0 error, >10 variable, >08 internal, >06 update, output, input, append; >01 relative" }
+      - { offset: 0x2, name: buffer,       size: 2, comment: "address in video RAM" }
+      - { offset: 0x4, name: recordLength, size: 1 }
+      - { offset: 0x5, name: count,        size: 1, comment: "bytes to write, or bytes read" }
+      - { offset: 0x6, name: record,       size: 2, comment: "record number; for load and save, the number of bytes" }
+      - { offset: 0x8, name: screenOffset, size: 1, comment: "added to characters on the screen: >60 in BASIC" }
+      - { offset: 0x9, name: nameLength,   size: 1 }
+
   # A CRU bit is not a memory address, so the names are an enum: a value is the bit number, half of
   # what R12 holds. TMS9901 bits: EA 24.3.3, pins as in MAME ti99_4x.cpp; keyboard lines read 0 when
   # a key is down. Card bases: EA 24.3.2; bit 0 of a card puts its ROM at >4000.
