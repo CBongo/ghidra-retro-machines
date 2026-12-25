@@ -119,7 +119,8 @@ public class SpcUploadAnalyzer extends AbstractAnalyzer {
 			return true;
 		}
 		annotate(program, result);
-		AnalyzerLog.info(this, summary(result));
+		AnalyzerLog.info(this, summary(result) + "; run the script ExtractSpcUpload.java to save " +
+			"them as an SPC700 program");
 		return true;
 	}
 

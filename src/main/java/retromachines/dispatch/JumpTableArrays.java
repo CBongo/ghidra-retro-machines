@@ -456,6 +456,16 @@ public final class JumpTableArrays {
 	 */
 	static int clearStaleLoadTableData(Program program, AddressSpace space,
 			List<long[]> extents, AddressSet keep) {
+		return clearStaleLoadTableData(program, space, extents, keep, new ArrayList<>());
+	}
+
+	/**
+	 * As {@link #clearStaleLoadTableData(Program, AddressSpace, List, AddressSet)}; adds the target
+	 * of each cleared POINTER unit to {@code seeds}. Stock's pointer unit has its target
+	 * disassembled, and that code outlives the unit (grm-c9d.13).
+	 */
+	static int clearStaleLoadTableData(Program program, AddressSpace space,
+			List<long[]> extents, AddressSet keep, List<Address> seeds) {
 		Listing listing = program.getListing();
 		AddressSet clear = new AddressSet();
 		for (long[] e : extents) {
@@ -480,6 +490,9 @@ public final class JumpTableArrays {
 					continue;
 				}
 				clear.add(d.getMinAddress(), d.getMaxAddress());
+				if (d.isPointer() && d.getValue() instanceof Address target) {
+					seeds.add(target);
+				}
 			}
 		}
 		if (clear.isEmpty()) {

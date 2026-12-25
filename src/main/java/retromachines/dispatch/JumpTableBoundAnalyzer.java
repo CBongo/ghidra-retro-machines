@@ -1862,9 +1862,15 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	private static void clearExtentsAndRelay(Analyzer analyzer, Program program,
 			Function function, AddressSpace space, List<long[]> extents, AddressSet keep,
 			List<Address> kept, TaskMonitor monitor) {
-		int cleared = JumpTableArrays.clearStaleLoadTableData(program, space, extents, keep);
+		List<Address> seeds = new ArrayList<>();
+		int cleared = JumpTableArrays.clearStaleLoadTableData(program, space, extents, keep, seeds);
 		if (cleared == 0) {
 			return;
+		}
+		int dead = SeededCodeRetraction.apply(program, seeds, kept, monitor);
+		if (dead > 0) {
+			AnalyzerLog.info(analyzer, "cleared " + dead + " instruction(s) that only over-read " +
+				"pointers at " + space.getAddress(extents.get(0)[0]) + " led to");
 		}
 		Listing listing = program.getListing();
 		AddressSet relay = new AddressSet();

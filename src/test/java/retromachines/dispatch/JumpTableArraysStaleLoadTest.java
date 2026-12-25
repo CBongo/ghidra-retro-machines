@@ -19,11 +19,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.Before;
 import org.junit.Test;
 
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.MutabilitySettingsDefinition;
@@ -105,9 +107,11 @@ public class JumpTableArraysStaleLoadTest extends AbstractProgramTest {
 			program.getListing().createData(addr(0x8120), PointerDataType.dataType); // not constant
 		});
 		AddressSet keep = new AddressSet(addr(0x8100), addr(0x8103)); // two kept entries
+		List<Address> seeds = new ArrayList<>();
 		int cleared = inTxGet(program, "clear", () -> JumpTableArrays.clearStaleLoadTableData(
 			program, addr(0x8100).getAddressSpace(), List.<long[]> of(new long[] { 0x8100, 2, 17 }),
-			keep));
+			keep, seeds));
+		assertEquals(14, seeds.size()); // the target of each cleared unit (grm-c9d.13)
 		assertEquals(28, cleared); // 14 units of 2 bytes past the 2 kept ones; 0x8120 left alone
 		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8100)));
 		assertNotNull(program.getListing().getDefinedDataAt(addr(0x8102)));

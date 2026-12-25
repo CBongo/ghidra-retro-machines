@@ -18,15 +18,17 @@
 // the SPC700 IPL boot-ROM handshake on $2140-$2143 (retromachines.spc700.SpcUploadRecovery); every
 // block the ROM sends is accumulated into a 64 KiB image, and the entry address it finally jumps
 // to becomes the SPC700 program's entry point (retromachines.spc700.SpcProgramMaterializer). The new
-// program is saved beside the ROM, named "<program name>.spc700".
+// program is saved beside the ROM, named "<program name>.spc700". When that program exists already,
+// the script asks before it replaces it.
 //
 // Strategy: the reset vector first; if the ROM does not upload from boot (Secret of Mana boots
 // into an interrupt-driven loop and uploads on demand), routines located by the $2140 / #$BBAA
 // handshake signature are run directly.
 //
-// Headless:  -postScript ExtractSpcUpload.java [entry]
+// Headless:  -postScript ExtractSpcUpload.java [entry] [replace]
 //   entry   optional hex address of an uploader routine (e.g. c3002c): skip the reset run and
 //           run that routine directly (native mode, 8-bit registers).
+//   replace  the word "replace": replace an existing program, which is kept otherwise.
 //
 //@category RetroMachines
 //@menupath Tools.Retro Machines.Extract SPC700 Upload
@@ -62,10 +64,19 @@ public class ExtractSpcUpload extends GhidraScript {
 				.wallClockMillis(SpcUploadRecovery.DEFAULT_WALLCLOCK_MILLIS).build();
 		SpcUploadRecovery recovery = new SpcUploadRecovery(currentProgram);
 		SpcUploadRecovery.Result result;
-		String[] args = getScriptArgs();
-		if (args.length > 0) {
+		String entryArg = null;
+		boolean replace = false;
+		for (String arg : getScriptArgs()) {
+			if (arg.equals("replace")) {
+				replace = true;
+			}
+			else {
+				entryArg = arg;
+			}
+		}
+		if (entryArg != null) {
 			Address entry = currentProgram.getAddressFactory().getDefaultAddressSpace()
-					.getAddress(Long.parseLong(args[0].replace("0x", "").replace("$", ""), 16));
+					.getAddress(Long.parseLong(entryArg.replace("0x", "").replace("$", ""), 16));
 			result = recovery.recoverFrom(entry, stop, monitor);
 		}
 		else {
@@ -99,6 +110,11 @@ public class ExtractSpcUpload extends GhidraScript {
 			}
 			DomainFile existing = folder.getFile(name);
 			if (existing != null) {
+				if (!replace && (isRunningHeadless() || !askYesNo("Extract SPC700 Upload",
+					existing.getPathname() + " exists. Replace it? Your changes to it will be lost."))) {
+					println("kept the existing " + existing.getPathname() + "; nothing saved");
+					return;
+				}
 				existing.delete();
 			}
 			folder.createFile(name, spc, monitor);

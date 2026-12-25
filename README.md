@@ -176,7 +176,9 @@ All analyzers appear in Ghidra's Auto Analysis options. The ones a user will not
 - **SNES**: mirror labels, interrupt trampolines, and SA-1 entry points, code and mailbox
   analysis.
 - **SPC700 upload recovery**: extracts the SPC700 driver an SNES game uploads through the
-  IPL handshake into a separate program.
+  IPL handshake. Analysis only reports the blocks it found; run the script
+  `ExtractSpcUpload.java` (Tools > Retro Machines > Extract SPC700 Upload) to save them as a
+  separate program beside the ROM.
 - **C64 Forth Threads**: presents Adventure Construction Set's Forth threaded code
   ([docs/FORTH.md](docs/FORTH.md)).
 
