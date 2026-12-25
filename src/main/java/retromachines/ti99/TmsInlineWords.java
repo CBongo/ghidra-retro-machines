@@ -38,7 +38,7 @@ import java.util.function.IntUnaryOperator;
  * <p>
  * The return address is also followed through a stack that the program keeps in a register. When no
  * count holds for every call, the routine is followed with the words of the call at hand: they can
- * give the length of a text after them.
+ * give the length of a text after them, or be a list that ends with a certain one (grm-1.12.44).
  * <p>
  * Paths that leave the readable memory, or return through something not followed, say nothing.
  * A routine called on the way is assumed to keep the caller's registers other than R11, and R14 in a
@@ -436,10 +436,23 @@ final class TmsInlineWords {
 					move(r, (short) fetch());
 				}
 				case 0x0240, 0x0260 -> { // ANDI, ORI
-					fetch();
+					int by = fetch();
+					Integer number = values.get(r);
 					forget(r);
+					if (number != null) {
+						int result = (w & 0xFFE0) == 0x0240 ? number & by : number | by;
+						values.put(r, result);
+						values.put(FLAGS, result);
+					}
 				}
-				case 0x0280, 0x0300 -> fetch(); // CI, LIMI
+				case 0x0280 -> { // CI
+					int by = fetch();
+					Integer number = values.get(r);
+					if (number != null) {
+						values.put(FLAGS, Integer.signum(Short.compare((short) (int) number, (short) by)) & 0xFFFF);
+					}
+				}
+				case 0x0300 -> fetch(); // LIMI
 				case 0x02A0, 0x02C0 -> forget(r); // STWP, STST
 				case 0x02E0 -> { // LWPI: other registers
 					fetch();
@@ -510,6 +523,13 @@ final class TmsInlineWords {
 							case 0x17 -> step(2);
 							case 0x18 -> step(-1);
 							case 0x19 -> step(-2);
+							case 0x1B -> { // SWPB
+								Integer number = values.get(key);
+								forget(key);
+								if (number != null) {
+									values.put(key, (number >> 8 | number << 8) & 0xFFFF);
+								}
+							}
 							case 0x1D -> { // ABS leaves an address below >8000 alone
 							}
 							default -> forget(key);

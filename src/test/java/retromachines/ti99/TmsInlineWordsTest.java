@@ -136,6 +136,28 @@ public class TmsInlineWordsTest {
 			counter(routine, "006a 7000").afterCall(0x6000, 0x6100, false));
 	}
 
+	/** Words for the video chip, up to one that sets register 1, as in Donkey Kong and Moon Patrol. */
+	@Test
+	public void aListUpToAWordWithAGivenLowByte() {
+		// MOV *R11+,R0 / MOVB R0,@>8C02 / SWPB R0 / MOVB R0,@>8C02 / ANDI R0,>FF00 / CI R0,>8100 / JNE / B *R11
+		String routine = "c03b d800 8c02 06c0 d800 8c02 0240 ff00 0280 8100 16f5 045b";
+		assertEquals(TmsInlineWords.UNKNOWN, bl(routine));
+		assertEquals(6, counter(routine, "0682 0384 e081 8300").afterCall(0x6000, 0x6100, false));
+		assertEquals(2, counter(routine, "e081 8100").afterCall(0x6000, 0x6100, false));
+		// The end is not in what can be read.
+		assertEquals(TmsInlineWords.UNKNOWN, counter(routine, "0682 0384").afterCall(0x6000, 0x6100, false));
+	}
+
+	/** Donkey Kong: pairs of words, up to a >00FF. */
+	@Test
+	public void aListOfPairsUpToAGivenWord() {
+		// MOV *R11+,R0 / CI R0,>00FF / JNE / B *R11 / MOV *R11+,R6 / JMP back
+		String routine = "c03b 0280 00ff 1601 045b c1bb 10f9";
+		assertEquals(TmsInlineWords.UNKNOWN, bl(routine));
+		assertEquals(6, counter(routine, "0000 9936 00ff 0620").afterCall(0x6000, 0x6100, false));
+		assertEquals(10, counter(routine, "0000 00ff 0e20 7000 00ff").afterCall(0x6000, 0x6100, false));
+	}
+
 	@Test
 	public void recursionEnds() {
 		assertEquals(2, bl("c28b 06a0 6000 c07a 045a"));

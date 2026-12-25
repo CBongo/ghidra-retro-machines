@@ -472,7 +472,10 @@ flat container. All 1378 disks read: 13670 files, and one left out for a bad sec
   Program's byte order. Its call matching is for `JSR`; `BLWP @DSRLNK` needs `grm-1.12.14`.
 - **Words after `BL` and `BLWP` (`grm-1.12.23`):** `TmsInlineWordsAnalyzer` follows the called
   routine's code to count the words it reads through R11 or R14, on every path. About one routine in
-  ten takes some. A list with an end marker gets no count.
+  ten takes some. A list with an end marker has no count that holds
+  for every call. It is counted for each call, from the words there, when the routine tests them with
+  `CI`, also after `SWPB` or `ANDI` (`grm-1.12.44`): Donkey Kong and Moon Patrol send words to the video
+  chip up to one with the low byte >81.
 - **More of the same (`grm-1.12.35`)**, from programs on disk:
   - A return address on a stack in a register (`MOV R11,*R10+`, later `DECT R10`, `MOV *R10,R11`) is followed.
   - When no count holds for every call, the routine is followed with the words of the call at hand. So an
