@@ -18,6 +18,19 @@ MAP PRG_A000 a000-a015 overlay=false init=true
 MAP HIGH_RAM_A016 a016-ffff overlay=false init=false
 MARK a00a Warning this word is the address of OTHER, which another file defines
 FUNC 0000 RESET_WP [[0000, 0000]]
+FUNC 000e SCAN [[000e, 000e]]
+FUNC 0d3a FCOMP [[0d3a, 0d3a]]
+FUNC 0d46 SCOMP [[0d46, 0d46]]
+FUNC 0d74 SSUB [[0d74, 0d74]]
+FUNC 0d7c FSUB [[0d7c, 0d7c]]
+FUNC 0d80 FADD [[0d80, 0d80]]
+FUNC 0d84 SADD [[0d84, 0d84]]
+FUNC 0e88 FMUL [[0e88, 0e88]]
+FUNC 0e8c SMUL [[0e8c, 0e8c]]
+FUNC 0ff4 FDIV [[0ff4, 0ff4]]
+FUNC 0ff8 SDIV [[0ff8, 0ff8]]
+FUNC 11ae CSN [[11ae, 11ae]]
+FUNC 12b8 CFI [[12b8, 12b8]]
 FUNC a000 START [[a000, a011]]
 FUNC a012 FUN_a012 [[a012, a015]]
 FILE object code "DEMO", 22 relocatable bytes at >A000

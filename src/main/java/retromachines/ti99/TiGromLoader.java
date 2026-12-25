@@ -149,7 +149,7 @@ public class TiGromLoader extends AbstractDescriptorProgramLoader {
 		TiCartridgeFiles.Found c =
 			TiCartridgeLoader.isPackage(provider) ? null : TiCartridgeFiles.find(provider, 'c');
 		try (ByteProvider bytes = new ByteArrayProvider(provider.getName(), grom)) {
-			fill(program, bytes, c == null ? null : c.bytes(), readRomPaths(settings), settings.log());
+			fill(program, bytes, c == null ? null : c.bytes(), readRomPaths(settings), settings);
 		}
 		if (c != null) {
 			settings.log().appendMsg("The ROM of the same cartridge is in " + c.where() +
@@ -207,7 +207,7 @@ public class TiGromLoader extends AbstractDescriptorProgramLoader {
 		boolean ok = false;
 		try (ByteProvider bytes = new ByteArrayProvider(name, grom)) {
 			setProgramProperties(program, bytes, LOADER_NAME, settings.monitor());
-			fill(program, bytes, rom, Map.of(), settings.log());
+			fill(program, bytes, rom, Map.of(), settings);
 			ok = true;
 			return program;
 		}
@@ -221,7 +221,8 @@ public class TiGromLoader extends AbstractDescriptorProgramLoader {
 	}
 
 	private void fill(Program program, ByteProvider grom, byte[] rom, Map<String, RomSource> romPaths,
-			MessageLog log) throws IOException, CancelledException {
+			ImporterSettings settings) throws IOException, CancelledException {
+		MessageLog log = settings.log();
 		byte[] bytes = grom.readBytes(0, grom.length());
 		PrgSlice cart = new PrgSlice(new RamTarget(GROM_BLOCK, TiGrom.BASE, 0xFFFF, "rom"), TiGrom.BASE,
 			bytes.length, 0);
@@ -235,6 +236,7 @@ public class TiGromLoader extends AbstractDescriptorProgramLoader {
 			AddressSpace video = program.getAddressFactory().getAddressSpace(VIDEO_SPACE);
 			MemoryBlockUtils.createUninitializedBlock(program, false, "VIDEO_RAM", video.getAddress(0),
 				VIDEO_SIZE, "the video chip's own 16K", LOADER_NAME, true, true, false, log);
+			applySymbolSets(program, space, loadMap(), settings, log);
 			markHeaders(program, space, bytes);
 			markEntries(program, space, TiGrom.entries(bytes), log);
 		}

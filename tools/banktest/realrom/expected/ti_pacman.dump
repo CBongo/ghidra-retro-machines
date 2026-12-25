@@ -21,21 +21,21 @@ REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
 REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
 REALROM count blocks.total 15
 REALROM count instructions 2623
-REALROM count functions 98
+REALROM count functions 110
 REALROM count loaded.bytes 16384
 REALROM count loaded.undefinedBytes 7521
 REALROM count inlineCalls 79
 REALROM count workspace.8350 65
-REALROM count workspace.83E0 3
+REALROM count workspace.83E0 2
 REALROM count workspace.unknown 30
-REALROM count convention.unknown 98
+REALROM count convention.unknown 97
 REALROM count marks.wsAlt 2
 REALROM count ports.sound 2
 REALROM count ports.video 25
 REALROM count pageFlows 26
 REALROM count errors 1
 REALROM count warnings 0
-REALROM count symbols 52
+REALROM count symbols 70
 REALROM sample.entry 6052 PAC_MAN
 REALROM sample.entry 6086 PAC_MAN
 REALROM sample.port 609e port: video register 0 = >02, mode, external video
@@ -92,45 +92,6 @@ REALROM sample.pageFlow CART_PAGE_B1::6a60 UNCONDITIONAL_CALL 000e
 REALROM sample.pageFlow CART_PAGE_B1::6a8c CALL_OVERRIDE_UNCONDITIONAL 604e
 REALROM sample.pageFlow CART_PAGE_B1::6acc UNCONDITIONAL_CALL 000e
 REALROM sample.error 7020 [Bad Instruction] Failed to disassemble at 7020 due to conflicting instruction at 7022 (flow from 701c)
-REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
-REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
-REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
-REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
-REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
-REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
-REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
-REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
-REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
-REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
 REALROM sample.symbol 6052 PAC_MAN IMPORTED primary=true
 REALROM sample.symbol 6086 PAC_MAN IMPORTED primary=true
-REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
-REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
-REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
-REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
-REALROM sample.symbol 8375 KEY_CODE IMPORTED primary=true
-REALROM sample.symbol 8376 JOY_Y IMPORTED primary=true
-REALROM sample.symbol 8377 JOY_X IMPORTED primary=true
-REALROM sample.symbol 8378 RANDOM_NUMBER IMPORTED primary=true
-REALROM sample.symbol 8379 VDP_TIMER IMPORTED primary=true
-REALROM sample.symbol 837a SPRITES_MOVING IMPORTED primary=true
-REALROM sample.symbol 837b VDP_STATUS_COPY IMPORTED primary=true
-REALROM sample.symbol 837c GPL_STATUS IMPORTED primary=true
-REALROM sample.symbol 837d SCREEN_CHAR IMPORTED primary=true
-REALROM sample.symbol 837e SCREEN_ROW IMPORTED primary=true
-REALROM sample.symbol 837f SCREEN_COLUMN IMPORTED primary=true
-REALROM sample.symbol 83c0 RANDOM_SEED IMPORTED primary=true
-REALROM sample.symbol 83c2 INT_FLAGS IMPORTED primary=true
-REALROM sample.symbol 83c4 USER_INT_HOOK IMPORTED primary=true
-REALROM sample.symbol 83c6 KEY_DEBOUNCE IMPORTED primary=true
-REALROM sample.symbol 83cc SOUND_LIST IMPORTED primary=true
-REALROM sample.symbol 83ce SOUND_COUNT IMPORTED primary=true
-REALROM sample.symbol 83d0 SEARCH_CRU IMPORTED primary=true
-REALROM sample.symbol 83d2 SEARCH_ENTRY IMPORTED primary=true
-REALROM sample.symbol 83d4 VDP_R1_COPY IMPORTED primary=true
-REALROM sample.symbol 83d6 SCREEN_TIMEOUT IMPORTED primary=true
-REALROM sample.symbol 83d8 SCAN_RETURN IMPORTED primary=true
-REALROM sample.symbol 83e0 GPLWS IMPORTED primary=true
-REALROM sample.symbol 8400 SOUND IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 52
 === REALROM END ===

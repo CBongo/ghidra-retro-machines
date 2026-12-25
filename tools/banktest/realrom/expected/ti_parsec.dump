@@ -20,17 +20,16 @@ REALROM block VDP_READ_PORT 8800-8bff overlay=false file=false
 REALROM block VDP_WRITE_PORT 8c00-8fff overlay=false file=false
 REALROM count blocks.total 14
 REALROM count instructions 2028
-REALROM count functions 59
+REALROM count functions 71
 REALROM count loaded.bytes 8192
 REALROM count loaded.undefinedBytes 794
 REALROM count inlineCalls 29
 REALROM count workspace.831C 6
-REALROM count workspace.833C 46
-REALROM count workspace.83E0 5
+REALROM count workspace.833C 44
+REALROM count workspace.83E0 3
 REALROM count workspace.unknown 2
-REALROM count convention.__asm2 1
 REALROM count convention.__blwp 3
-REALROM count convention.unknown 55
+REALROM count convention.unknown 52
 REALROM count marks.callerRegisters 9
 REALROM count marks.dal 19
 REALROM count marks.sal 19
@@ -42,7 +41,7 @@ REALROM count ports.speech 1
 REALROM count ports.video 48
 REALROM count errors 0
 REALROM count warnings 0
-REALROM count symbols 67
+REALROM count symbols 85
 REALROM sample.entry 6324 XML_70
 REALROM sample.entry 7e84 interrupt_hook
 REALROM sample.port 6358 port: video RAM address >3FF0, write
@@ -118,16 +117,6 @@ REALROM sample.port 7d04 port: video RAM address >1AE3, write
 REALROM sample.port 7d76 port: video RAM address >1AB8, read
 REALROM sample.port 7dca port: video RAM address >1AB8, write
 REALROM sample.port 7f5c port: speech: speak external
-REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
-REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
-REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
-REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
-REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
-REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
-REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
-REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
-REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
-REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
 REALROM sample.symbol 6324 XML_70 IMPORTED primary=true
 REALROM sample.symbol 69c8 case_2 USER_DEFINED primary=true
 REALROM sample.symbol 6a16 case_0 USER_DEFINED primary=true
@@ -145,18 +134,4 @@ REALROM sample.symbol 748c case_8 USER_DEFINED primary=true
 REALROM sample.symbol 752c case_5 USER_DEFINED primary=true
 REALROM sample.symbol 777c case_6 USER_DEFINED primary=true
 REALROM sample.symbol 7958 case_7 USER_DEFINED primary=true
-REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
-REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
-REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
-REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
-REALROM sample.symbol 8375 KEY_CODE IMPORTED primary=true
-REALROM sample.symbol 8376 JOY_Y IMPORTED primary=true
-REALROM sample.symbol 8377 JOY_X IMPORTED primary=true
-REALROM sample.symbol 8378 RANDOM_NUMBER IMPORTED primary=true
-REALROM sample.symbol 8379 VDP_TIMER IMPORTED primary=true
-REALROM sample.symbol 837a SPRITES_MOVING IMPORTED primary=true
-REALROM sample.symbol 837b VDP_STATUS_COPY IMPORTED primary=true
-REALROM sample.symbol 837c GPL_STATUS IMPORTED primary=true
-REALROM sample.symbol 837d SCREEN_CHAR IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 67
 === REALROM END ===

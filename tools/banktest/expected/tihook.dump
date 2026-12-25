@@ -16,5 +16,18 @@ MAP GROM_READ_PORT 9800-9bff overlay=false init=false
 MAP GROM_WRITE_PORT 9c00-9fff overlay=false init=false
 MAP HIGH_RAM a000-ffff overlay=false init=false
 MARK 6100 Info program "HOOK" >6100, from >6010
+FUNC 000e SCAN [[000e, 000e]]
+FUNC 0d3a FCOMP [[0d3a, 0d3a]]
+FUNC 0d46 SCOMP [[0d46, 0d46]]
+FUNC 0d74 SSUB [[0d74, 0d74]]
+FUNC 0d7c FSUB [[0d7c, 0d7c]]
+FUNC 0d80 FADD [[0d80, 0d80]]
+FUNC 0d84 SADD [[0d84, 0d84]]
+FUNC 0e88 FMUL [[0e88, 0e88]]
+FUNC 0e8c SMUL [[0e8c, 0e8c]]
+FUNC 0ff4 FDIV [[0ff4, 0ff4]]
+FUNC 0ff8 SDIV [[0ff8, 0ff8]]
+FUNC 11ae CSN [[11ae, 11ae]]
+FUNC 12b8 CFI [[12b8, 12b8]]
 FUNC 6100 HOOK [[6100, 611d]]
 FUNC 6200 interrupt_hook [[6200, 6205]]

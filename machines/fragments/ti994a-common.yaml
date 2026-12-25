@@ -77,8 +77,7 @@ symbols:
       - { addr: 0x9C00, name: GRMWD,  kind: register, comment: "GROM data, write (GRAM only)" }
       - { addr: 0x9C02, name: GRMWA,  kind: register, comment: "GROM address, write, high byte first" }
 
-  # The cells the console itself uses. The floating point and DSR areas below >8370, which programs
-  # reuse, are left to grm-1.12.12.
+  # The cells the console itself uses. Those below >8370 are the set ti-fp-cells.
   - set: ti-scratchpad
     default: on
     provenance: "TI-99/4A Editor/Assembler manual 24.3.1; each address also read from the console ROM's code"
@@ -114,6 +113,44 @@ symbols:
       - { addr: 0x83D6, name: SCREEN_TIMEOUT, kind: label, comment: "counts up by 2 at every video interrupt; the screen goes blank at 0" }
       - { addr: 0x83D8, name: SCAN_RETURN,    kind: label, comment: "R11 saved by the keyboard scan (ROM >02B2)" }
       - { addr: 0x83E0, name: GPLWS,          kind: label, comment: "R0-R15 of the console routines: R13 = GROM read port, R14 = system flags, R15 = VDPWA (ROM >0024)" }
+
+  # Console ROM. The manual gives the numbers for XMLLNK (16.2.3) and most of the addresses (24.4.8); each one is also
+  # what the ROM's table for its number holds.
+  - set: ti-console-rom
+    default: on
+    provenance: "TI-99/4A Editor/Assembler manual 16.2.3 and 24.4.8 (names, numbers, addresses); addresses, tables and GPL_GO read from a console ROM (SHA-256 599da51e...)"
+    inline:
+      - { addr: 0x000E, name: SCAN, kind: entry, comment: "keyboard scan, with BL; KEY_UNIT in, KEY_CODE out" }
+      - { addr: 0x0060, name: GPL_GO, kind: label, comment: "GPL interpreter: go on at the GROM address in R6" }
+      - { addr: 0x0070, name: NEXT, kind: label, comment: "GPL interpreter: the next instruction; machine code called with XML can end here" }
+      - { addr: 0x0CFA, name: XML_GROUPS, kind: label, comment: "16 words: the table of each group of XML numbers" }
+      - { addr: 0x0D1A, name: XML_GROUP_0, kind: label, comment: "addresses of XML >00 to >0F" }
+      - { addr: 0x0D3A, name: FCOMP, kind: entry, comment: "XML >0A: compare ARG with FAC" }
+      - { addr: 0x0D46, name: SCOMP, kind: entry, comment: "XML >0F: compare the number at VSPTR in video RAM with FAC" }
+      - { addr: 0x0D74, name: SSUB, kind: entry, comment: "XML >0C: FAC = the number at VSPTR in video RAM - FAC" }
+      - { addr: 0x0D7C, name: FSUB, kind: entry, comment: "XML >07: FAC = ARG - FAC" }
+      - { addr: 0x0D80, name: FADD, kind: entry, comment: "XML >06: FAC = ARG + FAC" }
+      - { addr: 0x0D84, name: SADD, kind: entry, comment: "XML >0B: FAC = the number at VSPTR in video RAM + FAC" }
+      - { addr: 0x0E88, name: FMUL, kind: entry, comment: "XML >08: FAC = ARG * FAC" }
+      - { addr: 0x0E8C, name: SMUL, kind: entry, comment: "XML >0D: FAC = the number at VSPTR in video RAM * FAC" }
+      - { addr: 0x0FF4, name: FDIV, kind: entry, comment: "XML >09: FAC = ARG / FAC" }
+      - { addr: 0x0FF8, name: SDIV, kind: entry, comment: "XML >0E: FAC = the number at VSPTR in video RAM / FAC" }
+      - { addr: 0x11AE, name: CSN, kind: entry, comment: "XML >10: string to number; >8356 points to the string in video RAM, FAC is the result" }
+      - { addr: 0x12A0, name: XML_GROUP_1, kind: label, comment: "addresses of XML >10 to >1F" }
+      - { addr: 0x12B8, name: CFI, kind: entry, comment: "XML >12: FAC to an integer, in the first word of FAC; >8354 = 3 when it does not fit" }
+
+  # The console uses these only while its floating point or device routines run; most cartridges keep their own
+  # variables here. So it is off.
+  - set: ti-fp-cells
+    default: off
+    provenance: "TI-99/4A Editor/Assembler manual 16.2.2, 16.2.3 and 24.3.1"
+    inline:
+      - { addr: 0x834A, name: FAC, kind: label, comment: "floating point accumulator, 8 bytes, base 100" }
+      - { addr: 0x8354, name: FP_ERROR, kind: label, comment: "error of a floating point routine; for a device call, the length of the device name" }
+      - { addr: 0x8356, name: DSR_NAME_PTR, kind: label, comment: "device call: address in video RAM of the name length, or after the name; also the string for CSN" }
+      - { addr: 0x835C, name: ARG, kind: label, comment: "second operand of the floating point routines, 8 bytes" }
+      - { addr: 0x836D, name: DSR_CALL_TYPE, kind: label, comment: "8 = call of a device, >0A = of a subprogram" }
+      - { addr: 0x836E, name: VSPTR, kind: label, comment: "value stack pointer, an address in video RAM" }
 
 types:
   # A CRU bit is not a memory address, so the names are an enum: a value is the bit number, half of

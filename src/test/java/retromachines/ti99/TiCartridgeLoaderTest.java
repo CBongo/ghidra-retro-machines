@@ -355,8 +355,11 @@ public class TiCartridgeLoaderTest extends AbstractBundledLanguageTest {
 		try {
 			assertEquals("GPL:BE:16:retro", grom.getLanguageID().toString());
 			assertEquals("GROM", function(grom, null, 0x6030));
+			assertEquals("ACCEPT_TONE", function(grom, null, 0x0034));
+			assertNull("the CPU's code is not decoded here", function(grom, "cpu", 0x0D80));
 			var cpu = grom.getAddressFactory().getAddressSpace("cpu");
 			assertEquals(0x6100, grom.getMemory().getShort(cpu.getAddress(0x6010)));
+			assertEquals("FADD", grom.getSymbolTable().getPrimarySymbol(cpu.getAddress(0x0D80)).getName());
 			assertEquals("VIDEO_RAM", grom.getMemory()
 					.getBlock(grom.getAddressFactory().getAddressSpace("vram").getAddress(0)).getName());
 		}

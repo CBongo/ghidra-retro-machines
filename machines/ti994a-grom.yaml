@@ -29,7 +29,36 @@ rom_images:
     size: 0x6000
     occupant: CONSOLE_GROM
 
-symbols: []
+symbols:
+  # Each is a branch near the start of GROM 0. FAC is >834A, ARG >835C.
+  - set: ti-console-grom
+    default: on
+    provenance: "TI-99/4A Editor/Assembler manual 16.2.2 (GPLLNK); DSRLNK, DSR_RETURN, BASIC_WARNING, BASIC_ERROR and RUN_BASIC_IN_GROM read from a console GROM's code, their names are this project's"
+    inline:
+      - { addr: 0x0010, name: DSRLNK, kind: entry, comment: "call a device or a subprogram; the byte after the CALL is 8 or >0A" }
+      - { addr: 0x0012, name: DSR_RETURN, kind: entry, comment: "end of a device routine in GROM" }
+      - { addr: 0x0014, name: STR, kind: entry, comment: "number in FAC to a string" }
+      - { addr: 0x0016, name: LOAD_STANDARD_CHARS, kind: entry, comment: "load the standard character set at the video RAM address in FAC" }
+      - { addr: 0x0018, name: LOAD_SMALL_CAPITALS, kind: entry, comment: "load the small capitals at the video RAM address in FAC" }
+      - { addr: 0x001A, name: BASIC_WARNING, kind: entry, comment: "show a warning; the address of the message is after the CALL" }
+      - { addr: 0x001C, name: BASIC_ERROR, kind: entry, comment: "show an error and end the program; the address of the message is after the CALL" }
+      - { addr: 0x001E, name: RUN_BASIC_IN_GROM, kind: entry, comment: "run a BASIC program in GROM; the start and the end of its line table are after the CALL" }
+      - { addr: 0x0020, name: POWER_UP, kind: entry, comment: "start the console again" }
+      - { addr: 0x0022, name: INT, kind: entry, comment: "greatest integer not above FAC" }
+      - { addr: 0x0024, name: POWER, kind: entry, comment: "FAC = ARG to the power FAC" }
+      - { addr: 0x0026, name: SQR, kind: entry, comment: "square root of FAC" }
+      - { addr: 0x0028, name: EXP, kind: entry, comment: "e to the power FAC" }
+      - { addr: 0x002A, name: LOG, kind: entry, comment: "natural logarithm of FAC" }
+      - { addr: 0x002C, name: COS, kind: entry, comment: "cosine of FAC, in radians" }
+      - { addr: 0x002E, name: SIN, kind: entry, comment: "sine of FAC, in radians" }
+      - { addr: 0x0030, name: TAN, kind: entry, comment: "tangent of FAC, in radians" }
+      - { addr: 0x0032, name: ATN, kind: entry, comment: "arctangent of FAC, in radians" }
+      - { addr: 0x0034, name: ACCEPT_TONE, kind: entry, comment: "sound for a good answer" }
+      - { addr: 0x0036, name: BAD_RESPONSE_TONE, kind: entry, comment: "sound for a bad answer" }
+      - { addr: 0x0038, name: GET_STRING_SPACE, kind: entry, comment: "TI BASIC: room for a string in video RAM; >830C = its length, >831C = its address after" }
+      - { addr: 0x003B, name: REVERSE_BITS, kind: entry, comment: "mirror bytes in video RAM: address in FAC, count in >834C; uses >8300-8340" }
+      - { addr: 0x003D, name: CASSETTE_DSR, kind: entry, comment: "device routine of the cassette recorder" }
+      - { addr: 0x004A, name: LOAD_LOWER_CASE, kind: entry, comment: "load the small letters at the video RAM address in FAC; TI-99/4A only" }
 
 types:
   # TiGromLoader puts this at the start of each 8K step that begins with >AA. The lists have the form

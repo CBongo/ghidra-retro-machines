@@ -23,7 +23,7 @@ REALROM block VDP_WRITE_PORT 8c00-8fff file=false
 REALROM block VIDEO_RAM 0000-3fff file=false
 REALROM count blocks.total 18
 REALROM count instructions 1789
-REALROM count functions 103
+REALROM count functions 125
 REALROM count loaded.bytes 32768
 REALROM count loaded.undefinedBytes 26792
 REALROM count argumentCalls 66
@@ -31,7 +31,7 @@ REALROM count argumentBytes 289
 REALROM count cases 8
 REALROM count errors 0
 REALROM count warnings 0
-REALROM count symbols 125
+REALROM count symbols 167
 REALROM sample.entry 601c ENGLISH
 REALROM sample.entry c05d FRANCAIS
 REALROM sample.entry c064 DEUTSCH
@@ -124,16 +124,6 @@ REALROM sample.xml 3x xml: machine code at the address in >6020
 REALROM sample.xml 4x xml: machine code at the address in >6016
 REALROM sample.xml 5x xml: machine code at the address in >6010
 REALROM sample.xml 8x xml: machine code at the address in >601E
-REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
-REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
-REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
-REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
-REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
-REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
-REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
-REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
-REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
-REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
 REALROM sample.symbol 601c ENGLISH IMPORTED primary=true
 REALROM sample.symbol 6aad switch USER_DEFINED primary=true
 REALROM sample.symbol 6aaf case_0 USER_DEFINED primary=true
@@ -164,5 +154,15 @@ REALROM sample.symbol 6bda case_8 USER_DEFINED primary=true
 REALROM sample.symbol 6bdc case_9 USER_DEFINED primary=true
 REALROM sample.symbol 6bde case_10 USER_DEFINED primary=true
 REALROM sample.symbol 6bff switch USER_DEFINED primary=true
-REALROM sample.symbol.truncated 40 of 125
+REALROM sample.symbol 6c01 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 6c03 case_1 USER_DEFINED primary=true
+REALROM sample.symbol 6c05 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 6c07 case_3 USER_DEFINED primary=true
+REALROM sample.symbol 6c09 case_4 USER_DEFINED primary=true
+REALROM sample.symbol 6c0b case_5 USER_DEFINED primary=true
+REALROM sample.symbol 6c0d case_6 USER_DEFINED primary=true
+REALROM sample.symbol 6c0f case_7 USER_DEFINED primary=true
+REALROM sample.symbol 6c11 case_8 USER_DEFINED primary=true
+REALROM sample.symbol 6c13 case_9 USER_DEFINED primary=true
+REALROM sample.symbol.truncated 40 of 75
 === REALROM END ===

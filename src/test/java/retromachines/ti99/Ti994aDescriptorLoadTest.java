@@ -141,14 +141,18 @@ public class Ti994aDescriptorLoadTest extends AbstractBundledLanguageTest {
 			{ 0x9400, "SPCHWT" }, { 0x9800, "GRMRD" }, { 0x9802, "GRMRA" }, { 0x9C00, "GRMWD" },
 			{ 0x9C02, "GRMWA" }, { 0x8374, "KEY_UNIT" }, { 0x8375, "KEY_CODE" },
 			{ 0x837C, "GPL_STATUS" }, { 0x83C4, "USER_INT_HOOK" }, { 0x83D4, "VDP_R1_COPY" },
-			{ 0x83E0, "GPLWS" } };
+			{ 0x83E0, "GPLWS" }, { 0x000E, "SCAN" }, { 0x0070, "NEXT" }, { 0x0D80, "FADD" }, { 0x12B8, "CFI" },
+			{ 0x834A, null } }; // the floating point cells are off
 		for (Object[] l : labels) {
 			assertEquals(l[1], labelAt(program, (Integer) l[0]));
 		}
-		// The borrowed loader makes one at the program's own address; a vector is data.
+		// The borrowed loader makes one at the program's own address; a vector is data. The rest is the console's.
 		List<Address> functions = new ArrayList<>();
-		program.getFunctionManager().getFunctions(true).forEach(f -> functions.add(f.getEntryPoint()));
+		java.util.stream.StreamSupport.stream(program.getFunctionManager().getFunctions(true).spliterator(), false)
+				.filter(f -> f.getEntryPoint().getOffset() >= 0x2000)
+				.forEach(f -> functions.add(f.getEntryPoint()));
 		assertEquals(List.of(at(program, 0xA000)), functions);
+		assertEquals("FADD", program.getFunctionManager().getFunctionAt(at(program, 0x0D80)).getName());
 	}
 
 	/** An instruction that names a port shows its label. */

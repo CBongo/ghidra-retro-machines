@@ -296,6 +296,20 @@ in the file.
   be interleaved first; a half alone is refused.
 - The console GROMs have no slot here. They belong to the GROM Program (`grm-1.12.7`).
 
+### As built: the console's names (`grm-1.12.12`)
+
+No list with a clear licence was found, so the names and numbers are from the Editor/Assembler manual, typed by hand, and
+each address was checked in the console's ROM and GROM.
+
+- `ti-console-rom` (on): the keyboard scan >000E, the ways back into the GPL interpreter (>0060, >0070), and the
+  floating point routines. The table at >0CFA has a table of routines for each group of `XML` numbers: `XML >06` is entry
+  6 of group 0, >0D80, `FADD`. All 12 numbers in the manual lead to the address that it lists or that the table holds.
+- `ti-console-grom` (on), in a GROM Program: the routines at >0010 to >004A that `GPLLNK` and `CALL` use. The GROM Program
+  also has the ROM's names, in its `cpu` space, as plain labels.
+- `ti-fp-cells` (off): `FAC` >834A, `ARG` >835C, `VSPTR` >836E and the cells of a device call. Most cartridges use this
+  RAM for their own variables, and the names would be wrong there.
+- `ti-ea-utilities` and `ti-xb-utilities`: the routines in low RAM, for programs loaded from a file.
+
 ## 5. Cartridge ROM pages **[hw]**
 
 | MAME type | Entries | Pages |

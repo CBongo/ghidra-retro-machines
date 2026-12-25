@@ -23,7 +23,7 @@ REALROM block VDP_WRITE_PORT 8c00-8fff file=false
 REALROM block VIDEO_RAM 0000-3fff file=false
 REALROM count blocks.total 18
 REALROM count instructions 3135
-REALROM count functions 159
+REALROM count functions 178
 REALROM count loaded.bytes 32768
 REALROM count loaded.undefinedBytes 23714
 REALROM count argumentCalls 59
@@ -31,7 +31,7 @@ REALROM count argumentBytes 71
 REALROM count cases 5
 REALROM count errors 0
 REALROM count warnings 0
-REALROM count symbols 108
+REALROM count symbols 150
 REALROM sample.entry 6372 TI_EXTENDED_BASIC
 REALROM sample.call 64f3 bytes=1
 REALROM sample.call 667c bytes=1
@@ -129,16 +129,6 @@ REALROM sample.xml 6x xml: machine code at the address in >6018
 REALROM sample.xml 7x xml: machine code at the address in >6014
 REALROM sample.xml 8x xml: machine code at the address in >601A
 REALROM sample.xml 9x xml: machine code at the address in >6046
-REALROM sample.symbol 0000 RESET_WP IMPORTED primary=true
-REALROM sample.symbol 0002 RESET_PC IMPORTED primary=true
-REALROM sample.symbol 0004 INT1_WP IMPORTED primary=true
-REALROM sample.symbol 0006 INT1_PC IMPORTED primary=true
-REALROM sample.symbol 0040 XOP0_WP IMPORTED primary=true
-REALROM sample.symbol 0042 XOP0_PC IMPORTED primary=true
-REALROM sample.symbol 0044 XOP1_WP IMPORTED primary=true
-REALROM sample.symbol 0046 XOP1_PC IMPORTED primary=true
-REALROM sample.symbol 0048 XOP2_WP IMPORTED primary=true
-REALROM sample.symbol 004a XOP2_PC IMPORTED primary=true
 REALROM sample.symbol 6372 TI_EXTENDED_BASIC IMPORTED primary=true
 REALROM sample.symbol 6433 switch USER_DEFINED primary=false
 REALROM sample.symbol 6435 case_0 USER_DEFINED primary=true
@@ -165,9 +155,19 @@ REALROM sample.symbol 769c case_1 USER_DEFINED primary=true
 REALROM sample.symbol 769e case_2 USER_DEFINED primary=true
 REALROM sample.symbol 76a0 case_3 USER_DEFINED primary=true
 REALROM sample.symbol 76a2 case_4 USER_DEFINED primary=true
-REALROM sample.symbol 8370 VDP_TOP IMPORTED primary=true
-REALROM sample.symbol 8372 GPL_DATA_SP IMPORTED primary=true
-REALROM sample.symbol 8373 GPL_SUB_SP IMPORTED primary=true
-REALROM sample.symbol 8374 KEY_UNIT IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 108
+REALROM sample.symbol a0bc switch USER_DEFINED primary=true
+REALROM sample.symbol a0be case_0 USER_DEFINED primary=true
+REALROM sample.symbol a0c0 case_1 USER_DEFINED primary=true
+REALROM sample.symbol a0c2 case_2 USER_DEFINED primary=true
+REALROM sample.symbol a0c4 case_3 USER_DEFINED primary=true
+REALROM sample.symbol a0c6 case_4 USER_DEFINED primary=true
+REALROM sample.symbol a0c8 case_5 USER_DEFINED primary=true
+REALROM sample.symbol a0ca case_6 USER_DEFINED primary=true
+REALROM sample.symbol a0cc case_7 USER_DEFINED primary=true
+REALROM sample.symbol a0ce case_8 USER_DEFINED primary=true
+REALROM sample.symbol a0d0 case_9 USER_DEFINED primary=true
+REALROM sample.symbol a0d2 case_10 USER_DEFINED primary=true
+REALROM sample.symbol a8ab switch USER_DEFINED primary=false
+REALROM sample.symbol a8ad case_0 USER_DEFINED primary=true
+REALROM sample.symbol.truncated 40 of 58
 === REALROM END ===

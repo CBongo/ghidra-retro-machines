@@ -33,6 +33,7 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.Symbol;
 
 public class TiRealRomDump extends GhidraScript {
 
@@ -100,6 +101,10 @@ public class TiRealRomDump extends GhidraScript {
 		Map<String, Integer> workspaces = new TreeMap<>();
 		Map<String, Integer> conventions = new TreeMap<>();
 		for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
+			MemoryBlock mb = currentProgram.getMemory().getBlock(f.getEntryPoint());
+			if (mb == null || !mb.isInitialized()) {
+				continue; // a routine of the console, without its code
+			}
 			var wp = currentProgram.getProgramContext()
 					.getValue(currentProgram.getRegister("WP"), f.getEntryPoint(), false);
 			workspaces.merge(wp == null ? "unknown" : String.format("%04X", wp.intValue()), 1,
@@ -163,7 +168,7 @@ public class TiRealRomDump extends GhidraScript {
 		out.emitSample("sample.pageFlow", pageFlows, SAMPLE);
 		out.emitSample("sample.error", errors, SAMPLE);
 		out.emitSample("sample.warn", warnings, SAMPLE);
-		out.emitSample("sample.symbol", symbols, SAMPLE_SYMBOLS);
+		out.emitSample("sample.symbol", ownSymbols(symbols), SAMPLE_SYMBOLS);
 		out.end();
 	}
 
@@ -174,6 +179,23 @@ public class TiRealRomDump extends GhidraScript {
 	private boolean isSet(Instruction instr, String field) {
 		var v = instr.getValue(currentProgram.getRegister(field), false);
 		return v != null && v.signum() != 0;
+	}
+
+	/**
+	 * The names in memory that comes from the file. The console's names are the same in each Program, and would fill
+	 * the sample (bead grm-1.12.12); they are in the count.
+	 */
+	private List<String> ownSymbols(List<String> all) {
+		List<String> own = new ArrayList<>();
+		for (Symbol s : currentProgram.getSymbolTable().getAllSymbols(false)) {
+			MemoryBlock mb = currentProgram.getMemory().getBlock(s.getAddress());
+			if (mb != null && fromFile(mb)) {
+				String start = fmt(s.getAddress()) + " " + s.getName() + " " + s.getSource();
+				all.stream().filter(line -> line.startsWith(start) && !own.contains(line)).forEach(own::add);
+			}
+		}
+		Collections.sort(own);
+		return own;
 	}
 
 	private static boolean fromFile(MemoryBlock block) {
