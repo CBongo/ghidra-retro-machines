@@ -15,12 +15,14 @@
  */
 package retromachines.apple2;
 
+import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -93,6 +95,27 @@ final class AppleBootStages {
 	private static final int PHA = 0x48;
 	private static final int JSR = 0x20;
 	private static final int JMP = 0x4C;
+
+	/** sha256 of the DOS 3.3 boot sector's load loop, {@code $0801-$0838}. */
+	private static final String DOS33_LOOP_SHA256 =
+		"3812f21f054388341ba2378ad9355e1e3707d18330dce3e168703dfaa7469e39";
+	/**
+	 * sha256 of the stock DOS 3.3 RWTS code ({@link #dos33CodeSha256}): as INIT writes it, loaded at
+	 * $B600, and as the System Master has it, loaded at $3600. Each is what several unrelated disks
+	 * have in common (grm-1.10.45); disks with a patched RWTS differ.
+	 */
+	private static final Set<String> DOS33_STAGE_SHA256 =
+		Set.of("7ab91c20e77a6d124df75ea098c8d4804644e6300e95d9875fa336a890e8702c",
+			"8eed8f9022f2b8ccff25d8c81823e776770e29668e9f1c7f97d5f3cbf00cdc65");
+	/**
+	 * The code in the stage, as {start, end} offsets from $B600. Left out, because it differs between
+	 * stock disks: the copy of the boot sector, the page of settings INIT saves, the sector buffers
+	 * ($BB00-$BC55), the format map ($BFA8-$BFB7) and the unused gaps.
+	 */
+	private static final int[][] DOS33_CODE = { { 0x200, 0x3FD }, { 0x400, 0x469 },
+		{ 0x496, 0x500 }, { 0x656, 0x6DF }, { 0x700, 0x9A8 }, { 0x9B8, 0x9C8 } };
+	private static final int DOS33_LOOP_END = 0x39;
+	private static final int DOS33_SECTOR_TABLE = 0x4D;
 
 	/** {@code BOOT<n>_<entry>#06<load>}: a boot stage the loader enters at {@code entry}. */
 	private static final Pattern STAGE_NAME =
@@ -172,6 +195,57 @@ final class AppleBootStages {
 		}
 		int entry = pushes.size() == 2 ? ((pushes.get(0) << 8 | pushes.get(1)) + 1) & 0xFFFF : -1;
 		return stages(memory, loaded, entry, "BOOT1");
+	}
+
+	/**
+	 * The stage a DOS 3.3 {@code BOOT0} reads (grm-1.10.45): RWTS and the rest of track 0. Its
+	 * loop ({@code $081F-$0836}) reads physical sector {@code T[x]} ({@code T} at {@code $084D})
+	 * to page {@code P + x}, for x from N down to 0, with {@code P} in {@code $08FE} and N in
+	 * {@code $08FF}. It then adds 2 to the page it counted down to and jumps through
+	 * {@code $08FD}, so the entry is in page {@code P + 1}; a boot sector that leaves another way
+	 * gives a stage with no entry. Empty when the loop is not DOS 3.3's, the parameters are out
+	 * of range, or the stage is the stock one.
+	 */
+	static List<Stage> recoverDos33(AppleDskImage image, byte[] boot0) {
+		return recoverDos33(image, boot0, DOS33_LOOP_SHA256, DOS33_STAGE_SHA256);
+	}
+
+	/** {@link #recoverDos33(AppleDskImage, byte[])} against other hashes: the test seam. */
+	static List<Stage> recoverDos33(AppleDskImage image, byte[] boot0, String loopSha256,
+			Set<String> stageSha256) {
+		if (boot0 == null || boot0.length != AppleDskImage.SECTOR_SIZE ||
+			!loopSha256.equals(sha256(boot0, 1, DOS33_LOOP_END - 1))) {
+			return List.of();
+		}
+		int page = boot0[0xFE] & 0xFF;
+		int last = boot0[0xFF] & 0xFF;
+		// The pages must be RAM above the boot sector and below the I/O space.
+		if (last >= AppleDskImage.SECTORS_PER_TRACK || page < 0x09 || page + last >= 0xC0) {
+			return List.of();
+		}
+		byte[] data = new byte[(last + 1) * AppleDskImage.SECTOR_SIZE];
+		for (int x = 0; x <= last; x++) {
+			int physical = boot0[DOS33_SECTOR_TABLE + x] & 0xFF;
+			if (physical >= AppleDskImage.SECTORS_PER_TRACK) {
+				return List.of();
+			}
+			System.arraycopy(image.sector(0, AppleBootImage.dosSectorOf(physical)), 0, data,
+				x * AppleDskImage.SECTOR_SIZE, AppleDskImage.SECTOR_SIZE);
+		}
+		if (stageSha256.contains(dos33CodeSha256(data))) {
+			return List.of();
+		}
+		int load = page << 8;
+		// INC $08FE twice at $0839, then JMP ($08FD) at $084A.
+		boolean stockExit = word(boot0, 0x39) == 0xFEEE && word(boot0, 0x3B) == 0xEE08 &&
+			word(boot0, 0x3D) == 0x08FE && word(boot0, 0x4A) == 0xFD6C && boot0[0x4C] == 0x08;
+		int entry = stockExit ? (page + 1) << 8 | (boot0[0xFD] & 0xFF) : -1;
+		if (entry >= load + data.length) {
+			entry = -1;
+		}
+		String name = "BOOT1" + (entry < 0 ? "" : String.format(Locale.ROOT, "_%04X", entry)) +
+			String.format(Locale.ROOT, "#06%04X", load);
+		return List.of(new Stage(name, load, data, entry));
 	}
 
 	/**
@@ -355,6 +429,18 @@ final class AppleBootStages {
 
 	private static int word(byte[] b, int at) {
 		return (b[at] & 0xFF) | (b[at + 1] & 0xFF) << 8;
+	}
+
+	/** sha256 of the {@link #DOS33_CODE} parts of a stage, or "" when it is too short for them. */
+	static String dos33CodeSha256(byte[] stage) {
+		if (stage.length < 0xA00) {
+			return "";
+		}
+		ByteArrayOutputStream code = new ByteArrayOutputStream();
+		for (int[] part : DOS33_CODE) {
+			code.write(stage, part[0], part[1] - part[0]);
+		}
+		return sha256(code.toByteArray(), 0, code.size());
 	}
 
 	static String sha256(byte[] b, int offset, int length) {

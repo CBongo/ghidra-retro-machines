@@ -29,6 +29,7 @@ import ghidra.formats.gfilesystem.fileinfo.FileType;
  * grm-1.10.43). Ghidra opens one file system for a disk, so {@code dos33} and {@code prodos} list
  * them themselves: {@code #BOOT0#060800}, and the later stages when {@link AppleBootStages} knows
  * the loader. A stock DOS 3.3 or ProDOS boot sector is on nearly every disk and is not listed.
+ * A DOS 3.3 boot sector's own stage is listed when it is not the stock one (grm-1.10.45).
  * <p>
  * {@link Dos33Image} and {@link ProdosImage} replace {@code #} in the names of real files, so the
  * leading {@link #PREFIX} cannot be the start of one.
@@ -54,18 +55,24 @@ final class AppleBootEntries {
 	static Map<String, byte[]> of(AppleDskImage image) {
 		Map<String, byte[]> out = new LinkedHashMap<>();
 		byte[] boot = image == null ? null : AppleBootImage.recover(image);
-		if (boot == null || isStock(boot)) {
+		if (boot == null) {
 			return out;
 		}
-		out.put(PREFIX + AppleBootImage.MEMBER_NAME, boot);
-		List<AppleBootStages.Stage> next = AppleBootStages.recover(image, boot);
-		for (AppleBootStages.Stage s : next) {
-			out.put(PREFIX + s.name(), s.data());
-		}
-		if (!next.isEmpty()) {
-			for (AppleBootStages.Stage s : AppleBootStages.recoverBoot2(image, boot)) {
+		if (!isStock(boot)) {
+			out.put(PREFIX + AppleBootImage.MEMBER_NAME, boot);
+			List<AppleBootStages.Stage> next = AppleBootStages.recover(image, boot);
+			for (AppleBootStages.Stage s : next) {
 				out.put(PREFIX + s.name(), s.data());
 			}
+			if (!next.isEmpty()) {
+				for (AppleBootStages.Stage s : AppleBootStages.recoverBoot2(image, boot)) {
+					out.put(PREFIX + s.name(), s.data());
+				}
+			}
+		}
+		// A stock boot sector can load a modified DOS, so this does not depend on the above.
+		for (AppleBootStages.Stage s : AppleBootStages.recoverDos33(image, boot)) {
+			out.put(PREFIX + s.name(), s.data());
 		}
 		return out;
 	}
