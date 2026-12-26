@@ -37,6 +37,7 @@ import retromachines.apple2.AppleProgramLoader;
 import retromachines.cbm.C128PrgLoader;
 import retromachines.cbm.C64PrgLoader;
 import retromachines.nes.NesRomLoader;
+import retromachines.cbm.Cbm1541PrgLoader;
 import retromachines.cbm.PetPrgLoader;
 import retromachines.support.ChoiceOption;
 import retromachines.ti99.TiCartridgeLoader;
@@ -106,6 +107,7 @@ public class LoaderOptionContractTest extends AbstractBundledLanguageTest {
 		assertContract(new C64PrgLoader());
 		assertContract(new C128PrgLoader());
 		assertContract(new PetPrgLoader());
+		assertContract(new Cbm1541PrgLoader());
 	}
 
 	@Test

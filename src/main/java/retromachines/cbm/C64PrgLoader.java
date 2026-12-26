@@ -58,6 +58,12 @@ public class C64PrgLoader extends AbstractCbmPrgLoader {
 		return "c64";
 	}
 
+	/** Leaves the 1541 code of an EA disk to {@link Cbm1541PrgLoader}. */
+	@Override
+	protected boolean recognizesPrg(ByteProvider provider, long loadAddress, long payloadLength) {
+		return !Cbm1541PrgLoader.isDriveCode(provider);
+	}
+
 	/** Reports images touching the 6510 port, and marks the loader calls of an EA chain. */
 	@Override
 	protected void afterPrgPlacement(Program program, List<PrgSlice> slices, ByteProvider provider,

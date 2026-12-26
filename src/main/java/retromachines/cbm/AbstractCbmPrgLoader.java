@@ -57,8 +57,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * loaded range, rather than at the load address (grm-z4va).
  */
 // Public (rather than package-private, as it was until grm-hap item 4) so the banktest
-// harness can reach getPrgPlacement. Its three concrete subclasses -- C64PrgLoader,
-// PetPrgLoader, C128PrgLoader -- are public loaders already.
+// harness can reach getPrgPlacement. Its concrete subclasses -- C64PrgLoader,
+// PetPrgLoader, C128PrgLoader, Cbm1541PrgLoader -- are public loaders already.
 public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoader {
 
 	/** Constructs a descriptor-driven Commodore PRG loader. */

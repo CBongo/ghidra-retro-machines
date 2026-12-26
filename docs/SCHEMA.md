@@ -683,8 +683,8 @@ place that knows the kind→default table and applies overrides on top of it).
 There is **no descriptor field naming "the region PRGs load into"**, and that is deliberate.
 A CBM PRG carries a 16-bit load address that may target any ordinary RAM region, RAM beneath
 a banked ROM/I/O window, or wrap through `$FFFF` into low memory — so a single fixed carve
-target cannot express it. `AbstractCbmPrgLoader` (shared by `C64PrgLoader`, `PetPrgLoader`
-and `C128PrgLoader`; it also accepts a PC64 `.P00` container, detected by its `C64File` magic, and enters a program named `EA_BOOT_<XXXX>` at `$XXXX`) instead derives a complete placement plan from *every* candidate region
+target cannot express it. `AbstractCbmPrgLoader` (shared by `C64PrgLoader`, `PetPrgLoader`,
+`C128PrgLoader` and, for 1541 drive code, `Cbm1541PrgLoader`; it also accepts a PC64 `.P00` container, detected by its `C64File` magic, and enters a program named `EA_BOOT_<XXXX>` at `$XXXX`) instead derives a complete placement plan from *every* candidate region
 — those with `kind: ram`, those flagged `prg_placeable: true`, and `kind: ram` window
 occupants — splitting the file at map boundaries. `formats.prg.placement: load_address`
 selects this policy, and `MapCompiler` validates that the resulting union is gap-free.

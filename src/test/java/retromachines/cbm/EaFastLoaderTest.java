@@ -234,6 +234,46 @@ public class EaFastLoaderTest {
 	}
 
 	@Test
+	public void theDriveStagesItWentThroughAreKept() {
+		Disk disk = new Disk();
+		disk.sectors.put(new TrackSector(35, 13),
+			stage(code(0xA9, 35, 0x85, 0x18, 0xA9, 14, 0x85, 0x19, 0x4C, 0x03, 0x02)));
+		disk.sectors.put(new TrackSector(35, 14),
+			stage(code(0xA9, 1, 0x85, 0x18, 0xA9, 0, 0x85, 0x19, 0x60)));
+		disk.chain(1, 1, 0xC000, code(0x60));
+		EaFastLoader.Outcome o = EaFastLoader.recover(EaFastLoader.PIRATEBUSTERS, disk);
+		assertEquals(2, o.stages().size());
+		assertEquals("EA_DRIVE_T35S13", o.stages().get(0).memberBaseName());
+		assertEquals("EA_DRIVE_T35S14", o.stages().get(1).memberBaseName());
+		byte[] prg = o.stages().get(1).prg();
+		assertEquals(254, prg.length);
+		assertEquals(0x00, prg[0]);
+		assertEquals(0x07, prg[1]);
+		assertEquals((byte) 0xA9, prg[2 + 20]);
+		// Without a proven end, a sector there need not be code.
+		disk.sectors.remove(new TrackSector(35, 14));
+		assertTrue(EaFastLoader.recover(EaFastLoader.PIRATEBUSTERS, disk).stages().isEmpty());
+	}
+
+	@Test
+	public void singleSectorCallsAreDescribedAndAreNoChains() {
+		// Marble Madness $1FAF: the buffer, then one sector, both from variables.
+		byte[] stage = code(
+			0xA6, 0xB3, 0xA4, 0xB4, 0xA9, 0x00, 0x20, 0x00, 0x02,
+			0xAC, 0x23, 0x09, 0xAE, 0x25, 0x09, 0xA9, 0x80, 0x20, 0x00, 0x02,
+			0xA0, 0x04, 0xA2, 0x00, 0xA9, 0x00, 0x20, 0x00, 0x02,
+			0xA0, 0x04, 0xA2, 0x00, 0xA9, 0x12, 0x20, 0x00, 0x02);
+		Map<Integer, String> calls = EaFastLoader.describeCalls(stage, 0x1FAF, null);
+		assertEquals("EA loader: set the sector buffer, Y = high byte, X = low byte",
+			calls.get(0x1FB5));
+		assertEquals("EA loader: read one sector, Y = track, X = sector", calls.get(0x1FC0));
+		assertEquals(3, calls.size());
+		for (Call c : EaFastLoader.scanCalls(stage, 0x1FAF)) {
+			assertFalse(c.isChainRequest());
+		}
+	}
+
+	@Test
 	public void startNotFound() {
 		Disk disk = new Disk();
 		disk.sectors.put(new TrackSector(35, 13), stage(code(0xEA, 0xEA, 0x60)));

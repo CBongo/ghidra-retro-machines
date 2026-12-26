@@ -319,7 +319,9 @@ public final class D64Image {
 	/**
 	 * grm-i5zg: when the disk carries the EA PirateSlayer / PirateBusters fast loader, exposes the
 	 * sector chains it streams (the game's main program among them) as PRG members named
-	 * {@code EA_CHAIN_T<track>S<sector>}. Chains that fail validation add a problem, no member.
+	 * {@code EA_CHAIN_T<track>S<sector>}. Chains that fail validation add a problem, no member. The
+	 * 1541 code of its protection stages follows as {@code EA_DRIVE_T<track>S<sector>} (grm-dnqs),
+	 * which {@link Cbm1541PrgLoader} imports.
 	 */
 	private void addEaChains(Set<String> used) {
 		EaFastLoader.Outcome o = EaFastLoader.recover(this);
@@ -332,6 +334,10 @@ public final class D64Image {
 		for (EaFastLoader.Chain c : o.chains()) {
 			members.add(new Member(uniqueName(c.memberBaseName(), Kind.PRG, used), Kind.PRG,
 				c.prg()));
+		}
+		for (EaFastLoader.DriveStage s : o.stages()) {
+			members.add(new Member(uniqueName(s.memberBaseName(), Kind.PRG, used), Kind.PRG,
+				s.prg()));
 		}
 	}
 

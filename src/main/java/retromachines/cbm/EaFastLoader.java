@@ -52,14 +52,23 @@ public final class EaFastLoader {
 	static final String C64_ENTRY_LABEL = "EA_LOADER";
 	static final String C64_ENTRY_NOTE =
 		"EA fast loader, C64 side. It is in RAM while the game loads and is not in this file.\n" +
-			"A = command, Y = track, X = sector. $80 reads one sector, $90 writes one, $F0 ends the " +
-			"drive's\ncode; any other command loads the chain of sectors that starts there.";
+			"A = command, Y = track, X = sector. $00 sets the buffer for single sectors (Y = high byte, " +
+			"X = low);\n$80 reads one sector into it, $90 writes one from it, $F0 ends the drive's code. " +
+			"Other commands\nload the chain of sectors that starts there ($E0 and $E2 in the known games).";
 	/** Drive-stage encryption of the PirateBusters 2.0 protection sectors. */
 	static final int STAGE_XOR = 0xAA;
+	/** Prefix of the member names of those stages ({@code EA_DRIVE_T35S13}). */
+	public static final String DRIVE_PREFIX = "EA_DRIVE_";
+	/** Where the drive runs a stage. */
+	static final int STAGE_ADDRESS = 0x0700;
 
 	private static final int MAX_STAGE_HOPS = 4;
 	private static final int MAX_CHAIN_BLOCKS = 700;
-	private static final int[] NON_CHAIN_COMMANDS = { 0x80, 0x90, 0xF0 };
+	/**
+	 * The commands that load no chain, by the high nibble of A, which is all the loader looks at
+	 * (Marble Madness and Bard's Tale II, $FCAD-$FCCD in RAM, grm-dnqs). $00 is told apart before that.
+	 */
+	private static final Set<Integer> NON_CHAIN_COMMANDS = Set.of(0x10, 0x70, 0x80, 0x90, 0xF0);
 
 	private EaFastLoader() {
 	}
@@ -123,27 +132,44 @@ public final class EaFastLoader {
 	}
 
 	public static String nameOf(TrackSector ts) {
-		return String.format("%sT%02dS%02d", MEMBER_PREFIX, ts.track(), ts.sector());
+		return nameOf(MEMBER_PREFIX, ts);
+	}
+
+	private static String nameOf(String prefix, TrackSector ts) {
+		return String.format("%sT%02dS%02d", prefix, ts.track(), ts.sector());
+	}
+
+	/** A protection stage of PirateBusters 2.0: one sector of 1541 code, decrypted. */
+	@SuppressWarnings("ArrayRecordComponent") // immutable by convention; callers only read
+	public record DriveStage(TrackSector at, byte[] code) {
+
+		/** The PRG form, with the address where the drive runs it. */
+		public byte[] prg() {
+			byte[] prg = new byte[code.length + 2];
+			prg[0] = (byte) STAGE_ADDRESS;
+			prg[1] = (byte) (STAGE_ADDRESS >> 8);
+			System.arraycopy(code, 0, prg, 2, code.length);
+			return prg;
+		}
+
+		/** The member name, from the sector the stage is stored in. */
+		public String memberBaseName() {
+			return nameOf(DRIVE_PREFIX, at);
+		}
 	}
 
 	/** A {@code JSR $0200} call site; a register is null when no immediate load was found for it. */
 	public record Call(int address, Integer a, Integer y, Integer x) {
-		/** True when A, Y and X are known and A is not one of the non-chain commands. */
+		/** True when A, Y and X are known and A is a command that loads a chain. */
 		public boolean isChainRequest() {
-			if (a == null || y == null || x == null) {
-				return false;
-			}
-			for (int c : NON_CHAIN_COMMANDS) {
-				if (a == c) {
-					return false;
-				}
-			}
-			return true;
+			return a != null && y != null && x != null && a != 0 &&
+				!NON_CHAIN_COMMANDS.contains(a & 0xF0);
 		}
 	}
 
-	/** Result of {@link #recover}: the chains found and the notes for what failed. */
-	public record Outcome(Family family, List<Chain> chains, List<String> problems) {
+	/** Result of {@link #recover}: the chains and drive stages found and the notes for what failed. */
+	public record Outcome(Family family, List<Chain> chains, List<DriveStage> stages,
+			List<String> problems) {
 	}
 
 	// ------------------------------------------------------------------
@@ -206,10 +232,11 @@ public final class EaFastLoader {
 	/** {@link #recover(D64Image)} for a known family over any sector source. */
 	public static Outcome recover(Family family, SectorSource disk) {
 		List<Chain> chains = new ArrayList<>();
+		List<DriveStage> stages = new ArrayList<>();
 		List<String> problems = new ArrayList<>();
-		TrackSector start = firstStart(family, disk, problems);
+		TrackSector start = firstStart(family, disk, stages, problems);
 		if (start == null) {
-			return new Outcome(family, chains, problems);
+			return new Outcome(family, chains, stages, problems);
 		}
 		Chain first;
 		try {
@@ -218,7 +245,7 @@ public final class EaFastLoader {
 		catch (IllegalStateException e) {
 			problems.add(family.name() + " first chain " + start.track() + "/" + start.sector() +
 				": " + e.getMessage());
-			return new Outcome(family, chains, problems);
+			return new Outcome(family, chains, stages, problems);
 		}
 		chains.add(first);
 		Set<TrackSector> done = new HashSet<>();
@@ -239,15 +266,17 @@ public final class EaFastLoader {
 					ts.sector(), c.address(), e.getMessage()));
 			}
 		}
-		return new Outcome(family, chains, problems);
+		return new Outcome(family, chains, stages, problems);
 	}
 
-	private static TrackSector firstStart(Family family, SectorSource disk, List<String> problems) {
+	private static TrackSector firstStart(Family family, SectorSource disk, List<DriveStage> stages,
+			List<String> problems) {
 		if (family.rule() == StartRule.CONSTANT) {
 			return family.constant();
 		}
-		TrackSector start = deriveStart(disk, family.firstStage());
+		TrackSector start = deriveStart(disk, family.firstStage(), stages);
 		if (start == null) {
+			stages.clear(); // unproven: the sectors need not be code
 			problems.add(family.name() + ": first chain start not derivable from the drive stages at " +
 				family.firstStage().track() + "/" + family.firstStage().sector());
 		}
@@ -319,6 +348,12 @@ public final class EaFastLoader {
 	 * the pattern is not found within a few hops.
 	 */
 	public static TrackSector deriveStart(SectorSource disk, TrackSector stage) {
+		return deriveStart(disk, stage, new ArrayList<>());
+	}
+
+	/** {@link #deriveStart(SectorSource, TrackSector)}, adding each stage it goes through. */
+	private static TrackSector deriveStart(SectorSource disk, TrackSector stage,
+			List<DriveStage> stages) {
 		int t = stage.track();
 		int s = stage.sector();
 		for (int hop = 0; hop < MAX_STAGE_HOPS; hop++) {
@@ -330,6 +365,7 @@ public final class EaFastLoader {
 			for (int i = 0; i < code.length; i++) {
 				code[i] = (byte) (d[4 + i] ^ STAGE_XOR);
 			}
+			stages.add(new DriveStage(new TrackSector(t, s), code));
 			int nextT = -1;
 			int nextS = -1;
 			for (int i = 0; i < code.length - 10; i++) {
@@ -370,7 +406,8 @@ public final class EaFastLoader {
 	/**
 	 * What each {@code JSR $0200} in {@code stage} does, by address (bead grm-dnqs). A call whose
 	 * command, or for a chain whose track and sector, is not an immediate value is left out, as is
-	 * one that names no sector of the disk: those bytes need not be a call at all.
+	 * one that names no sector of the disk: those bytes need not be a call at all. Marble Madness
+	 * reads single sectors at places it computes, so for those the registers are named instead.
 	 *
 	 * @param disk where the chains are, or null when the disk is not at hand
 	 */
@@ -381,16 +418,29 @@ public final class EaFastLoader {
 				out.put(c.address(), "EA loader: end the drive's code");
 				continue;
 			}
+			if (c.a() != null && c.a() == 0) {
+				out.put(c.address(), "EA loader: set the sector buffer, Y = high byte, X = low byte");
+				continue;
+			}
+			boolean one = c.a() != null && (c.a() == 0x80 || c.a() == 0x90);
+			if (one && c.y() == null && c.x() == null) {
+				out.put(c.address(), "EA loader: " + (c.a() == 0x80 ? "read" : "write") +
+					" one sector, Y = track, X = sector");
+				continue;
+			}
 			if (c.a() == null || c.y() == null || c.x() == null ||
 				!validTrackSector(c.y(), c.x())) {
 				continue;
 			}
 			TrackSector ts = new TrackSector(c.y(), c.x());
 			String where = ts.track() + "/" + ts.sector();
-			if (!c.isChainRequest()) {
+			if (one) {
 				out.put(c.address(),
 					"EA loader: " + (c.a() == 0x80 ? "read" : "write") + " sector " + where);
 				continue;
+			}
+			if (!c.isChainRequest()) {
+				continue; // $1x and $7x: not seen in a game yet
 			}
 			String range = "";
 			if (disk != null) {
