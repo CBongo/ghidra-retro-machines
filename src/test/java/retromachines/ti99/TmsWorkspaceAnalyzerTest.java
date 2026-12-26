@@ -31,7 +31,9 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.data.Pointer;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.symbol.Namespace;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractProgramTest;
@@ -200,6 +202,33 @@ public class TmsWorkspaceAnalyzerTest extends AbstractProgramTest {
 		assertTrue(c, c.matches("(?s).*2000 = \\w*8302.*"));
 		c = c(0x6090);
 		assertTrue(c, c.contains("_R13[1] = *unaff_R13 + 1"));
+	}
+
+	/**
+	 * DRAWPIO >E400: the routine is a case of a switch in another function as well, so its label is in
+	 * a namespace inside that function. LI R0,5 / BLWP @>6080 / B *R11; CLR R1 / CLR R2 / RTWP.
+	 */
+	@Test
+	public void aBlwpRoutineThatIsASwitchCaseBecomesAFunction() throws Exception {
+		put(0x6080, "20 00 60 92");
+		function(0x6090, "04 c1 04 c2 03 80");
+		function(0x6000, "02 00 00 05 04 20 60 80 04 5b");
+		inTx(program, "case", () -> {
+			Namespace override = program.getSymbolTable()
+					.createNameSpace(fn(0x6090), "override", SourceType.USER_DEFINED);
+			Namespace jump = program.getSymbolTable()
+					.createNameSpace(override, "jmp_6010", SourceType.USER_DEFINED);
+			program.getSymbolTable()
+					.createLabel(addr(0x6092), "case_0", jump, SourceType.USER_DEFINED);
+		});
+		analyze();
+		assertEquals("__blwp", fn(0x6092).getCallingConventionName());
+		assertTrue(fn(0x6092).getParentNamespace().isGlobal());
+		assertEquals(4, fn(0x6092).getBody().getNumAddresses());
+		assertEquals("the switch keeps its case", 1, program.getSymbolTable()
+				.getSymbols("case_0", program.getSymbolTable().getNamespace("jmp_6010",
+					program.getSymbolTable().getNamespace("override", fn(0x6090))))
+				.size());
 	}
 
 	/** The registers that the routine does not touch keep their values, R0 too. */

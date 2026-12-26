@@ -401,7 +401,7 @@ public class ContiguousFunctionJumpAnalyzer extends AbstractAnalyzer {
 	 * fails, but only after the code was taken out of the function that it was in (grm-1.12.37).
 	 */
 	@SuppressWarnings("ReferenceEquality") // the symbol types are constants, compared as in stock
-	static boolean isNamedInsideAFunction(Program program, Address entry) {
+	public static boolean isNamedInsideAFunction(Program program, Address entry) {
 		Symbol label = program.getSymbolTable().getPrimarySymbol(entry);
 		if (label == null || label.isDynamic() ||
 			label.getParentNamespace().getSymbol().getSymbolType() == SymbolType.FUNCTION) {

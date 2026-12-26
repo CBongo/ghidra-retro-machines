@@ -52,6 +52,7 @@ import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.descriptor.DescriptorHints;
+import retromachines.flow.ContiguousFunctionJumpAnalyzer;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 
@@ -218,10 +219,23 @@ public class TmsWorkspaceAnalyzer extends AbstractAnalyzer {
 			for (Address start : vectors.values()) {
 				if (listing.getInstructionAt(start) != null &&
 					program.getFunctionManager().getFunctionAt(start) == null) {
-					new CreateFunctionCmd(start).applyTo(program, monitor);
+					function(start);
 				}
 			}
 			return made;
+		}
+
+		/**
+		 * The start may be a case of a switch, too (DRAWPIO >E400). Then its label is in a namespace
+		 * inside a function, where a function cannot be, and the command fails after it has cut the
+		 * other bodies; {@link TmsFunctionBodiesAnalyzer} mends them and analysis never ends
+		 * (grm-1.12.52). A function with a name of its own is global and leaves the label alone.
+		 */
+		private void function(Address start) {
+			String name = ContiguousFunctionJumpAnalyzer.isNamedInsideAFunction(program, start)
+					? String.format("BLWP_%04x", start.getOffset())
+					: null;
+			new CreateFunctionCmd(name, start, null, SourceType.ANALYSIS).applyTo(program, monitor);
 		}
 
 		private boolean isLoaded(Address a) {
