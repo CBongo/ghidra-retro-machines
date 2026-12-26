@@ -985,6 +985,23 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		assertEquals(Integer.valueOf(0x600), dpAt(0x8403));
 	}
 
+	/**
+	 * grm-uqms: B is judged first and assumed to hand back its entry DP. Below it P leans on A,
+	 * and A on B. When A settles, P still rests on the guess about B, through A, so P must not
+	 * become final: B turns out to return $0600, and so then do A and P.
+	 */
+	@Test
+	public void aSummaryIsNotFinalWhileWhatItLeanedOnIsProvisional() throws Exception {
+		lay("0x8000", "20 00 81 60", "C");   // JSR B ; RTS
+		lay("0x8100", "20 00 82 a2 00 06 da 2b 60", "B");   // JSR A ; DP=$0600 ; RTS
+		lay("0x8200", "20 00 83 20 00 81 60", "A");   // JSR P ; JSR B ; RTS
+		lay("0x8300", "20 00 82 60", "P");   // JSR A ; RTS
+		// LDX #$1e00 ; PHX ; PLD ; JSR P ; LDA <$3d ; RTS
+		lay("0x8400", "a2 00 1e da 2b 20 00 83 a5 3d 60", "D");
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8408));
+	}
+
 	private void assertRef(long from, long to, RefType type) {
 		Reference r = dataRef(from);
 		assertNotNull("no reference at " + Long.toHexString(from), r);

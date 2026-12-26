@@ -699,8 +699,9 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		private Set<Address> exitLeaned = new HashSet<>();
 		/**
 		 * Results awaiting confirmation of the assumptions they leaned on, indexed by each
-		 * address they leaned on, in creation order (grm-949h.1). A provisional's leaned set is
-		 * fixed when it is created (it is a finished attempt's own set), so the index is exact.
+		 * address they leaned on (grm-949h.1). A provisional is added under each address its leaned
+		 * set gains, at creation or when a target it leaned on settles while still leaning on
+		 * others (grm-uqms), so the index is exact.
 		 * exitDp settles one target at a time and now visits only the provisionals that leaned
 		 * on it. It used to scan every provisional on every settle, which was quadratic: 39% of
 		 * w_ff2's samples, most of its 285s.
@@ -1751,7 +1752,8 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		 * assumption is a consistent fixpoint and stands; otherwise it is retried once assuming
 		 * the value it did produce, and then judged with recursion UNKNOWN (the old, sound rule).
 		 * A result that leaned on an assumption still open is held provisionally and cached only
-		 * once every assumption it leaned on has been confirmed, so a refuted guess never sticks.
+		 * once every assumption it leaned on, directly or through another such result, has been
+		 * confirmed, so a refuted guess never sticks.
 		 * Until then it is reused only where judging again would take the same course (see
 		 * {@link #reusable}): without that, each level of a ring of routines multiplied the
 		 * judgements below it (grm-949h.13, the IIgs Archiver: 504 s).
@@ -1811,11 +1813,20 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				assume = attempt == 0 && result != UNKNOWN ? result : UNKNOWN;
 			}
 			exitAssume.remove(target);
-			// The assumption about target stands: results that leaned only on it are now final.
+			// The assumption about target stands: results that leaned only on it are now final. If
+			// target's own result still leans on others, so do they, through it (grm-uqms).
 			List<Provisional> waiting = exitProvisional.remove(target);
 			if (waiting != null) {
 				for (Provisional p : waiting) {
-					if (!p.dead && p.leaned.remove(target) && p.leaned.isEmpty()) {
+					if (p.dead || !p.leaned.remove(target)) {
+						continue;
+					}
+					for (Address a : leaned) {
+						if (p.leaned.add(a)) {
+							exitProvisional.computeIfAbsent(a, k -> new ArrayList<>()).add(p);
+						}
+					}
+					if (p.leaned.isEmpty()) {
 						exitDp.putIfAbsent(p.target, p.dp);
 						p.dead = true;
 					}
