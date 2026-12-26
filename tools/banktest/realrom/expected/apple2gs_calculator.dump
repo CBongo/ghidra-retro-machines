@@ -47,7 +47,7 @@ REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 42
 REALROM count blocks.overlay 12
 REALROM count instructions 5178
-REALROM count functions 223
+REALROM count functions 226
 REALROM count loaded.bytes 14253
 REALROM count loaded.undefinedBytes 1639
 REALROM count strings 3
@@ -55,7 +55,7 @@ REALROM count softswitch.refs 0
 REALROM count bankComments 0
 REALROM count warnings 0
 REALROM count notes 0
-REALROM count symbols 330
+REALROM count symbols 334
 REALROM sample.entry 20025
 REALROM sample.entry 2002f
 REALROM sample.entry 20104
@@ -100,5 +100,5 @@ REALROM sample.symbol bf00 MLI IMPORTED primary=true
 REALROM sample.symbol bf03 P8_JSPARE IMPORTED primary=true
 REALROM sample.symbol bf06 P8_DATETIME IMPORTED primary=true
 REALROM sample.symbol bf09 P8_SYSERR IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 330
+REALROM sample.symbol.truncated 40 of 334
 === REALROM END ===

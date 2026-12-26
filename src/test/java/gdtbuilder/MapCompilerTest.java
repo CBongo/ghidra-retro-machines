@@ -1202,6 +1202,23 @@ public class MapCompilerTest {
 	}
 
 	@Test
+	public void registerCallsCompileWithResolvedNamesAndRejectBadInput() throws Exception {
+		String types = "  - { name: E, kind: enum, size: 2, values: [{ value: 0x0902, name: NewHandle }] }\n";
+		String call = "register_calls:\n  - { addr: 0xE10000, name: T, argument: %s, enum: %s }\n";
+		JsonObject entry = compileInline(types + String.format(call, "x", "E"))
+				.getAsJsonArray("register_calls").get(0).getAsJsonObject();
+		assertEquals(0xE10000, entry.get("addr").getAsInt());
+		assertEquals("x", entry.get("argument").getAsString());
+		assertEquals("NewHandle", entry.getAsJsonObject("names").get("2306").getAsString());
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "y", "E"))).getMessage()
+					.contains("must be x or stack"));
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "x", "Nope"))).getMessage()
+					.contains("Nope"));
+	}
+
+	@Test
 	public void inlineCallsRejectBadInput() {
 		assertTrue(inlineError("inline_calls:\n  - { name: X, args: [{ name: a, type: byte }] }\n")
 			.contains("addr"));

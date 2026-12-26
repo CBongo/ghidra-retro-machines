@@ -32,6 +32,7 @@ import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.ByteDataType;
 import ghidra.program.model.data.CategoryPath;
@@ -41,7 +42,10 @@ import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.Pointer16DataType;
+import ghidra.program.model.data.Pointer32DataType;
+import ghidra.program.model.data.Undefined2DataType;
 import ghidra.program.model.data.WordDataType;
+import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
@@ -61,6 +65,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.support.AnnotationGuard;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.w65816.W65816WidthEffects;
 /**
  * Handles calls whose callee is followed by inline argument bytes the machine descriptor declares
  * ({@code inline_calls:}, bead {@code grm-1.10.9}): the ProDOS MLI is {@code JSR $BF00 / .byte
@@ -81,6 +86,9 @@ import retromachines.descriptor.DescriptorResources;
  * {@code target_types} names a struct for the command ({@code grm-1.10.31}) and the whole block is
  * free, that struct is laid there instead.</li>
  * </ul>
+ *
+ * <p>On the Apple IIgs (grm-1.10.48) GS/OS is called as {@code JSL $E100A8 / .word command / .long
+ * parameter-list}; the same rules apply.
  *
  * <p>Same priority as {@link PopReturnHelperAnalyzer}: {@link AnalysisPriority#DISASSEMBLY}
  * {@code .after()}, so it fixes the fall-through before stock no-return analysis can read the
@@ -118,7 +126,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		if (!AnalyzerGates.is6502OrSpc700(program)) {
+		if (!AnalyzerGates.is6502OrSpc700(program) && !W65816WidthEffects.applies(program)) {
 			return false;
 		}
 		try {
@@ -141,21 +149,43 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.warn(this, log, "could not read the descriptor: " + e.getMessage());
 			return false;
 		}
-		FileDataTypeManager gdt = openStructs(program);
 		int sites;
-		try {
-			sites = analyze(program, calls, set, monitor, gdt == null ? name -> null
-					: name -> gdt.getDataType(CategoryPath.ROOT, name));
-		}
-		finally {
-			if (gdt != null) {
-				gdt.close();
-			}
+		try (Structs structs = new Structs(program)) {
+			sites = analyze(program, calls, set, monitor, structs::get);
 		}
 		if (sites > 0) {
 			AnalyzerLog.info(this, "resumed " + sites + " call site(s) past inline arguments");
 		}
 		return true;
+	}
+
+	/**
+	 * The descriptor's structs, from its type archive. The archive is unpacked when it is opened,
+	 * which is slow, so that waits until a call names a struct: most rounds of analysis have none.
+	 */
+	private static final class Structs implements AutoCloseable {
+		private final Program program;
+		private FileDataTypeManager archive;
+		private boolean opened;
+
+		Structs(Program program) {
+			this.program = program;
+		}
+
+		DataType get(String name) {
+			if (!opened) {
+				opened = true;
+				archive = openStructs(program);
+			}
+			return archive == null ? null : archive.getDataType(CategoryPath.ROOT, name);
+		}
+
+		@Override
+		public void close() {
+			if (archive != null) {
+				archive.close();
+			}
+		}
 	}
 
 	/** The descriptor's type archive (its struct types), or null when it has none. */
@@ -220,6 +250,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			case "byte" -> ByteDataType.dataType;
 			case "word" -> WordDataType.dataType;
 			case "pointer" -> Pointer16DataType.dataType;
+			case "pointer32" -> Pointer32DataType.dataType;
 			default -> null;
 		};
 	}
@@ -272,9 +303,20 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 		for (Map.Entry<Instruction, InlineCall> e : sites.entrySet()) {
 			monitor.checkCancelled();
 			annotate(program, e.getKey().getAddress(), e.getValue(), structs);
+			dropStaleErrors(program, e.getKey(), e.getValue().size(), monitor);
 		}
 		PopReturnHelperAnalyzer.fixBodies(program, callers, monitor);
 		return resumed;
+	}
+
+	/** The arguments are data now, so an earlier "could not disassemble" mark on them is stale. */
+	private static void dropStaleErrors(Program program, Instruction call, int size,
+			TaskMonitor monitor) throws CancelledException {
+		Address first = call.getMaxAddress().next();
+		if (first != null && program.getListing().getDefinedDataAt(first) != null) {
+			program.getBookmarkManager().removeBookmarks(
+				new AddressSet(first, first.add(size - 1L)), BookmarkType.ERROR, monitor);
+		}
 	}
 
 	/** Comment the call, reference each pointer argument, and mark a parameter block's first byte. */
@@ -290,6 +332,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 		Map<Address, DataType> blocks = new LinkedHashMap<>();
 		Integer command = null;
 		boolean named = false;
+		boolean wide = false;
 		for (Arg a : c.args()) {
 			if (at == null) {
 				return;
@@ -309,7 +352,11 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 						: String.format("$%0" + (2 * a.size()) + "X", value));
 				named = true;
 			}
-			if ("pointer".equals(a.type())) {
+			if ("pointer32".equals(a.type())) {
+				value &= 0xFFFFFF; // the top byte is not part of the address
+				wide = true;
+			}
+			if (a.type().startsWith("pointer")) {
 				String struct = command == null ? null : a.targetTypes().get(command);
 				blocks.put(at.getAddressSpace().getAddress(value),
 					struct == null ? null : structs.apply(struct));
@@ -320,7 +367,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 		AnnotationGuard.addComment(listing, callAddr, CommentType.EOL, label, label);
 		for (Map.Entry<Address, DataType> block : blocks.entrySet()) {
 			markParameterBlock(program, block.getKey(), block.getValue(),
-				label + " parameter block");
+				label + " parameter block", wide);
 		}
 	}
 
@@ -344,10 +391,11 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 
 	/**
 	 * Type an undefined parameter block in initialized memory: the command's struct when the
-	 * descriptor names one and all of it is free, else just the first byte (ProDOS's param_count).
+	 * descriptor names one and all of it is free, else just the first byte (ProDOS's param_count),
+	 * or for a {@code wide} (65816) call the first word.
 	 */
 	private static void markParameterBlock(Program program, Address block, DataType struct,
-			String text) {
+			String text, boolean wide) {
 		MemoryBlock mb = program.getMemory().getBlock(block);
 		if (mb == null || !mb.isInitialized()) {
 			return;
@@ -373,7 +421,8 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			}
 			if (!typed) {
 				try {
-					DataUtilities.createData(program, block, ByteDataType.dataType, 1,
+					DataUtilities.createData(program, block,
+						wide ? Undefined2DataType.dataType : ByteDataType.dataType, wide ? 2 : 1,
 						ClearDataMode.CLEAR_ALL_UNDEFINED_CONFLICT_DATA);
 				}
 				catch (CodeUnitInsertionException e) {

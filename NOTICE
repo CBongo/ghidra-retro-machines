@@ -269,7 +269,8 @@ machines/generated/apple2-*.yaml
 
   Upstream: https://github.com/fadden/6502bench
   Commit:   f43f3761fd63cef7fe2e2e71fb2b58fec0c4a73e
-  Path:     SourceGen/RuntimeData/Apple/{F8-ROM,Applesoft,DOS33,ProDOS8,C08x-DiskII}.sym65
+  Path:     SourceGen/RuntimeData/Apple/{F8-ROM,Applesoft,DOS33,ProDOS8,C08x-DiskII,
+            Cxxx-IO,IIgs-ROM,GSOS}.sym65
 
   Converted to YAML by tools/gensymbols/gen_apple2_symbols.py (grm-1.10.10);
   names and comments are kept, constants and addresses already named by

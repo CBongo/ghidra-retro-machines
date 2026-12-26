@@ -43,7 +43,7 @@ REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 38
 REALROM count blocks.overlay 12
 REALROM count instructions 9377
-REALROM count functions 399
+REALROM count functions 402
 REALROM count loaded.bytes 22964
 REALROM count loaded.undefinedBytes 1951
 REALROM count strings 10
@@ -51,7 +51,7 @@ REALROM count softswitch.refs 0
 REALROM count bankComments 0
 REALROM count warnings 0
 REALROM count notes 0
-REALROM count symbols 328
+REALROM count symbols 332
 REALROM sample.entry 20072
 REALROM sample.entry 2013f
 REALROM sample.symbol 03d0 DOS_WRM IMPORTED primary=true
@@ -94,5 +94,5 @@ REALROM sample.symbol bf06 P8_DATETIME IMPORTED primary=true
 REALROM sample.symbol bf09 P8_SYSERR IMPORTED primary=true
 REALROM sample.symbol bf0c P8_SYSDEATH IMPORTED primary=true
 REALROM sample.symbol bf0f P8_SERR IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 328
+REALROM sample.symbol.truncated 40 of 332
 === REALROM END ===

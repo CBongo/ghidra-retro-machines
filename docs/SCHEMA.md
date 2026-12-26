@@ -964,9 +964,9 @@ inline_calls:
           READ: ProdosReadParams
 ```
 
-- `type:` is `byte`, `word` or `pointer` (2 bytes). The vocabulary is one table
-  (`MapCompiler.INLINE_ARG_TYPES`, mirrored by `InlineCallArgsAnalyzer`), so a 65816
-  `JSL $E100A8` entry (2-byte command, 4-byte pointer) adds type names and nothing else.
+- `type:` is `byte`, `word`, `pointer` (2 bytes) or `pointer32` (a 24-bit address in 4 bytes, for the
+  Apple IIgs GS/OS call `JSL $E100A8`). The vocabulary is one table (`MapCompiler.INLINE_ARG_TYPES`,
+  mirrored by `InlineCallArgsAnalyzer`).
 - `enum:` (byte or word args only) names a `types:` entry of `kind: enum` with inline `values:`;
   `MapCompiler` resolves it into the compiled entry's `names` (value to member), so the analyzer
   needs no type archive. The enum may instead be built from `source: <file>.yaml` + `lists: [...]`
@@ -988,7 +988,7 @@ inline_calls:
   machines wait for a rule that reads `$CnFF` from a loaded slot ROM. The command enum `SmartportCommand` comes from
   `machines/generated/apple2-smartport.yaml` via `source:`/`lists:`; the five parameter-list structs
   (`SmartportStatusParams` ... `SmartportCharParams`) bind through `target_types`.
-- The call instruction is any `JSR` whose target is `addr` (not a `JMP`).
+- The call instruction is any `JSR` (65816: also `JSL`) whose target is `addr` (not a `JMP`).
 - Compile errors: a missing, out-of-range or duplicate `addr`; empty or missing `args`; an unknown
   `type`; an `enum:` that names no `types:` entry, a non-enum entry, or a pointer argument.
 - The compiled map carries `inline_calls: [{addr, name, size, args:[{name, type, size, enum?, names?}]}]`,
@@ -1004,6 +1004,25 @@ is free initialized memory, otherwise, and for commands without an entry, just t
 (`param_count`). With no descriptor or
 no `inline_calls` it does nothing. The Apple IIe/IIc fragment declares the MLI entry on the assumption
 that ProDOS is the running OS.
+
+## Calls numbered in a register: `register_calls:` (bead `grm-1.10.48`)
+
+Some systems take the call number in a register or on the stack, loaded just before the call: an
+Apple IIgs Toolbox call is `LDX #number / JSL $E10000`. A top-level list (machine tier):
+
+```yaml
+register_calls:
+  - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }      # LDX #number / JSL
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }        # PEA number / JSL
+```
+
+- `argument:` is `x` or `stack`. `enum:` names a 2-byte `types:` entry of `kind: enum`, resolved as
+  for `inline_calls:`. The compiled map carries `register_calls: [{addr, name, argument, enum, names}]`.
+- `W65816SystemCallAnalyzer` puts an EOL comment on the call: `Toolbox NewHandle`, or `Toolbox $3610`
+  for a number the enum lacks. It reads only the instruction right before the call, as the
+  assemblers' macros write it. Where that instruction precedes a `JMP` to a shared `JSL`, the
+  comment goes on the `JMP`.
+- For a tool set file (`TOOLnnn`) the OMF loader names the set's functions from the same enum.
 
 ## Per-game descriptors: a third, title-scoped tier
 

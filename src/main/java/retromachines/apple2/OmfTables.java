@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 /**
  * The tables that Apple IIgs tool sets, desk accessories, drivers and file system translators start
@@ -69,6 +70,7 @@ final class OmfTables {
 	private final List<Field> fields = new ArrayList<>();
 	private final List<Entry> entries = new ArrayList<>();
 	private String what = "";
+	private IntFunction<String> functionName = n -> null;
 
 	private OmfTables(OmfPlacement.Placed segment, OmfPlacement.Result result) {
 		this.segment = segment;
@@ -81,9 +83,14 @@ final class OmfTables {
 		}
 	}
 
-	/** Reads the table at the start of {@code segment}, for a file of ProDOS type {@code type}. */
-	static Table read(int type, OmfPlacement.Placed segment, OmfPlacement.Result result) {
+	/**
+	 * Reads the table at the start of {@code segment}, for a file of ProDOS type {@code type}.
+	 * {@code functionName} names a tool set's function by number, or gives null.
+	 */
+	static Table read(int type, OmfPlacement.Placed segment, OmfPlacement.Result result,
+			IntFunction<String> functionName) {
 		OmfTables t = new OmfTables(segment, result);
+		t.functionName = functionName;
 		boolean known = switch (type) {
 			case TYPE_LIBRARY -> t.controlPanel();
 			case TYPE_NEW_DESK_ACCESSORY -> t.newDeskAccessory();
@@ -125,12 +132,15 @@ final class OmfTables {
 		Set<Long> named = new HashSet<>();
 		for (int n = 1; n < count; n++) {
 			boolean standard = n <= STANDARD_CALLS.length;
-			String name = standard ? STANDARD_CALLS[n - 1] : String.format("func_%02X", n);
+			String known = functionName.apply(n);
+			String name = known != null ? known : standard ? STANDARD_CALLS[n - 1]
+					: String.format("func_%02X", n);
 			boolean spare = n == 7 || n == 8;
 			long address = target(n * 4, 1);
+			String note = standard || known != null ? " " + name
+					: spare ? " (spare)" : address < 0 ? " (none)" : "";
 			fields.add(new Field(n * 4, 4, address < 0 ? Kind.LONG : Kind.POINTER_LESS_ONE,
-				String.format("function $%02X%s", n,
-					standard ? " " + name : spare ? " (spare)" : address < 0 ? " (none)" : "")));
+				String.format("function $%02X%s", n, note)));
 			if (address < 0 || spare) {
 				continue;
 			}

@@ -7,7 +7,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import ghidra.app.util.bin.ByteArrayProvider;
@@ -58,6 +62,8 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 	/** ProDOS types of OMF load files: S16 ($B3) through the desk accessory and tool types. */
 	private static final int FIRST_TYPE = 0xB3;
 	private static final int LAST_TYPE = 0xBE;
+	private static final int TOOLBOX = 0xE10000;
+	private static final Pattern TOOL_NUMBER = Pattern.compile("(?i)tool(\\d{3})(?!\\d)");
 	/** Context registers that are 0 in native mode with 16-bit A, X and Y. */
 	private static final String[] NATIVE_16_BIT = { "ctx_EF", "ctx_MF", "ctx_XF", "ctx_DF" };
 	/** Types whose file starts with code: S16, EXE, the two kinds of init file, and load files. */
@@ -172,7 +178,8 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 			relocations(program, space, result, log);
 			OmfPlacement.Placed main = mainSegment(result);
 			int fileType = AppleProgramFile.declaredType(settings.provider());
-			OmfTables.Table table = OmfTables.read(fileType, main, result);
+			OmfTables.Table table =
+				OmfTables.read(fileType, main, result, toolNames(settings.provider(), map));
 			if (!table.entries().isEmpty()) {
 				table(program, space, main, table, log);
 			}
@@ -292,6 +299,26 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 			}
 		}
 		return result.segments().get(0);
+	}
+
+	/** Names of the functions of the tool set that a file named TOOLnnn holds, by number. */
+	private static IntFunction<String> toolNames(ByteProvider provider, JsonObject map) {
+		Matcher m = TOOL_NUMBER.matcher(provider.getName() == null ? "" : provider.getName());
+		if (!m.find() || !map.has("register_calls")) {
+			return n -> null;
+		}
+		int tool = Integer.parseInt(m.group(1));
+		for (JsonElement e : map.getAsJsonArray("register_calls")) {
+			JsonObject call = e.getAsJsonObject();
+			if (call.get("addr").getAsInt() == TOOLBOX) {
+				JsonObject names = call.getAsJsonObject("names");
+				return n -> {
+					JsonElement name = names.get(Integer.toString(n << 8 | tool));
+					return name == null ? null : name.getAsString();
+				};
+			}
+		}
+		return n -> null;
 	}
 
 	/** Types the fields of a table and marks the routines it names. */

@@ -31,7 +31,7 @@ public class OmfTablesTest {
 
 	private static OmfTables.Table read(int type, byte[] file) throws IOException {
 		OmfPlacement.Result result = OmfPlacement.place(OmfFile.parse(file));
-		return OmfTables.read(type, result.segments().get(0), result);
+		return OmfTables.read(type, result.segments().get(0), result, n -> null);
 	}
 
 	private static List<String> entries(OmfTables.Table table) {
@@ -69,6 +69,15 @@ public class OmfTablesTest {
 		assertEquals(11, table.fields().size());
 		assertEquals("function $09 (none)", table.fields().get(9).comment());
 		assertEquals(OmfTables.Kind.LONG, table.fields().get(10).kind());
+	}
+
+	@Test
+	public void toolSetFunctionsTakeKnownNames() throws IOException {
+		OmfPlacement.Result result = OmfPlacement.place(OmfFile.parse(toolSet()));
+		OmfTables.Table table = OmfTables.read(OmfTables.TYPE_TOOL_SET, result.segments().get(0),
+			result, n -> n == 2 ? "WindStartUp" : null);
+		assertEquals("WindStartUp@40", entries(table).get(1));
+		assertEquals("function $02 WindStartUp", table.fields().get(2).comment());
 	}
 
 	@Test

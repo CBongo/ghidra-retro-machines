@@ -236,6 +236,11 @@ public class MapCompiler {
 		if (!inlineCalls.isEmpty()) {
 			mapDoc.put("inline_calls", inlineCalls);
 		}
+		List<Map<String, Object>> registerCalls =
+			buildRegisterCalls(descriptor, descriptorFile.getParentFile());
+		if (!registerCalls.isEmpty()) {
+			mapDoc.put("register_calls", registerCalls);
+		}
 		Map<String, Object> formats = buildFormats(descriptor);
 		if (formats != null) {
 			mapDoc.put("formats", formats);
@@ -2537,10 +2542,9 @@ public class MapCompiler {
 	// ---- inline_calls (bead grm-1.10.9) ----
 
 	/**
-	 * The inline-argument argument types and their byte sizes. A later 65816 entry
-	 * ({@code JSL $E100A8}: a 2-byte command then a 4-byte pointer) adds names here
-	 * ({@code pointer24}, 3 bytes; {@code long}, 4) and to {@code InlineCallArgsAnalyzer}'s type
-	 * table, and changes nothing else.
+	 * The inline-argument argument types and their byte sizes, as
+	 * {@code InlineCallArgsAnalyzer}'s type table has them. {@code pointer32} is a 24-bit address
+	 * in four bytes (Apple IIgs {@code JSL $E100A8}, grm-1.10.48).
 	 */
 	static final Map<String, Integer> INLINE_ARG_TYPES;
 	static {
@@ -2548,6 +2552,7 @@ public class MapCompiler {
 		t.put("byte", 1);
 		t.put("word", 2);
 		t.put("pointer", 2);
+		t.put("pointer32", 4);
 		INLINE_ARG_TYPES = Collections.unmodifiableMap(t);
 	}
 
@@ -2645,6 +2650,58 @@ public class MapCompiler {
 	}
 
 	/**
+	 * Compiles the top-level {@code register_calls:} list (bead grm-1.10.48): calls to {@code addr}
+	 * whose number is loaded just before, in {@code X} or on the {@code stack}. Each entry becomes
+	 * {@code {addr, name, argument, enum, names}}, the 2-byte {@code enum:} resolved as for
+	 * {@code inline_calls:}.
+	 */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> buildRegisterCalls(Map<String, Object> descriptor,
+			File descriptorDir) {
+		Object raw = descriptor.get("register_calls");
+		List<Map<String, Object>> out = new ArrayList<>();
+		if (raw == null) {
+			return out;
+		}
+		if (!(raw instanceof List)) {
+			throw new IllegalArgumentException("descriptor 'register_calls:' must be a list");
+		}
+		Set<Integer> seen = new LinkedHashSet<>();
+		for (Object o : (List<Object>) raw) {
+			if (!(o instanceof Map)) {
+				throw new IllegalArgumentException("register_calls[] entry must be a mapping");
+			}
+			Map<String, Object> entry = (Map<String, Object>) o;
+			int addr = requireAddr(entry, "addr", "register_calls[]");
+			if (addr < 0 || addr > 0xFFFFFF) {
+				throw new IllegalArgumentException(
+					"register_calls[] addr out of range: " + entry.get("addr"));
+			}
+			if (!seen.add(addr)) {
+				throw new IllegalArgumentException(
+					"register_calls[] duplicate addr 0x" + Integer.toHexString(addr));
+			}
+			String name = requireString(entry, "name",
+				"register_calls[] 0x" + Integer.toHexString(addr));
+			String ctx = "register_calls[] '" + name + "'";
+			String argument = requireString(entry, "argument", ctx);
+			if (!argument.equals("x") && !argument.equals("stack")) {
+				throw new IllegalArgumentException(
+					ctx + ": 'argument:' must be x or stack, not '" + argument + "'");
+			}
+			String enumName = requireString(entry, "enum", ctx);
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("addr", addr);
+			e.put("name", name);
+			e.put("argument", argument);
+			e.put("enum", enumName);
+			e.put("names", inlineEnumNames(descriptor, descriptorDir, enumName, 2, ctx));
+			out.add(e);
+		}
+		return out;
+	}
+
+	/**
 	 * Compiles a pointer argument's {@code target_types:} (bead grm-1.10.31): a map from a member
 	 * name of the call's first enum argument to the {@code kind: struct} {@code types:} entry laid
 	 * over the block the pointer addresses. Returned keyed by the member's value, like
@@ -2653,7 +2710,7 @@ public class MapCompiler {
 	@SuppressWarnings("unchecked")
 	private static Map<String, Object> inlineTargetTypes(Map<String, Object> descriptor,
 			Object raw, String argType, Map<String, Object> commandNames, String ctx) {
-		if (!"pointer".equals(argType)) {
+		if (!argType.startsWith("pointer")) {
 			throw new IllegalArgumentException(ctx + ": 'target_types:' needs type pointer");
 		}
 		if (commandNames == null) {

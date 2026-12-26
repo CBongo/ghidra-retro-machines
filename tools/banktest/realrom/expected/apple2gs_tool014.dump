@@ -43,7 +43,7 @@ REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 38
 REALROM count blocks.overlay 12
 REALROM count instructions 11436
-REALROM count functions 487
+REALROM count functions 489
 REALROM count loaded.bytes 28046
 REALROM count loaded.undefinedBytes 3046
 REALROM count strings 13
@@ -51,7 +51,7 @@ REALROM count softswitch.refs 0
 REALROM count bankComments 0
 REALROM count warnings 0
 REALROM count notes 0
-REALROM count symbols 431
+REALROM count symbols 435
 REALROM sample.entry 201b6
 REALROM sample.entry 202df
 REALROM sample.entry 2042c
@@ -88,30 +88,30 @@ REALROM sample.symbol 03f8 USRADR IMPORTED primary=true
 REALROM sample.symbol 03fb NMI_JMP IMPORTED primary=true
 REALROM sample.symbol 03fe IRQLOC IMPORTED primary=true
 REALROM sample.symbol 05f8 DOS_BOOT_SLOT IMPORTED primary=true
-REALROM sample.symbol 201b6 StartUp IMPORTED primary=true
-REALROM sample.symbol 202df func_25 IMPORTED primary=true
-REALROM sample.symbol 2042c Status IMPORTED primary=true
-REALROM sample.symbol 20439 Reset IMPORTED primary=true
-REALROM sample.symbol 20440 ShutDown IMPORTED primary=true
-REALROM sample.symbol 204d7 func_0A IMPORTED primary=true
-REALROM sample.symbol 2052e func_39 IMPORTED primary=true
-REALROM sample.symbol 2058d Version IMPORTED primary=true
-REALROM sample.symbol 20595 func_20 IMPORTED primary=true
-REALROM sample.symbol 205a2 func_15 IMPORTED primary=true
-REALROM sample.symbol 205b0 func_52 IMPORTED primary=true
-REALROM sample.symbol 205cf func_4E IMPORTED primary=true
-REALROM sample.symbol 205f2 func_58 IMPORTED primary=true
-REALROM sample.symbol 20604 func_5A IMPORTED primary=true
-REALROM sample.symbol 2062f func_5B IMPORTED primary=true
-REALROM sample.symbol 2063f func_3D IMPORTED primary=true
-REALROM sample.symbol 20644 func_3B IMPORTED primary=true
-REALROM sample.symbol 20654 func_3C IMPORTED primary=true
-REALROM sample.symbol 20659 func_3A IMPORTED primary=true
-REALROM sample.symbol 206d8 func_4D IMPORTED primary=true
-REALROM sample.symbol 206e5 func_1E IMPORTED primary=true
-REALROM sample.symbol 20737 func_1F IMPORTED primary=true
-REALROM sample.symbol 209fb func_0C IMPORTED primary=true
-REALROM sample.symbol 20b66 func_1A IMPORTED primary=true
-REALROM sample.symbol 20cea func_19 IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 431
+REALROM sample.symbol 201b6 WindStartUp IMPORTED primary=true
+REALROM sample.symbol 202df WindNewRes IMPORTED primary=true
+REALROM sample.symbol 2042c WindStatus IMPORTED primary=true
+REALROM sample.symbol 20439 WindReset IMPORTED primary=true
+REALROM sample.symbol 20440 WindShutDown IMPORTED primary=true
+REALROM sample.symbol 204d7 CheckUpdate IMPORTED primary=true
+REALROM sample.symbol 2052e RefreshDesktop IMPORTED primary=true
+REALROM sample.symbol 2058d WindVersion IMPORTED primary=true
+REALROM sample.symbol 20595 GetWMgrPort IMPORTED primary=true
+REALROM sample.symbol 205a2 FrontWindow IMPORTED primary=true
+REALROM sample.symbol 205b0 GetFirstWindow IMPORTED primary=true
+REALROM sample.symbol 205cf SetWindowIcons IMPORTED primary=true
+REALROM sample.symbol 205f2 GetWindowMgrGlobals IMPORTED primary=true
+REALROM sample.symbol 20604 StartFrameDrawing IMPORTED primary=true
+REALROM sample.symbol 2062f EndFrameDrawing IMPORTED primary=true
+REALROM sample.symbol 2063f ValidRgn IMPORTED primary=true
+REALROM sample.symbol 20644 InvalRgn IMPORTED primary=true
+REALROM sample.symbol 20654 ValidRect IMPORTED primary=true
+REALROM sample.symbol 20659 InvalRect IMPORTED primary=true
+REALROM sample.symbol 206d8 StartDrawing IMPORTED primary=true
+REALROM sample.symbol 206e5 BeginUpdate IMPORTED primary=true
+REALROM sample.symbol 20737 EndUpdate IMPORTED primary=true
+REALROM sample.symbol 209fb Desktop IMPORTED primary=true
+REALROM sample.symbol 20b66 DragWindow IMPORTED primary=true
+REALROM sample.symbol 20cea MoveWindow IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 435
 === REALROM END ===
