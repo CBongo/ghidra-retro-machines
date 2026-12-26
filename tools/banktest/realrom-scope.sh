@@ -174,16 +174,18 @@ if [ "$SELFTEST" = 1 ]; then
 fi
 
 if [ "${#PATHS[@]}" -eq 0 ]; then
+	# This script's own checkout, which need not be the current directory's (another worktree).
+	ROOT="$(git -C "$HERE" rev-parse --show-toplevel)" || exit 2
 	if [ -z "$BASE" ]; then
 		for cand in origin/main main; do
-			git rev-parse --verify -q "$cand" >/dev/null && { BASE="$cand"; break; }
+			git -C "$ROOT" rev-parse --verify -q "$cand" >/dev/null && { BASE="$cand"; break; }
 		done
 	fi
 	[ -n "$BASE" ] || { echo "ERROR: no origin/main or main to diff against; pass --base <ref>" >&2; exit 2; }
-	mb="$(git merge-base "$BASE" HEAD)" || { echo "ERROR: no merge-base of '$BASE' and HEAD" >&2; exit 2; }
+	mb="$(git -C "$ROOT" merge-base "$BASE" HEAD)" || { echo "ERROR: no merge-base of '$BASE' and HEAD" >&2; exit 2; }
 	while IFS= read -r line; do
 		[ -n "$line" ] && PATHS+=("$line")
-	done < <({ git diff --name-only --no-renames "$mb"; git ls-files --others --exclude-standard; } | sort -u)
+	done < <({ git -C "$ROOT" diff --name-only --no-renames "$mb"; git -C "$ROOT" ls-files --others --exclude-standard; } | sort -u)
 	[ "$EXPLAIN" = 1 ] && echo "SCOPE base: $BASE (merge-base ${mb:0:10}), ${#PATHS[@]} changed paths incl. working tree" >&2
 fi
 

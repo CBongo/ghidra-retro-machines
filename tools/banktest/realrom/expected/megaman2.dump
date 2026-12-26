@@ -181,21 +181,21 @@ REALROM sample.note ca12 [NesBankingAnalyzer] Bank value is RESTORED here, not r
 REALROM sample.note cb4d [CopyLoopAnalyzer] copy-shaped loop RAM:0008 -> RAM:03b8 (32 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note cb60 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at cb13 from write-through bank shadow 0029 -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across control flow cb15..cb5f -- the save/restore idiom. The bank after this call is whatever 0029 held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.note d0c3 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at d0c1 from write-through bank shadow 0029 -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it -- the save/restore idiom. The bank after this call is whatever 0029 held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
-REALROM sample.symbol 92e4 switch USER_DEFINED primary=false
+REALROM sample.symbol 92e4 switch USER_DEFINED primary=true
 REALROM sample.symbol cff0 NMI IMPORTED primary=true
-REALROM sample.symbol e6b5 case_10 USER_DEFINED primary=false
-REALROM sample.symbol edd8 case_2 USER_DEFINED primary=false
-REALROM sample.symbol edf1 case_3 USER_DEFINED primary=false
-REALROM sample.symbol ee0a case_4 USER_DEFINED primary=false
-REALROM sample.symbol ee23 case_5 USER_DEFINED primary=false
+REALROM sample.symbol e6b5 case_10 USER_DEFINED primary=true
+REALROM sample.symbol edd8 case_2 USER_DEFINED primary=true
+REALROM sample.symbol edf1 case_3 USER_DEFINED primary=true
+REALROM sample.symbol ee0a case_4 USER_DEFINED primary=true
+REALROM sample.symbol ee23 case_5 USER_DEFINED primary=true
 REALROM sample.symbol ee23 case_6 USER_DEFINED primary=false
-REALROM sample.symbol ee7c case_7 USER_DEFINED primary=false
+REALROM sample.symbol ee7c case_7 USER_DEFINED primary=true
 REALROM sample.symbol eeb5 case_11 USER_DEFINED primary=false
 REALROM sample.symbol eeb5 case_12 USER_DEFINED primary=false
 REALROM sample.symbol eeb5 case_13 USER_DEFINED primary=false
-REALROM sample.symbol eeb5 case_8 USER_DEFINED primary=false
+REALROM sample.symbol eeb5 case_8 USER_DEFINED primary=true
 REALROM sample.symbol eeb5 case_9 USER_DEFINED primary=false
-REALROM sample.symbol efaf case_1 USER_DEFINED primary=false
+REALROM sample.symbol efaf case_1 USER_DEFINED primary=true
 REALROM sample.symbol efb3 case_0 USER_DEFINED primary=false
 REALROM sample.symbol ffe0 IRQ IMPORTED primary=false
 REALROM sample.symbol ffe0 RESET IMPORTED primary=true

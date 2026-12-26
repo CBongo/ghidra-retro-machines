@@ -311,8 +311,18 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			AutoAnalysisManager.getAnalysisManager(program)
 					.scheduleOneTimeAnalysis(new StockResolvedPass(this), set);
 		}
+		boundLocations(program, set, locations, Long.MAX_VALUE, monitor, log);
+		return true;
+	}
+
+	/**
+	 * The body of {@link #added}, shared with {@link UnseenSwitchPass}. Another such pass follows
+	 * only while fewer than {@code unseenBefore} switches are left unseen.
+	 */
+	private void boundLocations(Program program, AddressSetView set, List<Address> locations,
+			long unseenBefore, TaskMonitor monitor, MessageLog log) throws CancelledException {
 		if (locations.isEmpty()) {
-			return true;
+			return;
 		}
 
 		Set<Function> functions = new LinkedHashSet<>();
@@ -348,6 +358,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		int bounded = boundFunctions(program, functions, monitor, log);
 		if (bounded > 0) {
 			AnalyzerLog.info(this, "bounded " + bounded + " jump table(s)");
+			scheduleUnseen(program, locations, unseenBefore);
 		}
 		// grm-vzp2: stock switch analysis runs on this same set next, and may clear our arrays.
 		if (!laidArrays.isEmpty() && !relayPending) {
@@ -355,7 +366,63 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			AutoAnalysisManager.getAnalysisManager(program)
 					.scheduleOneTimeAnalysis(new StockClobberRelay(this), set);
 		}
-		return true;
+	}
+
+	/**
+	 * grm-i5c7: queues an {@link UnseenSwitchPass} for those of {@code locations} that no decompile
+	 * of ours has returned a table for. Called only after a pass that bounded something: that is
+	 * what puts new code, and so new functions, between this pass and stock's. A switch pinned by
+	 * references is bounded again on every decompile, so "bounded something" alone would never
+	 * end: the number of unseen switches has to fall below {@code unseenBefore} each time.
+	 */
+	private void scheduleUnseen(Program program, List<Address> locations, long unseenBefore) {
+		Set<Address> seen = SWITCHES_SEEN.computeIfAbsent(program, p -> new HashSet<>());
+		AddressSet unseen = unseen(seen, locations, unseenBefore);
+		if (!unseen.isEmpty()) {
+			AutoAnalysisManager.getAnalysisManager(program)
+					.scheduleOneTimeAnalysis(new UnseenSwitchPass(this), unseen);
+		}
+	}
+
+	/** Those of {@code locations} not in {@code seen}, or none unless they are fewer than {@code before}. */
+	static AddressSet unseen(Set<Address> seen, List<Address> locations, long before) {
+		AddressSet unseen = new AddressSet();
+		for (Address location : locations) {
+			if (!seen.contains(location)) {
+				unseen.add(location);
+			}
+		}
+		return unseen.getNumAddresses() < before ? unseen : new AddressSet();
+	}
+
+	/**
+	 * grm-i5c7: a second look, right before stock switch analysis, at the switches our first
+	 * decompile returned no table for. Stock works through the same set after us, but the code our
+	 * bounds uncovered is analyzed in between, and a function made there can show stock a switch we
+	 * could not see. Archon's $4C34 decompiled to a stub for us; by stock's turn it was two
+	 * functions with an unbounded switch each, and stock takes functions in the order of an
+	 * identity-hashed set, so which over-read landed first differed from run to run. This runs at
+	 * {@link JumpTableBoundAnalyzer}'s own priority, so after everything that was queued ahead of
+	 * stock. Like {@link StockClobberRelay}, never discovered as an analyzer of its own.
+	 */
+	private static final class UnseenSwitchPass extends AbstractAnalyzer {
+		private final JumpTableBoundAnalyzer owner;
+
+		UnseenSwitchPass(JumpTableBoundAnalyzer owner) {
+			super(NAME + " (unseen)", "Bounds switches that only decompile once the code around " +
+				"them is analyzed (grm-i5c7).", AnalyzerType.INSTRUCTION_ANALYZER);
+			this.owner = owner;
+			setPriority(AnalysisPriority.CODE_ANALYSIS.before());
+		}
+
+		@Override
+		public boolean added(Program program, AddressSetView set, TaskMonitor monitor,
+				MessageLog log) throws CancelledException {
+			owner.boundLocations(program, set,
+				owner.findComputedJumpLocations(program.getListing(), set, monitor),
+				set.getNumAddresses(), monitor, log);
+			return true;
+		}
 	}
 
 	/**

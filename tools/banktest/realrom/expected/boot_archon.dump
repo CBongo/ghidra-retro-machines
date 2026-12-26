@@ -34,21 +34,21 @@ REALROM block PRG_A000 a000-bfff overlay=false file=true
 REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 26
-REALROM count instructions 8942
-REALROM count functions 301
+REALROM count instructions 8929
+REALROM count functions 297
 REALROM count loaded.bytes 58370
-REALROM count loaded.undefinedBytes 38581
+REALROM count loaded.undefinedBytes 38606
 REALROM count hardware.refs.D0xx 57
 REALROM count hardware.refs.D2xx 76
 REALROM count hardware.refs.D3xx 19
 REALROM count hardware.refs.D4xx 27
 REALROM count hardware.refs.D7xx 1
 REALROM count bankComments 0
-REALROM count errors 10
+REALROM count errors 1
 REALROM count warnings 0
 REALROM count notes 20
 REALROM count atariText 7
-REALROM count symbols 210
+REALROM count symbols 218
 REALROM sample.entry 17e4 entry
 REALROM sample.entry 32ec start
 REALROM sample.entry 35ad VVBLKD_handler
@@ -98,16 +98,7 @@ REALROM sample.entry e477 COLDSV
 REALROM sample.entry e47a RBLOKV
 REALROM sample.entry e47d CSOPIV
 REALROM sample.entry ebec CDTMA1_handler
-REALROM sample.error 0604 [Bad Instruction] Unable to resolve constructor at 0604
-REALROM sample.error 067b [Bad Instruction] Unable to resolve constructor at 067b
-REALROM sample.error 1f8c [Bad Instruction] Unable to resolve constructor at 1f8c
-REALROM sample.error 2d20 [Bad Instruction] Unable to resolve constructor at 2d20
 REALROM sample.error 3a64 [Bad Instruction] Unable to resolve constructor at 3a64 (flow from 3a63)
-REALROM sample.error 4c21 [Bad Instruction] Unable to resolve constructor at 4c21
-REALROM sample.error 4cc7 [Bad Instruction] Failed to disassemble at 4cc7 due to conflicting data at 4cc7 (flow from 4bcf)
-REALROM sample.error 4d16 [Bad Instruction] Failed to disassemble at 4d16 due to conflicting data at 4d16 (flow from 4bc9)
-REALROM sample.error 6868 [Bad Instruction] Unable to resolve constructor at 6868
-REALROM sample.error fea9 [Bad Instruction] Unable to resolve constructor at fea9
 REALROM sample.note 031a [CopyLoopAnalyzer] run-from-elsewhere copy of RAM:f0e3; initialized in place as COPY_031a
 REALROM sample.note 0486 [Boot stage] stage 1: code read from the disk, at $0486 (37 sectors read so far)
 REALROM sample.note 17e4 [Boot stage] stage 2: code written by the program, at $17E4 (277 sectors read so far)
@@ -157,15 +148,23 @@ REALROM sample.symbol 491b case_3 USER_DEFINED primary=true
 REALROM sample.symbol 4a6a case_2 USER_DEFINED primary=true
 REALROM sample.symbol 4a6b case_1 USER_DEFINED primary=true
 REALROM sample.symbol 4afa case_0 USER_DEFINED primary=false
-REALROM sample.symbol 4ca1 switch USER_DEFINED primary=false
-REALROM sample.symbol 4cbf case_0 USER_DEFINED primary=false
-REALROM sample.symbol 4d0e case_1 USER_DEFINED primary=false
-REALROM sample.symbol 4d39 case_2 USER_DEFINED primary=false
-REALROM sample.symbol 4d45 case_3 USER_DEFINED primary=false
-REALROM sample.symbol 4da2 case_5 USER_DEFINED primary=false
-REALROM sample.symbol 4eee case_6 USER_DEFINED primary=false
-REALROM sample.symbol 4f35 case_4 USER_DEFINED primary=false
-REALROM sample.symbol 50b6 case_7 USER_DEFINED primary=false
+REALROM sample.symbol 4ba6 switch USER_DEFINED primary=true
+REALROM sample.symbol 4bb7 case_6 USER_DEFINED primary=true
+REALROM sample.symbol 4bbd case_5 USER_DEFINED primary=true
+REALROM sample.symbol 4bc0 case_4 USER_DEFINED primary=true
+REALROM sample.symbol 4bc6 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 4bcc case_3 USER_DEFINED primary=true
+REALROM sample.symbol 4bd2 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 4bd3 case_1 USER_DEFINED primary=true
+REALROM sample.symbol 4ca1 switch USER_DEFINED primary=true
+REALROM sample.symbol 4cbf case_0 USER_DEFINED primary=true
+REALROM sample.symbol 4d0e case_1 USER_DEFINED primary=true
+REALROM sample.symbol 4d39 case_2 USER_DEFINED primary=true
+REALROM sample.symbol 4d45 case_3 USER_DEFINED primary=true
+REALROM sample.symbol 4da2 case_5 USER_DEFINED primary=true
+REALROM sample.symbol 4eee case_6 USER_DEFINED primary=true
+REALROM sample.symbol 4f35 case_4 USER_DEFINED primary=true
+REALROM sample.symbol 50b6 case_7 USER_DEFINED primary=true
 REALROM sample.symbol d800 AFP IMPORTED primary=true
 REALROM sample.symbol d8e6 FASC IMPORTED primary=true
 REALROM sample.symbol d9aa IFP IMPORTED primary=true
@@ -173,13 +172,5 @@ REALROM sample.symbol d9d2 FPI IMPORTED primary=true
 REALROM sample.symbol da44 ZFR0 IMPORTED primary=true
 REALROM sample.symbol da46 ZF1 IMPORTED primary=true
 REALROM sample.symbol da60 FSUB IMPORTED primary=true
-REALROM sample.symbol da66 FADD IMPORTED primary=true
-REALROM sample.symbol dadb FMUL IMPORTED primary=true
-REALROM sample.symbol db28 FDIV IMPORTED primary=true
-REALROM sample.symbol dd40 PLYEVL IMPORTED primary=true
-REALROM sample.symbol dd89 FLD0R IMPORTED primary=true
-REALROM sample.symbol dd8d FLD0P IMPORTED primary=true
-REALROM sample.symbol dd98 FLD1R IMPORTED primary=true
-REALROM sample.symbol dd9c PLD1P IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 72
+REALROM sample.symbol.truncated 40 of 80
 === REALROM END ===

@@ -472,6 +472,22 @@ public class JumpTableBoundProgramTest extends AbstractBundledLanguageTest {
 		inTx(program, "relay again", () -> assertEquals(0, analyzer.relayCleared(program)));
 	}
 
+	/** grm-i5c7: the second look at switches without a table repeats only while it makes progress;
+	 *  a switch pinned by references is bounded again every time and must not keep it going. */
+	@Test
+	public void secondLookEndsWhenNoFurtherSwitchIsSeen() throws Exception {
+		buildProgram(TABLE, false);
+		Address a = addr(0x8000);
+		Address b = addr(0x8010);
+		java.util.List<Address> both = java.util.List.of(a, b);
+		assertEquals(2, JumpTableBoundAnalyzer.unseen(java.util.Set.of(), both, Long.MAX_VALUE)
+				.getNumAddresses());
+		assertEquals(new AddressSet(b),
+			JumpTableBoundAnalyzer.unseen(java.util.Set.of(a), both, 2));
+		assertTrue(JumpTableBoundAnalyzer.unseen(java.util.Set.of(a), both, 1).isEmpty());
+		assertTrue(JumpTableBoundAnalyzer.unseen(java.util.Set.of(a, b), both, 2).isEmpty());
+	}
+
 	/** grm-k50b negative: no guard, but a zero word after the 8 real entries stops the
 	 *  decompiler's recovery there anyway. The 8 cases are right, but nothing proves it, so
 	 *  no array: the stop is the zero word's, not a guard's. */
