@@ -11,6 +11,7 @@ hardcoded.
 | Question | Tool |
 |---|---|
 | What is at address X: owning function, comment, refs in and out, what flow disassembled it | `banktest/bankprobe/SiteStateProbe.java` (`GRM_SITES`); on a kept project, pyghidra-mcp (`ghidra-mcp/`) |
+| Which instructions exist only because a descriptor symbol set is on (names taken for code; candidates for `kind: variable`) | `banktest/symbol-set-code.sh --loader NAME --sets A,B FILE...` (grm-7y4n) |
 | Every symbol and namespace at a site | `banktest/probe/SymbolNamespaceProbe.java` |
 | How did disassembly reach a site (was it only a phantom seed?) | `banktest/probe/ReachProbe.java` |
 | Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/bankprobe/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |

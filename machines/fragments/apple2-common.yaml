@@ -252,7 +252,7 @@ symbols:
     inline:
       - { addr: 0x03F0, name: BRKV, kind: vector, comment: "Monitor BRK handler vector (page 3)" }
       - { addr: 0x03F2, name: SOFTEV, kind: vector, comment: "reset (soft entry) vector; valid when PWREDUP = SOFTEV high byte EOR $A5" }
-      - { addr: 0x03F4, name: PWREDUP, kind: label, comment: "power-up byte: SOFTEV+1 EOR $A5 when the reset vector is valid" }
+      - { addr: 0x03F4, name: PWREDUP, kind: variable, comment: "power-up byte: SOFTEV+1 EOR $A5 when the reset vector is valid" }
       - { addr: 0x03F5, name: AMPERV, kind: label, comment: "JMP for the Applesoft & command" }
       - { addr: 0x03F8, name: USRADR, kind: label, comment: "JMP for the Monitor Ctrl-Y command" }
       - { addr: 0x03FB, name: NMI_JMP, kind: label, comment: "JMP for NMI" }

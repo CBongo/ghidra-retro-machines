@@ -3,6 +3,8 @@
 Usage: python -I tools/recon/ti99/diskfiles.py [--summary] [--match REGEX] [--extract DIR] DIR_OR_IMAGE...
   --match    only images whose name matches (case ignored)
   --summary  count kinds, load addresses and object tags instead of listing files
+  --absolute LO-HI  only object files with an absolute load address (tag 9) in this range, hex; the
+             addresses are listed (grm-7y4n: which programs fill the console's scratchpad)
   --extract  write the images and object files, each in a TIFILES container, to DIR/<disk number>/<name>
 
 Reads sector dumps only (256-byte sectors, "DSK" at offset 13). Volume block: sector 0. File index:
@@ -131,6 +133,7 @@ def main():
     ap.add_argument("--match", type=lambda s: re.compile(s, re.I))
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--extract", metavar="DIR")
+    ap.add_argument("--absolute", metavar="LO-HI", type=lambda s: [int(x, 16) for x in s.split("-")])
     a = ap.parse_args()
     count = Counter()
     for where, img in images(a.paths, a.match):
@@ -142,6 +145,12 @@ def main():
             print(where)
         for name, flags, reclen, data, note in files(img):
             k, text = kind(flags, reclen, data)
+            if a.absolute:
+                at = [f[1] for f in tags(data)[0] if f[0] == "9"] if k == "object" else []
+                at = sorted({x for x in at if a.absolute[0] <= x <= a.absolute[1]})
+                if not at:
+                    continue
+                text += " absolute " + " ".join("%04X" % x for x in at)
             if a.extract and k in ("image", "object") and not note:
                 out = os.path.join(a.extract, "%04d" % count["disks"])
                 os.makedirs(out, exist_ok=True)

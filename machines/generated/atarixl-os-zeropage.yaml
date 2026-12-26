@@ -6,12 +6,12 @@
 # Changes: this is an altered version. Converted to YAML; constants dropped; shadow
 # registers and one address (PTRIG6) added or corrected by the generator.
 entries:
-  - { addr: 0x0000, name: LNFLG, kind: label, comment: "1-byte LNBUG flag (0 = not LNBUG)" }
-  - { addr: 0x0001, name: NGFLAG, kind: label, comment: "1-byte memory status (0 = failure)" }
-  - { addr: 0x0007, name: CMCMD, kind: label, comment: "1-byte command communications" }
-  - { addr: 0x001C, name: ABUFPT, kind: label, comment: "4-byte ACMI buffer pointer area" }
-  - { addr: 0x0036, name: LTEMP, kind: label, comment: "2-byte loader temporary" }
-  - { addr: 0x004A, name: ZCHAIN, kind: label, comment: "2-byte handler linkage chain pointer" }
-  - { addr: 0x0060, name: FKDEF, kind: label, comment: "2-byte function key definition table" }
-  - { addr: 0x0062, name: PALNTS, kind: label, comment: "1-byte PAL/NTSC indicator (0 = NTSC)" }
-  - { addr: 0x0079, name: KEYDEF, kind: label, comment: "2-byte key definition table address" }
+  - { addr: 0x0000, name: LNFLG, kind: variable, comment: "1-byte LNBUG flag (0 = not LNBUG)" }
+  - { addr: 0x0001, name: NGFLAG, kind: variable, comment: "1-byte memory status (0 = failure)" }
+  - { addr: 0x0007, name: CMCMD, kind: variable, comment: "1-byte command communications" }
+  - { addr: 0x001C, name: ABUFPT, kind: variable, comment: "4-byte ACMI buffer pointer area" }
+  - { addr: 0x0036, name: LTEMP, kind: variable, comment: "2-byte loader temporary" }
+  - { addr: 0x004A, name: ZCHAIN, kind: variable, comment: "2-byte handler linkage chain pointer" }
+  - { addr: 0x0060, name: FKDEF, kind: variable, comment: "2-byte function key definition table" }
+  - { addr: 0x0062, name: PALNTS, kind: variable, comment: "1-byte PAL/NTSC indicator (0 = NTSC)" }
+  - { addr: 0x0079, name: KEYDEF, kind: variable, comment: "2-byte key definition table address" }

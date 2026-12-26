@@ -20,10 +20,12 @@ the URL, commit, license and the NOTICE text, as Apache-2.0 section 4(d) asks.
 
 Sets written (default in machines/fragments/apple2-common.yaml):
     apple2-monitor-rom.yaml    F8-ROM entry points $F800-$FFFF       kind: entry   default on
-    apple2-monitor-zp.yaml     F8-ROM zero page $20-$4F              kind: label   default off
+    apple2-monitor-zp.yaml     F8-ROM zero page $20-$4F              kind: variable  default off
     apple2-applesoft-rom.yaml  Applesoft ROM routines $D000-$F7FF    kind: entry   default off
-    apple2-applesoft-zp.yaml   Applesoft zero page                   kind: label   default off
-    apple2-dos33.yaml          DOS 3.3 vectors, RWTS block           kind: label   default on
+    apple2-applesoft-zp.yaml   Applesoft zero page                   kind: variable, or label
+                               where code is (ZP_CODE)                        default off
+    apple2-dos33.yaml          DOS 3.3 vectors, RWTS block           kind: label, or variable
+                               for the data (DOS_CODE)                        default on
     apple2-prodos8.yaml        ProDOS 8 global page $BF00-$BFFF      kind: label   default on
     apple2-diskii-slot6.yaml   Disk II slot-6 soft switches $C0E0-$C0EF  kind: label  default on
     apple2gs-io.yaml           IIgs-only registers $C021-$C06F       kind: label   IIgs descriptor only
@@ -60,12 +62,25 @@ NOTICE = (
 DATA_NAMES = {"MON_VERSION", "MON_ZIDBYTE", "MON_ZIDBYTE2", "MON_RTBL", "MON_TEXT2COPY",
               "BAS_QUARTER"}
 
+# RAM names are `variable`: a byte of data goes under the label where memory has contents, or Ghidra
+# tries it as code (grm-oidi, grm-7y4n). These hold code, so they stay plain labels: in zero page the
+# USR and function JMPs and the CHRGET routine (TXTPTR is the operand inside it), and DOS's JMPs in
+# page 3 and its RWTS entry.
+ZP_CODE = [(0x000A, 0x000C), (0x0090, 0x0092), (0x00B1, 0x00C8)]
+DOS_CODE = [(0x03D0, 0x03FF), (0xB7B5, 0xB7B5)]
+
 # NAME @ $ADDR [LEN] ;comment    (also accepts decimal addr). '=', '<', '>' lines and
 # '@ erase' are constants/directives, not locations.
 LINE = re.compile(
     r"^(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s+@\s+(?P<addr>\$[0-9A-Fa-f]+|\d+)"
     r"(?:\s+(?P<len>\$[0-9A-Fa-f]+|\d+))?\s*(?:;(?P<comment>.*))?$"
 )
+
+
+def ram_kind(entries, code):
+    """The entries with kind `variable`, but for those in the `code` ranges."""
+    return [(a, n, k if any(lo <= a <= hi for lo, hi in code) else "variable", c)
+            for a, n, k, c in entries]
 
 
 def num(text):
@@ -225,13 +240,13 @@ def main():
     sets = [
         ("apple2-monitor-rom.yaml", build(mon, "entry", lambda a: a >= 0xF800),
          ["F8-ROM.sym65"], "Apple II Monitor ROM entry points"),
-        ("apple2-monitor-zp.yaml", build(mon, "label", lambda a: a < 0x100),
+        ("apple2-monitor-zp.yaml", ram_kind(build(mon, "label", lambda a: a < 0x100), ZP_CODE),
          ["F8-ROM.sym65"], "Apple II Monitor zero page"),
         ("apple2-applesoft-rom.yaml", build(bas, "entry", lambda a: a >= 0xD000),
          ["Applesoft.sym65"], "Applesoft ROM routines"),
-        ("apple2-applesoft-zp.yaml", build(bas, "label", lambda a: a < 0x100),
+        ("apple2-applesoft-zp.yaml", ram_kind(build(bas, "label", lambda a: a < 0x100), ZP_CODE),
          ["Applesoft.sym65"], "Applesoft zero page"),
-        ("apple2-dos33.yaml", build(dos, "label", lambda a: True),
+        ("apple2-dos33.yaml", ram_kind(build(dos, "label", lambda a: True), DOS_CODE),
          ["DOS33.sym65"], "DOS 3.3 page-3 vectors and RWTS"),
         ("apple2-prodos8.yaml", build(p8, "label", lambda a: True),
          ["ProDOS8.sym65"], "ProDOS 8 system global page"),

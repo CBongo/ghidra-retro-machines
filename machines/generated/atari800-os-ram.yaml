@@ -7,8 +7,8 @@
 # registers and one address (PTRIG6) added or corrected by the generator.
 entries:
   - { addr: 0x0247, name: LINBUF, kind: label, comment: "CHAR LINE BUFFER" }
-  - { addr: 0x0288, name: CSTAT, kind: label, comment: "cassette status register" }
-  - { addr: 0x029C, name: TMPX1, kind: label, comment: "1-byte temporary register" }
-  - { addr: 0x02BD, name: HOLD5, kind: label, comment: "temporary cell used in DRAW only" }
-  - { addr: 0x030E, name: ADDCOR, kind: label, comment: "ADDITION CORRECTION" }
-  - { addr: 0x0314, name: TEMP2, kind: label, comment: "TEMPORARY STORAGE REGISTER" }
+  - { addr: 0x0288, name: CSTAT, kind: variable, comment: "cassette status register" }
+  - { addr: 0x029C, name: TMPX1, kind: variable, comment: "1-byte temporary register" }
+  - { addr: 0x02BD, name: HOLD5, kind: variable, comment: "temporary cell used in DRAW only" }
+  - { addr: 0x030E, name: ADDCOR, kind: variable, comment: "ADDITION CORRECTION" }
+  - { addr: 0x0314, name: TEMP2, kind: variable, comment: "TEMPORARY STORAGE REGISTER" }

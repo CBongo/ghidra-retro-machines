@@ -22,6 +22,8 @@ machines/fragments/atarixl-portb.yaml):
     atari-fp-ram                              $00D4-$00FF, $057E-$05FF floating point        off
     atari-basic-zeropage                      $0080-$00D3                                    off
 
+The RAM names are kind: variable, or label where programs put code (CODE_PLACES).
+
 Hardware registers, the DCB and the IOCBs are not generated: the descriptors' ATARI_* types name them.
 """
 import re
@@ -47,6 +49,11 @@ FIXES = {"PTRIG6": 0x0282}
 # Comments that need the line before them, or repeat what this script adds.
 COMMENTS = {"HOLD5": "temporary cell used in DRAW only",
             "POKMSK": "system mask for POKEY IRQ enable"}
+# RAM names that stay plain labels. The rest are `variable`: a byte of data goes under the label where
+# memory has contents, or Ghidra tries it as code (grm-oidi, grm-7y4n). Programs put code in these: the
+# 400/800's line buffer, the printer and cassette buffers, and the floating point work space in page 5
+# (Inertia Player's boot stage starts at LBUFF, $0580).
+CODE_PLACES = [(0x0247, 0x0247), (0x03C0, 0x03FF), (0x057E, 0x05FF)]
 # Tables of addresses, not code.
 TABLES = {"EDITRV", "SCRENV", "KEYBDV", "PRINTV", "CASETV", "VCTABL", "GPDVV"}
 # Not tagged, but the XL/XE OS has PUPDIV at the same address.
@@ -95,6 +102,12 @@ def parse(path):
     return out
 
 
+def ram_kind(addr, os_):
+    code = any(lo <= addr <= hi for lo, hi in CODE_PLACES)
+    # The XL/XE OS has variables, not buffers, at $0247 and $03E8-$03FC.
+    return "label" if code and (os_ != "atarixl" or addr >= 0x57E) else "variable"
+
+
 def hand_written(fragment):
     """Addresses the fragment's own symbols already name."""
     text = fragment.read_text(encoding="utf-8")
@@ -130,13 +143,14 @@ def main():
     labels = parse(Path(args[2]))
     taken = hand_written(repo / "machines" / "fragments" / "atari8-common.yaml")
 
-    def emit(suffix, title, wanted, kind="label", per_os=True):
+    def emit(suffix, title, wanted, kind=None, per_os=True):
         shared = set()
         for which in ("", "atari800", "atarixl") if per_os else ("",):
             seen = {}
             for addr, name, os_, comment in labels:
                 if (os_ == which or not per_os) and wanted(addr) and addr not in taken | shared and addr not in seen:
-                    seen[addr] = (addr, name, "label" if name in TABLES else kind, comment)
+                    seen[addr] = (addr, name, "label" if name in TABLES
+                                  else kind or ram_kind(addr, os_), comment)
             if which == "":
                 shared = set(seen)
             if seen:

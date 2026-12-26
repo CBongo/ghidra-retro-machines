@@ -6,27 +6,27 @@
 # Changes: this is an altered version. Converted to YAML; constants dropped; shadow
 # registers and one address (PTRIG6) added or corrected by the generator.
 entries:
-  - { addr: 0x00D4, name: FR0, kind: label, comment: "6-byte register 0" }
-  - { addr: 0x00D5, name: FR0M, kind: label, comment: "5-byte register 0 mantissa" }
-  - { addr: 0x00D9, name: QTEMP, kind: label, comment: "1-byte temporary" }
-  - { addr: 0x00DA, name: FRE, kind: label, comment: "6-byte (internal) register E" }
-  - { addr: 0x00E0, name: FR1, kind: label, comment: "FP REG1" }
-  - { addr: 0x00E1, name: FR1M, kind: label, comment: "5-byte register 1 mantissa" }
-  - { addr: 0x00E6, name: FR2, kind: label, comment: "6-byte (internal) register 2" }
-  - { addr: 0x00EC, name: FRX, kind: label, comment: "1-byte temporary" }
-  - { addr: 0x00ED, name: EEXP, kind: label, comment: "VALUE OF E" }
-  - { addr: 0x00EE, name: FRSIGN, kind: label, comment: "1-byte floating point sign" }
-  - { addr: 0x00EF, name: PLYCNT, kind: label, comment: "1-byte polynomial degree" }
-  - { addr: 0x00F0, name: SGNFLG, kind: label, comment: "1-byte sign flag" }
-  - { addr: 0x00F1, name: XFMFLG, kind: label, comment: "1-byte transform flag" }
-  - { addr: 0x00F2, name: CIX, kind: label, comment: "CURRENT INPUT INDEX" }
-  - { addr: 0x00F3, name: INBUFF, kind: label, comment: "POINTS TO USER'S LINE INPUT BUFFER" }
-  - { addr: 0x00F5, name: ZTEMP1, kind: label, comment: "2-byte temporary" }
-  - { addr: 0x00F7, name: ZTEMP4, kind: label, comment: "2-byte temporary" }
-  - { addr: 0x00F9, name: ZTEMP3, kind: label, comment: "2-byte temporary" }
-  - { addr: 0x00FB, name: RADFLG, kind: label, comment: "0=RADIANS, 6=DEGREES" }
-  - { addr: 0x00FC, name: FLPTR, kind: label, comment: "2-byte floating point number pointer" }
-  - { addr: 0x00FE, name: FPTR2, kind: label, comment: "2-byte floating point number pointer" }
+  - { addr: 0x00D4, name: FR0, kind: variable, comment: "6-byte register 0" }
+  - { addr: 0x00D5, name: FR0M, kind: variable, comment: "5-byte register 0 mantissa" }
+  - { addr: 0x00D9, name: QTEMP, kind: variable, comment: "1-byte temporary" }
+  - { addr: 0x00DA, name: FRE, kind: variable, comment: "6-byte (internal) register E" }
+  - { addr: 0x00E0, name: FR1, kind: variable, comment: "FP REG1" }
+  - { addr: 0x00E1, name: FR1M, kind: variable, comment: "5-byte register 1 mantissa" }
+  - { addr: 0x00E6, name: FR2, kind: variable, comment: "6-byte (internal) register 2" }
+  - { addr: 0x00EC, name: FRX, kind: variable, comment: "1-byte temporary" }
+  - { addr: 0x00ED, name: EEXP, kind: variable, comment: "VALUE OF E" }
+  - { addr: 0x00EE, name: FRSIGN, kind: variable, comment: "1-byte floating point sign" }
+  - { addr: 0x00EF, name: PLYCNT, kind: variable, comment: "1-byte polynomial degree" }
+  - { addr: 0x00F0, name: SGNFLG, kind: variable, comment: "1-byte sign flag" }
+  - { addr: 0x00F1, name: XFMFLG, kind: variable, comment: "1-byte transform flag" }
+  - { addr: 0x00F2, name: CIX, kind: variable, comment: "CURRENT INPUT INDEX" }
+  - { addr: 0x00F3, name: INBUFF, kind: variable, comment: "POINTS TO USER'S LINE INPUT BUFFER" }
+  - { addr: 0x00F5, name: ZTEMP1, kind: variable, comment: "2-byte temporary" }
+  - { addr: 0x00F7, name: ZTEMP4, kind: variable, comment: "2-byte temporary" }
+  - { addr: 0x00F9, name: ZTEMP3, kind: variable, comment: "2-byte temporary" }
+  - { addr: 0x00FB, name: RADFLG, kind: variable, comment: "0=RADIANS, 6=DEGREES" }
+  - { addr: 0x00FC, name: FLPTR, kind: variable, comment: "2-byte floating point number pointer" }
+  - { addr: 0x00FE, name: FPTR2, kind: variable, comment: "2-byte floating point number pointer" }
   - { addr: 0x057E, name: LBPR1, kind: label, comment: "LBUFF PREFIX 1" }
   - { addr: 0x057F, name: LBPR2, kind: label, comment: "LBUFF PREFIX 2" }
   - { addr: 0x0580, name: LBUFF, kind: label, comment: "128-byte line buffer" }
