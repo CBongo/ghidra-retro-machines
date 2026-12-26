@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -705,6 +706,13 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		 * w_ff2's samples, most of its 285s.
 		 */
 		private final Map<Address, List<Provisional>> exitProvisional = new HashMap<>();
+		/**
+		 * The newest provisional result of each target, for reuse while it holds (grm-949h.13); see
+		 * {@link #reusable}.
+		 */
+		private final Map<Address, Provisional> exitHeld = new HashMap<>();
+		/** Every target the current exitDp judgement has walked, itself included, or reused. */
+		private Set<Address> exitJudged = new HashSet<>();
 		/** Why each failed exit-DP judgement failed (CallSummaries only; never read by analysis). */
 		private final Map<Address, String> exitWhy = new HashMap<>();
 		/**
@@ -1744,6 +1752,9 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		 * the value it did produce, and then judged with recursion UNKNOWN (the old, sound rule).
 		 * A result that leaned on an assumption still open is held provisionally and cached only
 		 * once every assumption it leaned on has been confirmed, so a refuted guess never sticks.
+		 * Until then it is reused only where judging again would take the same course (see
+		 * {@link #reusable}): without that, each level of a ring of routines multiplied the
+		 * judgements below it (grm-949h.13, the IIgs Archiver: 504 s).
 		 */
 		private int exitDp(Address target) {
 			Integer known = exitDp.get(target);
@@ -1764,7 +1775,18 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				}
 				return v;
 			}
+			Provisional held = reusable(target);
+			if (held != null) {
+				exitLeaned.addAll(held.leaned);
+				exitJudged.addAll(held.judged);
+				restore(exitKinds, target, held.kinds);
+				restore(exitPurge, target, held.purge);
+				return held.dp;
+			}
 			Set<Address> outerLeaned = exitLeaned;
+			Set<Address> outerJudged = exitJudged;
+			exitJudged = new HashSet<>();
+			exitJudged.add(target);
 			int result = UNKNOWN;
 			Set<Address> leaned = Set.of();
 			int assume = ENTRY_DP;
@@ -1800,17 +1822,50 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			exitLeaned = outerLeaned;
+			Set<Address> judged = exitJudged;
+			exitJudged = outerJudged;
+			exitJudged.addAll(judged);
 			if (leaned.isEmpty()) {
 				exitDp.put(target, result);
+				exitHeld.remove(target);
 			}
 			else {
-				Provisional p = new Provisional(target, result, leaned);
+				Provisional p = new Provisional(target, result, leaned, judged,
+					exitKinds.get(target), exitPurge.get(target));
+				exitHeld.put(target, p);
 				for (Address a : leaned) {
 					exitProvisional.computeIfAbsent(a, k -> new ArrayList<>()).add(p);
 				}
 				exitLeaned.addAll(leaned);
 			}
 			return result;
+		}
+
+		/**
+		 * The provisional result of {@code target} that judging it again now would reproduce, or
+		 * null. It must not be dead (each assumption it leaned on is then still open with the same
+		 * value, or confirmed), and no target it judged on the way may be in progress now: that one
+		 * would answer with its assumption this time instead of being judged.
+		 */
+		private Provisional reusable(Address target) {
+			Provisional p = exitHeld.get(target);
+			if (p == null) {
+				return null;
+			}
+			if (p.dead) {
+				exitHeld.remove(target);
+				return null;
+			}
+			return Collections.disjoint(p.judged, exitInProgress) ? p : null;
+		}
+
+		private static <V> void restore(Map<Address, V> map, Address target, V value) {
+			if (value == null) {
+				map.remove(target);
+			}
+			else {
+				map.put(target, value);
+			}
 		}
 
 		/**
@@ -1929,12 +1984,21 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			final Address target;
 			final int dp;
 			final Set<Address> leaned;
+			/** Every target judged to reach this result, itself included. */
+			final Set<Address> judged;
+			/** What the judgement left in exitKinds and exitPurge; null for no entry. */
+			final Set<String> kinds;
+			final Integer purge;
 			boolean dead;
 
-			Provisional(Address target, int dp, Set<Address> leaned) {
+			Provisional(Address target, int dp, Set<Address> leaned, Set<Address> judged,
+					Set<String> kinds, Integer purge) {
 				this.target = target;
 				this.dp = dp;
 				this.leaned = leaned;
+				this.judged = judged;
+				this.kinds = kinds;
+				this.purge = purge;
 			}
 		}
 

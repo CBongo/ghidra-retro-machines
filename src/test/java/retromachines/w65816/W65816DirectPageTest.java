@@ -31,6 +31,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.lang.RegisterValue;
+import ghidra.program.model.listing.Function;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
@@ -941,6 +942,47 @@ public class W65816DirectPageTest extends AbstractProgramTest {
 		lay("0x8100", "2b 6b", "B");
 		analyzeAll();
 		assertFalse(W65816DirectPageAnalyzer.proven(program));
+	}
+
+	// ---- grm-949h.13: a provisional summary is reused, and only while it holds ----
+
+	/**
+	 * A ring of 24 routines, each calling the next one twice and the last calling the first. Every
+	 * summary leans on the first routine's, so none is final until the first is judged; judging
+	 * each again at every call would take 2^24 walks or more.
+	 */
+	@Test(timeout = 60_000)
+	public void aRingOfRoutinesIsJudgedOnce() throws Exception {
+		int n = 24;
+		for (int i = 0; i < n; i++) {
+			int next = 0x10 * ((i + 1) % n);
+			String jsr = String.format("20 %02x %02x", next & 0xff, 0x80 + (next >> 8));
+			// PHD ; TCD ; JSR next ; JSR next ; PLD ; RTS
+			lay(String.format("0x%x", 0x8000 + 0x10 * i),
+				"0b 5b " + jsr + " " + jsr + " 2b 60", "R" + i);
+		}
+		analyzeAll();
+		for (int i = 0; i < n; i++) {
+			Function f = program.getFunctionManager().getFunctionAt(addr(0x8000 + 0x10 * i));
+			assertEquals("R" + i, W65816DirectPageAnalyzer.DP_PRESERVED,
+				f.getCallingConventionName());
+		}
+	}
+
+	/**
+	 * R0 first assumes it hands back its entry DP, and is found to return $0600. R1 and R2 were
+	 * judged under that refuted assumption, so their held summaries must not be reused.
+	 */
+	@Test
+	public void aHeldSummaryIsDroppedWithTheAssumptionItLeanedOn() throws Exception {
+		lay("0x8000", "20 00 81 20 00 82 a2 00 06 da 2b 60", "R0");   // JSR R1 ; JSR R2 ; DP=$0600
+		lay("0x8100", "20 00 82 20 00 80 60", "R1");   // JSR R2 ; JSR R0 ; RTS
+		lay("0x8200", "20 00 80 60", "R2");   // JSR R0 ; RTS
+		lay("0x8300", "20 00 81 a5 3d 60", "C1");   // JSR R1 ; LDA <$3d ; RTS
+		lay("0x8400", "20 00 82 a5 3d 60", "C2");
+		analyzeAll();
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8303));
+		assertEquals(Integer.valueOf(0x600), dpAt(0x8403));
 	}
 
 	private void assertRef(long from, long to, RefType type) {
