@@ -352,6 +352,13 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 						.getFunctionAt(space.getAddress(0xEAA0)).getName());
 				assertEquals("dos_irq", d8.getFunctionManager()
 						.getFunctionAt(space.getAddress(0xFE67)).getName());
+				// The descriptor names the DOS's job queue and routines, ROM or not.
+				assertEquals("JOBS", d8.getSymbolTable().getPrimarySymbol(space.getAddress(0))
+						.getName());
+				assertTrue("a variable is data, or Ghidra tries it as code",
+					d8.getListing().getDefinedDataAt(space.getAddress(0x22A)) != null);
+				assertEquals("CHKBLK", d8.getSymbolTable()
+						.getPrimarySymbol(space.getAddress(0xF5E9)).getName());
 				// The 1581 has a 32K ROM: this file is not for it.
 				assertTrue(!d9.getMemory().getBlock("ROM").isInitialized());
 				assertTrue(log.toString(), log.toString().contains(

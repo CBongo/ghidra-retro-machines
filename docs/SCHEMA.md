@@ -128,7 +128,7 @@ descriptors, so new boards need no Java).
 | `banking.states[]` | enumerated truth table: packed context-register values → occupant per window; analyzer sets the register flow-wise on mechanism writes |
 | `banking.mechanisms[]` | configuration for the bank analyzer's **strategy** classes (the L2 code library — register-write, memory-latch, select-data, serial-shift, io-port, mode-register) |
 | `rom_images` | uninitialized block + applied symbols by default; initialized from user-supplied file via loader option or File → Add To Program |
-| `symbols[]` | labels; `kind: entry` additionally creates a function + external entry point (works on empty ROM slots) |
+| `symbols[]` | labels; `kind: entry` additionally creates a function + external entry point (works on empty ROM slots); `kind: variable` also puts a byte of undefined data under the label where memory has contents, or Ghidra tries the label as code |
 | `types[]` | `DataTypeManager` structs/enums; applied at declared addresses; `repeat_to` applies at each mirror |
 | `formats` | `Loader` opinion + header parsing + placement rule |
 

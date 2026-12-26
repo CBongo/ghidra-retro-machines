@@ -29,14 +29,16 @@ import ghidra.program.model.data.CategoryPath;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeConflictHandler;
 import ghidra.program.model.data.DataTypeManager;
-import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
+import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.FileDataTypeManager;
+import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.listing.BookmarkType;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.util.CodeUnitInsertionException;
 
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnnotationGuard;
@@ -183,6 +185,9 @@ public final class DescriptorApply {
 					program.getSymbolTable().addExternalEntryPoint(symAddr);
 					functionMarker.accept(name, symAddr);
 				}
+				else if (kind.equals("variable")) {
+					markVariable(program, symAddr);
+				}
 				if (comment != null) {
 					// AnnotationGuard.addComment (grm-mej.4): descriptor-applied comments must
 					// never clobber a USER_DEFINED one. Comments carry no SourceType, so the
@@ -204,6 +209,18 @@ public final class DescriptorApply {
 				log.appendMsg("Failed to create symbol '" + name + "' at 0x" +
 					Long.toHexString(addr) + ": " + e.getMessage());
 			}
+		}
+	}
+
+	/**
+	 * Puts one byte of undefined data at a {@code kind: variable} symbol whose memory has contents
+	 * and nothing defined there. Ghidra's EntryPointAnalyzer takes every label in such memory for a
+	 * possible routine, and a snapshot's variables often decode as one (grm-8ahd).
+	 */
+	private static void markVariable(Program program, Address at) throws CodeUnitInsertionException {
+		MemoryBlock block = program.getMemory().getBlock(at);
+		if (block != null && block.isInitialized() && program.getListing().isUndefined(at, at)) {
+			program.getListing().createData(at, Undefined1DataType.dataType);
 		}
 	}
 

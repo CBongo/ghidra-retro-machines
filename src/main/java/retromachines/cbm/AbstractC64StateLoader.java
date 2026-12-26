@@ -85,7 +85,8 @@ import retromachines.support.RomFileOption;
  *
  * <p><b>Drive Programs.</b> Each drive of the state becomes its own Program, {@code <file> (<model>
  * drive <unit>)}, e.g. {@code x.vsf (1571 drive 9)}: code a program runs on a cooperating processor
- * is a second Program of the import, as for the SNES SPC700. The memory map comes from a drive
+ * is a second Program of the import, as for the SNES SPC700. The memory map and the names of the DOS's
+ * variables and routines come from a drive
  * descriptor chosen by the decimal model number: {@code machines/cbm-drive-<model>.yaml}, compiled
  * to {@code data/machines/cbm-drive-<model>.map}. A new drive model is a new descriptor, with no
  * code change. An unknown model falls back to the 1541 map with a log warning, or to RAM alone when
@@ -885,6 +886,9 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 					text + "\nPC is in the (absent) ROM, so there is no entry point in RAM.");
 			}
 			annotateDrive(program, state, index);
+			if (!ramOnly && map.has("symbols")) {
+				applySymbolSets(program, space, map, settings, log);
+			}
 			List<C64LiveCode.Place> places = new ArrayList<>();
 			if (romRegion != null) {
 				places.add(romVector(seen, 0xFFFC, "dos_reset", "Reset"));

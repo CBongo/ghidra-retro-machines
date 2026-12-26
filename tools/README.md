@@ -251,6 +251,7 @@ Detail: `ghidra-mcp/README.md`.
 - `gensymbols/gen_c64ref_symbols.py` - c64ref to symbol YAML.
 - `gensymbols/gen_apple2_symbols.py` - 6502bench SourceGen Apple II `.sym65` (Monitor, Applesoft, DOS 3.3, ProDOS 8, Disk II slot 6) to `machines/generated/apple2-*.yaml` (grm-1.10.10).
 - `gensymbols/gen_atari8_symbols.py` - cc65 `atari.inc` to `machines/generated/atari-*.yaml`, `atari800-*` and `atarixl-*` (grm-1.11.7).
+- `gensymbols/gen_cbm_drive_symbols.py` - Commodore's 1541 DOS source to `machines/generated/cbm-drive-dos1541.yaml`: names only, addresses proven by assembling it against your ROM dump (grm-8ahd).
 - `forth/forthhex2desc.py` - ACS Forth tables to `machines/games/acs.yaml`.
 - `upstream-draft.py <bead>` - paste-ready upstream draft from a bead.
 - `java-style.py [--base REF | --all] [PATH...]` - advisory Ghidra coding-standard check on changed Java lines (grm-5tof); `--self-test` runs its fixtures.

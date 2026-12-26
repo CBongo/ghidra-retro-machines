@@ -22,3 +22,11 @@ types:
   - name: MOS6522_VIA
     kind: struct
     source: generated/pet-6522-via.yaml
+
+symbols:
+  # On by default: code sent to the drive works through the DOS's job queue and routines. The names
+  # are the same in DOS 325302-01/901229-05 (1541) and 251968-03 (1541-II).
+  - set: drive-dos
+    default: on
+    source: generated/cbm-drive-dos1541.yaml
+    provenance: "Commodore 1541 DOS 2.6 source (mist64/cbmsrc DOS_1541_05, DOS_1541C_03): addresses and historical names only, proven against the ROMs (grm-8ahd)"
