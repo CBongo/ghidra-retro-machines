@@ -81,6 +81,8 @@ public class W65816NoReturnFlagAnalyzer extends AbstractAnalyzer {
 			"(an endless main loop), and ends flow after the calls to it (grm-hf5h.27).";
 
 	static final String BOOKMARK_CATEGORY = "Non-Returning Function (proven)";
+	/** Ghidra's heuristic no-return analyzer, by its enable-option name. */
+	private static final String STOCK_NO_RETURN_DISCOVERY = "Non-Returning Functions - Discovered";
 
 	public W65816NoReturnFlagAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
@@ -96,6 +98,28 @@ public class W65816NoReturnFlagAnalyzer extends AbstractAnalyzer {
 		// (grm-hf5h.33).
 		setDefaultEnablement(true);
 		setSupportsOneTimeAnalysis();
+	}
+
+	/**
+	 * Turns off Ghidra's "Non-Returning Functions - Discovered" for this program only (bead
+	 * grm-9nxj.39, owner ruling 2026-11-18). It flags a callee no-return once three of its call
+	 * sites run into a function entry right after the call, and 65816 game code is full of
+	 * routines that call a helper and then fall into a second, separately-called entry. On the
+	 * snes-analysis rows all three of its flags were wrong (w_ff2 01818a, w_ff3 c3072d and
+	 * c381c7: each provably returns, by {@link W65816ReturnProof}), and each cut the code after
+	 * every call and made a one-JSR thunk of each call site. They cannot be cleared after the
+	 * fact: the indicator is real on the undamaged listing (6/15, 20/28, 6/6 sites), so stock
+	 * flags again whenever it re-runs. The bodies' own RTS/RTL still ends flow; a routine that
+	 * truly never returns is this analyzer's to flag. On the Apple IIgs it
+	 * flagged the Toolbox dispatcher {@code $E10000} (grm-1.10.46). Set as a program option so a
+	 * user can turn it back on, in which case {@link ProvablyReturningFlagAnalyzer} still unflags
+	 * what it can.
+	 */
+	public static void disableStockDiscovery(Program program, String loader, MessageLog log) {
+		program.getOptions(Program.ANALYSIS_PROPERTIES).setBoolean(STOCK_NO_RETURN_DISCOVERY,
+			false);
+		log.appendMsg(loader + ": " + STOCK_NO_RETURN_DISCOVERY + " off for this program (its " +
+			"call-then-fall-into-an-entry evidence misfires on 65816 code; see grm-9nxj.39)");
 	}
 
 	@Override

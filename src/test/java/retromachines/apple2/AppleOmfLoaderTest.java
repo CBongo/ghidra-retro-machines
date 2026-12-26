@@ -22,6 +22,7 @@ import ghidra.app.util.opinion.LoadSpec;
 import ghidra.app.util.opinion.Loader.ImporterSettings;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.task.TaskMonitor;
 
@@ -77,5 +78,31 @@ public class AppleOmfLoaderTest extends AbstractBundledLanguageTest {
 			assertEquals(name, BigInteger.ZERO, program.getProgramContext()
 					.getValue(program.getRegister(name), entry, false));
 		}
+	}
+
+	@Test
+	public void toolSetTableBecomesFunctions() throws Exception {
+		ProgramDB program = newBuilder("tool", "65816:LE:24:retro").getProgram();
+		MessageLog log = new MessageLog();
+		var settings = new ImporterSettings(
+			new ByteArrayProvider("TOOL099#BA0000", OmfTablesTest.toolSet()), "TOOL099", null, null,
+			false, null, new ArrayList<>(), new Object(), log, TaskMonitor.DUMMY);
+		inTxCommitOnSuccess(program, "load", () -> new AppleOmfLoader().load(program, settings));
+
+		assertFalse(log.toString(), log.toString().contains("Failed"));
+		var space = program.getAddressFactory().getDefaultAddressSpace();
+		Address startUp = space.getAddress(0x020040);
+		assertEquals("StartUp", program.getSymbolTable().getPrimarySymbol(startUp).getName());
+		assertTrue(program.getFunctionManager().getFunctionAt(startUp) != null);
+		Address field = space.getAddress(0x020008);
+		assertEquals(4, program.getListing().getDefinedDataAt(field).getLength());
+		Reference[] refs = program.getReferenceManager().getReferencesFrom(field);
+		assertEquals(Arrays.toString(refs), 1, refs.length);
+		assertEquals(startUp, refs[0].getToAddress());
+		// Ghidra's guess that the Toolbox dispatcher never returns stays off.
+		assertFalse(program.getOptions(Program.ANALYSIS_PROPERTIES)
+				.getBoolean("Non-Returning Functions - Discovered", true));
+		// The table's own bytes are not taken for a routine.
+		assertFalse(program.getSymbolTable().isExternalEntryPoint(space.getAddress(0x020000)));
 	}
 }

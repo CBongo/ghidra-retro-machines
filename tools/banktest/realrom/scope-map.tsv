@@ -27,6 +27,7 @@ tools/banktest/realrom/manifest-spc-snap.tsv	spc-snap	the .spc snapshot manifest
 tools/banktest/realrom/manifest-c64-vsf.tsv	c64-vsf	the C64 .vsf snapshot manifest (opt-in)
 tools/banktest/realrom/manifest-c64-boot.tsv	c64-boot	the C64 disk boot manifest (opt-in)
 tools/banktest/realrom/manifest-apple2.tsv	apple2	the Apple II manifest
+tools/banktest/realrom/manifest-apple2gs.tsv	apple2gs	the Apple IIgs manifest
 tools/banktest/realrom/manifest-atari8-boot.tsv	atari8-boot	the Atari disk boot manifest with an OS ROM (opt-in)
 tools/banktest/realrom/manifest-atari8.tsv	atari8	the Atari 8-bit manifest
 tools/banktest/realrom/manifest-ti99.tsv	ti99	the TI-99/4A manifest
@@ -42,11 +43,11 @@ tools/banktest/dump/W65816WidthDump.java	snes-analysis	the 65816 width-census du
 tools/banktest/dump/SpcAnalysisRealRomDump.java	snes-spc-analysis	the SPC700 analysis dump script
 tools/banktest/dump/SpcSnapRealRomDump.java	spc-snap	the .spc snapshot dump script
 tools/banktest/dump/C64VsfRealRomDump.java	c64-vsf c64-boot	the C64 .vsf snapshot dump script
-tools/banktest/dump/Apple2RealRomDump.java	apple2	the Apple II dump script
+tools/banktest/dump/Apple2RealRomDump.java	apple2 apple2gs	the Apple II dump script
 tools/banktest/dump/AtariRealRomDump.java	atari8 atari8-boot	the Atari 8-bit dump script
 tools/banktest/dump/TiRealRomDump.java	ti99	the TI-99/4A dump script
 tools/banktest/dump/TiGromRealRomDump.java	ti99-grom	the TI-99/4A GROM dump script
-tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 atari8 ti99 ti99-grom	container-member extractor (D64, .atr, .zip and nested zip/.dsk rows)
+tools/banktest/setup/ExtractContainerMember.java	c64-prg apple2 apple2gs atari8 ti99 ti99-grom	container-member extractor (D64, .atr, .zip and nested zip/.dsk rows)
 tools/banktest/py/zipmember.py	ti99	stages the second ROM page of a paged TI-99/4A row
 tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
@@ -54,7 +55,7 @@ tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/re
 # --- other tooling and test fixtures: no real-ROM row reads them -----------------------------------------
 tools/banktest/*|tools/decompiler/*|tools/recon/*|tools/ghidra-mcp/*|tools/upstream/*|tools/forth/*|tools/spc700/*|tools/vectors/*|tools/gensymbols/*|tools/README.md|tools/upstream-draft.py|tools/java-style.py|tools/worktree-sweep.sh|tools/upgrade-bd.ps1|tools/install-gui.ps1	none	probes, synthetic-fixture generators, goldens of other tiers, decompiler patch scripts (the installed decompile.exe is not rebuilt by the repo gate), recon and install helpers
 # --- 65816 / SNES -----------------------------------------------------------------------------------------
-src/main/java/retromachines/w65816/*|data/languages/w65816*|data/languages/658xx*	snes core	65816 analyzers and language: every SNES row, plus the floor
+src/main/java/retromachines/w65816/*|data/languages/w65816*|data/languages/658xx*	snes apple2gs core	65816 analyzers and language: every SNES row, plus the floor
 src/main/java/retromachines/snes/*	snes	SNES loader, header, SA-1 and trampoline code
 # --- SPC700 -----------------------------------------------------------------------------------------------
 data/languages/spc700*	snes-spc snes-spc-analysis spc-snap	the SPC700 language: every set that decodes SPC700 (snes-spc-analysis and spc-snap are opt-in, named explicitly)
@@ -75,11 +76,11 @@ src/main/java/retromachines/basic/*	c64-prg apple2	Microsoft BASIC layer: CBM an
 machines/nes-*|machines/fragments/nes-common.yaml|machines/sketches/*	nes	NES board descriptors
 machines/snes*|machines/fragments/snes-common.yaml	snes	SNES machine descriptors
 machines/generated/atari*	atari8	generated Atari 8-bit symbol sets (grm-1.11.7: before the C64 row, as below)
-machines/generated/apple2*|machines/generated/applesoft*	apple2	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
+machines/generated/apple2*|machines/generated/applesoft*	apple2 apple2gs	generated Apple II symbol sets (grm-1.10.13: before the C64 row, which owns machines/generated/*)
 machines/cbm-drive-*|machines/fragments/cbm-drive-*	c64-vsf c64-boot	CBM drive memory-map descriptors (read by the .vsf loader; opt-in set, named explicitly)
 machines/c64.yaml|machines/c128.yaml|machines/pet*|machines/generated/*|machines/games/acs.yaml	c64-prg c64-vsf c64-boot	C64/CBM machine and game descriptors
 # --- Apple II (real-ROM rows: grm-1.10.18) ---------------------------------------------------------------
-src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
+src/main/java/retromachines/apple2/*|src/main/java/retromachines/flow/InlineStringCall*|src/main/java/retromachines/data/*AppleString*|machines/apple2*|machines/fragments/apple2*	apple2 apple2gs	Apple II loader, DOS 3.3 and ProDOS file systems, banking/string analyzers and descriptors: the apple2 rows import real Apple programs through them
 # --- Atari 8-bit (real-ROM rows: grm-1.11.14) ------------------------------------------------------------
 src/main/java/retromachines/atari8/AtariBoot*|src/main/java/retromachines/atari8/AtariDisk*|src/main/java/retromachines/atari8/Atx*|src/main/java/retromachines/atari8/Atr*|src/main/java/retromachines/atari8/AtariOsRom.java|src/main/java/retromachines/atari8/AtariProgramLoader.java	atari8 atari8-boot	the Atari boot run, its loader and the program loader under it (atari8-boot is opt-in, named explicitly)
 src/main/java/retromachines/atari8/*|src/main/java/retromachines/data/Atari*|src/main/java/retromachines/data/Atascii*|src/main/java/retromachines/text/Atari*|machines/atari*|machines/fragments/atari*	atari8	Atari 8-bit loader, disk file system, boot run, banking and interrupt analyzers, descriptors

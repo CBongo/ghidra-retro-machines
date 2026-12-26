@@ -89,8 +89,9 @@ bash tools/banktest/build-and-test.sh --list-chunks
 bash tools/banktest/realrom-test.sh check            # core floor, 5 rows, ~46s
 bash tools/banktest/realrom-test.sh check nes         # full NES tier, 37 rows -- romdirs from GRM_ROM_DIR
 bash tools/banktest/realrom-test.sh check snes        # full SNES tier, 29 rows -- romdirs from GRM_SNES_ROM_DIR
-bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 115 rows
+bash tools/banktest/realrom-test.sh check all         # everything except opt-in sets, every platform, 119 rows
 bash tools/banktest/realrom-test.sh check apple2              # Apple II real programs from 4am-crack zips (5 rows; GRM_APPLE2_ROM_DIR)
+bash tools/banktest/realrom-test.sh check apple2gs            # Apple IIgs OMF load files from .2mg disks (4 rows; GRM_APPLE2_ROM_DIR)
 bash tools/banktest/realrom-test.sh check atari8              # Atari 8-bit boot disks, binary load file, cartridges, a tape, BASIC programs (12 rows; GRM_ATARI8_ROM_DIR)
 bash tools/banktest/realrom-test.sh check ti99                # TI-99/4A cartridge ROMs (9 rows; GRM_TI99_ROM_DIR)
 bash tools/banktest/realrom-test.sh check ti99-grom           # TI-99/4A cartridge GROMs, in GPL (4 rows; GRM_TI99_ROM_DIR)

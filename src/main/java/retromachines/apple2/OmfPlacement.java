@@ -46,8 +46,8 @@ final class OmfPlacement {
 				if ((s.org() != 0) != absolute || s.image().length == 0) {
 					continue;
 				}
-				if (s.name().equals(EXPRESS_LOAD) || s.type() == OmfFile.TYPE_DP_STACK || s.type() == OmfFile.TYPE_PATHNAME ||
-					s.type() == OmfFile.TYPE_LIBRARY) {
+				if (s.name().equals(EXPRESS_LOAD) || s.type() == OmfFile.TYPE_DP_STACK ||
+					s.type() == OmfFile.TYPE_PATHNAME || s.type() == OmfFile.TYPE_LIBRARY) {
 					notes.add("segment " + s.number() + " (" + s.name() + ", type $" +
 						Integer.toHexString(s.type()) + ") is not placed");
 					continue;

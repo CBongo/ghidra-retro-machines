@@ -1,0 +1,117 @@
+=== REALROM BEGIN ===
+REALROM program apple2gs_tool014.bin
+REALROM sha256 31ec292d1a0261be150430218b3b5d4826f6863590f904fa1e054fae5166ccd9
+REALROM map machines/apple2gs.map
+REALROM block CX_ROM_00 c100-cfff overlay=false file=false
+REALROM block HIRES1_AUX 2000-3fff overlay=true file=false
+REALROM block HIRES1_MAIN 2000-3fff overlay=false file=false
+REALROM block IO_01 1c000-1c0ff overlay=false file=false
+REALROM block IO_E0 e0c000-e0c0ff overlay=false file=false
+REALROM block IO_E1 e1c000-e1c0ff overlay=false file=false
+REALROM block IO_PAGE c000-c0ff overlay=false file=false
+REALROM block LC1_AUX d000-dfff overlay=true file=false
+REALROM block LC1_MAIN d000-dfff overlay=true file=false
+REALROM block LC2_AUX d000-dfff overlay=true file=false
+REALROM block LC2_MAIN d000-dfff overlay=true file=false
+REALROM block LC_01 1d000-1ffff overlay=false file=false
+REALROM block LC_E0 e0d000-e0ffff overlay=false file=false
+REALROM block LC_E1 e1d000-e1ffff overlay=false file=false
+REALROM block LC_E_AUX e000-ffff overlay=true file=false
+REALROM block LC_E_MAIN e000-ffff overlay=true file=false
+REALROM block RAM_01_LOW 10000-1bfff overlay=false file=false
+REALROM block RAM_0200_AUX 0200-03ff overlay=true file=false
+REALROM block RAM_0200_MAIN 0200-03ff overlay=false file=false
+REALROM block RAM_0800_AUX 0800-1fff overlay=true file=false
+REALROM block RAM_0800_MAIN 0800-1fff overlay=false file=false
+REALROM block RAM_4000_AUX 4000-bfff overlay=true file=false
+REALROM block RAM_4000_MAIN 4000-bfff overlay=false file=false
+REALROM block RAM_E0_LOW e00000-e0bfff overlay=false file=false
+REALROM block RAM_E1_LOW e10000-e1bfff overlay=false file=false
+REALROM block RAM_FAST_02_0F_26D8E 26d8e-fffff overlay=false file=false
+REALROM block ROM_D000 d000-dfff overlay=false file=false
+REALROM block ROM_E000 e000-ffff overlay=false file=false
+REALROM block ROM_FC_FD fc0000-fdffff overlay=false file=false
+REALROM block ROM_FE_FF fe0000-ffffff overlay=false file=false
+REALROM block SEG2_main 20000-26d8d overlay=false file=true
+REALROM block SLOT_01 1c100-1cfff overlay=false file=false
+REALROM block SLOT_E0 e0c100-e0cfff overlay=false file=false
+REALROM block SLOT_E1 e1c100-e1cfff overlay=false file=false
+REALROM block TEXT1_AUX 0400-07ff overlay=true file=false
+REALROM block TEXT1_MAIN 0400-07ff overlay=false file=false
+REALROM block ZP_AUX 0000-01ff overlay=true file=false
+REALROM block ZP_MAIN 0000-01ff overlay=false file=false
+REALROM count blocks.total 38
+REALROM count blocks.overlay 12
+REALROM count instructions 11436
+REALROM count functions 487
+REALROM count loaded.bytes 28046
+REALROM count loaded.undefinedBytes 3046
+REALROM count strings 13
+REALROM count softswitch.refs 0
+REALROM count bankComments 0
+REALROM count warnings 0
+REALROM count notes 0
+REALROM count symbols 431
+REALROM sample.entry 201b6
+REALROM sample.entry 202df
+REALROM sample.entry 2042c
+REALROM sample.entry 20439
+REALROM sample.entry 20440
+REALROM sample.entry 204d7
+REALROM sample.entry 2052e
+REALROM sample.entry 2058d
+REALROM sample.entry 20595
+REALROM sample.entry 205a2
+REALROM sample.entry 205b0
+REALROM sample.entry 205cf
+REALROM sample.entry 205f2
+REALROM sample.entry 20604
+REALROM sample.entry 2062f
+REALROM sample.entry 2063f
+REALROM sample.entry 20644
+REALROM sample.entry 20654
+REALROM sample.entry 20659
+REALROM sample.entry 206d8
+REALROM sample.entry.truncated 20 of 105
+REALROM sample.symbol 03d0 DOS_WRM IMPORTED primary=true
+REALROM sample.symbol 03d3 DOS_CLD IMPORTED primary=true
+REALROM sample.symbol 03d6 DOS_FM IMPORTED primary=true
+REALROM sample.symbol 03d9 DOS_RWTS IMPORTED primary=true
+REALROM sample.symbol 03dc DOS_LOCFPL IMPORTED primary=true
+REALROM sample.symbol 03e3 DOS_LOCRPL IMPORTED primary=true
+REALROM sample.symbol 03ea DOS_CHARIO IMPORTED primary=true
+REALROM sample.symbol 03f0 BRKV IMPORTED primary=true
+REALROM sample.symbol 03f2 SOFTEV IMPORTED primary=true
+REALROM sample.symbol 03f4 PWREDUP IMPORTED primary=true
+REALROM sample.symbol 03f5 AMPERV IMPORTED primary=true
+REALROM sample.symbol 03f8 USRADR IMPORTED primary=true
+REALROM sample.symbol 03fb NMI_JMP IMPORTED primary=true
+REALROM sample.symbol 03fe IRQLOC IMPORTED primary=true
+REALROM sample.symbol 05f8 DOS_BOOT_SLOT IMPORTED primary=true
+REALROM sample.symbol 201b6 StartUp IMPORTED primary=true
+REALROM sample.symbol 202df func_25 IMPORTED primary=true
+REALROM sample.symbol 2042c Status IMPORTED primary=true
+REALROM sample.symbol 20439 Reset IMPORTED primary=true
+REALROM sample.symbol 20440 ShutDown IMPORTED primary=true
+REALROM sample.symbol 204d7 func_0A IMPORTED primary=true
+REALROM sample.symbol 2052e func_39 IMPORTED primary=true
+REALROM sample.symbol 2058d Version IMPORTED primary=true
+REALROM sample.symbol 20595 func_20 IMPORTED primary=true
+REALROM sample.symbol 205a2 func_15 IMPORTED primary=true
+REALROM sample.symbol 205b0 func_52 IMPORTED primary=true
+REALROM sample.symbol 205cf func_4E IMPORTED primary=true
+REALROM sample.symbol 205f2 func_58 IMPORTED primary=true
+REALROM sample.symbol 20604 func_5A IMPORTED primary=true
+REALROM sample.symbol 2062f func_5B IMPORTED primary=true
+REALROM sample.symbol 2063f func_3D IMPORTED primary=true
+REALROM sample.symbol 20644 func_3B IMPORTED primary=true
+REALROM sample.symbol 20654 func_3C IMPORTED primary=true
+REALROM sample.symbol 20659 func_3A IMPORTED primary=true
+REALROM sample.symbol 206d8 func_4D IMPORTED primary=true
+REALROM sample.symbol 206e5 func_1E IMPORTED primary=true
+REALROM sample.symbol 20737 func_1F IMPORTED primary=true
+REALROM sample.symbol 209fb func_0C IMPORTED primary=true
+REALROM sample.symbol 20b66 func_1A IMPORTED primary=true
+REALROM sample.symbol 20cea func_19 IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 431
+=== REALROM END ===
