@@ -32,6 +32,7 @@ tools/banktest/realrom-test.sh	core
 tools/banktest/lib/common.sh	core
 tools/banktest/fixtures/mkbanktest.py	none
 tools/decompiler/apply-hf5h40.py	none
+tools/java-style.py	none
 src/main/java/retromachines/w65816/W65816DirectPageAnalyzer.java	snes core
 data/languages/w65816.slaspec	snes core
 data/languages/658xx.sinc	snes core

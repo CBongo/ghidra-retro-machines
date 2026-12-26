@@ -321,7 +321,7 @@ scratchpad.
 
 **Style for new and edited Java here is RECOMMENDED, not required:** Ghidra's coding standards
 as summarized in Part 2 of [docs/ghidra-conformance.md](docs/ghidra-conformance.md). Apply them to
-code you write or touch; never reformat untouched code to match.
+code you write or touch; never reformat untouched code to match. `python -I tools/java-style.py` reports the checkable rules on changed lines only; it is advisory, so try to add no new findings and never reformat untouched lines to clear one.
 
 ## Testing
 

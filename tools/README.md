@@ -253,4 +253,5 @@ Detail: `ghidra-mcp/README.md`.
 - `gensymbols/gen_atari8_symbols.py` - cc65 `atari.inc` to `machines/generated/atari-*.yaml`, `atari800-*` and `atarixl-*` (grm-1.11.7).
 - `forth/forthhex2desc.py` - ACS Forth tables to `machines/games/acs.yaml`.
 - `upstream-draft.py <bead>` - paste-ready upstream draft from a bead.
+- `java-style.py [--base REF | --all] [PATH...]` - advisory Ghidra coding-standard check on changed Java lines (grm-5tof); `--self-test` runs its fixtures.
 - `hooks/block-wait-loops.py` - PreToolUse hook (Bash/PowerShell) blocking unbounded sleep-polling wait loops (grm-qell); `--self-test` runs its fixtures.

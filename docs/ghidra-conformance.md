@@ -58,6 +58,8 @@ the owner pushes.
 Required for Java going into Ghidra; recommended for new and edited code in this extension.
 Any rule may be broken with a short comment saying why the code is better for it.
 
+`python -I tools/java-style.py` (advisory, changed lines only; `--all` for the whole tree) reports line length, `var`, missing Javadoc on added declarations, empty catches and missing braces.
+
 **Formatting** (mostly what the Eclipse profile does)
 - 100 columns per line; indent with tabs, a tab counting as 4; continuation lines indented one tab.
 - Braces always, even where optional; K&R placement; an empty block holds a comment saying why.

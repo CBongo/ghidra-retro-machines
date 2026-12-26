@@ -52,7 +52,7 @@ tools/banktest/verify/VerifyDumpCriteria.java	all	judges every row's criteria
 # --- the runners themselves: smoke them on the floor -----------------------------------------------------
 tools/banktest/realrom-scope.sh|tools/banktest/realrom-test.sh|tools/banktest/realrom-bisect.sh|tools/banktest/ab-test.sh|tools/banktest/lib/*	core	runner/driver code: the floor proves it still runs
 # --- other tooling and test fixtures: no real-ROM row reads them -----------------------------------------
-tools/banktest/*|tools/decompiler/*|tools/recon/*|tools/ghidra-mcp/*|tools/upstream/*|tools/forth/*|tools/spc700/*|tools/vectors/*|tools/gensymbols/*|tools/README.md|tools/upstream-draft.py|tools/worktree-sweep.sh|tools/upgrade-bd.ps1|tools/install-gui.ps1	none	probes, synthetic-fixture generators, goldens of other tiers, decompiler patch scripts (the installed decompile.exe is not rebuilt by the repo gate), recon and install helpers
+tools/banktest/*|tools/decompiler/*|tools/recon/*|tools/ghidra-mcp/*|tools/upstream/*|tools/forth/*|tools/spc700/*|tools/vectors/*|tools/gensymbols/*|tools/README.md|tools/upstream-draft.py|tools/java-style.py|tools/worktree-sweep.sh|tools/upgrade-bd.ps1|tools/install-gui.ps1	none	probes, synthetic-fixture generators, goldens of other tiers, decompiler patch scripts (the installed decompile.exe is not rebuilt by the repo gate), recon and install helpers
 # --- 65816 / SNES -----------------------------------------------------------------------------------------
 src/main/java/retromachines/w65816/*|data/languages/w65816*|data/languages/658xx*	snes core	65816 analyzers and language: every SNES row, plus the floor
 src/main/java/retromachines/snes/*	snes	SNES loader, header, SA-1 and trampoline code
