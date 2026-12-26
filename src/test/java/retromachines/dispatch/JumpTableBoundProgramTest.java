@@ -202,6 +202,33 @@ public class JumpTableBoundProgramTest extends AbstractBundledLanguageTest {
 		assertTrue(comment, comment.contains("-> 8 entries"));
 	}
 
+	/** grm-a8yg: a table in flat memory (no overlay anywhere over it) ends before a called address:
+	 *  the routine at 820c is entry 6, so 6 entries stay although the lowest target allows 8. */
+	@Test
+	public void flatTableEndsBeforeACalledAddress() throws Exception {
+		assertEquals(6, casesWithCallIntoTable(false));
+	}
+
+	/** The same call says nothing when an overlay covers the table: it may land in another bank. */
+	@Test
+	public void callIntoABankedWindowDoesNotCutABaseSpaceTable() throws Exception {
+		assertEquals(8, casesWithCallIntoTable(true));
+	}
+
+	private int casesWithCallIntoTable(boolean overlayOverTable) throws Exception {
+		ProgramDB program = buildProgram(TABLE, false);
+		builder.setBytes("0x8100", "20 0c 82 60", true); // JSR $820c ; RTS
+		if (overlayOverTable) {
+			builder.createOverlayMemory("OTHER_BANK", "0x8000", 0x1000);
+		}
+		Function function = createFunction(program, addr(0x8000));
+		inTx(program, "analyze", () -> new JumpTableBoundAnalyzer().added(program,
+			new AddressSet(function.getBody()), TaskMonitor.DUMMY, new MessageLog()));
+		DecompileResults results = decompileWithJumpLoads(program, function);
+		assertTrue(results.getErrorMessage(), results.decompileCompleted());
+		return countRealCases(results.getHighFunction().getJumpTables()[0]);
+	}
+
 	/** Real-ROM measurement (grm-eyn follow-up) showed most switches are NOT yet inside a
 	 *  defined function at {@code CODE_ANALYSIS.before()} -- functions appear later, at {@code
 	 *  FUNCTION_ANALYSIS}. This is the same dispatch with NO {@link Function} created at all: the

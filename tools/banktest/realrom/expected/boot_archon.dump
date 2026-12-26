@@ -34,21 +34,21 @@ REALROM block PRG_A000 a000-bfff overlay=false file=true
 REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 26
-REALROM count instructions 8962
-REALROM count functions 296
+REALROM count instructions 8942
+REALROM count functions 301
 REALROM count loaded.bytes 58370
-REALROM count loaded.undefinedBytes 38562
+REALROM count loaded.undefinedBytes 38581
 REALROM count hardware.refs.D0xx 57
 REALROM count hardware.refs.D2xx 76
 REALROM count hardware.refs.D3xx 19
 REALROM count hardware.refs.D4xx 27
 REALROM count hardware.refs.D7xx 1
 REALROM count bankComments 0
-REALROM count errors 20
+REALROM count errors 10
 REALROM count warnings 0
 REALROM count notes 20
 REALROM count atariText 7
-REALROM count symbols 223
+REALROM count symbols 210
 REALROM sample.entry 17e4 entry
 REALROM sample.entry 32ec start
 REALROM sample.entry 35ad VVBLKD_handler
@@ -98,25 +98,15 @@ REALROM sample.entry e477 COLDSV
 REALROM sample.entry e47a RBLOKV
 REALROM sample.entry e47d CSOPIV
 REALROM sample.entry ebec CDTMA1_handler
-REALROM sample.error 0420 [Bad Instruction] Unable to resolve constructor at 0420
-REALROM sample.error 04e9 [Bad Instruction] Unable to resolve constructor at 04e9
 REALROM sample.error 0604 [Bad Instruction] Unable to resolve constructor at 0604
 REALROM sample.error 067b [Bad Instruction] Unable to resolve constructor at 067b
-REALROM sample.error 067e [Bad Instruction] Failed to disassemble at 067e due to conflicting instruction at 067f
-REALROM sample.error 07a0 [Bad Instruction] Unable to resolve constructor at 07a0
-REALROM sample.error 0e20 [Bad Instruction] Unable to resolve constructor at 0e20
-REALROM sample.error 0e4c [Bad Instruction] Unable to resolve constructor at 0e4c
 REALROM sample.error 1f8c [Bad Instruction] Unable to resolve constructor at 1f8c
-REALROM sample.error 2004 [Bad Instruction] Unable to resolve constructor at 2004
 REALROM sample.error 2d20 [Bad Instruction] Unable to resolve constructor at 2d20
 REALROM sample.error 3a64 [Bad Instruction] Unable to resolve constructor at 3a64 (flow from 3a63)
-REALROM sample.error 4857 [Bad Instruction] Failed to disassemble at 4857 due to conflicting instruction (flow from 4857)
+REALROM sample.error 4c21 [Bad Instruction] Unable to resolve constructor at 4c21
 REALROM sample.error 4cc7 [Bad Instruction] Failed to disassemble at 4cc7 due to conflicting data at 4cc7 (flow from 4bcf)
 REALROM sample.error 4d16 [Bad Instruction] Failed to disassemble at 4d16 due to conflicting data at 4d16 (flow from 4bc9)
-REALROM sample.error 65e3 [Bad Instruction] Unable to resolve constructor at 65e3 (flow from 65e0)
 REALROM sample.error 6868 [Bad Instruction] Unable to resolve constructor at 6868
-REALROM sample.error 698d [Bad Instruction] Unable to resolve constructor at 698d
-REALROM sample.error f014 [Bad Instruction] Unable to resolve constructor at f014 (flow from f011)
 REALROM sample.error fea9 [Bad Instruction] Unable to resolve constructor at fea9
 REALROM sample.note 031a [CopyLoopAnalyzer] run-from-elsewhere copy of RAM:f0e3; initialized in place as COPY_031a
 REALROM sample.note 0486 [Boot stage] stage 1: code read from the disk, at $0486 (37 sectors read so far)
@@ -153,11 +143,8 @@ REALROM sample.atariText f10d AtasciiString 11
 REALROM sample.atariText f118 AtasciiString 3
 REALROM sample.symbol 02e0 RUNAD IMPORTED primary=true
 REALROM sample.symbol 0486 boot_stage_1 IMPORTED primary=true
-REALROM sample.symbol 061f case_15 USER_DEFINED primary=true
-REALROM sample.symbol 08a2 case_10 USER_DEFINED primary=true
 REALROM sample.symbol 17e4 entry IMPORTED primary=true
 REALROM sample.symbol 32ec start IMPORTED primary=true
-REALROM sample.symbol 40a9 case_7 USER_DEFINED primary=true
 REALROM sample.symbol 44fb switch USER_DEFINED primary=true
 REALROM sample.symbol 4633 case_0 USER_DEFINED primary=true
 REALROM sample.symbol 4667 case_1 USER_DEFINED primary=true
@@ -179,17 +166,20 @@ REALROM sample.symbol 4da2 case_5 USER_DEFINED primary=false
 REALROM sample.symbol 4eee case_6 USER_DEFINED primary=false
 REALROM sample.symbol 4f35 case_4 USER_DEFINED primary=false
 REALROM sample.symbol 50b6 case_7 USER_DEFINED primary=false
-REALROM sample.symbol 65d9 case_19 USER_DEFINED primary=true
-REALROM sample.symbol 79bd case_16 USER_DEFINED primary=true
-REALROM sample.symbol 8a68 case_18 USER_DEFINED primary=true
-REALROM sample.symbol 8c1b case_14 USER_DEFINED primary=true
-REALROM sample.symbol a2c8 case_13 USER_DEFINED primary=true
-REALROM sample.symbol b0a5 case_11 USER_DEFINED primary=true
 REALROM sample.symbol d800 AFP IMPORTED primary=true
 REALROM sample.symbol d8e6 FASC IMPORTED primary=true
 REALROM sample.symbol d9aa IFP IMPORTED primary=true
 REALROM sample.symbol d9d2 FPI IMPORTED primary=true
 REALROM sample.symbol da44 ZFR0 IMPORTED primary=true
 REALROM sample.symbol da46 ZF1 IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 82
+REALROM sample.symbol da60 FSUB IMPORTED primary=true
+REALROM sample.symbol da66 FADD IMPORTED primary=true
+REALROM sample.symbol dadb FMUL IMPORTED primary=true
+REALROM sample.symbol db28 FDIV IMPORTED primary=true
+REALROM sample.symbol dd40 PLYEVL IMPORTED primary=true
+REALROM sample.symbol dd89 FLD0R IMPORTED primary=true
+REALROM sample.symbol dd8d FLD0P IMPORTED primary=true
+REALROM sample.symbol dd98 FLD1R IMPORTED primary=true
+REALROM sample.symbol dd9c PLD1P IMPORTED primary=true
+REALROM sample.symbol.truncated 40 of 72
 === REALROM END ===
