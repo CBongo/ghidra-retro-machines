@@ -56,6 +56,7 @@ src/main/java/retromachines/cbm/C64PrgLoader.java	c64-prg c64-vsf c64-boot
 src/main/java/retromachines/cbm/VsfSnapshot.java	c64-vsf c64-boot
 src/main/java/retromachines/cbm/Cbm1541Dos.java	c64-boot
 src/main/java/retromachines/cbm/C64SerialDrive.java	c64-boot
+src/main/java/retromachines/cbm/C64LiveCode.java	c64-boot c64-vsf
 src/main/java/retromachines/basic/MsBasicWalker.java	c64-prg apple2
 data/languages/6510.slaspec	c64-prg c64-vsf c64-boot
 machines/nes-mmc3.yaml	nes

@@ -75,6 +75,7 @@ REALROM info Cart.Regs =
 REALROM info Cart.RomBytes = 0
 REALROM info Cart.Type = none
 REALROM info Drives = 
+REALROM info LiveCode = irq_0314=$4B15, irq_fffe=$4B10, nmi_fffa=$17EE, stack_ret_1=$22B2, stack_callee_1=$800C
 REALROM info Machine = C64
 REALROM info Port.DDR = $2F
 REALROM info Port.Data = $1D
@@ -111,8 +112,8 @@ REALROM stage 02d0 - stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 0880 boot_stage_3 stage 3: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM stage 11ca - stage 9: LOAD "@0:M", went on at $11CA
 REALROM stage 800c entry stage 10: entered code the program wrote at $8009-$8DBC, went on at $800C
-REALROM count instructions 2381
-REALROM count functions 173
-REALROM count symbols 223
-REALROM count bookmarks.error 16
+REALROM count instructions 2748
+REALROM count functions 195
+REALROM count symbols 246
+REALROM count bookmarks.error 17
 === REALROM END ===

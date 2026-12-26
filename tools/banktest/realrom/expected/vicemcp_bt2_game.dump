@@ -20,6 +20,7 @@ REALROM block IO1 de00-deff overlay=false init=false x=false
 REALROM block IO2 df00-dfff overlay=false init=false x=false
 REALROM block KERNAL e000-ffff overlay=false init=false x=true
 REALROM block CHARGEN d000-dfff overlay=true init=false x=false
+REALROM block COPY_0073 0073-007b overlay=true init=false x=false
 REALROM block RAM_A000 a000-bfff overlay=true init=true x=true
 REALROM block RAM_D000 d000-dfff overlay=true init=true x=true
 REALROM block RAM_E000 e000-ffff overlay=true init=true x=true
@@ -73,6 +74,7 @@ REALROM info Drive8.X = $82
 REALROM info Drive8.Y = $FF
 REALROM info Drives = 8
 REALROM info Glue.Raw = 010000
+REALROM info LiveCode = irq_0314=$0DCD, irq_fffe=$0DBA, nmi_fffa=$0DD8, stack_ret_1=$0827, stack_callee_1=$0CD4, stack_ret_2=$C040, stack_callee_2=$0800, stack_ret_3=$024B, stack_callee_3=$FF17
 REALROM info Machine = C64SC
 REALROM info Modules = MAINC64CPU,C64MEMHACKS,C64MEM,C64CART,CIA1,CIA2,SID,SIDEXTENDED,DRIVE8,DRIVE9,DRIVE10,DRIVE11,DRIVECPU0,1541VIA1D0,VIA2D0,FSDRIVE,VIC-IISC,C64GLUE,TAPEPORT,DATASETTE,KEYBOARD,JOYPORT0,JOYSTICK0,JOYPORT1,JOYSTICK1,USERPORT
 REALROM info Port.DDR = $0F
@@ -95,8 +97,8 @@ REALROM plate CIA1: TA=26C7 (latch 4025) TB=04FF (latch 04FF) CRA=01 CRB=09 IER=
 REALROM plate CIA2: TA=0A20 (latch 1010) TB=0809 (latch 0809) CRA=01 CRB=08 IER=00
 REALROM plate $DD00&3=3: VIC bank $0000
 REALROM plate VIC-II: $D011=3B $D016=D0 $D018=18
-REALROM count instructions 33
-REALROM count functions 40
-REALROM count symbols 43
-REALROM count bookmarks.error 0
+REALROM count instructions 1071
+REALROM count functions 81
+REALROM count symbols 97
+REALROM count bookmarks.error 3
 === REALROM END ===

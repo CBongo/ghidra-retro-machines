@@ -22,6 +22,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.IntFunction;
+import java.util.function.IntUnaryOperator;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -44,6 +46,7 @@ import ghidra.program.model.lang.Language;
 import ghidra.program.model.lang.LanguageID;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
@@ -86,6 +89,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * has ({@link C64MachineState#sourceInfo()}).
  * <li>{@code CPU.PC/A/X/Y/SP/P/CLK}: the main CPU at capture; a value the source does not know
  * has no key.
+ * <li>{@code LiveCode}: the interrupt handlers and calls in flight that {@link C64LiveCode} found,
+ * {@code <label>=<address>} separated by commas, or {@code none}; each is an entry point as well.
  * <li>{@code Port.DDR} ($00), {@code Port.Data} ($01), {@code Port.Effective}
  * ({@code (data | ~ddr) & 7}).
  * <li>{@code Banking} = {@code %<CHAREN><HIRAM><LORAM>/<mode>} with mode one of {@code NONE, 8K,
@@ -267,6 +272,13 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			recordState(program, state, cpu, data, ddr, port, exrom, game, mode, banking, windows,
 				cart, mapped);
 			annotateMain(program, state, loaded, log);
+			IntUnaryOperator seen = at -> seenByte(program, ram, at, windows, mapped);
+			List<C64LiveCode.Place> places = new ArrayList<>(C64LiveCode.handlers(seen));
+			if (cpu.sp() >= 0) {
+				places.addAll(C64LiveCode.calls(seen, cpu.sp()));
+			}
+			markLiveCode(program, places,
+				at -> seenAddress(program, baseSpace, loaded, at, windows, mapped), log);
 		}
 		finally {
 			if (gdtMgr != null) {
@@ -550,30 +562,92 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 		return sb.toString();
 	}
 
+	/** What the CPU sees at an address: one of the names of {@link #windows}. */
+	private static String windowAt(String[] w, int at) {
+		return at >= 0xE000 ? w[3] : at >= 0xD000 ? w[2] : at >= 0xC000 ? "RAM"
+				: at >= 0xA000 ? w[1] : at >= 0x8000 ? w[0] : "RAM";
+	}
+
+	/** The cartridge ROM the CPU sees at an address, or null when it sees something else there. */
+	private static Address cartAddress(Program program, int at, String[] w, boolean cartMapped) {
+		String shown = windowAt(w, at);
+		if (!cartMapped || !(shown.equals("ROML") || shown.equals("ROMH"))) {
+			return null;
+		}
+		AddressSpace cs = program.getAddressFactory()
+				.getAddressSpace(shown.equals("ROML") ? CART_ROML : CART_ROMH);
+		if (cs == null || !cs.isOverlaySpace()) {
+			return null;
+		}
+		Address a = cs.getAddressInThisSpaceOnly(at);
+		return program.getMemory().contains(a) ? a : null;
+	}
+
+	/** Where the Program holds what the CPU sees at an address. */
+	private Address seenAddress(Program program, AddressSpace baseSpace, List<LoadedSlice> loaded,
+			int at, String[] w, boolean cartMapped) {
+		Address addr = cartAddress(program, at, w, cartMapped);
+		// Where ROM or I/O is what the CPU sees, the base space is the honest place; where
+		// it sees RAM the bytes live in the placement space (an overlay under ROM).
+		if (addr == null && windowAt(w, at).equals("RAM")) {
+			addr = resolvePrgAddress(program, at, loaded);
+		}
+		return addr != null ? addr : baseSpace.getAddress(at);
+	}
+
+	/** The RAM or cartridge byte the CPU sees at an address, or -1 for anything else. */
+	private static int seenByte(Program program, byte[] ram, int at, String[] w,
+			boolean cartMapped) {
+		if (at < 0 || at >= RAM_SIZE) {
+			return -1;
+		}
+		if (windowAt(w, at).equals("RAM")) {
+			return ram[at] & 0xFF;
+		}
+		Address cart = cartAddress(program, at, w, cartMapped);
+		try {
+			return cart == null ? -1 : program.getMemory().getByte(cart) & 0xFF;
+		}
+		catch (MemoryAccessException e) {
+			return -1;
+		}
+	}
+
+	/** Makes the places entry points, so that analysis starts there too, and records them. */
+	private void markLiveCode(Program program, List<C64LiveCode.Place> places,
+			IntFunction<Address> resolve, MessageLog log) {
+		StringBuilder sb = new StringBuilder();
+		for (C64LiveCode.Place p : places) {
+			Address at = resolve.apply(p.address());
+			sb.append(sb.length() == 0 ? "" : ", ").append(p.label()).append('=')
+					.append(hex4(p.address()));
+			try {
+				program.getSymbolTable().addExternalEntryPoint(at);
+				if (!program.getSymbolTable().hasSymbol(at) ||
+					program.getSymbolTable().getPrimarySymbol(at).isDynamic()) {
+					program.getSymbolTable().createLabel(at, p.label(), SourceType.IMPORTED);
+				}
+				if (p.function()) {
+					markAsFunction(program, p.label(), at);
+				}
+				if (program.getListing().getComment(CommentType.PLATE, at) == null) {
+					program.getListing().setComment(at, CommentType.PLATE, p.comment());
+				}
+			}
+			catch (Exception e) {
+				log.appendMsg(getName() + ": could not mark " + p.label() + " at " + at + ": " +
+					e.getMessage());
+			}
+		}
+		program.getOptions(Program.PROGRAM_INFO)
+				.setString(EmuState.PREFIX + "LiveCode", sb.length() == 0 ? "none" : sb.toString());
+	}
+
 	private void labelEntry(Program program, AddressSpace baseSpace, List<LoadedSlice> loaded,
 			int pc, String[] w, boolean cartMapped, String text, MessageLog log) {
 		try {
-			String shown = pc >= 0xE000 ? w[3] : pc >= 0xD000 ? w[2] : pc >= 0xC000 ? "RAM"
-					: pc >= 0xA000 ? w[1] : pc >= 0x8000 ? w[0] : "RAM";
-			Address addr = null;
-			if (cartMapped && (shown.equals("ROML") || shown.equals("ROMH"))) {
-				AddressSpace cs = program.getAddressFactory()
-						.getAddressSpace(shown.equals("ROML") ? CART_ROML : CART_ROMH);
-				if (cs != null && cs.isOverlaySpace()) {
-					Address a = cs.getAddressInThisSpaceOnly(pc);
-					if (program.getMemory().contains(a)) {
-						addr = a;
-					}
-				}
-			}
-			// Where ROM or I/O is what the CPU sees, the base space is the honest place; where
-			// it sees RAM the bytes live in the placement space (an overlay under ROM).
-			if (addr == null && shown.equals("RAM")) {
-				addr = resolvePrgAddress(program, pc, loaded);
-			}
-			if (addr == null) {
-				addr = baseSpace.getAddress(pc);
-			}
+			String shown = windowAt(w, pc);
+			Address addr = seenAddress(program, baseSpace, loaded, pc, w, cartMapped);
 			program.getSymbolTable().createLabel(addr, "entry", SourceType.IMPORTED);
 			program.getSymbolTable().addExternalEntryPoint(addr);
 			program.getListing().setComment(addr, CommentType.PLATE, text);
@@ -701,6 +775,11 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 					text + "\nPC is in the (absent) ROM, so there is no entry point in RAM.");
 			}
 			annotateDrive(program, state, index);
+			if (cpu.sp() >= 0) {
+				markLiveCode(program, C64LiveCode.calls(
+					at -> at >= 0 && at < ram.length ? ram[at] & 0xFF : -1, cpu.sp()),
+					space::getAddress, log);
+			}
 			ok = true;
 			return program;
 		}

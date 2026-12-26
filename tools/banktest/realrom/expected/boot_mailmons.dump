@@ -81,6 +81,7 @@ REALROM info Drive8.Model = 1541
 REALROM info Drive8.PC = $0500
 REALROM info Drive8.RamBytes = 2048
 REALROM info Drives = 8
+REALROM info LiveCode = nmi_0318=$409E, stack_ret_1=$465C, stack_callee_1=$4057, stack_ret_2=$46C6, stack_callee_2=$460F
 REALROM info Machine = C64
 REALROM info Port.DDR = $2F
 REALROM info Port.Data = $37
@@ -127,7 +128,7 @@ REALROM stage 48c2 - stage 10: LOAD "L2", went on at $48C2
 REALROM stage 4149 LAB_4147+2 stage 11: entered code the program wrote at $4100-$44FF, went on at $4149 (since overwritten)
 REALROM stage 4100 boot_stage_12 stage 12: entered code the program wrote at $4100-$44FF, went on at $4100
 REALROM count instructions 3070
-REALROM count functions 206
-REALROM count symbols 262
+REALROM count functions 208
+REALROM count symbols 265
 REALROM count bookmarks.error 21
 === REALROM END ===

@@ -73,6 +73,7 @@ REALROM info Drive8.Model = 1541
 REALROM info Drive8.PC = $0745
 REALROM info Drive8.RamBytes = 2048
 REALROM info Drives = 8
+REALROM info LiveCode = none
 REALROM info Machine = C64
 REALROM info Port.DDR = $2F
 REALROM info Port.Data = $37

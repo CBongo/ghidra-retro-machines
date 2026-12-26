@@ -68,6 +68,7 @@ REALROM info Cart.Regs =
 REALROM info Cart.RomBytes = 0
 REALROM info Cart.Type = none
 REALROM info Drives = 
+REALROM info LiveCode = none
 REALROM info Machine = C64
 REALROM info Port.DDR = $2F
 REALROM info Port.Data = $37

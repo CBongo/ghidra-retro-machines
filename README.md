@@ -54,6 +54,9 @@ can use them; the memory map itself does not change with the banking. Each drive
 from a descriptor chosen by VICE's drive type number, `machines/cbm-drive-<model>.yaml` (1540,
 1541, 1542 = 1541-II, 1570, 1571, 1581 ship); a new Commodore drive is a new descriptor, not code.
 
+The import also starts analysis at the interrupt handlers and at the calls in flight on the stack, because
+the program is mostly caught in a small wait loop.
+
 **Booting a disk.** Import a `.d64` as a single file with the disk boot loader, and it runs
 `LOAD"*",8,1` and `RUN` on an emulated 6502 before building the Program. Each finished LOAD, each jump
 into code the program wrote, and each piece of code given to the drive is a stage: a bookmark

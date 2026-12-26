@@ -79,6 +79,15 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		ram[PC + 1] = (byte) 0xEA;
 		ram[PC + 2] = (byte) 0x60; // RTS
 		ram[0xE123] = 0x5A; // RAM under the KERNAL
+		ram[0xE200] = 0x40; // RTI: the interrupt handler, in that RAM
+		ram[0xFFFE] = 0x00;
+		ram[0xFFFF] = (byte) 0xE2;
+		ram[0xC100] = 0x20; // JSR PC, the call in flight
+		ram[0xC101] = (byte) PC;
+		ram[0xC102] = PC >> 8;
+		ram[0xC103] = 0x60;
+		ram[0x1F1] = 0x02; // what it pushed, above SP=F0
+		ram[0x1F2] = (byte) 0xC1;
 		return ram;
 	}
 
@@ -261,6 +270,17 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertTrue(plate, plate.contains("CRA=01"));
 				assertTrue(plate, plate.contains("$D011=1B $D016=C8 $D018=15"));
 				assertTrue(plate, plate.contains("VIC bank $0000"));
+
+				// Where else code runs (C64LiveCode): the handler, and the caller of the PC.
+				assertTrue(EmuState.get(c64, "EMUSTATE.LiveCode"),
+					EmuState.get(c64, "EMUSTATE.LiveCode").contains("irq_fffe=$E200, "));
+				Address handler = under.getAddressInThisSpaceOnly(0xE200);
+				assertEquals("irq_fffe", c64.getSymbolTable().getPrimarySymbol(handler).getName());
+				assertNotNull(c64.getFunctionManager().getFunctionAt(handler));
+				Address back = space.getAddress(0xC103);
+				assertEquals("stack_ret_1", c64.getSymbolTable().getPrimarySymbol(back).getName());
+				assertTrue(c64.getSymbolTable().isExternalEntryPoint(back));
+				assertNull("inside a routine", c64.getFunctionManager().getFunctionAt(back));
 
 				// Drive: RAM bytes, VIAs, entry only because the PC is in RAM.
 				var dspace = drive.getAddressFactory().getDefaultAddressSpace();
