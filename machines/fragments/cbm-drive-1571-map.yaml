@@ -28,3 +28,10 @@ types:
   - name: WD177X
     kind: struct
     source: generated/cbm-drive-wd177x.yaml
+
+symbols:
+  # The names 310654-05 (1571) and 318047-01 (1571CR) share, where the 1570's ROM starts alike.
+  - set: drive-dos
+    default: on
+    source: generated/cbm-drive-dos1571.yaml
+    provenance: "Commodore 1571 DOS 3.0 and 3.1 source (mist64/cbmsrc DOS_1571_05, DOS_1571CR): addresses and historical names only, proven against the ROMs (grm-zs8p)"

@@ -431,6 +431,11 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertEquals(0x2000, d10.getMemory().getBlock("WD1770").getStart().getOffset());
 				assertEquals("10", info(d10, "EMUSTATE.Unit"));
 				assertEquals("1571", info(d10, "EMUSTATE.Drive10.Model"));
+				// Each drive's own DOS names: the 1581's job queue is at $02, not $00.
+				assertEquals("JOBS", nameAt(d9, 0x0002));
+				assertEquals("DSKINT", nameAt(d9, 0xAF24));
+				assertEquals("JOBS", nameAt(d10, 0x0000));
+				assertEquals("GCRBIN", nameAt(d10, 0xF8E0));
 				assertEquals("cbm1571", info(d10, "EMUSTATE.Drive10.Map"));
 				assertEquals("$0302", info(d10, "EMUSTATE.Drive10.PC"));
 				// RAM bytes as captured.
@@ -722,5 +727,11 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		finally {
 			closeAll(loaded);
 		}
+	}
+
+	/** The primary symbol's name at an address of the default space. */
+	private static String nameAt(Program program, long offset) {
+		return program.getSymbolTable().getPrimarySymbol(
+			program.getAddressFactory().getDefaultAddressSpace().getAddress(offset)).getName();
 	}
 }

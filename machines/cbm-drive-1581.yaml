@@ -32,3 +32,10 @@ types:
   - name: WD177X
     kind: struct
     source: generated/cbm-drive-wd177x.yaml
+
+symbols:
+  # ROM 318045-02, which is the source's 318045-01 with two patches in place.
+  - set: drive-dos
+    default: on
+    source: generated/cbm-drive-dos1581.yaml
+    provenance: "Commodore 1581 DOS 10 source (mist64/cbmsrc DOS_1581): addresses and historical names only, proven against the ROM (grm-zs8p)"
