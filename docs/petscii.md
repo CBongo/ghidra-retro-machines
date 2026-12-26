@@ -129,6 +129,21 @@ Tools that run outside a Ghidra runtime (e.g. the test below) use
 `PetsciiMapper.loadFromMapFile(File)`/`loadFromStream(InputStream)` instead, which parse the
 compiled `petscii.map` directly.
 
+## PETSCII string data (bead grm-g3wi)
+
+The four PETSCII string data types return a `PetsciiStringDataInstance`, so the listing, the
+Defined Strings table, the decompiler and searches over string values show control codes and
+bytes with no Unicode glyph by the frozen names above: `{clr}{wht}HELLO`, `{$cc}`. All other
+bytes show their Unicode character. Carriage return ($0D) stays an ordinary line break (`\r`),
+though petcat has no bracket name for it. Default labels are unchanged: they are made from the
+unnamed text.
+
+When editing a string, PETSCII has no curly braces, so `{` always starts a name. Names are
+case-sensitive, `{$xx}` is accepted for any byte, and an unknown or unterminated name is an
+error. A byte that shares its glyph with a lower byte (the $C0-$FE mirror ranges, for example)
+is shown as that glyph and re-encodes as the lower byte. The screen-code, ATASCII and Apple
+string types do not do any of this.
+
 ## Verification
 
 `src/test/java/retromachines/text/PetsciiMapperTest.java` (JUnit, run by `gradle test`; migrated

@@ -15,11 +15,14 @@
  */
 package retromachines.data;
 
+import ghidra.docking.settings.Settings;
 import ghidra.program.model.data.AbstractStringDataType;
 import ghidra.program.model.data.CharDataType;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeManager;
+import ghidra.program.model.data.StringDataInstance;
 import ghidra.program.model.data.StringLayoutEnum;
+import ghidra.program.model.mem.MemBuffer;
 
 /**
  * Null-terminated PETSCII string, hardwired to the {@code x-petscii-shifted} charset (bead
@@ -68,5 +71,10 @@ public class TerminatedPetsciiShiftedStringDataType extends AbstractStringDataTy
 			return this;
 		}
 		return new TerminatedPetsciiShiftedStringDataType(dtm);
+	}
+
+	@Override
+	public StringDataInstance getStringDataInstance(MemBuffer buf, Settings settings, int length) {
+		return new PetsciiStringDataInstance(this, settings, buf, length);
 	}
 }
