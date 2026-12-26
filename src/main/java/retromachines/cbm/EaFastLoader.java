@@ -19,7 +19,9 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Recovers the sector chains the Electronic Arts PirateSlayer / PirateBusters fast loader streams
@@ -44,6 +46,14 @@ public final class EaFastLoader {
 	public static final String MEMBER_PREFIX = "EA_CHAIN_";
 
 	static final int XOR = 0xEA;
+
+	/** Where the loader's C64 side is called while it is resident. */
+	static final int C64_ENTRY = 0x0200;
+	static final String C64_ENTRY_LABEL = "EA_LOADER";
+	static final String C64_ENTRY_NOTE =
+		"EA fast loader, C64 side. It is in RAM while the game loads and is not in this file.\n" +
+			"A = command, Y = track, X = sector. $80 reads one sector, $90 writes one, $F0 ends the " +
+			"drive's\ncode; any other command loads the chain of sectors that starts there.";
 	/** Drive-stage encryption of the PirateBusters 2.0 protection sectors. */
 	static final int STAGE_XOR = 0xAA;
 
@@ -356,6 +366,47 @@ public final class EaFastLoader {
 	// ------------------------------------------------------------------
 	// Call sites
 	// ------------------------------------------------------------------
+
+	/**
+	 * What each {@code JSR $0200} in {@code stage} does, by address (bead grm-dnqs). A call whose
+	 * command, or for a chain whose track and sector, is not an immediate value is left out, as is
+	 * one that names no sector of the disk: those bytes need not be a call at all.
+	 *
+	 * @param disk where the chains are, or null when the disk is not at hand
+	 */
+	static Map<Integer, String> describeCalls(byte[] stage, int load, SectorSource disk) {
+		Map<Integer, String> out = new TreeMap<>();
+		for (Call c : scanCalls(stage, load)) {
+			if (c.a() != null && c.a() == 0xF0) {
+				out.put(c.address(), "EA loader: end the drive's code");
+				continue;
+			}
+			if (c.a() == null || c.y() == null || c.x() == null ||
+				!validTrackSector(c.y(), c.x())) {
+				continue;
+			}
+			TrackSector ts = new TrackSector(c.y(), c.x());
+			String where = ts.track() + "/" + ts.sector();
+			if (!c.isChainRequest()) {
+				out.put(c.address(),
+					"EA loader: " + (c.a() == 0x80 ? "read" : "write") + " sector " + where);
+				continue;
+			}
+			String range = "";
+			if (disk != null) {
+				try {
+					Chain chain = follow(disk, ts);
+					range = String.format(" to $%04X-$%04X", chain.loadAddress(),
+						chain.loadAddress() + chain.data().length - 1);
+				}
+				catch (IllegalStateException e) {
+					range = " (" + e.getMessage() + ")";
+				}
+			}
+			out.put(c.address(), "EA loader: load chain " + where + range + ", " + nameOf(ts));
+		}
+		return out;
+	}
 
 	/**
 	 * Every {@code JSR $0200} in {@code stage} (loaded at {@code load}) with the immediate

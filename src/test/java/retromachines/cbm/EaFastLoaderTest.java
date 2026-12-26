@@ -38,6 +38,26 @@ import retromachines.cbm.EaFastLoader.TrackSector;
 /** Pure-JUnit coverage of {@link EaFastLoader} (bead grm-i5zg) over synthetic disks. */
 public class EaFastLoaderTest {
 
+	/** grm-dnqs: what each loader call is said to do, with and without the disk. */
+	@Test
+	public void describesEachLoaderCall() {
+		byte[] stage = { (byte) 0xA0, 21, (byte) 0xA2, 0, (byte) 0xA9, (byte) 0xE0, 0x20, 0, 2,
+			(byte) 0xA9, (byte) 0xF0, 0x20, 0, 2, // $C00B
+			(byte) 0xA0, 5, (byte) 0xA2, 1, (byte) 0xA9, (byte) 0x80, 0x20, 0, 2, // $C014
+			(byte) 0xA0, 99, (byte) 0xA2, 0, (byte) 0xA9, (byte) 0xE0, 0x20, 0, 2, // no track 99
+			(byte) 0xEA, 0x20, 0, 2 }; // nothing known
+		Disk disk = new Disk();
+		disk.chain(21, 0, 0x4000, new byte[300]);
+		Map<Integer, String> calls = EaFastLoader.describeCalls(stage, 0xC000, disk);
+		assertEquals(Map.of(0xC006, "EA loader: load chain 21/0 to $4000-$412B, EA_CHAIN_T21S00",
+			0xC00B, "EA loader: end the drive's code", 0xC014, "EA loader: read sector 5/1"), calls);
+		assertEquals("EA loader: load chain 21/0, EA_CHAIN_T21S00",
+			EaFastLoader.describeCalls(stage, 0xC000, null).get(0xC006));
+		assertEquals("EA loader: load chain 21/0 (sector 21/0 is missing or has a disk error), " +
+			"EA_CHAIN_T21S00",
+			EaFastLoader.describeCalls(stage, 0xC000, new Disk()).get(0xC006));
+	}
+
 	/** Sector map disk; absent sectors read as null (unreadable). */
 	static final class Disk implements EaFastLoader.SectorSource {
 		final Map<TrackSector, byte[]> sectors = new HashMap<>();

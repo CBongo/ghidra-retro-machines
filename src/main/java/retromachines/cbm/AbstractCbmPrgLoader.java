@@ -94,9 +94,12 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 	 *
 	 * @param program the program receiving the PRG
 	 * @param slices the placed PRG slices
+	 * @param provider the PRG, from its load address on
+	 * @param programName the program's name in its container
 	 * @param log the import log
 	 */
-	protected void afterPrgPlacement(Program program, List<PrgSlice> slices, MessageLog log) {
+	protected void afterPrgPlacement(Program program, List<PrgSlice> slices, ByteProvider provider,
+			String programName, MessageLog log) {
 	}
 
 	/** A provider's identity once any P00 wrapping is stripped: its bytes and its program name. */
@@ -219,7 +222,7 @@ public abstract class AbstractCbmPrgLoader extends AbstractDescriptorProgramLoad
 			// descriptor-driven base's work; loadedSlices is what entry resolution consumes.
 			List<LoadedSlice> loadedSlices = buildImage(program, provider, map, gdtMgr, romPaths,
 				prgSlices, prgLength != 0, log);
-			afterPrgPlacement(program, prgSlices, log);
+			afterPrgPlacement(program, prgSlices, provider, programName, log);
 
 			applySymbolSets(program, baseSpace, map, settings, log);
 
