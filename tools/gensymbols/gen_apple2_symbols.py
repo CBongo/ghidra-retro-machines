@@ -170,13 +170,53 @@ def parse_constants(path, tag):
     return sorted(out.items())
 
 
-def write_calls(path, lists, sources, sha):
+ARGUMENTS = re.compile(r"=\s+\$(?P<value>[0-9A-Fa-f]{4})\s*;\s*\((?P<args>[^)]*)\)(?P<results>.*)")
+
+
+def argument_size(arg):
+    """Bytes of one argument in the source's notation: Name/4, @pointer, a handle (..H), else a word."""
+    size = re.search(r"/(\d+)", arg)
+    if size:
+        return int(size.group(1))
+    return 4 if arg.startswith("@") or arg.endswith("H") else 2
+
+
+def list_size(text):
+    """Bytes of a comma-separated list of arguments or results."""
+    return sum(argument_size(a.strip()) for a in text.split(",") if a.strip())
+
+
+def parse_pops(path, tag):
+    """value -> (argument bytes, result bytes), for the constants under *TAG `tag` with a readable
+    argument list. The results follow it after a colon: (Size/4,UserID):Hndl/4."""
+    out = {}
+    inside = False
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("*TAG"):
+            inside = line[4:].strip() == tag
+        m = ARGUMENTS.search(line)
+        if not inside or not m or "..." in m.group("args") or not CONSTANT.match(line):
+            continue
+        results = re.match(r":([^;\[]*)", m.group("results").strip())
+        out.setdefault(int(m.group("value"), 16),
+                       (list_size(m.group("args")), list_size(results.group(1)) if results else 0))
+    return out
+
+
+def write_calls(path, lists, pops, sources, sha):
     lines = header("Apple IIgs system call numbers", sources, sha,
-                   "converted from SourceGen .sym65 to this YAML; numbers and names only")
+                   "converted from SourceGen .sym65 to this YAML; numbers, names and\n"
+                   "# argument sizes only (pops: the bytes of arguments the call takes off the stack;\n"
+                   "# results: the bytes of its result, which the caller made room for)")
     lines.append("lists:")
     for name, values in lists:
         lines.append(f"  {name}:")
-        lines += [f"    - {{ value: 0x{v:04X}, name: {n} }}" for v, n in values]
+        for v, n in values:
+            size = ""
+            if name == "toolbox" and v in pops:
+                size = f", pops: {pops[v][0]}" + (f", results: {pops[v][1]}" if pops[v][1] else "")
+            lines.append(f"    - {{ value: 0x{v:04X}, name: {n}{size} }}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -262,7 +302,8 @@ def main():
         ("toolbox", parse_constants(src / "IIgs-ROM.sym65", "AppleIIgs-Toolbox-Functions")),
         ("gsos", parse_constants(src / "GSOS.sym65", "AppleIIgs-GSOS-Functions")),
     ]
-    write_calls(out_dir / "apple2gs-calls.yaml", calls, ["IIgs-ROM.sym65", "GSOS.sym65"], commit)
+    pops = parse_pops(src / "IIgs-ROM.sym65", "AppleIIgs-Toolbox-Functions")
+    write_calls(out_dir / "apple2gs-calls.yaml", calls, pops, ["IIgs-ROM.sym65", "GSOS.sym65"], commit)
     print("apple2gs-calls.yaml: " + ", ".join(f"{len(v)} {n}" for n, v in calls))
     print(f"commit {commit}")
 

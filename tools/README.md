@@ -47,6 +47,8 @@ hardcoded.
 | What does a TMS9900 routine in a raw ROM image do, without an import | `recon/ti99/dis9900.py <image> BASE START END...` |
 | How does C look when TMS9900 registers are RAM at WP, or a register file (prototype language, grm-1.12.1) | `recon/ti99/regmodel/run.sh WORKDIR [MODES]` |
 | List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
+| Did a change move the code found in real Apple IIgs load files? (all on the owner's disks, one `.ild` each, about 8 min; diff two output folders) (grm-1.10.16) | `recon/apple2/omf-sweep.sh OUTDIR [--post SCRIPT]` |
+| Are the Toolbox argument sizes in `apple2gs-calls.yaml` right? (stack balance of the real routines in a sweep's output) (grm-1.10.16) | `recon/apple2/toolbox_arg_check.py ILD_DIR [-v]` |
 | Which Apple IIgs OMF load files (or other ProDOS file types) do ProDOS disk images hold, and get them out as `NAME#TTAAAA` (grm-1.10.14) | `recon/apple2/prodos_files.py [--types B3,B5] [--extract DIR]` |
 | Which DOS 3.3 disks have a modified boot stage (RWTS), and which bytes did they patch (grm-1.10.45) | `recon/apple2/dos33_stage_diff.py [DIR ...]` |
 | Does an Apple II binary run somewhere other than its header says (score load bases by JSR/JMP targets after an RTS); corpus-wide check of the loader's note | `recon/apple2/load_base_fit.py <bin> <base> \| --dsk <img> \| --corpus <dir...>` |

@@ -2644,6 +2644,9 @@ public class MapCompiler {
 			e.put("name", name);
 			e.put("size", size);
 			e.put("args", args);
+			if (entry.containsKey("pops")) {
+				e.put("pops", requirePops(entry, ctx));
+			}
 			out.add(e);
 		}
 		return out;
@@ -2695,10 +2698,52 @@ public class MapCompiler {
 			e.put("name", name);
 			e.put("argument", argument);
 			e.put("enum", enumName);
-			e.put("names", inlineEnumNames(descriptor, descriptorDir, enumName, 2, ctx));
+			Map<String, Object> names = inlineEnumNames(descriptor, descriptorDir, enumName, 2, ctx);
+			e.put("names", names);
+			Map<String, Object> pops = new LinkedHashMap<>();
+			Map<String, Object> results = new LinkedHashMap<>();
+			if (entry.containsKey("pops")) {
+				int n = requirePops(entry, ctx);
+				names.keySet().forEach(k -> pops.put(k, n));
+			}
+			else {
+				for (Map<String, Object> v : enumValues(descriptor, descriptorDir, enumName, ctx)) {
+					if (v.containsKey("pops")) {
+						String value = Integer.toString(requireAddr(v, "value", ctx));
+						pops.putIfAbsent(value, requirePops(v, ctx));
+						if (v.containsKey("results")) {
+							results.putIfAbsent(value, requireResults(v, ctx));
+						}
+					}
+				}
+			}
+			if (!pops.isEmpty()) {
+				e.put("pops", pops);
+			}
+			if (!results.isEmpty()) {
+				e.put("results", results);
+			}
 			out.add(e);
 		}
 		return out;
+	}
+
+	/** The {@code pops:} of a call or enum value: the argument bytes the call takes off the stack. */
+	private static int requirePops(Map<String, Object> map, String ctx) {
+		int n = requireAddr(map, "pops", ctx);
+		if (n < 0 || n > 0xFF) {
+			throw new IllegalArgumentException(ctx + ": 'pops:' out of range: " + n);
+		}
+		return n;
+	}
+
+	/** The {@code results:} of an enum value: the bytes of the result the call leaves on the stack. */
+	private static int requireResults(Map<String, Object> map, String ctx) {
+		int n = requireAddr(map, "results", ctx);
+		if (n < 2 || n > 10 || n % 2 != 0) {
+			throw new IllegalArgumentException(ctx + ": 'results:' must be 2, 4, 6, 8 or 10: " + n);
+		}
+		return n;
 	}
 
 	/**
@@ -2795,10 +2840,27 @@ public class MapCompiler {
 		return combined;
 	}
 
-	/** Value-to-name table of the {@code kind: enum} entry named {@code enumName}: inline {@code values:} or {@code source:} + {@code lists:}. */
-	@SuppressWarnings("unchecked")
+	/** Value-to-name table of the {@code kind: enum} entry named {@code enumName}. */
 	private static Map<String, Object> inlineEnumNames(Map<String, Object> descriptor,
 			File descriptorDir, String enumName, int argSize, String ctx) {
+		Map<String, Object> names = new LinkedHashMap<>();
+		long limit = 1L << (8 * argSize);
+		for (Map<String, Object> v : enumValues(descriptor, descriptorDir, enumName, ctx)) {
+			int value = requireAddr(v, "value", "enum '" + enumName + "' value");
+			if (value < 0 || value >= limit) {
+				throw new IllegalArgumentException(ctx + ": enum '" + enumName +
+					"' value " + value + " does not fit " + argSize + " byte(s)");
+			}
+			names.putIfAbsent(Integer.toString(value),
+				requireString(v, "name", "enum '" + enumName + "' value"));
+		}
+		return names;
+	}
+
+	/** The values of the {@code kind: enum} entry: inline {@code values:} or {@code source:} + {@code lists:}. */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> enumValues(Map<String, Object> descriptor,
+			File descriptorDir, String enumName, String ctx) {
 		List<Map<String, Object>> types = (List<Map<String, Object>>) descriptor.get("types");
 		if (types != null) {
 			for (Map<String, Object> t : types) {
@@ -2817,18 +2879,7 @@ public class MapCompiler {
 					throw new IllegalArgumentException(ctx + ": enum '" + enumName +
 						"' must list 'values:' (or 'source:' + 'lists:') to be named in a call comment");
 				}
-				Map<String, Object> names = new LinkedHashMap<>();
-				long limit = 1L << (8 * argSize);
-				for (Map<String, Object> v : (List<Map<String, Object>>) values) {
-					int value = requireAddr(v, "value", "enum '" + enumName + "' value");
-					if (value < 0 || value >= limit) {
-						throw new IllegalArgumentException(ctx + ": enum '" + enumName +
-							"' value " + value + " does not fit " + argSize + " byte(s)");
-					}
-					names.putIfAbsent(Integer.toString(value),
-						requireString(v, "name", "enum '" + enumName + "' value"));
-				}
-				return names;
+				return (List<Map<String, Object>>) values;
 			}
 		}
 		throw new IllegalArgumentException(

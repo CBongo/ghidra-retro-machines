@@ -50,7 +50,8 @@ import retromachines.w65816.dispatch.W65816FarCallContinuationAnalyzer;
  * {@code RTL} at depth 0; at least one leaf must exist. A direct call is stepped over (it
  * returns with the stack it found) unless its callee carries Ghidra's no-return flag; a
  * {@code PHK / JSR} into a routine proven to return by {@code RTL} is a hand-rolled {@code JSL}
- * and also pulls the PHK byte (grm-9nxj.52). A far-call jump that
+ * and also pulls the PHK byte (grm-9nxj.52), and a system call takes the arguments it is declared
+ * to ({@link W65816DeclaredCall}, grm-1.10.16). A far-call jump that
  * {@link W65816FarCallContinuationAnalyzer} overrode into a call (grm-9nxj.48) is stepped over
  * like a call, and its callee's return also pulls the caller's own {@code PHK / PER} or
  * {@code PEA} ({@link W65816FarCall#pushedBytes}); the same jump not yet overridden is the
@@ -212,6 +213,13 @@ public final class W65816ReturnProof {
 				}
 				else if (handRolledJsl(program, listing, i, active)) {
 					d -= 1;   // the callee's RTL also pulled the PHK byte (d >= 1: PHK pushed it)
+				}
+				else if (i.getFlows().length == 1) {
+					// A system call takes its arguments off the stack (grm-1.10.16).
+					d -= Math.max(0, W65816DeclaredCall.argumentBytes(program, i.getFlows()[0]));
+					if (d < 0) {
+						return fail(entry, at, "system call pulls below entry");
+					}
 				}
 			}
 			else if (ft.isJump()) {

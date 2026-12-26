@@ -703,6 +703,12 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 		}
 
 		private void enqueue(Address root) {
+			int arguments = W65816DeclaredCall.argumentBytes(program, root);
+			if (arguments >= 0) {
+				// No code to walk: a system call keeps DBR and drops its arguments (grm-1.10.16).
+				summaries.put(root, new Summary(Set.of(ENTRY), Set.of("RTL"), arguments));
+				return;
+			}
 			summaries.putIfAbsent(root, OPTIMISTIC);
 			if (queued.add(root)) {
 				work.add(root);
@@ -717,7 +723,7 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			Summary s = summaries.get(target);
 			if (s == null) {
 				enqueue(target);
-				s = OPTIMISTIC;
+				s = summaries.get(target);
 			}
 			return s;
 		}
@@ -1333,8 +1339,25 @@ public class W65816DataBankAnalyzer extends AbstractAnalyzer {
 			else if (flows.length > 1 && W65816FarCall.flow(ins).isComputed()) {
 				dbr = s.dbr;   // rule A for computed calls, as the DP analyzer
 			}
+			if (flows.length == 1) {
+				stack = overwritten(stack, W65816DeclaredCall.resultBytes(program, flows[0]));
+			}
 			return new State(dbr, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, stack,
 				s.under, s.viaCall || (flows.length >= 1 && dbr != s.dbr));
+		}
+
+		/** {@code stack} after its top {@code n} bytes were written with a result (grm-1.10.16). */
+		private static List<Integer> overwritten(List<Integer> stack, int n) {
+			if (n == 0 || stack.isEmpty() || stack.equals(POISONED)) {
+				return stack;
+			}
+			List<Integer> out = new ArrayList<>(stack);
+			for (int i = out.size() - 1; i >= Math.max(0, out.size() - n); i--) {
+				if (out.get(i) != FLOOR) {
+					out.set(i, UNKNOWN);
+				}
+			}
+			return List.copyOf(out);
 		}
 
 		/** Whether the byte on top of {@code s}'s stack is a known {@code PHK} of {@code ins}'s bank. */

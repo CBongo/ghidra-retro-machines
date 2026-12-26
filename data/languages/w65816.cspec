@@ -11,6 +11,7 @@
   Vendored verbatim at the commit above, with local modifications: this header, the
   __dp_preserved prototype after <default_proto> (a deliberate fork, grm-hf5h.28), and the
   __dbr_preserved / __dp_dbr_preserved prototypes after it (same fork, grm-9nxj.32), and the
+  __system_call_rN prototypes (grm-1.10.16), and the
   call stack model (grm-9nxj.47): extrapop="unknown" and SP in <unaffected> in those four
   prototypes, plus the __unknown_purge prototype and <eval_called_prototype> at the end.
 -->
@@ -80,6 +81,120 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
+  </prototype>
+  <!--
+    grm-1.10.16 (local addition): a system call that leaves a result of N bytes on the stack, in the
+    room its caller made below the arguments (Apple IIgs Toolbox). W65816SystemCallAnalyzer gives the
+    function a return value stored there, which the decompiler honours (it finds the caller's stack
+    only for a model with a stack <input>, so there is one; the arguments are not declared). Ghidra's constant propagation
+    does not: it would keep the caller's placeholder, often 0, as the result. The p-code after the
+    call is for that. It adds popcount(0), which is 0 to the decompiler, so the code folds away, and
+    an operation constant propagation does not evaluate, so the bytes become unknown.
+  -->
+  <prototype name="__system_call_r2" extrapop="unknown" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="500" align="1">
+        <addr offset="4" space="stack"/>
+      </pentry>
+    </input>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="DP"/>
+      <register name="DBR"/>
+    </unaffected>
+    <pcode inject="uponreturn">
+      <body><![CDATA[
+        local zero:2 = popcount(0:1);
+        *:2 (SP + 1) = *:2 (SP + 1) + zero;
+      ]]></body>
+    </pcode>
+  </prototype>
+  <prototype name="__system_call_r4" extrapop="unknown" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="500" align="1">
+        <addr offset="4" space="stack"/>
+      </pentry>
+    </input>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="DP"/>
+      <register name="DBR"/>
+    </unaffected>
+    <pcode inject="uponreturn">
+      <body><![CDATA[
+        local zero:2 = popcount(0:1);
+        *:2 (SP + 1) = *:2 (SP + 1) + zero;
+        *:2 (SP + 3) = *:2 (SP + 3) + zero;
+      ]]></body>
+    </pcode>
+  </prototype>
+  <prototype name="__system_call_r6" extrapop="unknown" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="500" align="1">
+        <addr offset="4" space="stack"/>
+      </pentry>
+    </input>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="DP"/>
+      <register name="DBR"/>
+    </unaffected>
+    <pcode inject="uponreturn">
+      <body><![CDATA[
+        local zero:2 = popcount(0:1);
+        *:2 (SP + 1) = *:2 (SP + 1) + zero;
+        *:2 (SP + 3) = *:2 (SP + 3) + zero;
+        *:2 (SP + 5) = *:2 (SP + 5) + zero;
+      ]]></body>
+    </pcode>
+  </prototype>
+  <prototype name="__system_call_r8" extrapop="unknown" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="500" align="1">
+        <addr offset="4" space="stack"/>
+      </pentry>
+    </input>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="DP"/>
+      <register name="DBR"/>
+    </unaffected>
+    <pcode inject="uponreturn">
+      <body><![CDATA[
+        local zero:2 = popcount(0:1);
+        *:2 (SP + 1) = *:2 (SP + 1) + zero;
+        *:2 (SP + 3) = *:2 (SP + 3) + zero;
+        *:2 (SP + 5) = *:2 (SP + 5) + zero;
+        *:2 (SP + 7) = *:2 (SP + 7) + zero;
+      ]]></body>
+    </pcode>
+  </prototype>
+  <prototype name="__system_call_r10" extrapop="unknown" stackshift="0" strategy="register">
+    <input>
+      <pentry minsize="1" maxsize="500" align="1">
+        <addr offset="4" space="stack"/>
+      </pentry>
+    </input>
+    <output/>
+    <unaffected>
+      <register name="SP"/>
+      <register name="DP"/>
+      <register name="DBR"/>
+    </unaffected>
+    <pcode inject="uponreturn">
+      <body><![CDATA[
+        local zero:2 = popcount(0:1);
+        *:2 (SP + 1) = *:2 (SP + 1) + zero;
+        *:2 (SP + 3) = *:2 (SP + 3) + zero;
+        *:2 (SP + 5) = *:2 (SP + 5) + zero;
+        *:2 (SP + 7) = *:2 (SP + 7) + zero;
+        *:2 (SP + 9) = *:2 (SP + 9) + zero;
+      ]]></body>
+    </pcode>
   </prototype>
   <!--
     grm-9nxj.47: the decompiler's model for a called function whose own model is not locked

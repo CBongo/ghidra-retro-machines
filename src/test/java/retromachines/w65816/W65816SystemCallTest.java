@@ -9,13 +9,18 @@ import org.junit.Test;
 
 import com.google.gson.JsonParser;
 
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.plugin.core.analysis.ConstantPropagationContextEvaluator;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Function;
 import ghidra.program.model.reloc.Relocation;
+import ghidra.program.util.SymbolicPropogator;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractBundledLanguageTest;
@@ -24,9 +29,12 @@ import retromachines.support.AbstractBundledLanguageTest;
 public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 
 	private static final String MAP = """
-		{ "register_calls": [
-		  { "addr": 14745600, "name": "Toolbox", "argument": "x", "names": { "2306": "NewHandle" } },
-		  { "addr": 14745776, "name": "GSOS", "argument": "stack", "names": { "8208": "OpenGS" } } ] }
+		{ "inline_calls": [ { "addr": 14745768, "name": "GSOS", "pops": 0 } ],
+		  "register_calls": [
+		  { "addr": 14745600, "name": "Toolbox", "argument": "x", "names": { "2306": "NewHandle", "3845": "MenuSelect" },
+		    "pops": { "2306": 12, "3845": 6 }, "results": { "3845": 2 } },
+		  { "addr": 14745776, "name": "GSOS", "argument": "stack", "names": { "8208": "OpenGS" },
+		    "pops": { "8208": 6 } } ] }
 		""";
 
 	private ProgramBuilder builder;
@@ -93,6 +101,110 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		ProgramDB program = program("a2 02 09 48 22 00 00 e1 6b", 0x20000);
 		name(program);
 		assertNull(comment(program, 0x20004));
+	}
+
+	/** The function each call goes to, with the purge that says how many argument bytes it takes. */
+	@Test
+	public void aCallWithAKnownSizeGoesToItsOwnFunction() throws Exception {
+		// LDX #$0902 / JSL $E10000 ; LDX #$FF7F / JSL $E10000 ; PEA $2010 / JSL $E100B0 ; RTL
+		ProgramDB program = program(
+			"a2 02 09 22 00 00 e1 a2 7f ff 22 00 00 e1 f4 10 20 22 b0 00 e1 6b", 0x20000);
+		name(program);
+		name(program);   // a second run changes nothing
+		Function handle = callee(program, 0x20003);
+		assertEquals("NewHandle", handle.getName());
+		assertEquals("TOOLBOX", handle.getEntryPoint().getAddressSpace().getName());
+		assertEquals(3 + 12, handle.getStackPurgeSize());
+		assertEquals(12, W65816DeclaredCall.argumentBytes(program, handle.getEntryPoint()));
+		assertEquals(3 + 6, callee(program, 0x20011).getStackPurgeSize());
+		// The list does not know $FF7F: the call still goes to the dispatcher.
+		assertEquals(at(0xE10000),
+			program.getListing().getInstructionAt(at(0x2000A)).getFlows()[0]);
+	}
+
+	/** The one function the call at {@code offset} goes to. */
+	private Function callee(ProgramDB program, int offset) {
+		Address[] flows = program.getListing().getInstructionAt(at(offset)).getFlows();
+		assertEquals(1, flows.length);
+		return program.getFunctionManager().getFunctionAt(flows[0]);
+	}
+
+	@Test
+	public void anInlineCallDeclaresItsSharedAddress() throws Exception {
+		// JSL $E100A8 / RTL
+		ProgramDB program = program("22 a8 00 e1 6b", 0x20000);
+		name(program);
+		assertEquals(0, W65816DeclaredCall.argumentBytes(program, at(0xE100A8)));
+	}
+
+	@Test
+	public void aRoutineThatPassesArgumentsProvablyReturns() throws Exception {
+		// PHB / PHB / PEA 1 / PEA 2 / PEA 3 / PEA 4 / PEA 5 / PEA 6 (12 argument bytes) /
+		// LDX #$0902 / JSL $E10000 / PLB / PLB / RTL
+		ProgramDB program = program("8b 8b f4 01 00 f4 02 00 f4 03 00 f4 04 00 f4 05 00 f4 06 00 " +
+			"a2 02 09 22 00 00 e1 ab ab 6b", 0x20000);
+		assertNull(W65816ReturnProof.provenReturn(program, at(0x20000)));
+		name(program);
+		assertEquals("RTL", W65816ReturnProof.provenReturn(program, at(0x20000)));
+	}
+
+	@Test
+	public void theBankPulledAfterACallIsTheOnePushedBeforeItsArguments() throws Exception {
+		// PHB / PEA $0101 x6 / LDX #$0902 / JSL $E10000 / PLB / RTL: DBR is what it was, not $01
+		ProgramDB program = program("8b f4 01 01 f4 01 01 f4 01 01 f4 01 01 f4 01 01 f4 01 01 " +
+			"a2 02 09 22 00 00 e1 ab 6b", 0x20000);
+		builder.createFunction("0x20000");
+		W65816DataBankAnalyzer.Engine before = new W65816DataBankAnalyzer.Engine(program);
+		before.solveSummaries(TaskMonitor.DUMMY);
+		assertFalse(before.preserves(at(0x20000)));
+		name(program);
+		W65816DataBankAnalyzer.Engine after = new W65816DataBankAnalyzer.Engine(program);
+		after.solveSummaries(TaskMonitor.DUMMY);
+		assertTrue(after.preserves(at(0x20000)));
+	}
+
+	/** The result replaces the placeholder the caller pushed; only the arguments leave the stack. */
+	@Test
+	public void theResultOfACallIsNotThePlaceholderPushedForIt() throws Exception {
+		// PEA 0 / PEA 1 / PEA 2 / PEA 3 / LDX #$0F05 / JSL $E10000 / PLA / STA $10 / RTL
+		ProgramDB program = program("f4 00 00 f4 01 00 f4 02 00 f4 03 00 a2 05 0f 22 00 00 e1 " +
+			"68 85 10 6b", 0x20000);
+		name(program);
+		Function caller = builder.createFunction("0x20000");
+		Function tool = callee(program, 0x2000F);
+		assertEquals("__system_call_r2", tool.getCallingConventionName());
+		assertEquals(2, tool.getReturn().getLength());
+		SymbolicPropogator prop = new SymbolicPropogator(program);
+		prop.flowConstants(at(0x20000), new AddressSet(at(0x20000), at(0x20016)),
+			new ConstantPropagationContextEvaluator(TaskMonitor.DUMMY, true), true,
+			TaskMonitor.DUMMY);
+		SymbolicPropogator.Value v =
+			prop.getRegisterValue(at(0x20014), program.getRegister("C"));
+		assertTrue("" + v, v == null || v.isRegisterRelativeValue());
+		DecompInterface ifc = new DecompInterface();
+		try {
+			assertTrue(ifc.openProgram(program));
+			String c = ifc.decompileFunction(caller, 30, TaskMonitor.DUMMY)
+					.getDecompiledFunction()
+					.getC();
+			assertTrue(c, c.matches("(?s).*= (TOOLBOX::)?MenuSelect\\(\\).*"));
+			assertFalse(c, c.contains("popcount") || c.contains("POPCOUNT"));
+		}
+		finally {
+			ifc.dispose();
+		}
+	}
+
+	/** PEA 0 / PEA x3 / a tool with a result / PLB / PLB / RTL: DBR is the result, not 0. */
+	@Test
+	public void aBankPulledFromAResultIsUnknown() throws Exception {
+		ProgramDB program = program("f4 00 00 f4 01 00 f4 02 00 f4 03 00 a2 05 0f 22 00 00 e1 " +
+			"ab ab 6b", 0x20000);
+		builder.createFunction("0x20000");
+		name(program);
+		W65816DataBankAnalyzer.Engine e = new W65816DataBankAnalyzer.Engine(program);
+		e.solveSummaries(TaskMonitor.DUMMY);
+		assertEquals("UNKNOWN", e.verdict(at(0x20000)));
 	}
 
 	/** INX / JSL $020020 / RTL, the call's operand typed as data before flow reaches it. */

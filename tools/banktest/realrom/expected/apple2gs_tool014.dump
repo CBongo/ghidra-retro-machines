@@ -3,6 +3,7 @@ REALROM program apple2gs_tool014.bin
 REALROM sha256 31ec292d1a0261be150430218b3b5d4826f6863590f904fa1e054fae5166ccd9
 REALROM map machines/apple2gs.map
 REALROM block CX_ROM_00 c100-cfff overlay=false file=false
+REALROM block GSOS 0000-ffff overlay=true file=false
 REALROM block HIRES1_AUX 2000-3fff overlay=true file=false
 REALROM block HIRES1_MAIN 2000-3fff overlay=false file=false
 REALROM block IO_01 1c000-1c0ff overlay=false file=false
@@ -38,20 +39,21 @@ REALROM block SLOT_E0 e0c100-e0cfff overlay=false file=false
 REALROM block SLOT_E1 e1c100-e1cfff overlay=false file=false
 REALROM block TEXT1_AUX 0400-07ff overlay=true file=false
 REALROM block TEXT1_MAIN 0400-07ff overlay=false file=false
+REALROM block TOOLBOX 0000-ffff overlay=true file=false
 REALROM block ZP_AUX 0000-01ff overlay=true file=false
 REALROM block ZP_MAIN 0000-01ff overlay=false file=false
-REALROM count blocks.total 38
-REALROM count blocks.overlay 12
-REALROM count instructions 11436
-REALROM count functions 489
+REALROM count blocks.total 40
+REALROM count blocks.overlay 14
+REALROM count instructions 11322
+REALROM count functions 699
 REALROM count loaded.bytes 28046
-REALROM count loaded.undefinedBytes 3046
-REALROM count strings 13
+REALROM count loaded.undefinedBytes 3327
+REALROM count strings 12
 REALROM count softswitch.refs 0
 REALROM count bankComments 0
 REALROM count warnings 0
 REALROM count notes 0
-REALROM count symbols 435
+REALROM count symbols 452
 REALROM sample.entry 201b6
 REALROM sample.entry 202df
 REALROM sample.entry 2042c
@@ -110,8 +112,8 @@ REALROM sample.symbol 20659 InvalRect IMPORTED primary=true
 REALROM sample.symbol 206d8 StartDrawing IMPORTED primary=true
 REALROM sample.symbol 206e5 BeginUpdate IMPORTED primary=true
 REALROM sample.symbol 20737 EndUpdate IMPORTED primary=true
-REALROM sample.symbol 209fb Desktop IMPORTED primary=true
-REALROM sample.symbol 20b66 DragWindow IMPORTED primary=true
-REALROM sample.symbol 20cea MoveWindow IMPORTED primary=true
-REALROM sample.symbol.truncated 40 of 435
+REALROM sample.symbol 20844 switch USER_DEFINED primary=true
+REALROM sample.symbol 20870 case_0 USER_DEFINED primary=true
+REALROM sample.symbol 20879 case_1 USER_DEFINED primary=true
+REALROM sample.symbol.truncated 40 of 452
 === REALROM END ===

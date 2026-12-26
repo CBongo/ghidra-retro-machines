@@ -249,7 +249,8 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 					Long next = longTarget(program.getMemory(), table.add((long) LONG_STRIDE * n));
 					String why = r.endedBy() == W65816JumpTables.End.IMPLAUSIBLE && next != null
 							? ": target " + table.getNewAddress(next) + " " +
-								implausibility(program, table.getNewAddress(next), ctx)
+								implausibility(program, table.getNewAddress(next), ctx, null,
+									relocatedTable(program, table))
 							: "";
 					AnalyzerLog.info(this, "dispatch " + siteAddr + ": long table " + table +
 						" ended at entry " + n + " of cap " + cap + " by " + r.endedBy() + why);
@@ -309,7 +310,8 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			if (n == 0) {
-				AnalyzerLog.info(this, "dispatch " + siteAddr + ": no plausible entry at " + table);
+				AnalyzerLog.info(this, "dispatch " + siteAddr + ": no plausible entry at " + table +
+					whyNot(program, table, targetBank, longs, ctx));
 				continue;
 			}
 			if (W65816JumpTables.unusedCount(targets) > 0) {
@@ -1019,7 +1021,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			if (caller != null &&
-				implausibility(program, to, context(program, caller), table) == null) {
+				implausibility(program, to, context(program, caller), table, false) == null) {
 				called.put(to, caller);
 			}
 		}
@@ -1098,9 +1100,12 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			Address table, int cap, Map<Register, Integer> ctx, Set<Address> tableStarts,
 			Set<Address> own, int skipBank) {
 		List<EntryReferences.Extent> extent = extentOf(table, cap, LONG_STRIDE);
+		boolean relocated = relocatedTable(program, table);
 		return W65816JumpTables.trimUnused(W65816JumpTables.scoreRecords(table.getOffset(),
 			LONG_STRIDE, cap, i -> {
-				Long t = longTarget(program.getMemory(), table.add((long) LONG_STRIDE * i));
+				Address at = table.add((long) LONG_STRIDE * i);
+				Long t = relocated && !isRelocated(program, at) ? null
+						: longTarget(program.getMemory(), at);
 				// grm-9nxj.71: an entry the code's guard keeps from the dispatch is a placeholder.
 				// (An if, not a ternary: UNUSED_ENTRY is a long, which would unbox a null t.)
 				if (t != null && i > 0 && skipBank >= 0 && ((t >> 16) & 0xff) == skipBank) {
@@ -1109,8 +1114,43 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				return t;
 			},
 			b -> tableByteFree(program, table.getNewAddress(b), table, tableStarts),
-			t -> plausibleTarget(program, table.getNewAddress(t), ctx),
+			t -> implausibility(program, table.getNewAddress(t), ctx, null, relocated) == null,
 			i -> EntryReferences.find(program, table.add((long) LONG_STRIDE * i), extent, own)));
+	}
+
+	/**
+	 * Whether {@code table} is in a program that was loaded into RAM from a file with relocations (an
+	 * Apple IIgs load file, grm-1.10.16). There every pointer has a relocation, so each entry must,
+	 * and it ends the table when one has none; in return, a handler may be in writable memory.
+	 */
+	private static boolean relocatedTable(Program program, Address table) {
+		MemoryBlock block = program.getMemory().getBlock(table);
+		return block != null && block.isWrite() && program.getRelocationTable().getSize() > 0;
+	}
+
+	/** Why the first entry of a refused table is not one, for the log. */
+	private static String whyNot(Program program, Address table, long targetBank, boolean longs,
+			Map<Register, Integer> ctx) {
+		boolean relocated = relocatedTable(program, table);
+		if (relocated && !isRelocated(program, table)) {
+			return ": it has no relocation";
+		}
+		if (!tableByteFree(program, table, table, Set.of())) {
+			return ": it is inside " + program.getListing().getCodeUnitContaining(table);
+		}
+		Integer word = word(program.getMemory(), table);
+		Long target = longs ? longTarget(program.getMemory(), table)
+				: word == null ? null : Long.valueOf(targetBank | word);
+		if (target == null) {
+			return ": it is unreadable";
+		}
+		Address t = table.getNewAddress(target);
+		String why = implausibility(program, t, ctx, null, relocated);
+		return why == null ? "" : ": target " + t + " " + why;
+	}
+
+	private static boolean isRelocated(Program program, Address at) {
+		return program.getRelocationTable().hasRelocation(at);
 	}
 
 	/** The 24-bit target of the (lo, hi, bank) entry at {@code at}, or null when unreadable. */
@@ -1130,23 +1170,28 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 			Set<Address> tableStarts, Set<Address> own) {
 		// grm-gipk.16.7: references at an entry position that are not the table's own.
 		List<EntryReferences.Extent> extent = extentOf(table, cap);
+		boolean relocated = relocatedTable(program, table);
 		return W65816JumpTables.trimUnused(W65816JumpTables.score(table.getOffset(), targetBank, cap,
 			false, true,
-			i -> word(program.getMemory(), table.add(2L * i)),
+			i -> relocated && !isRelocated(program, table.add(2L * i)) ? null
+					: word(program.getMemory(), table.add(2L * i)),
 			b -> tableByteFree(program, table.getNewAddress(b), table, tableStarts),
-			t -> plausibleTarget(program, table.getNewAddress(t), ctx),
+			t -> implausibility(program, table.getNewAddress(t), ctx, null, relocated) == null,
 			i -> EntryReferences.find(program, table.add(2L * i), extent, own)));
 	}
 
 	/**
 	 * The word table {@code in} dispatches through, either shape; else null. A table whose index
-	 * cannot be zero starts at its second entry ({@link #indexNonZero}).
+	 * cannot be zero starts at its second entry ({@link #indexNonZero}). So does one laid right
+	 * after the jump for an index that starts at 1, whose base is then the jump's own operand
+	 * (Apple IIgs ImageWriter LQ driver {@code $02:2D4A}: {@code JMP ($2D4B,X)}, grm-1.10.16).
 	 */
 	static Dispatch dispatchOf(Listing listing, Instruction in) {
 		Address t = tableOf(in);
 		Dispatch d = t != null ? new Dispatch(t, t.getOffset() & 0xff0000L, in)
 				: pointerDispatch(listing, in);
-		if (d != null && indexNonZero(listing, d.index())) {
+		boolean ownOperand = t != null && t.equals(in.getMinAddress().next());
+		if (d != null && (ownOperand || indexNonZero(listing, d.index()))) {
 			d = d.withTable(d.table().add(d.stride()));
 		}
 		return d;
@@ -1983,21 +2028,23 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 
 	/** Why {@code t} fails {@link #plausibleTarget}, or null when it passes (for decline logs). */
 	static String implausibility(Program program, Address t, Map<Register, Integer> ctx) {
-		return implausibility(program, t, ctx, null);
+		return implausibility(program, t, ctx, null, false);
 	}
 
 	/**
 	 * As above, but the data at {@code ignoring} (null: none) does not count against {@code t}:
-	 * the table whose own extent is in question (grm-9nxj.78).
+	 * the table whose own extent is in question (grm-9nxj.78). {@code relocated}: a relocation
+	 * proves that {@code t} is an address, so it may be in RAM and its code is not judged
+	 * ({@link #relocatedTable}).
 	 */
 	private static String implausibility(Program program, Address t, Map<Register, Integer> ctx,
-			Address ignoring) {
+			Address ignoring, boolean relocated) {
 		Memory memory = program.getMemory();
 		MemoryBlock block = memory.getBlock(t);
 		// A byte-mapped mirror reports isInitialized() false even over ROM, and LoROM FastROM code
 		// runs in exactly those mirrors (banks $80+, grm-gipk.11): ask the initialized set instead.
 		if (block == null || !memory.getAllInitializedAddressSet().contains(t) ||
-			!block.isExecute() || block.isWrite()) {
+			!block.isExecute() || (block.isWrite() && !relocated)) {
 			return "not ROM: " + block;
 		}
 		Listing listing = program.getListing();
@@ -2007,6 +2054,9 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 		if (listing.getInstructionContaining(t) != null ||
 			dataBlocks(listing, t, ignoring)) {
 			return "inside " + listing.getCodeUnitContaining(t);
+		}
+		if (relocated) {
+			return null;
 		}
 		PseudoDisassembler pdis = new PseudoDisassembler(program);
 		Map<Register, Integer> width = new LinkedHashMap<>(ctx);

@@ -122,14 +122,17 @@ types:
 inline_calls:
   - addr: 0xE100A8
     name: GSOS
+    pops: 0
     args:
       - { name: command, type: word, enum: GsosCall }
       - { name: params, type: pointer32 }
 
-# Toolbox: LDX #number / JSL $E10000. GS/OS stack call: PEA number / JSL $E100B0.
+# Toolbox: LDX #number / JSL $E10000. GS/OS stack call: PEA number / JSL $E100B0. The call takes its
+# arguments off the stack: each Toolbox function's size is in the enum's source, and a GS/OS stack
+# call always has the number and the parameter list pointer (grm-1.10.16).
 register_calls:
   - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }
-  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, pops: 6 }
 
 symbols:
   - set: apple2gs-system-entries

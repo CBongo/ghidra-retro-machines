@@ -1014,7 +1014,7 @@ Apple IIgs Toolbox call is `LDX #number / JSL $E10000`. A top-level list (machin
 ```yaml
 register_calls:
   - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }      # LDX #number / JSL
-  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }        # PEA number / JSL
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, pops: 6 }  # PEA number / JSL
 ```
 
 - `argument:` is `x` or `stack`. `enum:` names a 2-byte `types:` entry of `kind: enum`, resolved as
@@ -1023,6 +1023,19 @@ register_calls:
   for a number the enum lacks. It reads only the instruction right before the call, as the
   assemblers' macros write it. Where that instruction precedes a `JMP` to a shared `JSL`, the
   comment goes on the `JMP`.
+- `pops:` (bead `grm-1.10.16`) is the number of argument bytes the call takes off the stack. Give it on
+  the entry when every call takes the same (`pops: 6` above for GS/OS), or on the enum's values
+  (`{ value: 0x0902, name: NewHandle, pops: 12 }`). It also says that the call keeps D and DBR. An
+  `inline_calls:` entry may have it too (`pops: 0`). The compiled `pops` maps a number to its bytes.
+- `results:` on an enum value with `pops:` is the size of the result, 2, 4, 6, 8 or 10 bytes. The caller
+  makes room for it before it pushes the arguments, so it is on top of the stack after the call. It
+  becomes the function's return value there, with the calling convention `__system_call_rN`, which
+  makes constant propagation forget what the caller pushed as room.
+- A call whose `pops:` is known goes to a function of its own, `TOOLBOX::NewHandle`, in an artificial
+  overlay block named after the entry, at the call's number. A call override reference replaces the
+  one to the shared address, so the function's references are its callers. The function's stack purge is
+  the arguments and the `JSL`'s 3 bytes. Constant propagation, the decompiler, `W65816ReturnProof` and the
+  D and DBR analyzers read it from there (`W65816DeclaredCall`).
 - For a tool set file (`TOOLnnn`) the OMF loader names the set's functions from the same enum.
 
 ## Per-game descriptors: a third, title-scoped tier

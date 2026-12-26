@@ -16,6 +16,7 @@
 package gdtbuilder;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -1210,6 +1211,24 @@ public class MapCompilerTest {
 		assertEquals(0xE10000, entry.get("addr").getAsInt());
 		assertEquals("x", entry.get("argument").getAsString());
 		assertEquals("NewHandle", entry.getAsJsonObject("names").get("2306").getAsString());
+		assertFalse(entry.has("pops"));
+		// One size for every number, or a size per number.
+		assertEquals(6, compileInline(types + String.format(call, "x", "E, pops: 6"))
+				.getAsJsonArray("register_calls").get(0).getAsJsonObject()
+				.getAsJsonObject("pops").get("2306").getAsInt());
+		assertEquals(12, compileInline(types.replace("NewHandle }", "NewHandle, pops: 12 }") +
+			String.format(call, "x", "E")).getAsJsonArray("register_calls").get(0).getAsJsonObject()
+				.getAsJsonObject("pops").get("2306").getAsInt());
+		assertEquals(4, compileInline(types.replace("NewHandle }",
+			"NewHandle, pops: 12, results: 4 }") + String.format(call, "x", "E"))
+					.getAsJsonArray("register_calls").get(0).getAsJsonObject()
+					.getAsJsonObject("results").get("2306").getAsInt());
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types.replace("NewHandle }", "NewHandle, pops: 12, results: 3 }") +
+				String.format(call, "x", "E"))).getMessage().contains("'results:' must be"));
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "x", "E, pops: 256"))).getMessage()
+					.contains("'pops:' out of range"));
 		assertTrue(assertThrows(IllegalArgumentException.class,
 			() -> compileInline(types + String.format(call, "y", "E"))).getMessage()
 					.contains("must be x or stack"));

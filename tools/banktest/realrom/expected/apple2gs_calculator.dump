@@ -42,12 +42,13 @@ REALROM block SLOT_E0 e0c100-e0cfff overlay=false file=false
 REALROM block SLOT_E1 e1c100-e1cfff overlay=false file=false
 REALROM block TEXT1_AUX 0400-07ff overlay=true file=false
 REALROM block TEXT1_MAIN 0400-07ff overlay=false file=false
+REALROM block TOOLBOX 0000-ffff overlay=true file=false
 REALROM block ZP_AUX 0000-01ff overlay=true file=false
 REALROM block ZP_MAIN 0000-01ff overlay=false file=false
-REALROM count blocks.total 42
-REALROM count blocks.overlay 12
+REALROM count blocks.total 43
+REALROM count blocks.overlay 13
 REALROM count instructions 5178
-REALROM count functions 226
+REALROM count functions 232
 REALROM count loaded.bytes 14253
 REALROM count loaded.undefinedBytes 1639
 REALROM count strings 3

@@ -1636,7 +1636,8 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 					" lost DP (callee summary UNKNOWN)");
 			}
 			if (flows.length == 1 && hasPopTail(flows[0])) {
-				return new State(dp, UNKNOWN, UNKNOWN, UNKNOWN, droppedArguments(ins, s));
+				return new State(dp, UNKNOWN, UNKNOWN, UNKNOWN, overwritten(
+					droppedArguments(ins, s), W65816DeclaredCall.resultBytes(program, flows[0])));
 			}
 			State back = rtlConsumesPushedBank(ins, s);
 			return back == null ? null : new State(dp, UNKNOWN, UNKNOWN, UNKNOWN, back.stack);
@@ -1663,11 +1664,27 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			return (Integer) r[1] == 0 ? ((State) r[0]).stack : null;
 		}
 
+		/** {@code stack} after its top {@code n} bytes were written with a result (grm-1.10.16). */
+		private static List<Pushed> overwritten(List<Pushed> stack, int n) {
+			if (stack == null || n == 0) {
+				return stack;
+			}
+			List<Pushed> out = new ArrayList<>(stack);
+			for (int i = out.size() - 1; i >= 0 && n > 0 && out.get(i).width > 0; i--) {
+				n -= out.get(i).width;
+				out.set(i, new Pushed(out.get(i).width, UNKNOWN));
+			}
+			return List.copyOf(out);
+		}
+
 		private boolean hasPopTail(Address target) {
 			return popTail.computeIfAbsent(target, t -> {
 				Function f = program.getFunctionManager().getFunctionAt(t);
 				if (f == null) {
 					return false;
+				}
+				if (W65816DeclaredCall.argumentBytes(program, t) >= 0) {
+					return true;
 				}
 				for (Instruction i : program.getListing().getInstructions(f.getBody(), true)) {
 					if (W65816CalleePop.tailAt(program, i) != null) {
@@ -1762,6 +1779,14 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			Integer known = exitDp.get(target);
 			if (known != null) {
 				return known;
+			}
+			int arguments = W65816DeclaredCall.argumentBytes(program, target);
+			if (arguments >= 0) {
+				// No code to walk: a system call keeps D and drops its arguments (grm-1.10.16).
+				exitDp.put(target, ENTRY_DP);
+				exitKinds.put(target, Set.of("RTL"));
+				exitPurge.put(target, arguments);
+				return ENTRY_DP;
 			}
 			if (exitInProgress.contains(target)) {
 				int v = exitAssume.getOrDefault(target, ENTRY_DP);
@@ -2294,6 +2319,9 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			Boolean known = preserves.get(target);
 			if (known != null) {
 				return known;
+			}
+			if (W65816DeclaredCall.argumentBytes(program, target) >= 0) {
+				return true;
 			}
 			if (!path.add(target)) {
 				assumed.add(target);

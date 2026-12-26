@@ -36,6 +36,7 @@ import ghidra.program.model.lang.Register;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.pcode.HighFunction;
+import ghidra.program.model.reloc.Relocation;
 import ghidra.program.model.symbol.Namespace;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
@@ -132,6 +133,19 @@ public class W65816JumpTableOverrideTest extends AbstractProgramTest {
 		return out;
 	}
 
+	/**
+	 * Apple IIgs ImageWriter LQ {@code $02:2D4A}: the table follows its own jump and the index starts at
+	 * 1, so the base is the jump's operand and entry 0 is not one (grm-1.10.16).
+	 */
+	@Test
+	public void aTableBasedAtTheJumpsOwnOperandStartsAtEntryOne() throws Exception {
+		builder.setBytes("0x8000", "7c 01 80 00 82 10 82 00 00", false); // JMP ($8001,X)
+		builder.disassemble("0x8000", 3);
+		Function f = createFunction("0x8000", "0x8002");
+		analyze("0x8000");
+		assertEquals(Set.of(addr("0x8200"), addr("0x8210")), overrideDests(f, "0x8000"));
+	}
+
 	@Test
 	public void writesTheOverrideAtOnceWhenAFunctionHoldsTheJmp() throws Exception {
 		builder.setBytes("0x8000", "7c 00 81", false);
@@ -139,6 +153,33 @@ public class W65816JumpTableOverrideTest extends AbstractProgramTest {
 		Function f = createFunction("0x8000", "0x8002");
 		analyze("0x8000");
 		assertEquals(handlers(4), overrideDests(f, "0x8000"));
+	}
+
+	/** An Apple IIgs load file is in RAM: its relocations say what is an entry (grm-1.10.16). */
+	@Test
+	public void inRamOnlyRelocatedEntriesCount() throws Exception {
+		builder.setBytes(hex(HANDLERS[1]), "00", false); // BRK: a relocated entry is not judged by its code
+		assertEquals(handlers(3), overrideDests(inRam(0x8001, 0x8100, 0x8102, 0x8104), "0x8000"));
+	}
+
+	@Test
+	public void inRamATableWithoutRelocationsIsRefused() throws Exception {
+		assertNull(overrideDests(inRam(), "0x8000"));
+	}
+
+	private Function inRam(long... relocations) throws Exception {
+		setWritable(program.getMemory().getBlock(addr("0x8000")), true);
+		builder.setBytes("0x8000", "7c 00 81", false);
+		builder.disassemble("0x8000", 3, false);
+		Function f = createFunction("0x8000", "0x8002");
+		inTx(program, "relocations", () -> {
+			for (long at : relocations) {
+				program.getRelocationTable().add(addr(at), Relocation.Status.APPLIED, 0,
+					new long[0], new byte[2], null);
+			}
+		});
+		analyze("0x8000");
+		return f;
 	}
 
 	@Test

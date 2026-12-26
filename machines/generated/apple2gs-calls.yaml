@@ -5,1322 +5,1324 @@
 # Commit: f43f3761fd63cef7fe2e2e71fb2b58fec0c4a73e
 # License: Apache-2.0 (Copyright 2018 faddenSoft; see the repository LICENSE)
 # NOTICE: This product contains source code or data files from 6502bench.  You can visit the project web page at https://6502bench.com/ or https://fadden.github.io/6502bench .
-# Changes: converted from SourceGen .sym65 to this YAML; numbers and names only.
+# Changes: converted from SourceGen .sym65 to this YAML; numbers, names and
+# argument sizes only (pops: the bytes of arguments the call takes off the stack;
+# results: the bytes of its result, which the caller made room for).
 lists:
   toolbox:
-    - { value: 0x0101, name: TLBootInit }
-    - { value: 0x0102, name: MMBootInit }
-    - { value: 0x0103, name: MTBootInit }
-    - { value: 0x0104, name: QDBootInit }
-    - { value: 0x0105, name: DeskBootInit }
-    - { value: 0x0106, name: EMBootInit }
-    - { value: 0x0107, name: SchBootInit }
-    - { value: 0x0108, name: SoundBootInit }
-    - { value: 0x0109, name: ADBBootInit }
-    - { value: 0x010A, name: SANEBootInit }
-    - { value: 0x010B, name: IMBootInit }
-    - { value: 0x010C, name: TextBootInit }
-    - { value: 0x010E, name: WindBootInit }
-    - { value: 0x010F, name: MenuBootInit }
-    - { value: 0x0110, name: CtlBootInit }
-    - { value: 0x0111, name: LoaderBootInit }
-    - { value: 0x0112, name: QDAuxBootInit }
-    - { value: 0x0113, name: PMBootInit }
-    - { value: 0x0114, name: LEBootInit }
-    - { value: 0x0115, name: DialogBootInit }
-    - { value: 0x0116, name: ScrapBootInit }
-    - { value: 0x0117, name: SFBootInit }
-    - { value: 0x0119, name: NSBootInit }
-    - { value: 0x011A, name: SeqBootInit }
-    - { value: 0x011B, name: FMBootInit }
-    - { value: 0x011C, name: ListBootInit }
-    - { value: 0x011D, name: ACEBootInit }
-    - { value: 0x011E, name: ResourceBootInit }
-    - { value: 0x0120, name: MidiBootInit }
-    - { value: 0x0121, name: VDBootInit }
-    - { value: 0x0122, name: TEBootInit }
-    - { value: 0x0123, name: MSBootInit }
-    - { value: 0x0126, name: MCBootInit }
-    - { value: 0x0132, name: MaleBootInit }
-    - { value: 0x0133, name: FemaleBootInit }
-    - { value: 0x0134, name: SpeechBootInit }
-    - { value: 0x0201, name: TLStartUp }
-    - { value: 0x0202, name: MMStartUp }
-    - { value: 0x0203, name: MTStartUp }
-    - { value: 0x0204, name: QDStartUp }
-    - { value: 0x0205, name: DeskStartUp }
-    - { value: 0x0206, name: EMStartUp }
-    - { value: 0x0207, name: SchStartUp }
-    - { value: 0x0208, name: SoundStartUp }
-    - { value: 0x0209, name: ADBStartUp }
-    - { value: 0x020A, name: SANEStartUp }
-    - { value: 0x020B, name: IMStartUp }
-    - { value: 0x020C, name: TextStartUp }
-    - { value: 0x020E, name: WindStartUp }
-    - { value: 0x020F, name: MenuStartUp }
-    - { value: 0x0210, name: CtlStartUp }
-    - { value: 0x0211, name: LoaderStartUp }
-    - { value: 0x0212, name: QDAuxStartUp }
-    - { value: 0x0213, name: PMStartUp }
-    - { value: 0x0214, name: LEStartUp }
-    - { value: 0x0215, name: DialogStartUp }
-    - { value: 0x0216, name: ScrapStartUp }
-    - { value: 0x0217, name: SFStartUp }
-    - { value: 0x0219, name: NSStartUp }
-    - { value: 0x021A, name: SeqStartUp }
-    - { value: 0x021B, name: FMStartUp }
-    - { value: 0x021C, name: ListStartUp }
-    - { value: 0x021D, name: ACEStartUp }
-    - { value: 0x021E, name: ResourceStartUp }
-    - { value: 0x0220, name: MidiStartUp }
-    - { value: 0x0221, name: VDStartUp }
-    - { value: 0x0222, name: TEStartUp }
-    - { value: 0x0223, name: MSStartUp }
-    - { value: 0x0226, name: MCStartUp }
-    - { value: 0x0232, name: MaleStartUp }
-    - { value: 0x0233, name: FemaleStartUp }
-    - { value: 0x0234, name: SpeechStartUp }
-    - { value: 0x0301, name: TLShutDown }
-    - { value: 0x0302, name: MMShutDown }
-    - { value: 0x0303, name: MTShutDown }
-    - { value: 0x0304, name: QDShutDown }
-    - { value: 0x0305, name: DeskShutDown }
-    - { value: 0x0306, name: EMShutDown }
-    - { value: 0x0307, name: SchShutDown }
-    - { value: 0x0308, name: SoundShutDown }
-    - { value: 0x0309, name: ADBShutDown }
-    - { value: 0x030A, name: SANEShutDown }
-    - { value: 0x030B, name: IMShutDown }
-    - { value: 0x030C, name: TextShutDown }
-    - { value: 0x030E, name: WindShutDown }
-    - { value: 0x030F, name: MenuShutDown }
-    - { value: 0x0310, name: CtlShutDown }
-    - { value: 0x0311, name: LoaderShutDown }
-    - { value: 0x0312, name: QDAuxShutDown }
-    - { value: 0x0313, name: PMShutDown }
-    - { value: 0x0314, name: LEShutDown }
-    - { value: 0x0315, name: DialogShutDown }
-    - { value: 0x0316, name: ScrapShutDown }
-    - { value: 0x0317, name: SFShutDown }
-    - { value: 0x0319, name: NSShutDown }
-    - { value: 0x031A, name: SeqShutDown }
-    - { value: 0x031B, name: FMShutDown }
-    - { value: 0x031C, name: ListShutDown }
-    - { value: 0x031D, name: ACEShutDown }
-    - { value: 0x031E, name: ResourceShutDown }
-    - { value: 0x0320, name: MidiShutDown }
-    - { value: 0x0321, name: VDShutDown }
-    - { value: 0x0322, name: TEShutDown }
-    - { value: 0x0323, name: MSShutDown }
-    - { value: 0x0326, name: MCShutDown }
-    - { value: 0x0332, name: MaleShutDown }
-    - { value: 0x0333, name: FemaleShutDown }
-    - { value: 0x0334, name: SpeechShutDown }
-    - { value: 0x0401, name: TLVersion }
-    - { value: 0x0402, name: MMVersion }
-    - { value: 0x0403, name: MTVersion }
-    - { value: 0x0404, name: QDVersion }
-    - { value: 0x0405, name: DeskVersion }
-    - { value: 0x0406, name: EMVersion }
-    - { value: 0x0407, name: SchVersion }
-    - { value: 0x0408, name: SoundVersion }
-    - { value: 0x0409, name: ADBVersion }
-    - { value: 0x040A, name: SANEVersion }
-    - { value: 0x040B, name: IMVersion }
-    - { value: 0x040C, name: TextVersion }
-    - { value: 0x040E, name: WindVersion }
-    - { value: 0x040F, name: MenuVersion }
-    - { value: 0x0410, name: CtlVersion }
-    - { value: 0x0411, name: LoaderVersion }
-    - { value: 0x0412, name: QDAuxVersion }
-    - { value: 0x0413, name: PMVersion }
-    - { value: 0x0414, name: LEVersion }
-    - { value: 0x0415, name: DialogVersion }
-    - { value: 0x0416, name: ScrapVersion }
-    - { value: 0x0417, name: SFVersion }
-    - { value: 0x0419, name: NSVersion }
-    - { value: 0x041A, name: SeqVersion }
-    - { value: 0x041B, name: FMVersion }
-    - { value: 0x041C, name: ListVersion }
-    - { value: 0x041D, name: ACEVersion }
-    - { value: 0x041E, name: ResourceVersion }
-    - { value: 0x0420, name: MidiVersion }
-    - { value: 0x0421, name: VDVersion }
-    - { value: 0x0422, name: TEVersion }
-    - { value: 0x0423, name: MSVersion }
-    - { value: 0x0426, name: MCVersion }
-    - { value: 0x0432, name: MaleVersion }
-    - { value: 0x0433, name: FemaleVersion }
-    - { value: 0x0434, name: SpeechVersion }
-    - { value: 0x04FF, name: DebugVersion }
-    - { value: 0x0501, name: TLReset }
-    - { value: 0x0502, name: MMReset }
-    - { value: 0x0503, name: MTReset }
-    - { value: 0x0504, name: QDReset }
-    - { value: 0x0505, name: DeskReset }
-    - { value: 0x0506, name: EMReset }
-    - { value: 0x0507, name: SchReset }
-    - { value: 0x0508, name: SoundReset }
-    - { value: 0x0509, name: ADBReset }
-    - { value: 0x050A, name: SANEReset }
-    - { value: 0x050B, name: IMReset }
-    - { value: 0x050C, name: TextReset }
-    - { value: 0x050E, name: WindReset }
-    - { value: 0x050F, name: MenuReset }
-    - { value: 0x0510, name: CtlReset }
-    - { value: 0x0511, name: LoaderReset }
-    - { value: 0x0512, name: QDAuxReset }
-    - { value: 0x0513, name: PMReset }
-    - { value: 0x0514, name: LEReset }
-    - { value: 0x0515, name: DialogReset }
-    - { value: 0x0516, name: ScrapReset }
-    - { value: 0x0517, name: SFReset }
-    - { value: 0x0519, name: NSReset }
-    - { value: 0x051A, name: SeqReset }
-    - { value: 0x051B, name: FMReset }
-    - { value: 0x051C, name: ListReset }
-    - { value: 0x051D, name: ACEReset }
-    - { value: 0x051E, name: ResourceReset }
-    - { value: 0x0520, name: MidiReset }
-    - { value: 0x0521, name: VDReset }
-    - { value: 0x0522, name: TEReset }
-    - { value: 0x0523, name: MSReset }
-    - { value: 0x0526, name: MCReset }
-    - { value: 0x0532, name: MaleReset }
-    - { value: 0x0533, name: FemaleReset }
-    - { value: 0x0534, name: SpeechReset }
-    - { value: 0x0601, name: TLStatus }
-    - { value: 0x0602, name: MMStatus }
-    - { value: 0x0603, name: MTStatus }
-    - { value: 0x0604, name: QDStatus }
-    - { value: 0x0605, name: DeskStatus }
-    - { value: 0x0606, name: EMStatus }
-    - { value: 0x0607, name: SchStatus }
-    - { value: 0x0608, name: SoundToolStatus }
-    - { value: 0x0609, name: ADBStatus }
-    - { value: 0x060A, name: SANEStatus }
-    - { value: 0x060B, name: IMStatus }
-    - { value: 0x060C, name: TextStatus }
-    - { value: 0x060E, name: WindStatus }
-    - { value: 0x060F, name: MenuStatus }
-    - { value: 0x0610, name: CtlStatus }
-    - { value: 0x0611, name: LoaderStatus }
-    - { value: 0x0612, name: QDAuxStatus }
-    - { value: 0x0613, name: PMStatus }
-    - { value: 0x0614, name: LEStatus }
-    - { value: 0x0615, name: DialogStatus }
-    - { value: 0x0616, name: ScrapStatus }
-    - { value: 0x0617, name: SFStatus }
-    - { value: 0x0619, name: NSStatus }
-    - { value: 0x061A, name: SeqStatus }
-    - { value: 0x061B, name: FMStatus }
-    - { value: 0x061C, name: ListStatus }
-    - { value: 0x061D, name: ACEStatus }
-    - { value: 0x061E, name: ResourceStatus }
-    - { value: 0x0620, name: MidiStatus }
-    - { value: 0x0621, name: VDStatus }
-    - { value: 0x0622, name: TEStatus }
-    - { value: 0x0623, name: MSStatus }
-    - { value: 0x0626, name: MCStatus }
-    - { value: 0x0632, name: MaleStatus }
-    - { value: 0x0633, name: FemaleStatus }
-    - { value: 0x0634, name: SpeechStatus }
-    - { value: 0x06FF, name: DebugStatus }
-    - { value: 0x071D, name: ACEInfo }
-    - { value: 0x0901, name: GetTSPtr }
-    - { value: 0x0902, name: NewHandle }
-    - { value: 0x0903, name: WriteBRam }
-    - { value: 0x0904, name: GetAddress }
-    - { value: 0x0905, name: SaveScrn }
-    - { value: 0x0906, name: DoWindows }
-    - { value: 0x0907, name: SchAddTask }
-    - { value: 0x0908, name: WriteRamBlock }
-    - { value: 0x0909, name: SendInfo }
+    - { value: 0x0101, name: TLBootInit, pops: 0 }
+    - { value: 0x0102, name: MMBootInit, pops: 0 }
+    - { value: 0x0103, name: MTBootInit, pops: 0 }
+    - { value: 0x0104, name: QDBootInit, pops: 0 }
+    - { value: 0x0105, name: DeskBootInit, pops: 0 }
+    - { value: 0x0106, name: EMBootInit, pops: 0 }
+    - { value: 0x0107, name: SchBootInit, pops: 0 }
+    - { value: 0x0108, name: SoundBootInit, pops: 0 }
+    - { value: 0x0109, name: ADBBootInit, pops: 0 }
+    - { value: 0x010A, name: SANEBootInit, pops: 0 }
+    - { value: 0x010B, name: IMBootInit, pops: 0 }
+    - { value: 0x010C, name: TextBootInit, pops: 0 }
+    - { value: 0x010E, name: WindBootInit, pops: 0 }
+    - { value: 0x010F, name: MenuBootInit, pops: 0 }
+    - { value: 0x0110, name: CtlBootInit, pops: 0 }
+    - { value: 0x0111, name: LoaderBootInit, pops: 0 }
+    - { value: 0x0112, name: QDAuxBootInit, pops: 0 }
+    - { value: 0x0113, name: PMBootInit, pops: 0 }
+    - { value: 0x0114, name: LEBootInit, pops: 0 }
+    - { value: 0x0115, name: DialogBootInit, pops: 0 }
+    - { value: 0x0116, name: ScrapBootInit, pops: 0 }
+    - { value: 0x0117, name: SFBootInit, pops: 0 }
+    - { value: 0x0119, name: NSBootInit, pops: 0 }
+    - { value: 0x011A, name: SeqBootInit, pops: 0 }
+    - { value: 0x011B, name: FMBootInit, pops: 0 }
+    - { value: 0x011C, name: ListBootInit, pops: 0 }
+    - { value: 0x011D, name: ACEBootInit, pops: 0 }
+    - { value: 0x011E, name: ResourceBootInit, pops: 0 }
+    - { value: 0x0120, name: MidiBootInit, pops: 0 }
+    - { value: 0x0121, name: VDBootInit, pops: 0 }
+    - { value: 0x0122, name: TEBootInit, pops: 0 }
+    - { value: 0x0123, name: MSBootInit, pops: 0 }
+    - { value: 0x0126, name: MCBootInit, pops: 0 }
+    - { value: 0x0132, name: MaleBootInit, pops: 0 }
+    - { value: 0x0133, name: FemaleBootInit, pops: 0 }
+    - { value: 0x0134, name: SpeechBootInit, pops: 0 }
+    - { value: 0x0201, name: TLStartUp, pops: 0 }
+    - { value: 0x0202, name: MMStartUp, pops: 0, results: 2 }
+    - { value: 0x0203, name: MTStartUp, pops: 0 }
+    - { value: 0x0204, name: QDStartUp, pops: 8 }
+    - { value: 0x0205, name: DeskStartUp, pops: 0 }
+    - { value: 0x0206, name: EMStartUp, pops: 14 }
+    - { value: 0x0207, name: SchStartUp, pops: 0 }
+    - { value: 0x0208, name: SoundStartUp, pops: 2 }
+    - { value: 0x0209, name: ADBStartUp, pops: 0 }
+    - { value: 0x020A, name: SANEStartUp, pops: 2 }
+    - { value: 0x020B, name: IMStartUp, pops: 0 }
+    - { value: 0x020C, name: TextStartUp, pops: 0 }
+    - { value: 0x020E, name: WindStartUp, pops: 2 }
+    - { value: 0x020F, name: MenuStartUp, pops: 4 }
+    - { value: 0x0210, name: CtlStartUp, pops: 4 }
+    - { value: 0x0211, name: LoaderStartUp, pops: 0 }
+    - { value: 0x0212, name: QDAuxStartUp, pops: 0 }
+    - { value: 0x0213, name: PMStartUp, pops: 4 }
+    - { value: 0x0214, name: LEStartUp, pops: 4 }
+    - { value: 0x0215, name: DialogStartUp, pops: 2 }
+    - { value: 0x0216, name: ScrapStartUp, pops: 0 }
+    - { value: 0x0217, name: SFStartUp, pops: 4 }
+    - { value: 0x0219, name: NSStartUp, pops: 6 }
+    - { value: 0x021A, name: SeqStartUp, pops: 8 }
+    - { value: 0x021B, name: FMStartUp, pops: 4 }
+    - { value: 0x021C, name: ListStartUp, pops: 0 }
+    - { value: 0x021D, name: ACEStartUp, pops: 2 }
+    - { value: 0x021E, name: ResourceStartUp, pops: 2 }
+    - { value: 0x0220, name: MidiStartUp, pops: 4 }
+    - { value: 0x0221, name: VDStartUp, pops: 0 }
+    - { value: 0x0222, name: TEStartUp, pops: 4 }
+    - { value: 0x0223, name: MSStartUp, pops: 0 }
+    - { value: 0x0226, name: MCStartUp, pops: 2 }
+    - { value: 0x0232, name: MaleStartUp, pops: 0 }
+    - { value: 0x0233, name: FemaleStartUp, pops: 0 }
+    - { value: 0x0234, name: SpeechStartUp, pops: 2 }
+    - { value: 0x0301, name: TLShutDown, pops: 0 }
+    - { value: 0x0302, name: MMShutDown, pops: 2 }
+    - { value: 0x0303, name: MTShutDown, pops: 0 }
+    - { value: 0x0304, name: QDShutDown, pops: 0 }
+    - { value: 0x0305, name: DeskShutDown, pops: 0 }
+    - { value: 0x0306, name: EMShutDown, pops: 0 }
+    - { value: 0x0307, name: SchShutDown, pops: 0 }
+    - { value: 0x0308, name: SoundShutDown, pops: 0 }
+    - { value: 0x0309, name: ADBShutDown, pops: 0 }
+    - { value: 0x030A, name: SANEShutDown, pops: 0 }
+    - { value: 0x030B, name: IMShutDown, pops: 0 }
+    - { value: 0x030C, name: TextShutDown, pops: 0 }
+    - { value: 0x030E, name: WindShutDown, pops: 0 }
+    - { value: 0x030F, name: MenuShutDown, pops: 0 }
+    - { value: 0x0310, name: CtlShutDown, pops: 0 }
+    - { value: 0x0311, name: LoaderShutDown, pops: 0 }
+    - { value: 0x0312, name: QDAuxShutDown, pops: 0 }
+    - { value: 0x0313, name: PMShutDown, pops: 0 }
+    - { value: 0x0314, name: LEShutDown, pops: 0 }
+    - { value: 0x0315, name: DialogShutDown, pops: 0 }
+    - { value: 0x0316, name: ScrapShutDown, pops: 0 }
+    - { value: 0x0317, name: SFShutDown, pops: 0 }
+    - { value: 0x0319, name: NSShutDown, pops: 0 }
+    - { value: 0x031A, name: SeqShutDown, pops: 0 }
+    - { value: 0x031B, name: FMShutDown, pops: 0 }
+    - { value: 0x031C, name: ListShutDown, pops: 0 }
+    - { value: 0x031D, name: ACEShutDown, pops: 0 }
+    - { value: 0x031E, name: ResourceShutDown, pops: 0 }
+    - { value: 0x0320, name: MidiShutDown, pops: 0 }
+    - { value: 0x0321, name: VDShutDown, pops: 0 }
+    - { value: 0x0322, name: TEShutDown, pops: 0 }
+    - { value: 0x0323, name: MSShutDown, pops: 0 }
+    - { value: 0x0326, name: MCShutDown, pops: 0 }
+    - { value: 0x0332, name: MaleShutDown, pops: 0 }
+    - { value: 0x0333, name: FemaleShutDown, pops: 0 }
+    - { value: 0x0334, name: SpeechShutDown, pops: 0 }
+    - { value: 0x0401, name: TLVersion, pops: 0, results: 2 }
+    - { value: 0x0402, name: MMVersion, pops: 0, results: 2 }
+    - { value: 0x0403, name: MTVersion, pops: 0, results: 2 }
+    - { value: 0x0404, name: QDVersion, pops: 0, results: 2 }
+    - { value: 0x0405, name: DeskVersion, pops: 0, results: 2 }
+    - { value: 0x0406, name: EMVersion, pops: 0, results: 2 }
+    - { value: 0x0407, name: SchVersion, pops: 0, results: 2 }
+    - { value: 0x0408, name: SoundVersion, pops: 0, results: 2 }
+    - { value: 0x0409, name: ADBVersion, pops: 0, results: 2 }
+    - { value: 0x040A, name: SANEVersion, pops: 0, results: 2 }
+    - { value: 0x040B, name: IMVersion, pops: 0, results: 2 }
+    - { value: 0x040C, name: TextVersion, pops: 0, results: 2 }
+    - { value: 0x040E, name: WindVersion, pops: 0, results: 2 }
+    - { value: 0x040F, name: MenuVersion, pops: 0, results: 2 }
+    - { value: 0x0410, name: CtlVersion, pops: 0, results: 2 }
+    - { value: 0x0411, name: LoaderVersion, pops: 0, results: 2 }
+    - { value: 0x0412, name: QDAuxVersion, pops: 0, results: 2 }
+    - { value: 0x0413, name: PMVersion, pops: 0, results: 2 }
+    - { value: 0x0414, name: LEVersion, pops: 0, results: 2 }
+    - { value: 0x0415, name: DialogVersion, pops: 0, results: 2 }
+    - { value: 0x0416, name: ScrapVersion, pops: 0, results: 2 }
+    - { value: 0x0417, name: SFVersion, pops: 0, results: 2 }
+    - { value: 0x0419, name: NSVersion, pops: 0, results: 2 }
+    - { value: 0x041A, name: SeqVersion, pops: 0, results: 2 }
+    - { value: 0x041B, name: FMVersion, pops: 0, results: 2 }
+    - { value: 0x041C, name: ListVersion, pops: 0, results: 2 }
+    - { value: 0x041D, name: ACEVersion, pops: 0, results: 2 }
+    - { value: 0x041E, name: ResourceVersion, pops: 0, results: 2 }
+    - { value: 0x0420, name: MidiVersion, pops: 0, results: 2 }
+    - { value: 0x0421, name: VDVersion, pops: 0, results: 2 }
+    - { value: 0x0422, name: TEVersion, pops: 0, results: 2 }
+    - { value: 0x0423, name: MSVersion, pops: 0, results: 2 }
+    - { value: 0x0426, name: MCVersion, pops: 0, results: 2 }
+    - { value: 0x0432, name: MaleVersion, pops: 0, results: 2 }
+    - { value: 0x0433, name: FemaleVersion, pops: 0, results: 2 }
+    - { value: 0x0434, name: SpeechVersion, pops: 0, results: 2 }
+    - { value: 0x04FF, name: DebugVersion, pops: 0, results: 2 }
+    - { value: 0x0501, name: TLReset, pops: 0 }
+    - { value: 0x0502, name: MMReset, pops: 0 }
+    - { value: 0x0503, name: MTReset, pops: 0 }
+    - { value: 0x0504, name: QDReset, pops: 0 }
+    - { value: 0x0505, name: DeskReset, pops: 0 }
+    - { value: 0x0506, name: EMReset, pops: 0 }
+    - { value: 0x0507, name: SchReset, pops: 0 }
+    - { value: 0x0508, name: SoundReset, pops: 0 }
+    - { value: 0x0509, name: ADBReset, pops: 0 }
+    - { value: 0x050A, name: SANEReset, pops: 0 }
+    - { value: 0x050B, name: IMReset, pops: 0 }
+    - { value: 0x050C, name: TextReset, pops: 0 }
+    - { value: 0x050E, name: WindReset, pops: 0 }
+    - { value: 0x050F, name: MenuReset, pops: 0 }
+    - { value: 0x0510, name: CtlReset, pops: 0 }
+    - { value: 0x0511, name: LoaderReset, pops: 0 }
+    - { value: 0x0512, name: QDAuxReset, pops: 0 }
+    - { value: 0x0513, name: PMReset, pops: 0 }
+    - { value: 0x0514, name: LEReset, pops: 0 }
+    - { value: 0x0515, name: DialogReset, pops: 0 }
+    - { value: 0x0516, name: ScrapReset, pops: 0 }
+    - { value: 0x0517, name: SFReset, pops: 0 }
+    - { value: 0x0519, name: NSReset, pops: 0 }
+    - { value: 0x051A, name: SeqReset, pops: 0 }
+    - { value: 0x051B, name: FMReset, pops: 0 }
+    - { value: 0x051C, name: ListReset, pops: 0 }
+    - { value: 0x051D, name: ACEReset, pops: 0 }
+    - { value: 0x051E, name: ResourceReset, pops: 0 }
+    - { value: 0x0520, name: MidiReset, pops: 0 }
+    - { value: 0x0521, name: VDReset, pops: 0 }
+    - { value: 0x0522, name: TEReset, pops: 0 }
+    - { value: 0x0523, name: MSReset, pops: 0 }
+    - { value: 0x0526, name: MCReset, pops: 0 }
+    - { value: 0x0532, name: MaleReset, pops: 0 }
+    - { value: 0x0533, name: FemaleReset, pops: 0 }
+    - { value: 0x0534, name: SpeechReset, pops: 0 }
+    - { value: 0x0601, name: TLStatus, pops: 0, results: 2 }
+    - { value: 0x0602, name: MMStatus, pops: 0, results: 2 }
+    - { value: 0x0603, name: MTStatus, pops: 0, results: 2 }
+    - { value: 0x0604, name: QDStatus, pops: 0, results: 2 }
+    - { value: 0x0605, name: DeskStatus, pops: 0, results: 2 }
+    - { value: 0x0606, name: EMStatus, pops: 0, results: 2 }
+    - { value: 0x0607, name: SchStatus, pops: 0, results: 2 }
+    - { value: 0x0608, name: SoundToolStatus, pops: 0, results: 2 }
+    - { value: 0x0609, name: ADBStatus, pops: 0, results: 2 }
+    - { value: 0x060A, name: SANEStatus, pops: 0, results: 2 }
+    - { value: 0x060B, name: IMStatus, pops: 0, results: 2 }
+    - { value: 0x060C, name: TextStatus, pops: 0, results: 2 }
+    - { value: 0x060E, name: WindStatus, pops: 0, results: 2 }
+    - { value: 0x060F, name: MenuStatus, pops: 0, results: 2 }
+    - { value: 0x0610, name: CtlStatus, pops: 0, results: 2 }
+    - { value: 0x0611, name: LoaderStatus, pops: 0, results: 2 }
+    - { value: 0x0612, name: QDAuxStatus, pops: 0, results: 2 }
+    - { value: 0x0613, name: PMStatus, pops: 0, results: 2 }
+    - { value: 0x0614, name: LEStatus, pops: 0, results: 2 }
+    - { value: 0x0615, name: DialogStatus, pops: 0, results: 2 }
+    - { value: 0x0616, name: ScrapStatus, pops: 0, results: 2 }
+    - { value: 0x0617, name: SFStatus, pops: 0, results: 2 }
+    - { value: 0x0619, name: NSStatus, pops: 0, results: 2 }
+    - { value: 0x061A, name: SeqStatus, pops: 0, results: 2 }
+    - { value: 0x061B, name: FMStatus, pops: 0, results: 2 }
+    - { value: 0x061C, name: ListStatus, pops: 0, results: 2 }
+    - { value: 0x061D, name: ACEStatus, pops: 0, results: 2 }
+    - { value: 0x061E, name: ResourceStatus, pops: 0, results: 2 }
+    - { value: 0x0620, name: MidiStatus, pops: 0, results: 2 }
+    - { value: 0x0621, name: VDStatus, pops: 0, results: 2 }
+    - { value: 0x0622, name: TEStatus, pops: 0, results: 2 }
+    - { value: 0x0623, name: MSStatus, pops: 0, results: 2 }
+    - { value: 0x0626, name: MCStatus, pops: 0, results: 2 }
+    - { value: 0x0632, name: MaleStatus, pops: 0, results: 2 }
+    - { value: 0x0633, name: FemaleStatus, pops: 0, results: 2 }
+    - { value: 0x0634, name: SpeechStatus, pops: 0, results: 2 }
+    - { value: 0x06FF, name: DebugStatus, pops: 0, results: 2 }
+    - { value: 0x071D, name: ACEInfo, pops: 2, results: 4 }
+    - { value: 0x0901, name: GetTSPtr, pops: 4, results: 4 }
+    - { value: 0x0902, name: NewHandle, pops: 12, results: 4 }
+    - { value: 0x0903, name: WriteBRam, pops: 4 }
+    - { value: 0x0904, name: GetAddress, pops: 2, results: 4 }
+    - { value: 0x0905, name: SaveScrn, pops: 0 }
+    - { value: 0x0906, name: DoWindows, pops: 0, results: 2 }
+    - { value: 0x0907, name: SchAddTask, pops: 4, results: 2 }
+    - { value: 0x0908, name: WriteRamBlock, pops: 8 }
+    - { value: 0x0909, name: SendInfo, pops: 8 }
     - { value: 0x090A, name: FPNum }
-    - { value: 0x090B, name: Multiply }
-    - { value: 0x090C, name: SetInGlobals }
-    - { value: 0x090E, name: NewWindow }
-    - { value: 0x090F, name: MenuKey }
-    - { value: 0x0910, name: NewControl }
-    - { value: 0x0911, name: InitialLoad }
-    - { value: 0x0912, name: CopyPixels }
-    - { value: 0x0913, name: PrDefault }
-    - { value: 0x0914, name: LENew }
-    - { value: 0x0915, name: ErrorSound }
-    - { value: 0x0916, name: UnloadScrap }
-    - { value: 0x0917, name: SFGetFile }
-    - { value: 0x0919, name: AllocGen }
-    - { value: 0x091A, name: SetIncr }
-    - { value: 0x091B, name: CountFamilies }
-    - { value: 0x091C, name: CreateList }
-    - { value: 0x091D, name: ACECompress }
-    - { value: 0x091E, name: CreateResourceFile }
-    - { value: 0x0920, name: MidiControl }
-    - { value: 0x0921, name: VDInStatus }
-    - { value: 0x0922, name: TENew }
-    - { value: 0x0923, name: SetBasicChannel }
-    - { value: 0x0926, name: MCGetErrorMsg }
-    - { value: 0x0932, name: MaleSpeak }
-    - { value: 0x0933, name: FemaleSpeak }
-    - { value: 0x0934, name: Parse }
-    - { value: 0x09FF, name: DebugStr }
-    - { value: 0x0A01, name: SetTSPtr }
-    - { value: 0x0A02, name: ReAllocHandle }
-    - { value: 0x0A03, name: ReadBRam }
-    - { value: 0x0A04, name: GrafOn }
-    - { value: 0x0A05, name: RestScrn }
-    - { value: 0x0A06, name: GetNextEvent }
-    - { value: 0x0A07, name: SchFlush }
-    - { value: 0x0A08, name: ReadRamBlock }
-    - { value: 0x0A09, name: ReadKeyMicroData }
+    - { value: 0x090B, name: Multiply, pops: 4, results: 4 }
+    - { value: 0x090C, name: SetInGlobals, pops: 4 }
+    - { value: 0x090E, name: NewWindow, pops: 4, results: 4 }
+    - { value: 0x090F, name: MenuKey, pops: 8 }
+    - { value: 0x0910, name: NewControl, pops: 32, results: 4 }
+    - { value: 0x0911, name: InitialLoad, pops: 8, results: 10 }
+    - { value: 0x0912, name: CopyPixels, pops: 22 }
+    - { value: 0x0913, name: PrDefault, pops: 4 }
+    - { value: 0x0914, name: LENew, pops: 10, results: 4 }
+    - { value: 0x0915, name: ErrorSound, pops: 4 }
+    - { value: 0x0916, name: UnloadScrap, pops: 0 }
+    - { value: 0x0917, name: SFGetFile, pops: 20 }
+    - { value: 0x0919, name: AllocGen, pops: 2, results: 2 }
+    - { value: 0x091A, name: SetIncr, pops: 2 }
+    - { value: 0x091B, name: CountFamilies, pops: 2, results: 2 }
+    - { value: 0x091C, name: CreateList, pops: 8, results: 4 }
+    - { value: 0x091D, name: ACECompress, pops: 20 }
+    - { value: 0x091E, name: CreateResourceFile, pops: 12 }
+    - { value: 0x0920, name: MidiControl, pops: 6 }
+    - { value: 0x0921, name: VDInStatus, pops: 2, results: 2 }
+    - { value: 0x0922, name: TENew, pops: 4, results: 4 }
+    - { value: 0x0923, name: SetBasicChannel, pops: 2 }
+    - { value: 0x0926, name: MCGetErrorMsg, pops: 6 }
+    - { value: 0x0932, name: MaleSpeak, pops: 10 }
+    - { value: 0x0933, name: FemaleSpeak, pops: 10 }
+    - { value: 0x0934, name: Parse, pops: 10 }
+    - { value: 0x09FF, name: DebugStr, pops: 4 }
+    - { value: 0x0A01, name: SetTSPtr, pops: 8 }
+    - { value: 0x0A02, name: ReAllocHandle, pops: 16 }
+    - { value: 0x0A03, name: ReadBRam, pops: 4 }
+    - { value: 0x0A04, name: GrafOn, pops: 0 }
+    - { value: 0x0A05, name: RestScrn, pops: 0 }
+    - { value: 0x0A06, name: GetNextEvent, pops: 6, results: 2 }
+    - { value: 0x0A07, name: SchFlush, pops: 0 }
+    - { value: 0x0A08, name: ReadRamBlock, pops: 8 }
+    - { value: 0x0A09, name: ReadKeyMicroData, pops: 8 }
     - { value: 0x0A0A, name: DecStrNum }
-    - { value: 0x0A0B, name: SDivide }
-    - { value: 0x0A0C, name: SetOutGlobals }
-    - { value: 0x0A0E, name: CheckUpdate }
-    - { value: 0x0A0F, name: GetMenuBar }
-    - { value: 0x0A10, name: DisposeControl }
-    - { value: 0x0A11, name: Restart }
-    - { value: 0x0A12, name: WaitCursor }
-    - { value: 0x0A13, name: PrValidate }
-    - { value: 0x0A14, name: LEDispose }
-    - { value: 0x0A15, name: NewModalDialog }
-    - { value: 0x0A16, name: LoadScrap }
-    - { value: 0x0A17, name: SFPutFile }
-    - { value: 0x0A19, name: DeallocGen }
-    - { value: 0x0A1A, name: ClearIncr }
-    - { value: 0x0A1B, name: FindFamily }
-    - { value: 0x0A1C, name: SortList }
-    - { value: 0x0A1D, name: ACEExpand }
-    - { value: 0x0A1E, name: OpenResourceFile }
-    - { value: 0x0A20, name: MidiDevice }
-    - { value: 0x0A21, name: VDInSetStd }
-    - { value: 0x0A22, name: TEKill }
-    - { value: 0x0A23, name: SetMIDIMode }
-    - { value: 0x0A26, name: MCLoadDriver }
-    - { value: 0x0A34, name: DictInsert }
-    - { value: 0x0AFF, name: SetMileStone }
-    - { value: 0x0B01, name: GetFuncPtr }
-    - { value: 0x0B02, name: RestoreHandle }
-    - { value: 0x0B03, name: WriteBParam }
-    - { value: 0x0B04, name: GrafOff }
-    - { value: 0x0B05, name: SaveAll }
-    - { value: 0x0B06, name: EventAvail }
-    - { value: 0x0B08, name: GetTableAddress }
-    - { value: 0x0B09, name: ReadKeyMicroMemory }
+    - { value: 0x0A0B, name: SDivide, pops: 4, results: 4 }
+    - { value: 0x0A0C, name: SetOutGlobals, pops: 4 }
+    - { value: 0x0A0E, name: CheckUpdate, pops: 4, results: 2 }
+    - { value: 0x0A0F, name: GetMenuBar, pops: 0, results: 4 }
+    - { value: 0x0A10, name: DisposeControl, pops: 4 }
+    - { value: 0x0A11, name: Restart, pops: 2, results: 10 }
+    - { value: 0x0A12, name: WaitCursor, pops: 0 }
+    - { value: 0x0A13, name: PrValidate, pops: 4, results: 2 }
+    - { value: 0x0A14, name: LEDispose, pops: 4 }
+    - { value: 0x0A15, name: NewModalDialog, pops: 10, results: 4 }
+    - { value: 0x0A16, name: LoadScrap, pops: 0 }
+    - { value: 0x0A17, name: SFPutFile, pops: 18 }
+    - { value: 0x0A19, name: DeallocGen, pops: 2 }
+    - { value: 0x0A1A, name: ClearIncr, pops: 0, results: 2 }
+    - { value: 0x0A1B, name: FindFamily, pops: 8, results: 2 }
+    - { value: 0x0A1C, name: SortList, pops: 8 }
+    - { value: 0x0A1D, name: ACEExpand, pops: 20 }
+    - { value: 0x0A1E, name: OpenResourceFile, pops: 10, results: 2 }
+    - { value: 0x0A20, name: MidiDevice, pops: 6 }
+    - { value: 0x0A21, name: VDInSetStd, pops: 2 }
+    - { value: 0x0A22, name: TEKill, pops: 4 }
+    - { value: 0x0A23, name: SetMIDIMode, pops: 2 }
+    - { value: 0x0A26, name: MCLoadDriver, pops: 2 }
+    - { value: 0x0A34, name: DictInsert, pops: 8 }
+    - { value: 0x0AFF, name: SetMileStone, pops: 4 }
+    - { value: 0x0B01, name: GetFuncPtr, pops: 4, results: 4 }
+    - { value: 0x0B02, name: RestoreHandle, pops: 4 }
+    - { value: 0x0B03, name: WriteBParam, pops: 4 }
+    - { value: 0x0B04, name: GrafOff, pops: 0 }
+    - { value: 0x0B05, name: SaveAll, pops: 0 }
+    - { value: 0x0B06, name: EventAvail, pops: 6, results: 2 }
+    - { value: 0x0B08, name: GetTableAddress, pops: 0, results: 4 }
+    - { value: 0x0B09, name: ReadKeyMicroMemory, pops: 10 }
     - { value: 0x0B0A, name: ElemNum }
-    - { value: 0x0B0B, name: UDivide }
-    - { value: 0x0B0C, name: SetErrGlobals }
-    - { value: 0x0B0E, name: CloseWindow }
-    - { value: 0x0B0F, name: MenuRefresh }
-    - { value: 0x0B10, name: KillControls }
-    - { value: 0x0B11, name: LoadSegNum }
-    - { value: 0x0B12, name: DrawIcon }
-    - { value: 0x0B13, name: PrStlDialog }
-    - { value: 0x0B14, name: LESetText }
-    - { value: 0x0B15, name: NewModelessDialog }
-    - { value: 0x0B16, name: ZeroScrap }
-    - { value: 0x0B17, name: SFPGetFile }
-    - { value: 0x0B19, name: NoteOn }
-    - { value: 0x0B1A, name: GetTimer }
-    - { value: 0x0B1B, name: GetFamInfo }
-    - { value: 0x0B1C, name: NextMember }
-    - { value: 0x0B1D, name: ACECompBegin }
-    - { value: 0x0B1E, name: CloseResourceFile }
-    - { value: 0x0B20, name: MidiClock }
-    - { value: 0x0B21, name: VDInGetStd }
-    - { value: 0x0B22, name: TESetText }
-    - { value: 0x0B23, name: PlayNote }
-    - { value: 0x0B26, name: MCUnLoadDriver }
-    - { value: 0x0B34, name: DictDelete }
-    - { value: 0x0BFF, name: DebugSetHook }
-    - { value: 0x0C01, name: GetWAP }
-    - { value: 0x0C02, name: AddToOOMQueue }
-    - { value: 0x0C03, name: ReadBParam }
-    - { value: 0x0C04, name: GetStandardSCB }
-    - { value: 0x0C05, name: RestAll }
-    - { value: 0x0C06, name: GetMouse }
-    - { value: 0x0C08, name: GetSoundVolume }
-    - { value: 0x0C0B, name: LongMul }
-    - { value: 0x0C0C, name: GetInGlobals }
-    - { value: 0x0C0E, name: Desktop }
-    - { value: 0x0C0F, name: FlashMenuBar }
-    - { value: 0x0C10, name: SetCtlTitle }
-    - { value: 0x0C11, name: UnloadSegNum }
-    - { value: 0x0C12, name: SpecialRect }
-    - { value: 0x0C13, name: PrJobDialog }
-    - { value: 0x0C14, name: LEIdle }
-    - { value: 0x0C15, name: CloseDialog }
-    - { value: 0x0C16, name: PutScrap }
-    - { value: 0x0C17, name: SFPPutFile }
-    - { value: 0x0C19, name: NoteOff }
-    - { value: 0x0C1A, name: GetLoc }
-    - { value: 0x0C1B, name: GetFamNum }
-    - { value: 0x0C1C, name: DrawMember }
-    - { value: 0x0C1D, name: ACEExpBegin }
-    - { value: 0x0C1E, name: AddResource }
-    - { value: 0x0C20, name: MidiInfo }
-    - { value: 0x0C21, name: VDInConvAdj }
-    - { value: 0x0C22, name: TEGetText }
-    - { value: 0x0C23, name: StopNote }
-    - { value: 0x0C26, name: MCTimeToBin }
-    - { value: 0x0C34, name: DictDump }
-    - { value: 0x0CFF, name: DebugGetInfo }
-    - { value: 0x0D01, name: SetWAP }
-    - { value: 0x0D02, name: RemoveFromOOMQueue }
-    - { value: 0x0D03, name: ReadTimeHex }
-    - { value: 0x0D04, name: InitColorTable }
-    - { value: 0x0D06, name: Button }
-    - { value: 0x0D08, name: SetSoundVolume }
-    - { value: 0x0D09, name: AsyncADBReceive }
-    - { value: 0x0D0B, name: LongDivide }
-    - { value: 0x0D0C, name: GetOutGlobals }
-    - { value: 0x0D0E, name: SetWTitle }
-    - { value: 0x0D0F, name: InsertMenu }
-    - { value: 0x0D10, name: GetCtlTitle }
-    - { value: 0x0D11, name: LoadSegName }
-    - { value: 0x0D12, name: SeedFill }
-    - { value: 0x0D13, name: PrPixelMap }
-    - { value: 0x0D14, name: LEClick }
-    - { value: 0x0D15, name: NewDItem }
-    - { value: 0x0D16, name: GetScrap }
-    - { value: 0x0D17, name: SFAllCaps }
-    - { value: 0x0D19, name: AllNotesOff }
-    - { value: 0x0D1A, name: SeqAllNotesOff }
-    - { value: 0x0D1B, name: AddFamily }
-    - { value: 0x0D1C, name: SelectMember }
-    - { value: 0x0D1D, name: GetACEExpState }
-    - { value: 0x0D1E, name: UpdateResourcefile }
-    - { value: 0x0D20, name: MidiReadPacket }
-    - { value: 0x0D21, name: VDKeyControl }
-    - { value: 0x0D22, name: TEGetTextInfo }
-    - { value: 0x0D23, name: KillAllNotes }
-    - { value: 0x0D26, name: MCBinToTime }
-    - { value: 0x0D34, name: SetSayGlobals }
-    - { value: 0x0DFF, name: DebugControl }
-    - { value: 0x0E01, name: LoadTools }
-    - { value: 0x0E03, name: WriteTimeHex }
-    - { value: 0x0E04, name: SetColorTable }
-    - { value: 0x0E05, name: InstallNDA }
-    - { value: 0x0E06, name: StillDown }
-    - { value: 0x0E08, name: FFStartSound }
-    - { value: 0x0E09, name: SyncADBReceive }
-    - { value: 0x0E0B, name: FixRatio }
-    - { value: 0x0E0C, name: GetErrGlobals }
-    - { value: 0x0E0E, name: GetWTitle }
-    - { value: 0x0E0F, name: DeleteMenu }
-    - { value: 0x0E10, name: HideControl }
-    - { value: 0x0E11, name: UnloadSeg }
-    - { value: 0x0E12, name: CalcMask }
-    - { value: 0x0E13, name: PrOpenDoc }
-    - { value: 0x0E14, name: LESetSelect }
-    - { value: 0x0E15, name: RemoveDItem }
-    - { value: 0x0E16, name: GetScrapHandle }
-    - { value: 0x0E17, name: SFGetFile2 }
-    - { value: 0x0E19, name: NSSetUpdateRate }
-    - { value: 0x0E1A, name: SetTrkInfo }
-    - { value: 0x0E1B, name: InstallFont }
-    - { value: 0x0E1C, name: GetListDefProc }
-    - { value: 0x0E1D, name: SetACEExpState }
-    - { value: 0x0E1E, name: LoadResource }
-    - { value: 0x0E20, name: MidiWritePacket }
-    - { value: 0x0E21, name: VDKeyStatus }
-    - { value: 0x0E22, name: TEIdle }
-    - { value: 0x0E23, name: SetRecTrack }
-    - { value: 0x0E26, name: MCGetTrackTitle }
-    - { value: 0x0E34, name: DictInit }
-    - { value: 0x0EFF, name: DebugQuery }
-    - { value: 0x0F01, name: LoadOneTool }
-    - { value: 0x0F03, name: ReadAsciiTime }
-    - { value: 0x0F04, name: GetColorTable }
-    - { value: 0x0F05, name: InstallCDA }
-    - { value: 0x0F06, name: WaitMouseUp }
-    - { value: 0x0F08, name: FFStopSound }
-    - { value: 0x0F09, name: AbsOn }
-    - { value: 0x0F0B, name: FixMul }
-    - { value: 0x0F0C, name: SetInputDevice }
-    - { value: 0x0F0E, name: SetFrameColor }
-    - { value: 0x0F0F, name: InsertMItem }
-    - { value: 0x0F10, name: ShowControl }
-    - { value: 0x0F11, name: GetLoadSegInfo }
-    - { value: 0x0F12, name: GetSysIcon }
-    - { value: 0x0F13, name: PrCloseDoc }
-    - { value: 0x0F14, name: LEActivate }
-    - { value: 0x0F15, name: ModalDialog }
-    - { value: 0x0F16, name: GetScrapSize }
-    - { value: 0x0F17, name: SFPutFile2 }
-    - { value: 0x0F19, name: NSSetUserUpdateRtn }
-    - { value: 0x0F1A, name: StartSeq }
-    - { value: 0x0F1B, name: SetPurgeStat }
-    - { value: 0x0F1C, name: ResetMember }
-    - { value: 0x0F1E, name: RemoveResource }
-    - { value: 0x0F21, name: VDKeySetKCol }
-    - { value: 0x0F22, name: TEActivate }
-    - { value: 0x0F23, name: SetPlayTrack }
-    - { value: 0x0F26, name: MCSetTrackTitle }
-    - { value: 0x0F34, name: Say }
-    - { value: 0x1001, name: UnloadOneTool }
-    - { value: 0x1002, name: DisposeHandle }
-    - { value: 0x1003, name: SetVector }
-    - { value: 0x1004, name: SetColorEntry }
-    - { value: 0x1006, name: TickCount }
-    - { value: 0x1008, name: FFSoundStatus }
-    - { value: 0x1009, name: AbsOff }
-    - { value: 0x100B, name: FracMul }
-    - { value: 0x100C, name: SetOutputDevice }
-    - { value: 0x100E, name: GetFrameColor }
-    - { value: 0x100F, name: DeleteMItem }
-    - { value: 0x1010, name: DrawControls }
-    - { value: 0x1011, name: GetUserID }
-    - { value: 0x1012, name: PixelMap2Rgn }
-    - { value: 0x1013, name: PrOpenPage }
-    - { value: 0x1014, name: LEDeactivate }
-    - { value: 0x1015, name: IsDialogEvent }
-    - { value: 0x1016, name: GetScrapPath }
-    - { value: 0x1017, name: SFPGetFile2 }
-    - { value: 0x101A, name: StepSeq }
-    - { value: 0x101B, name: CountFonts }
-    - { value: 0x101C, name: NewList }
-    - { value: 0x101E, name: MarkResourceChange }
-    - { value: 0x1021, name: VDKeyGetKRCol }
-    - { value: 0x1022, name: TEDeactivate }
-    - { value: 0x1023, name: TrackToChannel }
-    - { value: 0x1026, name: MCGetProgram }
+    - { value: 0x0B0B, name: UDivide, pops: 4, results: 4 }
+    - { value: 0x0B0C, name: SetErrGlobals, pops: 4 }
+    - { value: 0x0B0E, name: CloseWindow, pops: 4 }
+    - { value: 0x0B0F, name: MenuRefresh, pops: 4 }
+    - { value: 0x0B10, name: KillControls, pops: 4 }
+    - { value: 0x0B11, name: LoadSegNum, pops: 6, results: 4 }
+    - { value: 0x0B12, name: DrawIcon, pops: 10 }
+    - { value: 0x0B13, name: PrStlDialog, pops: 4, results: 2 }
+    - { value: 0x0B14, name: LESetText, pops: 10 }
+    - { value: 0x0B15, name: NewModelessDialog, pops: 22, results: 4 }
+    - { value: 0x0B16, name: ZeroScrap, pops: 0 }
+    - { value: 0x0B17, name: SFPGetFile, pops: 28 }
+    - { value: 0x0B19, name: NoteOn, pops: 10 }
+    - { value: 0x0B1A, name: GetTimer, pops: 0, results: 2 }
+    - { value: 0x0B1B, name: GetFamInfo, pops: 6, results: 2 }
+    - { value: 0x0B1C, name: NextMember, pops: 8, results: 4 }
+    - { value: 0x0B1D, name: ACECompBegin, pops: 0 }
+    - { value: 0x0B1E, name: CloseResourceFile, pops: 2 }
+    - { value: 0x0B20, name: MidiClock, pops: 6 }
+    - { value: 0x0B21, name: VDInGetStd, pops: 0, results: 2 }
+    - { value: 0x0B22, name: TESetText, pops: 20 }
+    - { value: 0x0B23, name: PlayNote, pops: 6 }
+    - { value: 0x0B26, name: MCUnLoadDriver, pops: 2 }
+    - { value: 0x0B34, name: DictDelete, pops: 4 }
+    - { value: 0x0BFF, name: DebugSetHook, pops: 4 }
+    - { value: 0x0C01, name: GetWAP, pops: 4, results: 4 }
+    - { value: 0x0C02, name: AddToOOMQueue, pops: 4 }
+    - { value: 0x0C03, name: ReadBParam, pops: 2, results: 2 }
+    - { value: 0x0C04, name: GetStandardSCB, pops: 0, results: 2 }
+    - { value: 0x0C05, name: RestAll, pops: 0 }
+    - { value: 0x0C06, name: GetMouse, pops: 4 }
+    - { value: 0x0C08, name: GetSoundVolume, pops: 2, results: 2 }
+    - { value: 0x0C0B, name: LongMul, pops: 8, results: 8 }
+    - { value: 0x0C0C, name: GetInGlobals, pops: 0, results: 4 }
+    - { value: 0x0C0E, name: Desktop, pops: 6, results: 4 }
+    - { value: 0x0C0F, name: FlashMenuBar, pops: 0 }
+    - { value: 0x0C10, name: SetCtlTitle, pops: 8 }
+    - { value: 0x0C11, name: UnloadSegNum, pops: 6 }
+    - { value: 0x0C12, name: SpecialRect, pops: 8 }
+    - { value: 0x0C13, name: PrJobDialog, pops: 4, results: 2 }
+    - { value: 0x0C14, name: LEIdle, pops: 4 }
+    - { value: 0x0C15, name: CloseDialog, pops: 4 }
+    - { value: 0x0C16, name: PutScrap, pops: 10 }
+    - { value: 0x0C17, name: SFPPutFile, pops: 26 }
+    - { value: 0x0C19, name: NoteOff, pops: 4 }
+    - { value: 0x0C1A, name: GetLoc, pops: 0, results: 6 }
+    - { value: 0x0C1B, name: GetFamNum, pops: 4, results: 2 }
+    - { value: 0x0C1C, name: DrawMember, pops: 8 }
+    - { value: 0x0C1D, name: ACEExpBegin, pops: 0 }
+    - { value: 0x0C1E, name: AddResource, pops: 12 }
+    - { value: 0x0C20, name: MidiInfo, pops: 2, results: 4 }
+    - { value: 0x0C21, name: VDInConvAdj, pops: 4 }
+    - { value: 0x0C22, name: TEGetText, pops: 20, results: 4 }
+    - { value: 0x0C23, name: StopNote, pops: 4 }
+    - { value: 0x0C26, name: MCTimeToBin, pops: 4, results: 4 }
+    - { value: 0x0C34, name: DictDump, pops: 8, results: 4 }
+    - { value: 0x0CFF, name: DebugGetInfo, pops: 2, results: 4 }
+    - { value: 0x0D01, name: SetWAP, pops: 8 }
+    - { value: 0x0D02, name: RemoveFromOOMQueue, pops: 4 }
+    - { value: 0x0D03, name: ReadTimeHex, pops: 0, results: 8 }
+    - { value: 0x0D04, name: InitColorTable, pops: 4 }
+    - { value: 0x0D06, name: Button, pops: 2, results: 2 }
+    - { value: 0x0D08, name: SetSoundVolume, pops: 4 }
+    - { value: 0x0D09, name: AsyncADBReceive, pops: 6 }
+    - { value: 0x0D0B, name: LongDivide, pops: 8, results: 8 }
+    - { value: 0x0D0C, name: GetOutGlobals, pops: 0, results: 4 }
+    - { value: 0x0D0E, name: SetWTitle, pops: 8 }
+    - { value: 0x0D0F, name: InsertMenu, pops: 6 }
+    - { value: 0x0D10, name: GetCtlTitle, pops: 4, results: 4 }
+    - { value: 0x0D11, name: LoadSegName, pops: 10, results: 10 }
+    - { value: 0x0D12, name: SeedFill, pops: 30 }
+    - { value: 0x0D13, name: PrPixelMap, pops: 10 }
+    - { value: 0x0D14, name: LEClick, pops: 8 }
+    - { value: 0x0D15, name: NewDItem, pops: 24 }
+    - { value: 0x0D16, name: GetScrap, pops: 6 }
+    - { value: 0x0D17, name: SFAllCaps, pops: 2 }
+    - { value: 0x0D19, name: AllNotesOff, pops: 0 }
+    - { value: 0x0D1A, name: SeqAllNotesOff, pops: 0 }
+    - { value: 0x0D1B, name: AddFamily, pops: 6 }
+    - { value: 0x0D1C, name: SelectMember, pops: 8 }
+    - { value: 0x0D1D, name: GetACEExpState, pops: 4 }
+    - { value: 0x0D1E, name: UpdateResourcefile, pops: 2 }
+    - { value: 0x0D20, name: MidiReadPacket, pops: 6, results: 2 }
+    - { value: 0x0D21, name: VDKeyControl, pops: 4 }
+    - { value: 0x0D22, name: TEGetTextInfo, pops: 10 }
+    - { value: 0x0D23, name: KillAllNotes, pops: 0 }
+    - { value: 0x0D26, name: MCBinToTime, pops: 4, results: 4 }
+    - { value: 0x0D34, name: SetSayGlobals, pops: 10 }
+    - { value: 0x0DFF, name: DebugControl, pops: 12 }
+    - { value: 0x0E01, name: LoadTools, pops: 4 }
+    - { value: 0x0E03, name: WriteTimeHex, pops: 6 }
+    - { value: 0x0E04, name: SetColorTable, pops: 6 }
+    - { value: 0x0E05, name: InstallNDA, pops: 4 }
+    - { value: 0x0E06, name: StillDown, pops: 2, results: 2 }
+    - { value: 0x0E08, name: FFStartSound, pops: 6 }
+    - { value: 0x0E09, name: SyncADBReceive, pops: 8 }
+    - { value: 0x0E0B, name: FixRatio, pops: 4, results: 4 }
+    - { value: 0x0E0C, name: GetErrGlobals, pops: 0, results: 4 }
+    - { value: 0x0E0E, name: GetWTitle, pops: 4, results: 4 }
+    - { value: 0x0E0F, name: DeleteMenu, pops: 2 }
+    - { value: 0x0E10, name: HideControl, pops: 4 }
+    - { value: 0x0E11, name: UnloadSeg, pops: 4, results: 6 }
+    - { value: 0x0E12, name: CalcMask, pops: 26 }
+    - { value: 0x0E13, name: PrOpenDoc, pops: 8, results: 4 }
+    - { value: 0x0E14, name: LESetSelect, pops: 8 }
+    - { value: 0x0E15, name: RemoveDItem, pops: 6 }
+    - { value: 0x0E16, name: GetScrapHandle, pops: 2, results: 4 }
+    - { value: 0x0E17, name: SFGetFile2, pops: 22 }
+    - { value: 0x0E19, name: NSSetUpdateRate, pops: 2, results: 2 }
+    - { value: 0x0E1A, name: SetTrkInfo, pops: 6 }
+    - { value: 0x0E1B, name: InstallFont, pops: 6 }
+    - { value: 0x0E1C, name: GetListDefProc, pops: 0, results: 4 }
+    - { value: 0x0E1D, name: SetACEExpState, pops: 4 }
+    - { value: 0x0E1E, name: LoadResource, pops: 6, results: 4 }
+    - { value: 0x0E20, name: MidiWritePacket, pops: 4, results: 2 }
+    - { value: 0x0E21, name: VDKeyStatus, pops: 2, results: 2 }
+    - { value: 0x0E22, name: TEIdle, pops: 4 }
+    - { value: 0x0E23, name: SetRecTrack, pops: 2 }
+    - { value: 0x0E26, name: MCGetTrackTitle, pops: 10 }
+    - { value: 0x0E34, name: DictInit, pops: 2 }
+    - { value: 0x0EFF, name: DebugQuery, pops: 8, results: 4 }
+    - { value: 0x0F01, name: LoadOneTool, pops: 4 }
+    - { value: 0x0F03, name: ReadAsciiTime, pops: 4 }
+    - { value: 0x0F04, name: GetColorTable, pops: 6 }
+    - { value: 0x0F05, name: InstallCDA, pops: 4 }
+    - { value: 0x0F06, name: WaitMouseUp, pops: 2, results: 2 }
+    - { value: 0x0F08, name: FFStopSound, pops: 2 }
+    - { value: 0x0F09, name: AbsOn, pops: 0 }
+    - { value: 0x0F0B, name: FixMul, pops: 8, results: 4 }
+    - { value: 0x0F0C, name: SetInputDevice, pops: 6 }
+    - { value: 0x0F0E, name: SetFrameColor, pops: 8 }
+    - { value: 0x0F0F, name: InsertMItem, pops: 8 }
+    - { value: 0x0F10, name: ShowControl, pops: 4 }
+    - { value: 0x0F11, name: GetLoadSegInfo, pops: 10 }
+    - { value: 0x0F12, name: GetSysIcon, pops: 8, results: 4 }
+    - { value: 0x0F13, name: PrCloseDoc, pops: 4 }
+    - { value: 0x0F14, name: LEActivate, pops: 4 }
+    - { value: 0x0F15, name: ModalDialog, pops: 4, results: 2 }
+    - { value: 0x0F16, name: GetScrapSize, pops: 2, results: 4 }
+    - { value: 0x0F17, name: SFPutFile2, pops: 20 }
+    - { value: 0x0F19, name: NSSetUserUpdateRtn, pops: 4, results: 4 }
+    - { value: 0x0F1A, name: StartSeq, pops: 12 }
+    - { value: 0x0F1B, name: SetPurgeStat, pops: 6 }
+    - { value: 0x0F1C, name: ResetMember, pops: 4, results: 4 }
+    - { value: 0x0F1E, name: RemoveResource, pops: 6 }
+    - { value: 0x0F21, name: VDKeySetKCol, pops: 6 }
+    - { value: 0x0F22, name: TEActivate, pops: 4 }
+    - { value: 0x0F23, name: SetPlayTrack, pops: 4 }
+    - { value: 0x0F26, name: MCSetTrackTitle, pops: 10 }
+    - { value: 0x0F34, name: Say, pops: 4 }
+    - { value: 0x1001, name: UnloadOneTool, pops: 2 }
+    - { value: 0x1002, name: DisposeHandle, pops: 4 }
+    - { value: 0x1003, name: SetVector, pops: 6 }
+    - { value: 0x1004, name: SetColorEntry, pops: 6 }
+    - { value: 0x1006, name: TickCount, pops: 0, results: 4 }
+    - { value: 0x1008, name: FFSoundStatus, pops: 0, results: 2 }
+    - { value: 0x1009, name: AbsOff, pops: 0 }
+    - { value: 0x100B, name: FracMul, pops: 8, results: 4 }
+    - { value: 0x100C, name: SetOutputDevice, pops: 6 }
+    - { value: 0x100E, name: GetFrameColor, pops: 8 }
+    - { value: 0x100F, name: DeleteMItem, pops: 2 }
+    - { value: 0x1010, name: DrawControls, pops: 4 }
+    - { value: 0x1011, name: GetUserID, pops: 4, results: 2 }
+    - { value: 0x1012, name: PixelMap2Rgn, pops: 8, results: 4 }
+    - { value: 0x1013, name: PrOpenPage, pops: 8 }
+    - { value: 0x1014, name: LEDeactivate, pops: 4 }
+    - { value: 0x1015, name: IsDialogEvent, pops: 4, results: 2 }
+    - { value: 0x1016, name: GetScrapPath, pops: 0, results: 4 }
+    - { value: 0x1017, name: SFPGetFile2, pops: 34 }
+    - { value: 0x101A, name: StepSeq, pops: 0 }
+    - { value: 0x101B, name: CountFonts, pops: 6, results: 2 }
+    - { value: 0x101C, name: NewList, pops: 8 }
+    - { value: 0x101E, name: MarkResourceChange, pops: 8 }
+    - { value: 0x1021, name: VDKeyGetKRCol, pops: 0, results: 2 }
+    - { value: 0x1022, name: TEDeactivate, pops: 4 }
+    - { value: 0x1023, name: TrackToChannel, pops: 4 }
+    - { value: 0x1026, name: MCGetProgram, pops: 8 }
     - { value: 0x1034, name: Activate }
-    - { value: 0x1101, name: TLMountVolume }
-    - { value: 0x1102, name: DisposeAll }
-    - { value: 0x1103, name: GetVector }
-    - { value: 0x1104, name: GetColorEntry }
-    - { value: 0x1105, name: ChooseCDA }
-    - { value: 0x1106, name: GetDblTime }
-    - { value: 0x1108, name: FFGeneratorStatus }
-    - { value: 0x1109, name: RdAbs }
-    - { value: 0x110B, name: FixDiv }
-    - { value: 0x110C, name: SetErrorDevice }
-    - { value: 0x110E, name: SelectWindow }
-    - { value: 0x110F, name: GetSysBar }
-    - { value: 0x1110, name: HiliteControl }
-    - { value: 0x1111, name: LGetPathname }
-    - { value: 0x1113, name: PrClosePage }
-    - { value: 0x1114, name: LEKey }
-    - { value: 0x1115, name: DialogSelect }
-    - { value: 0x1116, name: SetScrapPath }
-    - { value: 0x1117, name: SFPPutFile2 }
-    - { value: 0x111A, name: StopSeq }
-    - { value: 0x111B, name: FindFontStats }
-    - { value: 0x111C, name: DrawMember2 }
-    - { value: 0x111E, name: SetCurResourceFile }
-    - { value: 0x1121, name: VDKeyGetKGCol }
-    - { value: 0x1122, name: TEClick }
-    - { value: 0x1123, name: Locate }
-    - { value: 0x1126, name: MCSetProgram }
-    - { value: 0x1201, name: TLTextMountVolume }
-    - { value: 0x1202, name: PurgeHandle }
-    - { value: 0x1203, name: SetHeartBeat }
-    - { value: 0x1204, name: SetSCB }
-    - { value: 0x1206, name: GetCaretTime }
-    - { value: 0x1208, name: SetSoundMIRQV }
-    - { value: 0x1209, name: SetAbsScale }
-    - { value: 0x120B, name: FracDiv }
-    - { value: 0x120C, name: GetInputDevice }
-    - { value: 0x120E, name: HideWindow }
-    - { value: 0x120F, name: SetSysBar }
-    - { value: 0x1210, name: CtlNewRes }
-    - { value: 0x1211, name: UserShutDown }
-    - { value: 0x1213, name: PrPicFile }
-    - { value: 0x1214, name: LECut }
-    - { value: 0x1215, name: DlgCut }
-    - { value: 0x1216, name: GetScrapCount }
-    - { value: 0x1217, name: SFShowInvisible }
-    - { value: 0x121A, name: SetInstTable }
-    - { value: 0x121B, name: LoadFont }
-    - { value: 0x121C, name: NextMember2 }
-    - { value: 0x121E, name: GetCurResourceFile }
-    - { value: 0x1221, name: VDKeyGetKBCol }
-    - { value: 0x1222, name: TEUpdate }
-    - { value: 0x1223, name: SetVelComp }
-    - { value: 0x1226, name: MCGetDiscTitle }
-    - { value: 0x1301, name: SaveTextState }
-    - { value: 0x1302, name: PurgeAll }
-    - { value: 0x1303, name: DelHeartBeat }
-    - { value: 0x1304, name: GetSCB }
-    - { value: 0x1305, name: SetDAStrPtr }
-    - { value: 0x1306, name: SetSwitch }
-    - { value: 0x1308, name: SetUserSoundIRQV }
-    - { value: 0x1309, name: GetAbsScale }
-    - { value: 0x130B, name: FixRound }
-    - { value: 0x130C, name: GetOutputDevice }
-    - { value: 0x130E, name: ShowWindow }
-    - { value: 0x130F, name: FixMenuBar }
-    - { value: 0x1310, name: FindControl }
-    - { value: 0x1311, name: RenamePathname }
-    - { value: 0x1312, name: IBeamCursor }
+    - { value: 0x1101, name: TLMountVolume, pops: 20, results: 2 }
+    - { value: 0x1102, name: DisposeAll, pops: 2 }
+    - { value: 0x1103, name: GetVector, pops: 2, results: 4 }
+    - { value: 0x1104, name: GetColorEntry, pops: 4, results: 2 }
+    - { value: 0x1105, name: ChooseCDA, pops: 0 }
+    - { value: 0x1106, name: GetDblTime, pops: 0, results: 4 }
+    - { value: 0x1108, name: FFGeneratorStatus, pops: 2, results: 2 }
+    - { value: 0x1109, name: RdAbs, pops: 0, results: 2 }
+    - { value: 0x110B, name: FixDiv, pops: 8, results: 4 }
+    - { value: 0x110C, name: SetErrorDevice, pops: 6 }
+    - { value: 0x110E, name: SelectWindow, pops: 4 }
+    - { value: 0x110F, name: GetSysBar, pops: 0, results: 4 }
+    - { value: 0x1110, name: HiliteControl, pops: 6 }
+    - { value: 0x1111, name: LGetPathname, pops: 4, results: 4 }
+    - { value: 0x1113, name: PrClosePage, pops: 4 }
+    - { value: 0x1114, name: LEKey, pops: 8 }
+    - { value: 0x1115, name: DialogSelect, pops: 12, results: 2 }
+    - { value: 0x1116, name: SetScrapPath, pops: 4 }
+    - { value: 0x1117, name: SFPPutFile2, pops: 32 }
+    - { value: 0x111A, name: StopSeq, pops: 2 }
+    - { value: 0x111B, name: FindFontStats, pops: 12 }
+    - { value: 0x111C, name: DrawMember2, pops: 6 }
+    - { value: 0x111E, name: SetCurResourceFile, pops: 2 }
+    - { value: 0x1121, name: VDKeyGetKGCol, pops: 0, results: 2 }
+    - { value: 0x1122, name: TEClick, pops: 8 }
+    - { value: 0x1123, name: Locate, pops: 8, results: 4 }
+    - { value: 0x1126, name: MCSetProgram, pops: 8 }
+    - { value: 0x1201, name: TLTextMountVolume, pops: 16, results: 2 }
+    - { value: 0x1202, name: PurgeHandle, pops: 4 }
+    - { value: 0x1203, name: SetHeartBeat, pops: 4 }
+    - { value: 0x1204, name: SetSCB, pops: 4 }
+    - { value: 0x1206, name: GetCaretTime, pops: 0, results: 4 }
+    - { value: 0x1208, name: SetSoundMIRQV, pops: 4 }
+    - { value: 0x1209, name: SetAbsScale, pops: 4 }
+    - { value: 0x120B, name: FracDiv, pops: 8, results: 4 }
+    - { value: 0x120C, name: GetInputDevice, pops: 0, results: 6 }
+    - { value: 0x120E, name: HideWindow, pops: 4 }
+    - { value: 0x120F, name: SetSysBar, pops: 4 }
+    - { value: 0x1210, name: CtlNewRes, pops: 0 }
+    - { value: 0x1211, name: UserShutDown, pops: 4, results: 2 }
+    - { value: 0x1213, name: PrPicFile, pops: 12 }
+    - { value: 0x1214, name: LECut, pops: 4 }
+    - { value: 0x1215, name: DlgCut, pops: 4 }
+    - { value: 0x1216, name: GetScrapCount, pops: 0, results: 2 }
+    - { value: 0x1217, name: SFShowInvisible, pops: 2, results: 2 }
+    - { value: 0x121A, name: SetInstTable, pops: 4 }
+    - { value: 0x121B, name: LoadFont, pops: 12 }
+    - { value: 0x121C, name: NextMember2, pops: 6, results: 2 }
+    - { value: 0x121E, name: GetCurResourceFile, pops: 0, results: 2 }
+    - { value: 0x1221, name: VDKeyGetKBCol, pops: 0, results: 2 }
+    - { value: 0x1222, name: TEUpdate, pops: 4 }
+    - { value: 0x1223, name: SetVelComp, pops: 2 }
+    - { value: 0x1226, name: MCGetDiscTitle, pops: 8 }
+    - { value: 0x1301, name: SaveTextState, pops: 0, results: 4 }
+    - { value: 0x1302, name: PurgeAll, pops: 2 }
+    - { value: 0x1303, name: DelHeartBeat, pops: 4 }
+    - { value: 0x1304, name: GetSCB, pops: 2, results: 2 }
+    - { value: 0x1305, name: SetDAStrPtr, pops: 8 }
+    - { value: 0x1306, name: SetSwitch, pops: 0 }
+    - { value: 0x1308, name: SetUserSoundIRQV, pops: 4, results: 4 }
+    - { value: 0x1309, name: GetAbsScale, pops: 4 }
+    - { value: 0x130B, name: FixRound, pops: 4, results: 2 }
+    - { value: 0x130C, name: GetOutputDevice, pops: 0, results: 6 }
+    - { value: 0x130E, name: ShowWindow, pops: 4 }
+    - { value: 0x130F, name: FixMenuBar, pops: 0, results: 2 }
+    - { value: 0x1310, name: FindControl, pops: 12, results: 2 }
+    - { value: 0x1311, name: RenamePathname, pops: 8 }
+    - { value: 0x1312, name: IBeamCursor, pops: 0 }
     - { value: 0x1313, name: PrControl }
-    - { value: 0x1314, name: LECopy }
-    - { value: 0x1315, name: DlgCopy }
-    - { value: 0x1316, name: GetScrapState }
-    - { value: 0x1317, name: SFReScan }
-    - { value: 0x131A, name: StartInts }
-    - { value: 0x131B, name: LoadSysFont }
-    - { value: 0x131C, name: ResetMember2 }
-    - { value: 0x131E, name: SetCurResourceApp }
-    - { value: 0x1321, name: VDKeySetKDiss }
-    - { value: 0x1322, name: TEPaintText }
-    - { value: 0x1323, name: SetMIDIPort }
-    - { value: 0x1326, name: MCSetDiscTitle }
-    - { value: 0x1401, name: RestoreTextState }
-    - { value: 0x1403, name: ClrHeartBeat }
-    - { value: 0x1404, name: SetAllSCBs }
-    - { value: 0x1405, name: GetDAStrPtr }
-    - { value: 0x1406, name: PostEvent }
-    - { value: 0x1408, name: FFSoundDoneStatus }
-    - { value: 0x1409, name: SRQPoll }
-    - { value: 0x140B, name: FracSqrt }
-    - { value: 0x140C, name: GetErrorDevice }
-    - { value: 0x140E, name: SendBehind }
-    - { value: 0x140F, name: CountMItems }
-    - { value: 0x1410, name: TestControl }
-    - { value: 0x1412, name: WhooshRect }
-    - { value: 0x1413, name: PrError }
-    - { value: 0x1414, name: LEPaste }
-    - { value: 0x1415, name: DlgPaste }
-    - { value: 0x1416, name: GetIndScrap }
-    - { value: 0x1417, name: SFMultiGet2 }
-    - { value: 0x141A, name: StopInts }
-    - { value: 0x141B, name: AddFontVar }
-    - { value: 0x141C, name: SelectMember2 }
-    - { value: 0x141E, name: GetCurResourceApp }
-    - { value: 0x1421, name: VDKeyGetKDiss }
-    - { value: 0x1422, name: TEKey }
-    - { value: 0x1423, name: SetInstrument }
-    - { value: 0x1426, name: MCDStartUp }
-    - { value: 0x1501, name: MessageCenter }
-    - { value: 0x1503, name: SysFailMgr }
-    - { value: 0x1504, name: ClearScreen }
-    - { value: 0x1505, name: OpenNDA }
-    - { value: 0x1506, name: FlushEvents }
-    - { value: 0x1508, name: FFSetUpSound }
-    - { value: 0x1509, name: SRQRemove }
-    - { value: 0x150B, name: FracCos }
-    - { value: 0x150C, name: InitTextDev }
-    - { value: 0x150E, name: FrontWindow }
-    - { value: 0x150F, name: NewMenuBar }
-    - { value: 0x1510, name: TrackControl }
-    - { value: 0x1512, name: DrawStringWidth }
-    - { value: 0x1513, name: PrSetError }
-    - { value: 0x1514, name: LEDelete }
-    - { value: 0x1515, name: DlgDelete }
-    - { value: 0x1516, name: ShowClipboard }
-    - { value: 0x1517, name: SFPMultiGet2 }
-    - { value: 0x151A, name: StartSeqRel }
-    - { value: 0x151B, name: FixFontMenu }
-    - { value: 0x151C, name: SortList2 }
-    - { value: 0x151E, name: HomeResourceFile }
-    - { value: 0x1521, name: VDKeySetNKDiss }
-    - { value: 0x1523, name: SeqPlayer }
-    - { value: 0x1526, name: MCDShutDown }
-    - { value: 0x1601, name: SetDefaultTPT }
-    - { value: 0x1603, name: GetAddr }
-    - { value: 0x1604, name: SetMasterSCB }
-    - { value: 0x1605, name: CloseNDA }
-    - { value: 0x1606, name: GetOSEvent }
-    - { value: 0x1608, name: FFStartPlaying }
-    - { value: 0x1609, name: ClearSRQTable }
-    - { value: 0x160B, name: FracSin }
-    - { value: 0x160C, name: CtlTextDev }
-    - { value: 0x160E, name: SetInfoDraw }
-    - { value: 0x160F, name: GetMHandle }
-    - { value: 0x1610, name: MoveControl }
-    - { value: 0x1612, name: UseColorTable }
-    - { value: 0x1613, name: PrChoosePrinter }
-    - { value: 0x1614, name: LEInsert }
-    - { value: 0x1615, name: DrawDialog }
-    - { value: 0x161B, name: ChooseFont }
-    - { value: 0x161C, name: NewList2 }
-    - { value: 0x161E, name: WriteResource }
-    - { value: 0x1621, name: VDKeyGetNKDiss }
-    - { value: 0x1622, name: TECut }
-    - { value: 0x1623, name: SetTempo }
-    - { value: 0x1626, name: MCGetFeatures }
-    - { value: 0x1701, name: MessageByName }
-    - { value: 0x1703, name: ReadMouse }
-    - { value: 0x1704, name: GetMasterSCB }
-    - { value: 0x1705, name: SystemClick }
-    - { value: 0x1706, name: OSEventAvail }
-    - { value: 0x1708, name: SetDocReg }
-    - { value: 0x170B, name: FixATan2 }
-    - { value: 0x170C, name: StatusTextDev }
-    - { value: 0x170E, name: FindWindow }
-    - { value: 0x170F, name: SetBarColors }
-    - { value: 0x1710, name: DragControl }
-    - { value: 0x1712, name: RestoreColorTable }
-    - { value: 0x1714, name: LEUpdate }
-    - { value: 0x1715, name: Alert }
-    - { value: 0x171B, name: ItemID2FamNum }
-    - { value: 0x171C, name: ListKey }
-    - { value: 0x171E, name: ReleaseResource }
-    - { value: 0x1721, name: VDOutSetStd }
-    - { value: 0x1722, name: TECopy }
-    - { value: 0x1723, name: SetCallBack }
-    - { value: 0x1726, name: MCPlay }
-    - { value: 0x1801, name: StartUpTools }
-    - { value: 0x1802, name: GetHandleSize }
-    - { value: 0x1803, name: InitMouse }
-    - { value: 0x1804, name: OpenPort }
-    - { value: 0x1805, name: SystemEdit }
-    - { value: 0x1806, name: SetEventMask }
-    - { value: 0x1808, name: ReadDocReg }
-    - { value: 0x180B, name: HiWord }
-    - { value: 0x180C, name: WriteChar }
-    - { value: 0x180E, name: TrackGoAway }
-    - { value: 0x180F, name: GetBarColors }
-    - { value: 0x1810, name: SetCtlIcons }
-    - { value: 0x1813, name: PrGetPrinterSpecs }
-    - { value: 0x1814, name: LETextBox }
-    - { value: 0x1815, name: StopAlert }
-    - { value: 0x181B, name: FMSetSysFont }
-    - { value: 0x181C, name: CompareStrings }
-    - { value: 0x181E, name: DetachResource }
-    - { value: 0x1821, name: VDOutGetStd }
-    - { value: 0x1822, name: TEPaste }
-    - { value: 0x1823, name: SysExOut }
-    - { value: 0x1826, name: MCPause }
-    - { value: 0x1901, name: ShutDownTools }
-    - { value: 0x1902, name: SetHandleSize }
-    - { value: 0x1903, name: SetMouse }
-    - { value: 0x1904, name: InitPort }
-    - { value: 0x1905, name: SystemTask }
-    - { value: 0x1906, name: FakeMouse }
-    - { value: 0x190B, name: LoWord }
-    - { value: 0x190C, name: ErrWriteChar }
-    - { value: 0x190E, name: MoveWindow }
-    - { value: 0x190F, name: SetMTitleStart }
-    - { value: 0x1910, name: SetCtlValue }
-    - { value: 0x1913, name: PrDevPrChanged }
-    - { value: 0x1914, name: LEFromScrap }
-    - { value: 0x1915, name: NoteAlert }
-    - { value: 0x191B, name: FMGetSysFID }
-    - { value: 0x191E, name: UniqueResourceID }
-    - { value: 0x1921, name: VDOutControl }
-    - { value: 0x1922, name: TEClear }
-    - { value: 0x1923, name: SetBeat }
-    - { value: 0x1926, name: MCSendRawData }
-    - { value: 0x1A01, name: GetMsgHandle }
-    - { value: 0x1A02, name: FindHandle }
-    - { value: 0x1A03, name: HomeMouse }
-    - { value: 0x1A04, name: ClosePort }
-    - { value: 0x1A05, name: SystemEvent }
-    - { value: 0x1A06, name: SetAutoKeyLimit }
-    - { value: 0x1A0B, name: Long2Fix }
-    - { value: 0x1A0C, name: WriteLine }
-    - { value: 0x1A0E, name: DragWindow }
-    - { value: 0x1A0F, name: GetMTitleStart }
-    - { value: 0x1A10, name: GetCtlValue }
-    - { value: 0x1A13, name: PrDevStartup }
-    - { value: 0x1A14, name: LEToScrap }
-    - { value: 0x1A15, name: CautionAlert }
-    - { value: 0x1A1B, name: FMGetCurFID }
-    - { value: 0x1A1E, name: SetResourceID }
-    - { value: 0x1A21, name: VDOutStatus }
-    - { value: 0x1A22, name: TEInsert }
-    - { value: 0x1A23, name: MIDIMessage }
-    - { value: 0x1A26, name: MCGetStatus }
-    - { value: 0x1B01, name: AcceptRequests }
-    - { value: 0x1B02, name: FreeMem }
-    - { value: 0x1B03, name: ClearMouse }
-    - { value: 0x1B04, name: SetPort }
-    - { value: 0x1B05, name: GetNumNDAs }
-    - { value: 0x1B06, name: GetKeyTranslation }
-    - { value: 0x1B0B, name: Fix2Long }
-    - { value: 0x1B0C, name: ErrWriteLine }
-    - { value: 0x1B0E, name: GrowWindow }
-    - { value: 0x1B0F, name: GetMenuMgrPort }
-    - { value: 0x1B10, name: SetCtlParams }
-    - { value: 0x1B13, name: PrDevShutDown }
-    - { value: 0x1B14, name: LEScrapHandle }
-    - { value: 0x1B15, name: ParamText }
-    - { value: 0x1B1B, name: FamNum2ItemID }
-    - { value: 0x1B1E, name: GetResourceAttr }
-    - { value: 0x1B21, name: VDGetFeatures }
-    - { value: 0x1B22, name: TEReplace }
-    - { value: 0x1B23, name: LocateEnd }
-    - { value: 0x1B26, name: MCControl }
-    - { value: 0x1C01, name: SendRequest }
-    - { value: 0x1C02, name: MaxBlock }
-    - { value: 0x1C03, name: ClampMouse }
-    - { value: 0x1C04, name: GetPort }
-    - { value: 0x1C05, name: CloseNDAbyWinPtr }
-    - { value: 0x1C06, name: SetKeyTranslation }
-    - { value: 0x1C0B, name: Fix2Frac }
-    - { value: 0x1C0C, name: WriteString }
-    - { value: 0x1C0E, name: SizeWindow }
-    - { value: 0x1C0F, name: CalcMenuSize }
-    - { value: 0x1C10, name: GetCtlParams }
-    - { value: 0x1C13, name: PrDevOpen }
-    - { value: 0x1C14, name: LEGetScrapLen }
-    - { value: 0x1C15, name: SetDAFont }
-    - { value: 0x1C1B, name: InstallWithStats }
-    - { value: 0x1C1E, name: SetResourceAttr }
-    - { value: 0x1C21, name: VDInControl }
-    - { value: 0x1C22, name: TEGetSelection }
-    - { value: 0x1C23, name: Merge }
-    - { value: 0x1C26, name: MCScan }
-    - { value: 0x1D02, name: TotalMem }
-    - { value: 0x1D03, name: GetMouseClamp }
-    - { value: 0x1D04, name: SetPortLoc }
-    - { value: 0x1D05, name: CloseAllNDAs }
-    - { value: 0x1D0B, name: Frac2Fix }
-    - { value: 0x1D0C, name: ErrWriteString }
-    - { value: 0x1D0E, name: TaskMaster }
-    - { value: 0x1D0F, name: SetMTitleWidth }
-    - { value: 0x1D10, name: DragRect }
-    - { value: 0x1D13, name: PrDevRead }
-    - { value: 0x1D14, name: LESetScrapLen }
-    - { value: 0x1D1E, name: GetResourceSize }
-    - { value: 0x1D21, name: VDGGControl }
-    - { value: 0x1D22, name: TESetSelection }
-    - { value: 0x1D23, name: DeleteTrack }
-    - { value: 0x1D26, name: MCGetSpeeds }
-    - { value: 0x1E02, name: CheckHandle }
-    - { value: 0x1E03, name: PosMouse }
-    - { value: 0x1E04, name: GetPortLoc }
-    - { value: 0x1E05, name: FixAppleMenu }
-    - { value: 0x1E0B, name: Fix2X }
-    - { value: 0x1E0C, name: TextWriteBlock }
-    - { value: 0x1E0E, name: BeginUpdate }
-    - { value: 0x1E0F, name: GetMTitleWidth }
-    - { value: 0x1E10, name: GrowSize }
-    - { value: 0x1E13, name: PrDevWrite }
-    - { value: 0x1E14, name: LESetHilite }
-    - { value: 0x1E15, name: GetControlDItem }
-    - { value: 0x1E1E, name: MatchResourceHandle }
-    - { value: 0x1E21, name: VDGGStatus }
-    - { value: 0x1E22, name: TEGetSelectionStyle }
-    - { value: 0x1E23, name: SetMetro }
-    - { value: 0x1E26, name: MCSpeed }
-    - { value: 0x1F02, name: CompactMem }
-    - { value: 0x1F03, name: ServeMouse }
-    - { value: 0x1F04, name: SetPortRect }
-    - { value: 0x1F05, name: AddToRunQ }
-    - { value: 0x1F0B, name: Frac2X }
-    - { value: 0x1F0C, name: ErrWriteBlock }
-    - { value: 0x1F0E, name: EndUpdate }
-    - { value: 0x1F0F, name: SetMenuFlag }
-    - { value: 0x1F10, name: GetCtlDpage }
-    - { value: 0x1F13, name: PrDevClose }
-    - { value: 0x1F14, name: LESetCaret }
-    - { value: 0x1F15, name: GetIText }
-    - { value: 0x1F1E, name: GetOpenFileRefNum }
-    - { value: 0x1F22, name: TEStyleChange }
-    - { value: 0x1F23, name: GetMSData }
-    - { value: 0x1F26, name: MCStopAt }
-    - { value: 0x2002, name: HLock }
-    - { value: 0x2003, name: GetNewID }
-    - { value: 0x2004, name: GetPortRect }
-    - { value: 0x2005, name: RemoveFromRunQ }
-    - { value: 0x200B, name: X2Fix }
-    - { value: 0x200C, name: WriteCString }
-    - { value: 0x200E, name: GetWMgrPort }
-    - { value: 0x200F, name: GetMenuFlag }
-    - { value: 0x2010, name: SetCtlAction }
-    - { value: 0x2011, name: InitialLoad2 }
-    - { value: 0x2013, name: PrDevStatus }
-    - { value: 0x2014, name: LETextBox2 }
-    - { value: 0x2015, name: SetIText }
-    - { value: 0x201E, name: CountTypes }
-    - { value: 0x2022, name: TEOffsetToPoint }
-    - { value: 0x2023, name: ConvertToTime }
-    - { value: 0x2026, name: MCJog }
-    - { value: 0x2102, name: HLockAll }
-    - { value: 0x2103, name: DeleteID }
-    - { value: 0x2104, name: SetPortSize }
-    - { value: 0x2105, name: RemoveCDA }
-    - { value: 0x210B, name: X2Frac }
-    - { value: 0x210C, name: ErrWriteCString }
-    - { value: 0x210E, name: PinRect }
-    - { value: 0x210F, name: SetMenuTitle }
-    - { value: 0x2110, name: GetCtlAction }
-    - { value: 0x2111, name: GetUserID2 }
-    - { value: 0x2113, name: PrDevAsyncRead }
-    - { value: 0x2114, name: LESetJust }
-    - { value: 0x2115, name: SelectIText }
-    - { value: 0x211E, name: GetIndType }
-    - { value: 0x2122, name: TEPointToOffset }
-    - { value: 0x2123, name: ConvertToMeasure }
-    - { value: 0x2126, name: MCSearchTo }
-    - { value: 0x2202, name: HUnlock }
-    - { value: 0x2203, name: StatusID }
-    - { value: 0x2204, name: MovePortTo }
-    - { value: 0x2205, name: RemoveNDA }
-    - { value: 0x220B, name: Int2Hex }
-    - { value: 0x220C, name: ReadChar }
-    - { value: 0x220E, name: HiliteWindow }
-    - { value: 0x220F, name: GetMenuTitle }
-    - { value: 0x2210, name: SetCtlRefCon }
-    - { value: 0x2211, name: LGetPathname2 }
-    - { value: 0x2213, name: PrDevWriteBackground }
-    - { value: 0x2214, name: LEGetTextHand }
-    - { value: 0x2215, name: HideDItem }
-    - { value: 0x221E, name: CountResources }
-    - { value: 0x2222, name: TEGetDefProc }
-    - { value: 0x2223, name: MSSuspend }
-    - { value: 0x2226, name: MCSearchDone }
-    - { value: 0x2302, name: HUnlockAll }
-    - { value: 0x2303, name: IntSource }
-    - { value: 0x2304, name: SetOrigin }
-    - { value: 0x2305, name: GetDeskAccInfo }
-    - { value: 0x230B, name: Long2Hex }
-    - { value: 0x230C, name: TextReadBlock }
-    - { value: 0x230E, name: ShowHide }
-    - { value: 0x230F, name: MenuGlobal }
-    - { value: 0x2310, name: GetCtlRefCon }
-    - { value: 0x2313, name: PrDriverVer }
-    - { value: 0x2314, name: LEGetTextLen }
-    - { value: 0x2315, name: ShowDItem }
-    - { value: 0x231E, name: GetIndResource }
-    - { value: 0x2322, name: TEGetRuler }
-    - { value: 0x2323, name: MSResume }
-    - { value: 0x2326, name: MCSearchWait }
-    - { value: 0x2402, name: SetPurge }
-    - { value: 0x2403, name: FWEntry }
-    - { value: 0x2404, name: SetClip }
-    - { value: 0x2405, name: CallDeskAcc }
-    - { value: 0x240B, name: Hex2Int }
-    - { value: 0x240C, name: ReadLine }
-    - { value: 0x240E, name: BringToFront }
-    - { value: 0x240F, name: SetMItem }
-    - { value: 0x2410, name: EraseControl }
-    - { value: 0x2413, name: PrPortVer }
-    - { value: 0x2414, name: GetLEDefProc }
-    - { value: 0x2415, name: FindDItem }
-    - { value: 0x241E, name: SetResourceLoad }
-    - { value: 0x2422, name: TESetRuler }
-    - { value: 0x2423, name: SetTuningTable }
-    - { value: 0x2426, name: MCGetPosition }
-    - { value: 0x2502, name: SetPurgeAll }
-    - { value: 0x2503, name: GetTick }
-    - { value: 0x2504, name: GetClip }
-    - { value: 0x2505, name: GetDeskGlobal }
-    - { value: 0x250B, name: Hex2Long }
-    - { value: 0x250E, name: WindNewRes }
-    - { value: 0x250F, name: GetMItem }
-    - { value: 0x2510, name: DrawOneCtl }
-    - { value: 0x2513, name: PrGetZoneName }
-    - { value: 0x2514, name: LEClassifyKey }
-    - { value: 0x2515, name: UpdateDialog }
-    - { value: 0x251E, name: SetResourceFileDepth }
-    - { value: 0x2522, name: TEScroll }
-    - { value: 0x2523, name: GetTuningTable }
-    - { value: 0x2526, name: MCSetAudio }
-    - { value: 0x2603, name: PackBytes }
-    - { value: 0x2604, name: ClipRect }
-    - { value: 0x260B, name: Int2Dec }
-    - { value: 0x260E, name: TrackZoom }
-    - { value: 0x260F, name: SetMItemFlag }
-    - { value: 0x2610, name: FindTargetCtl }
-    - { value: 0x2615, name: GetDItemType }
-    - { value: 0x261E, name: GetMapHandle }
-    - { value: 0x2622, name: TEGetInternalProc }
-    - { value: 0x2623, name: SetTrackOut }
-    - { value: 0x2626, name: MCGetTimes }
-    - { value: 0x2703, name: UnPackBytes }
-    - { value: 0x2704, name: HidePen }
-    - { value: 0x270B, name: Long2Dec }
-    - { value: 0x270E, name: ZoomWindow }
-    - { value: 0x270F, name: GetMItemFlag }
-    - { value: 0x2710, name: MakeNextCtlTarget }
-    - { value: 0x2715, name: SetDItemType }
-    - { value: 0x271E, name: LoadAbsResource }
-    - { value: 0x2722, name: TEGetLastError }
-    - { value: 0x2723, name: InitMIDIDriver }
-    - { value: 0x2726, name: MCGetDiscTOC }
-    - { value: 0x2802, name: PtrToHand }
-    - { value: 0x2803, name: Munger }
-    - { value: 0x2804, name: ShowPen }
-    - { value: 0x280B, name: Dec2Int }
-    - { value: 0x280E, name: SetWRefCon }
-    - { value: 0x280F, name: SetMItemBlink }
-    - { value: 0x2810, name: MakeThisCtlTarget }
-    - { value: 0x2813, name: PrGetPrinterDvrName }
-    - { value: 0x2815, name: GetDItemBox }
-    - { value: 0x281E, name: ResourceConverter }
-    - { value: 0x2822, name: TECompactRecord }
-    - { value: 0x2823, name: RemoveMIDIDriver }
-    - { value: 0x2826, name: MCGetDiscID }
-    - { value: 0x2902, name: HandToPtr }
-    - { value: 0x2903, name: GetIRQEnable }
-    - { value: 0x2904, name: GetPen }
-    - { value: 0x290B, name: Dec2Long }
-    - { value: 0x290E, name: GetWRefCon }
-    - { value: 0x290F, name: MenuNewRes }
-    - { value: 0x2910, name: SendEventToCtl }
-    - { value: 0x2913, name: PrGetPortDvrName }
-    - { value: 0x2915, name: SetDItemBox }
-    - { value: 0x291E, name: LoadResource2 }
-    - { value: 0x2926, name: MCGetNoTracks }
-    - { value: 0x2A02, name: HandToHand }
-    - { value: 0x2A03, name: SetAbsClamp }
-    - { value: 0x2A04, name: SetPenState }
-    - { value: 0x2A0B, name: HexIt }
-    - { value: 0x2A0E, name: GetNextWindow }
-    - { value: 0x2A0F, name: DrawMenuBar }
-    - { value: 0x2A10, name: GetCtlID }
-    - { value: 0x2A13, name: PrGetUserName }
-    - { value: 0x2A15, name: GetFirstDItem }
-    - { value: 0x2A1E, name: RMFindNamedResource }
-    - { value: 0x2A26, name: MCRecord }
-    - { value: 0x2B02, name: BlockMove }
-    - { value: 0x2B03, name: GetAbsClamp }
-    - { value: 0x2B04, name: GetPenState }
-    - { value: 0x2B0E, name: GetWKind }
-    - { value: 0x2B0F, name: MenuSelect }
-    - { value: 0x2B10, name: SetCtlID }
-    - { value: 0x2B13, name: PrGetNetworkName }
-    - { value: 0x2B15, name: GetNextDItem }
-    - { value: 0x2B1E, name: RMGetResourceName }
-    - { value: 0x2B26, name: MCStop }
-    - { value: 0x2C03, name: SysBeep }
-    - { value: 0x2C04, name: SetPenSize }
-    - { value: 0x2C0E, name: GetWFrame }
-    - { value: 0x2C0F, name: HiliteMenu }
-    - { value: 0x2C10, name: CallCtlDefProc }
-    - { value: 0x2C15, name: ModalDialog2 }
-    - { value: 0x2C1E, name: RMLoadNamedResource }
-    - { value: 0x2C26, name: MCWaitRawData }
-    - { value: 0x2D04, name: GetPenSize }
-    - { value: 0x2D0E, name: SetWFrame }
-    - { value: 0x2D0F, name: NewMenu }
-    - { value: 0x2D10, name: NotifyCtls }
-    - { value: 0x2D1E, name: RMSetResourceName }
-    - { value: 0x2D26, name: MCGetName }
-    - { value: 0x2E03, name: AddToQueue }
-    - { value: 0x2E04, name: SetPenMode }
-    - { value: 0x2E0E, name: GetStructRgn }
-    - { value: 0x2E0F, name: DisposeMenu }
-    - { value: 0x2E10, name: GetCtlMoreFlags }
-    - { value: 0x2E15, name: GetDItemValue }
-    - { value: 0x2E1E, name: OpenResourceFileByID }
-    - { value: 0x2E26, name: MCSetVolume }
-    - { value: 0x2F02, name: RealFreeMem }
-    - { value: 0x2F03, name: DeleteFromQueue }
-    - { value: 0x2F04, name: GetPenMode }
-    - { value: 0x2F0E, name: GetContentRgn }
-    - { value: 0x2F0F, name: InitPalette }
-    - { value: 0x2F10, name: SetCtlMoreFlags }
-    - { value: 0x2F15, name: SetDItemValue }
-    - { value: 0x2F1E, name: CompactResourceFile }
-    - { value: 0x3002, name: SetHandleID }
-    - { value: 0x3003, name: SetInterruptState }
-    - { value: 0x3004, name: SetPenPat }
-    - { value: 0x300E, name: GetUpdateRgn }
-    - { value: 0x300F, name: EnableMItem }
-    - { value: 0x3010, name: GetCtlHandleFromID }
-    - { value: 0x3013, name: PrDevIsItSafe }
-    - { value: 0x3103, name: GetInterruptState }
-    - { value: 0x3104, name: GetPenPat }
-    - { value: 0x310E, name: GetDefProc }
-    - { value: 0x310F, name: DisableMItem }
-    - { value: 0x3110, name: NewControl2 }
+    - { value: 0x1314, name: LECopy, pops: 4 }
+    - { value: 0x1315, name: DlgCopy, pops: 4 }
+    - { value: 0x1316, name: GetScrapState, pops: 0, results: 2 }
+    - { value: 0x1317, name: SFReScan, pops: 8 }
+    - { value: 0x131A, name: StartInts, pops: 0 }
+    - { value: 0x131B, name: LoadSysFont, pops: 0 }
+    - { value: 0x131C, name: ResetMember2, pops: 4, results: 2 }
+    - { value: 0x131E, name: SetCurResourceApp, pops: 2 }
+    - { value: 0x1321, name: VDKeySetKDiss, pops: 2 }
+    - { value: 0x1322, name: TEPaintText, pops: 18, results: 4 }
+    - { value: 0x1323, name: SetMIDIPort, pops: 4 }
+    - { value: 0x1326, name: MCSetDiscTitle, pops: 8 }
+    - { value: 0x1401, name: RestoreTextState, pops: 4 }
+    - { value: 0x1403, name: ClrHeartBeat, pops: 0 }
+    - { value: 0x1404, name: SetAllSCBs, pops: 2 }
+    - { value: 0x1405, name: GetDAStrPtr, pops: 0, results: 4 }
+    - { value: 0x1406, name: PostEvent, pops: 6, results: 2 }
+    - { value: 0x1408, name: FFSoundDoneStatus, pops: 2, results: 2 }
+    - { value: 0x1409, name: SRQPoll, pops: 6 }
+    - { value: 0x140B, name: FracSqrt, pops: 4, results: 4 }
+    - { value: 0x140C, name: GetErrorDevice, pops: 0, results: 6 }
+    - { value: 0x140E, name: SendBehind, pops: 8 }
+    - { value: 0x140F, name: CountMItems, pops: 2, results: 2 }
+    - { value: 0x1410, name: TestControl, pops: 8, results: 2 }
+    - { value: 0x1412, name: WhooshRect, pops: 12 }
+    - { value: 0x1413, name: PrError, pops: 0, results: 2 }
+    - { value: 0x1414, name: LEPaste, pops: 4 }
+    - { value: 0x1415, name: DlgPaste, pops: 4 }
+    - { value: 0x1416, name: GetIndScrap, pops: 6 }
+    - { value: 0x1417, name: SFMultiGet2, pops: 22 }
+    - { value: 0x141A, name: StopInts, pops: 0 }
+    - { value: 0x141B, name: AddFontVar, pops: 6 }
+    - { value: 0x141C, name: SelectMember2, pops: 6 }
+    - { value: 0x141E, name: GetCurResourceApp, pops: 0, results: 2 }
+    - { value: 0x1421, name: VDKeyGetKDiss, pops: 0, results: 2 }
+    - { value: 0x1422, name: TEKey, pops: 8 }
+    - { value: 0x1423, name: SetInstrument, pops: 6 }
+    - { value: 0x1426, name: MCDStartUp, pops: 8 }
+    - { value: 0x1501, name: MessageCenter, pops: 8 }
+    - { value: 0x1503, name: SysFailMgr, pops: 6 }
+    - { value: 0x1504, name: ClearScreen, pops: 2 }
+    - { value: 0x1505, name: OpenNDA, pops: 2, results: 2 }
+    - { value: 0x1506, name: FlushEvents, pops: 4, results: 2 }
+    - { value: 0x1508, name: FFSetUpSound, pops: 6 }
+    - { value: 0x1509, name: SRQRemove, pops: 2 }
+    - { value: 0x150B, name: FracCos, pops: 4, results: 4 }
+    - { value: 0x150C, name: InitTextDev, pops: 2 }
+    - { value: 0x150E, name: FrontWindow, pops: 0, results: 4 }
+    - { value: 0x150F, name: NewMenuBar, pops: 4, results: 4 }
+    - { value: 0x1510, name: TrackControl, pops: 12, results: 2 }
+    - { value: 0x1512, name: DrawStringWidth, pops: 8 }
+    - { value: 0x1513, name: PrSetError, pops: 2 }
+    - { value: 0x1514, name: LEDelete, pops: 4 }
+    - { value: 0x1515, name: DlgDelete, pops: 4 }
+    - { value: 0x1516, name: ShowClipboard, pops: 6, results: 4 }
+    - { value: 0x1517, name: SFPMultiGet2, pops: 34 }
+    - { value: 0x151A, name: StartSeqRel, pops: 12 }
+    - { value: 0x151B, name: FixFontMenu, pops: 6 }
+    - { value: 0x151C, name: SortList2, pops: 8 }
+    - { value: 0x151E, name: HomeResourceFile, pops: 6, results: 2 }
+    - { value: 0x1521, name: VDKeySetNKDiss, pops: 2 }
+    - { value: 0x1523, name: SeqPlayer, pops: 4 }
+    - { value: 0x1526, name: MCDShutDown, pops: 2 }
+    - { value: 0x1601, name: SetDefaultTPT, pops: 0 }
+    - { value: 0x1603, name: GetAddr, pops: 2, results: 4 }
+    - { value: 0x1604, name: SetMasterSCB, pops: 2 }
+    - { value: 0x1605, name: CloseNDA, pops: 2 }
+    - { value: 0x1606, name: GetOSEvent, pops: 6, results: 2 }
+    - { value: 0x1608, name: FFStartPlaying, pops: 2 }
+    - { value: 0x1609, name: ClearSRQTable, pops: 0 }
+    - { value: 0x160B, name: FracSin, pops: 4, results: 4 }
+    - { value: 0x160C, name: CtlTextDev, pops: 4 }
+    - { value: 0x160E, name: SetInfoDraw, pops: 8 }
+    - { value: 0x160F, name: GetMHandle, pops: 2, results: 4 }
+    - { value: 0x1610, name: MoveControl, pops: 8 }
+    - { value: 0x1612, name: UseColorTable, pops: 8, results: 4 }
+    - { value: 0x1613, name: PrChoosePrinter, pops: 0, results: 2 }
+    - { value: 0x1614, name: LEInsert, pops: 10 }
+    - { value: 0x1615, name: DrawDialog, pops: 4 }
+    - { value: 0x161B, name: ChooseFont, pops: 6, results: 4 }
+    - { value: 0x161C, name: NewList2, pops: 18 }
+    - { value: 0x161E, name: WriteResource, pops: 6 }
+    - { value: 0x1621, name: VDKeyGetNKDiss, pops: 0, results: 2 }
+    - { value: 0x1622, name: TECut, pops: 4 }
+    - { value: 0x1623, name: SetTempo, pops: 2 }
+    - { value: 0x1626, name: MCGetFeatures, pops: 4, results: 4 }
+    - { value: 0x1701, name: MessageByName, pops: 6, results: 4 }
+    - { value: 0x1703, name: ReadMouse, pops: 0, results: 6 }
+    - { value: 0x1704, name: GetMasterSCB, pops: 0, results: 2 }
+    - { value: 0x1705, name: SystemClick, pops: 10 }
+    - { value: 0x1706, name: OSEventAvail, pops: 6, results: 2 }
+    - { value: 0x1708, name: SetDocReg, pops: 4 }
+    - { value: 0x170B, name: FixATan2, pops: 8, results: 4 }
+    - { value: 0x170C, name: StatusTextDev, pops: 4 }
+    - { value: 0x170E, name: FindWindow, pops: 8, results: 2 }
+    - { value: 0x170F, name: SetBarColors, pops: 6 }
+    - { value: 0x1710, name: DragControl, pops: 18 }
+    - { value: 0x1712, name: RestoreColorTable, pops: 6 }
+    - { value: 0x1714, name: LEUpdate, pops: 4 }
+    - { value: 0x1715, name: Alert, pops: 8, results: 2 }
+    - { value: 0x171B, name: ItemID2FamNum, pops: 2, results: 2 }
+    - { value: 0x171C, name: ListKey, pops: 10 }
+    - { value: 0x171E, name: ReleaseResource, pops: 8 }
+    - { value: 0x1721, name: VDOutSetStd, pops: 2 }
+    - { value: 0x1722, name: TECopy, pops: 4 }
+    - { value: 0x1723, name: SetCallBack, pops: 4 }
+    - { value: 0x1726, name: MCPlay, pops: 2 }
+    - { value: 0x1801, name: StartUpTools, pops: 8, results: 4 }
+    - { value: 0x1802, name: GetHandleSize, pops: 4, results: 4 }
+    - { value: 0x1803, name: InitMouse, pops: 2 }
+    - { value: 0x1804, name: OpenPort, pops: 4 }
+    - { value: 0x1805, name: SystemEdit, pops: 2, results: 2 }
+    - { value: 0x1806, name: SetEventMask, pops: 2 }
+    - { value: 0x1808, name: ReadDocReg, pops: 4 }
+    - { value: 0x180B, name: HiWord, pops: 4, results: 2 }
+    - { value: 0x180C, name: WriteChar, pops: 2 }
+    - { value: 0x180E, name: TrackGoAway, pops: 8, results: 2 }
+    - { value: 0x180F, name: GetBarColors, pops: 0, results: 4 }
+    - { value: 0x1810, name: SetCtlIcons, pops: 4, results: 4 }
+    - { value: 0x1813, name: PrGetPrinterSpecs, pops: 0, results: 4 }
+    - { value: 0x1814, name: LETextBox, pops: 12 }
+    - { value: 0x1815, name: StopAlert, pops: 8, results: 2 }
+    - { value: 0x181B, name: FMSetSysFont, pops: 4 }
+    - { value: 0x181C, name: CompareStrings, pops: 10, results: 2 }
+    - { value: 0x181E, name: DetachResource, pops: 6 }
+    - { value: 0x1821, name: VDOutGetStd, pops: 0, results: 2 }
+    - { value: 0x1822, name: TEPaste, pops: 4 }
+    - { value: 0x1823, name: SysExOut, pops: 10 }
+    - { value: 0x1826, name: MCPause, pops: 2 }
+    - { value: 0x1901, name: ShutDownTools, pops: 6 }
+    - { value: 0x1902, name: SetHandleSize, pops: 8 }
+    - { value: 0x1903, name: SetMouse, pops: 2 }
+    - { value: 0x1904, name: InitPort, pops: 4 }
+    - { value: 0x1905, name: SystemTask, pops: 0 }
+    - { value: 0x1906, name: FakeMouse, pops: 10 }
+    - { value: 0x190B, name: LoWord, pops: 4, results: 2 }
+    - { value: 0x190C, name: ErrWriteChar, pops: 2 }
+    - { value: 0x190E, name: MoveWindow, pops: 8 }
+    - { value: 0x190F, name: SetMTitleStart, pops: 2 }
+    - { value: 0x1910, name: SetCtlValue, pops: 6 }
+    - { value: 0x1913, name: PrDevPrChanged, pops: 4 }
+    - { value: 0x1914, name: LEFromScrap, pops: 0 }
+    - { value: 0x1915, name: NoteAlert, pops: 8, results: 2 }
+    - { value: 0x191B, name: FMGetSysFID, pops: 0, results: 4 }
+    - { value: 0x191E, name: UniqueResourceID, pops: 4, results: 4 }
+    - { value: 0x1921, name: VDOutControl, pops: 4 }
+    - { value: 0x1922, name: TEClear, pops: 4 }
+    - { value: 0x1923, name: SetBeat, pops: 2 }
+    - { value: 0x1926, name: MCSendRawData, pops: 6 }
+    - { value: 0x1A01, name: GetMsgHandle, pops: 6, results: 4 }
+    - { value: 0x1A02, name: FindHandle, pops: 4, results: 4 }
+    - { value: 0x1A03, name: HomeMouse, pops: 0 }
+    - { value: 0x1A04, name: ClosePort, pops: 4 }
+    - { value: 0x1A05, name: SystemEvent, pops: 16, results: 2 }
+    - { value: 0x1A06, name: SetAutoKeyLimit, pops: 2 }
+    - { value: 0x1A0B, name: Long2Fix, pops: 4, results: 4 }
+    - { value: 0x1A0C, name: WriteLine, pops: 4 }
+    - { value: 0x1A0E, name: DragWindow, pops: 16 }
+    - { value: 0x1A0F, name: GetMTitleStart, pops: 0, results: 2 }
+    - { value: 0x1A10, name: GetCtlValue, pops: 4, results: 2 }
+    - { value: 0x1A13, name: PrDevStartup, pops: 8 }
+    - { value: 0x1A14, name: LEToScrap, pops: 0 }
+    - { value: 0x1A15, name: CautionAlert, pops: 8, results: 2 }
+    - { value: 0x1A1B, name: FMGetCurFID, pops: 0, results: 4 }
+    - { value: 0x1A1E, name: SetResourceID, pops: 10 }
+    - { value: 0x1A21, name: VDOutStatus, pops: 2, results: 2 }
+    - { value: 0x1A22, name: TEInsert, pops: 20 }
+    - { value: 0x1A23, name: MIDIMessage, pops: 10 }
+    - { value: 0x1A26, name: MCGetStatus, pops: 4, results: 2 }
+    - { value: 0x1B01, name: AcceptRequests, pops: 10 }
+    - { value: 0x1B02, name: FreeMem, pops: 0, results: 4 }
+    - { value: 0x1B03, name: ClearMouse, pops: 0 }
+    - { value: 0x1B04, name: SetPort, pops: 4 }
+    - { value: 0x1B05, name: GetNumNDAs, pops: 0, results: 2 }
+    - { value: 0x1B06, name: GetKeyTranslation, pops: 0, results: 2 }
+    - { value: 0x1B0B, name: Fix2Long, pops: 4, results: 4 }
+    - { value: 0x1B0C, name: ErrWriteLine, pops: 4 }
+    - { value: 0x1B0E, name: GrowWindow, pops: 14, results: 4 }
+    - { value: 0x1B0F, name: GetMenuMgrPort, pops: 0, results: 4 }
+    - { value: 0x1B10, name: SetCtlParams, pops: 8 }
+    - { value: 0x1B13, name: PrDevShutDown, pops: 0 }
+    - { value: 0x1B14, name: LEScrapHandle, pops: 0, results: 4 }
+    - { value: 0x1B15, name: ParamText, pops: 16 }
+    - { value: 0x1B1B, name: FamNum2ItemID, pops: 2, results: 2 }
+    - { value: 0x1B1E, name: GetResourceAttr, pops: 6, results: 2 }
+    - { value: 0x1B21, name: VDGetFeatures, pops: 2, results: 2 }
+    - { value: 0x1B22, name: TEReplace, pops: 20 }
+    - { value: 0x1B23, name: LocateEnd, pops: 4, results: 4 }
+    - { value: 0x1B26, name: MCControl, pops: 4 }
+    - { value: 0x1C01, name: SendRequest, pops: 16 }
+    - { value: 0x1C02, name: MaxBlock, pops: 0, results: 4 }
+    - { value: 0x1C03, name: ClampMouse, pops: 8 }
+    - { value: 0x1C04, name: GetPort, pops: 0, results: 4 }
+    - { value: 0x1C05, name: CloseNDAbyWinPtr, pops: 4 }
+    - { value: 0x1C06, name: SetKeyTranslation, pops: 2 }
+    - { value: 0x1C0B, name: Fix2Frac, pops: 4, results: 4 }
+    - { value: 0x1C0C, name: WriteString, pops: 4 }
+    - { value: 0x1C0E, name: SizeWindow, pops: 8 }
+    - { value: 0x1C0F, name: CalcMenuSize, pops: 6 }
+    - { value: 0x1C10, name: GetCtlParams, pops: 4, results: 4 }
+    - { value: 0x1C13, name: PrDevOpen, pops: 8 }
+    - { value: 0x1C14, name: LEGetScrapLen, pops: 0, results: 2 }
+    - { value: 0x1C15, name: SetDAFont, pops: 4 }
+    - { value: 0x1C1B, name: InstallWithStats, pops: 10 }
+    - { value: 0x1C1E, name: SetResourceAttr, pops: 8 }
+    - { value: 0x1C21, name: VDInControl, pops: 4 }
+    - { value: 0x1C22, name: TEGetSelection, pops: 12 }
+    - { value: 0x1C23, name: Merge, pops: 8 }
+    - { value: 0x1C26, name: MCScan, pops: 4 }
+    - { value: 0x1D02, name: TotalMem, pops: 0, results: 4 }
+    - { value: 0x1D03, name: GetMouseClamp, pops: 0, results: 8 }
+    - { value: 0x1D04, name: SetPortLoc, pops: 4 }
+    - { value: 0x1D05, name: CloseAllNDAs, pops: 0 }
+    - { value: 0x1D0B, name: Frac2Fix, pops: 4, results: 4 }
+    - { value: 0x1D0C, name: ErrWriteString, pops: 4 }
+    - { value: 0x1D0E, name: TaskMaster, pops: 6, results: 2 }
+    - { value: 0x1D0F, name: SetMTitleWidth, pops: 4 }
+    - { value: 0x1D10, name: DragRect, pops: 26, results: 4 }
+    - { value: 0x1D13, name: PrDevRead, pops: 6, results: 2 }
+    - { value: 0x1D14, name: LESetScrapLen, pops: 2 }
+    - { value: 0x1D1E, name: GetResourceSize, pops: 6, results: 4 }
+    - { value: 0x1D21, name: VDGGControl, pops: 4 }
+    - { value: 0x1D22, name: TESetSelection, pops: 12 }
+    - { value: 0x1D23, name: DeleteTrack, pops: 6 }
+    - { value: 0x1D26, name: MCGetSpeeds, pops: 6 }
+    - { value: 0x1E02, name: CheckHandle, pops: 4 }
+    - { value: 0x1E03, name: PosMouse, pops: 4 }
+    - { value: 0x1E04, name: GetPortLoc, pops: 4 }
+    - { value: 0x1E05, name: FixAppleMenu, pops: 2 }
+    - { value: 0x1E0B, name: Fix2X, pops: 8 }
+    - { value: 0x1E0C, name: TextWriteBlock, pops: 8 }
+    - { value: 0x1E0E, name: BeginUpdate, pops: 4 }
+    - { value: 0x1E0F, name: GetMTitleWidth, pops: 2, results: 2 }
+    - { value: 0x1E10, name: GrowSize, pops: 0, results: 4 }
+    - { value: 0x1E13, name: PrDevWrite, pops: 10 }
+    - { value: 0x1E14, name: LESetHilite, pops: 8 }
+    - { value: 0x1E15, name: GetControlDItem, pops: 6, results: 4 }
+    - { value: 0x1E1E, name: MatchResourceHandle, pops: 8 }
+    - { value: 0x1E21, name: VDGGStatus, pops: 2, results: 2 }
+    - { value: 0x1E22, name: TEGetSelectionStyle, pops: 12, results: 2 }
+    - { value: 0x1E23, name: SetMetro, pops: 8 }
+    - { value: 0x1E26, name: MCSpeed, pops: 4 }
+    - { value: 0x1F02, name: CompactMem, pops: 0 }
+    - { value: 0x1F03, name: ServeMouse, pops: 0, results: 2 }
+    - { value: 0x1F04, name: SetPortRect, pops: 4 }
+    - { value: 0x1F05, name: AddToRunQ, pops: 4 }
+    - { value: 0x1F0B, name: Frac2X, pops: 8 }
+    - { value: 0x1F0C, name: ErrWriteBlock, pops: 8 }
+    - { value: 0x1F0E, name: EndUpdate, pops: 4 }
+    - { value: 0x1F0F, name: SetMenuFlag, pops: 4 }
+    - { value: 0x1F10, name: GetCtlDpage, pops: 0, results: 2 }
+    - { value: 0x1F13, name: PrDevClose, pops: 0 }
+    - { value: 0x1F14, name: LESetCaret, pops: 8 }
+    - { value: 0x1F15, name: GetIText, pops: 10 }
+    - { value: 0x1F1E, name: GetOpenFileRefNum, pops: 2, results: 2 }
+    - { value: 0x1F22, name: TEStyleChange, pops: 10 }
+    - { value: 0x1F23, name: GetMSData, pops: 0, results: 8 }
+    - { value: 0x1F26, name: MCStopAt, pops: 8 }
+    - { value: 0x2002, name: HLock, pops: 4 }
+    - { value: 0x2003, name: GetNewID, pops: 2, results: 2 }
+    - { value: 0x2004, name: GetPortRect, pops: 4 }
+    - { value: 0x2005, name: RemoveFromRunQ, pops: 4 }
+    - { value: 0x200B, name: X2Fix, pops: 4, results: 4 }
+    - { value: 0x200C, name: WriteCString, pops: 4 }
+    - { value: 0x200E, name: GetWMgrPort, pops: 0, results: 4 }
+    - { value: 0x200F, name: GetMenuFlag, pops: 2, results: 2 }
+    - { value: 0x2010, name: SetCtlAction, pops: 8 }
+    - { value: 0x2011, name: InitialLoad2, pops: 10, results: 10 }
+    - { value: 0x2013, name: PrDevStatus, pops: 4 }
+    - { value: 0x2014, name: LETextBox2, pops: 12 }
+    - { value: 0x2015, name: SetIText, pops: 10 }
+    - { value: 0x201E, name: CountTypes, pops: 0, results: 2 }
+    - { value: 0x2022, name: TEOffsetToPoint, pops: 16 }
+    - { value: 0x2023, name: ConvertToTime, pops: 8, results: 4 }
+    - { value: 0x2026, name: MCJog, pops: 10 }
+    - { value: 0x2102, name: HLockAll, pops: 2 }
+    - { value: 0x2103, name: DeleteID, pops: 2 }
+    - { value: 0x2104, name: SetPortSize, pops: 4 }
+    - { value: 0x2105, name: RemoveCDA, pops: 4 }
+    - { value: 0x210B, name: X2Frac, pops: 4, results: 4 }
+    - { value: 0x210C, name: ErrWriteCString, pops: 4 }
+    - { value: 0x210E, name: PinRect, pops: 8, results: 4 }
+    - { value: 0x210F, name: SetMenuTitle, pops: 6 }
+    - { value: 0x2110, name: GetCtlAction, pops: 4, results: 4 }
+    - { value: 0x2111, name: GetUserID2, pops: 4, results: 2 }
+    - { value: 0x2113, name: PrDevAsyncRead, pops: 10, results: 2 }
+    - { value: 0x2114, name: LESetJust, pops: 6 }
+    - { value: 0x2115, name: SelectIText, pops: 10 }
+    - { value: 0x211E, name: GetIndType, pops: 2, results: 2 }
+    - { value: 0x2122, name: TEPointToOffset, pops: 12, results: 4 }
+    - { value: 0x2123, name: ConvertToMeasure, pops: 8, results: 6 }
+    - { value: 0x2126, name: MCSearchTo, pops: 8 }
+    - { value: 0x2202, name: HUnlock, pops: 4 }
+    - { value: 0x2203, name: StatusID, pops: 2 }
+    - { value: 0x2204, name: MovePortTo, pops: 4 }
+    - { value: 0x2205, name: RemoveNDA, pops: 4 }
+    - { value: 0x220B, name: Int2Hex, pops: 8 }
+    - { value: 0x220C, name: ReadChar, pops: 2, results: 2 }
+    - { value: 0x220E, name: HiliteWindow, pops: 6 }
+    - { value: 0x220F, name: GetMenuTitle, pops: 2, results: 4 }
+    - { value: 0x2210, name: SetCtlRefCon, pops: 8 }
+    - { value: 0x2211, name: LGetPathname2, pops: 4, results: 4 }
+    - { value: 0x2213, name: PrDevWriteBackground, pops: 10 }
+    - { value: 0x2214, name: LEGetTextHand, pops: 4, results: 4 }
+    - { value: 0x2215, name: HideDItem, pops: 6 }
+    - { value: 0x221E, name: CountResources, pops: 2, results: 4 }
+    - { value: 0x2222, name: TEGetDefProc, pops: 0, results: 4 }
+    - { value: 0x2223, name: MSSuspend, pops: 0 }
+    - { value: 0x2226, name: MCSearchDone, pops: 2, results: 2 }
+    - { value: 0x2302, name: HUnlockAll, pops: 2 }
+    - { value: 0x2303, name: IntSource, pops: 2 }
+    - { value: 0x2304, name: SetOrigin, pops: 4 }
+    - { value: 0x2305, name: GetDeskAccInfo, pops: 12 }
+    - { value: 0x230B, name: Long2Hex, pops: 10 }
+    - { value: 0x230C, name: TextReadBlock, pops: 10 }
+    - { value: 0x230E, name: ShowHide, pops: 6 }
+    - { value: 0x230F, name: MenuGlobal, pops: 2, results: 2 }
+    - { value: 0x2310, name: GetCtlRefCon, pops: 4, results: 4 }
+    - { value: 0x2313, name: PrDriverVer, pops: 0, results: 2 }
+    - { value: 0x2314, name: LEGetTextLen, pops: 4, results: 2 }
+    - { value: 0x2315, name: ShowDItem, pops: 6 }
+    - { value: 0x231E, name: GetIndResource, pops: 6, results: 4 }
+    - { value: 0x2322, name: TEGetRuler, pops: 10 }
+    - { value: 0x2323, name: MSResume, pops: 0 }
+    - { value: 0x2326, name: MCSearchWait, pops: 2 }
+    - { value: 0x2402, name: SetPurge, pops: 6 }
+    - { value: 0x2403, name: FWEntry, pops: 8, results: 8 }
+    - { value: 0x2404, name: SetClip, pops: 4 }
+    - { value: 0x2405, name: CallDeskAcc, pops: 12, results: 2 }
+    - { value: 0x240B, name: Hex2Int, pops: 6, results: 2 }
+    - { value: 0x240C, name: ReadLine, pops: 10, results: 2 }
+    - { value: 0x240E, name: BringToFront, pops: 4 }
+    - { value: 0x240F, name: SetMItem, pops: 6 }
+    - { value: 0x2410, name: EraseControl, pops: 4 }
+    - { value: 0x2413, name: PrPortVer, pops: 0, results: 2 }
+    - { value: 0x2414, name: GetLEDefProc, pops: 0, results: 4 }
+    - { value: 0x2415, name: FindDItem, pops: 8, results: 2 }
+    - { value: 0x241E, name: SetResourceLoad, pops: 2, results: 2 }
+    - { value: 0x2422, name: TESetRuler, pops: 10 }
+    - { value: 0x2423, name: SetTuningTable, pops: 4 }
+    - { value: 0x2426, name: MCGetPosition, pops: 4, results: 4 }
+    - { value: 0x2502, name: SetPurgeAll, pops: 4 }
+    - { value: 0x2503, name: GetTick, pops: 0, results: 4 }
+    - { value: 0x2504, name: GetClip, pops: 4 }
+    - { value: 0x2505, name: GetDeskGlobal, pops: 2, results: 4 }
+    - { value: 0x250B, name: Hex2Long, pops: 6, results: 4 }
+    - { value: 0x250E, name: WindNewRes, pops: 0 }
+    - { value: 0x250F, name: GetMItem, pops: 2, results: 4 }
+    - { value: 0x2510, name: DrawOneCtl, pops: 4 }
+    - { value: 0x2513, name: PrGetZoneName, pops: 0, results: 4 }
+    - { value: 0x2514, name: LEClassifyKey, pops: 4, results: 2 }
+    - { value: 0x2515, name: UpdateDialog, pops: 8 }
+    - { value: 0x251E, name: SetResourceFileDepth, pops: 2, results: 2 }
+    - { value: 0x2522, name: TEScroll, pops: 14, results: 4 }
+    - { value: 0x2523, name: GetTuningTable, pops: 4 }
+    - { value: 0x2526, name: MCSetAudio, pops: 4 }
+    - { value: 0x2603, name: PackBytes, pops: 14, results: 2 }
+    - { value: 0x2604, name: ClipRect, pops: 4 }
+    - { value: 0x260B, name: Int2Dec, pops: 10 }
+    - { value: 0x260E, name: TrackZoom, pops: 8, results: 2 }
+    - { value: 0x260F, name: SetMItemFlag, pops: 4 }
+    - { value: 0x2610, name: FindTargetCtl, pops: 0, results: 4 }
+    - { value: 0x2615, name: GetDItemType, pops: 6, results: 2 }
+    - { value: 0x261E, name: GetMapHandle, pops: 2, results: 4 }
+    - { value: 0x2622, name: TEGetInternalProc, pops: 0, results: 4 }
+    - { value: 0x2623, name: SetTrackOut, pops: 4 }
+    - { value: 0x2626, name: MCGetTimes, pops: 4, results: 4 }
+    - { value: 0x2703, name: UnPackBytes, pops: 14, results: 2 }
+    - { value: 0x2704, name: HidePen, pops: 0 }
+    - { value: 0x270B, name: Long2Dec, pops: 12 }
+    - { value: 0x270E, name: ZoomWindow, pops: 4 }
+    - { value: 0x270F, name: GetMItemFlag, pops: 2, results: 2 }
+    - { value: 0x2710, name: MakeNextCtlTarget, pops: 0, results: 4 }
+    - { value: 0x2715, name: SetDItemType, pops: 8 }
+    - { value: 0x271E, name: LoadAbsResource, pops: 14, results: 4 }
+    - { value: 0x2722, name: TEGetLastError, pops: 6, results: 2 }
+    - { value: 0x2723, name: InitMIDIDriver, pops: 10 }
+    - { value: 0x2726, name: MCGetDiscTOC, pops: 4, results: 4 }
+    - { value: 0x2802, name: PtrToHand, pops: 12 }
+    - { value: 0x2803, name: Munger, pops: 24, results: 2 }
+    - { value: 0x2804, name: ShowPen, pops: 0 }
+    - { value: 0x280B, name: Dec2Int, pops: 8, results: 2 }
+    - { value: 0x280E, name: SetWRefCon, pops: 8 }
+    - { value: 0x280F, name: SetMItemBlink, pops: 2 }
+    - { value: 0x2810, name: MakeThisCtlTarget, pops: 4 }
+    - { value: 0x2813, name: PrGetPrinterDvrName, pops: 0, results: 4 }
+    - { value: 0x2815, name: GetDItemBox, pops: 10 }
+    - { value: 0x281E, name: ResourceConverter, pops: 8 }
+    - { value: 0x2822, name: TECompactRecord, pops: 4 }
+    - { value: 0x2823, name: RemoveMIDIDriver, pops: 0 }
+    - { value: 0x2826, name: MCGetDiscID, pops: 2, results: 4 }
+    - { value: 0x2902, name: HandToPtr, pops: 12 }
+    - { value: 0x2903, name: GetIRQEnable, pops: 0, results: 2 }
+    - { value: 0x2904, name: GetPen, pops: 4 }
+    - { value: 0x290B, name: Dec2Long, pops: 8, results: 4 }
+    - { value: 0x290E, name: GetWRefCon, pops: 4, results: 4 }
+    - { value: 0x290F, name: MenuNewRes, pops: 0 }
+    - { value: 0x2910, name: SendEventToCtl, pops: 10, results: 2 }
+    - { value: 0x2913, name: PrGetPortDvrName, pops: 0, results: 4 }
+    - { value: 0x2915, name: SetDItemBox, pops: 10 }
+    - { value: 0x291E, name: LoadResource2, pops: 12, results: 4 }
+    - { value: 0x2926, name: MCGetNoTracks, pops: 2, results: 2 }
+    - { value: 0x2A02, name: HandToHand, pops: 12 }
+    - { value: 0x2A03, name: SetAbsClamp, pops: 8 }
+    - { value: 0x2A04, name: SetPenState, pops: 4 }
+    - { value: 0x2A0B, name: HexIt, pops: 2, results: 4 }
+    - { value: 0x2A0E, name: GetNextWindow, pops: 4, results: 4 }
+    - { value: 0x2A0F, name: DrawMenuBar, pops: 0 }
+    - { value: 0x2A10, name: GetCtlID, pops: 4, results: 4 }
+    - { value: 0x2A13, name: PrGetUserName, pops: 0, results: 4 }
+    - { value: 0x2A15, name: GetFirstDItem, pops: 4, results: 2 }
+    - { value: 0x2A1E, name: RMFindNamedResource, pops: 10, results: 4 }
+    - { value: 0x2A26, name: MCRecord, pops: 2 }
+    - { value: 0x2B02, name: BlockMove, pops: 12 }
+    - { value: 0x2B03, name: GetAbsClamp, pops: 0, results: 8 }
+    - { value: 0x2B04, name: GetPenState, pops: 4 }
+    - { value: 0x2B0E, name: GetWKind, pops: 4, results: 2 }
+    - { value: 0x2B0F, name: MenuSelect, pops: 8 }
+    - { value: 0x2B10, name: SetCtlID, pops: 8 }
+    - { value: 0x2B13, name: PrGetNetworkName, pops: 0, results: 4 }
+    - { value: 0x2B15, name: GetNextDItem, pops: 6, results: 2 }
+    - { value: 0x2B1E, name: RMGetResourceName, pops: 10 }
+    - { value: 0x2B26, name: MCStop, pops: 2 }
+    - { value: 0x2C03, name: SysBeep, pops: 0 }
+    - { value: 0x2C04, name: SetPenSize, pops: 4 }
+    - { value: 0x2C0E, name: GetWFrame, pops: 4, results: 2 }
+    - { value: 0x2C0F, name: HiliteMenu, pops: 4 }
+    - { value: 0x2C10, name: CallCtlDefProc, pops: 10, results: 4 }
+    - { value: 0x2C15, name: ModalDialog2, pops: 4, results: 4 }
+    - { value: 0x2C1E, name: RMLoadNamedResource, pops: 6, results: 4 }
+    - { value: 0x2C26, name: MCWaitRawData, pops: 10 }
+    - { value: 0x2D04, name: GetPenSize, pops: 4 }
+    - { value: 0x2D0E, name: SetWFrame, pops: 6 }
+    - { value: 0x2D0F, name: NewMenu, pops: 4, results: 4 }
+    - { value: 0x2D10, name: NotifyCtls, pops: 12 }
+    - { value: 0x2D1E, name: RMSetResourceName, pops: 10 }
+    - { value: 0x2D26, name: MCGetName, pops: 6 }
+    - { value: 0x2E03, name: AddToQueue, pops: 8 }
+    - { value: 0x2E04, name: SetPenMode, pops: 2 }
+    - { value: 0x2E0E, name: GetStructRgn, pops: 4, results: 4 }
+    - { value: 0x2E0F, name: DisposeMenu, pops: 4 }
+    - { value: 0x2E10, name: GetCtlMoreFlags, pops: 4, results: 2 }
+    - { value: 0x2E15, name: GetDItemValue, pops: 6, results: 2 }
+    - { value: 0x2E1E, name: OpenResourceFileByID, pops: 4, results: 2 }
+    - { value: 0x2E26, name: MCSetVolume, pops: 6 }
+    - { value: 0x2F02, name: RealFreeMem, pops: 0, results: 4 }
+    - { value: 0x2F03, name: DeleteFromQueue, pops: 8 }
+    - { value: 0x2F04, name: GetPenMode, pops: 0, results: 2 }
+    - { value: 0x2F0E, name: GetContentRgn, pops: 4, results: 4 }
+    - { value: 0x2F0F, name: InitPalette, pops: 0 }
+    - { value: 0x2F10, name: SetCtlMoreFlags, pops: 6 }
+    - { value: 0x2F15, name: SetDItemValue, pops: 8 }
+    - { value: 0x2F1E, name: CompactResourceFile, pops: 4 }
+    - { value: 0x3002, name: SetHandleID, pops: 6, results: 2 }
+    - { value: 0x3003, name: SetInterruptState, pops: 6 }
+    - { value: 0x3004, name: SetPenPat, pops: 4 }
+    - { value: 0x300E, name: GetUpdateRgn, pops: 4, results: 4 }
+    - { value: 0x300F, name: EnableMItem, pops: 2 }
+    - { value: 0x3010, name: GetCtlHandleFromID, pops: 8, results: 4 }
+    - { value: 0x3013, name: PrDevIsItSafe, pops: 0, results: 2 }
+    - { value: 0x3103, name: GetInterruptState, pops: 6 }
+    - { value: 0x3104, name: GetPenPat, pops: 4 }
+    - { value: 0x310E, name: GetDefProc, pops: 4, results: 4 }
+    - { value: 0x310F, name: DisableMItem, pops: 2 }
+    - { value: 0x3110, name: NewControl2, pops: 10, results: 4 }
     - { value: 0x3113, name: GetZoneList }
-    - { value: 0x3203, name: GetIntStateRecSize }
-    - { value: 0x3204, name: SetPenMask }
-    - { value: 0x320E, name: SetDefProc }
-    - { value: 0x320F, name: CheckMItem }
-    - { value: 0x3210, name: CMLoadResource }
+    - { value: 0x3203, name: GetIntStateRecSize, pops: 0, results: 2 }
+    - { value: 0x3204, name: SetPenMask, pops: 4 }
+    - { value: 0x320E, name: SetDefProc, pops: 8 }
+    - { value: 0x320F, name: CheckMItem, pops: 4 }
+    - { value: 0x3210, name: CMLoadResource, pops: 6, results: 4 }
     - { value: 0x3213, name: GetMyZone }
-    - { value: 0x3215, name: GetNewModalDialog }
-    - { value: 0x3303, name: ReadMouse2 }
-    - { value: 0x3304, name: GetPenMask }
-    - { value: 0x330E, name: GetWControls }
-    - { value: 0x330F, name: SetMItemMark }
-    - { value: 0x3310, name: CMReleaseResource }
+    - { value: 0x3215, name: GetNewModalDialog, pops: 4, results: 4 }
+    - { value: 0x3303, name: ReadMouse2, pops: 0, results: 6 }
+    - { value: 0x3304, name: GetPenMask, pops: 4 }
+    - { value: 0x330E, name: GetWControls, pops: 4, results: 4 }
+    - { value: 0x330F, name: SetMItemMark, pops: 4 }
+    - { value: 0x3310, name: CMReleaseResource, pops: 6 }
     - { value: 0x3313, name: GetPrinterList }
-    - { value: 0x3315, name: GetNewDItem }
-    - { value: 0x3403, name: GetCodeResConverter }
-    - { value: 0x3404, name: SetBackPat }
-    - { value: 0x340E, name: SetOriginMask }
-    - { value: 0x340F, name: GetMItemMark }
-    - { value: 0x3410, name: SetCtlParamPtr }
-    - { value: 0x3413, name: PMUnloadDriver }
-    - { value: 0x3415, name: GetAlertStage }
-    - { value: 0x3503, name: GetROMResource }
-    - { value: 0x3504, name: GetBackPat }
-    - { value: 0x350E, name: GetInfoRefCon }
-    - { value: 0x350F, name: SetMItemStyle }
-    - { value: 0x3510, name: GetCtlParamPtr }
-    - { value: 0x3513, name: PMLoadDriver }
-    - { value: 0x3515, name: ResetAlertStage }
-    - { value: 0x3603, name: ReleaseROMResource }
-    - { value: 0x3604, name: PenNormal }
-    - { value: 0x360E, name: SetInfoRefCon }
-    - { value: 0x360F, name: GetMItemStyle }
-    - { value: 0x3613, name: PrGetDocName }
-    - { value: 0x3615, name: DefaultFilter }
-    - { value: 0x3703, name: ConvSeconds }
-    - { value: 0x3704, name: SetSolidPenPat }
-    - { value: 0x370E, name: GetZoomRect }
-    - { value: 0x370F, name: SetMenuID }
-    - { value: 0x3710, name: InvalCtls }
-    - { value: 0x3713, name: PrSetDocName }
-    - { value: 0x3715, name: GetDefButton }
-    - { value: 0x3803, name: SysBeep2 }
-    - { value: 0x3804, name: SetSolidBackPat }
-    - { value: 0x380E, name: SetZoomRect }
-    - { value: 0x380F, name: SetMItemID }
-    - { value: 0x3813, name: PrGetPgOrientation }
-    - { value: 0x3815, name: SetDefButton }
-    - { value: 0x3903, name: VersionString }
-    - { value: 0x3904, name: SolidPattern }
-    - { value: 0x390E, name: RefreshDesktop }
-    - { value: 0x390F, name: SetMenuBar }
-    - { value: 0x3910, name: FindRadioButton }
-    - { value: 0x3915, name: DisableDItem }
-    - { value: 0x3A03, name: WaitUntil }
-    - { value: 0x3A04, name: MoveTo }
-    - { value: 0x3A0E, name: InvalRect }
-    - { value: 0x3A0F, name: SetMItemName }
-    - { value: 0x3A10, name: SetLETextByID }
-    - { value: 0x3A15, name: EnableDItem }
-    - { value: 0x3B03, name: StringToText }
-    - { value: 0x3B04, name: Move }
-    - { value: 0x3B0E, name: InvalRgn }
-    - { value: 0x3B0F, name: GetPopUpDefProc }
-    - { value: 0x3B10, name: GetLETextByID }
-    - { value: 0x3C03, name: ShowBootInfo }
-    - { value: 0x3C04, name: LineTo }
-    - { value: 0x3C0E, name: ValidRect }
-    - { value: 0x3C0F, name: PopUpMenuSelect }
-    - { value: 0x3C10, name: SetCtlValueByID }
-    - { value: 0x3D03, name: ScanDevices }
-    - { value: 0x3D04, name: Line }
-    - { value: 0x3D0E, name: ValidRgn }
-    - { value: 0x3D0F, name: DrawPopUp }
-    - { value: 0x3D10, name: GetCtlValueByID }
-    - { value: 0x3E03, name: AlertMessage }
-    - { value: 0x3E04, name: SetPicSave }
-    - { value: 0x3E0E, name: GetContentOrigin }
-    - { value: 0x3E0F, name: NewMenu2 }
-    - { value: 0x3E10, name: InvalOneCtlByID }
-    - { value: 0x3F03, name: DoSysPrefs }
-    - { value: 0x3F04, name: GetPicSave }
-    - { value: 0x3F0E, name: SetContentOrigin }
-    - { value: 0x3F0F, name: InsertMItem2 }
-    - { value: 0x3F10, name: HiliteCtlByID }
-    - { value: 0x4004, name: SetRgnSave }
-    - { value: 0x400E, name: GetDataSize }
-    - { value: 0x400F, name: SetMenuTitle2 }
-    - { value: 0x4104, name: GetRgnSave }
-    - { value: 0x410E, name: SetDataSize }
-    - { value: 0x410F, name: SetMItem2 }
-    - { value: 0x4204, name: SetPolySave }
-    - { value: 0x420E, name: GetMaxGrow }
-    - { value: 0x420F, name: SetMItemName2 }
-    - { value: 0x4304, name: GetPolySave }
-    - { value: 0x430E, name: SetMaxGrow }
-    - { value: 0x430F, name: NewMenuBar2 }
-    - { value: 0x4404, name: SetGrafProcs }
-    - { value: 0x440E, name: GetScroll }
-    - { value: 0x4504, name: GetGrafProcs }
-    - { value: 0x450E, name: SetScroll }
-    - { value: 0x450F, name: HideMenuBar }
-    - { value: 0x4604, name: SetUserField }
-    - { value: 0x460E, name: GetPage }
-    - { value: 0x460F, name: ShowMenuBar }
-    - { value: 0x4704, name: GetUserField }
-    - { value: 0x470E, name: SetPage }
-    - { value: 0x470F, name: SetMItemIcon }
-    - { value: 0x4804, name: SetSysField }
-    - { value: 0x480E, name: GetContentDraw }
-    - { value: 0x480F, name: GetMItemIcon }
-    - { value: 0x4904, name: GetSysField }
-    - { value: 0x490E, name: SetContentDraw }
-    - { value: 0x490F, name: SetMItemStruct }
-    - { value: 0x4A04, name: SetRect }
-    - { value: 0x4A0E, name: GetInfoDraw }
-    - { value: 0x4A0F, name: GetMItemStruct }
-    - { value: 0x4B04, name: OffsetRect }
-    - { value: 0x4B0E, name: SetSysWindow }
-    - { value: 0x4B0F, name: RemoveMItemStruct }
-    - { value: 0x4C04, name: InsetRect }
-    - { value: 0x4C0E, name: GetSysWFlag }
-    - { value: 0x4C0F, name: GetMItemFlag2 }
-    - { value: 0x4D04, name: SectRect }
-    - { value: 0x4D0E, name: StartDrawing }
-    - { value: 0x4D0F, name: SetMItemFlag2 }
-    - { value: 0x4E04, name: UnionRect }
-    - { value: 0x4E0E, name: SetWindowIcons }
-    - { value: 0x4F04, name: PtInRect }
-    - { value: 0x4F0E, name: GetRectInfo }
-    - { value: 0x4F0F, name: GetMItemBlink }
-    - { value: 0x5004, name: Pt2Rect }
-    - { value: 0x500E, name: StartInfoDrawing }
-    - { value: 0x500F, name: InsertPathMItems }
-    - { value: 0x5104, name: EqualRect }
-    - { value: 0x510E, name: EndInfoDrawing }
-    - { value: 0x5204, name: NotEmptyRect }
-    - { value: 0x520E, name: GetFirstWindow }
-    - { value: 0x5304, name: FrameRect }
-    - { value: 0x530E, name: WindDragRect }
-    - { value: 0x5404, name: PaintRect }
-    - { value: 0x540E, name: Private01 }
-    - { value: 0x5504, name: EraseRect }
-    - { value: 0x550E, name: DrawInfoBar }
-    - { value: 0x5604, name: InvertRect }
-    - { value: 0x560E, name: WindowGlobal }
-    - { value: 0x5704, name: FillRect }
-    - { value: 0x570E, name: SetContentOrigin2 }
-    - { value: 0x5804, name: FrameOval }
-    - { value: 0x580E, name: GetWindowMgrGlobals }
-    - { value: 0x5904, name: PaintOval }
-    - { value: 0x590E, name: AlertWindow }
-    - { value: 0x5A04, name: EraseOval }
-    - { value: 0x5A0E, name: StartFrameDrawing }
-    - { value: 0x5B04, name: InvertOval }
-    - { value: 0x5B0E, name: EndFrameDrawing }
-    - { value: 0x5C04, name: FillOval }
-    - { value: 0x5C0E, name: ResizeWindow }
-    - { value: 0x5D04, name: FrameRRect }
+    - { value: 0x3315, name: GetNewDItem, pops: 8 }
+    - { value: 0x3403, name: GetCodeResConverter, pops: 0, results: 4 }
+    - { value: 0x3404, name: SetBackPat, pops: 4 }
+    - { value: 0x340E, name: SetOriginMask, pops: 6 }
+    - { value: 0x340F, name: GetMItemMark, pops: 2, results: 2 }
+    - { value: 0x3410, name: SetCtlParamPtr, pops: 4 }
+    - { value: 0x3413, name: PMUnloadDriver, pops: 2 }
+    - { value: 0x3415, name: GetAlertStage, pops: 0, results: 2 }
+    - { value: 0x3503, name: GetROMResource, pops: 6, results: 4 }
+    - { value: 0x3504, name: GetBackPat, pops: 4 }
+    - { value: 0x350E, name: GetInfoRefCon, pops: 4, results: 4 }
+    - { value: 0x350F, name: SetMItemStyle, pops: 4 }
+    - { value: 0x3510, name: GetCtlParamPtr, pops: 0, results: 4 }
+    - { value: 0x3513, name: PMLoadDriver, pops: 2 }
+    - { value: 0x3515, name: ResetAlertStage, pops: 0 }
+    - { value: 0x3603, name: ReleaseROMResource, pops: 6 }
+    - { value: 0x3604, name: PenNormal, pops: 0 }
+    - { value: 0x360E, name: SetInfoRefCon, pops: 8 }
+    - { value: 0x360F, name: GetMItemStyle, pops: 2, results: 2 }
+    - { value: 0x3613, name: PrGetDocName, pops: 0, results: 4 }
+    - { value: 0x3615, name: DefaultFilter, pops: 12, results: 2 }
+    - { value: 0x3703, name: ConvSeconds, pops: 10, results: 4 }
+    - { value: 0x3704, name: SetSolidPenPat, pops: 2 }
+    - { value: 0x370E, name: GetZoomRect, pops: 4, results: 4 }
+    - { value: 0x370F, name: SetMenuID, pops: 4 }
+    - { value: 0x3710, name: InvalCtls, pops: 4 }
+    - { value: 0x3713, name: PrSetDocName, pops: 4 }
+    - { value: 0x3715, name: GetDefButton, pops: 4, results: 2 }
+    - { value: 0x3803, name: SysBeep2, pops: 2 }
+    - { value: 0x3804, name: SetSolidBackPat, pops: 2 }
+    - { value: 0x380E, name: SetZoomRect, pops: 8 }
+    - { value: 0x380F, name: SetMItemID, pops: 4 }
+    - { value: 0x3813, name: PrGetPgOrientation, pops: 4, results: 2 }
+    - { value: 0x3815, name: SetDefButton, pops: 6 }
+    - { value: 0x3903, name: VersionString, pops: 10 }
+    - { value: 0x3904, name: SolidPattern, pops: 6 }
+    - { value: 0x390E, name: RefreshDesktop, pops: 4 }
+    - { value: 0x390F, name: SetMenuBar, pops: 4 }
+    - { value: 0x3910, name: FindRadioButton, pops: 6, results: 2 }
+    - { value: 0x3915, name: DisableDItem, pops: 6 }
+    - { value: 0x3A03, name: WaitUntil, pops: 4, results: 2 }
+    - { value: 0x3A04, name: MoveTo, pops: 4 }
+    - { value: 0x3A0E, name: InvalRect, pops: 4 }
+    - { value: 0x3A0F, name: SetMItemName, pops: 6 }
+    - { value: 0x3A10, name: SetLETextByID, pops: 12 }
+    - { value: 0x3A15, name: EnableDItem, pops: 6 }
+    - { value: 0x3B03, name: StringToText, pops: 12, results: 4 }
+    - { value: 0x3B04, name: Move, pops: 4 }
+    - { value: 0x3B0E, name: InvalRgn, pops: 4 }
+    - { value: 0x3B0F, name: GetPopUpDefProc, pops: 0, results: 4 }
+    - { value: 0x3B10, name: GetLETextByID, pops: 12 }
+    - { value: 0x3C03, name: ShowBootInfo, pops: 8 }
+    - { value: 0x3C04, name: LineTo, pops: 4 }
+    - { value: 0x3C0E, name: ValidRect, pops: 4 }
+    - { value: 0x3C0F, name: PopUpMenuSelect, pops: 12, results: 2 }
+    - { value: 0x3C10, name: SetCtlValueByID, pops: 10 }
+    - { value: 0x3D03, name: ScanDevices, pops: 0, results: 2 }
+    - { value: 0x3D04, name: Line, pops: 4 }
+    - { value: 0x3D0E, name: ValidRgn, pops: 4 }
+    - { value: 0x3D0F, name: DrawPopUp, pops: 16 }
+    - { value: 0x3D10, name: GetCtlValueByID, pops: 8, results: 2 }
+    - { value: 0x3E03, name: AlertMessage, pops: 10, results: 2 }
+    - { value: 0x3E04, name: SetPicSave, pops: 4 }
+    - { value: 0x3E0E, name: GetContentOrigin, pops: 4, results: 4 }
+    - { value: 0x3E0F, name: NewMenu2, pops: 6, results: 4 }
+    - { value: 0x3E10, name: InvalOneCtlByID, pops: 8 }
+    - { value: 0x3F03, name: DoSysPrefs, pops: 4, results: 2 }
+    - { value: 0x3F04, name: GetPicSave, pops: 0, results: 4 }
+    - { value: 0x3F0E, name: SetContentOrigin, pops: 8 }
+    - { value: 0x3F0F, name: InsertMItem2, pops: 10 }
+    - { value: 0x3F10, name: HiliteCtlByID, pops: 10 }
+    - { value: 0x4004, name: SetRgnSave, pops: 4 }
+    - { value: 0x400E, name: GetDataSize, pops: 4, results: 4 }
+    - { value: 0x400F, name: SetMenuTitle2, pops: 8 }
+    - { value: 0x4104, name: GetRgnSave, pops: 0, results: 4 }
+    - { value: 0x410E, name: SetDataSize, pops: 8 }
+    - { value: 0x410F, name: SetMItem2, pops: 8 }
+    - { value: 0x4204, name: SetPolySave, pops: 4 }
+    - { value: 0x420E, name: GetMaxGrow, pops: 4, results: 4 }
+    - { value: 0x420F, name: SetMItemName2, pops: 8 }
+    - { value: 0x4304, name: GetPolySave, pops: 0, results: 4 }
+    - { value: 0x430E, name: SetMaxGrow, pops: 8 }
+    - { value: 0x430F, name: NewMenuBar2, pops: 10, results: 4 }
+    - { value: 0x4404, name: SetGrafProcs, pops: 4 }
+    - { value: 0x440E, name: GetScroll, pops: 4, results: 4 }
+    - { value: 0x4504, name: GetGrafProcs, pops: 0, results: 4 }
+    - { value: 0x450E, name: SetScroll, pops: 8 }
+    - { value: 0x450F, name: HideMenuBar, pops: 0 }
+    - { value: 0x4604, name: SetUserField, pops: 4 }
+    - { value: 0x460E, name: GetPage, pops: 4, results: 4 }
+    - { value: 0x460F, name: ShowMenuBar, pops: 0 }
+    - { value: 0x4704, name: GetUserField, pops: 0, results: 4 }
+    - { value: 0x470E, name: SetPage, pops: 8 }
+    - { value: 0x470F, name: SetMItemIcon, pops: 8 }
+    - { value: 0x4804, name: SetSysField, pops: 4 }
+    - { value: 0x480E, name: GetContentDraw, pops: 4, results: 4 }
+    - { value: 0x480F, name: GetMItemIcon, pops: 2, results: 4 }
+    - { value: 0x4904, name: GetSysField, pops: 0, results: 4 }
+    - { value: 0x490E, name: SetContentDraw, pops: 8 }
+    - { value: 0x490F, name: SetMItemStruct, pops: 8 }
+    - { value: 0x4A04, name: SetRect, pops: 12 }
+    - { value: 0x4A0E, name: GetInfoDraw, pops: 4, results: 4 }
+    - { value: 0x4A0F, name: GetMItemStruct, pops: 2, results: 4 }
+    - { value: 0x4B04, name: OffsetRect, pops: 8 }
+    - { value: 0x4B0E, name: SetSysWindow, pops: 4 }
+    - { value: 0x4B0F, name: RemoveMItemStruct, pops: 2 }
+    - { value: 0x4C04, name: InsetRect, pops: 8 }
+    - { value: 0x4C0E, name: GetSysWFlag, pops: 4, results: 2 }
+    - { value: 0x4C0F, name: GetMItemFlag2, pops: 2, results: 2 }
+    - { value: 0x4D04, name: SectRect, pops: 12, results: 2 }
+    - { value: 0x4D0E, name: StartDrawing, pops: 4 }
+    - { value: 0x4D0F, name: SetMItemFlag2, pops: 4 }
+    - { value: 0x4E04, name: UnionRect, pops: 12 }
+    - { value: 0x4E0E, name: SetWindowIcons, pops: 4, results: 4 }
+    - { value: 0x4F04, name: PtInRect, pops: 8, results: 2 }
+    - { value: 0x4F0E, name: GetRectInfo, pops: 8 }
+    - { value: 0x4F0F, name: GetMItemBlink, pops: 0, results: 2 }
+    - { value: 0x5004, name: Pt2Rect, pops: 12 }
+    - { value: 0x500E, name: StartInfoDrawing, pops: 8 }
+    - { value: 0x500F, name: InsertPathMItems, pops: 18 }
+    - { value: 0x5104, name: EqualRect, pops: 8, results: 2 }
+    - { value: 0x510E, name: EndInfoDrawing, pops: 0 }
+    - { value: 0x5204, name: NotEmptyRect, pops: 4, results: 2 }
+    - { value: 0x520E, name: GetFirstWindow, pops: 0, results: 4 }
+    - { value: 0x5304, name: FrameRect, pops: 4 }
+    - { value: 0x530E, name: WindDragRect, pops: 26, results: 4 }
+    - { value: 0x5404, name: PaintRect, pops: 4 }
+    - { value: 0x540E, name: Private01, pops: 0, results: 4 }
+    - { value: 0x5504, name: EraseRect, pops: 4 }
+    - { value: 0x550E, name: DrawInfoBar, pops: 4 }
+    - { value: 0x5604, name: InvertRect, pops: 4 }
+    - { value: 0x560E, name: WindowGlobal, pops: 2, results: 2 }
+    - { value: 0x5704, name: FillRect, pops: 8 }
+    - { value: 0x570E, name: SetContentOrigin2, pops: 10 }
+    - { value: 0x5804, name: FrameOval, pops: 4 }
+    - { value: 0x580E, name: GetWindowMgrGlobals, pops: 0, results: 4 }
+    - { value: 0x5904, name: PaintOval, pops: 4 }
+    - { value: 0x590E, name: AlertWindow, pops: 10, results: 2 }
+    - { value: 0x5A04, name: EraseOval, pops: 4 }
+    - { value: 0x5A0E, name: StartFrameDrawing, pops: 4 }
+    - { value: 0x5B04, name: InvertOval, pops: 4 }
+    - { value: 0x5B0E, name: EndFrameDrawing, pops: 0 }
+    - { value: 0x5C04, name: FillOval, pops: 8 }
+    - { value: 0x5C0E, name: ResizeWindow, pops: 10 }
+    - { value: 0x5D04, name: FrameRRect, pops: 8 }
     - { value: 0x5D0E, name: TaskMasterContent }
-    - { value: 0x5E04, name: PaintRRect }
+    - { value: 0x5E04, name: PaintRRect, pops: 8 }
     - { value: 0x5E0E, name: TaskMasterKey }
-    - { value: 0x5F04, name: EraseRRect }
-    - { value: 0x5F0E, name: TaskMasterDA }
-    - { value: 0x6004, name: InvertRRect }
-    - { value: 0x600E, name: CompileText }
-    - { value: 0x6104, name: FillRRect }
-    - { value: 0x610E, name: NewWindow2 }
-    - { value: 0x6204, name: FrameArc }
-    - { value: 0x620E, name: ErrorWindow }
-    - { value: 0x6304, name: PaintArc }
-    - { value: 0x630E, name: GetAuxWindInfo }
-    - { value: 0x6404, name: EraseArc }
-    - { value: 0x640E, name: DoModalWindow }
-    - { value: 0x6504, name: InvertArc }
-    - { value: 0x650E, name: MWGetCtlPart }
-    - { value: 0x6604, name: FillArc }
-    - { value: 0x660E, name: MWSetMenuProc }
-    - { value: 0x6704, name: NewRgn }
-    - { value: 0x670E, name: MWStdDrawProc }
-    - { value: 0x6804, name: DisposeRgn }
-    - { value: 0x680E, name: MWSetUpEditMenu }
-    - { value: 0x6904, name: CopyRgn }
-    - { value: 0x690E, name: FindCursorCtl }
-    - { value: 0x6A04, name: SetEmptyRgn }
-    - { value: 0x6A0E, name: ResizeInfoBar }
-    - { value: 0x6B04, name: SetRectRgn }
-    - { value: 0x6B0E, name: HandleDiskInsert }
-    - { value: 0x6C04, name: RectRgn }
-    - { value: 0x6C0E, name: UpdateWindow }
-    - { value: 0x6D04, name: OpenRgn }
-    - { value: 0x6E04, name: CloseRgn }
-    - { value: 0x6F04, name: OffsetRgn }
-    - { value: 0x7004, name: InsetRgn }
-    - { value: 0x7104, name: SectRgn }
-    - { value: 0x7204, name: UnionRgn }
-    - { value: 0x7304, name: DiffRgn }
-    - { value: 0x7404, name: XorRgn }
-    - { value: 0x7504, name: PtInRgn }
-    - { value: 0x7604, name: RectInRgn }
-    - { value: 0x7704, name: EqualRgn }
-    - { value: 0x7804, name: EmptyRgn }
-    - { value: 0x7904, name: FrameRgn }
-    - { value: 0x7A04, name: PaintRgn }
-    - { value: 0x7B04, name: EraseRgn }
-    - { value: 0x7C04, name: InvertRgn }
-    - { value: 0x7D04, name: FillRgn }
-    - { value: 0x7E04, name: ScrollRect }
-    - { value: 0x7F04, name: PaintPixels }
-    - { value: 0x8004, name: AddPt }
-    - { value: 0x8104, name: SubPt }
-    - { value: 0x8204, name: SetPt }
-    - { value: 0x8304, name: EqualPt }
-    - { value: 0x8404, name: LocalToGlobal }
-    - { value: 0x8504, name: GlobalToLocal }
-    - { value: 0x8604, name: Random }
-    - { value: 0x8704, name: SetRandSeed }
-    - { value: 0x8804, name: GetPixel }
-    - { value: 0x8904, name: ScalePt }
-    - { value: 0x8A04, name: MapPt }
-    - { value: 0x8B04, name: MapRect }
-    - { value: 0x8C04, name: MapRgn }
-    - { value: 0x8D04, name: SetStdProcs }
-    - { value: 0x8E04, name: SetCursor }
-    - { value: 0x8F04, name: GetCursorAdr }
-    - { value: 0x9004, name: HideCursor }
-    - { value: 0x9104, name: ShowCursor }
-    - { value: 0x9204, name: ObscureCursor }
+    - { value: 0x5F04, name: EraseRRect, pops: 8 }
+    - { value: 0x5F0E, name: TaskMasterDA, pops: 6, results: 2 }
+    - { value: 0x6004, name: InvertRRect, pops: 8 }
+    - { value: 0x600E, name: CompileText, pops: 12, results: 4 }
+    - { value: 0x6104, name: FillRRect, pops: 12 }
+    - { value: 0x610E, name: NewWindow2, pops: 24, results: 4 }
+    - { value: 0x6204, name: FrameArc, pops: 8 }
+    - { value: 0x620E, name: ErrorWindow, pops: 8, results: 2 }
+    - { value: 0x6304, name: PaintArc, pops: 8 }
+    - { value: 0x630E, name: GetAuxWindInfo, pops: 4, results: 4 }
+    - { value: 0x6404, name: EraseArc, pops: 8 }
+    - { value: 0x640E, name: DoModalWindow, pops: 18, results: 4 }
+    - { value: 0x6504, name: InvertArc, pops: 8 }
+    - { value: 0x650E, name: MWGetCtlPart, pops: 0, results: 2 }
+    - { value: 0x6604, name: FillArc, pops: 12 }
+    - { value: 0x660E, name: MWSetMenuProc, pops: 4, results: 4 }
+    - { value: 0x6704, name: NewRgn, pops: 0, results: 4 }
+    - { value: 0x670E, name: MWStdDrawProc, pops: 0 }
+    - { value: 0x6804, name: DisposeRgn, pops: 4 }
+    - { value: 0x680E, name: MWSetUpEditMenu, pops: 0 }
+    - { value: 0x6904, name: CopyRgn, pops: 8 }
+    - { value: 0x690E, name: FindCursorCtl, pops: 12, results: 2 }
+    - { value: 0x6A04, name: SetEmptyRgn, pops: 4 }
+    - { value: 0x6A0E, name: ResizeInfoBar, pops: 8 }
+    - { value: 0x6B04, name: SetRectRgn, pops: 12 }
+    - { value: 0x6B0E, name: HandleDiskInsert, pops: 4, results: 4 }
+    - { value: 0x6C04, name: RectRgn, pops: 8 }
+    - { value: 0x6C0E, name: UpdateWindow, pops: 6 }
+    - { value: 0x6D04, name: OpenRgn, pops: 0 }
+    - { value: 0x6E04, name: CloseRgn, pops: 4 }
+    - { value: 0x6F04, name: OffsetRgn, pops: 8 }
+    - { value: 0x7004, name: InsetRgn, pops: 8 }
+    - { value: 0x7104, name: SectRgn, pops: 12 }
+    - { value: 0x7204, name: UnionRgn, pops: 12 }
+    - { value: 0x7304, name: DiffRgn, pops: 12 }
+    - { value: 0x7404, name: XorRgn, pops: 12 }
+    - { value: 0x7504, name: PtInRgn, pops: 8, results: 2 }
+    - { value: 0x7604, name: RectInRgn, pops: 8, results: 2 }
+    - { value: 0x7704, name: EqualRgn, pops: 8, results: 2 }
+    - { value: 0x7804, name: EmptyRgn, pops: 4, results: 2 }
+    - { value: 0x7904, name: FrameRgn, pops: 4 }
+    - { value: 0x7A04, name: PaintRgn, pops: 4 }
+    - { value: 0x7B04, name: EraseRgn, pops: 4 }
+    - { value: 0x7C04, name: InvertRgn, pops: 4 }
+    - { value: 0x7D04, name: FillRgn, pops: 8 }
+    - { value: 0x7E04, name: ScrollRect, pops: 12 }
+    - { value: 0x7F04, name: PaintPixels, pops: 4 }
+    - { value: 0x8004, name: AddPt, pops: 8 }
+    - { value: 0x8104, name: SubPt, pops: 8 }
+    - { value: 0x8204, name: SetPt, pops: 8 }
+    - { value: 0x8304, name: EqualPt, pops: 8, results: 2 }
+    - { value: 0x8404, name: LocalToGlobal, pops: 4 }
+    - { value: 0x8504, name: GlobalToLocal, pops: 4 }
+    - { value: 0x8604, name: Random, pops: 0, results: 2 }
+    - { value: 0x8704, name: SetRandSeed, pops: 4 }
+    - { value: 0x8804, name: GetPixel, pops: 4, results: 2 }
+    - { value: 0x8904, name: ScalePt, pops: 12 }
+    - { value: 0x8A04, name: MapPt, pops: 12 }
+    - { value: 0x8B04, name: MapRect, pops: 12 }
+    - { value: 0x8C04, name: MapRgn, pops: 12 }
+    - { value: 0x8D04, name: SetStdProcs, pops: 4 }
+    - { value: 0x8E04, name: SetCursor, pops: 4 }
+    - { value: 0x8F04, name: GetCursorAdr, pops: 0, results: 4 }
+    - { value: 0x9004, name: HideCursor, pops: 0 }
+    - { value: 0x9104, name: ShowCursor, pops: 0 }
+    - { value: 0x9204, name: ObscureCursor, pops: 0 }
     - { value: 0x9304, name: SetMouseLoc }
-    - { value: 0x9404, name: SetFont }
-    - { value: 0x9504, name: GetFont }
-    - { value: 0x9604, name: GetFontInfo }
-    - { value: 0x9704, name: GetFontGlobals }
-    - { value: 0x9804, name: SetFontFlags }
-    - { value: 0x9904, name: GetFontFlags }
-    - { value: 0x9A04, name: SetTextFace }
-    - { value: 0x9B04, name: GetTextFace }
-    - { value: 0x9C04, name: SetTextMode }
-    - { value: 0x9D04, name: GetTextMode }
-    - { value: 0x9E04, name: SetSpaceExtra }
-    - { value: 0x9F04, name: GetSpaceExtra }
-    - { value: 0xA004, name: SetForeColor }
-    - { value: 0xA104, name: GetForeColor }
-    - { value: 0xA204, name: SetBackColor }
-    - { value: 0xA304, name: GetBackColor }
-    - { value: 0xA404, name: DrawChar }
-    - { value: 0xA504, name: DrawString }
-    - { value: 0xA604, name: DrawCString }
-    - { value: 0xA704, name: DrawText }
-    - { value: 0xA804, name: CharWidth }
-    - { value: 0xA904, name: StringWidth }
-    - { value: 0xAA04, name: CStringWidth }
-    - { value: 0xAB04, name: TextWidth }
-    - { value: 0xAC04, name: CharBounds }
-    - { value: 0xAD04, name: StringBounds }
-    - { value: 0xAE04, name: CStringBounds }
-    - { value: 0xAF04, name: TextBounds }
-    - { value: 0xB004, name: SetArcRot }
-    - { value: 0xB104, name: GetArcRot }
-    - { value: 0xB204, name: SetSysFont }
-    - { value: 0xB304, name: GetSysFont }
-    - { value: 0xB404, name: SetVisRgn }
-    - { value: 0xB504, name: GetVisRgn }
-    - { value: 0xB604, name: SetIntUse }
-    - { value: 0xB704, name: OpenPicture }
-    - { value: 0xB804, name: PicComment }
-    - { value: 0xB904, name: ClosePicture }
-    - { value: 0xBA04, name: DrawPicture }
-    - { value: 0xBB04, name: KillPicture }
-    - { value: 0xBC04, name: FramePoly }
-    - { value: 0xBD04, name: PaintPoly }
-    - { value: 0xBE04, name: ErasePoly }
-    - { value: 0xBF04, name: InvertPoly }
-    - { value: 0xC004, name: FillPoly }
-    - { value: 0xC104, name: OpenPoly }
-    - { value: 0xC204, name: ClosePoly }
-    - { value: 0xC304, name: KillPoly }
-    - { value: 0xC404, name: OffsetPoly }
-    - { value: 0xC504, name: MapPoly }
-    - { value: 0xC604, name: SetClipHandle }
-    - { value: 0xC704, name: GetClipHandle }
-    - { value: 0xC804, name: SetVisHandle }
-    - { value: 0xC904, name: GetVisHandle }
-    - { value: 0xCA04, name: InitCursor }
-    - { value: 0xCB04, name: SetBufDims }
-    - { value: 0xCC04, name: ForceBufDims }
-    - { value: 0xCD04, name: SaveBufDims }
-    - { value: 0xCE04, name: RestoreBufDims }
-    - { value: 0xCF04, name: GetFGSize }
-    - { value: 0xD004, name: SetFontID }
-    - { value: 0xD104, name: GetFontID }
-    - { value: 0xD204, name: SetTextSize }
-    - { value: 0xD304, name: GetTextSize }
-    - { value: 0xD404, name: SetCharExtra }
-    - { value: 0xD504, name: GetCharExtra }
-    - { value: 0xD604, name: PPToPort }
-    - { value: 0xD704, name: InflateTextBuffer }
-    - { value: 0xD804, name: GetRomFont }
-    - { value: 0xD904, name: GetFontLore }
-    - { value: 0xDA04, name: Get640Colors }
-    - { value: 0xDB04, name: Set640Color }
+    - { value: 0x9404, name: SetFont, pops: 4 }
+    - { value: 0x9504, name: GetFont, pops: 0, results: 4 }
+    - { value: 0x9604, name: GetFontInfo, pops: 4 }
+    - { value: 0x9704, name: GetFontGlobals, pops: 4 }
+    - { value: 0x9804, name: SetFontFlags, pops: 2 }
+    - { value: 0x9904, name: GetFontFlags, pops: 0, results: 2 }
+    - { value: 0x9A04, name: SetTextFace, pops: 2 }
+    - { value: 0x9B04, name: GetTextFace, pops: 0, results: 2 }
+    - { value: 0x9C04, name: SetTextMode, pops: 2 }
+    - { value: 0x9D04, name: GetTextMode, pops: 0, results: 2 }
+    - { value: 0x9E04, name: SetSpaceExtra, pops: 4 }
+    - { value: 0x9F04, name: GetSpaceExtra, pops: 0, results: 4 }
+    - { value: 0xA004, name: SetForeColor, pops: 2 }
+    - { value: 0xA104, name: GetForeColor, pops: 0, results: 2 }
+    - { value: 0xA204, name: SetBackColor, pops: 2 }
+    - { value: 0xA304, name: GetBackColor, pops: 0, results: 2 }
+    - { value: 0xA404, name: DrawChar, pops: 2 }
+    - { value: 0xA504, name: DrawString, pops: 4 }
+    - { value: 0xA604, name: DrawCString, pops: 4 }
+    - { value: 0xA704, name: DrawText, pops: 6 }
+    - { value: 0xA804, name: CharWidth, pops: 2, results: 2 }
+    - { value: 0xA904, name: StringWidth, pops: 4, results: 2 }
+    - { value: 0xAA04, name: CStringWidth, pops: 4, results: 2 }
+    - { value: 0xAB04, name: TextWidth, pops: 6, results: 2 }
+    - { value: 0xAC04, name: CharBounds, pops: 6 }
+    - { value: 0xAD04, name: StringBounds, pops: 8 }
+    - { value: 0xAE04, name: CStringBounds, pops: 8 }
+    - { value: 0xAF04, name: TextBounds, pops: 10 }
+    - { value: 0xB004, name: SetArcRot, pops: 2 }
+    - { value: 0xB104, name: GetArcRot, pops: 0, results: 2 }
+    - { value: 0xB204, name: SetSysFont, pops: 4 }
+    - { value: 0xB304, name: GetSysFont, pops: 0, results: 4 }
+    - { value: 0xB404, name: SetVisRgn, pops: 4 }
+    - { value: 0xB504, name: GetVisRgn, pops: 4 }
+    - { value: 0xB604, name: SetIntUse, pops: 2 }
+    - { value: 0xB704, name: OpenPicture, pops: 4, results: 4 }
+    - { value: 0xB804, name: PicComment, pops: 8 }
+    - { value: 0xB904, name: ClosePicture, pops: 0 }
+    - { value: 0xBA04, name: DrawPicture, pops: 8 }
+    - { value: 0xBB04, name: KillPicture, pops: 4 }
+    - { value: 0xBC04, name: FramePoly, pops: 4 }
+    - { value: 0xBD04, name: PaintPoly, pops: 4 }
+    - { value: 0xBE04, name: ErasePoly, pops: 4 }
+    - { value: 0xBF04, name: InvertPoly, pops: 4 }
+    - { value: 0xC004, name: FillPoly, pops: 8 }
+    - { value: 0xC104, name: OpenPoly, pops: 0, results: 4 }
+    - { value: 0xC204, name: ClosePoly, pops: 0 }
+    - { value: 0xC304, name: KillPoly, pops: 4 }
+    - { value: 0xC404, name: OffsetPoly, pops: 8 }
+    - { value: 0xC504, name: MapPoly, pops: 12 }
+    - { value: 0xC604, name: SetClipHandle, pops: 4 }
+    - { value: 0xC704, name: GetClipHandle, pops: 0, results: 4 }
+    - { value: 0xC804, name: SetVisHandle, pops: 4 }
+    - { value: 0xC904, name: GetVisHandle, pops: 0, results: 4 }
+    - { value: 0xCA04, name: InitCursor, pops: 0 }
+    - { value: 0xCB04, name: SetBufDims, pops: 6 }
+    - { value: 0xCC04, name: ForceBufDims, pops: 6 }
+    - { value: 0xCD04, name: SaveBufDims, pops: 4 }
+    - { value: 0xCE04, name: RestoreBufDims, pops: 4 }
+    - { value: 0xCF04, name: GetFGSize, pops: 0, results: 2 }
+    - { value: 0xD004, name: SetFontID, pops: 4 }
+    - { value: 0xD104, name: GetFontID, pops: 0, results: 4 }
+    - { value: 0xD204, name: SetTextSize, pops: 2 }
+    - { value: 0xD304, name: GetTextSize, pops: 0, results: 2 }
+    - { value: 0xD404, name: SetCharExtra, pops: 4 }
+    - { value: 0xD504, name: GetCharExtra, pops: 0, results: 4 }
+    - { value: 0xD604, name: PPToPort, pops: 14 }
+    - { value: 0xD704, name: InflateTextBuffer, pops: 4 }
+    - { value: 0xD804, name: GetRomFont, pops: 4 }
+    - { value: 0xD904, name: GetFontLore, pops: 6, results: 2 }
+    - { value: 0xDA04, name: Get640Colors, pops: 0, results: 4 }
+    - { value: 0xDB04, name: Set640Color, pops: 2 }
   gsos:
     - { value: 0x0001, name: P16_CREATE }
     - { value: 0x0002, name: P16_DESTROY }
