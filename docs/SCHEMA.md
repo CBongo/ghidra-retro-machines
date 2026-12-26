@@ -101,7 +101,8 @@ enumerated `occupants:` require it — the states table is what picks an occupan
 run time: `expected` or `suspect` (the default when absent). The disassembler refuses a flow into
 memory the image does not fill (an uninitialized block, or a byte-mapped view of one) with an
 Error bookmark. Under `expected`, `RuntimeCodeFlowAnalyzer` replaces it with a `Runtime Code`
-Analysis note naming the target; under `suspect` the Error stays, as evidence against the
+Analysis note naming the target, at every such flow except one to a system entry the descriptor
+names (`kind: entry`), which gets neither; under `suspect` the Error stays, as evidence against the
 disassembly. The test is "are the bytes in the image", not RAM versus ROM: a C64 program loaded
 into RAM is in the image and decodes normally. SNES, SA-1, C64, C128 and PET declare `expected`
 (interrupt trampolines and routines copied to RAM, code loaded from disk); NES boards leave it

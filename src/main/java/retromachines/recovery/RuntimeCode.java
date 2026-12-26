@@ -45,7 +45,7 @@ import retromachines.descriptor.DescriptorResources;
  * <li>A machine whose software routinely places code at run time (SNES and SA-1 interrupt
  * trampolines and routines copied to work RAM, C64 code loaded from disk) declares
  * {@code system.runtime_code: expected} in its descriptor. There the Error becomes an
- * {@value #CATEGORY} Analysis bookmark naming the target.</li>
+ * {@value #CATEGORY} Analysis bookmark naming the target, at every such flow.</li>
  * </ul>
  *
  * This is its own axis, not the well-behaved/tricky analysis posture (grm-8v6y): SNES games are
@@ -124,16 +124,22 @@ public final class RuntimeCode {
 		return false;
 	}
 
-	/** Replaces the refusal Errors at {@code site} with the note that its flow reaches {@code to}. */
-	public static void note(Program program, Address site, Address to) {
+	/** Removes the disassembler's refusal Errors at {@code site}. */
+	static void clearRefusals(Program program, Address site) {
 		BookmarkManager bm = program.getBookmarkManager();
 		for (Bookmark b : bm.getBookmarks(site, BookmarkType.ERROR)) {
 			if (isRefusal(b)) {
 				bm.removeBookmark(b);
 			}
 		}
-		bm.setBookmark(site, BookmarkType.ANALYSIS, CATEGORY, String.format("Flow into %s, " +
-			"memory the image does not fill: code placed there at run time (grm-9nxj.82)", to));
+	}
+
+	/** Notes that the flow at {@code site} reaches {@code to}, replacing any refusal Errors. */
+	public static void note(Program program, Address site, Address to) {
+		clearRefusals(program, site);
+		program.getBookmarkManager().setBookmark(site, BookmarkType.ANALYSIS, CATEGORY,
+			String.format("Flow into %s, " +
+				"memory the image does not fill: code placed there at run time (grm-9nxj.82)", to));
 	}
 
 	/** Removes the note at {@code site}, if any. */

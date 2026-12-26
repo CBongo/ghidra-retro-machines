@@ -91,6 +91,28 @@ public class RuntimeCodeFlowAnalyzerTest extends AbstractProgramTest {
 		assertTrue(note(0x9010).getComment().contains("000500"));
 	}
 
+	/** grm-f6t7: the disassembler refuses a target at only one caller; all get the note. */
+	@Test
+	public void everyFlowIsNotedNotOnlyTheRefusedOne() throws Exception {
+		put("0x9030", "22 00 10 7e");   // JSL $7E1000, with no Error of its own
+		builder.disassemble("0x9030", 4, false);
+		inTx(program, "drop", () -> program.getBookmarkManager().removeBookmarks(
+			new AddressSet(addr(0x9030), addr(0x9033)), TaskMonitor.DUMMY));
+		analyze();
+		assertTrue(note(0x9000).getComment().contains("7e1000"));
+		assertTrue(note(0x9030).getComment().contains("7e1000"));
+	}
+
+	@Test
+	public void aFlowToASystemEntryLosesItsErrorAndGetsNoNote() throws Exception {
+		inTx(program, "entry",
+			() -> program.getSymbolTable().addExternalEntryPoint(addr(0x7e1000)));
+		analyze();
+		assertEquals(0, errors(0x9000));
+		assertEquals(null, note(0x9000));
+		assertTrue(note(0x9010).getComment().contains("000500"));
+	}
+
 	@Test
 	public void flowIntoAMirrorOfRomStaysAnError() throws Exception {
 		analyze();
