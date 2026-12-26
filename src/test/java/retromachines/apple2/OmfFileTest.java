@@ -100,6 +100,31 @@ public class OmfFileTest {
 		assertEquals(-1, OmfPlacement.throughJumpTable(result, table + 11));
 	}
 
+	/** What files of real IIgs disks do and the first version of the parser refused (grm-1.10.14). */
+	@Test
+	public void realFilesUseFlagBitsNegativeOffsetsAndShortCounts() throws IOException {
+		// RELOC, 4 bytes at 0, offset $80000002 (a flagged pointer); 4 bytes at 4, offset -1.
+		byte[] records = cat(lconst(new byte[8]), bytes(0xE2, 4, 0), le(0, 4), le(0x80000002L, 4),
+			bytes(0xE2, 4, 0), le(4, 4), le(0xFFFFFFFFL, 4));
+		byte[] segment = segment(2, 1, 0, 8, 0, records);
+		assertArrayEquals(bytes(0x02, 0x00, 0x02, 0x80, 0xFF, 0xFF, 0x01, 0x00),
+			OmfPlacement.place(OmfFile.parse(segment)).segments().get(0).image());
+		// The header counts 5 bytes too few; the records still end at END, and so does the segment.
+		segment[0] = (byte) (segment[0] - 5);
+		OmfFile file = OmfFile.parse(cat(segment, segment(2, 2, 0, 1, 0, lconst(bytes(0x6B)))));
+		assertEquals(2, file.segments().size());
+		assertEquals(2, file.segments().get(0).relocs().size());
+	}
+
+	@Test
+	public void expressLoadTablesAreNotPlaced() throws IOException {
+		byte[] express = segment(2, 1, 0x8001, 4, 0, lconst(new byte[4]), "~ExpressLoad");
+		byte[] main = segment(2, 2, 0, 1, 0, lconst(bytes(0x6B)));
+		OmfPlacement.Result result = OmfPlacement.place(OmfFile.parse(cat(express, main)));
+		assertEquals(1, result.segments().size());
+		assertEquals(0x020000, result.segments().get(0).address());
+	}
+
 	@Test
 	public void badInputIsAnIoException() {
 		for (byte[] records : List.of(

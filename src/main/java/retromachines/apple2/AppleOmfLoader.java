@@ -13,6 +13,7 @@ import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.bin.ByteProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.LoaderTier;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.FileDataTypeManager;
@@ -46,6 +47,8 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 	/** ProDOS types of OMF load files: S16 ($B3) through the desk accessory and tool types. */
 	private static final int FIRST_TYPE = 0xB3;
 	private static final int LAST_TYPE = 0xBE;
+	/** The last type whose file starts with code: S16, EXE and the two kinds of init file. */
+	private static final int LAST_PROGRAM_TYPE = 0xB7;
 
 	/** Creates the loader. */
 	public AppleOmfLoader() {
@@ -64,6 +67,17 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 	@Override
 	protected String getMachineId() {
 		return AppleProgramLoader.Machine.IIGS.id;
+	}
+
+	/** Ahead of loaders that only find a plausible header: this file declares its type. */
+	@Override
+	public LoaderTier getTier() {
+		return LoaderTier.SPECIALIZED_TARGET_LOADER;
+	}
+
+	@Override
+	public int getTierPriority() {
+		return 30;
 	}
 
 	/** True when the file declares an OMF load type and starts with an OMF header. */
@@ -141,7 +155,13 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 			applySymbolSets(program, space, map, settings, log);
 			nameSegments(program, space, result, log);
 			relocations(program, space, result, log);
-			entries(program, space, result, log);
+			if (AppleProgramFile.declaredType(settings.provider()) <= LAST_PROGRAM_TYPE) {
+				entries(program, space, result, log);
+			}
+			else {
+				log.appendMsg("This kind of file (desk accessory, tool set, driver) starts with a " +
+					"table, not with code, so no entry point is marked");
+			}
 			result.notes().forEach(log::appendMsg);
 			saveRomPreferences(settings);
 		}

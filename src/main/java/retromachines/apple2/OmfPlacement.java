@@ -15,6 +15,8 @@ import java.util.TreeMap;
 final class OmfPlacement {
 
 	static final int FIRST_BANK = 0x02;
+	/** The segment Apple's Express tool adds: tables for the System Loader, not program bytes. */
+	private static final String EXPRESS_LOAD = "~ExpressLoad";
 	/** The machine descriptor declares fast RAM in banks $00-$0F only. */
 	private static final int END_BANK = 0x10;
 
@@ -44,7 +46,7 @@ final class OmfPlacement {
 				if ((s.org() != 0) != absolute || s.image().length == 0) {
 					continue;
 				}
-				if (s.type() == OmfFile.TYPE_DP_STACK || s.type() == OmfFile.TYPE_PATHNAME ||
+				if (s.name().equals(EXPRESS_LOAD) || s.type() == OmfFile.TYPE_DP_STACK || s.type() == OmfFile.TYPE_PATHNAME ||
 					s.type() == OmfFile.TYPE_LIBRARY) {
 					notes.add("segment " + s.number() + " (" + s.name() + ", type $" +
 						Integer.toHexString(s.type()) + ") is not placed");
@@ -93,7 +95,7 @@ final class OmfPlacement {
 						r.targetSegment()));
 					continue;
 				}
-				long address = target.address() + r.targetOffset();
+				long address = (target.address() + r.targetOffset()) & 0xFFFFFFFFL;
 				long value = r.shift() >= 0 ? address << r.shift() : address >> -r.shift();
 				for (int i = 0; i < r.size(); i++) {
 					p.image()[r.offset() + i] = (byte) (value >> (8 * i));

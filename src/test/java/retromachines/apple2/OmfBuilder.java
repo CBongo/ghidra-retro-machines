@@ -44,7 +44,13 @@ final class OmfBuilder {
 	 */
 	static byte[] segment(int version, int number, int kind, int length, int entry,
 			byte[] records) {
-		byte[] name = "TESTSEG".getBytes(StandardCharsets.US_ASCII);
+		return segment(version, number, kind, length, entry, records, "TESTSEG");
+	}
+
+	/** As above, with a segment name. */
+	static byte[] segment(int version, int number, int kind, int length, int entry,
+			byte[] records, String segmentName) {
+		byte[] name = segmentName.getBytes(StandardCharsets.US_ASCII);
 		byte[] header;
 		byte[] body = cat(records, bytes(0));
 		if (version == 0) {

@@ -10,9 +10,9 @@ import java.util.List;
  * from: the Apple IIgs GS/OS Reference appendix on the Object Module Format; the CiderPress2 OMF
  * notes (https://ciderpress2.com/formatdoc/OMF-notes.html, header layouts and segment types);
  * 6502bench's OMF reader (OmfSegment.cs and OmfReloc.cs, read for the facts: header offsets, KIND
- * attribute bits, every relocation record's fields, SUPER types and patch lists). The jump-table
- * entry layout {@link OmfPlacement#throughJumpTable} reads is from the Reference as recalled and has
- * not been checked against another source or a real file. The input is untrusted: every read is
+ * attribute bits, every relocation record's fields, SUPER types and patch lists). Checked on 136
+ * load files of real IIgs disks, whose jump tables also confirm the entry layout
+ * {@link OmfPlacement#throughJumpTable} reads. The input is untrusted: every read is
  * bounds checked and every fault is an {@link IOException}.
  */
 public final class OmfFile {
@@ -34,7 +34,8 @@ public final class OmfFile {
 	/**
 	 * One patch: {@code size} bytes at {@code offset} of the owning segment receive
 	 * (address of segment {@code targetSegment} + {@code targetOffset}) shifted by {@code shift}
-	 * (positive is left, negative is right).
+	 * (positive is left, negative is right). The offset is any 32-bit value: real files use negative
+	 * ones, and ones with flag bits in the top byte of a 4-byte pointer.
 	 */
 	record Reloc(int size, int shift, int offset, int fileNumber, int targetSegment,
 			int targetOffset) {
@@ -112,7 +113,7 @@ public final class OmfFile {
 				throw new IOException("OMF: segments exceed 16MB of memory");
 			}
 			segments.add(parsed.segment);
-			at += (int) Math.min(size, file.length - at);
+			at = Math.max((int) Math.min(at + size, file.length), parsed.end);
 		}
 		if (segments.isEmpty()) {
 			throw new IOException("OMF: no segments");
@@ -128,7 +129,8 @@ public final class OmfFile {
 		return new OmfFile(segments);
 	}
 
-	private record Parsed(Segment segment) {
+	/** A segment and the offset just past its END record. */
+	private record Parsed(Segment segment, int end) {
 	}
 
 	/** A bounds-checked cursor over one segment's bytes. */
@@ -240,9 +242,11 @@ public final class OmfFile {
 		byte[] image = new byte[(int) length];
 		List<Reloc> relocs = new ArrayList<>();
 		c.at = start + dispData;
-		body(c, image, relocs, number);
+		// The records end at END, whatever the header's count says: ATROM of System 3.2 counts 5 too few.
+		Cursor records = new Cursor(file, c.at, file.length);
+		body(records, image, relocs, number);
 		return new Parsed(new Segment(version, number, type, dynamic, (int) banksize, org,
-			(int) align, (int) entry, bank, loadName, name, image, List.copyOf(relocs)));
+			(int) align, (int) entry, bank, loadName, name, image, List.copyOf(relocs)), records.at);
 	}
 
 	private static String label(Cursor c, int labLen) throws IOException {
@@ -323,9 +327,6 @@ public final class OmfFile {
 		}
 		if (offset < 0 || offset > image.length - size) {
 			throw new IOException("OMF: relocation offset " + offset + " is outside the segment");
-		}
-		if (value < 0 || value >= MAX_MEMORY * 2L) {
-			throw new IOException("OMF: implausible relocation value " + value);
 		}
 		if (relocs.size() >= MAX_RELOCS) {
 			throw new IOException("OMF: too many relocations");
