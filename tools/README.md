@@ -46,6 +46,7 @@ hardcoded.
 | What does a TMS9900 routine in a raw ROM image do, without an import | `recon/ti99/dis9900.py <image> BASE START END...` |
 | How does C look when TMS9900 registers are RAM at WP, or a register file (prototype language, grm-1.12.1) | `recon/ti99/regmodel/run.sh WORKDIR [MODES]` |
 | List a DOS 3.3 disk's catalog, or pull one file out (zip members too; names may hold control chars) | `recon/apple2/dos33_extract.py <img[.zip::member]> [NAME out.bin]` |
+| Which Apple IIgs OMF load files (or other ProDOS file types) do ProDOS disk images hold, and get them out as `NAME#TTAAAA` (grm-1.10.14) | `recon/apple2/prodos_files.py [--types B3,B5] [--extract DIR]` |
 | Does an Apple II binary run somewhere other than its header says (score load bases by JSR/JMP targets after an RTS); corpus-wide check of the loader's note | `recon/apple2/load_base_fit.py <bin> <base> \| --dsk <img> \| --corpus <dir...>` |
 | Which JSR print routines take an inline zero-terminated PETSCII string, across a C64/PET corpus | `recon/inline_string_scan.py [--min-sites N] <dirs>` |
 | Undo the per-sector word XOR on an EA Apple II disk (ACS); recover the key from C64 known plaintext | `recon/apple2/ea_apple_sector_xor.py decrypt\|keys` |
