@@ -232,7 +232,12 @@ public class C64DiskBootLoader extends AbstractC64StateLoader {
 				log.appendMsg(NAME + ": stage " + (i + 1) + " not annotated: " + e.getMessage());
 			}
 		}
-		log.appendMsg(NAME + ": stopped: " + boot.sourceInfo().get("Boot.Stop"));
+		String stop = boot.sourceInfo().get("Boot.Stop");
+		log.appendMsg(NAME + ": stopped: " + stop);
+		if (!stop.startsWith(C64BootRun.STOPPED_AS_ASKED)) {
+			log.appendMsg(NAME + ": to get further, boot the disk in the VICE emulator, save a " +
+				"snapshot there and import that .vsf file instead");
+		}
 	}
 
 	@Override

@@ -125,6 +125,8 @@ final class C64BootRun implements Nmos6502.Bus {
 	private static final int ATN_OUT = 0x08, CLOCK_OUT = 0x10, DATA_OUT = 0x20;
 	private static final int SERIAL_OUT = ATN_OUT | CLOCK_OUT | DATA_OUT;
 	private static final int CLOCK_IN = 0x40, DATA_IN = 0x80;
+	/** How {@link Result#stop()} begins when the run ended only because it was told to. */
+	static final String STOPPED_AS_ASKED = "stopped after stage ";
 	private static final String TYPED = "LOAD\"*\",8,1\rRUN\r";
 	private static final String CUSTOM_LOADER =
 		" after giving the drive code: a custom loader, which needs the drive's CPU";
@@ -249,7 +251,7 @@ final class C64BootRun implements Nmos6502.Bus {
 				break;
 			}
 			if (stages.size() >= maxStages) {
-				stop = "stopped after stage " + maxStages + " as asked";
+				stop = STOPPED_AS_ASKED + maxStages + " as asked";
 				break;
 			}
 			if (steps >= maxSteps) {

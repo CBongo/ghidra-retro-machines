@@ -61,7 +61,8 @@ into code the program wrote, and each piece of code given to the drive is a stag
 `-loader-bootStages <n>`) stops the run early; `0` goes on until something is not modelled, and
 `EMUSTATE.Boot.Stop` says what that was. Timer and raster interrupts arrive at about the rate of an
 NTSC machine; exact timing, NMIs and the drive's own CPU are not modelled, so a fast loader that talks
-to its own drive code ends the run. Checks for an original disk that move
+to its own drive code ends the run. For such a disk, boot it in VICE and import the snapshot;
+`tools/recon/c64/vice_boot.py` does the VICE part unattended, for many disks at once. Checks for an original disk that move
 the drive head are assumed to pass. Browsing the disk as a file system works as before.
 
 **NES boards** (the board registry is keyed by iNES mapper number): NROM

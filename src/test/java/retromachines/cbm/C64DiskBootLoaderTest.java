@@ -153,6 +153,14 @@ public class C64DiskBootLoaderTest extends AbstractBundledLanguageTest {
 		}
 	}
 
+	/** A run that ends by itself names the other way to boot the disk. */
+	@Test
+	public void aRunThatStopsItselfPointsToVice() throws Exception {
+		MessageLog log = new MessageLog();
+		release(boot(emptyDisk(), 0, log));
+		assertTrue(log.toString(), log.toString().contains("boot the disk in the VICE emulator"));
+	}
+
 	/** Mail Order Monsters: the boot image is entered at $3FE3, and the drive got its own Program. */
 	@Test
 	public void bootsToTheStageAskedForAndAddsTheDrive() throws Exception {
@@ -160,6 +168,7 @@ public class C64DiskBootLoaderTest extends AbstractBundledLanguageTest {
 		List<Loaded<Program>> loaded = boot(realDisk("mailmons.d64"), 8, log);
 		try {
 			assertEquals(log.toString(), 2, loaded.size());
+			assertFalse("it stopped where it was told to", log.toString().contains("VICE"));
 			Program c64 = loaded.get(0).getDomainObject(this);
 			Program drive = loaded.get(1).getDomainObject(this);
 			try {
