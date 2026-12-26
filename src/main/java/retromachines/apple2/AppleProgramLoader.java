@@ -270,10 +270,11 @@ public class AppleProgramLoader extends AbstractDescriptorProgramLoader {
 			return specs;
 		}
 		// IIe, enhanced IIe and IIgs have distinct languages; the IIc shares the enhanced IIe's. The
-		// spec preferred is the language of the evidence default machine. An S16 file is not
-		// claimed (grm-1.10.14 will), but its IIgs spec is still offered and preferred.
+		// spec preferred is the language of the evidence default machine. An OMF load file is
+		// AppleOmfLoader's; only one it cannot read gets a preferred spec here.
 		boolean evidenceKnown = claimed ||
-			AppleMachineEvidence.isOmfLoadType(AppleProgramFile.declaredType(provider));
+			(AppleMachineEvidence.isOmfLoadType(AppleProgramFile.declaredType(provider)) &&
+				!AppleOmfLoader.claims(provider));
 		Cpu defaultCpu = evidenceKnown ? evidenceFor(provider).machine().cpu : Cpu.NMOS;
 		for (Machine m : List.of(Machine.IIE, Machine.IIE_ENHANCED, Machine.IIGS)) {
 			String language = FALLBACK_LANGUAGE_ID;

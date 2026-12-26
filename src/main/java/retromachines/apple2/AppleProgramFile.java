@@ -103,7 +103,7 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 	/**
 	 * The ProDOS file type the file declares, whether or not it is a claimed type: from an
 	 * AppleSingle File Info entry or a {@code #TTAAAA} name suffix. Used for machine evidence (an
-	 * S16 file is IIgs evidence although the loader does not claim S16 yet, grm-1.10.14).
+	 * S16 file is IIgs evidence; {@link AppleOmfLoader} imports it, grm-1.10.14).
 	 *
 	 * @return the type byte, or -1 when the file declares none
 	 * @throws IOException if the file cannot be read
@@ -151,6 +151,17 @@ record AppleProgramFile(Kind kind, int proDosType, int auxType, long loadAddress
 	private static AppleProgramFile parseAppleSingle(ByteProvider provider) throws IOException {
 		long[] f = readAppleSingle(provider);
 		return f == null ? null : make((int) f[0], (int) f[1], f[2], f[3], true);
+	}
+
+	/**
+	 * The data fork of an AppleSingle file as {offset, length}, whatever its type, or null when
+	 * the file is not AppleSingle.
+	 *
+	 * @throws IOException if the file cannot be read
+	 */
+	static long[] dataSpan(ByteProvider provider) throws IOException {
+		long[] f = readAppleSingle(provider);
+		return f == null ? null : new long[] { f[2], f[3] };
 	}
 
 	/** AppleSingle fields as {type, aux & $FFFF, data offset, data length}, or null. */
