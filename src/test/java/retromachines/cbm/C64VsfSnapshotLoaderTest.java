@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import ghidra.app.util.Option;
 import ghidra.app.util.bin.ByteArrayProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
@@ -22,6 +23,7 @@ import ghidra.app.util.opinion.Loader.ImporterSettings;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.util.task.TaskMonitor;
 
@@ -190,17 +192,19 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		return vsf(s);
 	}
 
-	private ImporterSettings settings(byte[] file, LoadSpec spec, MessageLog log) {
-		return new ImporterSettings(new ByteArrayProvider("snap.vsf", file), "snap.vsf", null,
-			null, false, spec, List.of(), new Object(), log, TaskMonitor.DUMMY);
+	private List<Loaded<Program>> load(byte[] file, MessageLog log) throws Exception {
+		return load(file, log, List.of());
 	}
 
-	private List<Loaded<Program>> load(byte[] file, MessageLog log) throws Exception {
+	private List<Loaded<Program>> load(byte[] file, MessageLog log, List<Option> options)
+			throws Exception {
 		C64VsfSnapshotLoader loader = new C64VsfSnapshotLoader();
 		Collection<LoadSpec> specs =
 			loader.findSupportedLoadSpecs(new ByteArrayProvider("snap.vsf", file));
 		assertEquals(1, specs.size());
-		return loader.loadProgram(settings(file, specs.iterator().next(), log));
+		return loader.loadProgram(new ImporterSettings(new ByteArrayProvider("snap.vsf", file),
+			"snap.vsf", null, null, false, specs.iterator().next(), options, new Object(), log,
+			TaskMonitor.DUMMY));
 	}
 
 	private static int byteAt(Program p, Address a) throws Exception {
@@ -313,6 +317,54 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		}
 		finally {
 			loaded.forEach(Loaded::close);
+		}
+	}
+
+	/** grm-8ahd: the user's drive ROM fills the ROM block, and its vectors are entry points. */
+	@Test
+	public void driveRomFillsTheRomBlockOfADriveItFits() throws Exception {
+		byte[] rom = new byte[0x4000];
+		java.util.Arrays.fill(rom, (byte) 0xEA);
+		rom[0x3FFC] = (byte) 0xA0; // reset $EAA0
+		rom[0x3FFD] = (byte) 0xEA;
+		rom[0x3FFE] = 0x67; // IRQ $FE67
+		rom[0x3FFF] = (byte) 0xFE;
+		java.io.File file = java.io.File.createTempFile("dos", ".bin");
+		try {
+			java.nio.file.Files.write(file.toPath(), rom);
+			List<Option> options = List.of(new retromachines.support.RomFileOption(
+				AbstractC64StateLoader.DRIVE_ROM_OPTION, file.getPath(), "-driveRom", ""));
+			Snap s = new Snap();
+			s.driveType[0] = 1541;
+			s.driveRam[0] = 2048;
+			s.driveType[1] = 1581;
+			s.driveRam[1] = 8192;
+			MessageLog log = new MessageLog();
+			List<Loaded<Program>> loaded = load(vsf(s), log, options);
+			Program d8 = loaded.get(1).getDomainObject(this);
+			Program d9 = loaded.get(2).getDomainObject(this);
+			try {
+				var space = d8.getAddressFactory().getDefaultAddressSpace();
+				MemoryBlock block = d8.getMemory().getBlock("ROM");
+				assertTrue(block.isInitialized() && block.isExecute() && !block.isWrite());
+				assertEquals(0xEA, byteAt(d8, space.getAddress(0xC000)));
+				assertEquals("dos_reset", d8.getFunctionManager()
+						.getFunctionAt(space.getAddress(0xEAA0)).getName());
+				assertEquals("dos_irq", d8.getFunctionManager()
+						.getFunctionAt(space.getAddress(0xFE67)).getName());
+				// The 1581 has a 32K ROM: this file is not for it.
+				assertTrue(!d9.getMemory().getBlock("ROM").isInitialized());
+				assertTrue(log.toString(), log.toString().contains(
+					"drive 9: a 1581 has 32768 bytes of ROM and the file has 16384"));
+			}
+			finally {
+				d8.release(this);
+				d9.release(this);
+				closeAll(loaded);
+			}
+		}
+		finally {
+			java.nio.file.Files.delete(file.toPath());
 		}
 	}
 

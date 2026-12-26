@@ -16,7 +16,9 @@
 package retromachines.cbm;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -29,10 +31,17 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import ghidra.app.util.MemoryBlockUtils;
+import ghidra.app.util.Option;
+import ghidra.app.util.OptionUtils;
 import ghidra.app.util.bin.ByteArrayProvider;
+import ghidra.app.util.bin.ByteProvider;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.app.util.opinion.LoadSpec;
 import ghidra.app.util.opinion.Loaded;
+import ghidra.app.util.opinion.Loader;
+import ghidra.framework.model.DomainObject;
 import ghidra.framework.options.Options;
+import ghidra.framework.preferences.Preferences;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
@@ -49,12 +58,15 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.util.SystemUtilities;
 import ghidra.util.exception.CancelledException;
 
 import retromachines.descriptor.AbstractDescriptorProgramLoader;
 import retromachines.descriptor.DescriptorMemory;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.support.OptionTooltip;
 import retromachines.support.RetroAnalysisDefaults;
+import retromachines.support.RomFileOption;
 
 /**
  * Builds Programs from a C64 that was stopped mid-run (beads grm-hqa, grm-pecl, grm-5c93.2). A
@@ -77,7 +89,8 @@ import retromachines.support.RetroAnalysisDefaults;
  * descriptor chosen by the decimal model number: {@code machines/cbm-drive-<model>.yaml}, compiled
  * to {@code data/machines/cbm-drive-<model>.map}. A new drive model is a new descriptor, with no
  * code change. An unknown model falls back to the 1541 map with a log warning, or to RAM alone when
- * the RAM size disagrees with the map. The ROM is left uninitialized (the project ships no DOS ROM).
+ * the RAM size disagrees with the map. The project ships no DOS ROM: the ROM is left uninitialized
+ * unless {@link #DRIVE_ROM_OPTION} names one of the size this drive's map expects.
  *
  * <p><b>Capture state.</b> A running machine knows what a file import cannot: the banking and
  * cartridge lines the CPU ran under, the registers, the chip state. They are written to the Program
@@ -123,6 +136,13 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 
 	/** The drive model whose map is used when a model has no descriptor. */
 	static final int FALLBACK_DRIVE_MODEL = 1541;
+
+	/** The option naming the user's own drive DOS ROM. */
+	static final String DRIVE_ROM_OPTION = "Drive DOS ROM path";
+	private static final String DRIVE_ROM_ARG = Loader.COMMAND_LINE_ARG_PREFIX + "-driveRom";
+	private static final String DRIVE_ROM_PREFERENCE = "retromachines.c64.driveRomPath";
+	/** The ROM sizes the drive descriptors have: 1540/1541 and 1570/1571/1581. */
+	private static final List<Long> DRIVE_ROM_SIZES = List.of(0x4000L, 0x8000L);
 
 	private static final int RAM_SIZE = 0x10000;
 	private static final String CART_ROML = "CART_ROML";
@@ -177,6 +197,58 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 		return "c64";
 	}
 
+	/** The shared options and the drive's ROM. */
+	@Override
+	public List<Option> getDefaultOptions(ByteProvider provider, LoadSpec loadSpec,
+			DomainObject domainObject, boolean loadIntoProgram, boolean mirrorFsLayout) {
+		List<Option> options = super.getDefaultOptions(provider, loadSpec, domainObject,
+			loadIntoProgram, mirrorFsLayout);
+		// As for the other ROM options, only the GUI remembers a path.
+		String saved = SystemUtilities.isInHeadlessMode() ? ""
+				: Preferences.getProperty(DRIVE_ROM_PREFERENCE, "", true);
+		options.add(new RomFileOption(DRIVE_ROM_OPTION, saved, DRIVE_ROM_ARG,
+			OptionTooltip.of("Optional DOS ROM dump of the disk drive (16384 bytes for a 1540 or " +
+				"1541, 32768 for a 1570, 1571 or 1581). It fills the ROM block of each drive " +
+				"Program that takes that size, so calls into the DOS lead to code. Use the ROM of " +
+				"the drive model the program ran on: a 1541 and a 1541-II have different ones.",
+				DRIVE_ROM_ARG + " <path>")));
+		return options;
+	}
+
+	/** Also checks the drive ROM file. */
+	@Override
+	public String validateOptions(ByteProvider provider, LoadSpec loadSpec, List<Option> options,
+			Program program) {
+		String shared = super.validateOptions(provider, loadSpec, options, program);
+		if (shared != null) {
+			return shared;
+		}
+		try {
+			readDriveRom(options);
+			return null;
+		}
+		catch (IOException e) {
+			return e.getMessage();
+		}
+	}
+
+	/** The drive ROM the options name, or null for none; {@link #loadProgram} checks here too. */
+	private static byte[] readDriveRom(List<Option> options) throws IOException {
+		String path = OptionUtils.getOption(DRIVE_ROM_OPTION, options, "");
+		if (path == null || path.isBlank()) {
+			return null;
+		}
+		File file = new File(path.strip());
+		if (!file.isFile()) {
+			throw new IOException(DRIVE_ROM_OPTION + ": file not found: " + path);
+		}
+		if (!DRIVE_ROM_SIZES.contains(file.length())) {
+			throw new IOException(DRIVE_ROM_OPTION + ": expected 16384 or 32768 bytes but " +
+				file.getName() + " is " + file.length() + " bytes");
+		}
+		return Files.readAllBytes(file.toPath());
+	}
+
 	/** The display name of a drive model: 1542 is VICE's number for the 1541-II. */
 	static String modelLabel(int model) {
 		return model == 1542 ? "1541-II" : Integer.toString(model);
@@ -196,13 +268,25 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			log.appendMsg(getName() + ": drive Programs skipped: " + e.getMessage());
 			return result;
 		}
+		byte[] rom = null;
+		try {
+			rom = readDriveRom(settings.options());
+			if (rom != null && !SystemUtilities.isInHeadlessMode()) {
+				Preferences.setProperty(DRIVE_ROM_PREFERENCE,
+					OptionUtils.getOption(DRIVE_ROM_OPTION, settings.options(), "").strip());
+				Preferences.store();
+			}
+		}
+		catch (IOException e) {
+			log.appendMsg(getName() + ": " + e.getMessage() + "; drive ROM left empty");
+		}
 		for (int index : state.driveIndices()) {
 			try {
 				int model = state.driveType(index);
 				String name = settings.importNameOnly() + " (" +
 					modelLabel(model == 0 ? FALLBACK_DRIVE_MODEL : model) + " drive " +
 					(8 + index) + ")";
-				Program drive = buildDrive(settings, state, index, name);
+				Program drive = buildDrive(settings, state, index, name, rom);
 				result.add(new Loaded<>(drive, name, settings.provider().getFSRL(),
 					settings.project(), settings.projectRootPath(), settings.mirrorFsLayout(),
 					settings.consumer()));
@@ -680,9 +764,12 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 		return "machines/cbm-drive-" + model + ".map";
 	}
 
-	/** Builds the Program of the drive with index {@code index} (unit {@code 8 + index}). */
-	private Program buildDrive(ImporterSettings settings, C64MachineState state, int index, String name)
-			throws IOException {
+	/**
+	 * Builds the Program of the drive with index {@code index} (unit {@code 8 + index}).
+	 * {@code dosRom} is the user's drive ROM or null.
+	 */
+	private Program buildDrive(ImporterSettings settings, C64MachineState state, int index, String name,
+			byte[] dosRom) throws IOException {
 		MessageLog log = settings.log();
 		int unit = 8 + index;
 		C64MachineState.Cpu cpu = state.driveCpu(index);
@@ -711,11 +798,22 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 		}
 		JsonObject ramRegion = ramRegion(map);
 		boolean ramOnly = ramRegion == null ||
-			ramRegion.get("end").getAsLong() - ramRegion.get("start").getAsLong() + 1 != ram.length;
+			length(ramRegion) != ram.length;
 		if (ramOnly) {
 			log.appendMsg(getName() + ": drive " + unit + ": RAM is " + ram.length +
 				" bytes, which the cbm-drive-" + mapModel + " map does not expect; loading RAM only");
 		}
+		JsonObject romRegion = ramOnly || dosRom == null ? null : romRegion(map);
+		if (romRegion != null && length(romRegion) != dosRom.length) {
+			log.appendMsg(getName() + ": drive " + unit + ": a " + modelLabel(mapModel) + " has " +
+				length(romRegion) + " bytes of ROM and the file has " + dosRom.length +
+				"; drive ROM left empty");
+			romRegion = null;
+		}
+		int romStart = romRegion == null ? -1 : romRegion.get("start").getAsInt();
+		IntUnaryOperator seen = at -> at >= 0 && at < ram.length ? ram[at] & 0xFF
+				: romStart >= 0 && at >= romStart && at - romStart < dosRom.length
+						? dosRom[at - romStart] & 0xFF : -1;
 		String mapId = ramOnly ? "ram-only" : map.getAsJsonObject("system").get("id").getAsString();
 
 		Language language = getLanguageService().getLanguage(
@@ -752,6 +850,13 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 							new ByteArrayInputStream(ram), ram.length, ramComment, getName(), true, true,
 							true, log, settings.monitor());
 					}
+					else if (region.equals(romRegion)) {
+						MemoryBlockUtils.createInitializedBlock(program, false,
+							region.get("name").getAsString(), space.getAddress(romStart),
+							new ByteArrayInputStream(dosRom), dosRom.length, "DOS ROM from " +
+								DRIVE_ROM_OPTION, getName(), true, false, true, log,
+							settings.monitor());
+					}
 					else {
 						DescriptorMemory.createRegionBlock(program, space, region, mapPath, gdt,
 							log);
@@ -767,7 +872,7 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			recordDrive(info, state, index);
 			info.setString(EmuState.PREFIX + "Drive" + unit + ".Map", mapId);
 			String text = label + " drive " + unit + " at capture: " + cpuText(cpu);
-			if (cpu.pc() < ram.length) {
+			if (seen.applyAsInt(cpu.pc()) >= 0) {
 				Address pc = space.getAddress(cpu.pc());
 				program.getSymbolTable().createLabel(pc, "entry", SourceType.IMPORTED);
 				program.getSymbolTable().addExternalEntryPoint(pc);
@@ -780,11 +885,15 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 					text + "\nPC is in the (absent) ROM, so there is no entry point in RAM.");
 			}
 			annotateDrive(program, state, index);
-			if (cpu.sp() >= 0) {
-				markLiveCode(program, C64LiveCode.calls(
-					at -> at >= 0 && at < ram.length ? ram[at] & 0xFF : -1, cpu.sp()),
-					space::getAddress, log);
+			List<C64LiveCode.Place> places = new ArrayList<>();
+			if (romRegion != null) {
+				places.add(romVector(seen, 0xFFFC, "dos_reset", "Reset"));
+				places.add(romVector(seen, 0xFFFE, "dos_irq", "Interrupt"));
 			}
+			if (cpu.sp() >= 0) {
+				places.addAll(C64LiveCode.calls(seen, cpu.sp()));
+			}
+			markLiveCode(program, places, space::getAddress, log);
 			ok = true;
 			return program;
 		}
@@ -800,6 +909,27 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 				program.release(settings.consumer());
 			}
 		}
+	}
+
+	private static C64LiveCode.Place romVector(IntUnaryOperator seen, int vector, String label,
+			String what) {
+		return new C64LiveCode.Place(seen.applyAsInt(vector) | seen.applyAsInt(vector + 1) << 8,
+			label, true, String.format("%s routine: the DOS ROM's vector at $%04X names it.", what,
+				vector));
+	}
+
+	private static long length(JsonObject region) {
+		return region.get("end").getAsLong() - region.get("start").getAsLong() + 1;
+	}
+
+	/** The descriptor's DOS ROM region, or null. */
+	private static JsonObject romRegion(JsonObject map) {
+		for (JsonElement el : map.getAsJsonArray("regions")) {
+			if ("rom".equals(el.getAsJsonObject().get("kind").getAsString())) {
+				return el.getAsJsonObject();
+			}
+		}
+		return null;
 	}
 
 	/** The descriptor's RAM region at address 0 (the drive's RAM), or null. */
