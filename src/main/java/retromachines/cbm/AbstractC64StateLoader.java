@@ -50,10 +50,12 @@ import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeComponent;
 import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.Structure;
+import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.lang.CompilerSpec;
 import ghidra.program.model.lang.Language;
 import ghidra.program.model.lang.LanguageID;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
@@ -707,6 +709,11 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 			sb.append(sb.length() == 0 ? "" : ", ").append(p.label()).append('=')
 					.append(hex4(p.address()));
 			try {
+				Data variable = program.getListing().getDefinedDataAt(at);
+				if (variable != null && variable.getDataType() instanceof Undefined1DataType) {
+					// A descriptor names a system variable here, but this machine was running code.
+					program.getListing().clearCodeUnits(at, at, false);
+				}
 				program.getSymbolTable().addExternalEntryPoint(at);
 				if (!program.getSymbolTable().hasSymbol(at) ||
 					program.getSymbolTable().getPrimarySymbol(at).isDynamic()) {

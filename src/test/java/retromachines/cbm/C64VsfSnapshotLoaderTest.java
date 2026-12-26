@@ -112,14 +112,16 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		int[] driveType = { -1, -1, -1, -1 };
 		/** Drive RAM bytes per unit index; 0 = no DRIVECPU module. */
 		int[] driveRam = { 0, 0, 0, 0 };
+		/** PC of unit 8's drive; each later one is 1 higher. */
+		int drivePc = DRIVE_PC;
 	}
 
-	private static byte[] driveBody(int index, int ramLen) {
-		byte[] d = cpuBody(DRIVE_PC + index, 1 + index, 2, 3, 0xEE, 0x30, 92 + ramLen + 12);
+	private static byte[] driveBody(int index, int ramLen, int pc) {
+		byte[] d = cpuBody(pc + index, 1 + index, 2, 3, 0xEE, 0x30, 92 + ramLen + 12);
 		for (int i = 0; i < ramLen; i++) {
 			d[92 + i] = (byte) (i ^ 0x55);
 		}
-		d[92 + DRIVE_PC + index] = 0x78; // SEI
+		d[92 + pc + index] = 0x78; // SEI
 		return d;
 	}
 
@@ -171,7 +173,7 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		}
 		for (int i = 0; i < 4; i++) {
 			if (s.driveRam[i] > 0) {
-				o.writeBytes(module("DRIVECPU" + i, 1, 3, driveBody(i, s.driveRam[i])));
+				o.writeBytes(module("DRIVECPU" + i, 1, 3, driveBody(i, s.driveRam[i], s.drivePc)));
 			}
 		}
 		byte[] vic = new byte[1 + 47 + 20];
@@ -725,6 +727,28 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 			}
 		}
 		finally {
+			closeAll(loaded);
+		}
+	}
+
+	/** The drive was running code in its command buffer: the descriptor's variable gives way. */
+	@Test
+	public void codeWinsOverANamedVariable() throws Exception {
+		Snap s = new Snap();
+		s.driveType[0] = 1541;
+		s.driveRam[0] = 2048;
+		s.drivePc = 0x0200;
+		List<Loaded<Program>> loaded = load(vsf(s), new MessageLog(), List.of());
+		Program d8 = loaded.get(1).getDomainObject(this);
+		try {
+			var space = d8.getAddressFactory().getDefaultAddressSpace();
+			assertTrue(d8.getListing().isUndefined(space.getAddress(0x200), space.getAddress(0x200)));
+			assertEquals("entry", d8.getFunctionManager().getFunctionAt(space.getAddress(0x200))
+					.getName());
+			assertTrue(d8.getListing().getDefinedDataAt(space.getAddress(0)) != null);
+		}
+		finally {
+			d8.release(this);
 			closeAll(loaded);
 		}
 	}

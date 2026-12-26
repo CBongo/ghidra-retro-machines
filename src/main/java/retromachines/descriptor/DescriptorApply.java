@@ -215,11 +215,16 @@ public final class DescriptorApply {
 	/**
 	 * Puts one byte of undefined data at a {@code kind: variable} symbol whose memory has contents
 	 * and nothing defined there. Ghidra's EntryPointAnalyzer takes every label in such memory for a
-	 * possible routine, and a snapshot's variables often decode as one (grm-8ahd).
+	 * possible routine, and a snapshot's variables often decode as one (grm-8ahd). An address
+	 * already known to be code (an entry point or a function) is left alone: programs do put code
+	 * over the system's variables.
 	 */
 	private static void markVariable(Program program, Address at) throws CodeUnitInsertionException {
 		MemoryBlock block = program.getMemory().getBlock(at);
-		if (block != null && block.isInitialized() && program.getListing().isUndefined(at, at)) {
+		boolean code = program.getSymbolTable().isExternalEntryPoint(at) ||
+			program.getFunctionManager().getFunctionAt(at) != null;
+		if (!code && block != null && block.isInitialized() &&
+			program.getListing().isUndefined(at, at)) {
 			program.getListing().createData(at, Undefined1DataType.dataType);
 		}
 	}
