@@ -8,12 +8,13 @@ symbol YAML files consumed by the ghidra-retro-machines C64 loader/compiler:
   machines/generated/c64ref-kernal.yaml           - KERNAL ROM routine symbols
                                                      ($E000-$FFFF), kind: entry/vector
   machines/generated/c64ref-c64mem-basic-zp.yaml  - BASIC zero page
-                                                     ($0002-$008F), kind: label
+                                                     ($0002-$008F), kind: variable, or label where
+                                                     code can be (CODE_PLACES)
   machines/generated/c64ref-c64mem-kernal-zp.yaml - KERNAL/system zero page
                                                      (< $0002 or $0090-$00FF),
-                                                     kind: label
+                                                     same kinds
   machines/generated/c64ref-c64mem-page23.yaml    - pages 1-3 above zero page
-                                                     ($0100-$03FF), kind: label
+                                                     ($0100-$03FF), same kinds
 
 The low-RAM range ($0000-$03FF: zero page plus page 1 stack area, page 2, and
 page 3) is split into three files by each entry's START address:
@@ -94,6 +95,12 @@ LOWRAM_MAX = 0x03FF
 BASIC_ZP_MIN = 0x0002
 BASIC_ZP_MAX = 0x008F
 PAGE1_MIN = 0x0100
+
+# Low-RAM names that stay plain labels. The rest are `variable`: a byte of data goes under the label
+# where memory has contents, or Ghidra tries it as code (grm-oidi). These can be code: the CHRGET
+# routine ($0073-$008A), and the stack page and the input, keyboard and tape buffers, where programs
+# put their own.
+CODE_PLACES = [(0x0073, 0x008A), (0x0100, 0x0258), (0x0277, 0x0280), (0x033C, 0x03FF)]
 
 # CPU hardware vectors: not present as data rows in any c64ref kernal source
 # file, added here from well-known, universally-documented C64 memory map
@@ -190,6 +197,10 @@ def dedupe_names(entries):
     return out
 
 
+def low_ram_kind(addr):
+    return "label" if any(lo <= addr <= hi for lo, hi in CODE_PLACES) else "variable"
+
+
 def write_yaml(path, entries, generator_note):
     lines = [f"# {generator_note}", "entries:"]
     for addr, name, kind, comment in entries:
@@ -245,7 +256,7 @@ def main():
 
     def build(bucket_name):
         entries = [
-            (addr, name, "label", comment)
+            (addr, name, low_ram_kind(addr), comment)
             for addr, name, comment in lowram_raw
             if bucket(addr) == bucket_name
         ]
