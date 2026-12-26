@@ -630,6 +630,11 @@ abstract class AbstractC64StateLoader extends AbstractDescriptorProgramLoader {
 				if (p.function()) {
 					markAsFunction(program, p.label(), at);
 				}
+				else {
+					// Ghidra disassembles a function anyway, but another entry point only when it
+					// looks like a subroutine, which a loop that never returns does not (grm-rkwu).
+					markProperty(program, at, Program.CODE_MAP_NAME);
+				}
 				if (program.getListing().getComment(CommentType.PLATE, at) == null) {
 					program.getListing().setComment(at, CommentType.PLATE, p.comment());
 				}

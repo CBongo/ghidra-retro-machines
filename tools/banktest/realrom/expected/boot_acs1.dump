@@ -113,7 +113,7 @@ REALROM stage 0880 boot_stage_3 stage 3: entered code the program wrote at $0400
 REALROM stage 11ca - stage 9: LOAD "@0:M", went on at $11CA
 REALROM stage 800c entry stage 10: entered code the program wrote at $8009-$8DBC, went on at $800C
 REALROM count instructions 2748
-REALROM count functions 195
+REALROM count functions 196
 REALROM count symbols 246
 REALROM count bookmarks.error 17
 === REALROM END ===

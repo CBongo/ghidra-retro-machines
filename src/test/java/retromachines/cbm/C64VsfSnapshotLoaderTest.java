@@ -85,7 +85,9 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 		ram[0xC100] = 0x20; // JSR PC, the call in flight
 		ram[0xC101] = (byte) PC;
 		ram[0xC102] = PC >> 8;
-		ram[0xC103] = 0x60;
+		ram[0xC103] = 0x4C; // JMP $C103: the caller never returns
+		ram[0xC104] = 0x03;
+		ram[0xC105] = (byte) 0xC1;
 		ram[0x1F1] = 0x02; // what it pushed, above SP=F0
 		ram[0x1F2] = (byte) 0xC1;
 		return ram;
@@ -281,6 +283,11 @@ public class C64VsfSnapshotLoaderTest extends AbstractBundledLanguageTest {
 				assertEquals("stack_ret_1", c64.getSymbolTable().getPrimarySymbol(back).getName());
 				assertTrue(c64.getSymbolTable().isExternalEntryPoint(back));
 				assertNull("inside a routine", c64.getFunctionManager().getFunctionAt(back));
+				// grm-rkwu: analysis disassembles it although it never returns.
+				inTx(c64, "entry points",
+					() -> new ghidra.app.plugin.core.disassembler.EntryPointAnalyzer().added(c64,
+						c64.getMemory(), TaskMonitor.DUMMY, log));
+				assertNotNull(c64.getListing().getInstructionAt(back));
 
 				// Drive: RAM bytes, VIAs, entry only because the PC is in RAM.
 				var dspace = drive.getAddressFactory().getDefaultAddressSpace();

@@ -128,7 +128,7 @@ REALROM stage 48c2 - stage 10: LOAD "L2", went on at $48C2
 REALROM stage 4149 LAB_4147+2 stage 11: entered code the program wrote at $4100-$44FF, went on at $4149 (since overwritten)
 REALROM stage 4100 boot_stage_12 stage 12: entered code the program wrote at $4100-$44FF, went on at $4100
 REALROM count instructions 3070
-REALROM count functions 208
+REALROM count functions 209
 REALROM count symbols 265
 REALROM count bookmarks.error 21
 === REALROM END ===
