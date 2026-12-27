@@ -85,6 +85,7 @@ hardcoded.
 | Run any program probe on the SPC700 code a SNES row uploads (it exists only inside the dump script) | `GRM_SPC_POSTSCRIPT=Probe.java[;Other.java]` on `realrom-test.sh check snes-spc-analysis`; `spc-snap` rows take the usual `REALROM_EXTRA_POSTSCRIPT` (grm-etbh.4) |
 | Why is a function flagged no-return | `banktest/probe/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
 | Does the decompiler complete a function; what does it print | `banktest/probe/DecompileSiteProbe.java`, `DecompileDump.java` |
+| Which functions change, or stop decompiling, between two builds | `banktest/dump/DecompileAllDump.java` with `GRM_DECOMPILE_ALL_DIR=<dir>` per build, then `diff -r` (also as `omf-sweep.sh OUTDIR --post`) |
 | Which `decompile.exe` did Ghidra actually launch | `banktest/setup/WhichDecompiler.java` |
 | Can routine A reach B through direct flow (static, on a kept project) | `ghidra-mcp/closure6502.py` |
 | Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
@@ -241,7 +242,9 @@ Detail: `ghidra-mcp/README.md`.
 - `build.sh` - MinGW `decompile.exe` build (git bash). `apply75ey.py` - base patch set.
   `apply-hf5h11.py`, `apply-hf5h11-c13.py`, `apply-hf5h20.py`, `apply-hf5h21.py` - stacked
   candidate patches. `apply-hf5h31.py`, `apply-9nxj44.py` and `apply-949h11.py` - experimental, not
-  installed.
+  installed. `apply-w2sn.py` - values returned on the stack (candidate 26, `grm-w2sn`).
+- `datatests/` - our decompiler datatests, in the upstream format: run `decomp_test_dbg -path <dir>
+  datatests` (WSL; copy the files and strip CR first).
 - `debugxml-replay.py`, `debugxml-dispatch.py`, `trialnorm-census-replay.py`,
   `sinc-adcsbc-binary-only.py`, `heritage_trace.py` - decomp_dbg replay and diagnostics.
 - `wsl-datatests.sh` (WSL only) - decompiler datatests; `memwatch.ps1` - memory watchdog for

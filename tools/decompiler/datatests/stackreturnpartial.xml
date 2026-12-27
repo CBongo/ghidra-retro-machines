@@ -1,0 +1,51 @@
+<decompilertest>
+<binaryimage arch="x86:LE:64:default:gcc">
+<!--
+   A call returning an 8-byte value at stack offsets -4..3, which wraps around offset 0.  The caller
+   reads offset 0 alone, and two overlapping 8-byte ranges (-12 and -8) that hold only the first half
+   of the value, so the disjoint range -12..-1 overlaps the return storage in part.  (grm-w2sn)
+     sub rsp,0x18 / call getlong / mov al,[rsp+0x18] / mov [a],al / mov rcx,[rsp+0xc] / mov [b],rcx
+     mov rdx,[rsp+0x10] / mov [c],rdx / add rsp,0x18 / ret
+-->
+<bytechunk space="ram" offset="0x100000" readonly="true">
+4883ec18e8f70000008a442418880425
+18011000488b4c240c48890c25080110
+00488b54241048891425100110004883
+c418c3
+</bytechunk>
+<bytechunk space="ram" offset="0x100100" readonly="true">
+c3
+</bytechunk>
+<!--
+   The same without a wrap: the value is at -12..-5 and the caller reads -16..-9.
+     sub rsp,0x18 / call getlow / mov rcx,[rsp+0x8] / mov [b],rcx / add rsp,0x18 / ret
+-->
+<bytechunk space="ram" offset="0x100040" readonly="true">
+4883ec18e8b8000000488b4c24084889
+0c25080110004883c418c3
+</bytechunk>
+<bytechunk space="ram" offset="0x100101" readonly="true">
+c3
+</bytechunk>
+<symbol space="ram" offset="0x100000" name="partialreturn"/>
+<symbol space="ram" offset="0x100100" name="getlong"/>
+<symbol space="ram" offset="0x100040" name="partiallow"/>
+<symbol space="ram" offset="0x100101" name="getlow"/>
+</binaryimage>
+<script>
+  <com>lo fu getlong</com>
+  <com>map return s0x1c int8</com>
+  <com>lo fu partialreturn</com>
+  <com>decompile</com>
+  <com>print C</com>
+  <com>lo fu getlow</com>
+  <com>map return s0x14 int8</com>
+  <com>lo fu partiallow</com>
+  <com>decompile</com>
+  <com>print C</com>
+  <com>quit</com>
+</script>
+<stringmatch name="Stack Return Partial #1" min="1" max="1">= getlong\(</stringmatch>
+<stringmatch name="Stack Return Partial #2" min="1" max="2">&gt;&gt; 0x20</stringmatch>
+<stringmatch name="Stack Return Partial #3" min="1" max="1">= getlow\(</stringmatch>
+</decompilertest>

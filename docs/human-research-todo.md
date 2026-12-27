@@ -230,7 +230,7 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
-| *(none)* | | | |
+| `grm-w2sn` | Decompiler: value returned on the stack is lost when a caller's stack range overlaps the return storage only in part | issue | Stock bug, checked on 12.2 and on master `89a3e1f6f0` (2026-12-11) with the datatest in the draft. Nothing to do first. It offers a PR; none is prepared |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
 re-checked 2026-10-10; `#10001` and `#10027`-`#10030` rows checked 2026-10-25, `#10027` again 2026-10-26 and retired 2026-10-27; `#10087` and `#9656` re-checked 2026-11-03 (both replies posted). `ghidra-snes#6` and `#10085`/`#10086` re-checked 2026-11-07. `#10216`-`#10218` (the three switch-label PRs) added 2026-11-14. `#9655` third-direction comment posted 2026-11-14. `#10223` (`grm-hf5h.4`) and the `grm-hf5h.13` draft added 2026-11-15; the latter opened as `#10225` 2026-11-16. `#10224` (third-party superset of `#10087`) noted 2026-11-16; `#10224`, `#10087` and `#9656` re-checked 2026-11-22; your CMOS (zp) reply on `#10224` posted 2026-11-23 (`grm-0xl1`). `#10411`/`#10412` (`grm-hf5h.7`, `grm-hf5h.36`) added 2026-12-06. `#9656` `(zp)` commit pushed and noted on `#10224` 2026-12-06 (`grm-0xl1`). Re-check before acting on it, and before re-deriving anything a row covers.
@@ -298,6 +298,17 @@ deprecated `Option` ctors lose `-loader-*` args, fixed for 12.2.1 (`grm-vrkk.8`)
 ## 6. Your machine (files outside the repo)
 
 Agents don't write into your ROM library or other personal directories.
+
+- [ ] **6.9 Install decompiler candidate 26 into the reference 12.2 install?** (`grm-w2sn`,
+  2026-12-27.) Candidate 26 = candidate 25 + `tools/decompiler/apply-w2sn.py`: a value that a call
+  returns on the stack is no longer lost, or partly printed as 0, when the caller's stack ranges
+  overlap it in part or it wraps around stack offset 0. Binary
+  `build/decompiler-candidates/decompile-12.2-grm-w2sn-c26.exe`, sha256 `bbc3a590…`; it replaces
+  `Ghidra/Features/Decompiler/os/win_x86_64/decompile.exe` (close Ghidra first, and keep the present
+  one as `decompile.exe.hf5h40`). On a shadow install: `check all` 119/119 and the synthetic suite
+  pass with no golden moved. Over the 136 IIgs load files, 104 of 29,222 functions change, and the
+  two that failed to decompile no longer do. WSL datatests 729 of 731 and unittests 183/204, the same
+  failures as candidate 25. After the install, `grm-1.10.51` can be done.
 
 *(6.2 PSScriptAnalyzer, 6.3 decompiler candidate 23c, 6.4 candidate 25, 6.5 submodule push, 6.7 Bard's Tale .g64 and 6.8 vice-mcp are answered; see `## Answered`.)*
 

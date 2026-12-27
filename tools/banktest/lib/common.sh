@@ -719,6 +719,8 @@ grm_decompiler_build_name() {
 			echo "candidate 23c + grm-hf5h.19 shifted-index labels OR the high bits every reaching index has (ff1 9069: carry picks the second table) (candidate 24)" ;;
 		4b007e870f222c57a4d71fb11551caf9ecf20e0d1880b13d2254c86362926533)
 			echo "candidate 24 + grm-hf5h.40 of several aliased slot windows only the one whose shift discards no set bit is labelled (w_ff2 01ee23/02c048/02c8b6) (candidate 25)" ;;
+		bbc3a590de6d524a8f106ac7e01b6e59fd3d6c52b234841b57ff528f5c57fb48)
+			echo "candidate 25 + grm-w2sn a value a call returns on the stack is kept where a range overlaps it in part or it wraps (candidate 26)" ;;
 		66abf7ff77dbd3657971eb9fe838b1941278f3654ac0401c0358862503d04b3d)
 			echo "candidate 19 + unguarded apply-hf5h31.py (grm-hf5h.34 A/B arm only, NOT for install)" ;;
 		d5cc24b31c22bc5543415642056e91b168e1bbba194680b5dbde355ff249ee0a)

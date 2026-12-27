@@ -13,6 +13,7 @@
 # Candidate 23c = candidate 23 + apply-hf5h39.py (installed 2026-12-06)
 # Candidate 24 = candidate 23c + apply-hf5h19.py
 # Candidate 25 = candidate 24 + apply-hf5h40.py
+# Candidate 26 = candidate 25 + apply-w2sn.py
 # Run from the repo root. Add the printed sha256 to grm_decompiler_build_name
 # (tools/banktest/lib/common.sh), and gate it on a shadow install (tools/banktest/mkshadow.ps1).
 set -eu
