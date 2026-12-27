@@ -11,7 +11,6 @@ import org.junit.Test;
 import com.google.gson.JsonParser;
 
 import ghidra.app.decompiler.DecompInterface;
-import ghidra.app.plugin.core.analysis.ConstantPropagationContextEvaluator;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
@@ -222,7 +221,7 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		assertEquals("flag Stack[0x4]:2", argument(tool, 1));
 		SymbolicPropogator prop = new SymbolicPropogator(program);
 		prop.flowConstants(at(0x20000), new AddressSet(at(0x20000), at(0x20016)),
-			new ConstantPropagationContextEvaluator(TaskMonitor.DUMMY, true), true,
+			new W65816ConstantReferenceAnalyzer.Evaluator(TaskMonitor.DUMMY), true,
 			TaskMonitor.DUMMY);
 		SymbolicPropogator.Value v =
 			prop.getRegisterValue(at(0x20014), program.getRegister("C"));

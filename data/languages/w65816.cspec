@@ -87,9 +87,8 @@
     room its caller made below the arguments (Apple IIgs Toolbox). W65816SystemCallAnalyzer gives the
     function a return value stored there, which the decompiler honours (it finds the caller's stack
     only for a model with a stack <input>, so there is one; the arguments are not declared). Ghidra's constant propagation
-    does not: it would keep the caller's placeholder, often 0, as the result. The p-code after the
-    call is for that. It adds popcount(0), which is 0 to the decompiler, so the code folds away, and
-    an operation constant propagation does not evaluate, so the bytes become unknown.
+    does not, so W65816ConstantReferenceAnalyzer makes the result unknown there. P-code injected here
+    did that before, and the decompiler showed it as x = x where it did not know SP (grm-1.10.51).
   -->
   <prototype name="__system_call_r2" extrapop="unknown" stackshift="0" strategy="register">
     <input>
@@ -103,12 +102,6 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
-    <pcode inject="uponreturn">
-      <body><![CDATA[
-        local zero:2 = popcount(0:1);
-        *:2 (SP + 1) = *:2 (SP + 1) + zero;
-      ]]></body>
-    </pcode>
   </prototype>
   <prototype name="__system_call_r4" extrapop="unknown" stackshift="0" strategy="register">
     <input>
@@ -122,13 +115,6 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
-    <pcode inject="uponreturn">
-      <body><![CDATA[
-        local zero:2 = popcount(0:1);
-        *:2 (SP + 1) = *:2 (SP + 1) + zero;
-        *:2 (SP + 3) = *:2 (SP + 3) + zero;
-      ]]></body>
-    </pcode>
   </prototype>
   <prototype name="__system_call_r6" extrapop="unknown" stackshift="0" strategy="register">
     <input>
@@ -142,14 +128,6 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
-    <pcode inject="uponreturn">
-      <body><![CDATA[
-        local zero:2 = popcount(0:1);
-        *:2 (SP + 1) = *:2 (SP + 1) + zero;
-        *:2 (SP + 3) = *:2 (SP + 3) + zero;
-        *:2 (SP + 5) = *:2 (SP + 5) + zero;
-      ]]></body>
-    </pcode>
   </prototype>
   <prototype name="__system_call_r8" extrapop="unknown" stackshift="0" strategy="register">
     <input>
@@ -163,15 +141,6 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
-    <pcode inject="uponreturn">
-      <body><![CDATA[
-        local zero:2 = popcount(0:1);
-        *:2 (SP + 1) = *:2 (SP + 1) + zero;
-        *:2 (SP + 3) = *:2 (SP + 3) + zero;
-        *:2 (SP + 5) = *:2 (SP + 5) + zero;
-        *:2 (SP + 7) = *:2 (SP + 7) + zero;
-      ]]></body>
-    </pcode>
   </prototype>
   <prototype name="__system_call_r10" extrapop="unknown" stackshift="0" strategy="register">
     <input>
@@ -185,16 +154,6 @@
       <register name="DP"/>
       <register name="DBR"/>
     </unaffected>
-    <pcode inject="uponreturn">
-      <body><![CDATA[
-        local zero:2 = popcount(0:1);
-        *:2 (SP + 1) = *:2 (SP + 1) + zero;
-        *:2 (SP + 3) = *:2 (SP + 3) + zero;
-        *:2 (SP + 5) = *:2 (SP + 5) + zero;
-        *:2 (SP + 7) = *:2 (SP + 7) + zero;
-        *:2 (SP + 9) = *:2 (SP + 9) + zero;
-      ]]></body>
-    </pcode>
   </prototype>
   <!--
     grm-9nxj.47: the decompiler's model for a called function whose own model is not locked

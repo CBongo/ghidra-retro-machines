@@ -42,6 +42,11 @@ public final class W65816DeclaredCall {
 		return f.getStackPurgeSize() - RETURN_ADDRESS;
 	}
 
+	/** Where the result of a call to {@code target} starts, from SP at the function's entry. */
+	static int resultOffset(Program program, Address target) {
+		return program.getFunctionManager().getFunctionAt(target).getStackPurgeSize() + 1;
+	}
+
 	/** The bytes on top of the caller's stack that a call to {@code target} has written. */
 	static int resultBytes(Program program, Address target) {
 		Function f = program.getFunctionManager().getFunctionAt(target);
