@@ -1212,6 +1212,11 @@ public class MapCompilerTest {
 		assertEquals("x", entry.get("argument").getAsString());
 		assertEquals("NewHandle", entry.getAsJsonObject("names").get("2306").getAsString());
 		assertFalse(entry.has("pops"));
+		assertEquals("[2306]", compileInline(types + String.format(call, "x", "E, no_return: [NewHandle]"))
+				.getAsJsonArray("register_calls").get(0).getAsJsonObject().get("no_return").toString());
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "x", "E, no_return: [Gone]"))).getMessage()
+					.contains("'Gone' is not in the enum"));
 		// One size for every number, or a size per number.
 		assertEquals(6, compileInline(types + String.format(call, "x", "E, pops: 6"))
 				.getAsJsonArray("register_calls").get(0).getAsJsonObject()

@@ -3,9 +3,12 @@ package retromachines.w65816;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -49,6 +52,7 @@ import ghidra.util.exception.DuplicateNameException;
 import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
 import retromachines.descriptor.DescriptorTypes;
@@ -72,6 +76,8 @@ import retromachines.support.AnnotationGuard;
  * Constant propagation, the decompiler and {@link W65816DeclaredCall}'s users then know the stack
  * after the call, and the function's references list its callers. An inline call has one size and
  * declares its shared address.
+ * <p>
+ * A call that does not come back ({@code no_return:}, bead grm-1.10.54) ends the flow.
  */
 public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 
@@ -99,11 +105,13 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	 * number (one entry, for number 0, in an inline call). {@code results} has the bytes of the
 	 * result a call leaves on the stack, for the numbers that have one, and
 	 * {@code args} the arguments in the order pushed, for the numbers whose list is known.
-	 * {@code resultTypes} names the result's type, where the descriptor does.
+	 * {@code resultTypes} names the result's type, where the descriptor does, and {@code noReturn}
+	 * has the numbers of the calls that do not come back.
 	 */
 	record SystemCall(long addr, String name, int opcode, Map<Integer, String> names,
 			Map<Integer, Integer> pops, Map<Integer, Integer> results,
-			Map<Integer, String> resultTypes, Map<Integer, List<Argument>> args) {
+			Map<Integer, String> resultTypes, Map<Integer, List<Argument>> args,
+			Set<Integer> noReturn) {
 	}
 
 	/**
@@ -180,7 +188,8 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				JsonObject c = e.getAsJsonObject();
 				if (c.has("pops")) {
 					out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
-						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of(), Map.of(), Map.of()));
+						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of(), Map.of(), Map.of(),
+						Set.of()));
 				}
 			}
 		}
@@ -192,7 +201,15 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
 				"x".equals(c.get("argument").getAsString()) ? LDX_IMMEDIATE : PEA,
 				strings(c, "names"), sizes(c, "pops"), sizes(c, "results"),
-				strings(c, "result_types"), arguments(c)));
+				strings(c, "result_types"), arguments(c), numbers(c, "no_return")));
+		}
+		return out;
+	}
+
+	private static Set<Integer> numbers(JsonObject call, String key) {
+		Set<Integer> out = new HashSet<>();
+		if (call.has(key)) {
+			call.getAsJsonArray(key).forEach(n -> out.add(n.getAsInt()));
 		}
 		return out;
 	}
@@ -280,6 +297,8 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	static int analyze(Program program, Map<Address, SystemCall> calls, AddressSetView set,
 			TaskMonitor monitor, TypeLookup types) throws CancelledException {
 		int named = 0;
+		List<Instruction> last = new ArrayList<>();
+		Set<Function> callers = new LinkedHashSet<>();
 		Listing listing = program.getListing();
 		for (Instruction instr : listing.getInstructions(set, true)) {
 			monitor.checkCancelled();
@@ -305,8 +324,39 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			if (own && call.names().containsKey(number) && call.pops().containsKey(number)) {
 				callFunction(program, instr, call, number, types);
 			}
+			if (own && call.noReturn().contains(number) &&
+				instr.getFallThrough() != null) {
+				last.add(instr);
+				Function caller =
+					program.getFunctionManager().getFunctionContaining(instr.getAddress());
+				if (caller != null) {
+					callers.add(caller);
+				}
+			}
 		}
+		stopAfter(program, last, callers, monitor); // not in the loop: it clears code
 		return named;
+	}
+
+	/**
+	 * Ends the flow at each of {@code calls} and clears what was decoded after it, unless something
+	 * else reaches that. The bytes there may be data: some programs put the message they pass to
+	 * {@code SysFailMgr} right after the call. The call loses its fall-through and gets no flow
+	 * override: that would undo the call override reference, and the other analyses take a call with
+	 * one for a tail call.
+	 */
+	private static void stopAfter(Program program, List<Instruction> calls, Set<Function> callers,
+			TaskMonitor monitor) throws CancelledException {
+		AddressSet clear = new AddressSet();
+		for (Instruction call : calls) {
+			Address after = call.getFallThrough();
+			call.setFallThrough(null);
+			if (PopReturnHelperAnalyzer.clearable(program, after)) {
+				clear.add(after);
+			}
+		}
+		PopReturnHelperAnalyzer.fixBodies(program, callers, monitor);
+		PopReturnHelperAnalyzer.clearFlows(program, clear, monitor);
 	}
 
 	/** The declared call {@code instr} makes by its own bytes, whatever its references say. */
@@ -344,6 +394,9 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			call.resultTypes().getOrDefault(number, ""), call.results().getOrDefault(number, 0),
 			call.args().getOrDefault(number, List.of()), types)) {
 			return;
+		}
+		if (call.noReturn().contains(number)) {
+			program.getFunctionManager().getFunctionAt(target).setNoReturn(true);
 		}
 		for (Reference r : flows) {
 			references.delete(r);

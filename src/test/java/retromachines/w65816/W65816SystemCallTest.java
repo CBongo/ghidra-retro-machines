@@ -25,6 +25,7 @@ import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.reloc.Relocation;
 import ghidra.program.util.SymbolicPropogator;
+import ghidra.program.model.symbol.RefType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AbstractBundledLanguageTest;
@@ -35,8 +36,8 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 	private static final String MAP = """
 		{ "inline_calls": [ { "addr": 14745768, "name": "GSOS", "pops": 0 } ],
 		  "register_calls": [
-		  { "addr": 14745600, "name": "Toolbox", "argument": "x", "names": { "2306": "NewHandle", "3845": "MenuSelect" },
-		    "pops": { "2306": 12, "3845": 6 }, "results": { "3845": 2 },
+		  { "addr": 14745600, "name": "Toolbox", "argument": "x", "names": { "2306": "NewHandle", "3845": "MenuSelect", "5379": "SysFailMgr" },
+		    "no_return": [ 5379 ], "pops": { "2306": 12, "3845": 6, "5379": 6 }, "results": { "3845": 2 },
 		    "stack_args": { "3845": [ { "name": "filter", "size": 4, "kind": "pointer" },
 		      { "name": "flag", "size": 2 } ] } },
 		  { "addr": 14745776, "name": "GSOS", "argument": "stack", "names": { "8208": "OpenGS" },
@@ -129,6 +130,38 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		// The list does not know $FF7F: the call still goes to the dispatcher.
 		assertEquals(at(0xE10000),
 			program.getListing().getInstructionAt(at(0x2000A)).getFlows()[0]);
+	}
+
+	/** The text after the first call was decoded; the second is followed by code that a branch reaches. */
+	@Test
+	public void aCallThatDoesNotReturnEndsTheFlow() throws Exception {
+		// LDX #$1503 / JSL $E10000 / .byte 2,"OK" / RTL
+		ProgramDB text = program("a2 03 15 22 00 00 e1 02 4f 4b 6b", 0x20000);
+		assertNotNull(text.getListing().getInstructionAt(at(0x20007)));
+		name(text);
+		Function dead = callee(text, 0x20003);
+		assertTrue(dead.hasNoReturn());
+		assertNull(text.getListing().getInstructionAt(at(0x20003)).getFallThrough());
+		assertNull(text.getListing().getInstructionAt(at(0x20007)));
+
+		// BCC +7 / LDX #$1503 / JSL $E10000 / RTL
+		ProgramDB code = program("90 07 a2 03 15 22 00 00 e1 6b", 0x20000);
+		name(code);
+		assertNull(code.getListing().getInstructionAt(at(0x20005)).getFallThrough());
+		assertNotNull(code.getListing().getInstructionAt(at(0x20009)));
+		assertEquals("SysFailMgr", callee(code, 0x20005).getName());
+		assertEquals(RefType.CALL_OVERRIDE_UNCONDITIONAL, code.getReferenceManager()
+				.getFlowReferencesFrom(at(0x20005))[0].getReferenceType());
+	}
+
+	/** The way that ends in the system does not count against the one that returns. */
+	@Test
+	public void aRoutineThatMayFailInTheSystemStillProvablyReturns() throws Exception {
+		// BCC +13 / PEA 1 / PEA 2 / PEA 3 / LDX #$1503 / JSL $E10000 / RTL
+		ProgramDB program =
+			program("90 10 f4 01 00 f4 02 00 f4 03 00 a2 03 15 22 00 00 e1 6b", 0x20000);
+		name(program);
+		assertEquals("RTL", W65816ReturnProof.provenReturn(program, at(0x20000)));
 	}
 
 	/** The one function the call at {@code offset} goes to. */

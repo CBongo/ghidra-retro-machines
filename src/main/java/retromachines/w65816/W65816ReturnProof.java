@@ -184,6 +184,9 @@ public final class W65816ReturnProof {
 				depths.push(d - back.bytes());
 				continue;
 			}
+			if (ft.isCall() && i.getFallThrough() == null && endsInSystem(program, i)) {
+				continue; // the program ends here: the other paths decide
+			}
 			if (ft.isCall()) {
 				if (!ft.hasFallthrough()) {
 					// A JMP a CALL_RETURN override made terminal is still a jump: walk on.
@@ -242,6 +245,14 @@ public final class W65816ReturnProof {
 			}
 		}
 		return kind;
+	}
+
+	/** A call to a system function declared not to come back (grm-1.10.54). */
+	private static boolean endsInSystem(Program program, Instruction call) {
+		Address[] flows = call.getFlows();
+		return flows.length == 1 &&
+			W65816DeclaredCall.argumentBytes(program, flows[0]) >= 0 &&
+			program.getFunctionManager().getFunctionAt(flows[0]).hasNoReturn();
 	}
 
 	/**

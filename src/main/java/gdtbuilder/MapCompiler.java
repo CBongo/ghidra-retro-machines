@@ -2742,7 +2742,31 @@ public class MapCompiler {
 			if (!resultTypes.isEmpty()) {
 				e.put("result_types", resultTypes);
 			}
+			if (entry.containsKey("no_return")) {
+				e.put("no_return", numbersOf(entry.get("no_return"), names, ctx));
+			}
 			out.add(e);
+		}
+		return out;
+	}
+
+	/** The numbers of the calls that {@code no_return:} lists by their names in the enum. */
+	private static List<Integer> numbersOf(Object raw, Map<String, Object> names, String ctx) {
+		if (!(raw instanceof List<?> list) || list.isEmpty()) {
+			throw new IllegalArgumentException(ctx + ": 'no_return:' must be a non-empty list");
+		}
+		List<Integer> out = new ArrayList<>();
+		for (Object name : list) {
+			int before = out.size();
+			names.forEach((number, n) -> {
+				if (n.equals(String.valueOf(name))) {
+					out.add(Integer.valueOf(number));
+				}
+			});
+			if (out.size() == before) {
+				throw new IllegalArgumentException(
+					ctx + ": 'no_return:' name '" + name + "' is not in the enum");
+			}
 		}
 		return out;
 	}

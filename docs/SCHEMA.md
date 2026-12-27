@@ -1049,6 +1049,9 @@ register_calls:
   one to the shared address, so the function's references are its callers. The function's stack purge is
   the arguments and the `JSL`'s 3 bytes. Constant propagation, the decompiler, `W65816ReturnProof` and the
   D and DBR analyzers read it from there (`W65816DeclaredCall`).
+- `no_return:` on the entry (bead `grm-1.10.54`) lists the calls that do not come back, by their names in
+  the enum: `no_return: [SysFailMgr]`. The function is marked no-return, the flow ends at the call, and
+  what was decoded after it is cleared unless something else reaches it.
 - The data at each call takes the declared types too (bead `grm-1.10.53`): `W65816CallDataAnalyzer` types
   what a constant address points to and names it after the argument, and makes a function at a
   `ToolProc *`; `W65816CallVariablesAnalyzer` does variables passed by value or given a result. Only

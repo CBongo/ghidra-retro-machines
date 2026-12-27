@@ -132,7 +132,7 @@ inline_calls:
 # arguments off the stack: the enum's source lists them for each number, with their types, which
 # generated/apple2gs-toolbox-types.yaml declares (grm-1.10.16, grm-1.10.52).
 register_calls:
-  - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }
+  - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall, no_return: [SysFailMgr] }
   - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }
 
 symbols:
