@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -51,6 +50,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.dataflow.CpuRegs;
 import retromachines.dataflow.PcodeShapes;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816WidthEffects;
 /**
  * Recognizes a RAM callback table, the 65816 task scheduler (grm-9nxj.65): code registers a
@@ -427,7 +427,7 @@ public class W65816CallbackTableAnalyzer extends AbstractAnalyzer {
 				}
 				if (listing.getInstructionAt(cb) != null &&
 					program.getFunctionManager().getFunctionAt(cb) == null) {
-					new CreateFunctionCmd(cb).applyTo(program, monitor);
+					FunctionCreator.create(program, cb, monitor);
 				}
 				callbacks.add(cb);
 				fresh.add(cb);

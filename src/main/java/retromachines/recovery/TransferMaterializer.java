@@ -16,7 +16,6 @@
 package retromachines.recovery;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.framework.store.LockException;
 import ghidra.program.model.address.Address;
@@ -44,6 +43,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.descriptor.DescriptorCopyHintAnalyzer;
 import retromachines.flow.MosOperands;
+import retromachines.support.FunctionCreator;
 /**
  * Turns a recovered {@link TransferSpec} into real bytes in the Program -- the single,
  * front-end-agnostic materializer shared by the auto copy-loop recognizer
@@ -472,7 +472,7 @@ final class TransferMaterializer {
 		}
 		if (spec.makeFunction() && listing.getInstructionAt(entry) != null &&
 			program.getFunctionManager().getFunctionAt(entry) == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 		}
 	}
 

@@ -19,7 +19,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -41,6 +40,7 @@ import retromachines.descriptor.DescriptorHints;
 import retromachines.dispatch.IndirectJumpConstantPointer;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Marks the interrupt handlers an Atari program installs as code (bead grm-1.11.24). The OS jumps to
@@ -179,7 +179,7 @@ public class AtariInterruptAnalyzer extends AbstractAnalyzer {
 		label(program, v, entry, log);
 		program.getSymbolTable().addExternalEntryPoint(entry);
 		if (program.getFunctionManager().getFunctionAt(entry) == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 		}
 		AnalyzerCommentRecord.set(program, entry, CommentType.PRE,
 			String.format("%s handler: vector $%04X is set at %s (grm-1.11.24)", v, v.address,

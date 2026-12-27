@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.plugin.core.clear.ClearFlowAndRepairCmd;
 import ghidra.app.services.AbstractAnalyzer;
@@ -52,6 +51,7 @@ import retromachines.flow.EntryReferences;
 import retromachines.dispatch.InlineJumpTableDispatchAnalyzer;
 import retromachines.dispatch.JumpTableArrays;
 import retromachines.dispatch.TableScorer;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816WidthEffects;
 /**
  * Resolves the 65816 inline jump table (grm-gipk.46), the {@code JSL} port of
@@ -321,15 +321,15 @@ public class W65816InlineJumpTableAnalyzer extends AbstractAnalyzer {
 			TaskMonitor monitor) throws CancelledException {
 		Listing listing = program.getListing();
 		if (program.getFunctionManager().getFunctionAt(dispatcher) == null) {
-			new CreateFunctionCmd(dispatcher).applyTo(program, monitor);
+			FunctionCreator.create(program, dispatcher, monitor);
 		}
 		FlowType flowType = jsl.getFlowType();
 		if (flowType.hasFallthrough()) {
 			jsl.setFlowOverride(FlowOverride.CALL_RETURN);
 		}
 		Address tableEnd = table.add((long) stride * entries.size() - 1);
-		AutoAnalysisManager analysisManager = AutoAnalysisManager.getAnalysisManager(program);
-		AddressSet protectedSet = new AddressSet(analysisManager.getProtectedLocations());
+		AddressSet protectedSet = new AddressSet(
+			AutoAnalysisManager.getAnalysisManager(program).getProtectedLocations());
 		new ClearFlowAndRepairCmd(new AddressSet(table, tableEnd), protectedSet, true, false, true)
 				.applyTo(program, monitor);
 		boolean laid = stride == 3 ? JumpTableArrays.layLongs(program, table, entries)
@@ -351,7 +351,7 @@ public class W65816InlineJumpTableAnalyzer extends AbstractAnalyzer {
 			if (existing == null) {
 				W65816JumpTableAnalyzer.stampAndDisassemble(this, program, t, ctx, monitor);
 			}
-			analysisManager.createFunction(t, false);
+			FunctionCreator.schedule(program, t);
 		}
 		return unique.size();
 	}

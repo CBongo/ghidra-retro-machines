@@ -83,6 +83,7 @@ import retromachines.flow.MosOperands;
 import retromachines.dataflow.PcodeShapes;
 import retromachines.dispatch.TableScorer;
 import retromachines.dispatch.TwoLevelPointerDispatchAnalyzer;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816DirectPageAnalyzer;
 import retromachines.w65816.W65816Shapes;
 import retromachines.w65816.W65816WidthAnalyzer;
@@ -358,7 +359,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				if ((call || dispatch.callLike()) &&
 					program.getFunctionManager().getFunctionAt(t) == null &&
 					listing.getInstructionAt(t) != null) {
-					new CreateFunctionCmd(t).applyTo(program, monitor);
+					FunctionCreator.create(program, t, monitor);
 				}
 			}
 			tables.computeIfAbsent(laid, t -> new LinkedHashSet<>()).add(jumpAddr);
@@ -981,7 +982,7 @@ public class W65816JumpTableAnalyzer extends AbstractAnalyzer {
 				}
 				if (listing.getInstructionAt(entry) != null &&
 					program.getFunctionManager().getFunctionAt(entry) == null) {
-					new CreateFunctionCmd(entry).applyTo(program, monitor);
+					FunctionCreator.create(program, entry, monitor);
 				}
 			}
 			AnalyzerLog.info(this, "table " + table + " shortened from " + n + " to " + keep +

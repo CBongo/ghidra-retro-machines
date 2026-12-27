@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -27,6 +26,7 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Makes a function of each routine that a relocated program installs as a hook (bead grm-1.10.50).
@@ -106,7 +106,7 @@ public class W65816InstalledHookAnalyzer extends AbstractAnalyzer {
 		if (program.getListing().getInstructionAt(at) == null) {
 			new DisassembleCommand(at, null, true).applyTo(program, monitor);
 		}
-		return new CreateFunctionCmd(at).applyTo(program, monitor);
+		return FunctionCreator.create(program, at, monitor);
 	}
 
 	/** The routines whose two halves are stored one byte apart by code in {@code set}. */

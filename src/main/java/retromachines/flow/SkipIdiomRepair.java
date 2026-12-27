@@ -23,7 +23,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.PseudoDisassembler;
 import ghidra.app.util.PseudoInstruction;
 import ghidra.program.disassemble.Disassembler;
@@ -41,6 +40,8 @@ import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.task.TaskMonitor;
+
+import retromachines.support.FunctionCreator;
 
 /**
  * The 6502 "skip" idiom (BIT-skip / skip2 / skipword) recognizer and repair (beads grm-pfp,
@@ -292,7 +293,7 @@ public final class SkipIdiomRepair {
 			listing.getFunctionAt(c.entry()) == null) {
 			// Nothing falls into a recovered offcut entry; left as a loose instruction it
 			// belongs to no function body, so no dataflow pass would evaluate it.
-			new CreateFunctionCmd(c.entry()).applyTo(program, monitor);
+			FunctionCreator.create(program, c.entry(), monitor);
 		}
 		out.accept("SKIPFIX applied " + c.carrier().getMinAddress() + " len=" + length +
 			" entry=" + c.entry());

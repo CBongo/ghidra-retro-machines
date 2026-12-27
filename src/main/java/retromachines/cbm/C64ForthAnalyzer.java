@@ -25,7 +25,6 @@ import java.util.Set;
 import com.google.gson.JsonObject;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -52,6 +51,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnnotationGuard;
+import retromachines.support.FunctionCreator;
 /**
  * Presents an indirect-threaded Forth layer in the listing (bead grm-arbi.2). Entirely driven by
  * a {@link ForthConfig}; without one it does nothing. The config is the program's C64 game
@@ -474,7 +474,7 @@ public class C64ForthAnalyzer extends AbstractAnalyzer {
 						monitor);
 				}
 				if (listing.getFunctionAt(a) == null && listing.getInstructionAt(a) != null) {
-					new CreateFunctionCmd(a).applyTo(program, monitor);
+					FunctionCreator.create(program, a, monitor);
 				}
 			}
 		}

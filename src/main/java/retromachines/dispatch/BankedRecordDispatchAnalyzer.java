@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.Analyzer;
 import ghidra.app.services.AnalysisPriority;
@@ -50,6 +49,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.w65816.W65816WidthEffects;
 import retromachines.banking.BankContext;
 import retromachines.banking.FarCallTrampolineAnalyzer;
+import retromachines.support.FunctionCreator;
 /**
  * Places the targets of a bank-qualified record dispatch (grm-gipk.45; logic, idiom, bounds and
  * declines in {@link BankedRecordDispatch}): a {@code JMP (P)} whose pointer and bank come from
@@ -177,7 +177,6 @@ public class BankedRecordDispatchAnalyzer extends AbstractAnalyzer {
 			siteContext = programContext.getFlowValue(
 				programContext.getRegisterValue(baseContextRegister, jmp.getMinAddress()));
 		}
-		AutoAnalysisManager analysisManager = AutoAnalysisManager.getAnalysisManager(program);
 		List<Address> targets = new ArrayList<>(BankedRecordDispatch.targets(r.records()));
 		for (Address t : targets) {
 			monitor.checkCancelled();
@@ -195,7 +194,7 @@ public class BankedRecordDispatchAnalyzer extends AbstractAnalyzer {
 				InlineJumpTableDispatchAnalyzer.followDroppedFlows(program, listing,
 					cmd.getDisassembledAddressSet(), monitor);
 			}
-			analysisManager.createFunction(t, false);
+			FunctionCreator.schedule(program, t);
 		}
 		Function owner = program.getFunctionManager().getFunctionContaining(jmp.getMinAddress());
 		if (owner != null) {

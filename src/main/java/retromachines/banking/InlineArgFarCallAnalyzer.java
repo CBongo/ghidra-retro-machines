@@ -28,7 +28,6 @@ import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -70,6 +69,7 @@ import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Places the target of an INLINE-ARGUMENT far call (bead grm-m95.1): a {@code JSR thunk} followed
@@ -358,7 +358,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 		if (jsr == null || !MosOperands.isJsr(jsr)) {
 			return null;
 		}
-		AutoAnalysisManager.getAnalysisManager(program).createFunction(member, false);
+		FunctionCreator.schedule(program, member);
 		program.getBookmarkManager().setBookmark(member, BookmarkType.NOTE, RUN_CATEGORY,
 			"stub of an inline-argument far-call run, seeded from the run (no static caller)");
 		return jsr;
@@ -713,7 +713,7 @@ public class InlineArgFarCallAnalyzer extends AbstractAnalyzer {
 			if (listing.getInstructionAt(target) == null) {
 				AddressSet one = new AddressSet(target, target);
 				new DisassembleCommand(one, null, true).applyTo(program);
-				AutoAnalysisManager.getAnalysisManager(program).createFunction(target, false);
+				FunctionCreator.schedule(program, target);
 				zp.entries++;
 			}
 		}

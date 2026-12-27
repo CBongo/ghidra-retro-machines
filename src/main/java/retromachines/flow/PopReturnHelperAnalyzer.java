@@ -57,6 +57,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816ReturnProof;
 import retromachines.w65816.W65816WidthEffects;
 /**
@@ -185,7 +186,7 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 			TaskMonitor monitor) {
 		Function function = program.getFunctionManager().getFunctionAt(entry);
 		if (function == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 			function = program.getFunctionManager().getFunctionAt(entry);
 		}
 		if (function != null && !function.isThunk() && function.hasNoReturn()) {

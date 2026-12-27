@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -50,6 +49,7 @@ import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Gives a call through a cartridge's far-call routine the routine in the other ROM page as its target
@@ -167,7 +167,7 @@ public class TiFarCallAnalyzer extends AbstractAnalyzer {
 			}
 			if (listing.getInstructionAt(start) != null &&
 				program.getFunctionManager().getFunctionAt(start) == null) {
-				new CreateFunctionCmd(start).applyTo(program, monitor);
+				FunctionCreator.create(program, start, monitor);
 			}
 		}
 		if (moved > 0) {

@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -61,6 +60,7 @@ import retromachines.dataflow.CellValueSet;
 import retromachines.flow.FlowEdges;
 import retromachines.dataflow.IndexGuardRecovery;
 import retromachines.dataflow.PartialByte;
+import retromachines.support.FunctionCreator;
 /**
  * Follows a SPLIT dispatch: a jump table whose load lives in the caller and whose
  * {@code JMP (P)} lives in a shared stub the caller calls (bead grm-3er5).
@@ -2205,7 +2205,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			}
 			new DisassembleCommand(new AddressSet(target), null, true).applyTo(program);
 		}
-		AutoAnalysisManager.getAnalysisManager(program).createFunction(target, false);
+		FunctionCreator.schedule(program, target);
 		return true;
 	}
 }

@@ -3,7 +3,7 @@ REALROM program w_kotr.sfc
 REALROM sha256 fb601ead645edce139b0483d3155b4e3d7ab245bf87a3a66cb88c0a617c0a526
 REALROM language 65816:LE:24:retro
 REALROM instrs 73961
-REALROM functions 2497
+REALROM functions 2499
 REALROM ctx E0M0X0 46280
 REALROM ctx E0M1X0 27327
 REALROM ctx E0M1X1 352
@@ -80,7 +80,7 @@ REALROM widthconflict.return 80c17e -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d228 -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d3be -> 809201 returns=M1 continuation=M0X0
 REALROM widthconflict.return 80d436 -> 809201 returns=M1 continuation=M0X0
-REALROM exitwidth functions=2497 returnsAtOtherWidth=370
+REALROM exitwidth functions=2499 returnsAtOtherWidth=370
 REALROM exitwidth 008218 entry=M1X0 exits=M0X0
 REALROM exitwidth 008235 entry=M1X0 exits=M0X0
 REALROM exitwidth 008249 entry=M1X0 exits=M0X0

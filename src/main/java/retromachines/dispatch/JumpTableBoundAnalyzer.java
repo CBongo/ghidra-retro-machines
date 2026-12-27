@@ -88,6 +88,7 @@ import retromachines.banking.CrossBankTable;
 import retromachines.flow.DecidedBranchAnalyzer;
 import retromachines.dataflow.IndexGuardRecovery;
 import retromachines.dataflow.LeadingShadow;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816WidthEffects;
 /**
  * Bounds decompiler-recovered jump tables by their own lowest target (grm-eyn), running BEFORE
@@ -2420,7 +2421,7 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			program.getFunctionManager().getFunctionAt(entry) != null) {
 			return null;
 		}
-		new CreateFunctionCmd(entry).applyTo(program, monitor);
+		FunctionCreator.create(program, entry, monitor);
 		Function restored = program.getFunctionManager().getFunctionAt(entry);
 		if (restored == null) {
 			return null;

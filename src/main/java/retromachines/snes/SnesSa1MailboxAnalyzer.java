@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -47,6 +46,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.dataflow.CpuRegs;
 import retromachines.dataflow.PcodeShapes;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816TrackedDbr;
 /**
  * Seeds the routines the main CPU hands to the SA-1 through a mailbox (bead grm-9nxj.81). The
@@ -372,7 +372,7 @@ public class SnesSa1MailboxAnalyzer extends AbstractAnalyzer {
 			new DisassembleCommand(entry, null, true).applyTo(program, monitor);
 		}
 		if (program.getFunctionManager().getFunctionAt(entry) == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 		}
 		AnalyzerCommentRecord.set(program, entry, CommentType.PRE,
 			String.format("SA-1 mailbox routine: posted to $%04X at %s, run by the dispatch at " +

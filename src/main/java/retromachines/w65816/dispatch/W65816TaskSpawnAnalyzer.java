@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -50,6 +49,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.dataflow.CpuRegs;
 import retromachines.dataflow.PcodeShapes;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816Shapes;
 import retromachines.w65816.W65816WidthEffects;
 /**
@@ -397,7 +397,7 @@ public class W65816TaskSpawnAnalyzer extends AbstractAnalyzer {
 			}
 			if (listing.getInstructionAt(t) != null &&
 				program.getFunctionManager().getFunctionAt(t) == null) {
-				new CreateFunctionCmd(t).applyTo(program, monitor);
+				FunctionCreator.create(program, t, monitor);
 			}
 			fresh.add(t);
 			added++;

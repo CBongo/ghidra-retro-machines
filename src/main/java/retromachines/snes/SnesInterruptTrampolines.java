@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.CommentType;
@@ -33,6 +32,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.descriptor.DescriptorHints;
+import retromachines.support.FunctionCreator;
 /**
  * Seeds the NMI/IRQ handlers a SNES game reaches only through a RAM trampoline (bead
  * grm-9nxj.5.6), as recovered by {@link SnesTrampolineScanner}.
@@ -79,7 +79,7 @@ final class SnesInterruptTrampolines {
 			}
 			new DisassembleCommand(entry, null, true).applyTo(program, TaskMonitor.DUMMY);
 			if (program.getFunctionManager().getFunctionAt(entry) == null) {
-				new CreateFunctionCmd(entry).applyTo(program, TaskMonitor.DUMMY);
+				FunctionCreator.create(program, entry, TaskMonitor.DUMMY);
 			}
 			AnalyzerCommentRecord.set(program, entry, CommentType.PRE,
 				String.format("%s handler, recovered from the constant stores the boot code makes " +

@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.plugin.core.clear.ClearFlowAndRepairCmd;
 import ghidra.app.services.AbstractAnalyzer;
@@ -55,6 +54,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.flow.DecidedBranchAnalyzer;
 import retromachines.flow.MosOperands;
 import retromachines.flow.PopReturnHelperAnalyzer;
+import retromachines.support.FunctionCreator;
 /**
  * Resolves the "JSR inline jump table" / SMB "JumpEngine" idiom (grm-j2kl): a subroutine that
  * pops its own return address and dispatches through a word table laid out immediately after the
@@ -226,7 +226,7 @@ public class InlineJumpTableDispatchAnalyzer extends AbstractAnalyzer {
 	private void applyCallSite(Program program, Listing listing, Instruction jsr, Address dispatcher,
 			List<Address> entries, TaskMonitor monitor, MessageLog log) throws CancelledException {
 		if (program.getFunctionManager().getFunctionAt(dispatcher) == null) {
-			new CreateFunctionCmd(dispatcher).applyTo(program, monitor);
+			FunctionCreator.create(program, dispatcher, monitor);
 		}
 
 		FlowType flowType = jsr.getFlowType();
@@ -236,8 +236,8 @@ public class InlineJumpTableDispatchAnalyzer extends AbstractAnalyzer {
 
 		Address tableStart = jsr.getMinAddress().add(jsr.getLength());
 		Address tableEnd = tableStart.add(2L * entries.size() - 1);
-		AutoAnalysisManager analysisManager = AutoAnalysisManager.getAnalysisManager(program);
-		AddressSet protectedSet = new AddressSet(analysisManager.getProtectedLocations());
+		AddressSet protectedSet = new AddressSet(
+			AutoAnalysisManager.getAnalysisManager(program).getProtectedLocations());
 		AddressSet clearSet = new AddressSet(tableStart, tableEnd);
 		// Repair whatever Ghidra's straight-line disassembly already laid down over the table
 		// (and anything that flowed from that garbage), the same mechanism stock
@@ -302,7 +302,7 @@ public class InlineJumpTableDispatchAnalyzer extends AbstractAnalyzer {
 				disCmd.applyTo(program);
 				followDroppedFlows(program, listing, disCmd.getDisassembledAddressSet(), monitor);
 			}
-			analysisManager.createFunction(target, false);
+			FunctionCreator.schedule(program, target);
 		}
 	}
 

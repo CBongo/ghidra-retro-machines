@@ -23,7 +23,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -43,6 +42,7 @@ import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.recovery.CopyLoopAnalyzer;
 import retromachines.recovery.RunFromElsewhere;
+import retromachines.support.FunctionCreator;
 /**
  * Tier A of run-from-elsewhere recovery (grm-1.7.1.2): materializes the boot copies a machine
  * descriptor <em>declares</em>, rather than the ones a recognizer can see.
@@ -326,7 +326,7 @@ public class DescriptorCopyHintAnalyzer extends AbstractAnalyzer {
 		}
 		if (function && program.getListing().getInstructionAt(entry) != null &&
 			program.getFunctionManager().getFunctionAt(entry) == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 		}
 		return true;
 	}

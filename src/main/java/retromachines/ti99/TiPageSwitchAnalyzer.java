@@ -22,7 +22,6 @@ import java.util.Set;
 import java.util.function.IntUnaryOperator;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.plugin.core.clear.ClearFlowAndRepairCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
@@ -50,6 +49,7 @@ import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Goes on in the right ROM page after code that switches the page it is in (bead grm-1.12.10): in Dig
@@ -158,7 +158,7 @@ public class TiPageSwitchAnalyzer extends AbstractAnalyzer {
 			}
 			if (listing.getInstructionAt(start) != null &&
 				program.getFunctionManager().getFunctionAt(start) == null) {
-				new CreateFunctionCmd(start).applyTo(program, monitor);
+				FunctionCreator.create(program, start, monitor);
 			}
 		}
 		if (!starts.isEmpty()) {

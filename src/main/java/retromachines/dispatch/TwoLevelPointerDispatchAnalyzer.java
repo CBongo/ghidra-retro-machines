@@ -20,7 +20,6 @@ import java.util.Collection;
 import java.util.List;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.Analyzer;
@@ -49,6 +48,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 /**
  * Resolves the two-level zero-page pointer dispatch (grm-gipk.23): an outer word table, indexed
  * by an object type, of pointers to per-type handler word tables, read into one zero-page pointer
@@ -174,7 +174,6 @@ public class TwoLevelPointerDispatchAnalyzer extends AbstractAnalyzer {
 			siteContext = programContext.getFlowValue(
 				programContext.getRegisterValue(baseContextRegister, jmp.getMinAddress()));
 		}
-		AutoAnalysisManager analysisManager = AutoAnalysisManager.getAnalysisManager(program);
 		int handlers = 0;
 		for (Address h : r.handlers()) {
 			monitor.checkCancelled();
@@ -193,7 +192,7 @@ public class TwoLevelPointerDispatchAnalyzer extends AbstractAnalyzer {
 				InlineJumpTableDispatchAnalyzer.followDroppedFlows(program, listing,
 					cmd.getDisassembledAddressSet(), monitor);
 			}
-			analysisManager.createFunction(h, false);
+			FunctionCreator.schedule(program, h);
 		}
 		// grm-gipk.24: the switch override, now if a function already holds the JMP, else the
 		// relocator writes it when one is created (see the class javadoc).

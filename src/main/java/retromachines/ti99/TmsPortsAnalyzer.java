@@ -29,7 +29,6 @@ import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -57,6 +56,7 @@ import retromachines.descriptor.DescriptorResources;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Says what constant accesses to the TI-99/4A's ports do (bead grm-1.12.13), in a comment at the end
@@ -173,7 +173,7 @@ public class TmsPortsAnalyzer extends AbstractAnalyzer {
 		}
 		program.getSymbolTable().addExternalEntryPoint(entry);
 		if (program.getFunctionManager().getFunctionAt(entry) == null) {
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 		}
 		Symbol had = program.getSymbolTable().getPrimarySymbol(entry);
 		if (had == null || had.getSource() == SourceType.DEFAULT) {

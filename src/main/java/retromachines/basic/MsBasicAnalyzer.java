@@ -27,7 +27,6 @@ import java.util.function.IntFunction;
 
 import com.google.gson.JsonObject;
 
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -63,6 +62,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.support.AnnotationGuard;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.support.FunctionCreator;
 /**
  * Recognizes a program in a descriptor-declared Microsoft BASIC dialect, walks the
  * line-link chain ({@link MsBasicWalker}), types the link/line-number words, writes a
@@ -636,7 +636,7 @@ public class MsBasicAnalyzer extends AbstractAnalyzer {
 				program.getSymbolTable().createLabel(entry,
 					keyword.toLowerCase(Locale.ROOT) + "_entry", SourceType.IMPORTED);
 			}
-			new CreateFunctionCmd(entry).applyTo(program, monitor);
+			FunctionCreator.create(program, entry, monitor);
 			AnalyzerCommentRecord.set(program, entry, CommentType.PLATE,
 				keyword + " target from BASIC line " + lineNumber);
 		}

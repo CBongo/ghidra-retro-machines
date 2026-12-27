@@ -54,6 +54,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
 import retromachines.descriptor.DescriptorHints;
+import retromachines.support.FunctionCreator;
 import retromachines.w65816.dispatch.W65816NoReturnProof;
 /**
  * Keeps 65816 code after a call decoded at the width the callee really leaves (bead
@@ -244,7 +245,7 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 				program.getFunctionManager().removeFunction(target);
 			}
 			reDecode(program, callers.get(0).getMinAddress(), target, r.getValue(), monitor);
-			new CreateFunctionCmd(target).applyTo(program, monitor);
+			FunctionCreator.create(program, target, monitor);
 			AnalyzerCommentRecord.set(program, target, CommentType.EOL,
 				"65816 width " + describe(r.getValue()) + " on entry: every caller passes it");
 			repaired.record(target);
@@ -505,9 +506,8 @@ public class W65816WidthAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "interrupt handler " + entry + " re-decoded at the ambient " +
 				"width " + describe(want));
 			reDecode(program, entry, entry, want, monitor);
-			CreateFunctionCmd create = new CreateFunctionCmd(name, entry, null,
-				source == null ? SourceType.ANALYSIS : source);
-			create.applyTo(program, monitor);
+			FunctionCreator.create(program, name, entry,
+				source == null ? SourceType.ANALYSIS : source, monitor);
 			AnalyzerCommentRecord.set(program, entry, CommentType.EOL,
 				"65816 width " + describe(want) + " on entry: inferred, the width most of the " +
 					"program runs at (an interrupt keeps the interrupted code's M/X)");

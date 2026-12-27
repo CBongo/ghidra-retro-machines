@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.function.IntBinaryOperator;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -51,6 +50,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Continues disassembly past the argument words that follow a {@code BL} or {@code BLWP} (bead
@@ -255,7 +255,7 @@ public class TmsInlineWordsAnalyzer extends AbstractAnalyzer {
 		}
 		if (program.getFunctionManager().getFunctionAt(target) == null &&
 			program.getListing().getInstructionAt(target) != null) {
-			new CreateFunctionCmd(target).applyTo(program, monitor);
+			FunctionCreator.create(program, target, monitor);
 		}
 	}
 

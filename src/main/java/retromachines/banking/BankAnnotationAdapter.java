@@ -30,7 +30,6 @@ import java.util.TreeSet;
 import com.google.gson.JsonObject;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.framework.options.Options;
 import ghidra.program.model.address.Address;
@@ -92,6 +91,7 @@ import retromachines.recovery.RecoveredBlockNames;
 import retromachines.dispatch.SelectRows;
 import retromachines.dispatch.SplitDispatchTableAnalyzer;
 import retromachines.dispatch.SwitchSiteHints;
+import retromachines.support.FunctionCreator;
 /**
  * The Ghidra mutation/annotation adapter for {@code BoardBankAnalyzer}'s completed dataflow:
  * EOL comment annotation of resolved bank-switch sites, function-level bank-state summaries
@@ -2911,7 +2911,7 @@ public final class BankAnnotationAdapter {
 				}
 				if (listing.getInstructionAt(overlayTarget) != null &&
 					program.getFunctionManager().getFunctionAt(overlayTarget) == null) {
-					new CreateFunctionCmd(overlayTarget).applyTo(program, monitor);
+					FunctionCreator.create(program, overlayTarget, monitor);
 				}
 			}
 
@@ -2924,7 +2924,7 @@ public final class BankAnnotationAdapter {
 					}
 					if (listing.getInstructionAt(target) != null &&
 						program.getFunctionManager().getFunctionAt(target) == null) {
-						new CreateFunctionCmd(target).applyTo(program, monitor);
+						FunctionCreator.create(program, target, monitor);
 					}
 				}
 				else {
@@ -3040,7 +3040,7 @@ public final class BankAnnotationAdapter {
 			if (refType.isCall() &&
 				program.getListing().getInstructionAt(overlayAddr) != null &&
 				program.getFunctionManager().getFunctionAt(overlayAddr) == null) {
-				new CreateFunctionCmd(overlayAddr).applyTo(program, monitor);
+				FunctionCreator.create(program, overlayAddr, monitor);
 			}
 		}
 		return 1;

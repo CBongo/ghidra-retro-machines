@@ -25,7 +25,6 @@ import java.util.Set;
 import java.util.function.IntPredicate;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSpace;
@@ -39,6 +38,8 @@ import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
+
+import retromachines.support.FunctionCreator;
 
 /**
  * Applies {@link FarCallStubRun} to a program (bead grm-m06g): finds the far-call stubs of the
@@ -124,7 +125,6 @@ final class FarCallStubRunSeeder {
 			return 0;
 		}
 		int seeded = 0;
-		AutoAnalysisManager mgr = AutoAnalysisManager.getAnalysisManager(program);
 		for (FarCallStubRun.Region region : FarCallStubRun.regions(stubs,
 			load -> listing.getInstructionAt(space.getAddress(load)) != null)) {
 			for (FarCallStubRun.Stub stub : region.stubs()) {
@@ -138,7 +138,7 @@ final class FarCallStubRunSeeder {
 				if (listing.getInstructionAt(entry) == null) {
 					continue;
 				}
-				mgr.createFunction(entry, false);
+				FunctionCreator.schedule(program, entry);
 				program.getBookmarkManager().setBookmark(entry, BookmarkType.NOTE,
 					BOOKMARK_CATEGORY, "far-call stub of a run (bank $" +
 						Integer.toHexString(stub.bank()) + ", slot $" +

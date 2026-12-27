@@ -39,6 +39,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Gives code that is in no function to the function that jumps to it, and makes a function of code that
@@ -91,7 +92,7 @@ public class TmsFunctionBodiesAnalyzer extends AbstractAnalyzer {
 					continue; // came with another one
 				}
 				if (isCalled(program, at)) {
-					if (new CreateFunctionCmd(at).applyTo(program, monitor)) {
+					if (FunctionCreator.create(program, at, monitor)) {
 						made++;
 						step++;
 					}

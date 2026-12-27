@@ -18,7 +18,6 @@ package retromachines.cbm;
 import java.io.ByteArrayInputStream;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -52,6 +51,7 @@ import retromachines.recovery.RecognizedDecryptor;
 import retromachines.recovery.RecoveredBlockNames;
 import retromachines.recovery.RecoveryResult;
 import retromachines.dataflow.StopConditions;
+import retromachines.support.FunctionCreator;
 /**
  * Recovers decrypt-on-the-fly self-modifying code: 6502 loops that EOR a range of bytes
  * in place at runtime and then execute it (grm-1.7.2). A static listing of the encrypted
@@ -456,7 +456,7 @@ public class C64DecryptLoopAnalyzer extends AbstractAnalyzer {
 			new DisassembleCommand(overlayStart, null, true).applyTo(program, monitor);
 			if (program.getListing().getInstructionAt(overlayStart) != null &&
 				program.getFunctionManager().getFunctionAt(overlayStart) == null) {
-				new CreateFunctionCmd(overlayStart).applyTo(program, monitor);
+				FunctionCreator.create(program, overlayStart, monitor);
 			}
 		}
 		// The range can start with a rewritten loop operand rather than code (grm-430b): also
@@ -467,7 +467,7 @@ public class C64DecryptLoopAnalyzer extends AbstractAnalyzer {
 				new DisassembleCommand(ce, null, true).applyTo(program, monitor);
 				if (program.getListing().getInstructionAt(ce) != null &&
 					program.getFunctionManager().getFunctionAt(ce) == null) {
-					new CreateFunctionCmd(ce).applyTo(program, monitor);
+					FunctionCreator.create(program, ce, monitor);
 				}
 			}
 		}

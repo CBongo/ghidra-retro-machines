@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -44,6 +43,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Applies a game descriptor's {@code pointer_tables} hint (bead grm-hb6.29): each entry names a
@@ -192,7 +192,7 @@ public class PointerTableAnalyzer extends AbstractAnalyzer {
 		}
 		if (listing.getInstructionAt(target) != null &&
 			program.getFunctionManager().getFunctionAt(target) == null) {
-			new CreateFunctionCmd(target).applyTo(program, monitor);
+			FunctionCreator.create(program, target, monitor);
 		}
 	}
 

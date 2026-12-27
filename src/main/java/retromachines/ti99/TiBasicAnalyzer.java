@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -51,6 +50,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Lists a program in TI BASIC or Extended BASIC and marks the machine code that it starts with CALL
@@ -200,7 +200,7 @@ public class TiBasicAnalyzer extends AbstractAnalyzer {
 			label(at, link.name() == null ? "interrupt_routine" : "link_" + link.name().trim());
 			program.getSymbolTable().addExternalEntryPoint(at);
 			new DisassembleCommand(at, null, true).applyTo(program, monitor);
-			new CreateFunctionCmd(at).applyTo(program, monitor);
+			FunctionCreator.create(program, at, monitor);
 			AnalyzerCommentRecord.set(program, at, CommentType.PLATE, "Started by " + who);
 		}
 

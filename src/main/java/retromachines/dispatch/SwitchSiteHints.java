@@ -25,7 +25,6 @@ import java.util.Set;
 
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
@@ -40,6 +39,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.banking.BankDataflowEngine;
 import retromachines.banking.BankingHintKind;
 import retromachines.descriptor.DescriptorApply;
+import retromachines.support.FunctionCreator;
 /**
  * Per-game {@code banking.switch_sites} SITE hints (bead grm-hb6.4): "there is a bank-switch
  * store at this address", for the case automation cannot see (the store sits in bytes no flow
@@ -51,7 +51,7 @@ import retromachines.descriptor.DescriptorApply;
  * <ol>
  * <li>{@link #materialize} makes the address analyzable -- disassembles it if no instruction is
  * present and, for {@code entry: true}, creates a function there -- using the same
- * {@code DisassembleCommand}/{@code CreateFunctionCmd} idiom cross-bank flow targets use;</li>
+ * {@code DisassembleCommand}/{@link FunctionCreator} idiom cross-bank flow targets use;</li>
  * <li>{@link #seedAddresses} hands the address to {@link BankDataflowEngine}, which adds it to
  * the same fallback seed set as unreached function entries. The site's own
  * {@code computeSwitch} then decides: a hint at an address that is not a switch store annotates
@@ -179,7 +179,7 @@ public final class SwitchSiteHints {
 				}
 			}
 			if (site.entry() && program.getFunctionManager().getFunctionAt(addr) == null) {
-				new CreateFunctionCmd(addr).applyTo(program, monitor);
+				FunctionCreator.create(program, addr, monitor);
 			}
 			String note = "switch-site hint from game descriptor " + source + ": " +
 				site.provenance() + (site.comment() == null ? "" : " (" + site.comment() + ")");

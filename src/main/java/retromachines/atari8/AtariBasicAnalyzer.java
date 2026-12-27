@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.util.List;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -47,6 +46,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.data.AtasciiStringDataType;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Lists a SAVEd Atari BASIC program and marks the machine code it calls with USR (bead grm-1.11.9).
@@ -215,7 +215,7 @@ public class AtariBasicAnalyzer extends AbstractAnalyzer {
 			label(at, name);
 			program.getSymbolTable().addExternalEntryPoint(at);
 			new DisassembleCommand(at, null, true).applyTo(program, monitor);
-			new CreateFunctionCmd(at).applyTo(program, monitor);
+			FunctionCreator.create(program, at, monitor);
 			AnalyzerCommentRecord.set(program, at, CommentType.PLATE, text);
 		}
 

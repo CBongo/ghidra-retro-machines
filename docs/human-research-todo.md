@@ -230,6 +230,7 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
+| `grm-keo6` | CreateFunctionCmd leaves other functions' bodies cut when function creation fails | issue | Stock bug behind `grm-jil9`, found by reading the code and shown by our `FunctionCreatorTest`; still in master `c5dfd33d93` (2026-12-23). Nothing to do first. We work around it, so nothing waits on the answer. |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
 re-checked 2026-10-10; `#10001` and `#10027`-`#10030` rows checked 2026-10-25, `#10027` again 2026-10-26 and retired 2026-10-27; `#10087` and `#9656` re-checked 2026-11-03 (both replies posted). `ghidra-snes#6` and `#10085`/`#10086` re-checked 2026-11-07. `#10216`-`#10218` (the three switch-label PRs) added 2026-11-14. `#9655` third-direction comment posted 2026-11-14. `#10223` (`grm-hf5h.4`) and the `grm-hf5h.13` draft added 2026-11-15; the latter opened as `#10225` 2026-11-16. `#10224` (third-party superset of `#10087`) noted 2026-11-16; `#10224`, `#10087` and `#9656` re-checked 2026-11-22; your CMOS (zp) reply on `#10224` posted 2026-11-23 (`grm-0xl1`). `#10411`/`#10412` (`grm-hf5h.7`, `grm-hf5h.36`) added 2026-12-06. `#9656` `(zp)` commit pushed and noted on `#10224` 2026-12-06 (`grm-0xl1`). `#10662` (`grm-w2sn`) added 2026-12-27. Re-check before acting on it, and before re-deriving anything a row covers.

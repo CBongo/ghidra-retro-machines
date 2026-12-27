@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
-import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
@@ -55,6 +54,7 @@ import retromachines.descriptor.DescriptorHints;
 import retromachines.flow.ContiguousFunctionJumpAnalyzer;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 
 /**
  * Follows the workspace pointer and tells the TMS9900 language what it needs to know about it (bead
@@ -226,16 +226,14 @@ public class TmsWorkspaceAnalyzer extends AbstractAnalyzer {
 		}
 
 		/**
-		 * The start may be a case of a switch, too (DRAWPIO >E400). Then its label is in a namespace
-		 * inside a function, where a function cannot be, and the command fails after it has cut the
-		 * other bodies; {@link TmsFunctionBodiesAnalyzer} mends them and analysis never ends
-		 * (grm-1.12.52). A function with a name of its own is global and leaves the label alone.
+		 * The start may be a case of a switch, too (DRAWPIO >E400, grm-1.12.52). Then the
+		 * function gets a name that says what it is.
 		 */
 		private void function(Address start) {
-			String name = ContiguousFunctionJumpAnalyzer.isNamedInsideAFunction(program, start)
+			String name = FunctionCreator.isNamedInsideAFunction(program, start)
 					? String.format("BLWP_%04x", start.getOffset())
 					: null;
-			new CreateFunctionCmd(name, start, null, SourceType.ANALYSIS).applyTo(program, monitor);
+			FunctionCreator.create(program, name, start, SourceType.ANALYSIS, monitor);
 		}
 
 		private boolean isLoaded(Address a) {

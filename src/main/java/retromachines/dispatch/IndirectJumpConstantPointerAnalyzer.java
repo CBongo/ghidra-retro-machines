@@ -50,6 +50,7 @@ import retromachines.dispatch.IndirectJumpConstantPointer.SlotTable;
 
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.FunctionCreator;
 /**
  * Resolves a {@code JMP (P)} whose pointer cell {@code P} is proven constant on a straight-line
  * path reaching it, when Ghidra's own analysis leaves the jump uncomputed (grm-v60.1).
@@ -274,7 +275,7 @@ public class IndirectJumpConstantPointerAnalyzer extends AbstractAnalyzer {
 			cmd.applyTo(program);
 		}
 		// Scheduled at the function priority, not created now -- see the class javadoc.
-		AutoAnalysisManager.getAnalysisManager(program).createFunction(target, false);
+		FunctionCreator.schedule(program, target);
 	}
 
 	/** Verbatim port of {@code DecompilerSwitchAnalysisCmd.setSwitchTargetContext} (see
