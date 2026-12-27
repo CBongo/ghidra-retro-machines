@@ -176,14 +176,14 @@ that flow into unresolved bank windows (real code lost on tmnt/ff1/cv3/contra). 
 option reaches that cap, so the local build sets `max_baddata` unlimited (`grm-6m24`). The rest of
 the patch stack improves jump-table recovery and switch labels.
 
-The installed build is **candidate 25** (`4b007e87…`, `grm-hf5h.19`/`grm-hf5h.40`). What each
+The installed build is **candidate 26** (`bbc3a590…`, `grm-w2sn`). What each
 candidate adds is in `grm_decompiler_build_name` (`tools/banktest/lib/common.sh`), one patch script
 per change is in `tools/decompiler/` (build with `build-candidate.sh`), and the source diffs are in
 `build/decompiler-candidates/`. Do not install a build carrying unguarded `apply-hf5h31.py`: it
 regresses w_ff3 `c21b02`. Earlier builds are kept beside the installed one as `decompile.exe.<suffix>`:
 `stock-12.2`, `gp6936-nocap` (ff1834fc), `gipk25` (candidate 1), `hf5h9` (7), `hf5h4` (8),
 `hf5h13` (9), `hf5h15` (10), `hf5h20` (14), `hf5h21` (17), `hf5h36` (19), `949h11` (22),
-`hf5h39c` (23c).
+`hf5h39c` (23c), `hf5h40` (25).
 
 Every runner prints `== decompiler: … ==` naming the build by sha256, and the `REALROM STALENESS`
 stamp records it, so **a `megaman`/`wizwarr` failure whose banner says `stock` is the missing
