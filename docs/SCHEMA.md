@@ -1027,6 +1027,10 @@ register_calls:
   the entry when every call takes the same (`pops: 6` above for GS/OS), or on the enum's values
   (`{ value: 0x0902, name: NewHandle, pops: 12 }`). It also says that the call keeps D and DBR. An
   `inline_calls:` entry may have it too (`pops: 0`). The compiled `pops` maps a number to its bytes.
+- `stack_args:` (bead `grm-1.10.49`) replaces `pops:` where the arguments are known. It maps each argument's
+  name to its size in bytes (1 to 8), or to `pointer` or `handle` (4 bytes), in the order the caller
+  pushes them: `stack_args: { Size: 4, MemID: 2, Attr: 2, loc: pointer }`. `pops` is then their sum. They
+  become the function's parameters, so the decompiled call shows them.
 - `results:` on an enum value with `pops:` is the size of the result, 2, 4, 6, 8 or 10 bytes. The caller
   makes room for it before it pushes the arguments, so it is on top of the stack after the call. It
   becomes the function's return value there, with the calling convention `__system_call_rN`, which

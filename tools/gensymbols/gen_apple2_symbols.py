@@ -186,8 +186,23 @@ def list_size(text):
     return sum(argument_size(a.strip()) for a in text.split(",") if a.strip())
 
 
+def argument_names(args):
+    """[(name, kind)] of an argument list; kind is a size in bytes, `pointer` or `handle`."""
+    out = []
+    for i, arg in enumerate(args, 1):
+        name = re.sub(r"/.*", "", arg).lstrip("@").replace("#", "Num")
+        name = re.sub(r"\W+", "_", name).strip("_") or f"arg{i}"
+        used = {n for n, _ in out}
+        unique = name if name not in used else next(
+            f"{name}{k}" for k in range(2, 20) if f"{name}{k}" not in used)
+        size = argument_size(arg)
+        out.append((unique, size if "/" in arg or size == 2 else
+                    "pointer" if arg.startswith("@") else "handle"))
+    return out
+
+
 def parse_pops(path, tag):
-    """value -> (argument bytes, result bytes), for the constants under *TAG `tag` with a readable
+    """value -> (arguments, result bytes), for the constants under *TAG `tag` with a readable
     argument list. The results follow it after a colon: (Size/4,UserID):Hndl/4."""
     out = {}
     inside = False
@@ -200,22 +215,25 @@ def parse_pops(path, tag):
             continue
         results = re.match(r":([^;\[]*)", m.group("results").strip())
         out.setdefault(int(m.group("value"), 16),
-                       (list_size(m.group("args")), list_size(results.group(1)) if results else 0))
+                       (argument_names([a.strip() for a in m.group("args").split(",") if a.strip()]),
+                        list_size(results.group(1)) if results else 0))
     return out
 
 
 def write_calls(path, lists, pops, sources, sha):
     lines = header("Apple IIgs system call numbers", sources, sha,
                    "converted from SourceGen .sym65 to this YAML; numbers, names and\n"
-                   "# argument sizes only (pops: the bytes of arguments the call takes off the stack;\n"
-                   "# results: the bytes of its result, which the caller made room for)")
+                   "# argument sizes only (stack_args: what the call takes off the stack, in the order pushed,\n"
+                   "# by size in bytes; results: the bytes of its result, which the caller made room for)")
     lines.append("lists:")
     for name, values in lists:
         lines.append(f"  {name}:")
         for v, n in values:
             size = ""
             if name == "toolbox" and v in pops:
-                size = f", pops: {pops[v][0]}" + (f", results: {pops[v][1]}" if pops[v][1] else "")
+                args = ", ".join(f"{a}: {k}" for a, k in pops[v][0])
+                size = f", stack_args: {{ {args} }}" if args else ", pops: 0"
+                size += f", results: {pops[v][1]}" if pops[v][1] else ""
             lines.append(f"    - {{ value: 0x{v:04X}, name: {n}{size} }}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

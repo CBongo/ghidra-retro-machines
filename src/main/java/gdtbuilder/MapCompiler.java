@@ -2702,15 +2702,23 @@ public class MapCompiler {
 			e.put("names", names);
 			Map<String, Object> pops = new LinkedHashMap<>();
 			Map<String, Object> results = new LinkedHashMap<>();
-			if (entry.containsKey("pops")) {
+			Map<String, Object> args = new LinkedHashMap<>();
+			if (entry.containsKey("pops") || entry.containsKey("stack_args")) {
 				int n = requirePops(entry, ctx);
 				names.keySet().forEach(k -> pops.put(k, n));
+				if (entry.containsKey("stack_args")) {
+					List<Map<String, Object>> list = callArguments(entry, ctx);
+					names.keySet().forEach(k -> args.put(k, list));
+				}
 			}
 			else {
 				for (Map<String, Object> v : enumValues(descriptor, descriptorDir, enumName, ctx)) {
-					if (v.containsKey("pops")) {
+					if (v.containsKey("pops") || v.containsKey("stack_args")) {
 						String value = Integer.toString(requireAddr(v, "value", ctx));
 						pops.putIfAbsent(value, requirePops(v, ctx));
+						if (v.containsKey("stack_args")) {
+							args.putIfAbsent(value, callArguments(v, ctx));
+						}
 						if (v.containsKey("results")) {
 							results.putIfAbsent(value, requireResults(v, ctx));
 						}
@@ -2720,6 +2728,9 @@ public class MapCompiler {
 			if (!pops.isEmpty()) {
 				e.put("pops", pops);
 			}
+			if (!args.isEmpty()) {
+				e.put("stack_args", args);
+			}
 			if (!results.isEmpty()) {
 				e.put("results", results);
 			}
@@ -2728,13 +2739,53 @@ public class MapCompiler {
 		return out;
 	}
 
-	/** The {@code pops:} of a call or enum value: the argument bytes the call takes off the stack. */
+	/**
+	 * The {@code pops:} of a call or enum value, or the sum of its {@code stack_args:}: the argument bytes
+	 * the call takes off the stack.
+	 */
 	private static int requirePops(Map<String, Object> map, String ctx) {
-		int n = requireAddr(map, "pops", ctx);
+		int n = 0;
+		if (map.containsKey("stack_args")) {
+			if (map.containsKey("pops")) {
+				throw new IllegalArgumentException(ctx + ": give 'pops:' or 'stack_args:', not both");
+			}
+			for (Map<String, Object> a : callArguments(map, ctx)) {
+				n += (Integer) a.get("size");
+			}
+		}
+		else {
+			n = requireAddr(map, "pops", ctx);
+		}
 		if (n < 0 || n > 0xFF) {
 			throw new IllegalArgumentException(ctx + ": 'pops:' out of range: " + n);
 		}
 		return n;
+	}
+
+	/**
+	 * The {@code stack_args:} of a call or enum value, in the order pushed: a map from name to size in bytes
+	 * (1 to 8), or {@code pointer} or {@code handle} (4 bytes each).
+	 */
+	private static List<Map<String, Object>> callArguments(Map<String, Object> map, String ctx) {
+		if (!(map.get("stack_args") instanceof Map<?, ?> args) || args.isEmpty()) {
+			throw new IllegalArgumentException(ctx + ": 'stack_args:' must map names to sizes");
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		for (Map.Entry<?, ?> a : args.entrySet()) {
+			boolean typed = "pointer".equals(a.getValue()) || "handle".equals(a.getValue());
+			if (!typed && !(a.getValue() instanceof Integer n && n >= 1 && n <= 8)) {
+				throw new IllegalArgumentException(ctx + ": argument '" + a.getKey() +
+					"' must be 1 to 8 bytes, pointer or handle: " + a.getValue());
+			}
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("name", String.valueOf(a.getKey()));
+			e.put("size", typed ? Integer.valueOf(4) : a.getValue());
+			if (typed) {
+				e.put("kind", a.getValue());
+			}
+			out.add(e);
+		}
+		return out;
 	}
 
 	/** The {@code results:} of an enum value: the bytes of the result the call leaves on the stack. */

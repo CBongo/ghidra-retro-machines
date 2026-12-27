@@ -80,6 +80,7 @@ hardcoded.
 | Which NES routines expand one RAM index byte through parallel ROM tables into bank-register shadows (smb3 `LDY $070a` / 94bb shape), table fixed vs switchable, constant stores to the index | `recon/bankset_index_scan.py [--all\|--file F]` (grm-mej.5) |
 | Is a fixed-bank call target the same code in every switchable bank | `recon/bankdiff.py` |
 | Where is each Error bookmark, and which instruction's flow caused it | `banktest/probe/ErrorBookmarkProbe.java` |
+| Do decompiled Apple IIgs system calls show the arguments and results their functions declare? | `banktest/probe/SystemCallArgProbe.java` (also as `omf-sweep.sh OUTDIR --post`) |
 | Which SPC700 code writes the P flag, and is it in a called routine | `GRM_SPC_PWRITERS=1` on `realrom-test.sh check snes-spc-analysis spc-snap` (`PWRITER` lines from `RealRomDumpSupport.spcPWriters`; the rows then differ from their goldens by those lines only; grm-c9d.11) |
 | Run any program probe on the SPC700 code a SNES row uploads (it exists only inside the dump script) | `GRM_SPC_POSTSCRIPT=Probe.java[;Other.java]` on `realrom-test.sh check snes-spc-analysis`; `spc-snap` rows take the usual `REALROM_EXTRA_POSTSCRIPT` (grm-etbh.4) |
 | Why is a function flagged no-return | `banktest/probe/NoReturnProbe.java`, `NoReturnEvidenceProbe.java`, `NoReturnFlagCensus.java` |
@@ -157,6 +158,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
   `MapperWriteCensus`, `CopyEvidenceProbe`, `WindowCallCoverageProbe`, `BaseSpaceCensus`,
   `PlausibilityCensus`.
 - Bookmarks: `ErrorBookmarkProbe` (every Error bookmark, with the flow source it names and the chain of instructions that led there).
+- Apple IIgs system calls: `SystemCallArgProbe` (declared against decompiled arguments and results, `grm-1.10.49`).
 - No-return: `NoReturnProbe`, `NoReturnEvidenceProbe`, `NoReturnFlagCensus`,
   `DispatchRepairProbe`.
 - 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`, `LongRefMissProbe`,

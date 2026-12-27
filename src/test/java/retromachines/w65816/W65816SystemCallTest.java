@@ -32,7 +32,9 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		{ "inline_calls": [ { "addr": 14745768, "name": "GSOS", "pops": 0 } ],
 		  "register_calls": [
 		  { "addr": 14745600, "name": "Toolbox", "argument": "x", "names": { "2306": "NewHandle", "3845": "MenuSelect" },
-		    "pops": { "2306": 12, "3845": 6 }, "results": { "3845": 2 } },
+		    "pops": { "2306": 12, "3845": 6 }, "results": { "3845": 2 },
+		    "stack_args": { "3845": [ { "name": "filter", "size": 4, "kind": "pointer" },
+		      { "name": "flag", "size": 2 } ] } },
 		  { "addr": 14745776, "name": "GSOS", "argument": "stack", "names": { "8208": "OpenGS" },
 		    "pops": { "8208": 6 } } ] }
 		""";
@@ -174,6 +176,10 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		Function tool = callee(program, 0x2000F);
 		assertEquals("__system_call_r2", tool.getCallingConventionName());
 		assertEquals(2, tool.getReturn().getLength());
+		assertEquals("Stack[0xa]:2", tool.getReturn().getVariableStorage().toString());
+		// Pushed first, so highest: the first argument is just below the room for the result.
+		assertEquals("filter Stack[0x6]:4", argument(tool, 0));
+		assertEquals("flag Stack[0x4]:2", argument(tool, 1));
 		SymbolicPropogator prop = new SymbolicPropogator(program);
 		prop.flowConstants(at(0x20000), new AddressSet(at(0x20000), at(0x20016)),
 			new ConstantPropagationContextEvaluator(TaskMonitor.DUMMY, true), true,
@@ -187,12 +193,18 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 			String c = ifc.decompileFunction(caller, 30, TaskMonitor.DUMMY)
 					.getDecompiledFunction()
 					.getC();
-			assertTrue(c, c.matches("(?s).*= (TOOLBOX::)?MenuSelect\\(\\).*"));
+			// Not the 3 itself: in a unit test the decompiler has no ids for the built-in types and
+			// takes undefined2 for a bool. SystemCallArgProbe checks the sizes on real programs.
+			assertTrue(c, c.matches("(?s).*= (TOOLBOX::)?MenuSelect\\([^,]*0x10002,\\s*\\w+\\).*"));
 			assertFalse(c, c.contains("popcount") || c.contains("POPCOUNT"));
 		}
 		finally {
 			ifc.dispose();
 		}
+	}
+
+	private static String argument(Function f, int i) {
+		return f.getParameter(i).getName() + " " + f.getParameter(i).getVariableStorage();
 	}
 
 	/** PEA 0 / PEA x3 / a tool with a result / PLB / PLB / RTL: DBR is the result, not 0. */

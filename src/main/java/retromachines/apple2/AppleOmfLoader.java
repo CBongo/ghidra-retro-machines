@@ -20,6 +20,7 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.app.util.opinion.LoadSpec;
 import ghidra.app.util.opinion.LoaderTier;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.CategoryPath;
 import ghidra.program.model.data.DataType;
@@ -231,7 +232,9 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 	 * A relocation-table row and a reference per patch. A 3-byte patch right after a JSL or JML
 	 * opcode gets a flow reference from the instruction; any other gets a data reference from the
 	 * patched bytes. A target that is a jump-table entry also gets a reference to the dynamic
-	 * segment's routine; the bytes still name the jump table, as on the machine before loading.
+	 * segment's routine; the bytes still name the jump table, as on the machine before loading. For
+	 * a call the routine becomes a function here, since no instruction names it: analysis found it by
+	 * the reference only, and not when a data reference led there, too (grm-1.10.49).
 	 */
 	private static void relocations(Program program, AddressSpace space,
 			OmfPlacement.Result result, MessageLog log) {
@@ -262,9 +265,15 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 					program.getListing()
 							.setComment(from, CommentType.EOL,
 								"dynamic segment call through the jump table to " + target);
+					if (type.isCall() && program.getFunctionManager().getFunctionAt(target) == null) {
+						program.getFunctionManager()
+								.createFunction(null, target, new AddressSet(target),
+									SourceType.DEFAULT);
+					}
 				}
 				catch (Exception e) {
-					log.appendMsg("Failed to comment " + from + ": " + e.getMessage());
+					log.appendMsg("Failed to mark the call at " + from + " to " + target + ": " +
+						e.getMessage());
 				}
 			}
 		}

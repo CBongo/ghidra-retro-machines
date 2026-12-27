@@ -132,7 +132,7 @@ inline_calls:
 # call always has the number and the parameter list pointer (grm-1.10.16).
 register_calls:
   - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }
-  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, pops: 6 }
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, stack_args: { params: pointer, command: 2 } }
 
 symbols:
   - set: apple2gs-system-entries

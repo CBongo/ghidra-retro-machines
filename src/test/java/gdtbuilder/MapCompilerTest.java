@@ -1223,6 +1223,20 @@ public class MapCompilerTest {
 			"NewHandle, pops: 12, results: 4 }") + String.format(call, "x", "E"))
 					.getAsJsonArray("register_calls").get(0).getAsJsonObject()
 					.getAsJsonObject("results").get("2306").getAsInt());
+		// The arguments give the size, too.
+		JsonObject withArgs = compileInline(types.replace("NewHandle }",
+			"NewHandle, stack_args: { Size: 4, Attr: 2, loc: pointer } }") + String.format(call, "x", "E"))
+					.getAsJsonArray("register_calls").get(0).getAsJsonObject();
+		assertEquals(10, withArgs.getAsJsonObject("pops").get("2306").getAsInt());
+		assertEquals("[{\"name\":\"Size\",\"size\":4},{\"name\":\"Attr\",\"size\":2}," +
+			"{\"name\":\"loc\",\"size\":4,\"kind\":\"pointer\"}]",
+			withArgs.getAsJsonObject("stack_args").get("2306").toString());
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "x", "E, pops: 2, stack_args: { a: 2 }")))
+					.getMessage().contains("not both"));
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types + String.format(call, "x", "E, stack_args: { a: 9 }")))
+					.getMessage().contains("1 to 8 bytes"));
 		assertTrue(assertThrows(IllegalArgumentException.class,
 			() -> compileInline(types.replace("NewHandle }", "NewHandle, pops: 12, results: 3 }") +
 				String.format(call, "x", "E"))).getMessage().contains("'results:' must be"));

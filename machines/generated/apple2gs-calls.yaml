@@ -6,8 +6,8 @@
 # License: Apache-2.0 (Copyright 2018 faddenSoft; see the repository LICENSE)
 # NOTICE: This product contains source code or data files from 6502bench.  You can visit the project web page at https://6502bench.com/ or https://fadden.github.io/6502bench .
 # Changes: converted from SourceGen .sym65 to this YAML; numbers, names and
-# argument sizes only (pops: the bytes of arguments the call takes off the stack;
-# results: the bytes of its result, which the caller made room for).
+# argument sizes only (stack_args: what the call takes off the stack, in the order pushed,
+# by size in bytes; results: the bytes of its result, which the caller made room for).
 lists:
   toolbox:
     - { value: 0x0101, name: TLBootInit, pops: 0 }
@@ -49,41 +49,41 @@ lists:
     - { value: 0x0201, name: TLStartUp, pops: 0 }
     - { value: 0x0202, name: MMStartUp, pops: 0, results: 2 }
     - { value: 0x0203, name: MTStartUp, pops: 0 }
-    - { value: 0x0204, name: QDStartUp, pops: 8 }
+    - { value: 0x0204, name: QDStartUp, stack_args: { DirPg: 2, MastSCB: 2, MaxWid: 2, MemID: 2 } }
     - { value: 0x0205, name: DeskStartUp, pops: 0 }
-    - { value: 0x0206, name: EMStartUp, pops: 14 }
+    - { value: 0x0206, name: EMStartUp, stack_args: { DirPg: 2, qSz: 2, Xmn: 2, Xmx: 2, Ymn: 2, Ymx: 2, MemID: 2 } }
     - { value: 0x0207, name: SchStartUp, pops: 0 }
-    - { value: 0x0208, name: SoundStartUp, pops: 2 }
+    - { value: 0x0208, name: SoundStartUp, stack_args: { DirPg: 2 } }
     - { value: 0x0209, name: ADBStartUp, pops: 0 }
-    - { value: 0x020A, name: SANEStartUp, pops: 2 }
+    - { value: 0x020A, name: SANEStartUp, stack_args: { DirPg: 2 } }
     - { value: 0x020B, name: IMStartUp, pops: 0 }
     - { value: 0x020C, name: TextStartUp, pops: 0 }
-    - { value: 0x020E, name: WindStartUp, pops: 2 }
-    - { value: 0x020F, name: MenuStartUp, pops: 4 }
-    - { value: 0x0210, name: CtlStartUp, pops: 4 }
+    - { value: 0x020E, name: WindStartUp, stack_args: { MemID: 2 } }
+    - { value: 0x020F, name: MenuStartUp, stack_args: { MemID: 2, DirPg: 2 } }
+    - { value: 0x0210, name: CtlStartUp, stack_args: { MemID: 2, DirPg: 2 } }
     - { value: 0x0211, name: LoaderStartUp, pops: 0 }
     - { value: 0x0212, name: QDAuxStartUp, pops: 0 }
-    - { value: 0x0213, name: PMStartUp, pops: 4 }
-    - { value: 0x0214, name: LEStartUp, pops: 4 }
-    - { value: 0x0215, name: DialogStartUp, pops: 2 }
+    - { value: 0x0213, name: PMStartUp, stack_args: { MemID: 2, DirPg: 2 } }
+    - { value: 0x0214, name: LEStartUp, stack_args: { MemID: 2, DirPg: 2 } }
+    - { value: 0x0215, name: DialogStartUp, stack_args: { MemID: 2 } }
     - { value: 0x0216, name: ScrapStartUp, pops: 0 }
-    - { value: 0x0217, name: SFStartUp, pops: 4 }
-    - { value: 0x0219, name: NSStartUp, pops: 6 }
-    - { value: 0x021A, name: SeqStartUp, pops: 8 }
-    - { value: 0x021B, name: FMStartUp, pops: 4 }
+    - { value: 0x0217, name: SFStartUp, stack_args: { MemID: 2, DirPg: 2 } }
+    - { value: 0x0219, name: NSStartUp, stack_args: { Rate: 2, UpdProc: pointer } }
+    - { value: 0x021A, name: SeqStartUp, stack_args: { DirPg: 2, Mode: 2, Rate: 2, Incr: 2 } }
+    - { value: 0x021B, name: FMStartUp, stack_args: { MemID: 2, DirPg: 2 } }
     - { value: 0x021C, name: ListStartUp, pops: 0 }
-    - { value: 0x021D, name: ACEStartUp, pops: 2 }
-    - { value: 0x021E, name: ResourceStartUp, pops: 2 }
-    - { value: 0x0220, name: MidiStartUp, pops: 4 }
+    - { value: 0x021D, name: ACEStartUp, stack_args: { DirPg: 2 } }
+    - { value: 0x021E, name: ResourceStartUp, stack_args: { MemID: 2 } }
+    - { value: 0x0220, name: MidiStartUp, stack_args: { MemID: 2, DirPg: 2 } }
     - { value: 0x0221, name: VDStartUp, pops: 0 }
-    - { value: 0x0222, name: TEStartUp, pops: 4 }
+    - { value: 0x0222, name: TEStartUp, stack_args: { MemID: 2, DirPg: 2 } }
     - { value: 0x0223, name: MSStartUp, pops: 0 }
-    - { value: 0x0226, name: MCStartUp, pops: 2 }
+    - { value: 0x0226, name: MCStartUp, stack_args: { MemID: 2 } }
     - { value: 0x0232, name: MaleStartUp, pops: 0 }
     - { value: 0x0233, name: FemaleStartUp, pops: 0 }
-    - { value: 0x0234, name: SpeechStartUp, pops: 2 }
+    - { value: 0x0234, name: SpeechStartUp, stack_args: { MemID: 2 } }
     - { value: 0x0301, name: TLShutDown, pops: 0 }
-    - { value: 0x0302, name: MMShutDown, pops: 2 }
+    - { value: 0x0302, name: MMShutDown, stack_args: { MemID: 2 } }
     - { value: 0x0303, name: MTShutDown, pops: 0 }
     - { value: 0x0304, name: QDShutDown, pops: 0 }
     - { value: 0x0305, name: DeskShutDown, pops: 0 }
@@ -228,1101 +228,1101 @@ lists:
     - { value: 0x0633, name: FemaleStatus, pops: 0, results: 2 }
     - { value: 0x0634, name: SpeechStatus, pops: 0, results: 2 }
     - { value: 0x06FF, name: DebugStatus, pops: 0, results: 2 }
-    - { value: 0x071D, name: ACEInfo, pops: 2, results: 4 }
-    - { value: 0x0901, name: GetTSPtr, pops: 4, results: 4 }
-    - { value: 0x0902, name: NewHandle, pops: 12, results: 4 }
-    - { value: 0x0903, name: WriteBRam, pops: 4 }
-    - { value: 0x0904, name: GetAddress, pops: 2, results: 4 }
+    - { value: 0x071D, name: ACEInfo, stack_args: { Code: 2 }, results: 4 }
+    - { value: 0x0901, name: GetTSPtr, stack_args: { SysFlg: 2, TSNum: 2 }, results: 4 }
+    - { value: 0x0902, name: NewHandle, stack_args: { Size: 4, MemID: 2, Attr: 2, loc: pointer }, results: 4 }
+    - { value: 0x0903, name: WriteBRam, stack_args: { Buff: pointer } }
+    - { value: 0x0904, name: GetAddress, stack_args: { what: 2 }, results: 4 }
     - { value: 0x0905, name: SaveScrn, pops: 0 }
     - { value: 0x0906, name: DoWindows, pops: 0, results: 2 }
-    - { value: 0x0907, name: SchAddTask, pops: 4, results: 2 }
-    - { value: 0x0908, name: WriteRamBlock, pops: 8 }
-    - { value: 0x0909, name: SendInfo, pops: 8 }
+    - { value: 0x0907, name: SchAddTask, stack_args: { Task: pointer }, results: 2 }
+    - { value: 0x0908, name: WriteRamBlock, stack_args: { Src: pointer, DOCStart: 2, Count: 2 } }
+    - { value: 0x0909, name: SendInfo, stack_args: { NumB: 2, Data: pointer, Cmd: 2 } }
     - { value: 0x090A, name: FPNum }
-    - { value: 0x090B, name: Multiply, pops: 4, results: 4 }
-    - { value: 0x090C, name: SetInGlobals, pops: 4 }
-    - { value: 0x090E, name: NewWindow, pops: 4, results: 4 }
-    - { value: 0x090F, name: MenuKey, pops: 8 }
-    - { value: 0x0910, name: NewControl, pops: 32, results: 4 }
-    - { value: 0x0911, name: InitialLoad, pops: 8, results: 10 }
-    - { value: 0x0912, name: CopyPixels, pops: 22 }
-    - { value: 0x0913, name: PrDefault, pops: 4 }
-    - { value: 0x0914, name: LENew, pops: 10, results: 4 }
-    - { value: 0x0915, name: ErrorSound, pops: 4 }
+    - { value: 0x090B, name: Multiply, stack_args: { A: 2, B: 2 }, results: 4 }
+    - { value: 0x090C, name: SetInGlobals, stack_args: { ANDmsk: 2, ORmsk: 2 } }
+    - { value: 0x090E, name: NewWindow, stack_args: { Parms: pointer }, results: 4 }
+    - { value: 0x090F, name: MenuKey, stack_args: { TaskRec: pointer, BarH: handle } }
+    - { value: 0x0910, name: NewControl, stack_args: { W: pointer, R: pointer, T: pointer, F: 2, V: 2, P1: 2, P2: 2, p: pointer, r: 4, C: pointer }, results: 4 }
+    - { value: 0x0911, name: InitialLoad, stack_args: { MemID: 2, path: pointer, F: 2 }, results: 10 }
+    - { value: 0x0912, name: CopyPixels, stack_args: { sLoc: pointer, dLoc: pointer, sRect: pointer, dRct: pointer, M: 2, MskH: handle } }
+    - { value: 0x0913, name: PrDefault, stack_args: { PrRecH: handle } }
+    - { value: 0x0914, name: LENew, stack_args: { DstRect: pointer, ViewRect: pointer, MaxL: 2 }, results: 4 }
+    - { value: 0x0915, name: ErrorSound, stack_args: { SoundProc: pointer } }
     - { value: 0x0916, name: UnloadScrap, pops: 0 }
-    - { value: 0x0917, name: SFGetFile, pops: 20 }
-    - { value: 0x0919, name: AllocGen, pops: 2, results: 2 }
-    - { value: 0x091A, name: SetIncr, pops: 2 }
-    - { value: 0x091B, name: CountFamilies, pops: 2, results: 2 }
-    - { value: 0x091C, name: CreateList, pops: 8, results: 4 }
-    - { value: 0x091D, name: ACECompress, pops: 20 }
-    - { value: 0x091E, name: CreateResourceFile, pops: 12 }
-    - { value: 0x0920, name: MidiControl, pops: 6 }
-    - { value: 0x0921, name: VDInStatus, pops: 2, results: 2 }
-    - { value: 0x0922, name: TENew, pops: 4, results: 4 }
-    - { value: 0x0923, name: SetBasicChannel, pops: 2 }
-    - { value: 0x0926, name: MCGetErrorMsg, pops: 6 }
-    - { value: 0x0932, name: MaleSpeak, pops: 10 }
-    - { value: 0x0933, name: FemaleSpeak, pops: 10 }
-    - { value: 0x0934, name: Parse, pops: 10 }
-    - { value: 0x09FF, name: DebugStr, pops: 4 }
-    - { value: 0x0A01, name: SetTSPtr, pops: 8 }
-    - { value: 0x0A02, name: ReAllocHandle, pops: 16 }
-    - { value: 0x0A03, name: ReadBRam, pops: 4 }
+    - { value: 0x0917, name: SFGetFile, stack_args: { X: 2, Y: 2, Prmpt: pointer, FPrc: pointer, tL: pointer, Reply: pointer } }
+    - { value: 0x0919, name: AllocGen, stack_args: { Priority: 2 }, results: 2 }
+    - { value: 0x091A, name: SetIncr, stack_args: { Increment: 2 } }
+    - { value: 0x091B, name: CountFamilies, stack_args: { FamSpecs: 2 }, results: 2 }
+    - { value: 0x091C, name: CreateList, stack_args: { Wind: pointer, ListRec: pointer }, results: 4 }
+    - { value: 0x091D, name: ACECompress, stack_args: { SrcH: handle, SrcOff: 4, DestH: handle, DestOff: 4, Blks: 2, Method: 2 } }
+    - { value: 0x091E, name: CreateResourceFile, stack_args: { aux: 4, fType: 2, Access: 2, n: pointer } }
+    - { value: 0x0920, name: MidiControl, stack_args: { Function: 2, Argument: 4 } }
+    - { value: 0x0921, name: VDInStatus, stack_args: { Selector: 2 }, results: 2 }
+    - { value: 0x0922, name: TENew, stack_args: { parms: pointer }, results: 4 }
+    - { value: 0x0923, name: SetBasicChannel, stack_args: { Channel: 2 } }
+    - { value: 0x0926, name: MCGetErrorMsg, stack_args: { mcErrorNo: 2, PStringBuff: pointer } }
+    - { value: 0x0932, name: MaleSpeak, stack_args: { Vol: 2, Speed: 2, Pitch: 2, PhonStr: pointer } }
+    - { value: 0x0933, name: FemaleSpeak, stack_args: { Vol: 2, Speed: 2, Pitch: 2, PhonStr: pointer } }
+    - { value: 0x0934, name: Parse, stack_args: { EnglStr: pointer, PhonStr: pointer, Start: 2 } }
+    - { value: 0x09FF, name: DebugStr, stack_args: { PStr: pointer } }
+    - { value: 0x0A01, name: SetTSPtr, stack_args: { SysFlg: 2, TSNum: 2, FPT: pointer } }
+    - { value: 0x0A02, name: ReAllocHandle, stack_args: { Size: 4, MemID: 2, Attr: 2, loc: pointer, H: handle } }
+    - { value: 0x0A03, name: ReadBRam, stack_args: { Buff: pointer } }
     - { value: 0x0A04, name: GrafOn, pops: 0 }
     - { value: 0x0A05, name: RestScrn, pops: 0 }
-    - { value: 0x0A06, name: GetNextEvent, pops: 6, results: 2 }
+    - { value: 0x0A06, name: GetNextEvent, stack_args: { evMask: 2, EvRec: pointer }, results: 2 }
     - { value: 0x0A07, name: SchFlush, pops: 0 }
-    - { value: 0x0A08, name: ReadRamBlock, pops: 8 }
-    - { value: 0x0A09, name: ReadKeyMicroData, pops: 8 }
+    - { value: 0x0A08, name: ReadRamBlock, stack_args: { Dest: pointer, DOCStart: 2, Count: 2 } }
+    - { value: 0x0A09, name: ReadKeyMicroData, stack_args: { NumB: 2, Data: pointer, Cmd: 2 } }
     - { value: 0x0A0A, name: DecStrNum }
-    - { value: 0x0A0B, name: SDivide, pops: 4, results: 4 }
-    - { value: 0x0A0C, name: SetOutGlobals, pops: 4 }
-    - { value: 0x0A0E, name: CheckUpdate, pops: 4, results: 2 }
+    - { value: 0x0A0B, name: SDivide, stack_args: { Num: 2, Den: 2 }, results: 4 }
+    - { value: 0x0A0C, name: SetOutGlobals, stack_args: { ANDmsk: 2, ORmsk: 2 } }
+    - { value: 0x0A0E, name: CheckUpdate, stack_args: { EvRec: pointer }, results: 2 }
     - { value: 0x0A0F, name: GetMenuBar, pops: 0, results: 4 }
-    - { value: 0x0A10, name: DisposeControl, pops: 4 }
-    - { value: 0x0A11, name: Restart, pops: 2, results: 10 }
+    - { value: 0x0A10, name: DisposeControl, stack_args: { CtrlH: handle } }
+    - { value: 0x0A11, name: Restart, stack_args: { MemID: 2 }, results: 10 }
     - { value: 0x0A12, name: WaitCursor, pops: 0 }
-    - { value: 0x0A13, name: PrValidate, pops: 4, results: 2 }
-    - { value: 0x0A14, name: LEDispose, pops: 4 }
-    - { value: 0x0A15, name: NewModalDialog, pops: 10, results: 4 }
+    - { value: 0x0A13, name: PrValidate, stack_args: { PrRecH: handle }, results: 2 }
+    - { value: 0x0A14, name: LEDispose, stack_args: { leH: handle } }
+    - { value: 0x0A15, name: NewModalDialog, stack_args: { bR: pointer, vis: 2, refcon: 4 }, results: 4 }
     - { value: 0x0A16, name: LoadScrap, pops: 0 }
-    - { value: 0x0A17, name: SFPutFile, pops: 18 }
-    - { value: 0x0A19, name: DeallocGen, pops: 2 }
+    - { value: 0x0A17, name: SFPutFile, stack_args: { X: 2, Y: 2, Prompt: pointer, DfltName: pointer, mxL: 2, Reply: pointer } }
+    - { value: 0x0A19, name: DeallocGen, stack_args: { GenNum: 2 } }
     - { value: 0x0A1A, name: ClearIncr, pops: 0, results: 2 }
-    - { value: 0x0A1B, name: FindFamily, pops: 8, results: 2 }
-    - { value: 0x0A1C, name: SortList, pops: 8 }
-    - { value: 0x0A1D, name: ACEExpand, pops: 20 }
-    - { value: 0x0A1E, name: OpenResourceFile, pops: 10, results: 2 }
-    - { value: 0x0A20, name: MidiDevice, pops: 6 }
-    - { value: 0x0A21, name: VDInSetStd, pops: 2 }
-    - { value: 0x0A22, name: TEKill, pops: 4 }
-    - { value: 0x0A23, name: SetMIDIMode, pops: 2 }
-    - { value: 0x0A26, name: MCLoadDriver, pops: 2 }
-    - { value: 0x0A34, name: DictInsert, pops: 8 }
-    - { value: 0x0AFF, name: SetMileStone, pops: 4 }
-    - { value: 0x0B01, name: GetFuncPtr, pops: 4, results: 4 }
-    - { value: 0x0B02, name: RestoreHandle, pops: 4 }
-    - { value: 0x0B03, name: WriteBParam, pops: 4 }
+    - { value: 0x0A1B, name: FindFamily, stack_args: { Specs: 2, Pos: 2, Name: pointer }, results: 2 }
+    - { value: 0x0A1C, name: SortList, stack_args: { CompareProc: pointer, ListRec: pointer } }
+    - { value: 0x0A1D, name: ACEExpand, stack_args: { SrcH: handle, SrcOff: 4, DestH: handle, DestOff: 4, Blks: 2, Method: 2 } }
+    - { value: 0x0A1E, name: OpenResourceFile, stack_args: { reqAcc: 2, mapAddr: pointer, n: pointer }, results: 2 }
+    - { value: 0x0A20, name: MidiDevice, stack_args: { Function: 2, DriverInfo: pointer } }
+    - { value: 0x0A21, name: VDInSetStd, stack_args: { InStandard: 2 } }
+    - { value: 0x0A22, name: TEKill, stack_args: { teH: handle } }
+    - { value: 0x0A23, name: SetMIDIMode, stack_args: { Mode: 2 } }
+    - { value: 0x0A26, name: MCLoadDriver, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x0A34, name: DictInsert, stack_args: { EnglStr: pointer, PhonStr: pointer } }
+    - { value: 0x0AFF, name: SetMileStone, stack_args: { PStr: pointer } }
+    - { value: 0x0B01, name: GetFuncPtr, stack_args: { SysFlg: 2, Func: 2 }, results: 4 }
+    - { value: 0x0B02, name: RestoreHandle, stack_args: { H: handle } }
+    - { value: 0x0B03, name: WriteBParam, stack_args: { Data: 2, ParmNum: 2 } }
     - { value: 0x0B04, name: GrafOff, pops: 0 }
     - { value: 0x0B05, name: SaveAll, pops: 0 }
-    - { value: 0x0B06, name: EventAvail, pops: 6, results: 2 }
+    - { value: 0x0B06, name: EventAvail, stack_args: { evMask: 2, EvRec: pointer }, results: 2 }
     - { value: 0x0B08, name: GetTableAddress, pops: 0, results: 4 }
-    - { value: 0x0B09, name: ReadKeyMicroMemory, pops: 10 }
+    - { value: 0x0B09, name: ReadKeyMicroMemory, stack_args: { DataOut: pointer, DataIn: pointer, Cmd: 2 } }
     - { value: 0x0B0A, name: ElemNum }
-    - { value: 0x0B0B, name: UDivide, pops: 4, results: 4 }
-    - { value: 0x0B0C, name: SetErrGlobals, pops: 4 }
-    - { value: 0x0B0E, name: CloseWindow, pops: 4 }
-    - { value: 0x0B0F, name: MenuRefresh, pops: 4 }
-    - { value: 0x0B10, name: KillControls, pops: 4 }
-    - { value: 0x0B11, name: LoadSegNum, pops: 6, results: 4 }
-    - { value: 0x0B12, name: DrawIcon, pops: 10 }
-    - { value: 0x0B13, name: PrStlDialog, pops: 4, results: 2 }
-    - { value: 0x0B14, name: LESetText, pops: 10 }
-    - { value: 0x0B15, name: NewModelessDialog, pops: 22, results: 4 }
+    - { value: 0x0B0B, name: UDivide, stack_args: { Num: 2, Den: 2 }, results: 4 }
+    - { value: 0x0B0C, name: SetErrGlobals, stack_args: { ANDmsk: 2, ORmsk: 2 } }
+    - { value: 0x0B0E, name: CloseWindow, stack_args: { Wind: pointer } }
+    - { value: 0x0B0F, name: MenuRefresh, stack_args: { RedrawProc: pointer } }
+    - { value: 0x0B10, name: KillControls, stack_args: { Wind: pointer } }
+    - { value: 0x0B11, name: LoadSegNum, stack_args: { MemID: 2, fileNum: 2, segNum: 2 }, results: 4 }
+    - { value: 0x0B12, name: DrawIcon, stack_args: { Icon: pointer, Mode: 2, X: 2, Y: 2 } }
+    - { value: 0x0B13, name: PrStlDialog, stack_args: { PrRecH: handle }, results: 2 }
+    - { value: 0x0B14, name: LESetText, stack_args: { Text: pointer, Len: 2, leH: handle } }
+    - { value: 0x0B15, name: NewModelessDialog, stack_args: { R: pointer, T: pointer, b: pointer, fr: 2, rf: 4, zR: pointer }, results: 4 }
     - { value: 0x0B16, name: ZeroScrap, pops: 0 }
-    - { value: 0x0B17, name: SFPGetFile, pops: 28 }
-    - { value: 0x0B19, name: NoteOn, pops: 10 }
+    - { value: 0x0B17, name: SFPGetFile, stack_args: { X: 2, Y: 2, P: pointer, FPrc: pointer, tL: pointer, dTmp: pointer, dHk: pointer, Rp: pointer } }
+    - { value: 0x0B19, name: NoteOn, stack_args: { GenNum: 2, Semitone: 2, Vol: 2, Instr: pointer } }
     - { value: 0x0B1A, name: GetTimer, pops: 0, results: 2 }
-    - { value: 0x0B1B, name: GetFamInfo, pops: 6, results: 2 }
-    - { value: 0x0B1C, name: NextMember, pops: 8, results: 4 }
+    - { value: 0x0B1B, name: GetFamInfo, stack_args: { FamNum: 2, Name: pointer }, results: 2 }
+    - { value: 0x0B1C, name: NextMember, stack_args: { Member: pointer, ListRec: pointer }, results: 4 }
     - { value: 0x0B1D, name: ACECompBegin, pops: 0 }
-    - { value: 0x0B1E, name: CloseResourceFile, pops: 2 }
-    - { value: 0x0B20, name: MidiClock, pops: 6 }
+    - { value: 0x0B1E, name: CloseResourceFile, stack_args: { fileID: 2 } }
+    - { value: 0x0B20, name: MidiClock, stack_args: { Function: 2, Argument: 4 } }
     - { value: 0x0B21, name: VDInGetStd, pops: 0, results: 2 }
-    - { value: 0x0B22, name: TESetText, pops: 20 }
-    - { value: 0x0B23, name: PlayNote, pops: 6 }
-    - { value: 0x0B26, name: MCUnLoadDriver, pops: 2 }
-    - { value: 0x0B34, name: DictDelete, pops: 4 }
-    - { value: 0x0BFF, name: DebugSetHook, pops: 4 }
-    - { value: 0x0C01, name: GetWAP, pops: 4, results: 4 }
-    - { value: 0x0C02, name: AddToOOMQueue, pops: 4 }
-    - { value: 0x0C03, name: ReadBParam, pops: 2, results: 2 }
+    - { value: 0x0B22, name: TESetText, stack_args: { tDesc: 2, tRef: 4, Len: 4, stDesc: 2, stRef: 4, teH: handle } }
+    - { value: 0x0B23, name: PlayNote, stack_args: { Channel: 2, NoteNum: 2, KeyVel: 2 } }
+    - { value: 0x0B26, name: MCUnLoadDriver, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x0B34, name: DictDelete, stack_args: { EnglStr: pointer } }
+    - { value: 0x0BFF, name: DebugSetHook, stack_args: { hook: pointer } }
+    - { value: 0x0C01, name: GetWAP, stack_args: { SysFlg: 2, TSNum: 2 }, results: 4 }
+    - { value: 0x0C02, name: AddToOOMQueue, stack_args: { header: pointer } }
+    - { value: 0x0C03, name: ReadBParam, stack_args: { ParmNum: 2 }, results: 2 }
     - { value: 0x0C04, name: GetStandardSCB, pops: 0, results: 2 }
     - { value: 0x0C05, name: RestAll, pops: 0 }
-    - { value: 0x0C06, name: GetMouse, pops: 4 }
-    - { value: 0x0C08, name: GetSoundVolume, pops: 2, results: 2 }
-    - { value: 0x0C0B, name: LongMul, pops: 8, results: 8 }
+    - { value: 0x0C06, name: GetMouse, stack_args: { Pt: pointer } }
+    - { value: 0x0C08, name: GetSoundVolume, stack_args: { GenNum: 2 }, results: 2 }
+    - { value: 0x0C0B, name: LongMul, stack_args: { A: 4, B: 4 }, results: 8 }
     - { value: 0x0C0C, name: GetInGlobals, pops: 0, results: 4 }
-    - { value: 0x0C0E, name: Desktop, pops: 6, results: 4 }
+    - { value: 0x0C0E, name: Desktop, stack_args: { Oper: 2, param: 4 }, results: 4 }
     - { value: 0x0C0F, name: FlashMenuBar, pops: 0 }
-    - { value: 0x0C10, name: SetCtlTitle, pops: 8 }
-    - { value: 0x0C11, name: UnloadSegNum, pops: 6 }
-    - { value: 0x0C12, name: SpecialRect, pops: 8 }
-    - { value: 0x0C13, name: PrJobDialog, pops: 4, results: 2 }
-    - { value: 0x0C14, name: LEIdle, pops: 4 }
-    - { value: 0x0C15, name: CloseDialog, pops: 4 }
-    - { value: 0x0C16, name: PutScrap, pops: 10 }
-    - { value: 0x0C17, name: SFPPutFile, pops: 26 }
-    - { value: 0x0C19, name: NoteOff, pops: 4 }
+    - { value: 0x0C10, name: SetCtlTitle, stack_args: { Title: pointer, CtrlH: handle } }
+    - { value: 0x0C11, name: UnloadSegNum, stack_args: { MemID: 2, fileNum: 2, segNum: 2 } }
+    - { value: 0x0C12, name: SpecialRect, stack_args: { Rect: pointer, FrameColor: 2, FillColor: 2 } }
+    - { value: 0x0C13, name: PrJobDialog, stack_args: { PrRecH: handle }, results: 2 }
+    - { value: 0x0C14, name: LEIdle, stack_args: { leH: handle } }
+    - { value: 0x0C15, name: CloseDialog, stack_args: { Dlog: pointer } }
+    - { value: 0x0C16, name: PutScrap, stack_args: { Count: 4, Type: 2, Src: pointer } }
+    - { value: 0x0C17, name: SFPPutFile, stack_args: { X: 2, Y: 2, P: pointer, Df: pointer, mxL: 2, dTmpl: pointer, dHk: pointer, Rply: pointer } }
+    - { value: 0x0C19, name: NoteOff, stack_args: { GenNum: 2, Semitone: 2 } }
     - { value: 0x0C1A, name: GetLoc, pops: 0, results: 6 }
-    - { value: 0x0C1B, name: GetFamNum, pops: 4, results: 2 }
-    - { value: 0x0C1C, name: DrawMember, pops: 8 }
+    - { value: 0x0C1B, name: GetFamNum, stack_args: { Name: pointer }, results: 2 }
+    - { value: 0x0C1C, name: DrawMember, stack_args: { Member: pointer, ListRec: pointer } }
     - { value: 0x0C1D, name: ACEExpBegin, pops: 0 }
-    - { value: 0x0C1E, name: AddResource, pops: 12 }
-    - { value: 0x0C20, name: MidiInfo, pops: 2, results: 4 }
-    - { value: 0x0C21, name: VDInConvAdj, pops: 4 }
-    - { value: 0x0C22, name: TEGetText, pops: 20, results: 4 }
-    - { value: 0x0C23, name: StopNote, pops: 4 }
-    - { value: 0x0C26, name: MCTimeToBin, pops: 4, results: 4 }
-    - { value: 0x0C34, name: DictDump, pops: 8, results: 4 }
-    - { value: 0x0CFF, name: DebugGetInfo, pops: 2, results: 4 }
-    - { value: 0x0D01, name: SetWAP, pops: 8 }
-    - { value: 0x0D02, name: RemoveFromOOMQueue, pops: 4 }
+    - { value: 0x0C1E, name: AddResource, stack_args: { H: handle, Attr: 2, rType: 2, rID: 4 } }
+    - { value: 0x0C20, name: MidiInfo, stack_args: { Function: 2 }, results: 4 }
+    - { value: 0x0C21, name: VDInConvAdj, stack_args: { Selector: 2, AdjFunction: 2 } }
+    - { value: 0x0C22, name: TEGetText, stack_args: { bDesc: 2, bRef: 4, bLen: 4, stDesc: 2, stRef: 4, teH: handle }, results: 4 }
+    - { value: 0x0C23, name: StopNote, stack_args: { Channel: 2, NoteNum: 2 } }
+    - { value: 0x0C26, name: MCTimeToBin, stack_args: { mcTimeValue: 4 }, results: 4 }
+    - { value: 0x0C34, name: DictDump, stack_args: { EnglStr: pointer, PhonStr: pointer }, results: 4 }
+    - { value: 0x0CFF, name: DebugGetInfo, stack_args: { selector: 2 }, results: 4 }
+    - { value: 0x0D01, name: SetWAP, stack_args: { SysFlg: 2, TSNum: 2, WAP: pointer } }
+    - { value: 0x0D02, name: RemoveFromOOMQueue, stack_args: { header: pointer } }
     - { value: 0x0D03, name: ReadTimeHex, pops: 0, results: 8 }
-    - { value: 0x0D04, name: InitColorTable, pops: 4 }
-    - { value: 0x0D06, name: Button, pops: 2, results: 2 }
-    - { value: 0x0D08, name: SetSoundVolume, pops: 4 }
-    - { value: 0x0D09, name: AsyncADBReceive, pops: 6 }
-    - { value: 0x0D0B, name: LongDivide, pops: 8, results: 8 }
+    - { value: 0x0D04, name: InitColorTable, stack_args: { Table: pointer } }
+    - { value: 0x0D06, name: Button, stack_args: { BtnNum: 2 }, results: 2 }
+    - { value: 0x0D08, name: SetSoundVolume, stack_args: { Vol: 2, GenNum: 2 } }
+    - { value: 0x0D09, name: AsyncADBReceive, stack_args: { CompVec: pointer, Cmd: 2 } }
+    - { value: 0x0D0B, name: LongDivide, stack_args: { Num: 4, Denom: 4 }, results: 8 }
     - { value: 0x0D0C, name: GetOutGlobals, pops: 0, results: 4 }
-    - { value: 0x0D0E, name: SetWTitle, pops: 8 }
-    - { value: 0x0D0F, name: InsertMenu, pops: 6 }
-    - { value: 0x0D10, name: GetCtlTitle, pops: 4, results: 4 }
-    - { value: 0x0D11, name: LoadSegName, pops: 10, results: 10 }
-    - { value: 0x0D12, name: SeedFill, pops: 30 }
-    - { value: 0x0D13, name: PrPixelMap, pops: 10 }
-    - { value: 0x0D14, name: LEClick, pops: 8 }
-    - { value: 0x0D15, name: NewDItem, pops: 24 }
-    - { value: 0x0D16, name: GetScrap, pops: 6 }
-    - { value: 0x0D17, name: SFAllCaps, pops: 2 }
+    - { value: 0x0D0E, name: SetWTitle, stack_args: { Title: pointer, Wind: pointer } }
+    - { value: 0x0D0F, name: InsertMenu, stack_args: { MenuH: handle, AfterWhat: 2 } }
+    - { value: 0x0D10, name: GetCtlTitle, stack_args: { CtrlH: handle }, results: 4 }
+    - { value: 0x0D11, name: LoadSegName, stack_args: { MemID: 2, path: pointer, segn: pointer }, results: 10 }
+    - { value: 0x0D12, name: SeedFill, stack_args: { sLoc: pointer, sR: pointer, dLoc: pointer, dR: pointer, X: 2, Y: 2, Mode: 2, Patt: pointer, Leak: pointer } }
+    - { value: 0x0D13, name: PrPixelMap, stack_args: { LocInfo: pointer, SrcRect: pointer, colorFlag: 2 } }
+    - { value: 0x0D14, name: LEClick, stack_args: { EvRec: pointer, leH: handle } }
+    - { value: 0x0D15, name: NewDItem, stack_args: { Dlog: pointer, dItem: 2, R: pointer, ty: 2, Des: 4, V: 2, F: 2, Col: pointer } }
+    - { value: 0x0D16, name: GetScrap, stack_args: { DestH: handle, Type: 2 } }
+    - { value: 0x0D17, name: SFAllCaps, stack_args: { Flag: 2 } }
     - { value: 0x0D19, name: AllNotesOff, pops: 0 }
     - { value: 0x0D1A, name: SeqAllNotesOff, pops: 0 }
-    - { value: 0x0D1B, name: AddFamily, pops: 6 }
-    - { value: 0x0D1C, name: SelectMember, pops: 8 }
-    - { value: 0x0D1D, name: GetACEExpState, pops: 4 }
-    - { value: 0x0D1E, name: UpdateResourcefile, pops: 2 }
-    - { value: 0x0D20, name: MidiReadPacket, pops: 6, results: 2 }
-    - { value: 0x0D21, name: VDKeyControl, pops: 4 }
-    - { value: 0x0D22, name: TEGetTextInfo, pops: 10 }
+    - { value: 0x0D1B, name: AddFamily, stack_args: { FamNum: 2, Name: pointer } }
+    - { value: 0x0D1C, name: SelectMember, stack_args: { Member: pointer, ListRec: pointer } }
+    - { value: 0x0D1D, name: GetACEExpState, stack_args: { Buffer: pointer } }
+    - { value: 0x0D1E, name: UpdateResourcefile, stack_args: { fileID: 2 } }
+    - { value: 0x0D20, name: MidiReadPacket, stack_args: { buff: pointer, size: 2 }, results: 2 }
+    - { value: 0x0D21, name: VDKeyControl, stack_args: { Selector: 2, KeyerCtrlVal: 2 } }
+    - { value: 0x0D22, name: TEGetTextInfo, stack_args: { infoRec: pointer, parmCount: 2, teH: handle } }
     - { value: 0x0D23, name: KillAllNotes, pops: 0 }
-    - { value: 0x0D26, name: MCBinToTime, pops: 4, results: 4 }
-    - { value: 0x0D34, name: SetSayGlobals, pops: 10 }
-    - { value: 0x0DFF, name: DebugControl, pops: 12 }
-    - { value: 0x0E01, name: LoadTools, pops: 4 }
-    - { value: 0x0E03, name: WriteTimeHex, pops: 6 }
-    - { value: 0x0E04, name: SetColorTable, pops: 6 }
-    - { value: 0x0E05, name: InstallNDA, pops: 4 }
-    - { value: 0x0E06, name: StillDown, pops: 2, results: 2 }
-    - { value: 0x0E08, name: FFStartSound, pops: 6 }
-    - { value: 0x0E09, name: SyncADBReceive, pops: 8 }
-    - { value: 0x0E0B, name: FixRatio, pops: 4, results: 4 }
+    - { value: 0x0D26, name: MCBinToTime, stack_args: { mcBinVal: 4 }, results: 4 }
+    - { value: 0x0D34, name: SetSayGlobals, stack_args: { Gend: 2, Tone: 2, Pitch: 2, Spd: 2, Vol: 2 } }
+    - { value: 0x0DFF, name: DebugControl, stack_args: { data: 4, extraData: 4, operation: 2, type: 2 } }
+    - { value: 0x0E01, name: LoadTools, stack_args: { ToolTable: pointer } }
+    - { value: 0x0E03, name: WriteTimeHex, stack_args: { Mn_Dy: 2, Yr_Hr: 2, Mn_Sec: 2 } }
+    - { value: 0x0E04, name: SetColorTable, stack_args: { TabNum: 2, SrcTab: pointer } }
+    - { value: 0x0E05, name: InstallNDA, stack_args: { ndaH: handle } }
+    - { value: 0x0E06, name: StillDown, stack_args: { BtnNum: 2 }, results: 2 }
+    - { value: 0x0E08, name: FFStartSound, stack_args: { GenN_mode: 2, Parms: pointer } }
+    - { value: 0x0E09, name: SyncADBReceive, stack_args: { InputWrd: 2, CompVec: pointer, Cmd: 2 } }
+    - { value: 0x0E0B, name: FixRatio, stack_args: { Numer: 2, Denom: 2 }, results: 4 }
     - { value: 0x0E0C, name: GetErrGlobals, pops: 0, results: 4 }
-    - { value: 0x0E0E, name: GetWTitle, pops: 4, results: 4 }
-    - { value: 0x0E0F, name: DeleteMenu, pops: 2 }
-    - { value: 0x0E10, name: HideControl, pops: 4 }
-    - { value: 0x0E11, name: UnloadSeg, pops: 4, results: 6 }
-    - { value: 0x0E12, name: CalcMask, pops: 26 }
-    - { value: 0x0E13, name: PrOpenDoc, pops: 8, results: 4 }
-    - { value: 0x0E14, name: LESetSelect, pops: 8 }
-    - { value: 0x0E15, name: RemoveDItem, pops: 6 }
-    - { value: 0x0E16, name: GetScrapHandle, pops: 2, results: 4 }
-    - { value: 0x0E17, name: SFGetFile2, pops: 22 }
-    - { value: 0x0E19, name: NSSetUpdateRate, pops: 2, results: 2 }
-    - { value: 0x0E1A, name: SetTrkInfo, pops: 6 }
-    - { value: 0x0E1B, name: InstallFont, pops: 6 }
+    - { value: 0x0E0E, name: GetWTitle, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x0E0F, name: DeleteMenu, stack_args: { MenuID: 2 } }
+    - { value: 0x0E10, name: HideControl, stack_args: { CtrlH: handle } }
+    - { value: 0x0E11, name: UnloadSeg, stack_args: { loc: pointer }, results: 6 }
+    - { value: 0x0E12, name: CalcMask, stack_args: { sLoc: pointer, sR: pointer, dLoc: pointer, dR: pointer, Mode: 2, Patt: pointer, Leak: pointer } }
+    - { value: 0x0E13, name: PrOpenDoc, stack_args: { PrRecH: handle, Port: pointer }, results: 4 }
+    - { value: 0x0E14, name: LESetSelect, stack_args: { Start: 2, End: 2, leH: handle } }
+    - { value: 0x0E15, name: RemoveDItem, stack_args: { Dlog: pointer, dItem: 2 } }
+    - { value: 0x0E16, name: GetScrapHandle, stack_args: { Type: 2 }, results: 4 }
+    - { value: 0x0E17, name: SFGetFile2, stack_args: { X: 2, Y: 2, prDesc: 2, prRef: 4, fProc: pointer, tList: pointer, rep: pointer } }
+    - { value: 0x0E19, name: NSSetUpdateRate, stack_args: { NewRate: 2 }, results: 2 }
+    - { value: 0x0E1A, name: SetTrkInfo, stack_args: { Priority: 2, InstIndex: 2, TrkNum: 2 } }
+    - { value: 0x0E1B, name: InstallFont, stack_args: { ID: 4, Scale: 2 } }
     - { value: 0x0E1C, name: GetListDefProc, pops: 0, results: 4 }
-    - { value: 0x0E1D, name: SetACEExpState, pops: 4 }
-    - { value: 0x0E1E, name: LoadResource, pops: 6, results: 4 }
-    - { value: 0x0E20, name: MidiWritePacket, pops: 4, results: 2 }
-    - { value: 0x0E21, name: VDKeyStatus, pops: 2, results: 2 }
-    - { value: 0x0E22, name: TEIdle, pops: 4 }
-    - { value: 0x0E23, name: SetRecTrack, pops: 2 }
-    - { value: 0x0E26, name: MCGetTrackTitle, pops: 10 }
-    - { value: 0x0E34, name: DictInit, pops: 2 }
-    - { value: 0x0EFF, name: DebugQuery, pops: 8, results: 4 }
-    - { value: 0x0F01, name: LoadOneTool, pops: 4 }
-    - { value: 0x0F03, name: ReadAsciiTime, pops: 4 }
-    - { value: 0x0F04, name: GetColorTable, pops: 6 }
-    - { value: 0x0F05, name: InstallCDA, pops: 4 }
-    - { value: 0x0F06, name: WaitMouseUp, pops: 2, results: 2 }
-    - { value: 0x0F08, name: FFStopSound, pops: 2 }
+    - { value: 0x0E1D, name: SetACEExpState, stack_args: { Buffer: pointer } }
+    - { value: 0x0E1E, name: LoadResource, stack_args: { rType: 2, rID: 4 }, results: 4 }
+    - { value: 0x0E20, name: MidiWritePacket, stack_args: { buff: pointer }, results: 2 }
+    - { value: 0x0E21, name: VDKeyStatus, stack_args: { Selector: 2 }, results: 2 }
+    - { value: 0x0E22, name: TEIdle, stack_args: { teH: handle } }
+    - { value: 0x0E23, name: SetRecTrack, stack_args: { TrackNum: 2 } }
+    - { value: 0x0E26, name: MCGetTrackTitle, stack_args: { mcDiskID: 4, mcTrackNo: 2, PStringBuff: pointer } }
+    - { value: 0x0E34, name: DictInit, stack_args: { Flag: 2 } }
+    - { value: 0x0EFF, name: DebugQuery, stack_args: { data: 4, operation: 2, type: 2 }, results: 4 }
+    - { value: 0x0F01, name: LoadOneTool, stack_args: { TSNum: 2, MinVers: 2 } }
+    - { value: 0x0F03, name: ReadAsciiTime, stack_args: { Buff: pointer } }
+    - { value: 0x0F04, name: GetColorTable, stack_args: { TabNum: 2, DestTbl: pointer } }
+    - { value: 0x0F05, name: InstallCDA, stack_args: { cdaH: handle } }
+    - { value: 0x0F06, name: WaitMouseUp, stack_args: { BtnNum: 2 }, results: 2 }
+    - { value: 0x0F08, name: FFStopSound, stack_args: { GenMask: 2 } }
     - { value: 0x0F09, name: AbsOn, pops: 0 }
-    - { value: 0x0F0B, name: FixMul, pops: 8, results: 4 }
-    - { value: 0x0F0C, name: SetInputDevice, pops: 6 }
-    - { value: 0x0F0E, name: SetFrameColor, pops: 8 }
-    - { value: 0x0F0F, name: InsertMItem, pops: 8 }
-    - { value: 0x0F10, name: ShowControl, pops: 4 }
-    - { value: 0x0F11, name: GetLoadSegInfo, pops: 10 }
-    - { value: 0x0F12, name: GetSysIcon, pops: 8, results: 4 }
-    - { value: 0x0F13, name: PrCloseDoc, pops: 4 }
-    - { value: 0x0F14, name: LEActivate, pops: 4 }
-    - { value: 0x0F15, name: ModalDialog, pops: 4, results: 2 }
-    - { value: 0x0F16, name: GetScrapSize, pops: 2, results: 4 }
-    - { value: 0x0F17, name: SFPutFile2, pops: 20 }
-    - { value: 0x0F19, name: NSSetUserUpdateRtn, pops: 4, results: 4 }
-    - { value: 0x0F1A, name: StartSeq, pops: 12 }
-    - { value: 0x0F1B, name: SetPurgeStat, pops: 6 }
-    - { value: 0x0F1C, name: ResetMember, pops: 4, results: 4 }
-    - { value: 0x0F1E, name: RemoveResource, pops: 6 }
-    - { value: 0x0F21, name: VDKeySetKCol, pops: 6 }
-    - { value: 0x0F22, name: TEActivate, pops: 4 }
-    - { value: 0x0F23, name: SetPlayTrack, pops: 4 }
-    - { value: 0x0F26, name: MCSetTrackTitle, pops: 10 }
-    - { value: 0x0F34, name: Say, pops: 4 }
-    - { value: 0x1001, name: UnloadOneTool, pops: 2 }
-    - { value: 0x1002, name: DisposeHandle, pops: 4 }
-    - { value: 0x1003, name: SetVector, pops: 6 }
-    - { value: 0x1004, name: SetColorEntry, pops: 6 }
+    - { value: 0x0F0B, name: FixMul, stack_args: { fx1: 4, fx2: 4 }, results: 4 }
+    - { value: 0x0F0C, name: SetInputDevice, stack_args: { Type: 2, drvr_Slot: 4 } }
+    - { value: 0x0F0E, name: SetFrameColor, stack_args: { NewColTbl: pointer, Wind: pointer } }
+    - { value: 0x0F0F, name: InsertMItem, stack_args: { Item: pointer, AfterItem: 2, MenuID: 2 } }
+    - { value: 0x0F10, name: ShowControl, stack_args: { CtrlH: handle } }
+    - { value: 0x0F11, name: GetLoadSegInfo, stack_args: { MemID: 2, fileNum: 2, segNum: 2, buff: pointer } }
+    - { value: 0x0F12, name: GetSysIcon, stack_args: { flags: 2, value: 2, aux: 4 }, results: 4 }
+    - { value: 0x0F13, name: PrCloseDoc, stack_args: { Port: pointer } }
+    - { value: 0x0F14, name: LEActivate, stack_args: { leH: handle } }
+    - { value: 0x0F15, name: ModalDialog, stack_args: { FilterProc: pointer }, results: 2 }
+    - { value: 0x0F16, name: GetScrapSize, stack_args: { Type: 2 }, results: 4 }
+    - { value: 0x0F17, name: SFPutFile2, stack_args: { X: 2, Y: 2, prDesc: 2, prRef: 4, nmDesc: 2, nmRef: 4, rep: pointer } }
+    - { value: 0x0F19, name: NSSetUserUpdateRtn, stack_args: { New: pointer }, results: 4 }
+    - { value: 0x0F1A, name: StartSeq, stack_args: { ErrRtn: pointer, CompRtn: pointer, SeqH: handle } }
+    - { value: 0x0F1B, name: SetPurgeStat, stack_args: { FontID: 4, PrgStat: 2 } }
+    - { value: 0x0F1C, name: ResetMember, stack_args: { ListRec: pointer }, results: 4 }
+    - { value: 0x0F1E, name: RemoveResource, stack_args: { rType: 2, rID: 4 } }
+    - { value: 0x0F21, name: VDKeySetKCol, stack_args: { Red: 2, Green: 2, Blue: 2 } }
+    - { value: 0x0F22, name: TEActivate, stack_args: { teH: handle } }
+    - { value: 0x0F23, name: SetPlayTrack, stack_args: { TrackNum: 2, State: 2 } }
+    - { value: 0x0F26, name: MCSetTrackTitle, stack_args: { mcDiskID: 4, TrackNum: 2, title: pointer } }
+    - { value: 0x0F34, name: Say, stack_args: { EnglishStr: pointer } }
+    - { value: 0x1001, name: UnloadOneTool, stack_args: { TSNum: 2 } }
+    - { value: 0x1002, name: DisposeHandle, stack_args: { H: handle } }
+    - { value: 0x1003, name: SetVector, stack_args: { VecNum: 2, x: pointer } }
+    - { value: 0x1004, name: SetColorEntry, stack_args: { TabNum: 2, EntNum: 2, NewCol: 2 } }
     - { value: 0x1006, name: TickCount, pops: 0, results: 4 }
     - { value: 0x1008, name: FFSoundStatus, pops: 0, results: 2 }
     - { value: 0x1009, name: AbsOff, pops: 0 }
-    - { value: 0x100B, name: FracMul, pops: 8, results: 4 }
-    - { value: 0x100C, name: SetOutputDevice, pops: 6 }
-    - { value: 0x100E, name: GetFrameColor, pops: 8 }
-    - { value: 0x100F, name: DeleteMItem, pops: 2 }
-    - { value: 0x1010, name: DrawControls, pops: 4 }
-    - { value: 0x1011, name: GetUserID, pops: 4, results: 2 }
-    - { value: 0x1012, name: PixelMap2Rgn, pops: 8, results: 4 }
-    - { value: 0x1013, name: PrOpenPage, pops: 8 }
-    - { value: 0x1014, name: LEDeactivate, pops: 4 }
-    - { value: 0x1015, name: IsDialogEvent, pops: 4, results: 2 }
+    - { value: 0x100B, name: FracMul, stack_args: { fr1: 4, fr2: 4 }, results: 4 }
+    - { value: 0x100C, name: SetOutputDevice, stack_args: { Type: 2, drvr_Slot: 4 } }
+    - { value: 0x100E, name: GetFrameColor, stack_args: { Table: pointer, Wind: pointer } }
+    - { value: 0x100F, name: DeleteMItem, stack_args: { ItemID: 2 } }
+    - { value: 0x1010, name: DrawControls, stack_args: { Wind: pointer } }
+    - { value: 0x1011, name: GetUserID, stack_args: { Pathname: pointer }, results: 2 }
+    - { value: 0x1012, name: PixelMap2Rgn, stack_args: { srcLoc: pointer, bitsPerPix: 2, colorMask: 2 }, results: 4 }
+    - { value: 0x1013, name: PrOpenPage, stack_args: { Port: pointer, Frame: pointer } }
+    - { value: 0x1014, name: LEDeactivate, stack_args: { leH: handle } }
+    - { value: 0x1015, name: IsDialogEvent, stack_args: { EvRec: pointer }, results: 2 }
     - { value: 0x1016, name: GetScrapPath, pops: 0, results: 4 }
-    - { value: 0x1017, name: SFPGetFile2, pops: 34 }
+    - { value: 0x1017, name: SFPGetFile2, stack_args: { X: 2, Y: 2, draw: pointer, prD: 2, prRf: 4, fP: pointer, tL: pointer, d: pointer, hk: pointer, rep: pointer } }
     - { value: 0x101A, name: StepSeq, pops: 0 }
-    - { value: 0x101B, name: CountFonts, pops: 6, results: 2 }
-    - { value: 0x101C, name: NewList, pops: 8 }
-    - { value: 0x101E, name: MarkResourceChange, pops: 8 }
+    - { value: 0x101B, name: CountFonts, stack_args: { ID: 4, Specs: 2 }, results: 2 }
+    - { value: 0x101C, name: NewList, stack_args: { Member: pointer, ListRec: pointer } }
+    - { value: 0x101E, name: MarkResourceChange, stack_args: { changeFlag: 2, rType: 2, rID: 4 } }
     - { value: 0x1021, name: VDKeyGetKRCol, pops: 0, results: 2 }
-    - { value: 0x1022, name: TEDeactivate, pops: 4 }
-    - { value: 0x1023, name: TrackToChannel, pops: 4 }
-    - { value: 0x1026, name: MCGetProgram, pops: 8 }
+    - { value: 0x1022, name: TEDeactivate, stack_args: { teH: handle } }
+    - { value: 0x1023, name: TrackToChannel, stack_args: { TrackNum: 2, ChannelNum: 2 } }
+    - { value: 0x1026, name: MCGetProgram, stack_args: { mcDiskID: 4, resultBuff: pointer } }
     - { value: 0x1034, name: Activate }
-    - { value: 0x1101, name: TLMountVolume, pops: 20, results: 2 }
-    - { value: 0x1102, name: DisposeAll, pops: 2 }
-    - { value: 0x1103, name: GetVector, pops: 2, results: 4 }
-    - { value: 0x1104, name: GetColorEntry, pops: 4, results: 2 }
+    - { value: 0x1101, name: TLMountVolume, stack_args: { X: 2, Y: 2, L1: pointer, L2: pointer, B1: pointer, B2: pointer }, results: 2 }
+    - { value: 0x1102, name: DisposeAll, stack_args: { MemID: 2 } }
+    - { value: 0x1103, name: GetVector, stack_args: { VecNum: 2 }, results: 4 }
+    - { value: 0x1104, name: GetColorEntry, stack_args: { TabNum: 2, EntNum: 2 }, results: 2 }
     - { value: 0x1105, name: ChooseCDA, pops: 0 }
     - { value: 0x1106, name: GetDblTime, pops: 0, results: 4 }
-    - { value: 0x1108, name: FFGeneratorStatus, pops: 2, results: 2 }
+    - { value: 0x1108, name: FFGeneratorStatus, stack_args: { GenNum: 2 }, results: 2 }
     - { value: 0x1109, name: RdAbs, pops: 0, results: 2 }
-    - { value: 0x110B, name: FixDiv, pops: 8, results: 4 }
-    - { value: 0x110C, name: SetErrorDevice, pops: 6 }
-    - { value: 0x110E, name: SelectWindow, pops: 4 }
+    - { value: 0x110B, name: FixDiv, stack_args: { Quot: 4, Divisor: 4 }, results: 4 }
+    - { value: 0x110C, name: SetErrorDevice, stack_args: { Type: 2, drvr_Slot: 4 } }
+    - { value: 0x110E, name: SelectWindow, stack_args: { Wind: pointer } }
     - { value: 0x110F, name: GetSysBar, pops: 0, results: 4 }
-    - { value: 0x1110, name: HiliteControl, pops: 6 }
-    - { value: 0x1111, name: LGetPathname, pops: 4, results: 4 }
-    - { value: 0x1113, name: PrClosePage, pops: 4 }
-    - { value: 0x1114, name: LEKey, pops: 8 }
-    - { value: 0x1115, name: DialogSelect, pops: 12, results: 2 }
-    - { value: 0x1116, name: SetScrapPath, pops: 4 }
-    - { value: 0x1117, name: SFPPutFile2, pops: 32 }
-    - { value: 0x111A, name: StopSeq, pops: 2 }
-    - { value: 0x111B, name: FindFontStats, pops: 12 }
-    - { value: 0x111C, name: DrawMember2, pops: 6 }
-    - { value: 0x111E, name: SetCurResourceFile, pops: 2 }
+    - { value: 0x1110, name: HiliteControl, stack_args: { Flag: 2, CtrlH: handle } }
+    - { value: 0x1111, name: LGetPathname, stack_args: { MemID: 2, fileNum: 2 }, results: 4 }
+    - { value: 0x1113, name: PrClosePage, stack_args: { Port: pointer } }
+    - { value: 0x1114, name: LEKey, stack_args: { Key: 2, Mods: 2, leH: handle } }
+    - { value: 0x1115, name: DialogSelect, stack_args: { EvRec: pointer, Dlog: pointer, Hit: pointer }, results: 2 }
+    - { value: 0x1116, name: SetScrapPath, stack_args: { Pathname: pointer } }
+    - { value: 0x1117, name: SFPPutFile2, stack_args: { X: 2, Y: 2, draw: pointer, prD: 2, prRf: 4, nmD: 2, nmRf: 4, d: pointer, hk: pointer, rep: pointer } }
+    - { value: 0x111A, name: StopSeq, stack_args: { NextFlag: 2 } }
+    - { value: 0x111B, name: FindFontStats, stack_args: { ID: 4, Specs: 2, Pos: 2, FStatRec: pointer } }
+    - { value: 0x111C, name: DrawMember2, stack_args: { itemNum: 2, CtrlH: handle } }
+    - { value: 0x111E, name: SetCurResourceFile, stack_args: { fileID: 2 } }
     - { value: 0x1121, name: VDKeyGetKGCol, pops: 0, results: 2 }
-    - { value: 0x1122, name: TEClick, pops: 8 }
-    - { value: 0x1123, name: Locate, pops: 8, results: 4 }
-    - { value: 0x1126, name: MCSetProgram, pops: 8 }
-    - { value: 0x1201, name: TLTextMountVolume, pops: 16, results: 2 }
-    - { value: 0x1202, name: PurgeHandle, pops: 4 }
-    - { value: 0x1203, name: SetHeartBeat, pops: 4 }
-    - { value: 0x1204, name: SetSCB, pops: 4 }
+    - { value: 0x1122, name: TEClick, stack_args: { eventRec: pointer, teH: handle } }
+    - { value: 0x1123, name: Locate, stack_args: { TimeStamp: 4, SeqBuff: pointer }, results: 4 }
+    - { value: 0x1126, name: MCSetProgram, stack_args: { mcDiskID: 4, mcProg: pointer } }
+    - { value: 0x1201, name: TLTextMountVolume, stack_args: { L1: pointer, L2: pointer, B1: pointer, B2: pointer }, results: 2 }
+    - { value: 0x1202, name: PurgeHandle, stack_args: { H: handle } }
+    - { value: 0x1203, name: SetHeartBeat, stack_args: { Task: pointer } }
+    - { value: 0x1204, name: SetSCB, stack_args: { LineNum: 2, SCB: 2 } }
     - { value: 0x1206, name: GetCaretTime, pops: 0, results: 4 }
-    - { value: 0x1208, name: SetSoundMIRQV, pops: 4 }
-    - { value: 0x1209, name: SetAbsScale, pops: 4 }
-    - { value: 0x120B, name: FracDiv, pops: 8, results: 4 }
+    - { value: 0x1208, name: SetSoundMIRQV, stack_args: { IntHandler: pointer } }
+    - { value: 0x1209, name: SetAbsScale, stack_args: { DataOut: pointer } }
+    - { value: 0x120B, name: FracDiv, stack_args: { Quot: 4, Divisor: 4 }, results: 4 }
     - { value: 0x120C, name: GetInputDevice, pops: 0, results: 6 }
-    - { value: 0x120E, name: HideWindow, pops: 4 }
-    - { value: 0x120F, name: SetSysBar, pops: 4 }
+    - { value: 0x120E, name: HideWindow, stack_args: { Wind: pointer } }
+    - { value: 0x120F, name: SetSysBar, stack_args: { BarH: handle } }
     - { value: 0x1210, name: CtlNewRes, pops: 0 }
-    - { value: 0x1211, name: UserShutDown, pops: 4, results: 2 }
-    - { value: 0x1213, name: PrPicFile, pops: 12 }
-    - { value: 0x1214, name: LECut, pops: 4 }
-    - { value: 0x1215, name: DlgCut, pops: 4 }
+    - { value: 0x1211, name: UserShutDown, stack_args: { MemID: 2, qFlag: 2 }, results: 2 }
+    - { value: 0x1213, name: PrPicFile, stack_args: { PrRecH: handle, Port: pointer, StatRec: pointer } }
+    - { value: 0x1214, name: LECut, stack_args: { leH: handle } }
+    - { value: 0x1215, name: DlgCut, stack_args: { Dlog: pointer } }
     - { value: 0x1216, name: GetScrapCount, pops: 0, results: 2 }
-    - { value: 0x1217, name: SFShowInvisible, pops: 2, results: 2 }
-    - { value: 0x121A, name: SetInstTable, pops: 4 }
-    - { value: 0x121B, name: LoadFont, pops: 12 }
-    - { value: 0x121C, name: NextMember2, pops: 6, results: 2 }
+    - { value: 0x1217, name: SFShowInvisible, stack_args: { InvisState: 2 }, results: 2 }
+    - { value: 0x121A, name: SetInstTable, stack_args: { TableH: handle } }
+    - { value: 0x121B, name: LoadFont, stack_args: { ID: 4, Specs: 2, Pos: 2, FStatRec: pointer } }
+    - { value: 0x121C, name: NextMember2, stack_args: { itemNum: 2, CtrlH: handle }, results: 2 }
     - { value: 0x121E, name: GetCurResourceFile, pops: 0, results: 2 }
     - { value: 0x1221, name: VDKeyGetKBCol, pops: 0, results: 2 }
-    - { value: 0x1222, name: TEUpdate, pops: 4 }
-    - { value: 0x1223, name: SetVelComp, pops: 2 }
-    - { value: 0x1226, name: MCGetDiscTitle, pops: 8 }
+    - { value: 0x1222, name: TEUpdate, stack_args: { teH: handle } }
+    - { value: 0x1223, name: SetVelComp, stack_args: { VelocityOffset: 2 } }
+    - { value: 0x1226, name: MCGetDiscTitle, stack_args: { mcDiskID: 4, PStringBuff: pointer } }
     - { value: 0x1301, name: SaveTextState, pops: 0, results: 4 }
-    - { value: 0x1302, name: PurgeAll, pops: 2 }
-    - { value: 0x1303, name: DelHeartBeat, pops: 4 }
-    - { value: 0x1304, name: GetSCB, pops: 2, results: 2 }
-    - { value: 0x1305, name: SetDAStrPtr, pops: 8 }
+    - { value: 0x1302, name: PurgeAll, stack_args: { MemID: 2 } }
+    - { value: 0x1303, name: DelHeartBeat, stack_args: { Task: pointer } }
+    - { value: 0x1304, name: GetSCB, stack_args: { LineNum: 2 }, results: 2 }
+    - { value: 0x1305, name: SetDAStrPtr, stack_args: { AltDispH: handle, StrTbl: pointer } }
     - { value: 0x1306, name: SetSwitch, pops: 0 }
-    - { value: 0x1308, name: SetUserSoundIRQV, pops: 4, results: 4 }
-    - { value: 0x1309, name: GetAbsScale, pops: 4 }
-    - { value: 0x130B, name: FixRound, pops: 4, results: 2 }
+    - { value: 0x1308, name: SetUserSoundIRQV, stack_args: { NewIRQ: pointer }, results: 4 }
+    - { value: 0x1309, name: GetAbsScale, stack_args: { DataIn: pointer } }
+    - { value: 0x130B, name: FixRound, stack_args: { fxVal: 4 }, results: 2 }
     - { value: 0x130C, name: GetOutputDevice, pops: 0, results: 6 }
-    - { value: 0x130E, name: ShowWindow, pops: 4 }
+    - { value: 0x130E, name: ShowWindow, stack_args: { Wind: pointer } }
     - { value: 0x130F, name: FixMenuBar, pops: 0, results: 2 }
-    - { value: 0x1310, name: FindControl, pops: 12, results: 2 }
-    - { value: 0x1311, name: RenamePathname, pops: 8 }
+    - { value: 0x1310, name: FindControl, stack_args: { CtrlHVar: pointer, X: 2, Y: 2, Wind: pointer }, results: 2 }
+    - { value: 0x1311, name: RenamePathname, stack_args: { path1: pointer, path2: pointer } }
     - { value: 0x1312, name: IBeamCursor, pops: 0 }
     - { value: 0x1313, name: PrControl }
-    - { value: 0x1314, name: LECopy, pops: 4 }
-    - { value: 0x1315, name: DlgCopy, pops: 4 }
+    - { value: 0x1314, name: LECopy, stack_args: { leH: handle } }
+    - { value: 0x1315, name: DlgCopy, stack_args: { Dlog: pointer } }
     - { value: 0x1316, name: GetScrapState, pops: 0, results: 2 }
-    - { value: 0x1317, name: SFReScan, pops: 8 }
+    - { value: 0x1317, name: SFReScan, stack_args: { filterProc: pointer, typeList: pointer } }
     - { value: 0x131A, name: StartInts, pops: 0 }
     - { value: 0x131B, name: LoadSysFont, pops: 0 }
-    - { value: 0x131C, name: ResetMember2, pops: 4, results: 2 }
-    - { value: 0x131E, name: SetCurResourceApp, pops: 2 }
-    - { value: 0x1321, name: VDKeySetKDiss, pops: 2 }
-    - { value: 0x1322, name: TEPaintText, pops: 18, results: 4 }
-    - { value: 0x1323, name: SetMIDIPort, pops: 4 }
-    - { value: 0x1326, name: MCSetDiscTitle, pops: 8 }
-    - { value: 0x1401, name: RestoreTextState, pops: 4 }
+    - { value: 0x131C, name: ResetMember2, stack_args: { CtrlH: handle }, results: 2 }
+    - { value: 0x131E, name: SetCurResourceApp, stack_args: { MemID: 2 } }
+    - { value: 0x1321, name: VDKeySetKDiss, stack_args: { KDissolve: 2 } }
+    - { value: 0x1322, name: TEPaintText, stack_args: { Port: pointer, startLn: 4, R: pointer, Flags: 2, teH: handle }, results: 4 }
+    - { value: 0x1323, name: SetMIDIPort, stack_args: { EnabInput: 2, EnabOutput: 2 } }
+    - { value: 0x1326, name: MCSetDiscTitle, stack_args: { mcDiskID: 4, title: pointer } }
+    - { value: 0x1401, name: RestoreTextState, stack_args: { StateH: handle } }
     - { value: 0x1403, name: ClrHeartBeat, pops: 0 }
-    - { value: 0x1404, name: SetAllSCBs, pops: 2 }
+    - { value: 0x1404, name: SetAllSCBs, stack_args: { SCB: 2 } }
     - { value: 0x1405, name: GetDAStrPtr, pops: 0, results: 4 }
-    - { value: 0x1406, name: PostEvent, pops: 6, results: 2 }
-    - { value: 0x1408, name: FFSoundDoneStatus, pops: 2, results: 2 }
-    - { value: 0x1409, name: SRQPoll, pops: 6 }
-    - { value: 0x140B, name: FracSqrt, pops: 4, results: 4 }
+    - { value: 0x1406, name: PostEvent, stack_args: { code: 2, Msg: 4 }, results: 2 }
+    - { value: 0x1408, name: FFSoundDoneStatus, stack_args: { GenNum: 2 }, results: 2 }
+    - { value: 0x1409, name: SRQPoll, stack_args: { CompVec: pointer, ADBreg: 2 } }
+    - { value: 0x140B, name: FracSqrt, stack_args: { frVal: 4 }, results: 4 }
     - { value: 0x140C, name: GetErrorDevice, pops: 0, results: 6 }
-    - { value: 0x140E, name: SendBehind, pops: 8 }
-    - { value: 0x140F, name: CountMItems, pops: 2, results: 2 }
-    - { value: 0x1410, name: TestControl, pops: 8, results: 2 }
-    - { value: 0x1412, name: WhooshRect, pops: 12 }
+    - { value: 0x140E, name: SendBehind, stack_args: { BehindWho: pointer, Wind: pointer } }
+    - { value: 0x140F, name: CountMItems, stack_args: { MenuID: 2 }, results: 2 }
+    - { value: 0x1410, name: TestControl, stack_args: { X: 2, Y: 2, CtrlH: handle }, results: 2 }
+    - { value: 0x1412, name: WhooshRect, stack_args: { flags: 4, smallRect: pointer, bigRect: pointer } }
     - { value: 0x1413, name: PrError, pops: 0, results: 2 }
-    - { value: 0x1414, name: LEPaste, pops: 4 }
-    - { value: 0x1415, name: DlgPaste, pops: 4 }
-    - { value: 0x1416, name: GetIndScrap, pops: 6 }
-    - { value: 0x1417, name: SFMultiGet2, pops: 22 }
+    - { value: 0x1414, name: LEPaste, stack_args: { leH: handle } }
+    - { value: 0x1415, name: DlgPaste, stack_args: { Dlog: pointer } }
+    - { value: 0x1416, name: GetIndScrap, stack_args: { Index: 2, buffer: pointer } }
+    - { value: 0x1417, name: SFMultiGet2, stack_args: { X: 2, Y: 2, prDesc: 2, prRef: 4, fP: pointer, tL: pointer, rep: pointer } }
     - { value: 0x141A, name: StopInts, pops: 0 }
-    - { value: 0x141B, name: AddFontVar, pops: 6 }
-    - { value: 0x141C, name: SelectMember2, pops: 6 }
+    - { value: 0x141B, name: AddFontVar, stack_args: { FontH: handle, NewSpecs: 2 } }
+    - { value: 0x141C, name: SelectMember2, stack_args: { itemNum: 2, CtrlH: handle } }
     - { value: 0x141E, name: GetCurResourceApp, pops: 0, results: 2 }
     - { value: 0x1421, name: VDKeyGetKDiss, pops: 0, results: 2 }
-    - { value: 0x1422, name: TEKey, pops: 8 }
-    - { value: 0x1423, name: SetInstrument, pops: 6 }
-    - { value: 0x1426, name: MCDStartUp, pops: 8 }
-    - { value: 0x1501, name: MessageCenter, pops: 8 }
-    - { value: 0x1503, name: SysFailMgr, pops: 6 }
-    - { value: 0x1504, name: ClearScreen, pops: 2 }
-    - { value: 0x1505, name: OpenNDA, pops: 2, results: 2 }
-    - { value: 0x1506, name: FlushEvents, pops: 4, results: 2 }
-    - { value: 0x1508, name: FFSetUpSound, pops: 6 }
-    - { value: 0x1509, name: SRQRemove, pops: 2 }
-    - { value: 0x150B, name: FracCos, pops: 4, results: 4 }
-    - { value: 0x150C, name: InitTextDev, pops: 2 }
+    - { value: 0x1422, name: TEKey, stack_args: { eventRec: pointer, teH: handle } }
+    - { value: 0x1423, name: SetInstrument, stack_args: { InstRec: pointer, InstNum: 2 } }
+    - { value: 0x1426, name: MCDStartUp, stack_args: { mcChannelNo: 2, portName: pointer, userID: 2 } }
+    - { value: 0x1501, name: MessageCenter, stack_args: { Action: 2, Type: 2, MsgH: handle } }
+    - { value: 0x1503, name: SysFailMgr, stack_args: { Code: 2, Msg: pointer } }
+    - { value: 0x1504, name: ClearScreen, stack_args: { Color: 2 } }
+    - { value: 0x1505, name: OpenNDA, stack_args: { ItemID: 2 }, results: 2 }
+    - { value: 0x1506, name: FlushEvents, stack_args: { evMask: 2, StopMask: 2 }, results: 2 }
+    - { value: 0x1508, name: FFSetUpSound, stack_args: { ChannelGen: 2, Parms: pointer } }
+    - { value: 0x1509, name: SRQRemove, stack_args: { ADBreg: 2 } }
+    - { value: 0x150B, name: FracCos, stack_args: { fxAngle: 4 }, results: 4 }
+    - { value: 0x150C, name: InitTextDev, stack_args: { dev: 2 } }
     - { value: 0x150E, name: FrontWindow, pops: 0, results: 4 }
-    - { value: 0x150F, name: NewMenuBar, pops: 4, results: 4 }
-    - { value: 0x1510, name: TrackControl, pops: 12, results: 2 }
-    - { value: 0x1512, name: DrawStringWidth, pops: 8 }
-    - { value: 0x1513, name: PrSetError, pops: 2 }
-    - { value: 0x1514, name: LEDelete, pops: 4 }
-    - { value: 0x1515, name: DlgDelete, pops: 4 }
-    - { value: 0x1516, name: ShowClipboard, pops: 6, results: 4 }
-    - { value: 0x1517, name: SFPMultiGet2, pops: 34 }
-    - { value: 0x151A, name: StartSeqRel, pops: 12 }
-    - { value: 0x151B, name: FixFontMenu, pops: 6 }
-    - { value: 0x151C, name: SortList2, pops: 8 }
-    - { value: 0x151E, name: HomeResourceFile, pops: 6, results: 2 }
-    - { value: 0x1521, name: VDKeySetNKDiss, pops: 2 }
-    - { value: 0x1523, name: SeqPlayer, pops: 4 }
-    - { value: 0x1526, name: MCDShutDown, pops: 2 }
+    - { value: 0x150F, name: NewMenuBar, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x1510, name: TrackControl, stack_args: { X: 2, Y: 2, ActProc: pointer, CtrlH: handle }, results: 2 }
+    - { value: 0x1512, name: DrawStringWidth, stack_args: { Flags: 2, Ref: 4, Width: 2 } }
+    - { value: 0x1513, name: PrSetError, stack_args: { Error: 2 } }
+    - { value: 0x1514, name: LEDelete, stack_args: { leH: handle } }
+    - { value: 0x1515, name: DlgDelete, stack_args: { Dlog: pointer } }
+    - { value: 0x1516, name: ShowClipboard, stack_args: { flags: 2, rect: pointer }, results: 4 }
+    - { value: 0x1517, name: SFPMultiGet2, stack_args: { X: 2, Y: 2, draw: pointer, prD: 2, prRf: 4, fP: pointer, tL: pointer, d: pointer, hk: pointer, rep: pointer } }
+    - { value: 0x151A, name: StartSeqRel, stack_args: { errHndlr: pointer, CompRtn: pointer, SeqH: handle } }
+    - { value: 0x151B, name: FixFontMenu, stack_args: { MenuID: 2, StartID: 2, FamSpecs: 2 } }
+    - { value: 0x151C, name: SortList2, stack_args: { CompareProc: pointer, CtrlH: handle } }
+    - { value: 0x151E, name: HomeResourceFile, stack_args: { rType: 2, rID: 4 }, results: 2 }
+    - { value: 0x1521, name: VDKeySetNKDiss, stack_args: { NKDissolve: 2 } }
+    - { value: 0x1523, name: SeqPlayer, stack_args: { SeqPlayerRec: pointer } }
+    - { value: 0x1526, name: MCDShutDown, stack_args: { mcChannelNo: 2 } }
     - { value: 0x1601, name: SetDefaultTPT, pops: 0 }
-    - { value: 0x1603, name: GetAddr, pops: 2, results: 4 }
-    - { value: 0x1604, name: SetMasterSCB, pops: 2 }
-    - { value: 0x1605, name: CloseNDA, pops: 2 }
-    - { value: 0x1606, name: GetOSEvent, pops: 6, results: 2 }
-    - { value: 0x1608, name: FFStartPlaying, pops: 2 }
+    - { value: 0x1603, name: GetAddr, stack_args: { RefNum: 2 }, results: 4 }
+    - { value: 0x1604, name: SetMasterSCB, stack_args: { SCB: 2 } }
+    - { value: 0x1605, name: CloseNDA, stack_args: { RefNum: 2 } }
+    - { value: 0x1606, name: GetOSEvent, stack_args: { evMask: 2, EvRec: pointer }, results: 2 }
+    - { value: 0x1608, name: FFStartPlaying, stack_args: { GenWord: 2 } }
     - { value: 0x1609, name: ClearSRQTable, pops: 0 }
-    - { value: 0x160B, name: FracSin, pops: 4, results: 4 }
-    - { value: 0x160C, name: CtlTextDev, pops: 4 }
-    - { value: 0x160E, name: SetInfoDraw, pops: 8 }
-    - { value: 0x160F, name: GetMHandle, pops: 2, results: 4 }
-    - { value: 0x1610, name: MoveControl, pops: 8 }
-    - { value: 0x1612, name: UseColorTable, pops: 8, results: 4 }
+    - { value: 0x160B, name: FracSin, stack_args: { fxAngle: 4 }, results: 4 }
+    - { value: 0x160C, name: CtlTextDev, stack_args: { dev: 2, code: 2 } }
+    - { value: 0x160E, name: SetInfoDraw, stack_args: { Proc: pointer, Wind: pointer } }
+    - { value: 0x160F, name: GetMHandle, stack_args: { MenuID: 2 }, results: 4 }
+    - { value: 0x1610, name: MoveControl, stack_args: { X: 2, Y: 2, CtrlH: handle } }
+    - { value: 0x1612, name: UseColorTable, stack_args: { tableNum: 2, Table: pointer, Flags: 2 }, results: 4 }
     - { value: 0x1613, name: PrChoosePrinter, pops: 0, results: 2 }
-    - { value: 0x1614, name: LEInsert, pops: 10 }
-    - { value: 0x1615, name: DrawDialog, pops: 4 }
-    - { value: 0x161B, name: ChooseFont, pops: 6, results: 4 }
-    - { value: 0x161C, name: NewList2, pops: 18 }
-    - { value: 0x161E, name: WriteResource, pops: 6 }
+    - { value: 0x1614, name: LEInsert, stack_args: { Text: pointer, Len: 2, leH: handle } }
+    - { value: 0x1615, name: DrawDialog, stack_args: { Dlog: pointer } }
+    - { value: 0x161B, name: ChooseFont, stack_args: { CurrID: 4, Famspecs: 2 }, results: 4 }
+    - { value: 0x161C, name: NewList2, stack_args: { draw: pointer, start: 2, ref: 4, refKind: 2, size: 2, CtrlH: handle } }
+    - { value: 0x161E, name: WriteResource, stack_args: { rType: 2, rID: 4 } }
     - { value: 0x1621, name: VDKeyGetNKDiss, pops: 0, results: 2 }
-    - { value: 0x1622, name: TECut, pops: 4 }
-    - { value: 0x1623, name: SetTempo, pops: 2 }
-    - { value: 0x1626, name: MCGetFeatures, pops: 4, results: 4 }
-    - { value: 0x1701, name: MessageByName, pops: 6, results: 4 }
+    - { value: 0x1622, name: TECut, stack_args: { teH: handle } }
+    - { value: 0x1623, name: SetTempo, stack_args: { Tempo: 2 } }
+    - { value: 0x1626, name: MCGetFeatures, stack_args: { mcChannelNo: 2, mcFeatSel: 2 }, results: 4 }
+    - { value: 0x1701, name: MessageByName, stack_args: { CreateF: 2, inpRec: pointer }, results: 4 }
     - { value: 0x1703, name: ReadMouse, pops: 0, results: 6 }
     - { value: 0x1704, name: GetMasterSCB, pops: 0, results: 2 }
-    - { value: 0x1705, name: SystemClick, pops: 10 }
-    - { value: 0x1706, name: OSEventAvail, pops: 6, results: 2 }
-    - { value: 0x1708, name: SetDocReg, pops: 4 }
-    - { value: 0x170B, name: FixATan2, pops: 8, results: 4 }
-    - { value: 0x170C, name: StatusTextDev, pops: 4 }
-    - { value: 0x170E, name: FindWindow, pops: 8, results: 2 }
-    - { value: 0x170F, name: SetBarColors, pops: 6 }
-    - { value: 0x1710, name: DragControl, pops: 18 }
-    - { value: 0x1712, name: RestoreColorTable, pops: 6 }
-    - { value: 0x1714, name: LEUpdate, pops: 4 }
-    - { value: 0x1715, name: Alert, pops: 8, results: 2 }
-    - { value: 0x171B, name: ItemID2FamNum, pops: 2, results: 2 }
-    - { value: 0x171C, name: ListKey, pops: 10 }
-    - { value: 0x171E, name: ReleaseResource, pops: 8 }
-    - { value: 0x1721, name: VDOutSetStd, pops: 2 }
-    - { value: 0x1722, name: TECopy, pops: 4 }
-    - { value: 0x1723, name: SetCallBack, pops: 4 }
-    - { value: 0x1726, name: MCPlay, pops: 2 }
-    - { value: 0x1801, name: StartUpTools, pops: 8, results: 4 }
-    - { value: 0x1802, name: GetHandleSize, pops: 4, results: 4 }
-    - { value: 0x1803, name: InitMouse, pops: 2 }
-    - { value: 0x1804, name: OpenPort, pops: 4 }
-    - { value: 0x1805, name: SystemEdit, pops: 2, results: 2 }
-    - { value: 0x1806, name: SetEventMask, pops: 2 }
-    - { value: 0x1808, name: ReadDocReg, pops: 4 }
-    - { value: 0x180B, name: HiWord, pops: 4, results: 2 }
-    - { value: 0x180C, name: WriteChar, pops: 2 }
-    - { value: 0x180E, name: TrackGoAway, pops: 8, results: 2 }
+    - { value: 0x1705, name: SystemClick, stack_args: { EvRec: pointer, Wind: pointer, fwRes: 2 } }
+    - { value: 0x1706, name: OSEventAvail, stack_args: { evMask: 2, EvRec: pointer }, results: 2 }
+    - { value: 0x1708, name: SetDocReg, stack_args: { DocRegParms: pointer } }
+    - { value: 0x170B, name: FixATan2, stack_args: { In1: 4, In2: 4 }, results: 4 }
+    - { value: 0x170C, name: StatusTextDev, stack_args: { dev: 2, request: 2 } }
+    - { value: 0x170E, name: FindWindow, stack_args: { WindVar: pointer, X: 2, Y: 2 }, results: 2 }
+    - { value: 0x170F, name: SetBarColors, stack_args: { BarCol: 2, InvCol: 2, OutCol: 2 } }
+    - { value: 0x1710, name: DragControl, stack_args: { X: 2, Y: 2, LimR: pointer, slR: pointer, Axis: 2, CtrlH: handle } }
+    - { value: 0x1712, name: RestoreColorTable, stack_args: { ColorInfoH: handle, Flags: 2 } }
+    - { value: 0x1714, name: LEUpdate, stack_args: { leH: handle } }
+    - { value: 0x1715, name: Alert, stack_args: { AlertTmpl: pointer, FiltProc: pointer }, results: 2 }
+    - { value: 0x171B, name: ItemID2FamNum, stack_args: { ItemID: 2 }, results: 2 }
+    - { value: 0x171C, name: ListKey, stack_args: { flags: 2, EventRec: pointer, CtrlH: handle } }
+    - { value: 0x171E, name: ReleaseResource, stack_args: { PurgeLevel: 2, rType: 2, rID: 4 } }
+    - { value: 0x1721, name: VDOutSetStd, stack_args: { OutStandard: 2 } }
+    - { value: 0x1722, name: TECopy, stack_args: { teH: handle } }
+    - { value: 0x1723, name: SetCallBack, stack_args: { CallBackRec: pointer } }
+    - { value: 0x1726, name: MCPlay, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x1801, name: StartUpTools, stack_args: { MemID: 2, ssDesc: 2, ssRef: 4 }, results: 4 }
+    - { value: 0x1802, name: GetHandleSize, stack_args: { H: handle }, results: 4 }
+    - { value: 0x1803, name: InitMouse, stack_args: { Slot: 2 } }
+    - { value: 0x1804, name: OpenPort, stack_args: { Port: pointer } }
+    - { value: 0x1805, name: SystemEdit, stack_args: { eType: 2 }, results: 2 }
+    - { value: 0x1806, name: SetEventMask, stack_args: { evMask: 2 } }
+    - { value: 0x1808, name: ReadDocReg, stack_args: { DocRegParms: pointer } }
+    - { value: 0x180B, name: HiWord, stack_args: { Long: 4 }, results: 2 }
+    - { value: 0x180C, name: WriteChar, stack_args: { Char: 2 } }
+    - { value: 0x180E, name: TrackGoAway, stack_args: { X: 2, Y: 2, Wind: pointer }, results: 2 }
     - { value: 0x180F, name: GetBarColors, pops: 0, results: 4 }
-    - { value: 0x1810, name: SetCtlIcons, pops: 4, results: 4 }
+    - { value: 0x1810, name: SetCtlIcons, stack_args: { FontH: handle }, results: 4 }
     - { value: 0x1813, name: PrGetPrinterSpecs, pops: 0, results: 4 }
-    - { value: 0x1814, name: LETextBox, pops: 12 }
-    - { value: 0x1815, name: StopAlert, pops: 8, results: 2 }
-    - { value: 0x181B, name: FMSetSysFont, pops: 4 }
-    - { value: 0x181C, name: CompareStrings, pops: 10, results: 2 }
-    - { value: 0x181E, name: DetachResource, pops: 6 }
+    - { value: 0x1814, name: LETextBox, stack_args: { Text: pointer, Len: 2, Rect: pointer, Just: 2 } }
+    - { value: 0x1815, name: StopAlert, stack_args: { AlertTmpl: pointer, FiltProc: pointer }, results: 2 }
+    - { value: 0x181B, name: FMSetSysFont, stack_args: { FontID: 4 } }
+    - { value: 0x181C, name: CompareStrings, stack_args: { flags: 2, String1: pointer, String2: pointer }, results: 2 }
+    - { value: 0x181E, name: DetachResource, stack_args: { rType: 2, rID: 4 } }
     - { value: 0x1821, name: VDOutGetStd, pops: 0, results: 2 }
-    - { value: 0x1822, name: TEPaste, pops: 4 }
-    - { value: 0x1823, name: SysExOut, pops: 10 }
-    - { value: 0x1826, name: MCPause, pops: 2 }
-    - { value: 0x1901, name: ShutDownTools, pops: 6 }
-    - { value: 0x1902, name: SetHandleSize, pops: 8 }
-    - { value: 0x1903, name: SetMouse, pops: 2 }
-    - { value: 0x1904, name: InitPort, pops: 4 }
+    - { value: 0x1822, name: TEPaste, stack_args: { teH: handle } }
+    - { value: 0x1823, name: SysExOut, stack_args: { Msg: pointer, Delay: 2, MonRoutine: pointer } }
+    - { value: 0x1826, name: MCPause, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x1901, name: ShutDownTools, stack_args: { ssDesc: 2, ssRef: 4 } }
+    - { value: 0x1902, name: SetHandleSize, stack_args: { Size: 4, H: handle } }
+    - { value: 0x1903, name: SetMouse, stack_args: { Mode: 2 } }
+    - { value: 0x1904, name: InitPort, stack_args: { Port: pointer } }
     - { value: 0x1905, name: SystemTask, pops: 0 }
-    - { value: 0x1906, name: FakeMouse, pops: 10 }
-    - { value: 0x190B, name: LoWord, pops: 4, results: 2 }
-    - { value: 0x190C, name: ErrWriteChar, pops: 2 }
-    - { value: 0x190E, name: MoveWindow, pops: 8 }
-    - { value: 0x190F, name: SetMTitleStart, pops: 2 }
-    - { value: 0x1910, name: SetCtlValue, pops: 6 }
-    - { value: 0x1913, name: PrDevPrChanged, pops: 4 }
+    - { value: 0x1906, name: FakeMouse, stack_args: { ChFlg: 2, Mods: 2, X: 2, Y: 2, BtnStat: 2 } }
+    - { value: 0x190B, name: LoWord, stack_args: { Long: 4 }, results: 2 }
+    - { value: 0x190C, name: ErrWriteChar, stack_args: { Char: 2 } }
+    - { value: 0x190E, name: MoveWindow, stack_args: { X: 2, Y: 2, Wind: pointer } }
+    - { value: 0x190F, name: SetMTitleStart, stack_args: { hStart: 2 } }
+    - { value: 0x1910, name: SetCtlValue, stack_args: { Val: 2, CtrlH: handle } }
+    - { value: 0x1913, name: PrDevPrChanged, stack_args: { PrinterName: pointer } }
     - { value: 0x1914, name: LEFromScrap, pops: 0 }
-    - { value: 0x1915, name: NoteAlert, pops: 8, results: 2 }
+    - { value: 0x1915, name: NoteAlert, stack_args: { AlertTmpl: pointer, FiltProc: pointer }, results: 2 }
     - { value: 0x191B, name: FMGetSysFID, pops: 0, results: 4 }
-    - { value: 0x191E, name: UniqueResourceID, pops: 4, results: 4 }
-    - { value: 0x1921, name: VDOutControl, pops: 4 }
-    - { value: 0x1922, name: TEClear, pops: 4 }
-    - { value: 0x1923, name: SetBeat, pops: 2 }
-    - { value: 0x1926, name: MCSendRawData, pops: 6 }
-    - { value: 0x1A01, name: GetMsgHandle, pops: 6, results: 4 }
-    - { value: 0x1A02, name: FindHandle, pops: 4, results: 4 }
+    - { value: 0x191E, name: UniqueResourceID, stack_args: { IDrange: 2, rType: 2 }, results: 4 }
+    - { value: 0x1921, name: VDOutControl, stack_args: { Selector: 2, Value: 2 } }
+    - { value: 0x1922, name: TEClear, stack_args: { teH: handle } }
+    - { value: 0x1923, name: SetBeat, stack_args: { BeatDuration: 2 } }
+    - { value: 0x1926, name: MCSendRawData, stack_args: { mcChannelNo: 2, mcNative: pointer } }
+    - { value: 0x1A01, name: GetMsgHandle, stack_args: { Flags: 2, MsgRef: 4 }, results: 4 }
+    - { value: 0x1A02, name: FindHandle, stack_args: { byte: pointer }, results: 4 }
     - { value: 0x1A03, name: HomeMouse, pops: 0 }
-    - { value: 0x1A04, name: ClosePort, pops: 4 }
-    - { value: 0x1A05, name: SystemEvent, pops: 16, results: 2 }
-    - { value: 0x1A06, name: SetAutoKeyLimit, pops: 2 }
-    - { value: 0x1A0B, name: Long2Fix, pops: 4, results: 4 }
-    - { value: 0x1A0C, name: WriteLine, pops: 4 }
-    - { value: 0x1A0E, name: DragWindow, pops: 16 }
+    - { value: 0x1A04, name: ClosePort, stack_args: { Port: pointer } }
+    - { value: 0x1A05, name: SystemEvent, stack_args: { Mods: 2, Where: 4, When: 4, Msg: 4, What: 2 }, results: 2 }
+    - { value: 0x1A06, name: SetAutoKeyLimit, stack_args: { NewLimit: 2 } }
+    - { value: 0x1A0B, name: Long2Fix, stack_args: { Long: 4 }, results: 4 }
+    - { value: 0x1A0C, name: WriteLine, stack_args: { Str: pointer } }
+    - { value: 0x1A0E, name: DragWindow, stack_args: { Grid: 2, X: 2, Y: 2, Grace: 2, bRect: pointer, Wind: pointer } }
     - { value: 0x1A0F, name: GetMTitleStart, pops: 0, results: 2 }
-    - { value: 0x1A10, name: GetCtlValue, pops: 4, results: 2 }
-    - { value: 0x1A13, name: PrDevStartup, pops: 8 }
+    - { value: 0x1A10, name: GetCtlValue, stack_args: { CtrlH: handle }, results: 2 }
+    - { value: 0x1A13, name: PrDevStartup, stack_args: { PrinterName: pointer, ZoneName: pointer } }
     - { value: 0x1A14, name: LEToScrap, pops: 0 }
-    - { value: 0x1A15, name: CautionAlert, pops: 8, results: 2 }
+    - { value: 0x1A15, name: CautionAlert, stack_args: { AlertTmpl: pointer, FiltProc: pointer }, results: 2 }
     - { value: 0x1A1B, name: FMGetCurFID, pops: 0, results: 4 }
-    - { value: 0x1A1E, name: SetResourceID, pops: 10 }
-    - { value: 0x1A21, name: VDOutStatus, pops: 2, results: 2 }
-    - { value: 0x1A22, name: TEInsert, pops: 20 }
-    - { value: 0x1A23, name: MIDIMessage, pops: 10 }
-    - { value: 0x1A26, name: MCGetStatus, pops: 4, results: 2 }
-    - { value: 0x1B01, name: AcceptRequests, pops: 10 }
+    - { value: 0x1A1E, name: SetResourceID, stack_args: { newID: 4, rType: 2, oldID: 4 } }
+    - { value: 0x1A21, name: VDOutStatus, stack_args: { Selector: 2 }, results: 2 }
+    - { value: 0x1A22, name: TEInsert, stack_args: { tDesc: 2, tRef: 4, tLen: 4, stDesc: 2, stRef: 4, teH: handle } }
+    - { value: 0x1A23, name: MIDIMessage, stack_args: { Dest: 2, nBytes: 2, Message: 2, Byte1: 2, Byte2: 2 } }
+    - { value: 0x1A26, name: MCGetStatus, stack_args: { mcChannelNo: 2, mcStatusSel: 2 }, results: 2 }
+    - { value: 0x1B01, name: AcceptRequests, stack_args: { NameStr: pointer, UserID: 2, ReqProc: pointer } }
     - { value: 0x1B02, name: FreeMem, pops: 0, results: 4 }
     - { value: 0x1B03, name: ClearMouse, pops: 0 }
-    - { value: 0x1B04, name: SetPort, pops: 4 }
+    - { value: 0x1B04, name: SetPort, stack_args: { Port: pointer } }
     - { value: 0x1B05, name: GetNumNDAs, pops: 0, results: 2 }
     - { value: 0x1B06, name: GetKeyTranslation, pops: 0, results: 2 }
-    - { value: 0x1B0B, name: Fix2Long, pops: 4, results: 4 }
-    - { value: 0x1B0C, name: ErrWriteLine, pops: 4 }
-    - { value: 0x1B0E, name: GrowWindow, pops: 14, results: 4 }
+    - { value: 0x1B0B, name: Fix2Long, stack_args: { Fix: 4 }, results: 4 }
+    - { value: 0x1B0C, name: ErrWriteLine, stack_args: { Str: pointer } }
+    - { value: 0x1B0E, name: GrowWindow, stack_args: { mnW: 2, mnH: handle, X: 2, Y: 2, Wind: pointer }, results: 4 }
     - { value: 0x1B0F, name: GetMenuMgrPort, pops: 0, results: 4 }
-    - { value: 0x1B10, name: SetCtlParams, pops: 8 }
+    - { value: 0x1B10, name: SetCtlParams, stack_args: { P2: 2, P1: 2, CtrlH: handle } }
     - { value: 0x1B13, name: PrDevShutDown, pops: 0 }
     - { value: 0x1B14, name: LEScrapHandle, pops: 0, results: 4 }
-    - { value: 0x1B15, name: ParamText, pops: 16 }
-    - { value: 0x1B1B, name: FamNum2ItemID, pops: 2, results: 2 }
-    - { value: 0x1B1E, name: GetResourceAttr, pops: 6, results: 2 }
-    - { value: 0x1B21, name: VDGetFeatures, pops: 2, results: 2 }
-    - { value: 0x1B22, name: TEReplace, pops: 20 }
-    - { value: 0x1B23, name: LocateEnd, pops: 4, results: 4 }
-    - { value: 0x1B26, name: MCControl, pops: 4 }
-    - { value: 0x1C01, name: SendRequest, pops: 16 }
+    - { value: 0x1B15, name: ParamText, stack_args: { P0: pointer, P1: pointer, P2: pointer, P3: pointer } }
+    - { value: 0x1B1B, name: FamNum2ItemID, stack_args: { FamNum: 2 }, results: 2 }
+    - { value: 0x1B1E, name: GetResourceAttr, stack_args: { rType: 2, rID: 4 }, results: 2 }
+    - { value: 0x1B21, name: VDGetFeatures, stack_args: { Feature: 2 }, results: 2 }
+    - { value: 0x1B22, name: TEReplace, stack_args: { tDesc: 2, tRef: 4, tLen: 4, stDesc: 2, stRef: 4, teH: handle } }
+    - { value: 0x1B23, name: LocateEnd, stack_args: { seqBuffer: pointer }, results: 4 }
+    - { value: 0x1B26, name: MCControl, stack_args: { mcChannelNo: 2, ctlCommand: 2 } }
+    - { value: 0x1C01, name: SendRequest, stack_args: { ReqCode: 2, How: 2, Target: 4, In: pointer, Out: pointer } }
     - { value: 0x1C02, name: MaxBlock, pops: 0, results: 4 }
-    - { value: 0x1C03, name: ClampMouse, pops: 8 }
+    - { value: 0x1C03, name: ClampMouse, stack_args: { Xmn: 2, Xmx: 2, Ymn: 2, Ymx: 2 } }
     - { value: 0x1C04, name: GetPort, pops: 0, results: 4 }
-    - { value: 0x1C05, name: CloseNDAbyWinPtr, pops: 4 }
-    - { value: 0x1C06, name: SetKeyTranslation, pops: 2 }
-    - { value: 0x1C0B, name: Fix2Frac, pops: 4, results: 4 }
-    - { value: 0x1C0C, name: WriteString, pops: 4 }
-    - { value: 0x1C0E, name: SizeWindow, pops: 8 }
-    - { value: 0x1C0F, name: CalcMenuSize, pops: 6 }
-    - { value: 0x1C10, name: GetCtlParams, pops: 4, results: 4 }
-    - { value: 0x1C13, name: PrDevOpen, pops: 8 }
+    - { value: 0x1C05, name: CloseNDAbyWinPtr, stack_args: { Wind: pointer } }
+    - { value: 0x1C06, name: SetKeyTranslation, stack_args: { kTransID: 2 } }
+    - { value: 0x1C0B, name: Fix2Frac, stack_args: { fxVal: 4 }, results: 4 }
+    - { value: 0x1C0C, name: WriteString, stack_args: { Str: pointer } }
+    - { value: 0x1C0E, name: SizeWindow, stack_args: { w: 2, h: 2, Wind: pointer } }
+    - { value: 0x1C0F, name: CalcMenuSize, stack_args: { w: 2, h: 2, MenuID: 2 } }
+    - { value: 0x1C10, name: GetCtlParams, stack_args: { CtrlH: handle }, results: 4 }
+    - { value: 0x1C13, name: PrDevOpen, stack_args: { compProc: pointer, Reserved: 4 } }
     - { value: 0x1C14, name: LEGetScrapLen, pops: 0, results: 2 }
-    - { value: 0x1C15, name: SetDAFont, pops: 4 }
-    - { value: 0x1C1B, name: InstallWithStats, pops: 10 }
-    - { value: 0x1C1E, name: SetResourceAttr, pops: 8 }
-    - { value: 0x1C21, name: VDInControl, pops: 4 }
-    - { value: 0x1C22, name: TEGetSelection, pops: 12 }
-    - { value: 0x1C23, name: Merge, pops: 8 }
-    - { value: 0x1C26, name: MCScan, pops: 4 }
+    - { value: 0x1C15, name: SetDAFont, stack_args: { FontH: handle } }
+    - { value: 0x1C1B, name: InstallWithStats, stack_args: { ID: 4, Scale: 2, ResultRec: pointer } }
+    - { value: 0x1C1E, name: SetResourceAttr, stack_args: { rAttr: 2, rType: 2, rID: 4 } }
+    - { value: 0x1C21, name: VDInControl, stack_args: { Selector: 2, Value: 2 } }
+    - { value: 0x1C22, name: TEGetSelection, stack_args: { selStart: pointer, selEnd: pointer, teH: handle } }
+    - { value: 0x1C23, name: Merge, stack_args: { Buffer1: pointer, Buffer2: pointer } }
+    - { value: 0x1C26, name: MCScan, stack_args: { mcChannelNo: 2, mcDirection: 2 } }
     - { value: 0x1D02, name: TotalMem, pops: 0, results: 4 }
     - { value: 0x1D03, name: GetMouseClamp, pops: 0, results: 8 }
-    - { value: 0x1D04, name: SetPortLoc, pops: 4 }
+    - { value: 0x1D04, name: SetPortLoc, stack_args: { LocInfo: pointer } }
     - { value: 0x1D05, name: CloseAllNDAs, pops: 0 }
-    - { value: 0x1D0B, name: Frac2Fix, pops: 4, results: 4 }
-    - { value: 0x1D0C, name: ErrWriteString, pops: 4 }
-    - { value: 0x1D0E, name: TaskMaster, pops: 6, results: 2 }
-    - { value: 0x1D0F, name: SetMTitleWidth, pops: 4 }
-    - { value: 0x1D10, name: DragRect, pops: 26, results: 4 }
-    - { value: 0x1D13, name: PrDevRead, pops: 6, results: 2 }
-    - { value: 0x1D14, name: LESetScrapLen, pops: 2 }
-    - { value: 0x1D1E, name: GetResourceSize, pops: 6, results: 4 }
-    - { value: 0x1D21, name: VDGGControl, pops: 4 }
-    - { value: 0x1D22, name: TESetSelection, pops: 12 }
-    - { value: 0x1D23, name: DeleteTrack, pops: 6 }
-    - { value: 0x1D26, name: MCGetSpeeds, pops: 6 }
-    - { value: 0x1E02, name: CheckHandle, pops: 4 }
-    - { value: 0x1E03, name: PosMouse, pops: 4 }
-    - { value: 0x1E04, name: GetPortLoc, pops: 4 }
-    - { value: 0x1E05, name: FixAppleMenu, pops: 2 }
-    - { value: 0x1E0B, name: Fix2X, pops: 8 }
-    - { value: 0x1E0C, name: TextWriteBlock, pops: 8 }
-    - { value: 0x1E0E, name: BeginUpdate, pops: 4 }
-    - { value: 0x1E0F, name: GetMTitleWidth, pops: 2, results: 2 }
+    - { value: 0x1D0B, name: Frac2Fix, stack_args: { frVal: 4 }, results: 4 }
+    - { value: 0x1D0C, name: ErrWriteString, stack_args: { Str: pointer } }
+    - { value: 0x1D0E, name: TaskMaster, stack_args: { evMask: 2, TaskRec: pointer }, results: 2 }
+    - { value: 0x1D0F, name: SetMTitleWidth, stack_args: { w: 2, MenuID: 2 } }
+    - { value: 0x1D10, name: DragRect, stack_args: { acPr: pointer, P: pointer, X: 2, Y: 2, drR: pointer, l: pointer, slR: pointer, F: 2 }, results: 4 }
+    - { value: 0x1D13, name: PrDevRead, stack_args: { buffer: pointer, reqCount: 2 }, results: 2 }
+    - { value: 0x1D14, name: LESetScrapLen, stack_args: { NewL: 2 } }
+    - { value: 0x1D1E, name: GetResourceSize, stack_args: { rType: 2, rID: 4 }, results: 4 }
+    - { value: 0x1D21, name: VDGGControl, stack_args: { Selector: 2, Value: 2 } }
+    - { value: 0x1D22, name: TESetSelection, stack_args: { selStart: 4, selEnd: 4, teH: handle } }
+    - { value: 0x1D23, name: DeleteTrack, stack_args: { TrackNum: 2, Seq: pointer } }
+    - { value: 0x1D26, name: MCGetSpeeds, stack_args: { mcChannelNo: 2, PStringBuff: pointer } }
+    - { value: 0x1E02, name: CheckHandle, stack_args: { H: handle } }
+    - { value: 0x1E03, name: PosMouse, stack_args: { X: 2, Y: 2 } }
+    - { value: 0x1E04, name: GetPortLoc, stack_args: { LocInfo: pointer } }
+    - { value: 0x1E05, name: FixAppleMenu, stack_args: { MenuID: 2 } }
+    - { value: 0x1E0B, name: Fix2X, stack_args: { Fix: 4, Extended: pointer } }
+    - { value: 0x1E0C, name: TextWriteBlock, stack_args: { Text: pointer, Offset: 2, Len: 2 } }
+    - { value: 0x1E0E, name: BeginUpdate, stack_args: { Wind: pointer } }
+    - { value: 0x1E0F, name: GetMTitleWidth, stack_args: { MenuID: 2 }, results: 2 }
     - { value: 0x1E10, name: GrowSize, pops: 0, results: 4 }
-    - { value: 0x1E13, name: PrDevWrite, pops: 10 }
-    - { value: 0x1E14, name: LESetHilite, pops: 8 }
-    - { value: 0x1E15, name: GetControlDItem, pops: 6, results: 4 }
-    - { value: 0x1E1E, name: MatchResourceHandle, pops: 8 }
-    - { value: 0x1E21, name: VDGGStatus, pops: 2, results: 2 }
-    - { value: 0x1E22, name: TEGetSelectionStyle, pops: 12, results: 2 }
-    - { value: 0x1E23, name: SetMetro, pops: 8 }
-    - { value: 0x1E26, name: MCSpeed, pops: 4 }
+    - { value: 0x1E13, name: PrDevWrite, stack_args: { compProc: pointer, buff: pointer, bufLen: 2 } }
+    - { value: 0x1E14, name: LESetHilite, stack_args: { HiliteProc: pointer, leH: handle } }
+    - { value: 0x1E15, name: GetControlDItem, stack_args: { Dlog: pointer, dItem: 2 }, results: 4 }
+    - { value: 0x1E1E, name: MatchResourceHandle, stack_args: { buffer: pointer, H: handle } }
+    - { value: 0x1E21, name: VDGGStatus, stack_args: { Selector: 2 }, results: 2 }
+    - { value: 0x1E22, name: TEGetSelectionStyle, stack_args: { stRec: pointer, stH: handle, teH: handle }, results: 2 }
+    - { value: 0x1E23, name: SetMetro, stack_args: { Volume: 2, Freq: 2, Wave: pointer } }
+    - { value: 0x1E26, name: MCSpeed, stack_args: { mcChannelNo: 2, mcFPS: 2 } }
     - { value: 0x1F02, name: CompactMem, pops: 0 }
     - { value: 0x1F03, name: ServeMouse, pops: 0, results: 2 }
-    - { value: 0x1F04, name: SetPortRect, pops: 4 }
-    - { value: 0x1F05, name: AddToRunQ, pops: 4 }
-    - { value: 0x1F0B, name: Frac2X, pops: 8 }
-    - { value: 0x1F0C, name: ErrWriteBlock, pops: 8 }
-    - { value: 0x1F0E, name: EndUpdate, pops: 4 }
-    - { value: 0x1F0F, name: SetMenuFlag, pops: 4 }
+    - { value: 0x1F04, name: SetPortRect, stack_args: { Rect: pointer } }
+    - { value: 0x1F05, name: AddToRunQ, stack_args: { taskHeader: pointer } }
+    - { value: 0x1F0B, name: Frac2X, stack_args: { frVal: 4, Extended: pointer } }
+    - { value: 0x1F0C, name: ErrWriteBlock, stack_args: { Text: pointer, Offset: 2, Len: 2 } }
+    - { value: 0x1F0E, name: EndUpdate, stack_args: { Wind: pointer } }
+    - { value: 0x1F0F, name: SetMenuFlag, stack_args: { Flags: 2, MenuID: 2 } }
     - { value: 0x1F10, name: GetCtlDpage, pops: 0, results: 2 }
     - { value: 0x1F13, name: PrDevClose, pops: 0 }
-    - { value: 0x1F14, name: LESetCaret, pops: 8 }
-    - { value: 0x1F15, name: GetIText, pops: 10 }
-    - { value: 0x1F1E, name: GetOpenFileRefNum, pops: 2, results: 2 }
-    - { value: 0x1F22, name: TEStyleChange, pops: 10 }
+    - { value: 0x1F14, name: LESetCaret, stack_args: { CaretProc: pointer, leH: handle } }
+    - { value: 0x1F15, name: GetIText, stack_args: { Dlog: pointer, dItem: 2, Str: pointer } }
+    - { value: 0x1F1E, name: GetOpenFileRefNum, stack_args: { fileID: 2 }, results: 2 }
+    - { value: 0x1F22, name: TEStyleChange, stack_args: { flags: 2, stRec: pointer, teH: handle } }
     - { value: 0x1F23, name: GetMSData, pops: 0, results: 8 }
-    - { value: 0x1F26, name: MCStopAt, pops: 8 }
-    - { value: 0x2002, name: HLock, pops: 4 }
-    - { value: 0x2003, name: GetNewID, pops: 2, results: 2 }
-    - { value: 0x2004, name: GetPortRect, pops: 4 }
-    - { value: 0x2005, name: RemoveFromRunQ, pops: 4 }
-    - { value: 0x200B, name: X2Fix, pops: 4, results: 4 }
-    - { value: 0x200C, name: WriteCString, pops: 4 }
+    - { value: 0x1F26, name: MCStopAt, stack_args: { mcChannelNo: 2, mcUnitType: 2, mcStopLoc: 4 } }
+    - { value: 0x2002, name: HLock, stack_args: { H: handle } }
+    - { value: 0x2003, name: GetNewID, stack_args: { Kind: 2 }, results: 2 }
+    - { value: 0x2004, name: GetPortRect, stack_args: { Rect: pointer } }
+    - { value: 0x2005, name: RemoveFromRunQ, stack_args: { taskHeader: pointer } }
+    - { value: 0x200B, name: X2Fix, stack_args: { Extended: pointer }, results: 4 }
+    - { value: 0x200C, name: WriteCString, stack_args: { cStr: pointer } }
     - { value: 0x200E, name: GetWMgrPort, pops: 0, results: 4 }
-    - { value: 0x200F, name: GetMenuFlag, pops: 2, results: 2 }
-    - { value: 0x2010, name: SetCtlAction, pops: 8 }
-    - { value: 0x2011, name: InitialLoad2, pops: 10, results: 10 }
-    - { value: 0x2013, name: PrDevStatus, pops: 4 }
-    - { value: 0x2014, name: LETextBox2, pops: 12 }
-    - { value: 0x2015, name: SetIText, pops: 10 }
+    - { value: 0x200F, name: GetMenuFlag, stack_args: { MenuID: 2 }, results: 2 }
+    - { value: 0x2010, name: SetCtlAction, stack_args: { ActProc: pointer, CtrlH: handle } }
+    - { value: 0x2011, name: InitialLoad2, stack_args: { MemID: 2, in: pointer, F: 2, Type: 2 }, results: 10 }
+    - { value: 0x2013, name: PrDevStatus, stack_args: { statBuff: pointer } }
+    - { value: 0x2014, name: LETextBox2, stack_args: { Text: pointer, Len: 2, Rect: pointer, Just: 2 } }
+    - { value: 0x2015, name: SetIText, stack_args: { Dlog: pointer, dItem: 2, Str: pointer } }
     - { value: 0x201E, name: CountTypes, pops: 0, results: 2 }
-    - { value: 0x2022, name: TEOffsetToPoint, pops: 16 }
-    - { value: 0x2023, name: ConvertToTime, pops: 8, results: 4 }
-    - { value: 0x2026, name: MCJog, pops: 10 }
-    - { value: 0x2102, name: HLockAll, pops: 2 }
-    - { value: 0x2103, name: DeleteID, pops: 2 }
-    - { value: 0x2104, name: SetPortSize, pops: 4 }
-    - { value: 0x2105, name: RemoveCDA, pops: 4 }
-    - { value: 0x210B, name: X2Frac, pops: 4, results: 4 }
-    - { value: 0x210C, name: ErrWriteCString, pops: 4 }
-    - { value: 0x210E, name: PinRect, pops: 8, results: 4 }
-    - { value: 0x210F, name: SetMenuTitle, pops: 6 }
-    - { value: 0x2110, name: GetCtlAction, pops: 4, results: 4 }
-    - { value: 0x2111, name: GetUserID2, pops: 4, results: 2 }
-    - { value: 0x2113, name: PrDevAsyncRead, pops: 10, results: 2 }
-    - { value: 0x2114, name: LESetJust, pops: 6 }
-    - { value: 0x2115, name: SelectIText, pops: 10 }
-    - { value: 0x211E, name: GetIndType, pops: 2, results: 2 }
-    - { value: 0x2122, name: TEPointToOffset, pops: 12, results: 4 }
-    - { value: 0x2123, name: ConvertToMeasure, pops: 8, results: 6 }
-    - { value: 0x2126, name: MCSearchTo, pops: 8 }
-    - { value: 0x2202, name: HUnlock, pops: 4 }
-    - { value: 0x2203, name: StatusID, pops: 2 }
-    - { value: 0x2204, name: MovePortTo, pops: 4 }
-    - { value: 0x2205, name: RemoveNDA, pops: 4 }
-    - { value: 0x220B, name: Int2Hex, pops: 8 }
-    - { value: 0x220C, name: ReadChar, pops: 2, results: 2 }
-    - { value: 0x220E, name: HiliteWindow, pops: 6 }
-    - { value: 0x220F, name: GetMenuTitle, pops: 2, results: 4 }
-    - { value: 0x2210, name: SetCtlRefCon, pops: 8 }
-    - { value: 0x2211, name: LGetPathname2, pops: 4, results: 4 }
-    - { value: 0x2213, name: PrDevWriteBackground, pops: 10 }
-    - { value: 0x2214, name: LEGetTextHand, pops: 4, results: 4 }
-    - { value: 0x2215, name: HideDItem, pops: 6 }
-    - { value: 0x221E, name: CountResources, pops: 2, results: 4 }
+    - { value: 0x2022, name: TEOffsetToPoint, stack_args: { offset: 4, vertPos: pointer, horPos: pointer, teH: handle } }
+    - { value: 0x2023, name: ConvertToTime, stack_args: { TkPerBt: 2, BtPerMsr: 2, BeatNum: 2, MsrNum: 2 }, results: 4 }
+    - { value: 0x2026, name: MCJog, stack_args: { mcChannelNo: 2, mcUnitType: 2, mcNJog: 4, mcJogRepeat: 2 } }
+    - { value: 0x2102, name: HLockAll, stack_args: { MemID: 2 } }
+    - { value: 0x2103, name: DeleteID, stack_args: { MemID: 2 } }
+    - { value: 0x2104, name: SetPortSize, stack_args: { w: 2, h: 2 } }
+    - { value: 0x2105, name: RemoveCDA, stack_args: { cdaH: handle } }
+    - { value: 0x210B, name: X2Frac, stack_args: { Extended: pointer }, results: 4 }
+    - { value: 0x210C, name: ErrWriteCString, stack_args: { cStr: pointer } }
+    - { value: 0x210E, name: PinRect, stack_args: { X: 2, Y: 2, Rect: pointer }, results: 4 }
+    - { value: 0x210F, name: SetMenuTitle, stack_args: { Title: pointer, MenuID: 2 } }
+    - { value: 0x2110, name: GetCtlAction, stack_args: { CtrlH: handle }, results: 4 }
+    - { value: 0x2111, name: GetUserID2, stack_args: { path: pointer }, results: 2 }
+    - { value: 0x2113, name: PrDevAsyncRead, stack_args: { compPr: pointer, bufLen: 2, buff: pointer }, results: 2 }
+    - { value: 0x2114, name: LESetJust, stack_args: { Just: 2, leH: handle } }
+    - { value: 0x2115, name: SelectIText, stack_args: { Dlog: pointer, dItem: 2, start: 2, end: 2 } }
+    - { value: 0x211E, name: GetIndType, stack_args: { tIndex: 2 }, results: 2 }
+    - { value: 0x2122, name: TEPointToOffset, stack_args: { vertPos: 4, horPos: 4, teH: handle }, results: 4 }
+    - { value: 0x2123, name: ConvertToMeasure, stack_args: { TkPerBt: 2, BtPerMsr: 2, Ticks: 4 }, results: 6 }
+    - { value: 0x2126, name: MCSearchTo, stack_args: { mcChannelNo: 2, mcUnitType: 2, searchLoc: 4 } }
+    - { value: 0x2202, name: HUnlock, stack_args: { H: handle } }
+    - { value: 0x2203, name: StatusID, stack_args: { MemID: 2 } }
+    - { value: 0x2204, name: MovePortTo, stack_args: { h: 2, v: 2 } }
+    - { value: 0x2205, name: RemoveNDA, stack_args: { ndaH: handle } }
+    - { value: 0x220B, name: Int2Hex, stack_args: { Int: 2, Str: pointer, Len: 2 } }
+    - { value: 0x220C, name: ReadChar, stack_args: { EchoFlg: 2 }, results: 2 }
+    - { value: 0x220E, name: HiliteWindow, stack_args: { Flag: 2, Wind: pointer } }
+    - { value: 0x220F, name: GetMenuTitle, stack_args: { MenuID: 2 }, results: 4 }
+    - { value: 0x2210, name: SetCtlRefCon, stack_args: { Refcon: 4, CtrlH: handle } }
+    - { value: 0x2211, name: LGetPathname2, stack_args: { MemID: 2, fileNum: 2 }, results: 4 }
+    - { value: 0x2213, name: PrDevWriteBackground, stack_args: { compProc: pointer, bufLen: 2, buff: pointer } }
+    - { value: 0x2214, name: LEGetTextHand, stack_args: { leH: handle }, results: 4 }
+    - { value: 0x2215, name: HideDItem, stack_args: { Dlog: pointer, dItem: 2 } }
+    - { value: 0x221E, name: CountResources, stack_args: { rType: 2 }, results: 4 }
     - { value: 0x2222, name: TEGetDefProc, pops: 0, results: 4 }
     - { value: 0x2223, name: MSSuspend, pops: 0 }
-    - { value: 0x2226, name: MCSearchDone, pops: 2, results: 2 }
-    - { value: 0x2302, name: HUnlockAll, pops: 2 }
-    - { value: 0x2303, name: IntSource, pops: 2 }
-    - { value: 0x2304, name: SetOrigin, pops: 4 }
-    - { value: 0x2305, name: GetDeskAccInfo, pops: 12 }
-    - { value: 0x230B, name: Long2Hex, pops: 10 }
-    - { value: 0x230C, name: TextReadBlock, pops: 10 }
-    - { value: 0x230E, name: ShowHide, pops: 6 }
-    - { value: 0x230F, name: MenuGlobal, pops: 2, results: 2 }
-    - { value: 0x2310, name: GetCtlRefCon, pops: 4, results: 4 }
+    - { value: 0x2226, name: MCSearchDone, stack_args: { mcChannelNo: 2 }, results: 2 }
+    - { value: 0x2302, name: HUnlockAll, stack_args: { MemID: 2 } }
+    - { value: 0x2303, name: IntSource, stack_args: { RefNum: 2 } }
+    - { value: 0x2304, name: SetOrigin, stack_args: { h: 2, v: 2 } }
+    - { value: 0x2305, name: GetDeskAccInfo, stack_args: { flags: 2, daRef: 4, BufSize: 2, Buffer: pointer } }
+    - { value: 0x230B, name: Long2Hex, stack_args: { Long: 4, Str: pointer, Len: 2 } }
+    - { value: 0x230C, name: TextReadBlock, stack_args: { Buff: pointer, Offset: 2, Size: 2, EchoFlg: 2 } }
+    - { value: 0x230E, name: ShowHide, stack_args: { Flag: 2, Wind: pointer } }
+    - { value: 0x230F, name: MenuGlobal, stack_args: { Flags: 2 }, results: 2 }
+    - { value: 0x2310, name: GetCtlRefCon, stack_args: { CtrlH: handle }, results: 4 }
     - { value: 0x2313, name: PrDriverVer, pops: 0, results: 2 }
-    - { value: 0x2314, name: LEGetTextLen, pops: 4, results: 2 }
-    - { value: 0x2315, name: ShowDItem, pops: 6 }
-    - { value: 0x231E, name: GetIndResource, pops: 6, results: 4 }
-    - { value: 0x2322, name: TEGetRuler, pops: 10 }
+    - { value: 0x2314, name: LEGetTextLen, stack_args: { leH: handle }, results: 2 }
+    - { value: 0x2315, name: ShowDItem, stack_args: { Dlog: pointer, dItem: 2 } }
+    - { value: 0x231E, name: GetIndResource, stack_args: { rType: 2, rIndex: 4 }, results: 4 }
+    - { value: 0x2322, name: TEGetRuler, stack_args: { rulerDesc: 2, rulerRef: 4, teH: handle } }
     - { value: 0x2323, name: MSResume, pops: 0 }
-    - { value: 0x2326, name: MCSearchWait, pops: 2 }
-    - { value: 0x2402, name: SetPurge, pops: 6 }
-    - { value: 0x2403, name: FWEntry, pops: 8, results: 8 }
-    - { value: 0x2404, name: SetClip, pops: 4 }
-    - { value: 0x2405, name: CallDeskAcc, pops: 12, results: 2 }
-    - { value: 0x240B, name: Hex2Int, pops: 6, results: 2 }
-    - { value: 0x240C, name: ReadLine, pops: 10, results: 2 }
-    - { value: 0x240E, name: BringToFront, pops: 4 }
-    - { value: 0x240F, name: SetMItem, pops: 6 }
-    - { value: 0x2410, name: EraseControl, pops: 4 }
+    - { value: 0x2326, name: MCSearchWait, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x2402, name: SetPurge, stack_args: { PrgLvl: 2, H: handle } }
+    - { value: 0x2403, name: FWEntry, stack_args: { A: 2, X: 2, Y: 2, Address: 2 }, results: 8 }
+    - { value: 0x2404, name: SetClip, stack_args: { RgnH: handle } }
+    - { value: 0x2405, name: CallDeskAcc, stack_args: { flags: 2, daRef: 4, Action: 2, Data: 4 }, results: 2 }
+    - { value: 0x240B, name: Hex2Int, stack_args: { Str: pointer, Len: 2 }, results: 2 }
+    - { value: 0x240C, name: ReadLine, stack_args: { Buff: pointer, Max: 2, EOLch: 2, EchoFlg: 2 }, results: 2 }
+    - { value: 0x240E, name: BringToFront, stack_args: { Wind: pointer } }
+    - { value: 0x240F, name: SetMItem, stack_args: { Str: pointer, ItemID: 2 } }
+    - { value: 0x2410, name: EraseControl, stack_args: { CtrlH: handle } }
     - { value: 0x2413, name: PrPortVer, pops: 0, results: 2 }
     - { value: 0x2414, name: GetLEDefProc, pops: 0, results: 4 }
-    - { value: 0x2415, name: FindDItem, pops: 8, results: 2 }
-    - { value: 0x241E, name: SetResourceLoad, pops: 2, results: 2 }
-    - { value: 0x2422, name: TESetRuler, pops: 10 }
-    - { value: 0x2423, name: SetTuningTable, pops: 4 }
-    - { value: 0x2426, name: MCGetPosition, pops: 4, results: 4 }
-    - { value: 0x2502, name: SetPurgeAll, pops: 4 }
+    - { value: 0x2415, name: FindDItem, stack_args: { Dlog: pointer, Point: 4 }, results: 2 }
+    - { value: 0x241E, name: SetResourceLoad, stack_args: { Flag: 2 }, results: 2 }
+    - { value: 0x2422, name: TESetRuler, stack_args: { rulerDesc: 2, rulerRef: 4, teH: handle } }
+    - { value: 0x2423, name: SetTuningTable, stack_args: { Table: pointer } }
+    - { value: 0x2426, name: MCGetPosition, stack_args: { mcChannelNo: 2, mcUnitType: 2 }, results: 4 }
+    - { value: 0x2502, name: SetPurgeAll, stack_args: { PrgLvl: 2, MemID: 2 } }
     - { value: 0x2503, name: GetTick, pops: 0, results: 4 }
-    - { value: 0x2504, name: GetClip, pops: 4 }
-    - { value: 0x2505, name: GetDeskGlobal, pops: 2, results: 4 }
-    - { value: 0x250B, name: Hex2Long, pops: 6, results: 4 }
+    - { value: 0x2504, name: GetClip, stack_args: { RgnH: handle } }
+    - { value: 0x2505, name: GetDeskGlobal, stack_args: { selector: 2 }, results: 4 }
+    - { value: 0x250B, name: Hex2Long, stack_args: { Str: pointer, Len: 2 }, results: 4 }
     - { value: 0x250E, name: WindNewRes, pops: 0 }
-    - { value: 0x250F, name: GetMItem, pops: 2, results: 4 }
-    - { value: 0x2510, name: DrawOneCtl, pops: 4 }
+    - { value: 0x250F, name: GetMItem, stack_args: { ItemID: 2 }, results: 4 }
+    - { value: 0x2510, name: DrawOneCtl, stack_args: { CtrlH: handle } }
     - { value: 0x2513, name: PrGetZoneName, pops: 0, results: 4 }
-    - { value: 0x2514, name: LEClassifyKey, pops: 4, results: 2 }
-    - { value: 0x2515, name: UpdateDialog, pops: 8 }
-    - { value: 0x251E, name: SetResourceFileDepth, pops: 2, results: 2 }
-    - { value: 0x2522, name: TEScroll, pops: 14, results: 4 }
-    - { value: 0x2523, name: GetTuningTable, pops: 4 }
-    - { value: 0x2526, name: MCSetAudio, pops: 4 }
-    - { value: 0x2603, name: PackBytes, pops: 14, results: 2 }
-    - { value: 0x2604, name: ClipRect, pops: 4 }
-    - { value: 0x260B, name: Int2Dec, pops: 10 }
-    - { value: 0x260E, name: TrackZoom, pops: 8, results: 2 }
-    - { value: 0x260F, name: SetMItemFlag, pops: 4 }
+    - { value: 0x2514, name: LEClassifyKey, stack_args: { Event: pointer }, results: 2 }
+    - { value: 0x2515, name: UpdateDialog, stack_args: { Dlog: pointer, UpdtRgnH: handle } }
+    - { value: 0x251E, name: SetResourceFileDepth, stack_args: { Depth: 2 }, results: 2 }
+    - { value: 0x2522, name: TEScroll, stack_args: { scrDesc: 2, vertAmt: 4, horAmt: 4, teH: handle }, results: 4 }
+    - { value: 0x2523, name: GetTuningTable, stack_args: { Buffer: pointer } }
+    - { value: 0x2526, name: MCSetAudio, stack_args: { mcChannelNo: 2, mcAudioCtl: 2 } }
+    - { value: 0x2603, name: PackBytes, stack_args: { StartPtr: pointer, Sz: pointer, OutBf: pointer, OutSz: 2 }, results: 2 }
+    - { value: 0x2604, name: ClipRect, stack_args: { Rect: pointer } }
+    - { value: 0x260B, name: Int2Dec, stack_args: { Int: 2, Str: pointer, Len: 2, SgnFlg: 2 } }
+    - { value: 0x260E, name: TrackZoom, stack_args: { X: 2, Y: 2, Wind: pointer }, results: 2 }
+    - { value: 0x260F, name: SetMItemFlag, stack_args: { Flags: 2, ItemID: 2 } }
     - { value: 0x2610, name: FindTargetCtl, pops: 0, results: 4 }
-    - { value: 0x2615, name: GetDItemType, pops: 6, results: 2 }
-    - { value: 0x261E, name: GetMapHandle, pops: 2, results: 4 }
+    - { value: 0x2615, name: GetDItemType, stack_args: { Dlog: pointer, dItem: 2 }, results: 2 }
+    - { value: 0x261E, name: GetMapHandle, stack_args: { fileID: 2 }, results: 4 }
     - { value: 0x2622, name: TEGetInternalProc, pops: 0, results: 4 }
-    - { value: 0x2623, name: SetTrackOut, pops: 4 }
-    - { value: 0x2626, name: MCGetTimes, pops: 4, results: 4 }
-    - { value: 0x2703, name: UnPackBytes, pops: 14, results: 2 }
+    - { value: 0x2623, name: SetTrackOut, stack_args: { TrackNum: 2, PathVal: 2 } }
+    - { value: 0x2626, name: MCGetTimes, stack_args: { mcChannelNo: 2, mctimesSel: 2 }, results: 4 }
+    - { value: 0x2703, name: UnPackBytes, stack_args: { Buff: pointer, BfSz: 2, StartPtr: pointer, Sz: pointer }, results: 2 }
     - { value: 0x2704, name: HidePen, pops: 0 }
-    - { value: 0x270B, name: Long2Dec, pops: 12 }
-    - { value: 0x270E, name: ZoomWindow, pops: 4 }
-    - { value: 0x270F, name: GetMItemFlag, pops: 2, results: 2 }
+    - { value: 0x270B, name: Long2Dec, stack_args: { Long: 4, Str: pointer, Len: 2, SgnFlg: 2 } }
+    - { value: 0x270E, name: ZoomWindow, stack_args: { Wind: pointer } }
+    - { value: 0x270F, name: GetMItemFlag, stack_args: { ItemID: 2 }, results: 2 }
     - { value: 0x2710, name: MakeNextCtlTarget, pops: 0, results: 4 }
-    - { value: 0x2715, name: SetDItemType, pops: 8 }
-    - { value: 0x271E, name: LoadAbsResource, pops: 14, results: 4 }
-    - { value: 0x2722, name: TEGetLastError, pops: 6, results: 2 }
-    - { value: 0x2723, name: InitMIDIDriver, pops: 10 }
-    - { value: 0x2726, name: MCGetDiscTOC, pops: 4, results: 4 }
-    - { value: 0x2802, name: PtrToHand, pops: 12 }
-    - { value: 0x2803, name: Munger, pops: 24, results: 2 }
+    - { value: 0x2715, name: SetDItemType, stack_args: { type: 2, Dlog: pointer, dItem: 2 } }
+    - { value: 0x271E, name: LoadAbsResource, stack_args: { loc: pointer, MaxSize: 4, rType: 2, rID: 4 }, results: 4 }
+    - { value: 0x2722, name: TEGetLastError, stack_args: { clearFlag: 2, teH: handle }, results: 2 }
+    - { value: 0x2723, name: InitMIDIDriver, stack_args: { Slot: 2, Internal: 2, UserID: 2, Driver: pointer } }
+    - { value: 0x2726, name: MCGetDiscTOC, stack_args: { mcChannelNo: 2, mcTrackNo: 2 }, results: 4 }
+    - { value: 0x2802, name: PtrToHand, stack_args: { Src: pointer, DestH: handle, Count: 4 } }
+    - { value: 0x2803, name: Munger, stack_args: { Dst: pointer, DstL: pointer, t: pointer, tL: 2, Rpl: pointer, RplL: 2, Pad: pointer }, results: 2 }
     - { value: 0x2804, name: ShowPen, pops: 0 }
-    - { value: 0x280B, name: Dec2Int, pops: 8, results: 2 }
-    - { value: 0x280E, name: SetWRefCon, pops: 8 }
-    - { value: 0x280F, name: SetMItemBlink, pops: 2 }
-    - { value: 0x2810, name: MakeThisCtlTarget, pops: 4 }
+    - { value: 0x280B, name: Dec2Int, stack_args: { Str: pointer, Len: 2, SgnFlg: 2 }, results: 2 }
+    - { value: 0x280E, name: SetWRefCon, stack_args: { Refcon: 4, Wind: pointer } }
+    - { value: 0x280F, name: SetMItemBlink, stack_args: { Count: 2 } }
+    - { value: 0x2810, name: MakeThisCtlTarget, stack_args: { CtrlH: handle } }
     - { value: 0x2813, name: PrGetPrinterDvrName, pops: 0, results: 4 }
-    - { value: 0x2815, name: GetDItemBox, pops: 10 }
-    - { value: 0x281E, name: ResourceConverter, pops: 8 }
-    - { value: 0x2822, name: TECompactRecord, pops: 4 }
+    - { value: 0x2815, name: GetDItemBox, stack_args: { Dlog: pointer, dItem: 2, Rect: pointer } }
+    - { value: 0x281E, name: ResourceConverter, stack_args: { proc: pointer, rType: 2, logFlags: 2 } }
+    - { value: 0x2822, name: TECompactRecord, stack_args: { teH: handle } }
     - { value: 0x2823, name: RemoveMIDIDriver, pops: 0 }
-    - { value: 0x2826, name: MCGetDiscID, pops: 2, results: 4 }
-    - { value: 0x2902, name: HandToPtr, pops: 12 }
+    - { value: 0x2826, name: MCGetDiscID, stack_args: { mcChannelNo: 2 }, results: 4 }
+    - { value: 0x2902, name: HandToPtr, stack_args: { SrcH: handle, Dest: pointer, Count: 4 } }
     - { value: 0x2903, name: GetIRQEnable, pops: 0, results: 2 }
-    - { value: 0x2904, name: GetPen, pops: 4 }
-    - { value: 0x290B, name: Dec2Long, pops: 8, results: 4 }
-    - { value: 0x290E, name: GetWRefCon, pops: 4, results: 4 }
+    - { value: 0x2904, name: GetPen, stack_args: { Pt: pointer } }
+    - { value: 0x290B, name: Dec2Long, stack_args: { Str: pointer, Len: 2, SgnFlg: 2 }, results: 4 }
+    - { value: 0x290E, name: GetWRefCon, stack_args: { Wind: pointer }, results: 4 }
     - { value: 0x290F, name: MenuNewRes, pops: 0 }
-    - { value: 0x2910, name: SendEventToCtl, pops: 10, results: 2 }
+    - { value: 0x2910, name: SendEventToCtl, stack_args: { TgtOnly: 2, Wind: pointer, eTask: pointer }, results: 2 }
     - { value: 0x2913, name: PrGetPortDvrName, pops: 0, results: 4 }
-    - { value: 0x2915, name: SetDItemBox, pops: 10 }
-    - { value: 0x291E, name: LoadResource2, pops: 12, results: 4 }
-    - { value: 0x2926, name: MCGetNoTracks, pops: 2, results: 2 }
-    - { value: 0x2A02, name: HandToHand, pops: 12 }
-    - { value: 0x2A03, name: SetAbsClamp, pops: 8 }
-    - { value: 0x2A04, name: SetPenState, pops: 4 }
-    - { value: 0x2A0B, name: HexIt, pops: 2, results: 4 }
-    - { value: 0x2A0E, name: GetNextWindow, pops: 4, results: 4 }
+    - { value: 0x2915, name: SetDItemBox, stack_args: { Dlog: pointer, dItem: 2, Rect: pointer } }
+    - { value: 0x291E, name: LoadResource2, stack_args: { flag: 2, AttrBuff: pointer, rType: 2, rID: 4 }, results: 4 }
+    - { value: 0x2926, name: MCGetNoTracks, stack_args: { mcChannelNo: 2 }, results: 2 }
+    - { value: 0x2A02, name: HandToHand, stack_args: { SrcH: handle, DestH: handle, Count: 4 } }
+    - { value: 0x2A03, name: SetAbsClamp, stack_args: { Xmn: 2, Xmx: 2, Ymn: 2, Ymx: 2 } }
+    - { value: 0x2A04, name: SetPenState, stack_args: { PenSt: pointer } }
+    - { value: 0x2A0B, name: HexIt, stack_args: { Int: 2 }, results: 4 }
+    - { value: 0x2A0E, name: GetNextWindow, stack_args: { Wind: pointer }, results: 4 }
     - { value: 0x2A0F, name: DrawMenuBar, pops: 0 }
-    - { value: 0x2A10, name: GetCtlID, pops: 4, results: 4 }
+    - { value: 0x2A10, name: GetCtlID, stack_args: { CtrlH: handle }, results: 4 }
     - { value: 0x2A13, name: PrGetUserName, pops: 0, results: 4 }
-    - { value: 0x2A15, name: GetFirstDItem, pops: 4, results: 2 }
-    - { value: 0x2A1E, name: RMFindNamedResource, pops: 10, results: 4 }
-    - { value: 0x2A26, name: MCRecord, pops: 2 }
-    - { value: 0x2B02, name: BlockMove, pops: 12 }
+    - { value: 0x2A15, name: GetFirstDItem, stack_args: { Dlog: pointer }, results: 2 }
+    - { value: 0x2A1E, name: RMFindNamedResource, stack_args: { rType: 2, name: pointer, fileID: pointer }, results: 4 }
+    - { value: 0x2A26, name: MCRecord, stack_args: { mcChannelNo: 2 } }
+    - { value: 0x2B02, name: BlockMove, stack_args: { Source: pointer, Dest: pointer, Count: 4 } }
     - { value: 0x2B03, name: GetAbsClamp, pops: 0, results: 8 }
-    - { value: 0x2B04, name: GetPenState, pops: 4 }
-    - { value: 0x2B0E, name: GetWKind, pops: 4, results: 2 }
-    - { value: 0x2B0F, name: MenuSelect, pops: 8 }
-    - { value: 0x2B10, name: SetCtlID, pops: 8 }
+    - { value: 0x2B04, name: GetPenState, stack_args: { PenSt: pointer } }
+    - { value: 0x2B0E, name: GetWKind, stack_args: { Wind: pointer }, results: 2 }
+    - { value: 0x2B0F, name: MenuSelect, stack_args: { TaskRec: pointer, BarH: handle } }
+    - { value: 0x2B10, name: SetCtlID, stack_args: { CtlID: 4, CtrlH: handle } }
     - { value: 0x2B13, name: PrGetNetworkName, pops: 0, results: 4 }
-    - { value: 0x2B15, name: GetNextDItem, pops: 6, results: 2 }
-    - { value: 0x2B1E, name: RMGetResourceName, pops: 10 }
-    - { value: 0x2B26, name: MCStop, pops: 2 }
+    - { value: 0x2B15, name: GetNextDItem, stack_args: { Dlog: pointer, dItem: 2 }, results: 2 }
+    - { value: 0x2B1E, name: RMGetResourceName, stack_args: { rType: 2, rID: 4, nameBuffer: pointer } }
+    - { value: 0x2B26, name: MCStop, stack_args: { mcChannelNo: 2 } }
     - { value: 0x2C03, name: SysBeep, pops: 0 }
-    - { value: 0x2C04, name: SetPenSize, pops: 4 }
-    - { value: 0x2C0E, name: GetWFrame, pops: 4, results: 2 }
-    - { value: 0x2C0F, name: HiliteMenu, pops: 4 }
-    - { value: 0x2C10, name: CallCtlDefProc, pops: 10, results: 4 }
-    - { value: 0x2C15, name: ModalDialog2, pops: 4, results: 4 }
-    - { value: 0x2C1E, name: RMLoadNamedResource, pops: 6, results: 4 }
-    - { value: 0x2C26, name: MCWaitRawData, pops: 10 }
-    - { value: 0x2D04, name: GetPenSize, pops: 4 }
-    - { value: 0x2D0E, name: SetWFrame, pops: 6 }
-    - { value: 0x2D0F, name: NewMenu, pops: 4, results: 4 }
-    - { value: 0x2D10, name: NotifyCtls, pops: 12 }
-    - { value: 0x2D1E, name: RMSetResourceName, pops: 10 }
-    - { value: 0x2D26, name: MCGetName, pops: 6 }
-    - { value: 0x2E03, name: AddToQueue, pops: 8 }
-    - { value: 0x2E04, name: SetPenMode, pops: 2 }
-    - { value: 0x2E0E, name: GetStructRgn, pops: 4, results: 4 }
-    - { value: 0x2E0F, name: DisposeMenu, pops: 4 }
-    - { value: 0x2E10, name: GetCtlMoreFlags, pops: 4, results: 2 }
-    - { value: 0x2E15, name: GetDItemValue, pops: 6, results: 2 }
-    - { value: 0x2E1E, name: OpenResourceFileByID, pops: 4, results: 2 }
-    - { value: 0x2E26, name: MCSetVolume, pops: 6 }
+    - { value: 0x2C04, name: SetPenSize, stack_args: { w: 2, h: 2 } }
+    - { value: 0x2C0E, name: GetWFrame, stack_args: { Wind: pointer }, results: 2 }
+    - { value: 0x2C0F, name: HiliteMenu, stack_args: { Flag: 2, MenuID: 2 } }
+    - { value: 0x2C10, name: CallCtlDefProc, stack_args: { CtrlH: handle, Msg: 2, Param: 4 }, results: 4 }
+    - { value: 0x2C15, name: ModalDialog2, stack_args: { FilterProc: pointer }, results: 4 }
+    - { value: 0x2C1E, name: RMLoadNamedResource, stack_args: { rType: 2, name: pointer }, results: 4 }
+    - { value: 0x2C26, name: MCWaitRawData, stack_args: { mcChannelNo: 2, result: pointer, tickWait: 2, termMask: 2 } }
+    - { value: 0x2D04, name: GetPenSize, stack_args: { Pt: pointer } }
+    - { value: 0x2D0E, name: SetWFrame, stack_args: { Frame: 2, Wind: pointer } }
+    - { value: 0x2D0F, name: NewMenu, stack_args: { MenuStr: pointer }, results: 4 }
+    - { value: 0x2D10, name: NotifyCtls, stack_args: { Mask: 2, Msg: 2, Param: 4, Wind: pointer } }
+    - { value: 0x2D1E, name: RMSetResourceName, stack_args: { rType: 2, rID: 4, name: pointer } }
+    - { value: 0x2D26, name: MCGetName, stack_args: { mcChannelNo: 2, PStringBuff: pointer } }
+    - { value: 0x2E03, name: AddToQueue, stack_args: { newTask: pointer, queueHeader: pointer } }
+    - { value: 0x2E04, name: SetPenMode, stack_args: { Mode: 2 } }
+    - { value: 0x2E0E, name: GetStructRgn, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x2E0F, name: DisposeMenu, stack_args: { MenuH: handle } }
+    - { value: 0x2E10, name: GetCtlMoreFlags, stack_args: { CtrlH: handle }, results: 2 }
+    - { value: 0x2E15, name: GetDItemValue, stack_args: { Dlog: pointer, dItem: 2 }, results: 2 }
+    - { value: 0x2E1E, name: OpenResourceFileByID, stack_args: { reqAcc: 2, userID: 2 }, results: 2 }
+    - { value: 0x2E26, name: MCSetVolume, stack_args: { mcChannelNo: 2, mcLeftVol: 2, mcRightVol: 2 } }
     - { value: 0x2F02, name: RealFreeMem, pops: 0, results: 4 }
-    - { value: 0x2F03, name: DeleteFromQueue, pops: 8 }
+    - { value: 0x2F03, name: DeleteFromQueue, stack_args: { task: pointer, queueHeader: pointer } }
     - { value: 0x2F04, name: GetPenMode, pops: 0, results: 2 }
-    - { value: 0x2F0E, name: GetContentRgn, pops: 4, results: 4 }
+    - { value: 0x2F0E, name: GetContentRgn, stack_args: { Wind: pointer }, results: 4 }
     - { value: 0x2F0F, name: InitPalette, pops: 0 }
-    - { value: 0x2F10, name: SetCtlMoreFlags, pops: 6 }
-    - { value: 0x2F15, name: SetDItemValue, pops: 8 }
-    - { value: 0x2F1E, name: CompactResourceFile, pops: 4 }
-    - { value: 0x3002, name: SetHandleID, pops: 6, results: 2 }
-    - { value: 0x3003, name: SetInterruptState, pops: 6 }
-    - { value: 0x3004, name: SetPenPat, pops: 4 }
-    - { value: 0x300E, name: GetUpdateRgn, pops: 4, results: 4 }
-    - { value: 0x300F, name: EnableMItem, pops: 2 }
-    - { value: 0x3010, name: GetCtlHandleFromID, pops: 8, results: 4 }
+    - { value: 0x2F10, name: SetCtlMoreFlags, stack_args: { Flags: 2, CtrlH: handle } }
+    - { value: 0x2F15, name: SetDItemValue, stack_args: { val: 2, Dlog: pointer, dItem: 2 } }
+    - { value: 0x2F1E, name: CompactResourceFile, stack_args: { flags: 2, fileID: 2 } }
+    - { value: 0x3002, name: SetHandleID, stack_args: { newMemID: 2, theH: handle }, results: 2 }
+    - { value: 0x3003, name: SetInterruptState, stack_args: { stateRec: pointer, NumBytes: 2 } }
+    - { value: 0x3004, name: SetPenPat, stack_args: { Patt: pointer } }
+    - { value: 0x300E, name: GetUpdateRgn, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x300F, name: EnableMItem, stack_args: { ItemID: 2 } }
+    - { value: 0x3010, name: GetCtlHandleFromID, stack_args: { Wind: pointer, CtlID: 4 }, results: 4 }
     - { value: 0x3013, name: PrDevIsItSafe, pops: 0, results: 2 }
-    - { value: 0x3103, name: GetInterruptState, pops: 6 }
-    - { value: 0x3104, name: GetPenPat, pops: 4 }
-    - { value: 0x310E, name: GetDefProc, pops: 4, results: 4 }
-    - { value: 0x310F, name: DisableMItem, pops: 2 }
-    - { value: 0x3110, name: NewControl2, pops: 10, results: 4 }
+    - { value: 0x3103, name: GetInterruptState, stack_args: { stateRec: pointer, NumBytes: 2 } }
+    - { value: 0x3104, name: GetPenPat, stack_args: { Patt: pointer } }
+    - { value: 0x310E, name: GetDefProc, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x310F, name: DisableMItem, stack_args: { ItemID: 2 } }
+    - { value: 0x3110, name: NewControl2, stack_args: { Wind: pointer, InKind: 2, InRef: 4 }, results: 4 }
     - { value: 0x3113, name: GetZoneList }
     - { value: 0x3203, name: GetIntStateRecSize, pops: 0, results: 2 }
-    - { value: 0x3204, name: SetPenMask, pops: 4 }
-    - { value: 0x320E, name: SetDefProc, pops: 8 }
-    - { value: 0x320F, name: CheckMItem, pops: 4 }
-    - { value: 0x3210, name: CMLoadResource, pops: 6, results: 4 }
+    - { value: 0x3204, name: SetPenMask, stack_args: { Mask: pointer } }
+    - { value: 0x320E, name: SetDefProc, stack_args: { Proc: pointer, Wind: pointer } }
+    - { value: 0x320F, name: CheckMItem, stack_args: { Flag: 2, ItemID: 2 } }
+    - { value: 0x3210, name: CMLoadResource, stack_args: { rType: 2, rID: 4 }, results: 4 }
     - { value: 0x3213, name: GetMyZone }
-    - { value: 0x3215, name: GetNewModalDialog, pops: 4, results: 4 }
+    - { value: 0x3215, name: GetNewModalDialog, stack_args: { DlogTmpl: pointer }, results: 4 }
     - { value: 0x3303, name: ReadMouse2, pops: 0, results: 6 }
-    - { value: 0x3304, name: GetPenMask, pops: 4 }
-    - { value: 0x330E, name: GetWControls, pops: 4, results: 4 }
-    - { value: 0x330F, name: SetMItemMark, pops: 4 }
-    - { value: 0x3310, name: CMReleaseResource, pops: 6 }
+    - { value: 0x3304, name: GetPenMask, stack_args: { Mask: pointer } }
+    - { value: 0x330E, name: GetWControls, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x330F, name: SetMItemMark, stack_args: { MarkCh: 2, ItemID: 2 } }
+    - { value: 0x3310, name: CMReleaseResource, stack_args: { rType: 2, rID: 4 } }
     - { value: 0x3313, name: GetPrinterList }
-    - { value: 0x3315, name: GetNewDItem, pops: 8 }
+    - { value: 0x3315, name: GetNewDItem, stack_args: { Dlog: pointer, ItemTmpl: pointer } }
     - { value: 0x3403, name: GetCodeResConverter, pops: 0, results: 4 }
-    - { value: 0x3404, name: SetBackPat, pops: 4 }
-    - { value: 0x340E, name: SetOriginMask, pops: 6 }
-    - { value: 0x340F, name: GetMItemMark, pops: 2, results: 2 }
-    - { value: 0x3410, name: SetCtlParamPtr, pops: 4 }
-    - { value: 0x3413, name: PMUnloadDriver, pops: 2 }
+    - { value: 0x3404, name: SetBackPat, stack_args: { Patt: pointer } }
+    - { value: 0x340E, name: SetOriginMask, stack_args: { Mask: 2, Wind: pointer } }
+    - { value: 0x340F, name: GetMItemMark, stack_args: { ItemID: 2 }, results: 2 }
+    - { value: 0x3410, name: SetCtlParamPtr, stack_args: { SubArray: pointer } }
+    - { value: 0x3413, name: PMUnloadDriver, stack_args: { whichDriver: 2 } }
     - { value: 0x3415, name: GetAlertStage, pops: 0, results: 2 }
-    - { value: 0x3503, name: GetROMResource, pops: 6, results: 4 }
-    - { value: 0x3504, name: GetBackPat, pops: 4 }
-    - { value: 0x350E, name: GetInfoRefCon, pops: 4, results: 4 }
-    - { value: 0x350F, name: SetMItemStyle, pops: 4 }
+    - { value: 0x3503, name: GetROMResource, stack_args: { arg1: 2, arg2: 4 }, results: 4 }
+    - { value: 0x3504, name: GetBackPat, stack_args: { Patt: pointer } }
+    - { value: 0x350E, name: GetInfoRefCon, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x350F, name: SetMItemStyle, stack_args: { TextStyle: 2, ItemID: 2 } }
     - { value: 0x3510, name: GetCtlParamPtr, pops: 0, results: 4 }
-    - { value: 0x3513, name: PMLoadDriver, pops: 2 }
+    - { value: 0x3513, name: PMLoadDriver, stack_args: { whichDriver: 2 } }
     - { value: 0x3515, name: ResetAlertStage, pops: 0 }
-    - { value: 0x3603, name: ReleaseROMResource, pops: 6 }
+    - { value: 0x3603, name: ReleaseROMResource, stack_args: { arg1: 2, arg2: 4 } }
     - { value: 0x3604, name: PenNormal, pops: 0 }
-    - { value: 0x360E, name: SetInfoRefCon, pops: 8 }
-    - { value: 0x360F, name: GetMItemStyle, pops: 2, results: 2 }
+    - { value: 0x360E, name: SetInfoRefCon, stack_args: { Val: 4, Wind: pointer } }
+    - { value: 0x360F, name: GetMItemStyle, stack_args: { ItemID: 2 }, results: 2 }
     - { value: 0x3613, name: PrGetDocName, pops: 0, results: 4 }
-    - { value: 0x3615, name: DefaultFilter, pops: 12, results: 2 }
-    - { value: 0x3703, name: ConvSeconds, pops: 10, results: 4 }
-    - { value: 0x3704, name: SetSolidPenPat, pops: 2 }
-    - { value: 0x370E, name: GetZoomRect, pops: 4, results: 4 }
-    - { value: 0x370F, name: SetMenuID, pops: 4 }
-    - { value: 0x3710, name: InvalCtls, pops: 4 }
-    - { value: 0x3713, name: PrSetDocName, pops: 4 }
-    - { value: 0x3715, name: GetDefButton, pops: 4, results: 2 }
-    - { value: 0x3803, name: SysBeep2, pops: 2 }
-    - { value: 0x3804, name: SetSolidBackPat, pops: 2 }
-    - { value: 0x380E, name: SetZoomRect, pops: 8 }
-    - { value: 0x380F, name: SetMItemID, pops: 4 }
-    - { value: 0x3813, name: PrGetPgOrientation, pops: 4, results: 2 }
-    - { value: 0x3815, name: SetDefButton, pops: 6 }
-    - { value: 0x3903, name: VersionString, pops: 10 }
-    - { value: 0x3904, name: SolidPattern, pops: 6 }
-    - { value: 0x390E, name: RefreshDesktop, pops: 4 }
-    - { value: 0x390F, name: SetMenuBar, pops: 4 }
-    - { value: 0x3910, name: FindRadioButton, pops: 6, results: 2 }
-    - { value: 0x3915, name: DisableDItem, pops: 6 }
-    - { value: 0x3A03, name: WaitUntil, pops: 4, results: 2 }
-    - { value: 0x3A04, name: MoveTo, pops: 4 }
-    - { value: 0x3A0E, name: InvalRect, pops: 4 }
-    - { value: 0x3A0F, name: SetMItemName, pops: 6 }
-    - { value: 0x3A10, name: SetLETextByID, pops: 12 }
-    - { value: 0x3A15, name: EnableDItem, pops: 6 }
-    - { value: 0x3B03, name: StringToText, pops: 12, results: 4 }
-    - { value: 0x3B04, name: Move, pops: 4 }
-    - { value: 0x3B0E, name: InvalRgn, pops: 4 }
+    - { value: 0x3615, name: DefaultFilter, stack_args: { Dlog: pointer, EvRec: pointer, Hit: pointer }, results: 2 }
+    - { value: 0x3703, name: ConvSeconds, stack_args: { convVerb: 2, Secs: 4, Date: pointer }, results: 4 }
+    - { value: 0x3704, name: SetSolidPenPat, stack_args: { Color: 2 } }
+    - { value: 0x370E, name: GetZoomRect, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x370F, name: SetMenuID, stack_args: { New: 2, Old: 2 } }
+    - { value: 0x3710, name: InvalCtls, stack_args: { Wind: pointer } }
+    - { value: 0x3713, name: PrSetDocName, stack_args: { pStr: pointer } }
+    - { value: 0x3715, name: GetDefButton, stack_args: { Dlog: pointer }, results: 2 }
+    - { value: 0x3803, name: SysBeep2, stack_args: { beepKind: 2 } }
+    - { value: 0x3804, name: SetSolidBackPat, stack_args: { Color: 2 } }
+    - { value: 0x380E, name: SetZoomRect, stack_args: { zRect: pointer, Wind: pointer } }
+    - { value: 0x380F, name: SetMItemID, stack_args: { New: 2, Old: 2 } }
+    - { value: 0x3813, name: PrGetPgOrientation, stack_args: { PrRecH: handle }, results: 2 }
+    - { value: 0x3815, name: SetDefButton, stack_args: { BtnID: 2, Dlog: pointer } }
+    - { value: 0x3903, name: VersionString, stack_args: { flags: 2, Version: 4, Buffer: pointer } }
+    - { value: 0x3904, name: SolidPattern, stack_args: { Color: 2, Patt: pointer } }
+    - { value: 0x390E, name: RefreshDesktop, stack_args: { Rect: pointer } }
+    - { value: 0x390F, name: SetMenuBar, stack_args: { BarH: handle } }
+    - { value: 0x3910, name: FindRadioButton, stack_args: { Wind: pointer, FamilyNum: 2 }, results: 2 }
+    - { value: 0x3915, name: DisableDItem, stack_args: { Dlog: pointer, dItem: 2 } }
+    - { value: 0x3A03, name: WaitUntil, stack_args: { WaitFromTime: 2, DelayTime: 2 }, results: 2 }
+    - { value: 0x3A04, name: MoveTo, stack_args: { h: 2, v: 2 } }
+    - { value: 0x3A0E, name: InvalRect, stack_args: { Rect: pointer } }
+    - { value: 0x3A0F, name: SetMItemName, stack_args: { Str: pointer, ItemID: 2 } }
+    - { value: 0x3A10, name: SetLETextByID, stack_args: { Wind: pointer, leID: 4, PString: pointer } }
+    - { value: 0x3A15, name: EnableDItem, stack_args: { Dlog: pointer, dItem: 2 } }
+    - { value: 0x3B03, name: StringToText, stack_args: { flags: 2, String: pointer, StrLen: 2, Buffer: pointer }, results: 4 }
+    - { value: 0x3B04, name: Move, stack_args: { dh: 2, dv: 2 } }
+    - { value: 0x3B0E, name: InvalRgn, stack_args: { RgnH: handle } }
     - { value: 0x3B0F, name: GetPopUpDefProc, pops: 0, results: 4 }
-    - { value: 0x3B10, name: GetLETextByID, pops: 12 }
-    - { value: 0x3C03, name: ShowBootInfo, pops: 8 }
-    - { value: 0x3C04, name: LineTo, pops: 4 }
-    - { value: 0x3C0E, name: ValidRect, pops: 4 }
-    - { value: 0x3C0F, name: PopUpMenuSelect, pops: 12, results: 2 }
-    - { value: 0x3C10, name: SetCtlValueByID, pops: 10 }
+    - { value: 0x3B10, name: GetLETextByID, stack_args: { Wind: pointer, leID: 4, PString: pointer } }
+    - { value: 0x3C03, name: ShowBootInfo, stack_args: { String: pointer, Icon: pointer } }
+    - { value: 0x3C04, name: LineTo, stack_args: { h: 2, v: 2 } }
+    - { value: 0x3C0E, name: ValidRect, stack_args: { Rect: pointer } }
+    - { value: 0x3C0F, name: PopUpMenuSelect, stack_args: { SelID: 2, left: 2, top: 2, flag: 2, MenuH: handle }, results: 2 }
+    - { value: 0x3C10, name: SetCtlValueByID, stack_args: { Value: 2, Wind: pointer, CtlID: 4 } }
     - { value: 0x3D03, name: ScanDevices, pops: 0, results: 2 }
-    - { value: 0x3D04, name: Line, pops: 4 }
-    - { value: 0x3D0E, name: ValidRgn, pops: 4 }
-    - { value: 0x3D0F, name: DrawPopUp, pops: 16 }
-    - { value: 0x3D10, name: GetCtlValueByID, pops: 8, results: 2 }
-    - { value: 0x3E03, name: AlertMessage, pops: 10, results: 2 }
-    - { value: 0x3E04, name: SetPicSave, pops: 4 }
-    - { value: 0x3E0E, name: GetContentOrigin, pops: 4, results: 4 }
-    - { value: 0x3E0F, name: NewMenu2, pops: 6, results: 4 }
-    - { value: 0x3E10, name: InvalOneCtlByID, pops: 8 }
-    - { value: 0x3F03, name: DoSysPrefs, pops: 4, results: 2 }
+    - { value: 0x3D04, name: Line, stack_args: { dh: 2, dv: 2 } }
+    - { value: 0x3D0E, name: ValidRgn, stack_args: { RgnH: handle } }
+    - { value: 0x3D0F, name: DrawPopUp, stack_args: { SelID: 2, Flag: 2, right: 2, bottom: 2, left: 2, top: 2, MenuH: handle } }
+    - { value: 0x3D10, name: GetCtlValueByID, stack_args: { Wind: pointer, CtlID: 4 }, results: 2 }
+    - { value: 0x3E03, name: AlertMessage, stack_args: { Table: pointer, MsgNum: 2, Subs: pointer }, results: 2 }
+    - { value: 0x3E04, name: SetPicSave, stack_args: { Val: 4 } }
+    - { value: 0x3E0E, name: GetContentOrigin, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x3E0F, name: NewMenu2, stack_args: { RefDesc: 2, Ref: 4 }, results: 4 }
+    - { value: 0x3E10, name: InvalOneCtlByID, stack_args: { Wind: pointer, CtlID: 4 } }
+    - { value: 0x3F03, name: DoSysPrefs, stack_args: { bitsToClear: 2, bitsToSet: 2 }, results: 2 }
     - { value: 0x3F04, name: GetPicSave, pops: 0, results: 4 }
-    - { value: 0x3F0E, name: SetContentOrigin, pops: 8 }
-    - { value: 0x3F0F, name: InsertMItem2, pops: 10 }
-    - { value: 0x3F10, name: HiliteCtlByID, pops: 10 }
-    - { value: 0x4004, name: SetRgnSave, pops: 4 }
-    - { value: 0x400E, name: GetDataSize, pops: 4, results: 4 }
-    - { value: 0x400F, name: SetMenuTitle2, pops: 8 }
+    - { value: 0x3F0E, name: SetContentOrigin, stack_args: { X: 2, Y: 2, Wind: pointer } }
+    - { value: 0x3F0F, name: InsertMItem2, stack_args: { RefDesc: 2, Ref: 4, After: 2, MenuID: 2 } }
+    - { value: 0x3F10, name: HiliteCtlByID, stack_args: { Hilite: 2, Wind: pointer, CtlID: 4 } }
+    - { value: 0x4004, name: SetRgnSave, stack_args: { Val: 4 } }
+    - { value: 0x400E, name: GetDataSize, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x400F, name: SetMenuTitle2, stack_args: { RefDesc: 2, TitleRef: 4, MenuID: 2 } }
     - { value: 0x4104, name: GetRgnSave, pops: 0, results: 4 }
-    - { value: 0x410E, name: SetDataSize, pops: 8 }
-    - { value: 0x410F, name: SetMItem2, pops: 8 }
-    - { value: 0x4204, name: SetPolySave, pops: 4 }
-    - { value: 0x420E, name: GetMaxGrow, pops: 4, results: 4 }
-    - { value: 0x420F, name: SetMItemName2, pops: 8 }
+    - { value: 0x410E, name: SetDataSize, stack_args: { w: 2, h: 2, Wind: pointer } }
+    - { value: 0x410F, name: SetMItem2, stack_args: { RefDesc: 2, Ref: 4, Item: 2 } }
+    - { value: 0x4204, name: SetPolySave, stack_args: { Val: 4 } }
+    - { value: 0x420E, name: GetMaxGrow, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x420F, name: SetMItemName2, stack_args: { RefDesc: 2, Ref: 4, Item: 2 } }
     - { value: 0x4304, name: GetPolySave, pops: 0, results: 4 }
-    - { value: 0x430E, name: SetMaxGrow, pops: 8 }
-    - { value: 0x430F, name: NewMenuBar2, pops: 10, results: 4 }
-    - { value: 0x4404, name: SetGrafProcs, pops: 4 }
-    - { value: 0x440E, name: GetScroll, pops: 4, results: 4 }
+    - { value: 0x430E, name: SetMaxGrow, stack_args: { maxWidth: 2, maxHeight: 2, Wind: pointer } }
+    - { value: 0x430F, name: NewMenuBar2, stack_args: { RefDesc: 2, Ref: 4, Wind: pointer }, results: 4 }
+    - { value: 0x4404, name: SetGrafProcs, stack_args: { GrafProcs: pointer } }
+    - { value: 0x440E, name: GetScroll, stack_args: { Wind: pointer }, results: 4 }
     - { value: 0x4504, name: GetGrafProcs, pops: 0, results: 4 }
-    - { value: 0x450E, name: SetScroll, pops: 8 }
+    - { value: 0x450E, name: SetScroll, stack_args: { h: 2, v: 2, Wind: pointer } }
     - { value: 0x450F, name: HideMenuBar, pops: 0 }
-    - { value: 0x4604, name: SetUserField, pops: 4 }
-    - { value: 0x460E, name: GetPage, pops: 4, results: 4 }
+    - { value: 0x4604, name: SetUserField, stack_args: { Val: 4 } }
+    - { value: 0x460E, name: GetPage, stack_args: { Wind: pointer }, results: 4 }
     - { value: 0x460F, name: ShowMenuBar, pops: 0 }
     - { value: 0x4704, name: GetUserField, pops: 0, results: 4 }
-    - { value: 0x470E, name: SetPage, pops: 8 }
-    - { value: 0x470F, name: SetMItemIcon, pops: 8 }
-    - { value: 0x4804, name: SetSysField, pops: 4 }
-    - { value: 0x480E, name: GetContentDraw, pops: 4, results: 4 }
-    - { value: 0x480F, name: GetMItemIcon, pops: 2, results: 4 }
+    - { value: 0x470E, name: SetPage, stack_args: { h: 2, v: 2, Wind: pointer } }
+    - { value: 0x470F, name: SetMItemIcon, stack_args: { IconDesc: 2, IconRef: 4, ItemID: 2 } }
+    - { value: 0x4804, name: SetSysField, stack_args: { Val: 4 } }
+    - { value: 0x480E, name: GetContentDraw, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x480F, name: GetMItemIcon, stack_args: { ItemID: 2 }, results: 4 }
     - { value: 0x4904, name: GetSysField, pops: 0, results: 4 }
-    - { value: 0x490E, name: SetContentDraw, pops: 8 }
-    - { value: 0x490F, name: SetMItemStruct, pops: 8 }
-    - { value: 0x4A04, name: SetRect, pops: 12 }
-    - { value: 0x4A0E, name: GetInfoDraw, pops: 4, results: 4 }
-    - { value: 0x4A0F, name: GetMItemStruct, pops: 2, results: 4 }
-    - { value: 0x4B04, name: OffsetRect, pops: 8 }
-    - { value: 0x4B0E, name: SetSysWindow, pops: 4 }
-    - { value: 0x4B0F, name: RemoveMItemStruct, pops: 2 }
-    - { value: 0x4C04, name: InsetRect, pops: 8 }
-    - { value: 0x4C0E, name: GetSysWFlag, pops: 4, results: 2 }
-    - { value: 0x4C0F, name: GetMItemFlag2, pops: 2, results: 2 }
-    - { value: 0x4D04, name: SectRect, pops: 12, results: 2 }
-    - { value: 0x4D0E, name: StartDrawing, pops: 4 }
-    - { value: 0x4D0F, name: SetMItemFlag2, pops: 4 }
-    - { value: 0x4E04, name: UnionRect, pops: 12 }
-    - { value: 0x4E0E, name: SetWindowIcons, pops: 4, results: 4 }
-    - { value: 0x4F04, name: PtInRect, pops: 8, results: 2 }
-    - { value: 0x4F0E, name: GetRectInfo, pops: 8 }
+    - { value: 0x490E, name: SetContentDraw, stack_args: { Proc: pointer, Wind: pointer } }
+    - { value: 0x490F, name: SetMItemStruct, stack_args: { Desc: 2, StructRef: 4, ItemID: 2 } }
+    - { value: 0x4A04, name: SetRect, stack_args: { Rect: pointer, left: 2, top: 2, right: 2, bot: 2 } }
+    - { value: 0x4A0E, name: GetInfoDraw, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x4A0F, name: GetMItemStruct, stack_args: { ItemID: 2 }, results: 4 }
+    - { value: 0x4B04, name: OffsetRect, stack_args: { Rect: pointer, dh: 2, dv: 2 } }
+    - { value: 0x4B0E, name: SetSysWindow, stack_args: { Wind: pointer } }
+    - { value: 0x4B0F, name: RemoveMItemStruct, stack_args: { ItemID: 2 } }
+    - { value: 0x4C04, name: InsetRect, stack_args: { Rect: pointer, dh: 2, dv: 2 } }
+    - { value: 0x4C0E, name: GetSysWFlag, stack_args: { Wind: pointer }, results: 2 }
+    - { value: 0x4C0F, name: GetMItemFlag2, stack_args: { ItemID: 2 }, results: 2 }
+    - { value: 0x4D04, name: SectRect, stack_args: { R1: pointer, R2: pointer, DstR: pointer }, results: 2 }
+    - { value: 0x4D0E, name: StartDrawing, stack_args: { Wind: pointer } }
+    - { value: 0x4D0F, name: SetMItemFlag2, stack_args: { newValue: 2, ItemID: 2 } }
+    - { value: 0x4E04, name: UnionRect, stack_args: { Rect1: pointer, Rect2: pointer, UnionRect: pointer } }
+    - { value: 0x4E0E, name: SetWindowIcons, stack_args: { NewFontH: handle }, results: 4 }
+    - { value: 0x4F04, name: PtInRect, stack_args: { Pt: pointer, Rect: pointer }, results: 2 }
+    - { value: 0x4F0E, name: GetRectInfo, stack_args: { InfoRect: pointer, Wind: pointer } }
     - { value: 0x4F0F, name: GetMItemBlink, pops: 0, results: 2 }
-    - { value: 0x5004, name: Pt2Rect, pops: 12 }
-    - { value: 0x500E, name: StartInfoDrawing, pops: 8 }
-    - { value: 0x500F, name: InsertPathMItems, pops: 18 }
-    - { value: 0x5104, name: EqualRect, pops: 8, results: 2 }
+    - { value: 0x5004, name: Pt2Rect, stack_args: { Pt1: pointer, Pt2: pointer, Rect: pointer } }
+    - { value: 0x500E, name: StartInfoDrawing, stack_args: { iRect: pointer, Wind: pointer } }
+    - { value: 0x500F, name: InsertPathMItems, stack_args: { flags: 2, Path: pointer, devnum: 2, MenuID: 2, AfterID: 2, StartID: 2, Results: pointer } }
+    - { value: 0x5104, name: EqualRect, stack_args: { Rect1: pointer, Rect2: pointer }, results: 2 }
     - { value: 0x510E, name: EndInfoDrawing, pops: 0 }
-    - { value: 0x5204, name: NotEmptyRect, pops: 4, results: 2 }
+    - { value: 0x5204, name: NotEmptyRect, stack_args: { Rect: pointer }, results: 2 }
     - { value: 0x520E, name: GetFirstWindow, pops: 0, results: 4 }
-    - { value: 0x5304, name: FrameRect, pops: 4 }
-    - { value: 0x530E, name: WindDragRect, pops: 26, results: 4 }
-    - { value: 0x5404, name: PaintRect, pops: 4 }
+    - { value: 0x5304, name: FrameRect, stack_args: { Rect: pointer } }
+    - { value: 0x530E, name: WindDragRect, stack_args: { a: pointer, P: pointer, X: 2, Y: 2, R: pointer, lR: pointer, sR: pointer, F: 2 }, results: 4 }
+    - { value: 0x5404, name: PaintRect, stack_args: { Rect: pointer } }
     - { value: 0x540E, name: Private01, pops: 0, results: 4 }
-    - { value: 0x5504, name: EraseRect, pops: 4 }
-    - { value: 0x550E, name: DrawInfoBar, pops: 4 }
-    - { value: 0x5604, name: InvertRect, pops: 4 }
-    - { value: 0x560E, name: WindowGlobal, pops: 2, results: 2 }
-    - { value: 0x5704, name: FillRect, pops: 8 }
-    - { value: 0x570E, name: SetContentOrigin2, pops: 10 }
-    - { value: 0x5804, name: FrameOval, pops: 4 }
+    - { value: 0x5504, name: EraseRect, stack_args: { Rect: pointer } }
+    - { value: 0x550E, name: DrawInfoBar, stack_args: { Wind: pointer } }
+    - { value: 0x5604, name: InvertRect, stack_args: { Rect: pointer } }
+    - { value: 0x560E, name: WindowGlobal, stack_args: { Flags: 2 }, results: 2 }
+    - { value: 0x5704, name: FillRect, stack_args: { Rect: pointer, Patt: pointer } }
+    - { value: 0x570E, name: SetContentOrigin2, stack_args: { ScrollFlag: 2, X: 2, Y: 2, Wind: pointer } }
+    - { value: 0x5804, name: FrameOval, stack_args: { Rect: pointer } }
     - { value: 0x580E, name: GetWindowMgrGlobals, pops: 0, results: 4 }
-    - { value: 0x5904, name: PaintOval, pops: 4 }
-    - { value: 0x590E, name: AlertWindow, pops: 10, results: 2 }
-    - { value: 0x5A04, name: EraseOval, pops: 4 }
-    - { value: 0x5A0E, name: StartFrameDrawing, pops: 4 }
-    - { value: 0x5B04, name: InvertOval, pops: 4 }
+    - { value: 0x5904, name: PaintOval, stack_args: { Rect: pointer } }
+    - { value: 0x590E, name: AlertWindow, stack_args: { AlertDesc: 2, SubArray: pointer, AlertRef: 4 }, results: 2 }
+    - { value: 0x5A04, name: EraseOval, stack_args: { Rect: pointer } }
+    - { value: 0x5A0E, name: StartFrameDrawing, stack_args: { Wind: pointer } }
+    - { value: 0x5B04, name: InvertOval, stack_args: { Rect: pointer } }
     - { value: 0x5B0E, name: EndFrameDrawing, pops: 0 }
-    - { value: 0x5C04, name: FillOval, pops: 8 }
-    - { value: 0x5C0E, name: ResizeWindow, pops: 10 }
-    - { value: 0x5D04, name: FrameRRect, pops: 8 }
+    - { value: 0x5C04, name: FillOval, stack_args: { Rect: pointer, Patt: pointer } }
+    - { value: 0x5C0E, name: ResizeWindow, stack_args: { hidden: 2, ContRect: pointer, Wind: pointer } }
+    - { value: 0x5D04, name: FrameRRect, stack_args: { Rect: pointer, OvalW: 2, OvalHt: 2 } }
     - { value: 0x5D0E, name: TaskMasterContent }
-    - { value: 0x5E04, name: PaintRRect, pops: 8 }
+    - { value: 0x5E04, name: PaintRRect, stack_args: { Rect: pointer, OvalW: 2, OvalHt: 2 } }
     - { value: 0x5E0E, name: TaskMasterKey }
-    - { value: 0x5F04, name: EraseRRect, pops: 8 }
-    - { value: 0x5F0E, name: TaskMasterDA, pops: 6, results: 2 }
-    - { value: 0x6004, name: InvertRRect, pops: 8 }
-    - { value: 0x600E, name: CompileText, pops: 12, results: 4 }
-    - { value: 0x6104, name: FillRRect, pops: 12 }
-    - { value: 0x610E, name: NewWindow2, pops: 24, results: 4 }
-    - { value: 0x6204, name: FrameArc, pops: 8 }
-    - { value: 0x620E, name: ErrorWindow, pops: 8, results: 2 }
-    - { value: 0x6304, name: PaintArc, pops: 8 }
-    - { value: 0x630E, name: GetAuxWindInfo, pops: 4, results: 4 }
-    - { value: 0x6404, name: EraseArc, pops: 8 }
-    - { value: 0x640E, name: DoModalWindow, pops: 18, results: 4 }
-    - { value: 0x6504, name: InvertArc, pops: 8 }
+    - { value: 0x5F04, name: EraseRRect, stack_args: { Rect: pointer, OvalW: 2, OvalHt: 2 } }
+    - { value: 0x5F0E, name: TaskMasterDA, stack_args: { evMask: 2, bigTaskRec: pointer }, results: 2 }
+    - { value: 0x6004, name: InvertRRect, stack_args: { Rect: pointer, OvalW: 2, OvalHt: 2 } }
+    - { value: 0x600E, name: CompileText, stack_args: { subType: 2, subs: pointer, text: pointer, size: 2 }, results: 4 }
+    - { value: 0x6104, name: FillRRect, stack_args: { Rect: pointer, OvalW: 2, OvalHt: 2, Patt: pointer } }
+    - { value: 0x610E, name: NewWindow2, stack_args: { T: pointer, RC: 4, draw: pointer, def: pointer, pDesc: 2, pRef: 4, rType: 2 }, results: 4 }
+    - { value: 0x6204, name: FrameArc, stack_args: { Rect: pointer, Ang1: 2, ArcAng: 2 } }
+    - { value: 0x620E, name: ErrorWindow, stack_args: { subType: 2, subs: pointer, ErrNum: 2 }, results: 2 }
+    - { value: 0x6304, name: PaintArc, stack_args: { Rect: pointer, Ang1: 2, ArcAng: 2 } }
+    - { value: 0x630E, name: GetAuxWindInfo, stack_args: { Wind: pointer }, results: 4 }
+    - { value: 0x6404, name: EraseArc, stack_args: { Rect: pointer, Ang1: 2, ArcAng: 2 } }
+    - { value: 0x640E, name: DoModalWindow, stack_args: { Event: pointer, Update: pointer, EvHook: pointer, Beep: pointer, Flags: 2 }, results: 4 }
+    - { value: 0x6504, name: InvertArc, stack_args: { Rect: pointer, Ang1: 2, ArcAng: 2 } }
     - { value: 0x650E, name: MWGetCtlPart, pops: 0, results: 2 }
-    - { value: 0x6604, name: FillArc, pops: 12 }
-    - { value: 0x660E, name: MWSetMenuProc, pops: 4, results: 4 }
+    - { value: 0x6604, name: FillArc, stack_args: { Rect: pointer, Ang1: 2, ArcAng: 2, Patt: pointer } }
+    - { value: 0x660E, name: MWSetMenuProc, stack_args: { NewMenuProc: pointer }, results: 4 }
     - { value: 0x6704, name: NewRgn, pops: 0, results: 4 }
     - { value: 0x670E, name: MWStdDrawProc, pops: 0 }
-    - { value: 0x6804, name: DisposeRgn, pops: 4 }
+    - { value: 0x6804, name: DisposeRgn, stack_args: { RgnH: handle } }
     - { value: 0x680E, name: MWSetUpEditMenu, pops: 0 }
-    - { value: 0x6904, name: CopyRgn, pops: 8 }
-    - { value: 0x690E, name: FindCursorCtl, pops: 12, results: 2 }
-    - { value: 0x6A04, name: SetEmptyRgn, pops: 4 }
-    - { value: 0x6A0E, name: ResizeInfoBar, pops: 8 }
-    - { value: 0x6B04, name: SetRectRgn, pops: 12 }
-    - { value: 0x6B0E, name: HandleDiskInsert, pops: 4, results: 4 }
-    - { value: 0x6C04, name: RectRgn, pops: 8 }
-    - { value: 0x6C0E, name: UpdateWindow, pops: 6 }
+    - { value: 0x6904, name: CopyRgn, stack_args: { SrcRgnH: handle, DestRgnH: handle } }
+    - { value: 0x690E, name: FindCursorCtl, stack_args: { CtrlH: pointer, x: 2, y: 2, Wind: pointer }, results: 2 }
+    - { value: 0x6A04, name: SetEmptyRgn, stack_args: { RgnH: handle } }
+    - { value: 0x6A0E, name: ResizeInfoBar, stack_args: { flags: 2, newHeight: 2, Wind: pointer } }
+    - { value: 0x6B04, name: SetRectRgn, stack_args: { RgnH: handle, left: 2, top: 2, right: 2, bot: 2 } }
+    - { value: 0x6B0E, name: HandleDiskInsert, stack_args: { flags: 2, devNum: 2 }, results: 4 }
+    - { value: 0x6C04, name: RectRgn, stack_args: { RgnH: handle, Rect: pointer } }
+    - { value: 0x6C0E, name: UpdateWindow, stack_args: { flags: 2, Wind: pointer } }
     - { value: 0x6D04, name: OpenRgn, pops: 0 }
-    - { value: 0x6E04, name: CloseRgn, pops: 4 }
-    - { value: 0x6F04, name: OffsetRgn, pops: 8 }
-    - { value: 0x7004, name: InsetRgn, pops: 8 }
-    - { value: 0x7104, name: SectRgn, pops: 12 }
-    - { value: 0x7204, name: UnionRgn, pops: 12 }
-    - { value: 0x7304, name: DiffRgn, pops: 12 }
-    - { value: 0x7404, name: XorRgn, pops: 12 }
-    - { value: 0x7504, name: PtInRgn, pops: 8, results: 2 }
-    - { value: 0x7604, name: RectInRgn, pops: 8, results: 2 }
-    - { value: 0x7704, name: EqualRgn, pops: 8, results: 2 }
-    - { value: 0x7804, name: EmptyRgn, pops: 4, results: 2 }
-    - { value: 0x7904, name: FrameRgn, pops: 4 }
-    - { value: 0x7A04, name: PaintRgn, pops: 4 }
-    - { value: 0x7B04, name: EraseRgn, pops: 4 }
-    - { value: 0x7C04, name: InvertRgn, pops: 4 }
-    - { value: 0x7D04, name: FillRgn, pops: 8 }
-    - { value: 0x7E04, name: ScrollRect, pops: 12 }
-    - { value: 0x7F04, name: PaintPixels, pops: 4 }
-    - { value: 0x8004, name: AddPt, pops: 8 }
-    - { value: 0x8104, name: SubPt, pops: 8 }
-    - { value: 0x8204, name: SetPt, pops: 8 }
-    - { value: 0x8304, name: EqualPt, pops: 8, results: 2 }
-    - { value: 0x8404, name: LocalToGlobal, pops: 4 }
-    - { value: 0x8504, name: GlobalToLocal, pops: 4 }
+    - { value: 0x6E04, name: CloseRgn, stack_args: { RgnH: handle } }
+    - { value: 0x6F04, name: OffsetRgn, stack_args: { RgnH: handle, dh: 2, dv: 2 } }
+    - { value: 0x7004, name: InsetRgn, stack_args: { RgnH: handle, dh: 2, dv: 2 } }
+    - { value: 0x7104, name: SectRgn, stack_args: { Rgn1H: handle, Rgn2H: handle, DstRgnH: handle } }
+    - { value: 0x7204, name: UnionRgn, stack_args: { Rgn1H: handle, Rgn2H: handle, UnionRgnH: handle } }
+    - { value: 0x7304, name: DiffRgn, stack_args: { Rgn1H: handle, Rgn2H: handle, DstRgnH: handle } }
+    - { value: 0x7404, name: XorRgn, stack_args: { Rgn1H: handle, Rgn2H: handle, DstRgnH: handle } }
+    - { value: 0x7504, name: PtInRgn, stack_args: { Pt: pointer, RgnH: handle }, results: 2 }
+    - { value: 0x7604, name: RectInRgn, stack_args: { Rect: pointer, RgnH: handle }, results: 2 }
+    - { value: 0x7704, name: EqualRgn, stack_args: { Rgn1H: handle, Rgn2H: handle }, results: 2 }
+    - { value: 0x7804, name: EmptyRgn, stack_args: { RgnH: handle }, results: 2 }
+    - { value: 0x7904, name: FrameRgn, stack_args: { RgnH: handle } }
+    - { value: 0x7A04, name: PaintRgn, stack_args: { RgnH: handle } }
+    - { value: 0x7B04, name: EraseRgn, stack_args: { RgnH: handle } }
+    - { value: 0x7C04, name: InvertRgn, stack_args: { RgnH: handle } }
+    - { value: 0x7D04, name: FillRgn, stack_args: { RgnH: handle, Patt: pointer } }
+    - { value: 0x7E04, name: ScrollRect, stack_args: { Rect: pointer, dh: 2, dv: 2, UpdtRgnH: handle } }
+    - { value: 0x7F04, name: PaintPixels, stack_args: { ppParms: pointer } }
+    - { value: 0x8004, name: AddPt, stack_args: { SrcPt: pointer, DestPt: pointer } }
+    - { value: 0x8104, name: SubPt, stack_args: { SrcPt: pointer, DstPt: pointer } }
+    - { value: 0x8204, name: SetPt, stack_args: { Pt: pointer, h: 2, v: 2 } }
+    - { value: 0x8304, name: EqualPt, stack_args: { Pt1: pointer, Pt2: pointer }, results: 2 }
+    - { value: 0x8404, name: LocalToGlobal, stack_args: { Pt: pointer } }
+    - { value: 0x8504, name: GlobalToLocal, stack_args: { Pt: pointer } }
     - { value: 0x8604, name: Random, pops: 0, results: 2 }
-    - { value: 0x8704, name: SetRandSeed, pops: 4 }
-    - { value: 0x8804, name: GetPixel, pops: 4, results: 2 }
-    - { value: 0x8904, name: ScalePt, pops: 12 }
-    - { value: 0x8A04, name: MapPt, pops: 12 }
-    - { value: 0x8B04, name: MapRect, pops: 12 }
-    - { value: 0x8C04, name: MapRgn, pops: 12 }
-    - { value: 0x8D04, name: SetStdProcs, pops: 4 }
-    - { value: 0x8E04, name: SetCursor, pops: 4 }
+    - { value: 0x8704, name: SetRandSeed, stack_args: { Seed: 4 } }
+    - { value: 0x8804, name: GetPixel, stack_args: { Hor: 2, Vert: 2 }, results: 2 }
+    - { value: 0x8904, name: ScalePt, stack_args: { Pt: pointer, SrcRect: pointer, DstRect: pointer } }
+    - { value: 0x8A04, name: MapPt, stack_args: { Pt: pointer, SrcRect: pointer, DstRect: pointer } }
+    - { value: 0x8B04, name: MapRect, stack_args: { Rect: pointer, SrcRect: pointer, DstRect: pointer } }
+    - { value: 0x8C04, name: MapRgn, stack_args: { MapRgnH: handle, SrcRect: pointer, DstRect: pointer } }
+    - { value: 0x8D04, name: SetStdProcs, stack_args: { StdProcRec: pointer } }
+    - { value: 0x8E04, name: SetCursor, stack_args: { Curs: pointer } }
     - { value: 0x8F04, name: GetCursorAdr, pops: 0, results: 4 }
     - { value: 0x9004, name: HideCursor, pops: 0 }
     - { value: 0x9104, name: ShowCursor, pops: 0 }
     - { value: 0x9204, name: ObscureCursor, pops: 0 }
     - { value: 0x9304, name: SetMouseLoc }
-    - { value: 0x9404, name: SetFont, pops: 4 }
+    - { value: 0x9404, name: SetFont, stack_args: { FontH: handle } }
     - { value: 0x9504, name: GetFont, pops: 0, results: 4 }
-    - { value: 0x9604, name: GetFontInfo, pops: 4 }
-    - { value: 0x9704, name: GetFontGlobals, pops: 4 }
-    - { value: 0x9804, name: SetFontFlags, pops: 2 }
+    - { value: 0x9604, name: GetFontInfo, stack_args: { InfoRec: pointer } }
+    - { value: 0x9704, name: GetFontGlobals, stack_args: { FGRec: pointer } }
+    - { value: 0x9804, name: SetFontFlags, stack_args: { Flags: 2 } }
     - { value: 0x9904, name: GetFontFlags, pops: 0, results: 2 }
-    - { value: 0x9A04, name: SetTextFace, pops: 2 }
+    - { value: 0x9A04, name: SetTextFace, stack_args: { TextF: 2 } }
     - { value: 0x9B04, name: GetTextFace, pops: 0, results: 2 }
-    - { value: 0x9C04, name: SetTextMode, pops: 2 }
+    - { value: 0x9C04, name: SetTextMode, stack_args: { TextM: 2 } }
     - { value: 0x9D04, name: GetTextMode, pops: 0, results: 2 }
-    - { value: 0x9E04, name: SetSpaceExtra, pops: 4 }
+    - { value: 0x9E04, name: SetSpaceExtra, stack_args: { SpEx: 4 } }
     - { value: 0x9F04, name: GetSpaceExtra, pops: 0, results: 4 }
-    - { value: 0xA004, name: SetForeColor, pops: 2 }
+    - { value: 0xA004, name: SetForeColor, stack_args: { Color: 2 } }
     - { value: 0xA104, name: GetForeColor, pops: 0, results: 2 }
-    - { value: 0xA204, name: SetBackColor, pops: 2 }
+    - { value: 0xA204, name: SetBackColor, stack_args: { BackCol: 2 } }
     - { value: 0xA304, name: GetBackColor, pops: 0, results: 2 }
-    - { value: 0xA404, name: DrawChar, pops: 2 }
-    - { value: 0xA504, name: DrawString, pops: 4 }
-    - { value: 0xA604, name: DrawCString, pops: 4 }
-    - { value: 0xA704, name: DrawText, pops: 6 }
-    - { value: 0xA804, name: CharWidth, pops: 2, results: 2 }
-    - { value: 0xA904, name: StringWidth, pops: 4, results: 2 }
-    - { value: 0xAA04, name: CStringWidth, pops: 4, results: 2 }
-    - { value: 0xAB04, name: TextWidth, pops: 6, results: 2 }
-    - { value: 0xAC04, name: CharBounds, pops: 6 }
-    - { value: 0xAD04, name: StringBounds, pops: 8 }
-    - { value: 0xAE04, name: CStringBounds, pops: 8 }
-    - { value: 0xAF04, name: TextBounds, pops: 10 }
-    - { value: 0xB004, name: SetArcRot, pops: 2 }
+    - { value: 0xA404, name: DrawChar, stack_args: { Char: 2 } }
+    - { value: 0xA504, name: DrawString, stack_args: { Str: pointer } }
+    - { value: 0xA604, name: DrawCString, stack_args: { cStr: pointer } }
+    - { value: 0xA704, name: DrawText, stack_args: { Text: pointer, Len: 2 } }
+    - { value: 0xA804, name: CharWidth, stack_args: { Char: 2 }, results: 2 }
+    - { value: 0xA904, name: StringWidth, stack_args: { Str: pointer }, results: 2 }
+    - { value: 0xAA04, name: CStringWidth, stack_args: { cStr: pointer }, results: 2 }
+    - { value: 0xAB04, name: TextWidth, stack_args: { Text: pointer, Len: 2 }, results: 2 }
+    - { value: 0xAC04, name: CharBounds, stack_args: { Char: 2, Rect: pointer } }
+    - { value: 0xAD04, name: StringBounds, stack_args: { Str: pointer, Rect: pointer } }
+    - { value: 0xAE04, name: CStringBounds, stack_args: { cStr: pointer, Rect: pointer } }
+    - { value: 0xAF04, name: TextBounds, stack_args: { Text: pointer, Len: 2, Rect: pointer } }
+    - { value: 0xB004, name: SetArcRot, stack_args: { ArcRot: 2 } }
     - { value: 0xB104, name: GetArcRot, pops: 0, results: 2 }
-    - { value: 0xB204, name: SetSysFont, pops: 4 }
+    - { value: 0xB204, name: SetSysFont, stack_args: { FontH: handle } }
     - { value: 0xB304, name: GetSysFont, pops: 0, results: 4 }
-    - { value: 0xB404, name: SetVisRgn, pops: 4 }
-    - { value: 0xB504, name: GetVisRgn, pops: 4 }
-    - { value: 0xB604, name: SetIntUse, pops: 2 }
-    - { value: 0xB704, name: OpenPicture, pops: 4, results: 4 }
-    - { value: 0xB804, name: PicComment, pops: 8 }
+    - { value: 0xB404, name: SetVisRgn, stack_args: { RgnH: handle } }
+    - { value: 0xB504, name: GetVisRgn, stack_args: { RgnH: handle } }
+    - { value: 0xB604, name: SetIntUse, stack_args: { Flag: 2 } }
+    - { value: 0xB704, name: OpenPicture, stack_args: { FrameRect: pointer }, results: 4 }
+    - { value: 0xB804, name: PicComment, stack_args: { Kind: 2, DataSz: 2, DataH: handle } }
     - { value: 0xB904, name: ClosePicture, pops: 0 }
-    - { value: 0xBA04, name: DrawPicture, pops: 8 }
-    - { value: 0xBB04, name: KillPicture, pops: 4 }
-    - { value: 0xBC04, name: FramePoly, pops: 4 }
-    - { value: 0xBD04, name: PaintPoly, pops: 4 }
-    - { value: 0xBE04, name: ErasePoly, pops: 4 }
-    - { value: 0xBF04, name: InvertPoly, pops: 4 }
-    - { value: 0xC004, name: FillPoly, pops: 8 }
+    - { value: 0xBA04, name: DrawPicture, stack_args: { PicH: handle, DstRect: pointer } }
+    - { value: 0xBB04, name: KillPicture, stack_args: { PicH: handle } }
+    - { value: 0xBC04, name: FramePoly, stack_args: { PolyH: handle } }
+    - { value: 0xBD04, name: PaintPoly, stack_args: { PolyH: handle } }
+    - { value: 0xBE04, name: ErasePoly, stack_args: { PolyH: handle } }
+    - { value: 0xBF04, name: InvertPoly, stack_args: { PolyH: handle } }
+    - { value: 0xC004, name: FillPoly, stack_args: { PolyH: handle, Patt: pointer } }
     - { value: 0xC104, name: OpenPoly, pops: 0, results: 4 }
     - { value: 0xC204, name: ClosePoly, pops: 0 }
-    - { value: 0xC304, name: KillPoly, pops: 4 }
-    - { value: 0xC404, name: OffsetPoly, pops: 8 }
-    - { value: 0xC504, name: MapPoly, pops: 12 }
-    - { value: 0xC604, name: SetClipHandle, pops: 4 }
+    - { value: 0xC304, name: KillPoly, stack_args: { PolyH: handle } }
+    - { value: 0xC404, name: OffsetPoly, stack_args: { PolyH: handle, dh: 2, dv: 2 } }
+    - { value: 0xC504, name: MapPoly, stack_args: { PolyH: handle, SrcRect: pointer, DstRect: pointer } }
+    - { value: 0xC604, name: SetClipHandle, stack_args: { RgnH: handle } }
     - { value: 0xC704, name: GetClipHandle, pops: 0, results: 4 }
-    - { value: 0xC804, name: SetVisHandle, pops: 4 }
+    - { value: 0xC804, name: SetVisHandle, stack_args: { RgnH: handle } }
     - { value: 0xC904, name: GetVisHandle, pops: 0, results: 4 }
     - { value: 0xCA04, name: InitCursor, pops: 0 }
-    - { value: 0xCB04, name: SetBufDims, pops: 6 }
-    - { value: 0xCC04, name: ForceBufDims, pops: 6 }
-    - { value: 0xCD04, name: SaveBufDims, pops: 4 }
-    - { value: 0xCE04, name: RestoreBufDims, pops: 4 }
+    - { value: 0xCB04, name: SetBufDims, stack_args: { MaxW: 2, MaxFontHt: 2, MaxFBRext: 2 } }
+    - { value: 0xCC04, name: ForceBufDims, stack_args: { MaxW: 2, MaxFontHt: 2, MaxFBRext: 2 } }
+    - { value: 0xCD04, name: SaveBufDims, stack_args: { SizeInfo: pointer } }
+    - { value: 0xCE04, name: RestoreBufDims, stack_args: { SizeInfo: pointer } }
     - { value: 0xCF04, name: GetFGSize, pops: 0, results: 2 }
-    - { value: 0xD004, name: SetFontID, pops: 4 }
+    - { value: 0xD004, name: SetFontID, stack_args: { FontID: 4 } }
     - { value: 0xD104, name: GetFontID, pops: 0, results: 4 }
-    - { value: 0xD204, name: SetTextSize, pops: 2 }
+    - { value: 0xD204, name: SetTextSize, stack_args: { TextSz: 2 } }
     - { value: 0xD304, name: GetTextSize, pops: 0, results: 2 }
-    - { value: 0xD404, name: SetCharExtra, pops: 4 }
+    - { value: 0xD404, name: SetCharExtra, stack_args: { ChEx: 4 } }
     - { value: 0xD504, name: GetCharExtra, pops: 0, results: 4 }
-    - { value: 0xD604, name: PPToPort, pops: 14 }
-    - { value: 0xD704, name: InflateTextBuffer, pops: 4 }
-    - { value: 0xD804, name: GetRomFont, pops: 4 }
-    - { value: 0xD904, name: GetFontLore, pops: 6, results: 2 }
+    - { value: 0xD604, name: PPToPort, stack_args: { SrcLoc: pointer, SrcRect: pointer, X: 2, Y: 2, Mode: 2 } }
+    - { value: 0xD704, name: InflateTextBuffer, stack_args: { NewW: 2, NewHt: 2 } }
+    - { value: 0xD804, name: GetRomFont, stack_args: { Rec: pointer } }
+    - { value: 0xD904, name: GetFontLore, stack_args: { Rec: pointer, RecSize: 2 }, results: 2 }
     - { value: 0xDA04, name: Get640Colors, pops: 0, results: 4 }
-    - { value: 0xDB04, name: Set640Color, pops: 2 }
+    - { value: 0xDB04, name: Set640Color, stack_args: { color: 2 } }
   gsos:
     - { value: 0x0001, name: P16_CREATE }
     - { value: 0x0002, name: P16_DESTROY }

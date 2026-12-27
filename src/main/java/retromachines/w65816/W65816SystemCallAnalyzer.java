@@ -19,14 +19,22 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.DWordDataType;
 import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.data.StructureDataType;
 import ghidra.program.model.data.Undefined;
+import ghidra.program.model.data.VoidDataType;
+import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
+import ghidra.program.model.listing.ParameterImpl;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.listing.ReturnParameterImpl;
+import ghidra.program.model.listing.Variable;
 import ghidra.program.model.listing.VariableStorage;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
@@ -35,6 +43,7 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceManager;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
+import ghidra.util.exception.DuplicateNameException;
 import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
@@ -83,10 +92,16 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	 * One {@code register_calls:} entry, or an {@code inline_calls:} entry with {@code pops:};
 	 * {@code opcode} is the instruction holding the number, and {@code pops} the argument bytes by
 	 * number (one entry, for number 0, in an inline call). {@code results} has the bytes of the
-	 * result a call leaves on the stack, for the numbers that have one.
+	 * result a call leaves on the stack, for the numbers that have one, and
+	 * {@code args} the arguments in the order pushed, for the numbers whose list is known.
 	 */
 	record SystemCall(long addr, String name, int opcode, Map<Integer, String> names,
-			Map<Integer, Integer> pops, Map<Integer, Integer> results) {
+			Map<Integer, Integer> pops, Map<Integer, Integer> results,
+			Map<Integer, List<Argument>> args) {
+	}
+
+	/** One stack argument; {@code kind} is {@code pointer}, {@code handle} or empty. */
+	record Argument(String name, int size, String kind) {
 	}
 
 	private Map<Address, SystemCall> calls;
@@ -151,7 +166,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				JsonObject c = e.getAsJsonObject();
 				if (c.has("pops")) {
 					out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
-						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of()));
+						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of(), Map.of()));
 				}
 			}
 		}
@@ -166,7 +181,23 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			}
 			out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
 				"x".equals(c.get("argument").getAsString()) ? LDX_IMMEDIATE : PEA, names,
-				sizes(c, "pops"), sizes(c, "results")));
+				sizes(c, "pops"), sizes(c, "results"), arguments(c)));
+		}
+		return out;
+	}
+
+	private static Map<Integer, List<Argument>> arguments(JsonObject call) {
+		Map<Integer, List<Argument>> out = new HashMap<>();
+		if (call.has("stack_args")) {
+			for (Map.Entry<String, JsonElement> n : call.getAsJsonObject("stack_args").entrySet()) {
+				List<Argument> list = new ArrayList<>();
+				for (JsonElement e : n.getValue().getAsJsonArray()) {
+					JsonObject a = e.getAsJsonObject();
+					list.add(new Argument(a.get("name").getAsString(), a.get("size").getAsInt(),
+						a.has("kind") ? a.get("kind").getAsString() : ""));
+				}
+				out.put(Integer.parseInt(n.getKey()), list);
+			}
 		}
 		return out;
 	}
@@ -199,7 +230,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			monitor.checkCancelled();
 			SystemCall call = calledBy(instr, calls);
 			if (call != null && call.opcode() == INLINE) {
-				declare(program, instr.getDefaultFlows()[0], call.name(), call.pops().get(0), 0);
+				declare(program, instr.getDefaultFlows()[0], call.name(), call.pops().get(0), 0, List.of());
 				continue;
 			}
 			boolean own = call != null;
@@ -254,7 +285,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			return;
 		}
 		if (!declare(program, target, call.names().get(number), call.pops().get(number),
-			call.results().getOrDefault(number, 0))) {
+			call.results().getOrDefault(number, 0), call.args().getOrDefault(number, List.of()))) {
 			return;
 		}
 		for (Reference r : flows) {
@@ -286,7 +317,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 
 	/** Makes the function {@code name} at {@code at}, if there is none, and sets what a call to it does. */
 	private static boolean declare(Program program, Address at, String name, int pops,
-			int results) {
+			int results, List<Argument> args) {
 		Function f = program.getFunctionManager().getFunctionAt(at);
 		try {
 			if (f == null) {
@@ -304,19 +335,48 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			if (!convention.equals(f.getCallingConventionName())) {
 				f.setCallingConvention(convention);
 			}
-			if (results > 0 && !f.hasCustomVariableStorage()) {
-				// The result is where the caller made room for it, just above the arguments.
-				f.setCustomVariableStorage(true);
-				f.setReturn(resultType(results),
-					new VariableStorage(program, purge + 1, results), SourceType.ANALYSIS);
+			if ((results > 0 || !args.isEmpty()) && !f.hasCustomVariableStorage()) {
+				// The result is where the caller made room for it, just above the arguments. The
+				// first argument was pushed first, so it is the highest.
+				ReturnParameterImpl result = results == 0
+						? new ReturnParameterImpl(VoidDataType.dataType, program)
+						: new ReturnParameterImpl(resultType(results),
+							new VariableStorage(program, purge + 1, results), program);
+				List<Variable> parameters = new ArrayList<>();
+				int end = purge + 1;
+				for (Argument a : args) {
+					end -= a.size();
+					parameters.add(new ParameterImpl(a.name(), argumentType(a),
+						new VariableStorage(program, end, a.size()), program));
+				}
+				f.updateFunction(convention, result, parameters,
+					Function.FunctionUpdateType.CUSTOM_STORAGE, true, SourceType.ANALYSIS);
 				// An undefined type does not raise it, and the decompiler reads only a set signature.
 				f.setSignatureSource(SourceType.ANALYSIS);
 			}
 			return true;
 		}
-		catch (InvalidInputException | OverlappingFunctionException e) {
+		catch (InvalidInputException | OverlappingFunctionException | DuplicateNameException e) {
 			return false;
 		}
+	}
+
+	/**
+	 * A number is a {@code word} or {@code dword}, not undefined: constant propagation reads an
+	 * undefined stack parameter at pointer width, whatever its size, so a flag of 0 pushed after a
+	 * length of 3 became a data reference to {@code $030000}, and a routine there stayed undefined.
+	 */
+	private static DataType argumentType(Argument a) {
+		return switch (a.kind()) {
+			case "pointer" -> new PointerDataType(null, a.size());
+			case "handle" -> new PointerDataType(new PointerDataType(null, a.size()), a.size());
+			default -> switch (a.size()) {
+				case 1 -> ByteDataType.dataType;
+				case 2 -> WordDataType.dataType;
+				case 4 -> DWordDataType.dataType;
+				default -> Undefined.getUndefinedDataType(a.size());
+			};
+		};
 	}
 
 	private static DataType resultType(int bytes) {
