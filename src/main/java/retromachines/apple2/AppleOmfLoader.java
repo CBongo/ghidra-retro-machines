@@ -233,7 +233,7 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 	 * opcode gets a flow reference from the instruction; any other gets a data reference from the
 	 * patched bytes. A target that is a jump-table entry also gets a reference to the dynamic
 	 * segment's routine; the bytes still name the jump table, as on the machine before loading. For
-	 * a call the routine becomes a function here, since no instruction names it: analysis found it by
+	 * a call or jump the routine becomes a function here, since no instruction names it: analysis found it by
 	 * the reference only, and not when a data reference led there, too (grm-1.10.49).
 	 */
 	private static void relocations(Program program, AddressSpace space,
@@ -265,7 +265,7 @@ public class AppleOmfLoader extends AbstractDescriptorProgramLoader {
 					program.getListing()
 							.setComment(from, CommentType.EOL,
 								"dynamic segment call through the jump table to " + target);
-					if (type.isCall() && program.getFunctionManager().getFunctionAt(target) == null) {
+					if (type.isFlow() && program.getFunctionManager().getFunctionAt(target) == null) {
 						program.getFunctionManager()
 								.createFunction(null, target, new AddressSet(target),
 									SourceType.DEFAULT);

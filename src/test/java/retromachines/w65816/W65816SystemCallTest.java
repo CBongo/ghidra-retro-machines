@@ -256,4 +256,43 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		assertNull(patched(false, false).getListing().getInstructionAt(at(0x20001)));
 		assertNull(patched(true, true).getListing().getInstructionAt(at(0x20001)));
 	}
+
+	/**
+	 * LDA #$0040 / STA $1E0D / LDA #$0200 / STA {@code second} / RTL, and at $020040 a routine whose
+	 * address the two immediates are, by their relocations.
+	 */
+	private ProgramDB hook(int second, boolean relocated) throws Exception {
+		ProgramDB program = program(String.format("a9 40 00 8d 0d 1e a9 00 02 8d %02x 1e 6b", second));
+		builder.setBytes("0x20040", "e8 6b", false);
+		inTx(program, "execute",
+			() -> program.getMemory().getBlock(at(0x20000)).setExecute(true));
+		if (relocated) {
+			inTx(program, "relocations", () -> {
+				program.getRelocationTable().add(at(0x20001), Relocation.Status.APPLIED, 0,
+					new long[] { 0x20040 }, new byte[2], null);
+				program.getRelocationTable().add(at(0x20007), Relocation.Status.APPLIED, -8,
+					new long[] { 0x20040 }, new byte[2], null);
+			});
+		}
+		builder.disassemble("0x20000", 0x20, true);
+		inTx(program, "install", () -> W65816InstalledHookAnalyzer.install(program,
+			program.getMemory(), TaskMonitor.DUMMY));
+		return program;
+	}
+
+	@Test
+	public void aRoutineStoredOverAJumpOperandIsAFunction() throws Exception {
+		assertNotNull(hook(0x0E, true).getFunctionManager().getFunctionAt(at(0x20040)));
+	}
+
+	/** Words two bytes apart are a pointer, which may be to data. */
+	@Test
+	public void aPointerInTwoSeparateWordsMakesNoFunction() throws Exception {
+		assertNull(hook(0x0F, true).getFunctionManager().getFunctionAt(at(0x20040)));
+	}
+
+	@Test
+	public void aHookWithoutRelocationsIsNotTaken() throws Exception {
+		assertNull(hook(0x0E, false).getFunctionManager().getFunctionAt(at(0x20040)));
+	}
 }

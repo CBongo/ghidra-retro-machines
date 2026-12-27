@@ -82,7 +82,7 @@ pair), with mode-dependent window layouts where the hardware has them.
 Apple II is the newest platform and the gaps are known (epic `grm-1.10`; the Apple II
 memory-map design is in [docs/apple2-memory-map.md](docs/apple2-memory-map.md)):
 
-- **Apple IIgs**: OMF `S16`/`EXE` load files import with the `Apple IIgs OMF` loader (one segment per bank in `$02`-`$0F`, relocations applied; checked on 136 load files from real disks, among them World Games, Winter Games and the Finder). For tool sets, desk accessories, drivers and file system translators the table they start with is typed, and each routine it names becomes a function. Each Toolbox and GS/OS stack call goes to a function of its own that takes its arguments off the stack and returns its result, and the arguments after an inline GS/OS call are typed as data.
+- **Apple IIgs**: OMF `S16`/`EXE` load files import with the `Apple IIgs OMF` loader (one segment per bank in `$02`-`$0F`, relocations applied; checked on 136 load files from real disks, among them World Games, Winter Games and the Finder). For tool sets, desk accessories, drivers and file system translators the table they start with is typed, and each routine it names becomes a function. Each Toolbox and GS/OS stack call goes to a function of its own that takes its arguments off the stack and returns its result, and the arguments after an inline GS/OS call are typed as data. A routine that the program installs by storing its address over the operand of a system `JML` becomes a function.
 - **Applesoft BASIC**: BAS files load, but there is no token table or detokenizer yet
   (CBM BASIC has both).
 - **Apple soft-switch bank switching** (language card, 80-column/auxiliary memory): plain
