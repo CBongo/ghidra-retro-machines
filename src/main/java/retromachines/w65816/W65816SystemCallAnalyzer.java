@@ -153,10 +153,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.warn(this, log, "could not read the descriptor: " + e.getMessage());
 			return false;
 		}
-		int named;
-		try (DescriptorTypes types = new DescriptorTypes(program)) {
-			named = analyze(program, calls, set, monitor, types::get);
-		}
+		int named = analyze(program, calls, set, monitor, new DescriptorTypes(program)::get);
 		if (named > 0) {
 			AnalyzerLog.info(this, "named " + named + " system call(s)");
 		}
@@ -196,6 +193,36 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				"x".equals(c.get("argument").getAsString()) ? LDX_IMMEDIATE : PEA,
 				strings(c, "names"), sizes(c, "pops"), sizes(c, "results"),
 				strings(c, "result_types"), arguments(c)));
+		}
+		return out;
+	}
+
+	/**
+	 * What the block of an inline call is, by the call's address and number: what the stack call of
+	 * the same system and number points to with its one pointer.
+	 */
+	static Map<Address, Map<Integer, String>> inlineBlocks(Program program) throws IOException {
+		return inlineBlocks(program, load(program));
+	}
+
+	static Map<Address, Map<Integer, String>> inlineBlocks(Program program,
+			List<SystemCall> calls) {
+		Map<Address, Map<Integer, String>> out = new HashMap<>();
+		for (SystemCall inline : calls) {
+			if (inline.opcode() != INLINE) {
+				continue;
+			}
+			Map<Integer, String> blocks = new HashMap<>();
+			for (SystemCall twin : calls) {
+				if (twin.opcode() != INLINE && twin.name().equals(inline.name())) {
+					twin.args().forEach((number, args) -> args.stream()
+							.filter(a -> a.type().endsWith(" *"))
+							.forEach(a -> blocks.put(number,
+								a.type().substring(0, a.type().length() - 2))));
+				}
+			}
+			out.put(program.getAddressFactory().getDefaultAddressSpace().getAddress(inline.addr()),
+				blocks);
 		}
 		return out;
 	}

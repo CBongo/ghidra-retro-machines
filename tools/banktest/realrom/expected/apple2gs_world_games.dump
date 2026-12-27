@@ -66,7 +66,7 @@ REALROM count blocks.overlay 13
 REALROM count instructions 48281
 REALROM count functions 445
 REALROM count loaded.bytes 132953
-REALROM count loaded.undefinedBytes 25824
+REALROM count loaded.undefinedBytes 25820
 REALROM count strings 261
 REALROM count softswitch.refs 23
 REALROM count bankComments 0

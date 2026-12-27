@@ -33,10 +33,15 @@ NARROW = {"ResType": 2, "ResAttr": 2}
 # that TaskMaster does.
 VARIANTS = {"EventRecord": ("EventRecord", 0), "WmTaskRec": ("EventRecord", 1)}
 
-# Corrections to the source. A displacement in GetDirEntryGS is a word (GS/OS Reference).
+# Corrections to the source. A displacement in GetDirEntryGS is a word, and DInfoGS writes the
+# device name to a result buffer, whose first word is its size (GS/OS Reference).
 FIELDS = {("DirEntryRecGS", "displacement"): (None, ("name", "int16")),
+          ("DInfoRecGS", "devName"): (None, ("name", "ResultBuf255Ptr")),
           ("NameRecGS", "pathanem"): ("pathname", None),
           ("ChangePathRecGS", "newPathanem"): ("newPathname", None)}
+
+# The source has every pointer of a ProDOS 16 call as Ptr. These have a length byte first.
+PRODOS_STRINGS = {"pathname", "new_pathname", "prefix", "dev_name", "vol_name"}
 
 # Where another description of the Toolbox disagrees and neither is known to be right: a record stops
 # before the field, and an argument keeps its size only.
@@ -327,7 +332,8 @@ class Regs:
             return "pointer"
         name, args, _ = call
         if value < 0x2000:
-            self.types[name + "_Block"] = ("struct", args)
+            self.types[name + "_Block"] = ("struct", [
+                (n, ("name", "StringPtr") if n in PRODOS_STRINGS else t) for n, t in args])
             text, _ = self.try_ref(("ptr", ("name", name + "_Block")))
         else:
             text, _ = self.try_ref(args[0][1])

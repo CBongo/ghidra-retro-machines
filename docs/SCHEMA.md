@@ -1049,6 +1049,12 @@ register_calls:
   one to the shared address, so the function's references are its callers. The function's stack purge is
   the arguments and the `JSL`'s 3 bytes. Constant propagation, the decompiler, `W65816ReturnProof` and the
   D and DBR analyzers read it from there (`W65816DeclaredCall`).
+- The data at each call takes the declared types too (bead `grm-1.10.53`): `W65816CallDataAnalyzer` types
+  what a constant address points to and names it after the argument, and makes a function at a
+  `ToolProc *`; `W65816CallVariablesAnalyzer` does variables passed by value or given a result. Only
+  undefined bytes are typed. A record whose first field is `pCount` ends after that many fields, and a
+  record of a number and an array (`GSString255`) after that many elements. An `inline_calls:` entry
+  finds its block's type in the `register_calls:` entry of the same `name:`, by the call's number.
 - For a tool set file (`TOOLnnn`) the OMF loader names the set's functions from the same enum.
 
 ## Per-game descriptors: a third, title-scoped tier

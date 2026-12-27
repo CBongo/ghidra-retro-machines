@@ -90,18 +90,23 @@ public class W65816InstalledHookAnalyzer extends AbstractAnalyzer {
 			throws CancelledException {
 		List<Address> made = new ArrayList<>();
 		for (Address hook : hooks(program, set, monitor)) {
-			if (program.getFunctionManager().getFunctionContaining(hook) != null ||
-				!isCode(program, hook)) {
-				continue;
-			}
-			if (program.getListing().getInstructionAt(hook) == null) {
-				new DisassembleCommand(hook, null, true).applyTo(program, monitor);
-			}
-			if (new CreateFunctionCmd(hook).applyTo(program, monitor)) {
+			if (makeFunction(program, hook, monitor)) {
 				made.add(hook);
 			}
 		}
 		return made;
+	}
+
+	/** Makes a function at {@code at} if no function has it and it looks like code. */
+	static boolean makeFunction(Program program, Address at, TaskMonitor monitor) {
+		if (program.getFunctionManager().getFunctionContaining(at) != null ||
+			!isCode(program, at)) {
+			return false;
+		}
+		if (program.getListing().getInstructionAt(at) == null) {
+			new DisassembleCommand(at, null, true).applyTo(program, monitor);
+		}
+		return new CreateFunctionCmd(at).applyTo(program, monitor);
 	}
 
 	/** The routines whose two halves are stored one byte apart by code in {@code set}. */
@@ -199,7 +204,17 @@ public class W65816InstalledHookAnalyzer extends AbstractAnalyzer {
 			return true;
 		}
 		Data data = listing.getDataAt(at);
-		return data != null && Undefined.isUndefined(data.getDataType()) &&
+		return data != null && Undefined.isUndefined(data.getDataType()) && !startsWithBrk(program, at) &&
 			new PseudoDisassembler(program).isValidSubroutine(at, true, false);
+	}
+
+	/** A routine does not start with BRK; bytes that are still zero do. */
+	private static boolean startsWithBrk(Program program, Address at) {
+		try {
+			return program.getMemory().getByte(at) == 0;
+		}
+		catch (MemoryAccessException e) {
+			return true;
+		}
 	}
 }

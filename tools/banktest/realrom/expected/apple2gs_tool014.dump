@@ -44,10 +44,10 @@ REALROM block ZP_AUX 0000-01ff overlay=true file=false
 REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 40
 REALROM count blocks.overlay 14
-REALROM count instructions 11322
+REALROM count instructions 11320
 REALROM count functions 699
 REALROM count loaded.bytes 28046
-REALROM count loaded.undefinedBytes 3327
+REALROM count loaded.undefinedBytes 3229
 REALROM count strings 12
 REALROM count softswitch.refs 0
 REALROM count bankComments 0

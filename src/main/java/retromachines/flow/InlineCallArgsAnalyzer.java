@@ -148,10 +148,7 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.warn(this, log, "could not read the descriptor: " + e.getMessage());
 			return false;
 		}
-		int sites;
-		try (DescriptorTypes structs = new DescriptorTypes(program)) {
-			sites = analyze(program, calls, set, monitor, structs::get);
-		}
+		int sites = analyze(program, calls, set, monitor, new DescriptorTypes(program)::get);
 		if (sites > 0) {
 			AnalyzerLog.info(this, "resumed " + sites + " call site(s) past inline arguments");
 		}

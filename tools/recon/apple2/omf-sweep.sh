@@ -48,6 +48,8 @@ pids=()
 for ((s = 0; s < JOBS; s++)); do
 	[ -d "$OUT/in/$s" ] || continue
 	mkdir -p "$OUT/proj/$s"
+	# Each job has its own cache: they would wait for one lock whenever a type archive is opened.
+	GHIDRA_HEADLESS_JAVA_OPTIONS="${GHIDRA_HEADLESS_JAVA_OPTIONS:-} -Dapplication.cachedir=$OUT/cache/$s" \
 	"$GHIDRA_HEADLESS" "$OUT/proj/$s" p -import "$OUT/in/$s" -loader AppleOmfLoader \
 		-scriptPath "$REPO_ROOT/tools/banktest" \
 		-postScript dump/InstructionListDump.java -postScript probe/ErrorBookmarkProbe.java \

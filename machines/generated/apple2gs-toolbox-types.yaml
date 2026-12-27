@@ -320,7 +320,7 @@ types:
     fields:
       - { offset: 0x00, name: pCount, type: "word" }
       - { offset: 0x02, name: devNum, type: "word" }
-      - { offset: 0x04, name: devName, type: "GSString32 *" }
+      - { offset: 0x04, name: devName, type: "ResultBuf255 *" }
       - { offset: 0x08, name: characteristics, type: "word" }
       - { offset: 0x0A, name: totalBlocks, type: "dword" }
       - { offset: 0x0E, name: slotNum, type: "word" }
@@ -1287,13 +1287,13 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
-      - { offset: 0x04, name: new_pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
+      - { offset: 0x04, name: new_pathname, type: "PascalString255 *" }
   - name: P16_CLEAR_BACKUP_BIT_Block
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
   - name: P16_CLOSE_Block
     kind: struct
     fields:
@@ -1302,7 +1302,7 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
       - { offset: 0x04, name: access, type: "word" }
       - { offset: 0x06, name: file_type, type: "word" }
       - { offset: 0x08, name: aux_type, type: "dword" }
@@ -1317,7 +1317,7 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
   - name: P16_FLUSH_Block
     kind: struct
     fields:
@@ -1326,8 +1326,8 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: dev_name, type: "undefined *" }
-      - { offset: 0x04, name: vol_name, type: "undefined *" }
+      - { offset: 0x00, name: dev_name, type: "PascalString255 *" }
+      - { offset: 0x04, name: vol_name, type: "PascalString255 *" }
       - { offset: 0x08, name: file_sys_id, type: "word" }
   - name: P16_GET_BOOT_VOL_Block
     kind: struct
@@ -1338,7 +1338,7 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: dev_name, type: "undefined *" }
+      - { offset: 0x00, name: dev_name, type: "PascalString255 *" }
       - { offset: 0x04, name: dev_num, type: "word" }
   - name: P16_GET_EOF_Block
     kind: struct
@@ -1349,7 +1349,7 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
       - { offset: 0x04, name: access, type: "word" }
       - { offset: 0x06, name: file_type, type: "word" }
       - { offset: 0x08, name: aux_type, type: "dword" }
@@ -1382,7 +1382,7 @@ types:
     pointer_size: 4
     fields:
       - { offset: 0x00, name: prefix_num, type: "word" }
-      - { offset: 0x02, name: prefix, type: "undefined *" }
+      - { offset: 0x02, name: prefix, type: "PascalString255 *" }
   - name: P16_GET_VERSION_Block
     kind: struct
     fields:
@@ -1398,13 +1398,13 @@ types:
     pointer_size: 4
     fields:
       - { offset: 0x00, name: ref_num, type: "word" }
-      - { offset: 0x02, name: pathname, type: "undefined *" }
+      - { offset: 0x02, name: pathname, type: "PascalString255 *" }
       - { offset: 0x06, name: io_buffer, type: "undefined *" }
   - name: P16_QUIT_Block
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
       - { offset: 0x04, name: flags, type: "word" }
   - name: P16_READ_BLOCK_Block
     kind: struct
@@ -1430,7 +1430,7 @@ types:
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: pathname, type: "undefined *" }
+      - { offset: 0x00, name: pathname, type: "PascalString255 *" }
       - { offset: 0x04, name: access, type: "word" }
       - { offset: 0x06, name: file_type, type: "word" }
       - { offset: 0x08, name: aux_type, type: "dword" }
@@ -1453,13 +1453,13 @@ types:
     pointer_size: 4
     fields:
       - { offset: 0x00, name: prefix_num, type: "word" }
-      - { offset: 0x02, name: prefix, type: "undefined *" }
+      - { offset: 0x02, name: prefix, type: "PascalString255 *" }
   - name: P16_VOLUME_Block
     kind: struct
     pointer_size: 4
     fields:
-      - { offset: 0x00, name: dev_name, type: "undefined *" }
-      - { offset: 0x04, name: vol_name, type: "undefined *" }
+      - { offset: 0x00, name: dev_name, type: "PascalString255 *" }
+      - { offset: 0x04, name: vol_name, type: "PascalString255 *" }
       - { offset: 0x08, name: total_blocks, type: "dword" }
       - { offset: 0x0C, name: free_blocks, type: "dword" }
       - { offset: 0x10, name: file_sys_id, type: "word" }
