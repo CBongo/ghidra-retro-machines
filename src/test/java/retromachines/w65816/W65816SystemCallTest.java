@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.Test;
 
@@ -15,6 +16,9 @@ import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.EnumDataType;
+import ghidra.program.model.data.StructureDataType;
 import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.listing.CommentType;
@@ -38,6 +42,9 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		  { "addr": 14745776, "name": "GSOS", "argument": "stack", "names": { "8208": "OpenGS" },
 		    "pops": { "8208": 6 } } ] }
 		""";
+
+	private static final Map<String, DataType> TYPES = Map.of("Rect", new StructureDataType("Rect", 8),
+		"Mask", new EnumDataType("Mask", 2), "Mouse", new StructureDataType("Mouse", 6));
 
 	private ProgramBuilder builder;
 
@@ -69,7 +76,7 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 		Map<Address, W65816SystemCallAnalyzer.SystemCall> byAddress =
 			W65816SystemCallAnalyzer.byAddress(program, calls);
 		inTx(program, "name", () -> W65816SystemCallAnalyzer.analyze(program, byAddress,
-			program.getMemory(), TaskMonitor.DUMMY));
+			program.getMemory(), TaskMonitor.DUMMY, name -> TYPES.get(name)));
 	}
 
 	private String comment(ProgramDB program, int offset) {
@@ -205,6 +212,33 @@ public class W65816SystemCallTest extends AbstractBundledLanguageTest {
 
 	private static String argument(Function f, int i) {
 		return f.getParameter(i).getName() + " " + f.getParameter(i).getVariableStorage();
+	}
+
+	/** Types from the descriptor, and sizes where a type is unknown or has another size. */
+	@Test
+	public void aCallsArgumentsAndResultHaveTheDeclaredTypes() throws Exception {
+		String map = """
+			{ "register_calls": [ { "addr": 14745600, "name": "Toolbox", "argument": "x",
+			    "names": { "5891": "ReadMouse" }, "pops": { "5891": 22 }, "results": { "5891": 6 },
+			    "result_types": { "5891": "Mouse" }, "stack_args": { "5891": [
+			      { "name": "box", "size": 4, "type": "Rect *" },
+			      { "name": "box2", "size": 4, "type": "Rect **" },
+			      { "name": "title", "size": 4, "type": "PascalString255 *" },
+			      { "name": "lost", "size": 4, "type": "Unknown *" },
+			      { "name": "mask", "size": 2, "type": "Mask" },
+			      { "name": "wide", "size": 2, "type": "Rect" },
+			      { "name": "gone", "size": 2, "type": "Unknown" } ] } } ] }
+			""";
+		// LDX #$1703 / JSL $E10000 / RTL
+		ProgramDB program = program("a2 03 17 22 00 00 e1 6b", 0x20000);
+		inTx(program, "name", () -> W65816SystemCallAnalyzer.analyze(program,
+			W65816SystemCallAnalyzer.byAddress(program,
+				W65816SystemCallAnalyzer.parse(JsonParser.parseString(map).getAsJsonObject())),
+			program.getMemory(), TaskMonitor.DUMMY, name -> TYPES.get(name)));
+		Function f = callee(program, 0x20003);
+		assertEquals("Mouse", f.getReturnType().getName());
+		assertEquals(List.of("Rect *32", "Rect *32 *32", "PascalString255 *32", "undefined *32", "Mask", "word", "word"),
+			Stream.of(f.getParameters()).map(p -> p.getDataType().getName()).toList());
 	}
 
 	/** PEA 0 / PEA x3 / a tool with a result / PLB / PLB / RTL: DBR is the result, not 0. */

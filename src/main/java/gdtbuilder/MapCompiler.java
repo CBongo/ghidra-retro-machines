@@ -2645,7 +2645,7 @@ public class MapCompiler {
 			e.put("size", size);
 			e.put("args", args);
 			if (entry.containsKey("pops")) {
-				e.put("pops", requirePops(entry, ctx));
+				e.put("pops", requirePops(entry, descriptor, ctx));
 			}
 			out.add(e);
 		}
@@ -2702,12 +2702,13 @@ public class MapCompiler {
 			e.put("names", names);
 			Map<String, Object> pops = new LinkedHashMap<>();
 			Map<String, Object> results = new LinkedHashMap<>();
+			Map<String, Object> resultTypes = new LinkedHashMap<>();
 			Map<String, Object> args = new LinkedHashMap<>();
 			if (entry.containsKey("pops") || entry.containsKey("stack_args")) {
-				int n = requirePops(entry, ctx);
+				int n = requirePops(entry, descriptor, ctx);
 				names.keySet().forEach(k -> pops.put(k, n));
 				if (entry.containsKey("stack_args")) {
-					List<Map<String, Object>> list = callArguments(entry, ctx);
+					List<Map<String, Object>> list = callArguments(entry, descriptor, ctx);
 					names.keySet().forEach(k -> args.put(k, list));
 				}
 			}
@@ -2715,12 +2716,16 @@ public class MapCompiler {
 				for (Map<String, Object> v : enumValues(descriptor, descriptorDir, enumName, ctx)) {
 					if (v.containsKey("pops") || v.containsKey("stack_args")) {
 						String value = Integer.toString(requireAddr(v, "value", ctx));
-						pops.putIfAbsent(value, requirePops(v, ctx));
+						pops.putIfAbsent(value, requirePops(v, descriptor, ctx));
 						if (v.containsKey("stack_args")) {
-							args.putIfAbsent(value, callArguments(v, ctx));
+							args.putIfAbsent(value, callArguments(v, descriptor, ctx));
 						}
 						if (v.containsKey("results")) {
 							results.putIfAbsent(value, requireResults(v, ctx));
+							if (v.containsKey("result_type")) {
+								resultTypes.putIfAbsent(value,
+									callType(v.get("result_type"), descriptor, ctx));
+							}
 						}
 					}
 				}
@@ -2734,6 +2739,9 @@ public class MapCompiler {
 			if (!results.isEmpty()) {
 				e.put("results", results);
 			}
+			if (!resultTypes.isEmpty()) {
+				e.put("result_types", resultTypes);
+			}
 			out.add(e);
 		}
 		return out;
@@ -2743,13 +2751,14 @@ public class MapCompiler {
 	 * The {@code pops:} of a call or enum value, or the sum of its {@code stack_args:}: the argument bytes
 	 * the call takes off the stack.
 	 */
-	private static int requirePops(Map<String, Object> map, String ctx) {
+	private static int requirePops(Map<String, Object> map, Map<String, Object> descriptor,
+			String ctx) {
 		int n = 0;
 		if (map.containsKey("stack_args")) {
 			if (map.containsKey("pops")) {
 				throw new IllegalArgumentException(ctx + ": give 'pops:' or 'stack_args:', not both");
 			}
-			for (Map<String, Object> a : callArguments(map, ctx)) {
+			for (Map<String, Object> a : callArguments(map, descriptor, ctx)) {
 				n += (Integer) a.get("size");
 			}
 		}
@@ -2764,21 +2773,36 @@ public class MapCompiler {
 
 	/**
 	 * The {@code stack_args:} of a call or enum value, in the order pushed: a map from name to size in bytes
-	 * (1 to 8), or {@code pointer} or {@code handle} (4 bytes each).
+	 * (1 to 8), or {@code pointer} or {@code handle} (4 bytes each), or a type (grm-1.10.52):
+	 * {@code Name *}, with up to three stars (4 bytes), or {@code Name/size} for a value.
 	 */
-	private static List<Map<String, Object>> callArguments(Map<String, Object> map, String ctx) {
+	private static List<Map<String, Object>> callArguments(Map<String, Object> map,
+			Map<String, Object> descriptor, String ctx) {
 		if (!(map.get("stack_args") instanceof Map<?, ?> args) || args.isEmpty()) {
 			throw new IllegalArgumentException(ctx + ": 'stack_args:' must map names to sizes");
 		}
 		List<Map<String, Object>> out = new ArrayList<>();
 		for (Map.Entry<?, ?> a : args.entrySet()) {
+			Map<String, Object> e = new LinkedHashMap<>();
+			e.put("name", String.valueOf(a.getKey()));
+			Matcher m = CALL_VALUE_TYPE.matcher(String.valueOf(a.getValue()));
+			if (m.matches()) {
+				e.put("size", Integer.valueOf(m.group(2)));
+				e.put("type", callType(m.group(1), descriptor, ctx));
+				out.add(e);
+				continue;
+			}
+			if (String.valueOf(a.getValue()).endsWith("*")) {
+				e.put("size", 4);
+				e.put("type", callType(a.getValue(), descriptor, ctx));
+				out.add(e);
+				continue;
+			}
 			boolean typed = "pointer".equals(a.getValue()) || "handle".equals(a.getValue());
 			if (!typed && !(a.getValue() instanceof Integer n && n >= 1 && n <= 8)) {
 				throw new IllegalArgumentException(ctx + ": argument '" + a.getKey() +
-					"' must be 1 to 8 bytes, pointer or handle: " + a.getValue());
+					"' must be 1 to 8 bytes, pointer, handle or a type: " + a.getValue());
 			}
-			Map<String, Object> e = new LinkedHashMap<>();
-			e.put("name", String.valueOf(a.getKey()));
 			e.put("size", typed ? Integer.valueOf(4) : a.getValue());
 			if (typed) {
 				e.put("kind", a.getValue());
@@ -2786,6 +2810,29 @@ public class MapCompiler {
 			out.add(e);
 		}
 		return out;
+	}
+
+	private static final Pattern CALL_VALUE_TYPE = Pattern.compile("(\\w+)/([1-8])");
+	private static final Pattern CALL_TYPE = Pattern.compile("(\\w+)\\s*(\\*{0,3})");
+	/** Ghidra's own types a call may name. */
+	private static final Set<String> CALL_BUILTINS =
+		Set.of("undefined", "byte", "char", "word", "dword", "PascalString255");
+
+	/** {@code value} as {@code Name} and up to three {@code *}, the name one of {@code types:}. */
+	private static String callType(Object value, Map<String, Object> descriptor, String ctx) {
+		Matcher m = CALL_TYPE.matcher(String.valueOf(value));
+		if (!m.matches()) {
+			throw new IllegalArgumentException(ctx + ": cannot read type '" + value + "'");
+		}
+		String name = m.group(1);
+		boolean known = CALL_BUILTINS.contains(name);
+		if (!known && descriptor.get("types") instanceof List<?> types) {
+			known = types.stream().anyMatch(t -> t instanceof Map<?, ?> d && name.equals(d.get("name")));
+		}
+		if (!known) {
+			throw new IllegalArgumentException(ctx + ": '" + name + "' names no entry of types:");
+		}
+		return m.group(2).isEmpty() ? name : name + " " + m.group(2);
 	}
 
 	/** The {@code results:} of an enum value: the bytes of the result the call leaves on the stack. */

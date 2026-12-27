@@ -26,18 +26,27 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ghidra.framework.Application;
 import ghidra.framework.HeadlessGhidraApplicationConfiguration;
 import ghidra.GhidraApplicationLayout;
 import ghidra.program.model.data.ArrayDataType;
 import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.CharDataType;
+import ghidra.program.model.data.Composite;
+import ghidra.program.model.data.DWordDataType;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeConflictHandler;
 import ghidra.program.model.data.Enum;
 import ghidra.program.model.data.EnumDataType;
 import ghidra.program.model.data.FileDataTypeManager;
+import ghidra.program.model.data.PascalString255DataType;
+import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.data.StructureDataType;
+import ghidra.program.model.data.TypedefDataType;
+import ghidra.program.model.data.Undefined1DataType;
 import ghidra.program.model.data.UnionDataType;
 import ghidra.program.model.data.WordDataType;
 
@@ -192,7 +201,7 @@ public class GdtBuilder {
 
 		List<String> order = topoSort(byName, fieldsByName);
 
-		Map<String, DataType> built = new LinkedHashMap<>();
+		TypeRefs built = new TypeRefs(dtm, byName);
 		for (String name : order) {
 			Map<String, Object> typeDef = byName.get(name);
 			String kind = (String) typeDef.get("kind");
@@ -210,14 +219,99 @@ public class GdtBuilder {
 			else if ("union".equals(kind)) {
 				dt = buildUnion(typeDef, built);
 			}
+			else if ("typedef".equals(kind)) {
+				dt = new TypedefDataType(name, TypeRefs.builtin((String) typeDef.get("type")));
+			}
 			else {
 				throw new IllegalArgumentException(
 					"Unknown types[] kind '" + kind + "' for type '" + name + "'");
 			}
-			DataType resolved = dtm.addDataType(dt, DataTypeConflictHandler.DEFAULT_HANDLER);
-			built.put(name, resolved);
+			built.add(name, dt);
 		}
-		return built.size();
+		return order.size();
+	}
+
+	/** A {@code type:} value: a name, then {@code *}s for a pointer or {@code [n]} for an array. */
+	private static final Pattern TYPE_REF =
+		Pattern.compile("(\\w+)\\s*(\\**)\\s*(?:\\[(\\d+)\\])?");
+
+	/**
+	 * The types built so far, by name (bead grm-1.10.52). A pointer may name a struct or union that
+	 * is not built yet, as records that point at each other must: it then points to an empty one,
+	 * filled in when its turn comes.
+	 */
+	private static final class TypeRefs {
+		private final FileDataTypeManager dtm;
+		private final Map<String, Map<String, Object>> byName;
+		private final Map<String, DataType> built = new HashMap<>();
+		private final Map<String, Composite> forward = new HashMap<>();
+
+		TypeRefs(FileDataTypeManager dtm, Map<String, Map<String, Object>> byName) {
+			this.dtm = dtm;
+			this.byName = byName;
+		}
+
+		void add(String name, DataType dt) {
+			Composite empty = forward.remove(name);
+			if (empty != null) {
+				empty.replaceWith(dt);
+				empty.setDescription(dt.getDescription());
+				built.put(name, empty);
+			}
+			else {
+				built.put(name, dtm.addDataType(dt, DataTypeConflictHandler.DEFAULT_HANDLER));
+			}
+		}
+
+		/** The type {@code ref} names, or null if there is none; {@code owner} is the entry using it. */
+		DataType get(String ref, Map<String, Object> owner) {
+			Matcher m = TYPE_REF.matcher(ref);
+			if (!m.matches()) {
+				throw new IllegalArgumentException("cannot read type '" + ref + "'");
+			}
+			String name = m.group(1);
+			int stars = m.group(2).length();
+			DataType dt = built.get(name);
+			if (dt == null) {
+				dt = builtin(name);
+			}
+			if (dt == null && stars > 0 && isComposite(byName.get(name))) {
+				dt = forward.computeIfAbsent(name, n -> (Composite) dtm.addDataType(
+					"union".equals(byName.get(n).get("kind")) ? new UnionDataType(n)
+							: new StructureDataType(n, 0),
+					DataTypeConflictHandler.DEFAULT_HANDLER));
+			}
+			if (dt == null) {
+				return null;
+			}
+			if (stars > 0 && !owner.containsKey("pointer_size")) {
+				throw new IllegalArgumentException("'" + owner.get("name") +
+					"' has a pointer field, so it needs 'pointer_size:'");
+			}
+			for (int i = 0; i < stars; i++) {
+				dt = new PointerDataType(dt, intValue(owner.get("pointer_size")));
+			}
+			return m.group(3) == null ? dt
+					: new ArrayDataType(dt, Integer.parseInt(m.group(3)), dt.getLength());
+		}
+
+		/** Ghidra's own types a descriptor may name; null for any other name. */
+		static DataType builtin(String name) {
+			return switch (name) {
+				case "undefined" -> Undefined1DataType.dataType;
+				case "byte" -> ByteDataType.dataType;
+				case "char" -> CharDataType.dataType;
+				case "word" -> WordDataType.dataType;
+				case "dword" -> DWordDataType.dataType;
+				case "PascalString255" -> PascalString255DataType.dataType;
+				default -> null;
+			};
+		}
+	}
+
+	private static boolean isComposite(Map<String, Object> typeDef) {
+		return typeDef != null &&
+			("struct".equals(typeDef.get("kind")) || "union".equals(typeDef.get("kind")));
 	}
 
 	/**
@@ -248,8 +342,7 @@ public class GdtBuilder {
 	 * an authoring error and fails the build.
 	 */
 	@SuppressWarnings("unchecked")
-	private static UnionDataType buildUnion(Map<String, Object> typeDef,
-			Map<String, DataType> built) {
+	private static UnionDataType buildUnion(Map<String, Object> typeDef, TypeRefs built) {
 		String name = (String) typeDef.get("name");
 		List<Map<String, Object>> members = (List<Map<String, Object>>) typeDef.get("members");
 		if (members == null || members.isEmpty()) {
@@ -269,11 +362,14 @@ public class GdtBuilder {
 				Map<String, Object> nested = new LinkedHashMap<>();
 				nested.put("name", name + "_" + memberName);
 				nested.put("kind", "struct");
+				if (typeDef.containsKey("pointer_size")) {
+					nested.put("pointer_size", typeDef.get("pointer_size"));
+				}
 				dt = buildStruct(nested, (List<Map<String, Object>>) m.get("fields"),
 					m.containsKey("size") ? intValue(m.get("size")) : null, built);
 			}
 			else if (m.get("type") != null) {
-				dt = built.get((String) m.get("type"));
+				dt = built.get((String) m.get("type"), typeDef);
 				if (dt == null) {
 					throw new IllegalArgumentException("union '" + name + "' member '" +
 						memberName + "' references unknown type '" + m.get("type") + "'");
@@ -404,7 +500,8 @@ public class GdtBuilder {
 	/**
 	 * Orders type names so that any type referenced via a field's `type:` is built
 	 * before the type that references it (Kahn's algorithm). Only struct kinds can have
-	 * dependencies (a field naming another archive type); flags/enum kinds are leaves.
+	 * dependencies (a field naming another archive type); flags/enum kinds are leaves. A pointer to
+	 * a struct or union is not one: {@link TypeRefs} makes an empty target when it must.
 	 */
 	private static List<String> topoSort(Map<String, Map<String, Object>> byName,
 			Map<String, List<Map<String, Object>>> fieldsByName) {
@@ -414,9 +511,10 @@ public class GdtBuilder {
 		}
 		for (Map.Entry<String, List<Map<String, Object>>> entry : fieldsByName.entrySet()) {
 			for (Map<String, Object> field : entry.getValue()) {
-				String fieldType = (String) field.get("type");
-				if (fieldType != null && byName.containsKey(fieldType)) {
-					deps.get(entry.getKey()).add(fieldType);
+				Matcher ref = TYPE_REF.matcher(String.valueOf(field.get("type")));
+				if (ref.matches() && byName.containsKey(ref.group(1)) &&
+					(ref.group(2).isEmpty() || !isComposite(byName.get(ref.group(1))))) {
+					deps.get(entry.getKey()).add(ref.group(1));
 				}
 			}
 		}
@@ -532,7 +630,7 @@ public class GdtBuilder {
 	}
 
 	private static StructureDataType buildStruct(Map<String, Object> typeDef,
-			List<Map<String, Object>> fields, Integer explicitSize, Map<String, DataType> built) {
+			List<Map<String, Object>> fields, Integer explicitSize, TypeRefs built) {
 		String name = (String) typeDef.get("name");
 
 		int length;
@@ -543,7 +641,7 @@ public class GdtBuilder {
 			length = 0;
 			for (Map<String, Object> field : fields) {
 				int offset = intValue(field.get("offset"));
-				int size = fieldSize(name, field, built);
+				int size = fieldSize(typeDef, field, built);
 				length = Math.max(length, offset + size);
 			}
 		}
@@ -553,7 +651,7 @@ public class GdtBuilder {
 		StructureDataType struct = new StructureDataType(name, length);
 		for (Map<String, Object> field : fields) {
 			int offset = intValue(field.get("offset"));
-			int size = fieldSize(name, field, built);
+			int size = fieldSize(typeDef, field, built);
 			String fieldName = (String) field.get("name");
 			String comment = (String) field.get("comment");
 			String fieldTypeName = (String) field.get("type");
@@ -566,7 +664,7 @@ public class GdtBuilder {
 
 			DataType fieldType;
 			if (fieldTypeName != null) {
-				fieldType = built.get(fieldTypeName);
+				fieldType = built.get(fieldTypeName, typeDef);
 				if (fieldType == null) {
 					throw new IllegalArgumentException("Struct '" + name + "' field '" + fieldName
 						+ "' references unknown type '" + fieldTypeName + "'");
@@ -602,18 +700,18 @@ public class GdtBuilder {
 		}
 	}
 
-	private static int fieldSize(String structName, Map<String, Object> field,
-			Map<String, DataType> built) {
+	private static int fieldSize(Map<String, Object> typeDef, Map<String, Object> field,
+			TypeRefs built) {
 		String fieldTypeName = (String) field.get("type");
 		if (fieldTypeName != null) {
-			DataType dt = built.get(fieldTypeName);
+			DataType dt = built.get(fieldTypeName, typeDef);
 			if (dt != null) {
 				return dt.getLength();
 			}
 		}
 		Object sizeObj = field.get("size");
 		if (sizeObj == null) {
-			throw new IllegalArgumentException("Struct '" + structName + "' field '"
+			throw new IllegalArgumentException("Struct '" + typeDef.get("name") + "' field '"
 				+ field.get("name") + "' has neither 'size:' nor a resolvable 'type:'");
 		}
 		return intValue(sizeObj);

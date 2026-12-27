@@ -1014,7 +1014,7 @@ Apple IIgs Toolbox call is `LDX #number / JSL $E10000`. A top-level list (machin
 ```yaml
 register_calls:
   - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }      # LDX #number / JSL
-  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, pops: 6 }  # PEA number / JSL
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }   # PEA number / JSL
 ```
 
 - `argument:` is `x` or `stack`. `enum:` names a 2-byte `types:` entry of `kind: enum`, resolved as
@@ -1024,13 +1024,22 @@ register_calls:
   assemblers' macros write it. Where that instruction precedes a `JMP` to a shared `JSL`, the
   comment goes on the `JMP`.
 - `pops:` (bead `grm-1.10.16`) is the number of argument bytes the call takes off the stack. Give it on
-  the entry when every call takes the same (`pops: 6` above for GS/OS), or on the enum's values
+  the entry when every call takes the same (`pops: 6`), or on the enum's values
   (`{ value: 0x0902, name: NewHandle, pops: 12 }`). It also says that the call keeps D and DBR. An
   `inline_calls:` entry may have it too (`pops: 0`). The compiled `pops` maps a number to its bytes.
 - `stack_args:` (bead `grm-1.10.49`) replaces `pops:` where the arguments are known. It maps each argument's
   name to its size in bytes (1 to 8), or to `pointer` or `handle` (4 bytes), in the order the caller
   pushes them: `stack_args: { Size: 4, MemID: 2, Attr: 2, loc: pointer }`. `pops` is then their sum. They
   become the function's parameters, so the decompiled call shows them.
+- An argument may have a type in place of a size (bead `grm-1.10.52`): `Rect *`, with up to three stars
+  (4 bytes), or `EventMask/2` for a value of that many bytes. `result_type:` beside `results:` does the
+  same for the result (`CtlRec **`, `MouseRec`). The name is a `types:` entry or one of `undefined`,
+  `byte`, `char`, `word`, `dword`, `PascalString255`. The compiled argument has `type`, and the call
+  `result_types`. A type whose length is not the declared size is ignored, and the size stands.
+- For such types a `struct` or `union` field's `type:` may also be a pointer (`CtlRec **`), given a
+  `pointer_size:` on the entry, or an array (`byte[16]`). Structs may point at each other. `kind:
+  typedef` names a built-in type: `ToolProc *` is a routine, but not a pointer to a function
+  definition, which makes Ghidra create a function wherever one is passed.
 - `results:` on an enum value with `pops:` is the size of the result, 2, 4, 6, 8 or 10 bytes. The caller
   makes room for it before it pushes the arguments, so it is on top of the stack after the call. It
   becomes the function's return value there, with the calling convention `__system_call_rN`, which

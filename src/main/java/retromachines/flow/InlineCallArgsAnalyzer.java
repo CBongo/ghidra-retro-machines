@@ -35,12 +35,10 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.ByteDataType;
-import ghidra.program.model.data.CategoryPath;
 import ghidra.program.model.data.DataType;
 import ghidra.program.model.data.DataTypeConflictHandler;
 import ghidra.program.model.data.DataUtilities;
 import ghidra.program.model.data.DataUtilities.ClearDataMode;
-import ghidra.program.model.data.FileDataTypeManager;
 import ghidra.program.model.data.Pointer16DataType;
 import ghidra.program.model.data.Pointer32DataType;
 import ghidra.program.model.data.Undefined2DataType;
@@ -65,6 +63,7 @@ import retromachines.support.AnalyzerLog;
 import retromachines.support.AnnotationGuard;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.descriptor.DescriptorTypes;
 import retromachines.w65816.W65816WidthEffects;
 /**
  * Handles calls whose callee is followed by inline argument bytes the machine descriptor declares
@@ -150,57 +149,13 @@ public class InlineCallArgsAnalyzer extends AbstractAnalyzer {
 			return false;
 		}
 		int sites;
-		try (Structs structs = new Structs(program)) {
+		try (DescriptorTypes structs = new DescriptorTypes(program)) {
 			sites = analyze(program, calls, set, monitor, structs::get);
 		}
 		if (sites > 0) {
 			AnalyzerLog.info(this, "resumed " + sites + " call site(s) past inline arguments");
 		}
 		return true;
-	}
-
-	/**
-	 * The descriptor's structs, from its type archive. The archive is unpacked when it is opened,
-	 * which is slow, so that waits until a call names a struct: most rounds of analysis have none.
-	 */
-	private static final class Structs implements AutoCloseable {
-		private final Program program;
-		private FileDataTypeManager archive;
-		private boolean opened;
-
-		Structs(Program program) {
-			this.program = program;
-		}
-
-		DataType get(String name) {
-			if (!opened) {
-				opened = true;
-				archive = openStructs(program);
-			}
-			return archive == null ? null : archive.getDataType(CategoryPath.ROOT, name);
-		}
-
-		@Override
-		public void close() {
-			if (archive != null) {
-				archive.close();
-			}
-		}
-	}
-
-	/** The descriptor's type archive (its struct types), or null when it has none. */
-	private static FileDataTypeManager openStructs(Program program) {
-		try {
-			String path = DescriptorHints.programInfoString(program, DescriptorHints.MAP_PATH_PROPERTY);
-			if (path == null || path.isBlank()) {
-				return null;
-			}
-			return DescriptorResources.openGdt(path.endsWith(".map")
-					? path.substring(0, path.length() - 4) + ".gdt" : path + ".gdt");
-		}
-		catch (IOException | RuntimeException e) {
-			return null; // no archive: blocks keep the first-byte typing
-		}
 	}
 
 	private static List<InlineCall> load(Program program) throws IOException {

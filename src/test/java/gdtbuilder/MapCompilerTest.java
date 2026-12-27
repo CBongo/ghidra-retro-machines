@@ -1231,6 +1231,18 @@ public class MapCompilerTest {
 		assertEquals("[{\"name\":\"Size\",\"size\":4},{\"name\":\"Attr\",\"size\":2}," +
 			"{\"name\":\"loc\",\"size\":4,\"kind\":\"pointer\"}]",
 			withArgs.getAsJsonObject("stack_args").get("2306").toString());
+		// So do typed ones: a pointer is 4 bytes, and a value says its size (grm-1.10.52).
+		JsonObject typed = compileInline(types.replace("NewHandle }",
+			"NewHandle, stack_args: { p: E *, h: char **, v: E/2 }, results: 4, result_type: E * }") +
+			String.format(call, "x", "E")).getAsJsonArray("register_calls").get(0).getAsJsonObject();
+		assertEquals(10, typed.getAsJsonObject("pops").get("2306").getAsInt());
+		assertEquals("[{\"name\":\"p\",\"size\":4,\"type\":\"E *\"},{\"name\":\"h\",\"size\":4," +
+			"\"type\":\"char **\"},{\"name\":\"v\",\"size\":2,\"type\":\"E\"}]",
+			typed.getAsJsonObject("stack_args").get("2306").toString());
+		assertEquals("E *", typed.getAsJsonObject("result_types").get("2306").getAsString());
+		assertTrue(assertThrows(IllegalArgumentException.class,
+			() -> compileInline(types.replace("NewHandle }", "NewHandle, stack_args: { p: Gone * } }") +
+				String.format(call, "x", "E"))).getMessage().contains("'Gone' names no entry"));
 		assertTrue(assertThrows(IllegalArgumentException.class,
 			() -> compileInline(types + String.format(call, "x", "E, pops: 2, stack_args: { a: 2 }")))
 					.getMessage().contains("not both"));

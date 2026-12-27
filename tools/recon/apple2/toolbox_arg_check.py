@@ -22,7 +22,15 @@ import re
 CALLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "machines",
                      "generated", "apple2gs-calls.yaml")
 CALL = re.compile(r"value: 0x([0-9A-F]+), name: (\w+)(?:, pops: (\d+)|, stack_args: {([^}]*)})?")
-KINDS = {"pointer": 4, "handle": 4}
+
+
+def size(kind):
+    """Bytes of an argument: `2`, `pointer`, `handle`, `Rect *` or `EventMask/2`."""
+    if kind.endswith("*") or kind in ("pointer", "handle"):
+        return 4
+    return int(kind.rpartition("/")[2])
+
+
 LINE = re.compile(r"ILD ([0-9a-f]+) (\S+) ?(.*?) ([A-Z_]+)(?: override=\S+)?(?: fn=(\S+))?$")
 PUSH = {"PEA": 2, "PEI": 2, "PER": 2, "PHD": 2, "PHB": 1, "PHK": 1, "PHP": 1}
 PULL = {"PLD": 2, "PLB": 1}
@@ -107,7 +115,7 @@ def main():
             purges[int(m[1], 16)] = int(m[3])
         elif m[4]:
             kinds = [a.split(":")[1].strip() for a in m[4].split(",")]
-            purges[int(m[1], 16)] = sum(KINDS.get(k) or int(k) for k in kinds)
+            purges[int(m[1], 16)] = sum(size(k) for k in kinds)
     good, bad = collections.Counter(), collections.defaultdict(list)
     count = collections.Counter()
     for f in sorted(glob.glob(os.path.join(a.ild_dir, "*.ild"))):

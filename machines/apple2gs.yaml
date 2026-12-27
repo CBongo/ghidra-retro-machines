@@ -40,6 +40,7 @@ schema: 2
 include:
   - fragments/apple2-common.yaml
   - fragments/apple2-lc.yaml
+  - generated/apple2gs-toolbox-types.yaml
 
 system:
   id: apple2gs
@@ -128,11 +129,11 @@ inline_calls:
       - { name: params, type: pointer32 }
 
 # Toolbox: LDX #number / JSL $E10000. GS/OS stack call: PEA number / JSL $E100B0. The call takes its
-# arguments off the stack: each Toolbox function's size is in the enum's source, and a GS/OS stack
-# call always has the number and the parameter list pointer (grm-1.10.16).
+# arguments off the stack: the enum's source lists them for each number, with their types, which
+# generated/apple2gs-toolbox-types.yaml declares (grm-1.10.16, grm-1.10.52).
 register_calls:
   - { addr: 0xE10000, name: Toolbox, argument: x, enum: ToolboxCall }
-  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall, stack_args: { params: pointer, command: 2 } }
+  - { addr: 0xE100B0, name: GSOS, argument: stack, enum: GsosCall }
 
 symbols:
   - set: apple2gs-system-entries

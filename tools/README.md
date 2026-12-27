@@ -91,6 +91,7 @@ hardcoded.
 | Why save-slot proofs abandon, counted by guard across a tier | `GRM_SLOT_TRACE=all` on a kept-logs `realrom-test.sh` run, then `recon/slottrace_summary.py <logs>` |
 | Is a bistable golden flipping, and where | `banktest/probe/DeterminismProbe.java` |
 | 65816 direct-page, data-bank, decimal-mode or width questions | `banktest/census/DpCensusProbe.java`, `DpLossProbe.java`, `DbrCensusProbe.java`, `DecimalCensusProbe.java`, `W65816WidthDump.java` |
+| Which references and data items did a change add or lose, on any platform | `banktest/dump/ReferenceListDump.java`: every reference from an instruction and every defined data item, to `<id>.refl`; diff two builds. `omf-sweep.sh --post dump/ReferenceListDump.java` runs it on all IIgs files (grm-1.10.52) |
 | How many 65816 data and flow references land in each memory block, and what did a reference-placement change (canonicalization, grm-9nxj.64) move | `banktest/census/SnesRefBlockCensus.java`: `SRBC data/flow <block> <n>` lines plus totals, Error bookmarks, instruction and function counts; diff two runs. Run on a `snes-analysis` row with `REALROM_EXTRA_POSTSCRIPT=SnesRefBlockCensus.java REALROM_WORK_DIR=<dir>`; the work dir must have no dot-leading path segment (not under `.claude/`), or headless refuses the project path |
 | Why does a 65816 absolute-long operand have no data reference (missing block, misdecode, open bus) | `banktest/probe/LongRefMissProbe.java` |
 | Where does the 65816 jump-table index-cap walk stop, and would a new IndexOp kind tighten any cap | `banktest/bankprobe/IndexCapProbe.java`, then `recon/snes/indexcap_probe_summary.py <logs>` |
@@ -259,7 +260,7 @@ Detail: `ghidra-mcp/README.md`.
 
 - `gdtbuilder/` - GDT/PETSCII/screencode compiler sources built by gradle.
 - `gensymbols/gen_c64ref_symbols.py` - c64ref to symbol YAML.
-- `gensymbols/gen_apple2_symbols.py` - 6502bench SourceGen Apple II `.sym65` (Monitor, Applesoft, DOS 3.3, ProDOS 8, Disk II slot 6) to `machines/generated/apple2-*.yaml` (grm-1.10.10).
+- `gensymbols/gen_apple2_symbols.py` - 6502bench SourceGen Apple II `.sym65` (Monitor, Applesoft, DOS 3.3, ProDOS 8, Disk II slot 6) to `machines/generated/apple2-*.yaml` (grm-1.10.10); IIgs system calls to `apple2gs-calls.yaml`, with argument names, types and records from mrkite/regs (`gensymbols/regs_types.py`, `--regs`; grm-1.10.52).
 - `gensymbols/gen_atari8_symbols.py` - cc65 `atari.inc` to `machines/generated/atari-*.yaml`, `atari800-*` and `atarixl-*` (grm-1.11.7).
 - `gensymbols/gen_cbm_drive_symbols.py` - Commodore's drive DOS sources (1541, 1571, 1581) to `machines/generated/cbm-drive-dos*.yaml`: names only, addresses proven by assembling it against your ROM dump (grm-8ahd, grm-zs8p).
 - `forth/forthhex2desc.py` - ACS Forth tables to `machines/games/acs.yaml`.

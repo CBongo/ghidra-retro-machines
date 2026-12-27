@@ -155,12 +155,29 @@ public final class DescriptorResources {
 		}
 	}
 
-	/** Opens a bundled data-type archive, e.g. {@code machines/c64.gdt}. */
+	private static final int OPEN_TRIES = 4;
+
+	/**
+	 * Opens a bundled data-type archive, e.g. {@code machines/c64.gdt}. Ghidra unpacks it through a
+	 * cache that all of a user's Ghidra processes share under one lock, and gives up when it cannot
+	 * get the lock in time. With several headless imports at once that happens, and the program then
+	 * silently had no types (bead grm-1.10.52), so try again.
+	 */
 	public static FileDataTypeManager openGdt(String gdtPath) throws IOException {
 		ResourceFile gdtFile = Application.findDataFileInAnyModule(gdtPath);
 		if (gdtFile == null) {
 			throw new IOException("Could not find bundled data file " + gdtPath);
 		}
-		return FileDataTypeManager.openFileArchive(gdtFile, false);
+		for (int i = 1;; i++) {
+			try {
+				return FileDataTypeManager.openFileArchive(gdtFile, false);
+			}
+			catch (IOException e) {
+				String why = e.getMessage();
+				if (i == OPEN_TRIES || why == null || !why.contains("cache timeout")) {
+					throw e;
+				}
+			}
+		}
 	}
 }

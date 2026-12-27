@@ -20,8 +20,10 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.CharDataType;
 import ghidra.program.model.data.DWordDataType;
 import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.PascalString255DataType;
 import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.data.StructureDataType;
 import ghidra.program.model.data.Undefined;
@@ -49,6 +51,7 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.descriptor.DescriptorHints;
 import retromachines.descriptor.DescriptorResources;
+import retromachines.descriptor.DescriptorTypes;
 import retromachines.support.AnalyzerLog;
 import retromachines.support.AnnotationGuard;
 
@@ -82,6 +85,8 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	private static final int LDX_IMMEDIATE = 0xA2;
 	private static final int PEA = 0xF4;
 	private static final int JSL_LENGTH = 4;
+	/** The bytes of a pointer in an argument or a result. */
+	private static final int POINTER = 4;
 
 	/** {@link SystemCall#opcode} of an inline call: its number is not in an instruction. */
 	private static final int INLINE = -1;
@@ -94,14 +99,23 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	 * number (one entry, for number 0, in an inline call). {@code results} has the bytes of the
 	 * result a call leaves on the stack, for the numbers that have one, and
 	 * {@code args} the arguments in the order pushed, for the numbers whose list is known.
+	 * {@code resultTypes} names the result's type, where the descriptor does.
 	 */
 	record SystemCall(long addr, String name, int opcode, Map<Integer, String> names,
 			Map<Integer, Integer> pops, Map<Integer, Integer> results,
-			Map<Integer, List<Argument>> args) {
+			Map<Integer, String> resultTypes, Map<Integer, List<Argument>> args) {
 	}
 
-	/** One stack argument; {@code kind} is {@code pointer}, {@code handle} or empty. */
-	record Argument(String name, int size, String kind) {
+	/**
+	 * One stack argument; {@code kind} is {@code pointer}, {@code handle} or empty, and {@code type}
+	 * its type ({@code Rect *}, {@code EventMask}) or empty.
+	 */
+	record Argument(String name, int size, String kind, String type) {
+	}
+
+	/** Finds a type of the descriptor by name; null when there is none. */
+	interface TypeLookup {
+		DataType apply(String name);
 	}
 
 	private Map<Address, SystemCall> calls;
@@ -139,7 +153,10 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.warn(this, log, "could not read the descriptor: " + e.getMessage());
 			return false;
 		}
-		int named = analyze(program, calls, set, monitor);
+		int named;
+		try (DescriptorTypes types = new DescriptorTypes(program)) {
+			named = analyze(program, calls, set, monitor, types::get);
+		}
 		if (named > 0) {
 			AnalyzerLog.info(this, "named " + named + " system call(s)");
 		}
@@ -166,7 +183,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				JsonObject c = e.getAsJsonObject();
 				if (c.has("pops")) {
 					out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
-						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of(), Map.of()));
+						INLINE, Map.of(), Map.of(0, c.get("pops").getAsInt()), Map.of(), Map.of(), Map.of()));
 				}
 			}
 		}
@@ -175,13 +192,10 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 		}
 		for (JsonElement e : map.getAsJsonArray("register_calls")) {
 			JsonObject c = e.getAsJsonObject();
-			Map<Integer, String> names = new HashMap<>();
-			for (Map.Entry<String, JsonElement> n : c.getAsJsonObject("names").entrySet()) {
-				names.put(Integer.parseInt(n.getKey()), n.getValue().getAsString());
-			}
 			out.add(new SystemCall(c.get("addr").getAsLong(), c.get("name").getAsString(),
-				"x".equals(c.get("argument").getAsString()) ? LDX_IMMEDIATE : PEA, names,
-				sizes(c, "pops"), sizes(c, "results"), arguments(c)));
+				"x".equals(c.get("argument").getAsString()) ? LDX_IMMEDIATE : PEA,
+				strings(c, "names"), sizes(c, "pops"), sizes(c, "results"),
+				strings(c, "result_types"), arguments(c)));
 		}
 		return out;
 	}
@@ -194,9 +208,20 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				for (JsonElement e : n.getValue().getAsJsonArray()) {
 					JsonObject a = e.getAsJsonObject();
 					list.add(new Argument(a.get("name").getAsString(), a.get("size").getAsInt(),
-						a.has("kind") ? a.get("kind").getAsString() : ""));
+						a.has("kind") ? a.get("kind").getAsString() : "",
+						a.has("type") ? a.get("type").getAsString() : ""));
 				}
 				out.put(Integer.parseInt(n.getKey()), list);
+			}
+		}
+		return out;
+	}
+
+	private static Map<Integer, String> strings(JsonObject call, String key) {
+		Map<Integer, String> out = new HashMap<>();
+		if (call.has(key)) {
+			for (Map.Entry<String, JsonElement> n : call.getAsJsonObject(key).entrySet()) {
+				out.put(Integer.parseInt(n.getKey()), n.getValue().getAsString());
 			}
 		}
 		return out;
@@ -221,16 +246,20 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 		return out;
 	}
 
-	/** Comments every declared call in {@code set} and points it at its function; returns how many. */
+	/**
+	 * Comments every declared call in {@code set} and points it at its function; returns how many.
+	 * {@code types} finds a type of the descriptor by name.
+	 */
 	static int analyze(Program program, Map<Address, SystemCall> calls, AddressSetView set,
-			TaskMonitor monitor) throws CancelledException {
+			TaskMonitor monitor, TypeLookup types) throws CancelledException {
 		int named = 0;
 		Listing listing = program.getListing();
 		for (Instruction instr : listing.getInstructions(set, true)) {
 			monitor.checkCancelled();
 			SystemCall call = calledBy(instr, calls);
 			if (call != null && call.opcode() == INLINE) {
-				declare(program, instr.getDefaultFlows()[0], call.name(), call.pops().get(0), 0, List.of());
+				declare(program, instr.getDefaultFlows()[0], call.name(), call.pops().get(0),
+					"", 0, List.of(), types);
 				continue;
 			}
 			boolean own = call != null;
@@ -247,7 +276,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			AnnotationGuard.addComment(listing, instr.getAddress(), CommentType.EOL, text, text);
 			named++;
 			if (own && call.names().containsKey(number) && call.pops().containsKey(number)) {
-				callFunction(program, instr, call, number);
+				callFunction(program, instr, call, number, types);
 			}
 		}
 		return named;
@@ -264,7 +293,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 
 	/** Makes {@code instr}'s only flow a call override to its system function. */
 	private static void callFunction(Program program, Instruction instr, SystemCall call,
-			int number) {
+			int number, TypeLookup types) {
 		ReferenceManager references = program.getReferenceManager();
 		Address at = instr.getAddress();
 		if (instr.getLength() != JSL_LENGTH) {
@@ -285,7 +314,8 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			return;
 		}
 		if (!declare(program, target, call.names().get(number), call.pops().get(number),
-			call.results().getOrDefault(number, 0), call.args().getOrDefault(number, List.of()))) {
+			call.resultTypes().getOrDefault(number, ""), call.results().getOrDefault(number, 0),
+			call.args().getOrDefault(number, List.of()), types)) {
 			return;
 		}
 		for (Reference r : flows) {
@@ -317,7 +347,7 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 
 	/** Makes the function {@code name} at {@code at}, if there is none, and sets what a call to it does. */
 	private static boolean declare(Program program, Address at, String name, int pops,
-			int results, List<Argument> args) {
+			String resultType, int results, List<Argument> args, TypeLookup types) {
 		Function f = program.getFunctionManager().getFunctionAt(at);
 		try {
 			if (f == null) {
@@ -338,15 +368,16 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 			if ((results > 0 || !args.isEmpty()) && !f.hasCustomVariableStorage()) {
 				// The result is where the caller made room for it, just above the arguments. The
 				// first argument was pushed first, so it is the highest.
+				DataType type = named(resultType, results, types);
 				ReturnParameterImpl result = results == 0
 						? new ReturnParameterImpl(VoidDataType.dataType, program)
-						: new ReturnParameterImpl(resultType(results),
+						: new ReturnParameterImpl(type == null ? resultType(results) : type,
 							new VariableStorage(program, purge + 1, results), program);
 				List<Variable> parameters = new ArrayList<>();
 				int end = purge + 1;
 				for (Argument a : args) {
 					end -= a.size();
-					parameters.add(new ParameterImpl(a.name(), argumentType(a),
+					parameters.add(new ParameterImpl(a.name(), argumentType(a, types),
 						new VariableStorage(program, end, a.size()), program));
 				}
 				f.updateFunction(convention, result, parameters,
@@ -366,8 +397,9 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 	 * undefined stack parameter at pointer width, whatever its size, so a flag of 0 pushed after a
 	 * length of 3 became a data reference to {@code $030000}, and a routine there stayed undefined.
 	 */
-	private static DataType argumentType(Argument a) {
-		return switch (a.kind()) {
+	private static DataType argumentType(Argument a, TypeLookup types) {
+		DataType named = named(a.type(), a.size(), types);
+		return named != null ? named : switch (a.kind()) {
 			case "pointer" -> new PointerDataType(null, a.size());
 			case "handle" -> new PointerDataType(new PointerDataType(null, a.size()), a.size());
 			default -> switch (a.size()) {
@@ -377,6 +409,37 @@ public class W65816SystemCallAnalyzer extends AbstractAnalyzer {
 				default -> Undefined.getUndefinedDataType(a.size());
 			};
 		};
+	}
+
+	/**
+	 * The type {@code text} names ({@code Name} and any {@code *}s) if it has {@code size} bytes,
+	 * else null; a pointer to an unknown type is one to undefined. A pointer is Ghidra's plain one
+	 * and not a typedef of it, which constant propagation takes for an address whatever its value:
+	 * nil would become a reference to 0.
+	 */
+	private static DataType named(String text, int size, TypeLookup types) {
+		int star = text.indexOf('*');
+		String name = (star < 0 ? text : text.substring(0, star)).trim();
+		DataType dt = switch (name) {
+			case "" -> null;
+			case "undefined" -> DataType.DEFAULT;
+			case "byte" -> ByteDataType.dataType;
+			case "char" -> CharDataType.dataType;
+			case "word" -> WordDataType.dataType;
+			case "dword" -> DWordDataType.dataType;
+			case "PascalString255" -> PascalString255DataType.dataType;
+			default -> types.apply(name);
+		};
+		if (dt == null && star >= 0) {
+			dt = DataType.DEFAULT; // still a pointer: as a number its references would be lost
+		}
+		if (dt == null) {
+			return null;
+		}
+		for (int i = star; i >= 0 && i < text.length(); i++) {
+			dt = new PointerDataType(dt, POINTER);
+		}
+		return dt.getLength() == size ? dt : null;
 	}
 
 	private static DataType resultType(int bytes) {
