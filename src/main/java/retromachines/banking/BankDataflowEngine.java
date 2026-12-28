@@ -905,9 +905,9 @@ public final class BankDataflowEngine {
 				callEffect.ownedMask() != 0 && !secondTierRelaySites.contains(addr) &&
 				!callEffect.noInboundArgument() && callEffect.restoredFrom() == null) {
 				List<Arm> arms = armsFor(instr);
-				if (arms != null) {
-					List<CallEffect> perArm = new ArrayList<>();
-					List<BankState> perArmValue = evaluateArms(program, listing, arms, env -> {
+				List<CallEffect> perArm = new ArrayList<>();
+				List<BankState> perArmValue =
+					arms == null ? null : evaluateArms(program, listing, arms, env -> {
 						CallEffect along = recoverCall(instr, helper, outState, env, oracle);
 						if (!along.argumentResolved()) {
 							return null;
@@ -915,31 +915,34 @@ public final class BankDataflowEngine {
 						perArm.add(along);
 						return along.state();
 					}, 1);
-					if (perArmValue != null) {
-						List<CallEffect> values = new ArrayList<>();
-						for (CallEffect ce : perArm) {
-							if (values.stream().noneMatch(d -> d.state().equals(ce.state()) &&
-								d.ownedMask() == ce.ownedMask())) {
-								values.add(ce);
-							}
+				// grm-ntid: no join to ask along, but the argument may be read from a short ROM
+				// table with an unknown index. Each entry is then an arm.
+				List<CallEffect> alternatives = perArmValue != null ? perArm
+						: tableEntryEffects(instr, helper, outState, oracle);
+				if (alternatives != null) {
+					List<CallEffect> values = new ArrayList<>();
+					for (CallEffect ce : alternatives) {
+						if (values.stream().noneMatch(d -> d.state().equals(ce.state()) &&
+							d.ownedMask() == ce.ownedMask())) {
+							values.add(ce);
 						}
-						values.sort((a, b) -> a.state().bits() != b.state().bits()
-								? Integer.compare(a.state().bits(), b.state().bits())
-								: Integer.compare(a.state().knownMask(), b.state().knownMask()));
-						if (values.size() == 1) {
-							callEffect = values.get(0);
-							budget.resolvedThroughArms++;
-						}
-						else if (budget.grant(addr, values.size(),
-							ForkBudget.render(values.stream().map(CallEffect::state).toList()))) {
-							forkEffects = values;
-						}
-						else {
-							// Denied. armsDenied on the CallSwitch is the report: the adapter turns it
-							// into MULTI_VALUED_AT_MERGE (BoardBankAnalyzer), where the direct case above
-							// has to set that stop itself (grm-9y6w).
-							call.arms(values.stream().map(CallEffect::state).toList(), true);
-						}
+					}
+					values.sort((a, b) -> a.state().bits() != b.state().bits()
+							? Integer.compare(a.state().bits(), b.state().bits())
+							: Integer.compare(a.state().knownMask(), b.state().knownMask()));
+					if (values.size() == 1) {
+						callEffect = values.get(0);
+						budget.resolvedThroughArms++;
+					}
+					else if (budget.grant(addr, values.size(),
+						ForkBudget.render(values.stream().map(CallEffect::state).toList()))) {
+						forkEffects = values;
+					}
+					else {
+						// Denied. armsDenied on the CallSwitch is the report: the adapter turns it
+						// into MULTI_VALUED_AT_MERGE (BoardBankAnalyzer), where the direct case above
+						// has to set that stop itself (grm-9y6w).
+						call.arms(values.stream().map(CallEffect::state).toList(), true);
 					}
 				}
 			}
@@ -998,6 +1001,37 @@ public final class BankDataflowEngine {
 			call.owned(callEffect.ownedMask());
 			call.deposits(callEffect.ownedMask(), callEffect.state());
 			return outs;
+		}
+
+		/**
+		 * The effect of the helper call {@code instr} for each entry of the ROM table its argument is
+		 * read from ({@link BankTableEntries}), or {@code null}. All or nothing, like
+		 * {@link #evaluateArms}, and stricter: an entry must BE the bank the call deposits, and must
+		 * be a bank the image has. The table's end is inferred, so a byte that fails either test means
+		 * the inference is wrong.
+		 */
+		private List<CallEffect> tableEntryEffects(Instruction instr, HelperModel helper,
+				BankState outState, StateOracle oracle) {
+			BankTableEntries table = BankTableEntries.feeding(program, instr, MAX_HEAD_WALK,
+				MAX_LIVE_FORKS_PER_BLOCK);
+			if (table == null) {
+				return null;
+			}
+			List<CallEffect> effects = new ArrayList<>();
+			for (int entry : table.values()) {
+				CallEffect along = recoverCall(instr, helper, outState,
+					RegisterEnv.onTableEntry(table.load(), entry), oracle);
+				if (!along.argumentResolved()) {
+					return null;
+				}
+				HintFit fit = fitHint(entry, along.ownedMask(), outState, board, bankResolution);
+				if (fit.problem() != null || !along.state().equals(
+					new BankState(along.ownedMask(), entry << fit.field().lsb()))) {
+					return null;
+				}
+				effects.add(along);
+			}
+			return effects;
 		}
 
 		/**

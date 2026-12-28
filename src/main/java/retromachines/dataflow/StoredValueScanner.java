@@ -1093,6 +1093,13 @@ public final class StoredValueScanner {
 			// fallback at the end of the opaque-modifier path consults ShadowBits for it.
 			Address shadowTarget = null;
 			if (MosOperands.loadsInto(prev, reg)) {
+				// grm-ntid: this query is about one entry of the table this load reads
+				// (RegisterEnv.onTableEntry).
+				Scan entry = isAbsoluteIndexed(prev) ? env.callerCellLoad(prev.getMinAddress()) : null;
+				if (entry != null) {
+					return stopped(aAcc, oAcc, mask, entry.value(),
+						BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+				}
 				// The target is resolved here, not in the hook: an absolute-indexed load's
 				// target needs the whole constant-index evaluator, and doing it once keeps
 				// every strategy's hook a pure "do I understand this address" question.

@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -34,6 +35,7 @@ import ghidra.app.util.importer.MessageLog;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.SourceType;
@@ -43,6 +45,7 @@ import retromachines.support.AbstractProgramTest;
 import retromachines.banking.strategy.BankStrategyRegistry;
 import retromachines.banking.strategy.BankSwitchStrategy;
 import retromachines.banking.strategy.MemoryLatchBankSwitchStrategy;
+import retromachines.dataflow.HelperDiscovery.HelperModel;
 /**
  * Tier-2 {@code ProgramBuilder} coverage of {@link BankDataflowEngine}'s path forking (bead
  * {@code grm-wul}, shipped in commit fc059e6 with only E2E golden coverage via
@@ -556,5 +559,87 @@ public class BankPathForkProgramTest extends AbstractProgramTest {
 		BankDataflowEngine.ForkStats stats = result.forkStats();
 		assertEquals(0, stats.sitesForked());
 		assertEquals(0, stats.forksCreated());
+	}
+
+	// ------------------------------------------------------------------
+	// (e) A bank argument read from a short ROM table (bead grm-ntid)
+	// ------------------------------------------------------------------
+
+	/**
+	 * TMNT's {@code dd23}: {@code LDY $5C / LDA table,Y / JSR helper}, with the table directly before
+	 * the next routine. Returns what the engine made of the call at {@code C005}.
+	 *
+	 * <pre>
+	 * C000  LDY $5C
+	 * C002  LDA $C00C,Y
+	 * C005  JSR $C100     ; STA $9000 / RTS
+	 * C008  JSR next
+	 * C00B  RTS
+	 * C00C  table         ; not code
+	 * next  RTS
+	 * </pre>
+	 */
+	private BankDataflowEngine.CallSwitch tableCall(String table, int next) throws Exception {
+		program.withTransaction("read-only", () -> program.getMemory()
+				.getBlock(addr(0xc000))
+				.setWrite(false));
+		put(0xc000, "a4 5c"); // LDY $5C
+		put(0xc002, "b9 0c c0"); // LDA $C00C,Y
+		put(0xc100, "8d 00 90 60"); // STA $9000 ; RTS
+		put(next, "60"); // RTS
+		put(0xc005, "20 00 c1"); // JSR $C100
+		put(0xc008, String.format("20 %02x %02x", next & 0xff, next >> 8)); // JSR next
+		put(0xc00b, "60"); // RTS
+		builder.setBytes("0xc00c", table);
+		makeFunction(0xc000, 0xc00b, "RESET");
+		makeFunction(0xc100, 0xc103, "HELPER");
+		Function helper = program.getFunctionManager().getFunctionAt(addr(0xc100));
+
+		BoardDescriptorModel.BoardModel board = board();
+		MemoryLatchBankSwitchStrategy latch = latch(board, 0x9000, 0x9100);
+		HelperModel model = new HelperModel(helper, addr(0xc100), null, 'A', board.mask(), 0, latch,
+			addr(0xc100), addr(0xc100), null);
+		return BankDataflowEngine.runDataflow(program, TaskMonitor.DUMMY, program.getListing(),
+			BankDataflowEngine.DataflowInputs.of(List.of(mechanism(latch, board)), board)
+					.withHelpers(Map.of(helper, model)))
+				.callSwitches()
+				.get(addr(0xc005));
+	}
+
+	@Test
+	public void aTwoEntryBankTableForksIntoBothBanks() throws Exception {
+		BankDataflowEngine.CallSwitch call = tableCall("04 03", 0xc00e);
+
+		assertTrue("one arm per table entry", call.forked());
+		assertEquals(List.of(0x3, 0x4), call.arms().stream().map(BankState::bits).toList());
+	}
+
+	/** Five entries: more than a block may carry, and too long to trust the inferred end. */
+	@Test
+	public void aTableTooLongToBoundIsNotRead() throws Exception {
+		BankDataflowEngine.CallSwitch call = tableCall("04 03 02 01 05", 0xc011);
+
+		assertFalse(call.forked());
+		assertFalse(call.argumentResolved());
+	}
+
+	/** {@code $60} does not fit the 4-bit bank: the bytes are not all banks, so none is used. */
+	@Test
+	public void aTableWithAByteThatIsNoBankIsNotRead() throws Exception {
+		BankDataflowEngine.CallSwitch call = tableCall("04 60", 0xc00e);
+
+		assertFalse(call.forked());
+		assertFalse(call.argumentResolved());
+	}
+
+	/** Something refers to the second byte: it starts other data, so the end is not known. */
+	@Test
+	public void aTableWhoseSecondByteIsReferredToIsNotRead() throws Exception {
+		put(0xc200, "ad 0d c0 60"); // LDA $C00D ; RTS
+		builder.createMemoryReadReference("0xc200", "0xc00d");
+		BankDataflowEngine.CallSwitch call = tableCall("04 03", 0xc00e);
+
+		assertFalse(call.forked());
+		assertFalse(call.argumentResolved());
 	}
 }

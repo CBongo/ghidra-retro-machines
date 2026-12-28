@@ -567,7 +567,8 @@ public final class HelperArgumentRecovery {
 		// rules at the use below.
 		Address scanStop = insideHelperEntry(helper);
 		CallSiteRegKey key =
-			new CallSiteRegKey(callInstr.getMinAddress(), localIn, path.armPredecessors());
+			new CallSiteRegKey(callInstr.getMinAddress(), localIn, path.armPredecessors(),
+				path.callerCellLoads());
 		Supplier<RegisterEnv> callerRegsOf = new Supplier<>() {
 			private RegisterEnv memo;
 
@@ -782,7 +783,8 @@ public final class HelperArgumentRecovery {
 			oracleHooks == null ? callerHooksFor(helper) : oracleHooks;
 		Address scanStop = insideHelperEntry(helper);
 		CallSiteRegKey key =
-			new CallSiteRegKey(callInstr.getMinAddress(), localIn, path.armPredecessors());
+			new CallSiteRegKey(callInstr.getMinAddress(), localIn, path.armPredecessors(),
+				path.callerCellLoads());
 		RegisterEnv callerRegs = envCache.get(key);
 		if (callerRegs == null) {
 			int before = oracleHooks == null ? 0 : oracleHooks.consultations;
@@ -3686,8 +3688,10 @@ public final class HelperArgumentRecovery {
 	 * in-states can answer differently and a memo keyed on the address alone would silently
 	 * serve one call site's answer to another. {@link BankState} is a {@code record}, so this
 	 * gets value equality on {@code localIn} for free -- two keys with the same address and the
-	 * same known/bits pair collide exactly when they should.
+	 * same known/bits pair collide exactly when they should. {@code pinnedLoads} separates the
+	 * entries of a table read ({@link RegisterEnv#onTableEntry}, grm-ntid).
 	 */
-	public record CallSiteRegKey(Address address, MechanismState localIn, Map<Address, Address> arms) {
+	public record CallSiteRegKey(Address address, MechanismState localIn, Map<Address, Address> arms,
+			Map<Address, StoredValueScanner.Scan> pinnedLoads) {
 	}
 }

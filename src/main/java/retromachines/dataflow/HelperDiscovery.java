@@ -1063,7 +1063,85 @@ public final class HelperDiscovery {
 			result.put(wrapper, model);
 			relaySites.add(relayCall);
 		}
-		return new SecondTierResult(Map.copyOf(result), Set.copyOf(relaySites));
+		Set<Address> forwarded = forwardedArgumentSites(program, helpers, result, switchResults);
+		relaySites.addAll(forwarded);
+		return new SecondTierResult(Map.copyOf(result), Set.copyOf(relaySites), forwarded);
+	}
+
+	/**
+	 * The helper calls that pass on their own function's inbound register, in functions
+	 * {@link #findSecondTierHelpers} could not model (bead grm-ntid). TMNT's {@code FUN_d1c9} is the
+	 * shape: {@code JSR $CEA7} (bank in A, from the caller) / {@code JSR $C982} / {@code JMP $CED0},
+	 * where {@code $CED0} is {@code LDA $21 / JMP $CEA7}. The last switch restores a saved bank, so
+	 * there is no constant exit state to compose and no model is made; but the first call's argument
+	 * is still, provably, the caller's.
+	 * <p>
+	 * {@link #inboundRegisterOrigin} alone carries that claim: every path from the entry reaches the
+	 * call with the register untouched. At least one FURTHER known-helper call is required because
+	 * without one the call's bank is also the function's exit state, and then this call's warning is
+	 * the only sign that the exit is not understood. The further call may be in code the function
+	 * jumps to ({@link #tailReachesHelper}), since {@code $CED0} is shared by several such routines.
+	 * The body may have several ranges, so no order of addresses is assumed.
+	 */
+	private static Set<Address> forwardedArgumentSites(Program program,
+			Map<Function, HelperModel> helpers, Map<Function, HelperModel> modelled,
+			Map<Address, SwitchResult> switchResults) {
+		Set<Address> sites = new LinkedHashSet<>();
+		for (Function f : program.getFunctionManager().getFunctions(true)) {
+			if (modelled.containsKey(f)) {
+				continue;
+			}
+			Map<Address, HelperModel> calls = new LinkedHashMap<>();
+			boolean tailSwitches = false;
+			for (Instruction instr : program.getListing().getInstructions(f.getBody(), true)) {
+				HelperModel target =
+					instr.getFlowType().isCall() ? calledHelper(program, instr, helpers) : null;
+				if (target != null) {
+					calls.put(instr.getMinAddress(), target);
+				}
+				else {
+					tailSwitches |= tailReachesHelper(program, instr, helpers);
+				}
+			}
+			if (calls.size() < 2 && !tailSwitches) {
+				continue;
+			}
+			for (Map.Entry<Address, HelperModel> call : calls.entrySet()) {
+				HelperModel target = call.getValue();
+				if (target.relay() == null && target.argReg() != null && target.firstSite() != null &&
+					inboundRegisterOrigin(program, f, call.getKey(), target.argReg(),
+						switchResults) != null &&
+					argumentSurvivesPrologue(program, target.entry(), target.firstSite(),
+						target.argReg())) {
+					sites.add(call.getKey());
+				}
+			}
+		}
+		return Set.copyOf(sites);
+	}
+
+	/** How far {@link #tailReachesHelper} follows the code a tail jump lands on. */
+	private static final int MAX_TAIL_STEPS = 16;
+
+	/** Whether {@code jump} leaves for code that runs straight into a call of a known helper. */
+	private static boolean tailReachesHelper(Program program, Instruction jump,
+			Map<Function, HelperModel> helpers) {
+		Address[] flows = jump.getFlows();
+		if (jump.getFallThrough() != null || flows.length != 1 || jump.getFlowType().isComputed()) {
+			return false;
+		}
+		Address at = flows[0];
+		for (int i = 0; i < MAX_TAIL_STEPS && at != null; i++) {
+			Instruction cur = program.getListing().getInstructionAt(at);
+			if (cur == null) {
+				return false;
+			}
+			if (cur.getFlowType().isCall() && calledHelper(program, cur, helpers) != null) {
+				return true;
+			}
+			at = cur.getFallThrough();
+		}
+		return false;
 	}
 
 	/**
@@ -1073,8 +1151,11 @@ public final class HelperDiscovery {
 	 * {@link HelperArgumentRecovery.CallEffect#asSecondTierRelay} when its argument does not
 	 * resolve some other way, so {@code BoardBankAnalyzer} can report it as an honest gap
 	 * ({@link BankSwitchStrategy.ValueStop#SECOND_TIER_ARGUMENT}) rather than a warning.
+	 * {@code forwardedSites} is the part of {@code relayCallSites} whose function has NO model (see
+	 * {@link #forwardedArgumentSites}), so the report must not say its exit state is resolved.
 	 */
-	public record SecondTierResult(Map<Function, HelperModel> helpers, Set<Address> relayCallSites) {}
+	public record SecondTierResult(Map<Function, HelperModel> helpers, Set<Address> relayCallSites,
+			Set<Address> forwardedSites) {}
 
 	/**
 	 * Which INBOUND register's value {@code reg} holds when control reaches {@code relayCall}, on

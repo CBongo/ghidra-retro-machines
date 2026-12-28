@@ -178,6 +178,18 @@ public record RegisterEnv(Address entryAddr, Address crossableJoin, PartialByte 
 			PartialByte.unknown(), arms, Map.of(), Set.of());
 	}
 
+	/**
+	 * An env under which the absolute-indexed load at {@code loadAt} reads {@code value} (bead
+	 * grm-ntid): one entry of a bounded ROM table whose index is not known. Like an arm, it
+	 * describes one execution only, so {@code BankDataflowEngine} uses every entry's answer or none.
+	 * It shares {@link #callerCellLoads}, which never names an indexed load otherwise.
+	 */
+	public static RegisterEnv onTableEntry(Address loadAt, int value) {
+		return NONE.withCallerCellLoads(Map.of(loadAt,
+			new StoredValueScanner.Scan(PartialByte.fullyKnown(value),
+				BankSwitchStrategy.ValueStop.ANALYZER_LIMIT)));
+	}
+
 	/** This env with {@code readBacks} as its per-register read-back map (replacing any it had);
 	 * every other field carries over unchanged. See the class javadoc's {@code readBacks} param
 	 * for what populates this (bead grm-ld68). */

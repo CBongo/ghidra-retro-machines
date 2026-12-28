@@ -26,13 +26,16 @@ import static retromachines.dataflow.HelperDiscovery.findSecondTierHelpers;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.symbol.SourceType;
 
 import retromachines.dataflow.HelperDiscovery.HelperModel;
 import retromachines.dataflow.HelperDiscovery.SecondTierResult;
@@ -175,9 +178,8 @@ public class SecondTierHelperProgramTest extends AbstractProgramTest {
 
 	/**
 	 * When the restore call's own argument does NOT resolve, the whole wrapper must be declined
-	 * -- never admitted with a guessed or absent exit state, and the relay's own warning must NOT
-	 * be reclassified, because there is nothing honest {@code SECOND_TIER_ARGUMENT} could point
-	 * the reader at.
+	 * -- never admitted with a guessed or absent exit state. The relay is reported as a FORWARDED
+	 * site instead (bead grm-ntid), whose note says nothing about the exit state.
 	 */
 	@Test
 	public void aFurtherCallWhoseArgumentDoesNotResolveDeclinesTheWholeWrapper() throws Exception {
@@ -194,8 +196,8 @@ public class SecondTierHelperProgramTest extends AbstractProgramTest {
 
 		assertNull("a wrapper whose restore cannot be resolved must be declined entirely",
 			result.helpers().get(wrapper));
-		assertFalse("the relay's own warning must not be reclassified without a resolved exit "
-			+ "state to back the claim", result.relayCallSites().contains(addr(0x9060)));
+		assertEquals("only the relay forwards the caller's register",
+			Set.of(addr(0x9060)), result.forwardedSites());
 	}
 
 	// ------------------------------------------------------------------
@@ -274,7 +276,7 @@ public class SecondTierHelperProgramTest extends AbstractProgramTest {
 
 		assertNull("more than one further call must decline, not fold arbitrarily",
 			result.helpers().get(wrapper));
-		assertFalse(result.relayCallSites().contains(addr(0x9070)));
+		assertEquals(Set.of(addr(0x9070)), result.forwardedSites());
 	}
 
 	/** A second call to a DIFFERENT known helper stays conservative and declines. */
@@ -559,5 +561,80 @@ public class SecondTierHelperProgramTest extends AbstractProgramTest {
 		assertEquals(base.ownedMask(), flipped.ownedMask());
 		assertEquals(base.argumentResolved(), flipped.argumentResolved());
 		assertEquals(base.noInboundArgument(), flipped.noInboundArgument());
+	}
+
+	// ------------------------------------------------------------------
+	// Forwarded arguments with no composable exit (bead grm-ntid)
+	// ------------------------------------------------------------------
+
+	/**
+	 * TMNT's {@code FUN_d1c9}: the relay is the entry, and the restoring tail ({@code LDA $21 /
+	 * JSR helper}) is a second range BELOW it, so the body is not contiguous and address order is not
+	 * flow order. No model (the exit bank is whatever {@code $21} holds), but the relay is reported.
+	 */
+	@Test
+	public void aRelayWithItsRestoreTailBelowTheEntryIsForwarded() throws Exception {
+		wrappedHelper(0x9500);
+		builder.setBytes("0x9080", "a5 21 20 00 95 60", true); // LDA $21 ; JSR $9500 ; RTS
+		builder.setBytes("0x90a0", "20 00 95 ea 4c 80 90", true); // JSR $9500 ; NOP ; JMP $9080
+		Function wrapper = twoRangeFunction("wrapperSplit", 0x90a0, 0x90a6, 0x9080, 0x9085);
+
+		SecondTierResult result = discover();
+
+		assertNull(result.helpers().get(wrapper));
+		assertEquals(Set.of(addr(0x90a0)), result.forwardedSites());
+		assertTrue(result.relayCallSites().contains(addr(0x90a0)));
+	}
+
+	/**
+	 * The same tail in a function of its own: the relay's body then holds one switch call and a
+	 * jump, and the jump is what shows that a later switch decides the exit bank.
+	 */
+	@Test
+	public void aRelayWhoseRestoreTailIsAnotherFunctionIsForwarded() throws Exception {
+		wrappedHelper(0x9500);
+		builder.setBytes("0x9080", "a5 21 20 00 95 60", true); // LDA $21 ; JSR $9500 ; RTS
+		builder.createEmptyFunction("restore", "0x9080", 6, null);
+		builder.setBytes("0x90a0", "20 00 95 ea 4c 80 90", true); // JSR $9500 ; NOP ; JMP $9080
+		builder.createEmptyFunction("wrapperTail", "0x90a0", 7, null);
+
+		assertEquals(Set.of(addr(0x90a0)), discover().forwardedSites());
+	}
+
+	/** A jump to code that switches nothing leaves this call as the exit bank: not reported. */
+	@Test
+	public void aRelayWhoseTailSwitchesNothingIsNotForwarded() throws Exception {
+		wrappedHelper(0x9500);
+		builder.setBytes("0x9080", "a5 21 60", true); // LDA $21 ; RTS
+		builder.createEmptyFunction("plain", "0x9080", 3, null);
+		builder.setBytes("0x90a0", "20 00 95 ea 4c 80 90", true);
+		builder.createEmptyFunction("wrapperPlainTail", "0x90a0", 7, null);
+
+		assertTrue(discover().forwardedSites().isEmpty());
+	}
+
+	/** The same shape whose first call loads its own bank forwards nothing. */
+	@Test
+	public void aFirstCallThatLoadsItsOwnBankIsNotForwarded() throws Exception {
+		wrappedHelper(0x9500);
+		builder.setBytes("0x9080", "a5 21 20 00 95 60", true);
+		builder.setBytes("0x90a0", "a5 30 20 00 95 4c 80 90", true); // LDA $30 ; JSR ; JMP
+		twoRangeFunction("wrapperOwnBank", 0x90a0, 0x90a7, 0x9080, 0x9085);
+
+		assertTrue(discover().forwardedSites().isEmpty());
+	}
+
+	private Function twoRangeFunction(String name, long entry, long entryEnd, long tail,
+			long tailEnd) throws Exception {
+		AddressSet body = new AddressSet(addr(entry), addr(entryEnd));
+		body.add(addr(tail), addr(tailEnd));
+		int tx = program.startTransaction("function");
+		try {
+			return program.getFunctionManager().createFunction(name, addr(entry), body,
+				SourceType.ANALYSIS);
+		}
+		finally {
+			program.endTransaction(tx, true);
+		}
 	}
 }

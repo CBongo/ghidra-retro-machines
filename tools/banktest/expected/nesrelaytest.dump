@@ -20,7 +20,7 @@ COMMENT c030 bank -> mirroring=0,prg_mode=3,prg_bank=5 via FUN_c214 [switch-valu
 COMMENT c035 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_c228 [switch-value flow]
 COMMENT c03a bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_c23c [switch-value flow]
 COMMENT c104 bank ? via FUN_c200 [WARNING: analyzer limit]
-COMMENT c120 bank ? via FUN_c200 [WARNING: analyzer limit]
+COMMENT c120 bank ? via FUN_c200 [NOTE: second-tier argument]
 COMMENT c123 bank ? via FUN_c214 [WARNING: analyzer limit]
 COMMENT c164 bank ? via FUN_c228 [WARNING: analyzer limit]
 COMMENT c182 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_c23c [switch-value flow]
@@ -32,6 +32,7 @@ COMMENT c228 bank ? [NOTE: helper argument]
 COMMENT c238 bank ? [NOTE: helper argument]
 COMMENT c23c bank ? [NOTE: helper argument]
 COMMENT c24c bank ? [NOTE: helper argument]
+BOOKMARK Note c120
 BOOKMARK Note c200
 BOOKMARK Note c210
 BOOKMARK Note c214
@@ -41,7 +42,6 @@ BOOKMARK Note c238
 BOOKMARK Note c23c
 BOOKMARK Note c24c
 BOOKMARK Warning c104
-BOOKMARK Warning c120
 BOOKMARK Warning c123
 BOOKMARK Warning c164
 REF c00a -> W8000_B3::8000 UNCONDITIONAL_CALL primary=true

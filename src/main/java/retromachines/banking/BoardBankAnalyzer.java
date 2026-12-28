@@ -734,6 +734,11 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 					restoreStubSkippable(program, instr, helpers, callSwitch),
 					() -> DispatchBankArgument.detail(program, instr,
 						HelperDiscovery.calledHelper(program, instr, helpers)));
+				if (verdict.stop() == BankSwitchStrategy.ValueStop.SECOND_TIER_ARGUMENT &&
+					verdict.honestDetail() == null && secondTier.forwardedSites().contains(addr)) {
+					verdict = new CallVerdict(verdict.stop(), verdict.warningText(),
+						FORWARDED_ARGUMENT_DETAIL);
+				}
 				BankAnnotationAdapter.Marked marked = BankAnnotationAdapter.annotateOrWarn(this,
 					program, listing, addr, annotState, board, bankUniverse,
 					new BankAnnotationAdapter.Annotation(callSwitch.helperName(),
@@ -1243,6 +1248,13 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 		return BankAnnotationAdapter.withLayoutMode(switchResult.effect(), inState,
 			switchResult.effectMask(), board);
 	}
+
+	/** The NOTE at a {@link SecondTierResult#forwardedSites} call (bead grm-ntid). */
+	private static final String FORWARDED_ARGUMENT_DETAIL =
+		"Bank value is an argument of this function's CALLER: the register this call passes on is " +
+			"unchanged since the function's entry, so each caller supplies its own bank and no " +
+			"single bank holds here. It is live only inside this function, which switches the bank " +
+			"again before it returns; that later switch is judged at its own address.";
 
 	/**
 	 * What {@link #classifyCallSite} decided for one non-forked call site: the stop reason the
