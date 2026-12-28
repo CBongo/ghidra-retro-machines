@@ -5,7 +5,7 @@ REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 4 entry 0400
 REALROM spca instructions 1221
 REALROM spca functions 37
-REALROM spca instructions.inNoFunction 35
+REALROM spca instructions.inNoFunction 0
 REALROM spca bookmarks.error 0
 REALROM spca computed sites=0 withTargets=0
 REALROM spca retTrick sites=0

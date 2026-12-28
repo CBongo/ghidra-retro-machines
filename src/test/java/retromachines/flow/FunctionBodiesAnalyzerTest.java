@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package retromachines.ti99;
+package retromachines.flow;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -23,6 +24,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
 
+import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Function;
@@ -31,10 +33,12 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.spc700.SpcProgramMaterializer;
 import retromachines.support.AbstractProgramTest;
+import retromachines.ti99.Tms9900LanguageTest;
 
-/** Code that is in no function (beads grm-1.12.38 and grm-1.12.42). */
-public class TmsFunctionBodiesAnalyzerTest extends AbstractProgramTest {
+/** Code that is in no function (beads grm-1.12.38, grm-1.12.42 and grm-th0u). */
+public class FunctionBodiesAnalyzerTest extends AbstractProgramTest {
 
 	@Before
 	public void setUp() throws Exception {
@@ -59,7 +63,7 @@ public class TmsFunctionBodiesAnalyzerTest extends AbstractProgramTest {
 	}
 
 	private void analyze() throws Exception {
-		inTx(program, "analyze", () -> new TmsFunctionBodiesAnalyzer().added(program, program.getMemory(),
+		inTx(program, "analyze", () -> new FunctionBodiesAnalyzer().added(program, program.getMemory(),
 			TaskMonitor.DUMMY, new MessageLog()));
 	}
 
@@ -74,6 +78,34 @@ public class TmsFunctionBodiesAnalyzerTest extends AbstractProgramTest {
 		analyze();
 		assertTrue(f.getBody().contains(addr(0x6100)));
 		assertEquals(new AddressSet(addr(0x6200), addr(0x6201)), other.getBody());
+	}
+
+	/**
+	 * Super Mario World's sound driver, 0bc0: it jumps back to 0b40, and branches back to code
+	 * between the two. When stock makes a function at 0b40, that code goes to neither.
+	 */
+	@Test
+	public void aNewFunctionBeforeThisOneTakesTheCodeBetween() throws Exception {
+		builder.dispose();
+		builder = newBuilder("Spc", SpcProgramMaterializer.LANGUAGE_ID);
+		program = builder.getProgram();
+		builder.createMemory("ram", "0x0", 0x1000);
+		code(0x100, "00 6f"); // NOP ; RET
+		code(0x110, "00 6f"); // NOP ; RET
+		code(0x120, "f0 ee 5f 00 01"); // BEQ 0110 ; JMP !0100
+		Function f = inTxGet(program, "stock", () -> {
+			CreateFunctionCmd old = new CreateFunctionCmd(addr(0x120));
+			old.applyTo(program, TaskMonitor.DUMMY);
+			assertTrue(old.getFunction().getBody().contains(addr(0x110)));
+			new CreateFunctionCmd(addr(0x100)).applyTo(program, TaskMonitor.DUMMY);
+			return old.getFunction();
+		});
+		assertFalse("stock gives it back now: is the analyzer still needed?",
+			f.getBody().contains(addr(0x110)));
+		analyze();
+		assertTrue(f.getBody().contains(addr(0x110)));
+		assertEquals(new AddressSet(addr(0x100), addr(0x101)),
+			program.getFunctionManager().getFunctionAt(addr(0x100)).getBody());
 	}
 
 	/** Frogger >750A: B *R12 with one known target, and code behind it. */

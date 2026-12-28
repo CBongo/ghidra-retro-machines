@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package retromachines.ti99;
+package retromachines.flow;
 
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -43,22 +43,23 @@ import retromachines.support.FunctionCreator;
 
 /**
  * Gives code that is in no function to the function that jumps to it, and makes a function of code that
- * a computed call leads to (beads grm-1.12.37, grm-1.12.38 and grm-1.12.42). Never takes code from
+ * a computed call leads to (beads grm-1.12.37, grm-1.12.38, grm-1.12.42 and grm-th0u). Never takes code from
  * another function.
  * <p>
- * Ghidra leaves such code in several ways: a function is made before the flow is known, or the repair
- * of a function that shares code with this one takes all code between the two entries. Analyzers that go
- * through the functions, for instance {@link TmsWorkspaceAnalyzer}, do not see it. So they get it again.
+ * Ghidra leaves such code in several ways: a function is made before the flow is known, or a new
+ * function shares code with one that starts after it. Then {@code CreateFunctionCmd} takes all code between
+ * the two entries from the old function, also the code that the new one does not reach. Analyzers that go
+ * through the functions, for instance {@code TmsWorkspaceAnalyzer}, do not see it. So they get it again.
  */
-public class TmsFunctionBodiesAnalyzer extends AbstractAnalyzer {
+public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 
-	private static final String NAME = "TMS9900 Function Bodies";
+	private static final String NAME = "Retro Function Bodies";
 	private static final String DESCRIPTION =
 		"Adds code that is in no function to the function that jumps to it, and makes functions of the " +
 			"targets of computed calls (grm-1.12.38, grm-1.12.42).";
 
 	/** Creates the analyzer. */
-	public TmsFunctionBodiesAnalyzer() {
+	public FunctionBodiesAnalyzer() {
 		super(NAME, DESCRIPTION, AnalyzerType.INSTRUCTION_ANALYZER);
 		// After the stock constant analysis, and not before it: that goes through the loops of a function
 		// once, so for LI R10,>637C / jump back / B *R10 it finds the target only while the code is in
@@ -70,7 +71,7 @@ public class TmsFunctionBodiesAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.isTms9900(program);
+		return AnalyzerGates.isTms9900(program) || AnalyzerGates.isSpc700(program);
 	}
 
 	@Override
@@ -161,7 +162,7 @@ public class TmsFunctionBodiesAnalyzer extends AbstractAnalyzer {
 	}
 
 	/** Adds to {@code f} the code that it leads to and that is in no function. */
-	static boolean extend(Program program, Function f, TaskMonitor monitor, MessageLog log)
+	public static boolean extend(Program program, Function f, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
 		AddressSet free =
 			new AddressSet(CreateFunctionCmd.getFunctionBody(program, f.getEntryPoint(), false, monitor));

@@ -42,7 +42,7 @@ import retromachines.support.AbstractProgramTest;
 /** Decoding, operand text and flow of the TMS9900 language (bead grm-1.12.2). */
 public class Tms9900LanguageTest extends AbstractProgramTest {
 
-	static final String LANGUAGE_ID = "TMS9900:BE:16:retro";
+	public static final String LANGUAGE_ID = "TMS9900:BE:16:retro";
 
 	@Before
 	public void setUp() throws Exception {

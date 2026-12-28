@@ -48,6 +48,7 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.flow.FunctionBodiesAnalyzer;
 import retromachines.dispatch.JumpTableBoundAnalyzer;
 import retromachines.flow.ContiguousFunctionJumpAnalyzer;
 import retromachines.flow.PopReturnHelperAnalyzer;
@@ -121,7 +122,7 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 	/**
 	 * Gives the function of a jump the cases that are in no function, also where the stock analyzer found
 	 * them. Ghidra leaves such cases when it makes or repairs a function that shares code with this one:
-	 * that takes all code between the two entries. {@link TmsFunctionBodiesAnalyzer} does the rest later.
+	 * that takes all code between the two entries. {@link FunctionBodiesAnalyzer} does the rest later.
 	 */
 	private static final class Cases extends AbstractAnalyzer {
 
@@ -144,7 +145,7 @@ public class TmsJumpTableAnalyzer extends AbstractAnalyzer {
 				if (f == null || jump.getFlows().length == 0) {
 					continue;
 				}
-				TmsFunctionBodiesAnalyzer.extend(program, f, monitor, log);
+				FunctionBodiesAnalyzer.extend(program, f, monitor, log);
 			}
 			return true;
 		}
