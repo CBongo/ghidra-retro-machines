@@ -316,6 +316,7 @@ final class Mos6502VectorHarnessSupport {
 				passed++;
 			}
 			else {
+				VectorHarnessCommon.traceFailure(opcodeHex, adapted, result);
 				for (String mismatch : result.mismatches()) {
 					mismatchedFields.add(VectorHarnessCommon.fieldNameOf(mismatch));
 				}

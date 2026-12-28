@@ -98,7 +98,9 @@ hardcoded.
 | Why does analysis reach so little code on this title: where does decoded flow stop (cut calls, unresolved computed jumps, flows into undecodable blocks) | `banktest/probe/FlowEndProbe.java` (`snes-rom-sweep.sh --script FlowEndProbe.java --analysis --list <one-rom list>`) |
 | What would finding some missing code entries buy: seed them, re-analyze, compare instruction counts, then show where flow stops next | `banktest/probe/SeedEntriesProbe.java` (`GRM_SEED_ENTRIES`, optional `GRM_SEED_CONTEXT`; same sweep; grm-9nxj.73) |
 | What did analysis make of the 65816 RTS/RTL dispatches of a title: targets, tracked data bank, and which data banks its code has | `banktest/probe/DispatchSiteProbe.java` (`snes-rom-sweep.sh --analysis --script probe/DispatchSiteProbe.java --list <roms>`; `GRM_SITES` adds addresses; grm-gipk.15) |
-| Which instructions are in no function, and which code leads to them (any platform) | `banktest/probe/OrphanCodeProbe.java` (as a postScript; grm-1.12.38) |
+| Which instructions are in no function, and which code leads to them (any platform) | `banktest/probe/OrphanCodeProbe.java` (as a postScript; grm-1.12.38); `banktest/py/ildiff.py orphans <logs>` groups them by kind of jump |
+| Did a change move code from one function to another, and are the new functions real ones | `InstructionListDump.java` on both builds, then `banktest/py/ildiff.py diff A B [--moved] [--new]` (grm-2a2a) |
+| What bank does the analyzer have at this instruction, or why did an analyzer give up here | a trace switch, no probe needed: `GRM_BANK_STATE_TRACE=<hex>,...` and the others in `docs/testing.md` "Trace switches" |
 | What the SA-1 analyzers did on a cartridge: entries seeded, functions by SA-1 tag, references into I-RAM and low work RAM | `banktest/census/Sa1CensusProbe.java` (through `snes-rom-sweep.sh --analysis`; grm-9nxj.80) |
 | Who calls an unresolved pointer jump (`JML [dp]` thunk) and how each caller builds the pointer | `banktest/bankprobe/PointerThunkCallerProbe.java` (same sweep; `GRM_SITES`, `GRM_BACK`, `GRM_BODY=1`) |
 | Which SNES ROMs dispatch through 3-byte (lo, hi, bank) long-pointer tables | `recon/snes/long_dispatch_scan.py --list <roms>` (list from `banktest/py/snes-sweep-list.py`) |
@@ -126,6 +128,12 @@ Real-ROM tier detail: `banktest/realrom/README.md`; testing strategy: `docs/test
 - `ab-test.sh` - real-ROM A/B of two commits or toolchains, one worktree per side, dump-vs-dump
   diff; `--probe <Probe.java>` also diffs a probe's output (same probe copy on every side).
 - `realrom-bisect.sh` - `git bisect run` over one real-ROM row's pass/fail against its golden (grm-c9d.12)
+- `ildiff.py` - compares which function owns each instruction in two `InstructionListDump` runs, and
+  groups `OrphanCodeProbe` output; grm-2a2a.
+- `realrom-scope.sh` - changed paths to real-ROM sets; normally reached as `realrom-test.sh scope`.
+- `fixtures/mk*.py` make the synthetic fixtures, `verify/*.java` hold their pass criteria, and
+  `setup/*.java`, `dump/*.java` are the scripts the runners put before and after analysis: each is
+  named by its row in `run-banktest.sh` or a manifest, and described in its own header.
 - `probediff.py` - extracts a probe's lines from headless logs and diffs two runs per key,
   order-insensitive, per tag; grm-2a2a.7.
 - `snes-rom-sweep.sh` - run ONE postScript over the SNES collection (survey aid, no golden);
@@ -163,7 +171,7 @@ Run with `REALROM_EXTRA_POSTSCRIPT=<Name>.java bash tools/banktest/realrom-test.
 - Apple IIgs system calls: `SystemCallArgProbe` (declared against decompiled arguments and results, `grm-1.10.49`).
 - No-return: `NoReturnProbe`, `NoReturnEvidenceProbe`, `NoReturnFlagCensus`,
   `DispatchRepairProbe`.
-- 65816: `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`, `LongRefMissProbe`,
+- 65816: `NoWrapMeasure` (16-bit accesses under each `GRM_NOWRAP` setting), `DpCensusProbe`, `DpLossProbe`, `DbrCensusProbe`, `DecimalCensusProbe`, `LongRefMissProbe`,
   `W65816ConflictProbe`, `W65816TableDump`, `W65816WidthDump`, `RtiTargetProbe`,
   `FlowEndProbe` (any CPU; where decoded flow stops), `SeedEntriesProbe` (any CPU; instruction
   count before/after seeding given entries), `PointerThunkCallerProbe`.
@@ -197,6 +205,12 @@ Detail and worked examples: `recon/README.md`.
   (the carry picks the table; `$100` apart = one 9-bit table), with a dispatch flag (`grm-hf5h.19`).
 - `farcall_shadow_scan.py` - byte-shape scan for a far-call entry `STA shadow / JSR helper /
   JMP (P)` whose straight-line helper reads the shadow and writes the mapper (`grm-gipk.40`).
+- `jt_claim_diff.py` - which analyzer ended up with each switch that Jump Table Bound bounded in a
+  baseline run (`grm-949h.11`).
+- `nosites_classify.py` - joins unlabelled switch sites with `IndexBackChainProbe` chains and
+  sorts them by shape (`grm-gipk.29`).
+- `c64/BootRunSurvey.java` - runs the C64 boot of every disk image given, with the KERNAL and BASIC
+  ROMs, and reports where each one stops.
 - `slottrace_summary.py` - per-row table of why each save-slot proof abandoned (unknown-bank call /
   nested, other census guard, walk), from `GRM_SLOT_TRACE=all` logs (`grm-mej.36`).
 - `offset_label_classify.py` - classify offset-label switch sites by where the index comes from.
@@ -242,7 +256,10 @@ Detail: `ghidra-mcp/README.md`.
 
 - `build.sh` - MinGW `decompile.exe` build (git bash). `apply75ey.py` - base patch set.
   `apply-hf5h11.py`, `apply-hf5h11-c13.py`, `apply-hf5h20.py`, `apply-hf5h21.py` - stacked
-  candidate patches. `apply-hf5h31.py`, `apply-9nxj44.py` and `apply-949h11.py` - experimental, not
+  candidate patches. `build-candidate.sh` - builds a candidate from an ordered list of apply
+  scripts; its header says which scripts make each candidate: `apply-w2rm.py`, `apply-hf5h36.py`,
+  `apply-hf5h34.py`, `apply-hf5h35.py`, `apply-hf5h39.py`, `apply-hf5h19.py`, `apply-hf5h40.py`.
+  `apply-hf5h31.py`, `apply-9nxj44.py` and `apply-949h11.py` - experimental, not
   installed. `apply-w2sn.py` - values returned on the stack (candidate 26, `grm-w2sn`).
 - `datatests/` - our decompiler datatests, in the upstream format: run `decomp_test_dbg -path <dir>
   datatests` (WSL; copy the files and strip CR first).

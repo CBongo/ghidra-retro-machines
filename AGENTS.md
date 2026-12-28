@@ -306,6 +306,9 @@ Two agents in one session have each written their own scratchpad disassembler, a
 script broke because it parsed the other's opcode table out of a file that was later
 overwritten.
 
+**To see inside an analyzer, use or add a permanent `GRM_*_TRACE` switch**, never a print you will
+revert: `docs/testing.md` "Trace switches" lists them and gives the rules (`grm-2a2a.6`).
+
 **Keep one-offs unless they truly have no possible future value** (owner, 2026-11-08). A scanner,
 a cross-bank comparator or a cell-writer finder written for one bead is usually the next bead's
 starting point, and the scratchpad does not survive the session. Move it into `tools/` (corpus

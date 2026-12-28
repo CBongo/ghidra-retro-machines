@@ -72,6 +72,7 @@ import retromachines.dataflow.HelperDiscovery.HelperModel;
 
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerLog;
+import retromachines.support.TraceSites;
 import retromachines.banking.strategy.BankStrategyRegistry;
 import retromachines.banking.strategy.BankSwitchStrategy;
 import retromachines.cbm.C64BankingAnalyzer;
@@ -139,6 +140,12 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 	 * 33-row real-ROM corpus produced ONE retraction in total -- without risking a wall of text.
 	 */
 	private static final int RETRACTION_LOG_LIMIT = 10;
+
+	/**
+	 * {@code GRM_BANK_STATE_TRACE} (bead grm-2a2a.6): the instructions whose final tracked bank
+	 * state is printed, one {@code BST } line each. See {@link #traceStates}.
+	 */
+	private static final TraceSites STATE_TRACE = TraceSites.fromEnv("GRM_BANK_STATE_TRACE");
 
 	/**
 	 * Modification stamp of the last <em>completed</em> {@link #added} run per program
@@ -636,6 +643,9 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 		}
 		recordInterruptDefault(program, interruptDefault, monitor);
 		BoardModel board = parsedBoard.withInterruptDefault(interruptDefault);
+		if (STATE_TRACE.enabled()) {
+			traceStates(program, flow);
+		}
 		DataflowResult finalFlow = flow;
 		BankMirrors finalMirrors = mirrors;
 		for (Map.Entry<Address, BankState> entry : flow.stateIn().entrySet()) {
@@ -1480,6 +1490,48 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 			alreadyWarned.add(addr);
 		}
 		return marked == BankAnnotationAdapter.Marked.WARNED ? 1 : 0;
+	}
+
+	/**
+	 * Prints the final state of each traced instruction: the bank BEFORE it runs (one
+	 * {@code known/bits} pair per forked state, in hex), and what the engine made of it when it is
+	 * a switch or a call that switches. A listed offset that the engine reached nowhere is named
+	 * too, since "not reached" and "reached with nothing known" have different causes.
+	 */
+	private static void traceStates(Program program, DataflowResult flow) {
+		Set<Long> missing = new java.util.TreeSet<>(STATE_TRACE.offsets());
+		for (Address addr : new java.util.TreeSet<>(flow.stateIn().keySet())) {
+			if (!STATE_TRACE.contains(addr)) {
+				continue;
+			}
+			missing.remove(addr.getOffset());
+			missing.remove(addr.getOffset() & 0xffff);
+			StringBuilder line = new StringBuilder("BST " + addr + " in=");
+			for (BankState s : flow.statesAt(addr)) {
+				line.append(stateText(s)).append(' ');
+			}
+			SwitchResult sw = flow.switchResults().get(addr);
+			if (sw != null) {
+				line.append("switch=").append(stateText(sw.effect())).append(" stop=")
+						.append(sw.stop()).append(' ');
+			}
+			CallSwitch call = flow.callSwitches().get(addr);
+			if (call != null) {
+				line.append("call=").append(call.helperName()).append(" effect=")
+						.append(stateText(call.effect())).append(" after=")
+						.append(stateText(call.stateAfter())).append(" argResolved=")
+						.append(call.argumentResolved()).append(' ');
+			}
+			System.out.println(line.append(program.getListing().getInstructionAt(addr)));
+		}
+		for (long offset : missing) {
+			System.out.println("BST " + Long.toHexString(offset) + " not reached");
+		}
+	}
+
+	private static String stateText(BankState s) {
+		return s == null ? "none"
+				: Integer.toHexString(s.knownMask()) + "/" + Integer.toHexString(s.bits());
 	}
 
 	/**

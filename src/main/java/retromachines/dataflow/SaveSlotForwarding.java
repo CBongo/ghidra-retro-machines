@@ -64,6 +64,7 @@ import static retromachines.dataflow.StoredValueScanner.stopped;
 import retromachines.banking.strategy.BankSwitchStrategy;
 import retromachines.banking.MechanismState;
 import retromachines.flow.MosOperands;
+import retromachines.support.TraceSites;
 /**
  * RAM save-slot forwarding across calls and joins, and the callee-closure writer census it
  * rests on (bead grm-zsxz increment Z2). Moved out of {@link StoredValueScanner} (bead
@@ -140,7 +141,7 @@ final class SaveSlotForwarding {
 		final Set<Address> visited = new HashSet<>();
 		final Map<Address, SlotResult> memo = new HashMap<>();
 		final Set<Address> inProgress = new HashSet<>();
-		/** Whether this proof's load is named by {@link #TRACE_LOADS}. */
+		/** Whether this proof's load is named by {@link #TRACE}. */
 		boolean trace;
 		/** Whether a top-level crossed call was admitted on {@link Hooks#baseImageRunsAt}: the
 		 *  proof then depends on bank state and is not memoized (bead grm-mej.35). */
@@ -162,28 +163,7 @@ final class SaveSlotForwarding {
 	 * (grm-mej.36: count abandons by guard across a tier). Off (empty) by default; read-only
 	 * either way.
 	 */
-	private static final String TRACE_SPEC = System.getenv("GRM_SLOT_TRACE");
-
-	private static final boolean TRACE_ALL =
-		TRACE_SPEC != null && TRACE_SPEC.trim().equalsIgnoreCase("all");
-
-	private static final Set<Long> TRACE_LOADS = TRACE_ALL ? Set.of() : parseTrace(TRACE_SPEC);
-
-	private static Set<Long> parseTrace(String spec) {
-		Set<Long> out = new HashSet<>();
-		if (spec != null) {
-			for (String s : spec.split("[,\\s]+")) {
-				if (!s.isBlank()) {
-					out.add(Long.parseUnsignedLong(s.trim().replaceFirst("^(0x|\\$)", ""), 16));
-				}
-			}
-		}
-		return out;
-	}
-
-	private static boolean traced(Address load) {
-		return TRACE_ALL || (!TRACE_LOADS.isEmpty() && TRACE_LOADS.contains(load.getOffset()));
-	}
+	private static final TraceSites TRACE = TraceSites.fromEnv("GRM_SLOT_TRACE");
 
 	private static void trace(String msg) {
 		System.out.println("SLOT-TRACE " + msg);
@@ -195,7 +175,7 @@ final class SaveSlotForwarding {
 	 * that relied on a named {@link StoredValueScanner.SlotAssumption} (bead grm-mej.37).
 	 */
 	static void traceLocalCrossing(Instruction from, Instruction call, Address cell) {
-		if (TRACE_ALL) {
+		if (TRACE.all()) {
 			trace("local-forward from " + from.getMinAddress() + " crossed call " +
 				call.getMinAddress() + " for cell " + cell + " under an assumption");
 		}
@@ -280,7 +260,7 @@ final class SaveSlotForwarding {
 			return null;
 		}
 		SlotProof proof = saveSlotProof(program, load, cell, hooks, env);
-		boolean trace = traced(load.getMinAddress());
+		boolean trace = TRACE.contains(load.getMinAddress());
 		if (trace) {
 			trace("load " + load.getMinAddress() + " cell " + cell + " env " + env.entryAddr() +
 				": store=" + proof.store() + " via=" + proof.via());
@@ -341,7 +321,7 @@ final class SaveSlotForwarding {
 	private static Scan saveHelperArms(Program program, Instruction load, Instruction store,
 			char storeReg, Address cell, SlotProof proof, int aAcc, int oAcc, int mask,
 			int innerMask, Hooks hooks, Budget budget, int depth) {
-		boolean trace = traced(load.getMinAddress());
+		boolean trace = TRACE.contains(load.getMinAddress());
 		if (aAcc != 0xFF || oAcc != 0x00) {
 			return declined(trace, "accumulators not identity");
 		}
@@ -404,7 +384,7 @@ final class SaveSlotForwarding {
 			return cached;
 		}
 		SlotSearch ctx = new SlotSearch();
-		ctx.trace = traced(load.getMinAddress());
+		ctx.trace = TRACE.contains(load.getMinAddress());
 		SlotProof proof;
 		try {
 			proof = solveSlot(program, program.getListing(), env, hooks, memo, ctx, cell,
@@ -778,7 +758,7 @@ final class SaveSlotForwarding {
 		return new CensusResult(true, assumed);
 	}
 
-	/** DIRTY, after printing where and why when {@code trace} (see {@link #TRACE_LOADS}). */
+	/** DIRTY, after printing where and why when {@code trace} (see {@link #TRACE}). */
 	private static CensusResult dirty(boolean trace, Address at, String why, Object detail) {
 		if (trace) {
 			trace("    census dirty at " + at + ": " + why + (detail == null ? "" : detail));

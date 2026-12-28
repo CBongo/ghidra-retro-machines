@@ -209,7 +209,8 @@ final class Spc700VectorHarnessSupport {
 		int decodeBoundary = 0;
 		TreeSet<String> mismatchedFields = new TreeSet<>();
 		for (VectorCase raw : cases) {
-			CaseResult result = runner.run(adapt(raw));
+			VectorCase adapted = adapt(raw);
+			CaseResult result = runner.run(adapted);
 			if (result.decodeBoundary()) {
 				// A harness artifact (see VectorRunner#isDecodeBoundaryCase), not a semantic
 				// verdict -- excluded from both the numerator and denominator below, and counted
@@ -221,6 +222,7 @@ final class Spc700VectorHarnessSupport {
 				passed++;
 			}
 			else {
+				VectorHarnessCommon.traceFailure(opcodeHex, adapted, result);
 				for (String mismatch : result.mismatches()) {
 					mismatchedFields.add(VectorHarnessCommon.fieldNameOf(mismatch));
 				}

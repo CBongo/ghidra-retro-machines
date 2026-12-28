@@ -32,6 +32,7 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.FlowType;
 
+import retromachines.support.TraceSites;
 import retromachines.w65816.dispatch.W65816FarCall;
 
 /**
@@ -81,23 +82,10 @@ public final class W65816WidthEffects {
 	 * with M and X there), every call whose callee summary made a flag unknown, and every
 	 * {@code PLP} with no {@code PHP} on its path -- so a mixed exit is attributed to its paths.
 	 */
-	private static final Set<Long> TRACE = traceEntries();
-
-	private static Set<Long> traceEntries() {
-		String spec = System.getenv("GRM_WIDTHFX_TRACE");
-		Set<Long> s = new HashSet<>();
-		if (spec != null) {
-			for (String t : spec.split(",")) {
-				if (!t.isBlank()) {
-					s.add(Long.parseLong(t.trim(), 16));
-				}
-			}
-		}
-		return s;
-	}
+	private static final TraceSites TRACE = TraceSites.fromEnv("GRM_WIDTHFX_TRACE");
 
 	private static void trace(Address entry, Address at, String what, int m, int x) {
-		if (TRACE.contains(entry.getOffset())) {
+		if (TRACE.contains(entry)) {
 			System.out.println("WIDTHFX " + entry + " " + what + " at " + at + ": m=" + m + " x=" + x);
 		}
 	}

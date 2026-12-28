@@ -527,6 +527,7 @@ final class W65816VectorHarnessSupport {
 				passed++;
 			}
 			else {
+				VectorHarnessCommon.traceFailure(rowKey, adapted, result);
 				for (String mismatch : result.mismatches()) {
 					mismatchedFields.add(VectorHarnessCommon.fieldNameOf(mismatch));
 				}

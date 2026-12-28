@@ -843,6 +843,31 @@ used to grow without bound (1.7 GB / 218 run dirs measured). Now:
 - `bash tools/banktest/clean.sh [--dry-run]` reports sizes and wipes all of the above (the stamp
   and `build/ghidra-home` survive). Use `--dry-run` first.
 
+## Trace switches (`grm-2a2a.6`)
+
+When you need to see inside an analyzer, look for a trace switch before adding a print, and if none
+answers the question, add one and **commit it**. Temporary prints were written, used once and
+reverted on five beads, twice for the same question.
+
+| Variable | Prints | From |
+|---|---|---|
+| `GRM_BANK_STATE_TRACE` = sites | `BST `: the final bank state before each site, and what the engine made of a switch or a switching call there; names a site it never reached | `BoardBankAnalyzer` |
+| `GRM_SLOT_TRACE` = sites of save-slot loads | `SLOT-TRACE `: why a save-slot proof declined | `SaveSlotForwarding` |
+| `GRM_HAR_CALL_TRACE=1` | `GRM_HAR_CALL`, `GRM_HLW_CALL`, in application.log | `HelperArgumentRecovery` |
+| `GRM_DP_SUMMARY_TRACE` = sites (call targets) | `DPS `: each direct-page call summary, and why it failed | `W65816DirectPageAnalyzer` |
+| `GRM_DP_ALIGN_TRACE=1` | each direct-page writer the page-alignment proof fails at | `W65816DirectPageAnalyzer` |
+| `GRM_WIDTHFX_TRACE` = sites (routine entries) | `WIDTHFX `: every exit of a width summary, and what made a flag unknown | `W65816WidthEffects` |
+| `GRM_RETPROOF_TRACE=1`, `GRM_FARCALL_TRACE=1`, `GRM_NOWRAP_TRACE=1` | why the return proof, the far-call continuation or the no-wrap re-decode gave up | the class with the matching name |
+| `GRM_VECTOR_TRACE` = baseline row keys | `VEC `: the first 5 failing cases of each row, whole (needs `--rerun`, Gradle does not see the variable) | the 6502, SPC700 and 65816 vector harnesses |
+
+*Sites* are `all`, or hex offsets such as `e01a,$b0d1,3d2b9`; an offset up to `$FFFF` matches in every
+bank. Set `REALROM_WORK_DIR=<dir>` on a `realrom-test.sh` run to keep the `<id>.log` files that hold
+the lines; a passing run deletes them otherwise.
+
+Rules for a new switch: name it `GRM_<WHAT>_TRACE`; read a list of sites with
+`retromachines.support.TraceSites.fromEnv`; start every line with one fixed tag, so that `grep` and
+`probediff.py` can use it; change nothing in the program; cost one test when off; add a row here.
+
 ## When to add which
 
 - **Pure function, no `Program`/`Instruction`** (mask algebra, descriptor parsing, string

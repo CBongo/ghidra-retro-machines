@@ -59,6 +59,7 @@ import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.support.AnalyzerLog;
+import retromachines.support.TraceSites;
 import retromachines.dataflow.CpuRegs;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.flow.MosOperands;
@@ -139,38 +140,8 @@ import retromachines.w65816.dispatch.W65816NoReturnProof;
  */
 public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 
-	/** {@code GRM_DP_SUMMARY_TRACE}: null (off), or the hex offsets to trace; empty set = all. */
-	private static final Set<Long> TRACE = parseTrace(System.getenv("GRM_DP_SUMMARY_TRACE"));
-
-	private static Set<Long> parseTrace(String v) {
-		if (v == null || v.isBlank()) {
-			return null;
-		}
-		Set<Long> out = new HashSet<>();
-		if (v.trim().equalsIgnoreCase("all")) {
-			return out;
-		}
-		for (String p : v.split(",")) {
-			try {
-				out.add(Long.parseLong(p.trim().replace("$", "").replace("0x", ""), 16));
-			}
-			catch (NumberFormatException e) {
-				// ignore a malformed item
-			}
-		}
-		return out;
-	}
-
-	private static boolean traced(Address a) {
-		if (TRACE == null) {
-			return false;
-		}
-		if (TRACE.isEmpty()) {
-			return true;
-		}
-		long o = a.getOffset();
-		return TRACE.contains(o) || TRACE.contains(o & 0xffff);
-	}
+	/** {@code GRM_DP_SUMMARY_TRACE}: the call targets whose summary judgements are printed. */
+	private static final TraceSites TRACE = TraceSites.fromEnv("GRM_DP_SUMMARY_TRACE");
 
 	private static final String NAME = "65816 Direct Page";
 	private static final String DESCRIPTION =
@@ -1186,7 +1157,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		private Map<Address, State> walk(Address start, Function f, State entry, boolean summary,
 				boolean loose) {
 			Set<String> outerNotes = notes;
-			notes = TRACE == null ? null : new LinkedHashSet<>();
+			notes = TRACE.enabled() ? new LinkedHashSet<>() : null;
 			try {
 				return walkBody(start, f, entry, summary, loose);
 			}
@@ -1315,7 +1286,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			}
 			int te = exitDp(fl[0]);
 			Set<String> kinds = exitKinds.get(fl[0]);
-			if (traced(ins.getAddress())) {
+			if (TRACE.contains(ins.getAddress())) {
 				System.out.println("DPS   pushedCall? " + ins.getAddress() + " to " + fl[0] +
 					" kinds=" + kinds + " stack=" + stk);
 			}
@@ -1336,7 +1307,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			int b = rtl ? bank.value : (int) ((fl[0].getOffset() >> 16) & 0xff);
 			long ret = (long) b << 16 | ((word.value + 1) & 0xffff);
 			Address cont = ins.getAddress().getAddressSpace().getAddress(ret);
-			if (traced(ins.getAddress())) {
+			if (TRACE.contains(ins.getAddress())) {
 				System.out.println("DPS   pushedCall " + ins.getAddress() + " cont=" + cont +
 					" ins=" + program.getListing().getInstructionAt(cont));
 			}
@@ -1792,11 +1763,11 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 				int v = exitAssume.getOrDefault(target, ENTRY_DP);
 				exitLeaned.add(target);
 				recHits++;
-				if (TRACE != null) {
+				if (TRACE.enabled()) {
 					String m = "recursion: " + target + " in progress, assumed " + dpName(v) +
 						", chain=" + exitInProgress;
 					recLog.add(m);
-					if (traced(target)) {
+					if (TRACE.contains(target)) {
 						System.out.println("DPS exitDp " + target + " = " + dpName(v) + ": " + m);
 					}
 				}
@@ -2043,7 +2014,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 			// No function at the target (a tail call into shared code Ghidra made no function of):
 			// walk from the target with no body; see inline.
 			Function callee = program.getFunctionManager().getFunctionAt(target);
-			boolean tr = traced(target);
+			boolean tr = TRACE.contains(target);
 			int hits0 = recHits;
 			int log0 = recLog.size();
 			int d = UNKNOWN;
@@ -2298,7 +2269,7 @@ public class W65816DirectPageAnalyzer extends AbstractAnalyzer {
 		/** Whether a call to {@code target} leaves DP alone, as far as its code visibly shows. */
 		private boolean preserves(Address target) {
 			boolean r = preserves(target, new HashSet<>(), new HashSet<>());
-			if (traced(target)) {
+			if (TRACE.contains(target)) {
 				System.out.println("DPS preserves " + target + " = " + r);
 			}
 			return r;

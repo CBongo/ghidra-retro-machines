@@ -19,7 +19,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.model.lang.Language;
@@ -92,6 +94,32 @@ final class VectorHarnessCommon {
 		String head = mismatch.split(" ", 2)[0];
 		int dot = head.indexOf('.');
 		return dot < 0 ? head : head.substring(0, dot);
+	}
+
+	/**
+	 * {@code GRM_VECTOR_TRACE} (bead grm-2a2a.6): {@code all}, or baseline row keys separated by
+	 * commas ({@code e1,E1.E}; case does not matter). The first {@link #TRACED_CASES} failing cases
+	 * of each such row are printed as {@code VEC } lines, with the whole case. Gradle does not see
+	 * the variable, so give the test task {@code --rerun}.
+	 */
+	private static final Set<String> TRACED_ROWS = tracedRows(System.getenv("GRM_VECTOR_TRACE"));
+	private static final int TRACED_CASES = 5;
+	private static final Map<String, Integer> TRACED = new HashMap<>();
+
+	private static Set<String> tracedRows(String spec) {
+		return spec == null || spec.isBlank() ? Set.of()
+				: Set.of(spec.strip().toLowerCase(Locale.ROOT).split("[,\\s]+"));
+	}
+
+	/** Prints a failing case of a row that {@code GRM_VECTOR_TRACE} names. */
+	static void traceFailure(String rowKey, VectorCase c, VectorRunner.CaseResult result) {
+		if (TRACED_ROWS.isEmpty() || !(TRACED_ROWS.contains("all") ||
+			TRACED_ROWS.contains(rowKey.toLowerCase(Locale.ROOT)))) {
+			return;
+		}
+		if (TRACED.merge(rowKey, 1, Integer::sum) <= TRACED_CASES) {
+			System.out.println("VEC " + rowKey + " " + result.mismatches() + " " + c);
+		}
 	}
 
 	/** Every {@code *.json} file directly under {@code dir}, sorted by name. */
