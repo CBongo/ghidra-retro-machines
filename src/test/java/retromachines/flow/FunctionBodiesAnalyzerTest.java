@@ -26,10 +26,13 @@ import org.junit.Test;
 
 import ghidra.app.cmd.function.CreateFunctionCmd;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.FunctionManager;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceManager;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
@@ -37,7 +40,7 @@ import retromachines.spc700.SpcProgramMaterializer;
 import retromachines.support.AbstractProgramTest;
 import retromachines.ti99.Tms9900LanguageTest;
 
-/** Code that is in no function (beads grm-1.12.38, grm-1.12.42, grm-th0u and grm-oz3m). */
+/** Code that is in no function (beads grm-1.12.38, grm-1.12.42, grm-th0u, grm-oz3m and grm-x4bg). */
 public class FunctionBodiesAnalyzerTest extends AbstractProgramTest {
 
 	@Before
@@ -127,6 +130,48 @@ public class FunctionBodiesAnalyzerTest extends AbstractProgramTest {
 		analyze();
 		assertEquals(new AddressSet(addr(0x32d), addr(0x336)), f.getBody());
 		assertEquals(new AddressSet(addr(0x337), addr(0x339)), next.getBody());
+	}
+
+	/**
+	 * River City Ransom, W8000_B10::800c, and Deadly Towers, fc27: a jump into another bank makes
+	 * a function there, and so does a switch with a case there. Code that other code runs into
+	 * stays alone.
+	 */
+	@Test
+	public void aJumpFromAnotherBank() throws Exception {
+		builder.dispose();
+		builder = newBuilder("Nes", "6502:LE:16:nmos");
+		program = builder.getProgram();
+		builder.createMemory("fixed", "0xc000", 0x1000);
+		builder.createOverlayMemory("B1", "0x8000", 0x1000);
+		builder.setBytes("0xc000", "4c 00 80 6c 00 00");
+		builder.disassemble("0xc000", 6);
+		for (String at : new String[] { "B1::8000", "B1::8010", "B1::8020" }) {
+			builder.setBytes(at, "ea ea 60"); // NOP ; NOP ; RTS
+			builder.disassemble(at, 3);
+		}
+		Address jumped = builder.addr("B1::8000");
+		Address inside = builder.addr("B1::8011");
+		Address theCase = builder.addr("B1::8020");
+		inTx(program, "references", () -> {
+			ReferenceManager refs = program.getReferenceManager();
+			refs.removeAllReferencesFrom(addr(0xc000));
+			refs.addMemoryReference(addr(0xc000), jumped, RefType.UNCONDITIONAL_JUMP,
+				SourceType.ANALYSIS, 0);
+			refs.addMemoryReference(addr(0xc000), inside, RefType.UNCONDITIONAL_JUMP,
+				SourceType.ANALYSIS, 0);
+			refs.addMemoryReference(addr(0xc003), theCase, RefType.COMPUTED_JUMP, SourceType.ANALYSIS,
+				Reference.MNEMONIC);
+		});
+		Function f = function(0xc000, 0xc005);
+		analyze();
+		FunctionManager functions = program.getFunctionManager();
+		assertEquals(new AddressSet(jumped, jumped.add(2)),
+			functions.getFunctionAt(jumped).getBody());
+		assertNull(functions.getFunctionContaining(inside));
+		assertEquals(new AddressSet(theCase, theCase.add(2)),
+			functions.getFunctionAt(theCase).getBody());
+		assertEquals(new AddressSet(addr(0xc000), addr(0xc005)), f.getBody());
 	}
 
 	/** Frogger >750A: B *R12 with one known target, and code behind it. */

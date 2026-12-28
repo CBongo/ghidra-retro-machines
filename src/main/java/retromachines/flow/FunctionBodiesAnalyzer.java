@@ -33,6 +33,7 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionManager;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -44,8 +45,8 @@ import retromachines.w65816.W65816WidthEffects;
 
 /**
  * Gives code that is in no function to the function that jumps to it, and makes a function of code that
- * a computed call leads to (beads grm-1.12.37, grm-1.12.38, grm-1.12.42, grm-th0u and grm-oz3m). Never takes code from
- * another function.
+ * a computed call or a jump from another bank leads to. Never takes code from another function. (Beads
+ * grm-1.12.37, grm-1.12.38, grm-1.12.42, grm-th0u, grm-oz3m and grm-x4bg.)
  * <p>
  * Ghidra leaves such code in several ways: a function is made before the flow is known, or a new
  * function shares code with one that starts after it. Then {@code CreateFunctionCmd} takes all code between
@@ -106,6 +107,10 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			if (step == 0) {
+				step = createAtJumpsFromOtherBanks(program, free, monitor);
+				made += step;
+			}
+			if (step == 0) {
 				AddressSet done = new AddressSet();
 				all.removeAll(free);
 				all.forEach(i -> done.add(i.getMinAddress(), i.getMaxAddress()));
@@ -117,6 +122,44 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 				return true;
 			}
 		}
+	}
+
+	/**
+	 * Makes a function of code that only a jump from another bank leads to (grm-x4bg). It cannot be
+	 * a part of the function that jumps: a body stays in one address space, and the decompiler
+	 * cannot follow a jump into another one. Stock Shared Return Calls then makes the jump a tail call.
+	 *
+	 * @return the number of new functions
+	 */
+	private static int createAtJumpsFromOtherBanks(Program program, Set<Instruction> free,
+			TaskMonitor monitor) throws CancelledException {
+		int made = 0;
+		for (Instruction i : free) {
+			monitor.checkCancelled();
+			Address at = i.getAddress();
+			if (i.getFallFrom() == null && isJumpTargetFromOtherBank(program, at) &&
+				program.getFunctionManager().getFunctionContaining(at) == null &&
+				FunctionCreator.create(program, at, monitor)) {
+				made++;
+			}
+		}
+		return made;
+	}
+
+	private static boolean isJumpTargetFromOtherBank(Program program, Address at) {
+		for (Reference r : program.getReferenceManager().getReferencesTo(at)) {
+			RefType type = r.getReferenceType();
+			// Also the cases of a switch: few of them share code (Castlevania III, Deadly Towers).
+			if (type.isJump() && type.isUnConditional() && !isSameBank(r) &&
+				program.getFunctionManager().getFunctionContaining(r.getFromAddress()) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isSameBank(Reference r) {
+		return r.getFromAddress().getAddressSpace().equals(r.getToAddress().getAddressSpace());
 	}
 
 	private static Set<Instruction> codeInNoFunction(Program program, TaskMonitor monitor)
@@ -144,7 +187,7 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 		return false;
 	}
 
-	/** The function that jumps to {@code i} or runs into it, or null. */
+	/** The function in the same bank that jumps to {@code i} or runs into it, or null. */
 	private static Function jumpsTo(Program program, Instruction i) {
 		FunctionManager functions = program.getFunctionManager();
 		if (i.getFallFrom() != null) {
@@ -154,8 +197,10 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		for (Reference r : program.getReferenceManager().getReferencesTo(i.getAddress())) {
-			Function f =
-				r.getReferenceType().isJump() ? functions.getFunctionContaining(r.getFromAddress()) : null;
+			// A body stays in one address space, so a function in another bank cannot take the code.
+			Function f = r.getReferenceType().isJump() && isSameBank(r)
+					? functions.getFunctionContaining(r.getFromAddress())
+					: null;
 			if (f != null) {
 				return f;
 			}

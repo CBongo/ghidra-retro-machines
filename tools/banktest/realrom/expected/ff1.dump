@@ -28,12 +28,13 @@ REALROM count blocks.overlay 15
 REALROM count refs.intoOverlay.retargeted 49
 REALROM count refs.intoOverlay.intraOverlay 1832
 REALROM count instrs.inOverlay 7508
-REALROM count bankComments 79
+REALROM count bankComments 80
 REALROM count warnings 10
 REALROM count notes 18
 REALROM count symbols 143
 REALROM count jumptable.wordArrays 5
 REALROM count jumptable.planarArrays 0
+REALROM sample.bankcomment 99b5 bank -> mirroring=2,prg_mode=3,prg_bank=12 via FUN_f284 [switch-value flow]
 REALROM sample.bankcomment c02c bank -> mirroring=2,prg_mode=3,prg_bank=0 via FUN_fe1a [switch-value flow]
 REALROM sample.bankcomment c069 bank -> mirroring=2,prg_mode=3,prg_bank=14 via FUN_fe1a [switch-value flow]
 REALROM sample.bankcomment c071 bank -> mirroring=2,prg_mode=3,prg_bank=14 via FUN_fe1a [switch-value flow]

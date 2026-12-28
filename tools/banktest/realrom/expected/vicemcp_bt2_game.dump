@@ -98,7 +98,7 @@ REALROM plate CIA2: TA=0A20 (latch 1010) TB=0809 (latch 0809) CRA=01 CRB=08 IER=
 REALROM plate $DD00&3=3: VIC bank $0000
 REALROM plate VIC-II: $D011=3B $D016=D0 $D018=18
 REALROM count instructions 1083
-REALROM count functions 87
-REALROM count symbols 102
+REALROM count functions 90
+REALROM count symbols 105
 REALROM count bookmarks.error 5
 === REALROM END ===
