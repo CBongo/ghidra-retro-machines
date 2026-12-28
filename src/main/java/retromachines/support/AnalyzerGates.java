@@ -43,11 +43,6 @@ public final class AnalyzerGates {
 			PROCESSORS.contains(program.getLanguage().getProcessor().toString());
 	}
 
-	/** True for SPC700 programs, the SNES's sound CPU. */
-	public static boolean isSpc700(Program program) {
-		return "SPC700".equals(program.getLanguage().getProcessor().toString());
-	}
-
 	/** True for TMS9900 programs, the TI-99/4A's CPU. */
 	public static boolean isTms9900(Program program) {
 		return "TMS9900".equals(program.getLanguage().getProcessor().toString());

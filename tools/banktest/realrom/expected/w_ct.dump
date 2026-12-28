@@ -3,7 +3,7 @@ REALROM program w_ct.sfc
 REALROM sha256 06d1c2b06b716052c5596aaa0c2e5632a027fee1a9a28439e509f813c30829a9
 REALROM language 65816:LE:24:retro
 REALROM instrs 88764
-REALROM functions 2110
+REALROM functions 2113
 REALROM ctx E0M0X0 17233
 REALROM ctx E0M0X1 2439
 REALROM ctx E0M1X0 62504
@@ -32,7 +32,7 @@ REALROM vector EMU_ABORT 00ffff code=no function=false
 REALROM vector EMU_NMI 00ffff code=no function=false
 REALROM vector EMU_RESET 00ff00 code=yes ctx=E1M1X1 function=true
 REALROM vector EMU_IRQBRK 00ffff code=no function=false
-REALROM calls direct=3810 decodedTarget=3807 widthDisagree=103 distinctTargets=27
+REALROM calls direct=3811 decodedTarget=3808 widthDisagree=103 distinctTargets=27
 REALROM calls.disagree c0418d E0M1X0 -> fdc000 E0M1X1
 REALROM calls.disagree c047e9 E0M1X1 -> c0e12a E0M1X0
 REALROM calls.disagree c08aac E0M1X1 -> c09ad3 E0M1X0
@@ -77,8 +77,8 @@ REALROM calls.disagree.truncated 40 of 103
 REALROM widtheffect callees=1188 needsM=740 needsX=535
 REALROM widtheffect exitM preserves=453 sets0=15 sets1=430 mixedOrNone=290
 REALROM widtheffect exitX preserves=895 sets0=66 sets1=17 mixedOrNone=210
-REALROM widthconflict sites=3807 entry=0 entryTargets=0 return=0 returnTargets=0
-REALROM exitwidth functions=2109 returnsAtOtherWidth=38
+REALROM widthconflict sites=3808 entry=0 entryTargets=0 return=0 returnTargets=0
+REALROM exitwidth functions=2112 returnsAtOtherWidth=38
 REALROM exitwidth c01e9a entry=M0X0 exits=M1X0
 REALROM exitwidth c01ec7 entry=M0X0 exits=M1X0
 REALROM exitwidth c01ee0 entry=M0X0 exits=M1X0
@@ -122,7 +122,7 @@ REALROM computed JMP (!$0xn) sites=3 withTargets=0
 REALROM computed JMP (!$0xn,X) sites=17 withTargets=17
 REALROM computed JSR (!$0xn,X) sites=63 withTargets=62
 REALROM plp sites=76 paired=73 ambiguous=1 unpaired=2 stale=0
-REALROM dp operands=15811 known=12517 withRef=12583 knownWithRef=12517
+REALROM dp operands=15811 known=12517 withRef=12591 knownWithRef=12517
 REALROM dp writer PLD sites=117 knownAfter=77
 REALROM dp writer TCD sites=66 knownAfter=62
 REALROM dp value 0000=5710
@@ -141,6 +141,6 @@ REALROM dp value 1e00=329
 REALROM dp value 2100=421
 REALROM dp value 4200=32
 REALROM dp value 4300=48
-REALROM dp entry assumedPastUnknown=287 conflict=10
+REALROM dp entry assumedPastUnknown=286 conflict=10
 REALROM long operands=4149 withRef=4149
 === REALROM END ===

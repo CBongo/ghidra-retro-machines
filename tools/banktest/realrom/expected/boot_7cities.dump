@@ -93,11 +93,11 @@ REALROM plate CIA1: TA=0059 (latch 4295) TB=FFFF (latch 0000) CRA=01 CRB=08 IER=
 REALROM plate CIA2: TA=FFFF (latch 0000) TB=FFFF (latch 0000) CRA=08 CRB=08 IER=00
 REALROM plate $DD00&3=3: VIC bank $0000
 REALROM plate VIC-II: $D011=1B $D016=08 $D018=14
-REALROM stage 02b8 LAB_02b8 stage 1: LOAD "*", went on at $02B8
+REALROM stage 02b8 FUN_02b8 stage 1: LOAD "*", went on at $02B8
 REALROM stage 02d0 - stage 2: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 1000 entry stage 3: entered code the program wrote at $0400-$9FFF, went on at $1000
 REALROM count instructions 4016
-REALROM count functions 224
-REALROM count symbols 294
+REALROM count functions 239
+REALROM count symbols 309
 REALROM count bookmarks.error 21
 === REALROM END ===

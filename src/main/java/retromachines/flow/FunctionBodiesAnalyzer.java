@@ -40,10 +40,11 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 import retromachines.support.FunctionCreator;
+import retromachines.w65816.W65816WidthEffects;
 
 /**
  * Gives code that is in no function to the function that jumps to it, and makes a function of code that
- * a computed call leads to (beads grm-1.12.37, grm-1.12.38, grm-1.12.42 and grm-th0u). Never takes code from
+ * a computed call leads to (beads grm-1.12.37, grm-1.12.38, grm-1.12.42, grm-th0u and grm-oz3m). Never takes code from
  * another function.
  * <p>
  * Ghidra leaves such code in several ways: a function is made before the flow is known, or a new
@@ -71,7 +72,8 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		return AnalyzerGates.isTms9900(program) || AnalyzerGates.isSpc700(program);
+		return AnalyzerGates.isTms9900(program) || AnalyzerGates.is6502OrSpc700(program) ||
+			W65816WidthEffects.applies(program);
 	}
 
 	@Override

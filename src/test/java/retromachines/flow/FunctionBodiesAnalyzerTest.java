@@ -37,7 +37,7 @@ import retromachines.spc700.SpcProgramMaterializer;
 import retromachines.support.AbstractProgramTest;
 import retromachines.ti99.Tms9900LanguageTest;
 
-/** Code that is in no function (beads grm-1.12.38, grm-1.12.42 and grm-th0u). */
+/** Code that is in no function (beads grm-1.12.38, grm-1.12.42, grm-th0u and grm-oz3m). */
 public class FunctionBodiesAnalyzerTest extends AbstractProgramTest {
 
 	@Before
@@ -106,6 +106,27 @@ public class FunctionBodiesAnalyzerTest extends AbstractProgramTest {
 		assertTrue(f.getBody().contains(addr(0x110)));
 		assertEquals(new AddressSet(addr(0x100), addr(0x101)),
 			program.getFunctionManager().getFunctionAt(addr(0x100)).getBody());
+	}
+
+	/**
+	 * Wizards and Warriors, 032d: a bank switch routine in RAM whose body was its first instruction
+	 * only, so the STX that sets the bank again at the end was not seen. Another routine follows it.
+	 */
+	@Test
+	public void aFunctionThatWasCutAfterItsFirstInstruction() throws Exception {
+		builder.dispose();
+		builder = newBuilder("Nes", "6502:LE:16:nmos");
+		program = builder.getProgram();
+		builder.createMemory("ram", "0x0", 0x1000);
+		// STA $8000 ; DEX ; BNE 0330 ; STX $8000 ; RTS
+		code(0x32d, "8d 00 80 ca d0 fd 8e 00 80 60");
+		code(0x337, "a5 00 60"); // LDA $00 ; RTS
+		Function f = function(0x32d, 0x32f);
+		Function next = function(0x337, 0x339);
+		assertTrue(new FunctionBodiesAnalyzer().canAnalyze(program));
+		analyze();
+		assertEquals(new AddressSet(addr(0x32d), addr(0x336)), f.getBody());
+		assertEquals(new AddressSet(addr(0x337), addr(0x339)), next.getBody());
 	}
 
 	/** Frogger >750A: B *R12 with one known target, and code behind it. */

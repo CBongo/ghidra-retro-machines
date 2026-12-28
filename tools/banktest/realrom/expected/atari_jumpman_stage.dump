@@ -38,7 +38,7 @@ REALROM block STACK 0100-01ff overlay=false file=false
 REALROM block ZEROPAGE 0000-00ff overlay=false file=false
 REALROM count blocks.total 31
 REALROM count instructions 2370
-REALROM count functions 140
+REALROM count functions 143
 REALROM count loaded.bytes 26882
 REALROM count loaded.undefinedBytes 21030
 REALROM count hardware.refs.D0xx 13

@@ -495,7 +495,7 @@ switch as a jump to its first case and tries to make a function there. With such
 taken out of its function: a thousand bytes of Parsec were in no function, and had lost their port comments. So the TI
 loaders turn that scan off (`TiAnalysisDefaults`), and `ContiguousFunctionJumpAnalyzer` runs in its place (`grm-q83o`).
 
-`FunctionBodiesAnalyzer` (`grm-1.12.38`; it runs on the SPC700 too, `grm-th0u`) adds code that is in no function to the function that jumps to it, and makes
+`FunctionBodiesAnalyzer` (`grm-1.12.38`; it runs on the 6502 family, 65816 and SPC700 too, `grm-th0u`, `grm-oz3m`) adds code that is in no function to the function that jumps to it, and makes
 a function of the target of a computed call. It runs after the stock constant analysis, which finds some targets only
 while the code is in no function.
 In a program that was imported before this, the option is still on, and the analyzer writes no overrides.

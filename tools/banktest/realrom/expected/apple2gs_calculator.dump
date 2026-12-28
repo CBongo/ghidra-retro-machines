@@ -48,7 +48,7 @@ REALROM block ZP_MAIN 0000-01ff overlay=false file=false
 REALROM count blocks.total 43
 REALROM count blocks.overlay 13
 REALROM count instructions 5178
-REALROM count functions 232
+REALROM count functions 238
 REALROM count loaded.bytes 14253
 REALROM count loaded.undefinedBytes 1639
 REALROM count strings 3
