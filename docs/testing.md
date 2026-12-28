@@ -858,6 +858,7 @@ reverted on five beads, twice for the same question.
 | `GRM_DP_ALIGN_TRACE=1` | each direct-page writer the page-alignment proof fails at | `W65816DirectPageAnalyzer` |
 | `GRM_WIDTHFX_TRACE` = sites (routine entries) | `WIDTHFX `: every exit of a width summary, and what made a flag unknown | `W65816WidthEffects` |
 | `GRM_RETPROOF_TRACE=1`, `GRM_FARCALL_TRACE=1`, `GRM_NOWRAP_TRACE=1` | why the return proof, the far-call continuation or the no-wrap re-decode gave up | the class with the matching name |
+| `GRM_INTERP_TRACE` = sites (dispatching jumps) | `INTERP `: each dispatch on a stream byte, reported or not, and what every handler does to the stream pointer | `BytecodeInterpreterAnalyzer` |
 | `GRM_VECTOR_TRACE` = baseline row keys | `VEC `: the first 5 failing cases of each row, whole (needs `--rerun`, Gradle does not see the variable) | the 6502, SPC700 and 65816 vector harnesses |
 
 *Sites* are `all`, or hex offsets such as `e01a,$b0d1,3d2b9`; an offset up to `$FFFF` matches in every

@@ -30,6 +30,7 @@ REALROM sample.bankcomment a128 bank -> mirroring=0,prg_mode=0,prg_bank=0 via FU
 REALROM sample.bankcomment a130 bank -> mirroring=1,prg_mode=0,prg_bank=0 via FUN_ff89 [switch-value flow]
 REALROM sample.bankcomment ff85 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffea bank -> mirroring=0,prg_mode=3,prg_bank=0 via FUN_ff83 [switch-value flow]
+REALROM sample.interpreter c632 bytecode interpreter: table c635, stream pointer $d2, 10 opcodes; goto: 01 02 05 (grm-ljnv)
 REALROM sample.warn f8ce [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_ff89 whose bank argument could not be recovered at this call site
 REALROM sample.note 80de [CopyLoopAnalyzer] copy-shaped loop RAM:80f0 -> RAM:0200 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 9376 [CopyLoopAnalyzer] copy-shaped loop RAM:ff77 -> RAM:021c (12 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.

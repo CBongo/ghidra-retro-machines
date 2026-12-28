@@ -36,6 +36,7 @@ REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment cbcc bank -> 1 (prg_bank=1)
 REALROM sample.bankcomment cc7c bank -> 1 (prg_bank=1)
 REALROM sample.bankcomment d15d bank -> 1 (prg_bank=1)
+REALROM sample.interpreter ca0d bytecode interpreter: table PRG_LO_B8::81c2, stream pointer $d8, 45 opcodes; goto: 03 11 12 1c 1d 1f (grm-ljnv)
 REALROM sample.ref 8001 -> PRG_LO_B10::8d5f UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8001 -> PRG_LO_B11::8013 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8001 -> PRG_LO_B12::8028 UNCONDITIONAL_JUMP primary=true

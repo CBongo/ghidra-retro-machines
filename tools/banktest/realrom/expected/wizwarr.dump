@@ -100,6 +100,7 @@ REALROM sample.bankcomment ff8d bank -> 0 (bank=0)
 REALROM sample.bankcomment ff9e bank -> 0 (bank=0)
 REALROM sample.bankcomment ffb9 bank -> 0 (bank=0)
 REALROM sample.bankcomment ffbc bank -> 0 (bank=0) via FUN_804d
+REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $c1, 11 opcodes; goto: 01 05 (grm-ljnv)
 REALROM sample.ref 8000 -> PRG_ALL_B1::80d4 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B2::860b UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B3::8c79 UNCONDITIONAL_CALL primary=true

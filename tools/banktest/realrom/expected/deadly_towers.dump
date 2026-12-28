@@ -206,6 +206,7 @@ REALROM sample.bankcomment fd42 bank -> 3 (bank=3) via FUN_PRG_ALL_B2__fc3f
 REALROM sample.bankcomment fd42 bank -> 3 (bank=3) via FUN_fc3f
 REALROM sample.bankcomment fd47 bank -> 0 (bank=0) via FUN_PRG_ALL_B2__fc2a
 REALROM sample.bankcomment fd47 bank -> 2 (bank=2) via FUN_PRG_ALL_B3__fc2a
+REALROM sample.interpreter ca51 bytecode interpreter: table PRG_ALL_B2::cab4, stream pointer $28, 12 slots; goto: 05 0b (grm-ljnv)
 REALROM sample.ref 805d -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8062 -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8067 -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true

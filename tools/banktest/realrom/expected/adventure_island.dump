@@ -22,6 +22,7 @@ REALROM sample.bankcomment 8049 bank -> 0 (chr_bank=0) via FUN_b817
 REALROM sample.bankcomment 8e8e bank -> 0? (chr_bank=0) via FUN_929e [known: chr_bank.1=0; assumed from initial: chr_bank.0]
 REALROM sample.bankcomment 9438 bank -> 0? (chr_bank=0) [known: chr_bank.1=0; assumed from initial: chr_bank.0]
 REALROM sample.bankcomment 94b5 bank -> 0? (chr_bank=0) [known: chr_bank.1=0; assumed from initial: chr_bank.0]
+REALROM sample.interpreter c95c bytecode interpreter: table c95d, stream pointer $ad indexed, 14 opcodes; goto: f6 (grm-ljnv)
 REALROM sample.warn b81a [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.note 8965 [CopyLoopAnalyzer] copy-shaped loop RAM:8943 -> RAM:0694 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.symbol 8000 RESET IMPORTED primary=true

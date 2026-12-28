@@ -282,6 +282,7 @@ REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),b
 REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=0,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=0,bank_5116.2=0,bank_5116.3=0,bank_5116.4=0,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
+REALROM sample.interpreter e52a bytecode interpreter: table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; goto: d5 d6 d7 d8 d9 (grm-ljnv)
 REALROM sample.ref 8003 -> W8000_M3_B28::800a CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> W8000_M3_B28::800c UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 800c -> W8000_M3_B28::80ec UNCONDITIONAL_CALL primary=true

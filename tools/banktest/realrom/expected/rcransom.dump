@@ -141,6 +141,7 @@ REALROM sample.bankcomment ff31 bank -> select=6,prg_mode=0,r6=0,r7=1? [known: s
 REALROM sample.bankcomment ff36 bank -> select=6,prg_mode=0,r6=0,r7=1? [known: select.0=0,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
 REALROM sample.bankcomment ff3d bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
 REALROM sample.bankcomment ff42 bank -> select=7,prg_mode=0,r6=0,r7=1? [known: select.0=1,select.1=1,select.2=1,prg_mode=0; assumed from initial: r6.0,r6.1,r6.2,r6.3,r6.4,r6.5,r7.0,r7.1,r7.2,r7.3,r7.4,r7.5] [switch-value flow]
+REALROM sample.interpreter 82b3 bytecode interpreter: table W8000_B10::82b6 (high bytes at W8000_B10::82d1), stream pointer $00, 27 slots; goto: 0e 0f 10 11 (grm-ljnv)
 REALROM sample.ref 8000 -> W8000_B10::8020 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B2::9c00 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B4::8018 UNCONDITIONAL_JUMP primary=true

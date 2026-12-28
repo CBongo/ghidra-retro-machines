@@ -141,6 +141,7 @@ REALROM sample.bankcomment f24c bank -> 5 (bank=5) via FUN_d131
 REALROM sample.bankcomment f2e9 bank -> 5 (bank=5) via FUN_d131
 REALROM sample.bankcomment f6fa bank -> 5 (bank=5) via FUN_c3b3
 REALROM sample.bankcomment fa2b bank -> 5 (bank=5) via FUN_c3b3
+REALROM sample.interpreter 9576 bytecode interpreter: table PRG_LO_B4::95d1, stream pointer $f0, 7 opcodes; goto: 04 (grm-ljnv)
 REALROM sample.ref 9000 -> PRG_LO_B4::923f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 9005 -> PRG_LO_B4::900a CONDITIONAL_JUMP primary=true
 REALROM sample.ref 9007 -> PRG_LO_B4::912a UNCONDITIONAL_JUMP primary=true

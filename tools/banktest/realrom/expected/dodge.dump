@@ -59,6 +59,7 @@ REALROM sample.bankcomment fbdd bank -> mirroring=0,prg_mode=3,prg_bank=3? via F
 REALROM sample.bankcomment fbee bank -> mirroring=0,prg_mode=3,prg_bank=3? via FUN_ff08 [known: prg_mode.0=1,prg_mode.1=1,prg_bank.0=1,prg_bank.1=1,prg_bank.2=0,prg_bank.3=0,prg_bank.4=0; assumed from initial: mirroring.0,mirroring.1] [switch-value flow]
 REALROM sample.bankcomment ff97 bank -> mirroring=2,prg_mode=3,prg_bank=0 via FUN_fe96 [switch-value flow]
 REALROM sample.bankcomment ffe8 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
+REALROM sample.interpreter 8251 bytecode interpreter: table 8254 (high bytes at 826e), stream pointer $61, 26 slots; goto: 0e 0f 10 11 (grm-ljnv)
 REALROM sample.ref 8000 -> W8000_B1::8030 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B3::8030 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B4::8e12 UNCONDITIONAL_JUMP primary=true
