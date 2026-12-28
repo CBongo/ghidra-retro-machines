@@ -13,6 +13,7 @@ For a plain disassembly use `tools/banktest/py/dis6502.py`.
 
 | Tool | Bead | What it does |
 |---|---|---|
+| `interpscan.py` | grm-ljnv | Finds embedded bytecode interpreters: follows each byte read through a pointer until it selects a jump, then runs the handlers to classify them (goto, native call, save/load of the stream pointer, resume after an inline stream). About 9 in 10 hits are real; tables in a bank switched in from fixed code show no handlers. |
 | `reqscan.py` | grm-5tl.20.2 | Corpus scan (`.nes` dirs or `--rom-dir`): finds mapper-register store helpers in the fixed bank, their call-site argument kinds and the writers of the RAM cells they read. Writes a JSON (an output, do not commit). |
 | `reqrank.py` | grm-5tl.20.2 | Rankings over that JSON: `adj`, `callargs`, `readclear`, `asrc` modes ("which titles request a bank in RAM and fulfil it later"). |
 | `cellxref.py` | grm-5tl.20.1, .20.2 | `--grep CELL` readers+writers with context, `--writers CELL` writers only, `--summary CELL` writers grouped by the source of the stored value with the next call after each (the class A vs D test in `docs/bank-source-idioms.md`), `--calls ADDR` JSR sites, across every bank of one ROM. |
