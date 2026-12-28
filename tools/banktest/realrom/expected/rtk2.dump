@@ -261,20 +261,50 @@ REALROM block WE000_M3_B8 e000-ffff overlay=true
 REALROM block WE000_M3_B9 e000-ffff overlay=true
 REALROM count blocks.total 257
 REALROM count blocks.overlay 244
-REALROM count refs.intoOverlay.retargeted 0
-REALROM count refs.intoOverlay.intraOverlay 0
-REALROM count instrs.inOverlay 0
-REALROM count bankComments 3
+REALROM count refs.intoOverlay.retargeted 2
+REALROM count refs.intoOverlay.intraOverlay 170
+REALROM count instrs.inOverlay 610
+REALROM count bankComments 5
 REALROM count warnings 1
-REALROM count notes 1
+REALROM count notes 3
 REALROM count symbols 18
 REALROM count jumptable.wordArrays 0
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment f569 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=126 (wraps to 30),bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=1,bank_5116.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.bankcomment f579 bank -> prg_mode=3,bank_5114=96 (wraps to 0),bank_5115=0,bank_5116=0,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=1,bank_5114.6=1; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.bankcomment f581 bank -> prg_mode=3,bank_5114=0,bank_5115=97 (wraps to 1),bank_5116=0,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.4=0,bank_5115.5=1,bank_5115.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment fea4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=0,bank_5117=31? via FUN_f99e [known: bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1; assumed from initial: prg_mode.0,prg_mode.1,bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=0,bank_5117=31? via FUN_f99e [known: bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=1,bank_5115.3=1,bank_5115.4=1,bank_5115.5=1,bank_5115.6=1; assumed from initial: prg_mode.0,prg_mode.1,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.ref 8000 -> WA000_M3_B29::a401 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8003 -> W8000_M3_B28::800a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8007 -> W8000_M3_B28::800c UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 800c -> W8000_M3_B28::80ec UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8013 -> W8000_M3_B28::800c CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8018 -> W8000_M3_B28::801f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 801c -> W8000_M3_B28::8021 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8021 -> W8000_M3_B28::81bd UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8028 -> W8000_M3_B28::8021 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802d -> W8000_M3_B28::8037 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802f -> W8000_M3_B28::804b UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 803a -> W8000_M3_B28::8044 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 803c -> W8000_M3_B28::809b UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8044 -> W8000_M3_B28::8565 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8047 -> W8000_M3_B28::85be UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8057 -> W8000_M3_B28::809a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8091 -> W8000_M3_B28::83c0 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8098 -> W8000_M3_B28::805b CONDITIONAL_JUMP primary=true
+REALROM sample.ref 809e -> W8000_M3_B28::80eb CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80a6 -> W8000_M3_B28::80eb CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80e0 -> W8000_M3_B28::83c0 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 80e9 -> W8000_M3_B28::80aa CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80f9 -> W8000_M3_B28::810f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8106 -> W8000_M3_B28::810a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 810d -> W8000_M3_B28::8147 CONDITIONAL_JUMP primary=true
+REALROM sample.ref.truncated 25 of 172
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.note e4dd [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000c (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note feb8 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fea7 from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at feaf -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
+REALROM sample.note febe [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fe9c from write-through bank shadow 070d -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at fea4 -- the save/restore idiom. The bank after this call is whatever 070d held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_fe9c (nothing switches between its entry and the read), so it is the shadow as the caller left it: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
 REALROM sample.symbol f500 RESET IMPORTED primary=true
 REALROM sample.symbol f671 NMI IMPORTED primary=true
 REALROM sample.symbol ff66 IRQ IMPORTED primary=true

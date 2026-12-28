@@ -852,6 +852,15 @@ public interface BankSwitchStrategy extends ExtensionPoint {
 	}
 
 	/**
+	 * What a write of {@code written} to the register at {@code offset} does to this mechanism's
+	 * field, or null when that write does not switch it or its effect depends on more than the byte
+	 * and the address (bead grm-4u74). Asked for a store whose address its caller chooses.
+	 */
+	default MechanismState depositWrittenByte(long offset, PartialByte written) {
+		return null;
+	}
+
+	/**
 	 * Whether ONE recognized write always replaces the whole field of this mechanism (bead
 	 * grm-s91l), so that the last write before a return decides the bank after the call. False,
 	 * the default, for a mechanism that takes several writes to commit a value (serial-shift) or

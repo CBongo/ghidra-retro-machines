@@ -2061,7 +2061,8 @@ public final class HelperDiscovery {
 	public record HelperModel(Function function, Address entry, BankState constState,
 			Character argReg, int effectMask, int lsb, BankSwitchStrategy strategy,
 			Address switchSite, Address firstSite, Relay relay, List<Address> sites,
-			Address restoreCell, boolean restoreSkippable, List<HelperModel> chain) {
+			Address restoreCell, boolean restoreSkippable, List<HelperModel> chain,
+			SlotHelpers.SlotStore slot) {
 
 		/**
 		 * Normalizes {@code sites} to an immutable ascending list, defaulting a null or empty
@@ -2146,7 +2147,7 @@ public final class HelperDiscovery {
 				Address firstSite, Relay relay, List<Address> sites, Address restoreCell,
 				boolean restoreSkippable) {
 			this(function, entry, constState, argReg, effectMask, lsb, strategy, switchSite,
-				firstSite, relay, sites, restoreCell, restoreSkippable, null);
+				firstSite, relay, sites, restoreCell, restoreSkippable, null, null);
 		}
 
 		/**
@@ -2163,7 +2164,18 @@ public final class HelperDiscovery {
 			sites.addAll(second.sites());
 			return new HelperModel(wrapper, wrapper.getEntryPoint(), null, null,
 				first.effectMask() | second.effectMask(), 0, null, null, null, null, sites, null,
-				false, List.of(first, second));
+				false, List.of(first, second), null);
+		}
+
+		/**
+		 * A helper whose caller chooses the bank register as well as the bank (bead grm-4u74). Like
+		 * {@link #composite}, it has no single strategy or argument register: {@code slot} holds
+		 * what a call needs, and {@link SlotHelpers#callEffect} answers it.
+		 */
+		static HelperModel slotHelper(Function function, int effectMask,
+				SlotHelpers.SlotStore slot) {
+			return new HelperModel(function, function.getEntryPoint(), null, null, effectMask, 0,
+				null, null, null, null, null, null, false, null, slot);
 		}
 
 		/**

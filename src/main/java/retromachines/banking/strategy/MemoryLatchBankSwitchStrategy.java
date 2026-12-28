@@ -554,6 +554,13 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 		return SwitchOutcome.of(scan.value(), scan.stop(), scan.readBack());
 	}
 
+	/** A bus-conflict board declines: its effect also depends on the ROM byte at the address. */
+	@Override
+	public MechanismState depositWrittenByte(long offset, PartialByte written) {
+		return !busConflict && offset >= rangeStart && offset <= rangeEnd && matchesDecode(offset)
+				? fieldFromStoredByte(written) : null;
+	}
+
 	/** Classifies an unresolved latch write encountered inside a helper body. */
 	@Override
 	public ValueStop classifyHelperBodyGap(Program program, Instruction switchSite,

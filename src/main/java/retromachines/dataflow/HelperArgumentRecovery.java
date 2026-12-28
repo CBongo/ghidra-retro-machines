@@ -254,7 +254,7 @@ public final class HelperArgumentRecovery {
 	 * consultations so {@link #recoverCallArgument} can tell whether a sub-computation used the
 	 * oracle and must therefore not be memoized.
 	 */
-	private static final class OracleHooks implements StoredValueScanner.Hooks {
+	static final class OracleHooks implements StoredValueScanner.Hooks {
 
 		private final StoredValueScanner.Hooks base;
 		private final StateOracle oracle;
@@ -418,6 +418,10 @@ public final class HelperArgumentRecovery {
 			// recoverPerSiteWithoutArgReg builds `full` with no restoreCell and no readBack, so
 			// keeping them is the same as the null this used to pass.
 			return full.withOwnedMask(full.ownedMask() & ~fieldOnly).withResolved(true);
+		}
+		if (helper.slot() != null) {
+			return SlotHelpers.callEffect(program, callInstr, helper, callSiteIn, path, oracle,
+				crossBlockMemo);
 		}
 		Character reg = helper.argReg();
 		if (helper.recoversPerSiteWithoutArgReg()) {

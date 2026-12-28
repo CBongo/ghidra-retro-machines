@@ -2137,6 +2137,9 @@ public final class BankDataflowEngine {
 		RE_DERIVED_IN_HELPER;
 
 		public static ArgumentSought of(HelperModel helper) {
+			if (helper.slot() != null) {
+				return SOUGHT;
+			}
 			if (helper.argReg() == null && !helper.recoversPerSiteWithoutArgReg()) {
 				return NO_ARGUMENT_REGISTER;
 			}

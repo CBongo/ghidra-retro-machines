@@ -141,6 +141,18 @@ public class ShadowBitsProgramTest extends AbstractProgramTest {
 	}
 
 	/**
+	 * An indexed store with an unknown index counts as a writer of the two bytes after its base
+	 * (bead grm-4u74: STA $070C,X writes the shadow $070D), and of nothing further on.
+	 */
+	@Test
+	public void anUnknownIndexReachesTwoBytesPastTheBase() throws Exception {
+		builder.setBytes("0x8000", "a9 0e 8d 0e 07 8d 0f 07 60", true); // $070E = $070F = #$0E
+		builder.setBytes("0x8010", "9d 0c 07 60", true); // STA $070C,X
+		assertNull(fixed(0x070E));
+		assertKnown(0xFF, 0x0E, fixed(0x070F));
+	}
+
+	/**
 	 * Store-shaped bytes naming the cell outside every disassembled instruction (code the census
 	 * cannot see -- ff1's undisassembled {@code fb00 STX $99}) decline inference.
 	 */

@@ -1646,8 +1646,10 @@ public final class StoredValueScanner {
 	 * How far FORWARD of its base an unknown-index store is still counted as writing a save
 	 * slot ({@link SlotAssumption#FAR_INDEXED_STORES_DO_NOT_WRITE_SLOT}, bead grm-mej.37). Owner
 	 * ruling: start at 0 (only a store based ON the slot) and grow it when a miss is observed.
+	 * Now 2 (grm-4u74): Romance of the Three Kingdoms II's bank helper does {@code STA $070C,X}
+	 * with X = 1 or 2, which writes the bank shadows {@code $070D} and {@code $070E}.
 	 */
-	static final long INDEXED_SLOT_REACH = 0;
+	static final long INDEXED_SLOT_REACH = 2;
 
 	/**
 	 * How {@code instr} relates to the save slot {@code cell} (bead grm-zsxz increment Z2) -- the

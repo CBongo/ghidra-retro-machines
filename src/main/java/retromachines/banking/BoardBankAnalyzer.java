@@ -86,6 +86,7 @@ import retromachines.dataflow.HelperDiscovery;
 import retromachines.dispatch.InlineJumpTableDispatch;
 import retromachines.dispatch.InlineJumpTableDispatchAnalyzer;
 import retromachines.flow.InterruptExitDefault;
+import retromachines.dataflow.SlotHelpers;
 import retromachines.dataflow.StoredValueScanner;
 import retromachines.dispatch.SwitchSiteHints;
 /**
@@ -482,7 +483,10 @@ public abstract class BoardBankAnalyzer extends AbstractAnalyzer {
 		// warning once dataflow (below) confirms they did not resolve some other way.
 		SecondTierResult secondTier =
 			findSecondTierHelpers(program, callEdgeHelpers, flow.switchResults());
-		Map<Function, HelperModel> helpers = secondTier.helpers();
+		// bead grm-4u74: helpers whose caller also chooses the bank register. Last, so that no
+		// wrapper search above has to understand a model with two arguments.
+		Map<Function, HelperModel> helpers = SlotHelpers.withSlotHelpers(program,
+			secondTier.helpers(), mechanisms, flow.switchResults().keySet());
 		reportHelpers(program, helpers.keySet());
 
 		// --- Bank mirrors (grm-mej.2): the addresses that mirror the LIVE bank, derived from

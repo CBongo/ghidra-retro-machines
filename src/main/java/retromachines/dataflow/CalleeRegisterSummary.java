@@ -288,6 +288,30 @@ final class CalleeRegisterSummary {
 		return new Runner(program, memo).summarizeEntry(entry).summary;
 	}
 
+	/**
+	 * For each of {@code A}, {@code X} and {@code Y} that holds one of the caller's registers
+	 * when {@code site} runs: which one (bead grm-4u74). Empty when the routine at {@code entry}
+	 * cannot be summarized or does not reach {@code site}.
+	 */
+	static synchronized Map<Character, Character> entryRegistersAt(Program program, Address entry,
+			Address site, Memo memo) {
+		Runner r = new Runner(program, memo);
+		try {
+			r.run(entry);
+		}
+		catch (Abandon a) {
+			return Map.of();
+		}
+		St at = r.in.get(site);
+		Map<Character, Character> held = new HashMap<>();
+		for (int i = 0; at != null && i < 3; i++) {
+			if (at.regs[i].k() == K.ENTRY) {
+				held.put(REG_NAMES[i].charAt(0), REG_NAMES[(int) at.regs[i].a()].charAt(0));
+			}
+		}
+		return held;
+	}
+
 	// ------------------------------------------------------------------
 	// Lattice
 	// ------------------------------------------------------------------
