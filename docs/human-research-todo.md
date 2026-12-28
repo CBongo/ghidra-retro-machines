@@ -69,6 +69,19 @@ Each is minutes of work and settles something specific. Highest value per unit e
     opening; a guessed signature either never fires or fires on the wrong code. The PETSCII text
     rule does not wait on this.
 
+- [ ] **Blaster Master (U): is `$D3` always the area's own bank, 4 or 6?** (`grm-lrdv` P3, asked
+  2026-12-28). You already answered (2026-09-07) that `$DB` is the live bank and that `e9b8`/`e9cf`
+  save it in `$D3`. This is about the other four places that switch to the bank in `$D3`, with no
+  save in the same routine: `cc68`, `df0a`, `e302` and `f024` (all in the fixed bank).
+  Besides those saves, the only writes found store 0 (`c251`; `e692`, called once, from `c32e`,
+  with A = 0) or 4/6 (`c9ba`: 6 when `$14` bit 3 is set, otherwise 4).
+  1. When `e9bb` or `e9d5` copies `$DB` into `$D3`, can `$DB` be anything but 0, 4 or 6? In an
+     emulator: break on writes to `$D3` with any other value, then play through a side-view area,
+     an overhead area, a door between them, and the pause screen.
+  2. If yes: which value, and does it reach one of the four places above?
+  - **Why it matters:** if it is always 4 or 6, those four calls have a known pair of banks and can
+    be worked on; if not, they stay unknown and the bead closes.
+
 - [ ] **Review a few NES decompiles with inferred parameters and returns** (`grm-etbh` E2, P3,
   asked 2026-12-15; landed in `22c78d3d` on 2026-11-21). `ParamReturnAnalyzer` now writes
   caller-confirmed register parameters (`inA`/`inX`/`inY`) and an A/X/Y or carry (`bool`) return
@@ -112,7 +125,8 @@ change what the numbers mean:
 
 *No titles queued. rtk2 closed out 2026-09-07, dragonpower and shenlong 2026-08-15 (see the
 Answered table), and contra, cv2, tmnt, wizwarr, blmaster, smb2, rcransom and smb3 before them.
-Pick further candidates from `grm-8iy`.*
+`grm-8iy` closed 2026-12-28; pick further candidates
+from the bank warnings in the NES goldens, with `tools/recon/bankwarn_defuse.py`.*
 
 ---
 
