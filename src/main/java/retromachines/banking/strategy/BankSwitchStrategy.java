@@ -852,6 +852,18 @@ public interface BankSwitchStrategy extends ExtensionPoint {
 	}
 
 	/**
+	 * Whether ONE recognized write always replaces the whole field of this mechanism (bead
+	 * grm-s91l), so that the last write before a return decides the bank after the call. False,
+	 * the default, for a mechanism that takes several writes to commit a value (serial-shift) or
+	 * has several fields (select-data).
+	 *
+	 * @return whether each write commits the whole field by itself
+	 */
+	default boolean eachWriteCommitsWholeField() {
+		return false;
+	}
+
+	/**
 	 * The positioned mask of the tracked bank field that a mechanism write at {@code site}
 	 * commits a BANK VALUE into, decided from what the helper's own body establishes (never the
 	 * caller's state) -- bead grm-mej.9's per-site field check for a save/restore helper that is

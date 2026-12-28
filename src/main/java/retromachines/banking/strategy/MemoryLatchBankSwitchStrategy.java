@@ -1245,4 +1245,10 @@ public class MemoryLatchBankSwitchStrategy extends AbstractRangeBankSwitchStrate
 		}
 		return value;
 	}
+
+	/** A store to the latch replaces its whole field. */
+	@Override
+	public boolean eachWriteCommitsWholeField() {
+		return true;
+	}
 }

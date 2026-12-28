@@ -192,4 +192,10 @@ public class RegisterWriteBankSwitchStrategy implements BankSwitchStrategy {
 		return atEntry.stop() == ValueStop.HELPER_ARGUMENT ? ValueStop.HELPER_ARGUMENT
 				: ValueStop.ANALYZER_LIMIT;
 	}
+
+	/** A store to the latch replaces its whole field. */
+	@Override
+	public boolean eachWriteCommitsWholeField() {
+		return true;
+	}
 }

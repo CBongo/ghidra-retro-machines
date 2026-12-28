@@ -1002,6 +1002,14 @@ public final class StoredValueScanner {
 			// additionally consume several more steps from this same budget in one go.
 			i++;
 
+			// grm-s91l: a BNE that fell through into cur pins the register it tested, whatever is
+			// further back. State-free, so neither inState nor stateBlind matters here.
+			Integer pinned = valueWhenBneFallsThrough(program, prev, cur, reg, env);
+			if (pinned != null) {
+				return stopped(aAcc, oAcc, mask, PartialByte.fullyKnown(pinned),
+					BankSwitchStrategy.ValueStop.ANALYZER_LIMIT);
+			}
+
 			if (stateBlind && (MosOperands.isAndOnAccumulator(prev) ||
 				MosOperands.isOrOnAccumulator(prev) || MosOperands.loadsInto(prev, reg))
 					&& !MosOperands.isImmediate(prev)) {
@@ -1799,6 +1807,56 @@ public final class StoredValueScanner {
 		return LoopIdioms.countedLoopIndexRange(program, instr,
 			p -> constantRegisterValue(program, p, reg, Hooks.INERT, RegisterEnv.NONE,
 				new Budget(MAX_RESOLVE_STEPS)));
+	}
+
+	/**
+	 * The value {@code reg} must have when {@code branch} is a {@code BNE} that fell through into
+	 * {@code next} (bead grm-s91l), or null when the branch says nothing about it. Not taken means
+	 * Z was set, so the register whose value last set Z is 0, and one last compared with a constant
+	 * is that constant ({@code INX / CPX #6 / BNE} leaves 6). This is what the exit of a
+	 * {@code DEX / BNE} loop leaves: Wizards &amp; Warriors' {@code FUN_032d} copies X bytes that
+	 * way and then stores X, always 0, to its bank register. No loop has to be recognized and no
+	 * entry value found, because the fact is about the branch alone.
+	 * <p>
+	 * The setter is found as {@link #knownBranchOutcome} finds it. {@code branch} may also be the
+	 * predecessor of {@code next} on its TAKEN side, when {@code env} names it as an arm; that side
+	 * pins nothing.
+	 */
+	private static Integer valueWhenBneFallsThrough(Program program, Instruction branch,
+			Instruction next, char reg, RegisterEnv env) {
+		if (!MosOperands.isBne(branch) || !FlowEdges.fallsInto(branch, next)) {
+			return null;
+		}
+		for (Address target : branch.getFlows()) {
+			if (target.equals(next.getMinAddress())) {
+				return null; // both sides lead to next
+			}
+		}
+		Listing listing = program.getListing();
+		Instruction after = branch;
+		for (int i = 0; i < MAX_BACKWARD_SCAN; i++) {
+			if (env.stopsAt(after.getMinAddress())) {
+				return null; // the flags come from the caller
+			}
+			Instruction prev = listing.getInstructionBefore(after.getMinAddress());
+			if (prev == null || !FlowEdges.fallsInto(prev, after) ||
+				FlowEdges.isControlFlowJoin(program, after, prev) || prev.getFlowType().isCall()) {
+				return null;
+			}
+			if (MosOperands.spareRegistersAndZn(prev)) {
+				after = prev;
+				continue;
+			}
+			char tested = Character.toUpperCase(reg);
+			if (MosOperands.comparesRegister(prev, tested)) {
+				return MosOperands.comparedImmediate(prev, tested);
+			}
+			return MosOperands.znSetterRegister(prev) == tested &&
+				binaryModeFlags(program, prev, prev.getMnemonicString().toUpperCase(Locale.ROOT))
+						? 0
+						: null;
+		}
+		return null;
 	}
 
 	/** Most instructions a DEX/BEQ wait loop may span for {@link #decBeqExitValue}. */
@@ -2700,6 +2758,12 @@ public final class StoredValueScanner {
 			Instruction prev = pathPredecessor(program, listing, cur, env);
 			if (prev == null) {
 				return null;
+			}
+			if (loc.isRegister()) {
+				Integer pinned = valueWhenBneFallsThrough(program, prev, cur, loc.register(), env);
+				if (pinned != null) {
+					return pinned;
+				}
 			}
 			// NO MECHANISM-WRITE ABORT HERE AT ALL (bead grm-4bgh.7), and note this is a
 			// stronger statement than resolveStoredValue's withdrawal above. That abort exists

@@ -21,13 +21,14 @@ REALROM count blocks.overlay 3
 REALROM count refs.intoOverlay.retargeted 30
 REALROM count refs.intoOverlay.intraOverlay 1205
 REALROM count instrs.inOverlay 5361
-REALROM count bankComments 71
-REALROM count warnings 8
+REALROM count bankComments 73
+REALROM count warnings 6
 REALROM count notes 23
 REALROM count symbols 96
 REALROM count jumptable.wordArrays 4
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment 0325 bank -> 3 (bank=3)
+REALROM sample.bankcomment 0339 bank -> 0 (bank=0)
 REALROM sample.bankcomment 0344 bank -> 2 (bank=2)
 REALROM sample.bankcomment 0602 bank -> 0 (bank=0)
 REALROM sample.bankcomment 060e bank -> 0 (bank=0)
@@ -50,6 +51,7 @@ REALROM sample.bankcomment 8ca0 bank -> 3 (bank=3) via FUN_0300
 REALROM sample.bankcomment b1c3 bank -> 0 (bank=0)
 REALROM sample.bankcomment b1cb bank -> 0 (bank=0)
 REALROM sample.bankcomment b1d0 bank -> 0 (bank=0) via FUN_860d
+REALROM sample.bankcomment b24d bank -> 0 (bank=0) via FUN_032d
 REALROM sample.bankcomment b252 bank -> 0 (bank=0)
 REALROM sample.bankcomment b258 bank -> 0 (bank=0) via FUN_8626
 REALROM sample.bankcomment b2ac bank -> 0 (bank=0) via FUN_cf81
@@ -124,8 +126,6 @@ REALROM sample.ref 801b -> PRG_ALL_B3::8b3c UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 801e -> PRG_ALL_B2::f3b4 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 801e -> PRG_ALL_B3::8b3f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref.truncated 25 of 1235
-REALROM sample.warn 0339 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
-REALROM sample.warn b24d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_032d, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn ff76 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ff76 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.warn ff76 [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)

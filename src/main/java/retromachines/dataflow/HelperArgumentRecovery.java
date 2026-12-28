@@ -446,6 +446,10 @@ public final class HelperArgumentRecovery {
 						placement.positionMask(indep.ownedMask()),
 						indep.value().knownMask() != 0, true);
 				}
+				CallEffect last = lastWriteFromHelperBody(program, helper);
+				if (last != null) {
+					return last;
+				}
 			}
 			return new CallEffect(BankState.unknown(), helper.effectMask());
 		}
@@ -997,6 +1001,71 @@ public final class HelperArgumentRecovery {
 	 */
 	record Fold(BankSwitchStrategy.HelperDeposit deposit, BankSwitchStrategy.HelperDeposit primary,
 			boolean primaryIsSwitchSite, Address primarySite) {}
+
+	/**
+	 * The effect of a helper that leaves its field at a value from its own body, whatever it wrote
+	 * before (bead grm-s91l), or null when that is not proved. For a model with no argument
+	 * register: its writes store different registers, so there is no one argument to look for, but
+	 * only the last write matters after the call. Wizards &amp; Warriors' {@code FUN_032d} stores
+	 * A, copies X bytes from that bank, then stores X, which its loop left at 0.
+	 * <p>
+	 * Needs a mechanism where each write commits the whole field, and a body that
+	 * {@link HelperLastWriters} can follow to its returns with no call, no way out that is not a
+	 * return, and a write on every path. Where several writes can be the last one, only the bits
+	 * they agree on are known.
+	 */
+	private static CallEffect lastWriteFromHelperBody(Program program, HelperModel helper) {
+		BankSwitchStrategy strategy = helper.strategy();
+		List<Address> sites = helper.sites();
+		if (!strategy.eachWriteCommitsWholeField() || helper.relay() != null ||
+			sites.size() > HelperLastWriters.MAX_SITES) {
+			return null;
+		}
+		HelperLastWriters.Cfg cfg = HelperLastWriters.build(program, helper.entry());
+		if (cfg == null || cfg.exits().isEmpty() || !cfg.calls().isEmpty() ||
+			!cfg.leaves().isEmpty()) {
+			return null;
+		}
+		int[] masks = new int[sites.size()];
+		boolean[] exact = new boolean[sites.size()];
+		java.util.Arrays.fill(masks, 1);
+		java.util.Arrays.fill(exact, true);
+		// Every write commits the whole field, so one bit stands for all of them.
+		long writers = HelperLastWriters.writersAtExits(cfg, sites, masks, exact, 1)[0];
+		if ((writers & (HelperLastWriters.ENTRY | HelperLastWriters.CALL)) != 0) {
+			return null;
+		}
+		MechanismPlacement placement = helper.placement();
+		int stateMask = placement.widthMask();
+		RegisterEnv insideOnly = RegisterEnv.entryStopOnly(helper.entry());
+		int known = stateMask;
+		Integer bits = null;
+		for (int i = 0; i < sites.size(); i++) {
+			if ((writers & (1L << (2 + i))) == 0) {
+				continue;
+			}
+			Instruction site = program.getListing().getInstructionAt(sites.get(i));
+			Character reg = site == null ? null : MosOperands.storeRegister(site);
+			if (reg == null) {
+				return null;
+			}
+			PartialByte stored = StoredValueScanner.resolveStoredValue(program, site, reg,
+				MechanismState.unknown(), argumentByteMask(program, helper, site, stateMask),
+				StoredValueScanner.Hooks.INERT, insideOnly);
+			MechanismState value = strategy.depositHelperArgument(program, site, stored,
+				MechanismState.unknown(), stateMask, insideOnly).value();
+			known &= value.knownMask();
+			if (bits != null) {
+				known &= ~(bits ^ value.bits());
+			}
+			bits = value.bits();
+		}
+		if (bits == null || known == 0) {
+			return null;
+		}
+		return new CallEffect(placement.position(new MechanismState(known, bits & known)),
+			placement.positionMask(stateMask), true, true);
+	}
 
 	/**
 	 * The caller-side half of a per-site cell recovery (bead grm-mej.27): the byte the CALLER

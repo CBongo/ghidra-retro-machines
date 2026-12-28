@@ -768,7 +768,7 @@ public final class PcodeShapes {
 	 * else null: read off the {@code INT_SUB}/{@code INT_LESS}/{@code INT_LESSEQUAL} the compare
 	 * emits, whichever operand order, so a memory operand answers null.
 	 */
-	static Long compareImmediate(Instruction instr, Register reg) {
+	public static Long compareImmediate(Instruction instr, Register reg) {
 		if (reg == null) {
 			return null;
 		}

@@ -385,6 +385,18 @@ public final class MosOperands {
 	}
 
 	/**
+	 * The byte {@code instr} compares {@code reg} ({@code 'A'}/{@code 'X'}/{@code 'Y'}) with, when
+	 * it is a compare with an immediate ({@code CPX #6}), else null.
+	 */
+	public static Integer comparedImmediate(Instruction instr, char reg) {
+		if (!comparesRegister(instr, reg)) {
+			return null;
+		}
+		Long value = PcodeShapes.compareImmediate(instr, regOf(instr, reg));
+		return value == null || value < 0 || value > 0xFF ? null : value.intValue();
+	}
+
+	/**
 	 * Whether {@code instr}'s operand is an immediate ({@code #imm}): its only operand object is a
 	 * scalar AND the instruction neither reads nor writes (non-stack) memory. The scalar test alone
 	 * also accepts a 65816 direct-page operand ({@code LDX $9f} decodes to one scalar offset from D),
