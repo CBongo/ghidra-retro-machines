@@ -1584,6 +1584,8 @@ Per element it lays a `word`, adds a DATA reference to the target (resolved in t
 when the target is in that block's range, else the base space), disassembles the target and
 creates a function there unless one exists. The hint wins over existing instructions on the table
 bytes (cleared, logged). An unresolvable block or unmapped target is logged once and skipped.
+A stated target also ends any other jump table that would run over it (`JumpTableBoundAnalyzer`, `grm-n646`),
+under a banked window too, because the hint names the target's space.
 `ExportGameDescriptor.java` carries the key verbatim, provenance included (`grm-hb6.34`).
 
 ### Annotation layer and export (bead `grm-hb6.5`)

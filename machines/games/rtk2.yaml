@@ -1,0 +1,37 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/rtk2.gmap.
+# docs/per-game-descriptors-design.md; bead grm-n646 (2026-12-28).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for a virtual machine: $E4D1 is the
+# interpreter, and JSR $E4D1 starts a bytecode routine. The bytecode calls the machine's own
+# routines (screen, sound, bank switches) by number, through $F91A:
+#
+#   F92B  LDA $50 / ASL A / TAX / LDA $F944,X / STA $68 / INX / LDA $F944,X / STA $69 / JMP ($0068)
+#
+# $F91A itself is entered only by JMP ($FFDE) in $EEE6 and $EF06, and the addresses of those two
+# appear only as operands in the bytecode, for example E9 E6 EE. No 6502 flow leads there, so the
+# analysis cannot find the table without being told. Most callers of the bank helper $F99E (bank in
+# A, register in X, grm-4u74) are entries of it.
+
+schema: 2
+
+game:
+  id: rtk2
+  title: "Romance of the Three Kingdoms 2 (U) [!]"
+  board: nes_mmc5
+  identity:
+    # PRG-slice SHA-256, copied from the "REALROM prgsha256" line of
+    # tools/banktest/realrom/expected/rtk2.dump.
+    prg_sha256: "acd5616e511edca702307de4b020293d89d36a1b095feb03b1c64bb0cce995a4"
+    # Whole-file SHA-256, copied from the rtk2 row of tools/banktest/realrom/manifest.tsv.
+    file_sha256: "f07679db2c7f74bd2b0da95d15833220631033a399cde83db05a53986adc054f"
+  provenance: "static analysis of the pinned rtk2 real-ROM row by an agent, 2026-12-28, bead grm-n646"
+
+pointer_tables:
+  # The 31 system calls. Number 0 is RESET. The table ends where the routine at $F982 begins.
+  - start: 0xF944
+    count: 31
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "read from the ROM 2026-12-28, bead grm-n646: indexed by $F92F LDA $F944,X; every
+      word is the start of a routine in WE000, and $F982, the byte after the last word, is one too"

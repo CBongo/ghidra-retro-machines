@@ -35,6 +35,7 @@ import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.pcode.HighFunction;
 import ghidra.program.model.pcode.JumpTable;
@@ -44,6 +45,7 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.util.UndefinedFunction;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.descriptor.DescriptorHints;
 import retromachines.support.AbstractBundledLanguageTest;
 /**
  * End-to-end coverage of {@link JumpTableBoundAnalyzer} against a SYNTHETIC 6502 dispatch in
@@ -209,6 +211,35 @@ public class JumpTableBoundProgramTest extends AbstractBundledLanguageTest {
 		assertEquals(6, casesWithCallIntoTable(false));
 	}
 
+	/** grm-n646: an entry point the game descriptor states ends the table as a called one does. */
+	@Test
+	public void tableEndsBeforeAStatedEntryPoint() throws Exception {
+		assertEquals(6, casesWithStatedEntryInTable(false));
+	}
+
+	/** Also under a banked window: the descriptor names the target's space, as a call does not. */
+	@Test
+	public void bankedWindowTableEndsBeforeAStatedEntryPoint() throws Exception {
+		assertEquals(6, casesWithStatedEntryInTable(true));
+	}
+
+	private int casesWithStatedEntryInTable(boolean overlayOverTable) throws Exception {
+		ProgramDB program = buildProgram(TABLE, false);
+		if (overlayOverTable) {
+			builder.createOverlayMemory("OTHER_BANK", "0x8000", 0x1000);
+		}
+		builder.setBytes("0x8300", "0c 82", false); // the stated word: $820c
+		inTx(program, "state", () -> {
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.POINTER_TABLES_PROPERTY,
+						"{\"source\":\"t\",\"tables\":[{\"start\":33536,\"count\":1,\"width\":2," +
+							"\"kind\":\"code\"}]}");
+			program.getReferenceManager().addMemoryReference(addr(0x8300), addr(0x820c),
+				RefType.DATA, SourceType.ANALYSIS, 0);
+		});
+		return casesAfterBounding(program);
+	}
+
 	/** The same call says nothing when an overlay covers the table: it may land in another bank. */
 	@Test
 	public void callIntoABankedWindowDoesNotCutABaseSpaceTable() throws Exception {
@@ -221,6 +252,10 @@ public class JumpTableBoundProgramTest extends AbstractBundledLanguageTest {
 		if (overlayOverTable) {
 			builder.createOverlayMemory("OTHER_BANK", "0x8000", 0x1000);
 		}
+		return casesAfterBounding(program);
+	}
+
+	private int casesAfterBounding(ProgramDB program) throws Exception {
 		Function function = createFunction(program, addr(0x8000));
 		inTx(program, "analyze", () -> new JumpTableBoundAnalyzer().added(program,
 			new AddressSet(function.getBody()), TaskMonitor.DUMMY, new MessageLog()));

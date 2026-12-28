@@ -135,6 +135,9 @@ import retromachines.support.FunctionCreator;
  * an unused index. They are skipped, not stops, count toward the extent and add no target; a
  * {@code $0000} anywhere later still ends the walk.
  *
+ * <p><b>An index that starts at 1</b> (grm-n646): slot 0 may be the operand of the dispatching
+ * jump, with the words right after it ({@link #slotZeroIsTheJump}). It is skipped.
+ *
  * <p><b>The table's extent</b> is not written anywhere in the code: the index is a doubled RAM
  * byte. Entries are therefore walked from the table start, interleaved low/high, and the walk
  * stops at the FIRST entry that:
@@ -218,7 +221,8 @@ import retromachines.support.FunctionCreator;
  *     (owner ruling grm-c9d.8): a bad entry before the first good one is skipped (the head), the
  *     usual stop rules end the walk at the first bad one after (the tail), and each target must
  *     decode as code ({@link InlineJumpTableDispatch#decodesAsCode}). The head skip applies to
- *     neither the interleaved form nor a stated (guarded or family) range.</li>
+ *     neither the interleaved form nor a stated (guarded or family) range. One address that fills
+ *     the unused slots of an otherwise good range is skipped too ({@link #fillsUnusedSlots}).</li>
  * <li><b>End to end</b> (grm-2m07): another site's table base is a boundary no pointer member
  *     may cover, in the walk and in the family's disjointness alike.</li>
  * <li><b>Bank table</b> (grm-gipk.36): the per-entry bank byte table of a switch helper is a
@@ -1326,6 +1330,9 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		int stride = site.stride();
+		if (!stated && !planar && stride == 2 && slotZeroIsTheJump(site)) {
+			first = 1;
+		}
 		List<Address> cols = recordColumns(listing, site, sites);
 		boolean record = !planar && stride > 2;
 		long recBase = cols.get(0).getOffset();
@@ -1441,7 +1448,7 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			if (planar && !InlineJumpTableDispatch.decodesAsCode(program, target, true)) {
 				// The extent is only an estimate, so each entry must also read as a handler
 				// (megaman2 92d5's 128th slot is $ff filler).
-				if (skipLeading) {
+				if (skipLeading || (!stated && fillsUnusedSlots(program, site, i, end, target))) {
 					continue;
 				}
 				break;
@@ -1472,6 +1479,60 @@ public class SplitDispatchTableAnalyzer extends AbstractAnalyzer {
 			slotsOut.addAll(slots);
 		}
 		return targets;
+	}
+
+	/**
+	 * Whether the table's slot 0 is the operand of the dispatching jump (bead grm-n646): the index
+	 * starts at 1, so the base is two bytes before the first word, which follows the jump. Romance
+	 * of the Three Kingdoms II: {@code $EF32 JMP ($0000)} dispatches through {@code LDA $EF33,X}.
+	 */
+	private static boolean slotZeroIsTheJump(Site site) {
+		Address jump = site.stub().getMinAddress();
+		return site.table().equals(jump.next()) && site.stub().getLength() == 3;
+	}
+
+	/**
+	 * Whether {@code trap}, which does not read as a handler, is what a planar table holds in its
+	 * unused slots rather than the sign of its end (bead grm-n646): another slot of the estimated
+	 * range {@code 0..end-1} holds it too, handlers in the table's own block follow, and nothing
+	 * else comes before the last of them. What comes after it is the tail, which the walk trims.
+	 * Romance of the Three Kingdoms II's bytecode interpreter ({@code $E52A}) has 256 opcodes:
+	 * {@code $EC52}, two {@code BRK}s, is in each unused one, and {@code $EC53} in the last.
+	 */
+	private static boolean fillsUnusedSlots(Program program, Site site, int slot, int end,
+			Address trap) {
+		Memory memory = program.getMemory();
+		MemoryBlock home = memory.getBlock(site.table());
+		int traps = 0;
+		boolean handler = false;
+		boolean tail = false;
+		for (int i = 0; i < end; i++) {
+			Address target;
+			try {
+				int lo = memory.getByte(site.table().addNoWrap(i)) & 0xff;
+				int hi = memory.getByte(site.hiTable().addNoWrap(i)) & 0xff;
+				target = trap.getAddressSpace().getAddress(lo | (hi | site.orMask()) << 8);
+			}
+			catch (Exception e) {
+				return false;
+			}
+			if (target.equals(trap)) {
+				traps++;
+			}
+			else if (i > slot) { // the walk has judged the slots before
+				if (!home.contains(target) ||
+					!InlineJumpTableDispatch.decodesAsCode(program, target, true)) {
+					tail = true;
+				}
+				else if (tail) {
+					return false;
+				}
+				else {
+					handler = true;
+				}
+			}
+		}
+		return traps > 1 && handler;
 	}
 
 	/** Column {@code col}'s target at byte offset {@code delta} from its base, or null when that

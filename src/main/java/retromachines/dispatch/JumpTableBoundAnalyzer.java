@@ -88,6 +88,7 @@ import retromachines.banking.CrossBankTable;
 import retromachines.flow.DecidedBranchAnalyzer;
 import retromachines.dataflow.IndexGuardRecovery;
 import retromachines.dataflow.LeadingShadow;
+import retromachines.descriptor.PointerTableAnalyzer;
 import retromachines.support.FunctionCreator;
 import retromachines.w65816.W65816WidthEffects;
 /**
@@ -2882,22 +2883,29 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 	 * grm-7ow3: the entry count {@link JumpTableBound#calledEntryCut} keeps for a plain word table
 	 * ({@code table} the lowest moving load table's start, one moving load table, 2-byte entries
 	 * covering the cases), or {@code -1} when the shape is not that. An address counts as called
-	 * when a primary call reference lands on it.
+	 * when a primary call reference lands on it, or when a game descriptor's {@code pointer_tables}
+	 * states it as an entry point (grm-n646: Romance of the Three Kingdoms II's 5-entry table at
+	 * {@code $FAA0} ends at system call 3, {@code $FAAA}, which nothing calls directly).
 	 *
-	 * <p>That needs an address which names one bank's bytes: a table in an overlay, or (grm-a8yg)
-	 * one in base-space memory that no overlay covers. A base-space table under a banked window is
-	 * not judged. Archon's 7-entry table at 3f5d is the flat case: the routine right after it,
-	 * 3f6b, is called from 3e2e, and without this the table was read on through it to 20 entries.
+	 * <p>A call needs an address which names one bank's bytes: a table in an overlay, or (grm-a8yg)
+	 * one in base-space memory that no overlay covers. Calls into a base-space table under a banked
+	 * window are not judged; a stated entry is, since the descriptor names its space.
+	 * Archon's 7-entry table at 3f5d is the flat case: the routine right after it, 3f6b, is called
+	 * from 3e2e, and without this the table was read on through it to 20 entries.
 	 */
 	private static int calledEntryCut(Program program, Address table,
 			List<JumpTableBound.LoadTableEntry> loadTables, List<Address> cases, int have) {
 		boolean overlay = table.getAddressSpace().isOverlaySpace();
+		Set<Address> stated = PointerTableAnalyzer.statedWords(program);
+		boolean flat = true;
 		if (!overlay) {
 			MemoryBlock block = program.getMemory().getBlock(table);
-			if (block == null || SplitDispatchTableAnalyzer.isBanked(program, block)) {
+			flat = block != null && !SplitDispatchTableAnalyzer.isBanked(program, block);
+			if (!flat && stated.isEmpty()) {
 				return -1;
 			}
 		}
+		boolean callsCount = flat;
 		int moving = 0;
 		for (JumpTableBound.LoadTableEntry lt : loadTables) {
 			if (lt.num() > 1) {
@@ -2928,8 +2936,11 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				// other banks), and an orphaned base-space function entry says nothing either
 				// (grm-z0d7.1). A base-space table gets here only where no overlay covers it, so a
 				// call from anywhere lands in its bytes.
-				if (r.getReferenceType().isCall() &&
+				if (callsCount && r.getReferenceType().isCall() &&
 					(!overlay || r.getFromAddress().getAddressSpace().equals(space))) {
+					return true;
+				}
+				if (stated.contains(r.getFromAddress())) {
 					return true;
 				}
 			}

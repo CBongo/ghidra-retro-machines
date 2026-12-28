@@ -743,6 +743,47 @@ public class SplitDispatchTableAnalyzerTest extends AbstractBundledLanguageTest 
 		assertNull(program.getListing().getInstructionAt(addr(HANDLERS[3])));
 	}
 
+	/** {@code LDA base,X / STA $00 / LDA base+1,X / STA $01 / JMP ($0000)} whose base is the JMP's
+	 *  own operand: the index starts at 1 and the words follow the jump (grm-n646, rtk2 ef32). */
+	@Test
+	public void aTableBasedOnTheJumpsOperandStartsAtSlotOne() throws Exception {
+		builder = newBuilder("Test", LANG);
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory(".text", "0x8000", 0x8000);
+		long jmp = CALLER + 12;
+		builder.setBytes(String.format("0x%x", CALLER), "a6 a9 bd " + word(jmp + 1) + " 85 00 bd " +
+			word(jmp + 2) + " 85 01 6c 00 00", true);
+		builder.setBytes(String.format("0x%x", jmp + 3), word(HANDLERS[0]) + " " +
+			word(HANDLERS[1]) + " 00 03", false);
+		builder.setBytes(String.format("0x%x", HANDLERS[0]), "60", false);
+		builder.setBytes(String.format("0x%x", HANDLERS[1]), "60", false);
+		ProgramDB program = builder.getProgram();
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1]), computedTargets(program, jmp));
+	}
+
+	/** One address in every unused slot ({@code $9300}, BRK) is skipped, and a different bad entry
+	 *  after the last handler is the tail (grm-n646, the rtk2 opcode table). */
+	@Test
+	public void aTrapInTheUnusedSlotsOfAPlanarTableIsSkipped() throws Exception {
+		ProgramDB program = buildPlanar("00 00 10 00 20 01", "92 93 92 93 92 93", 6, false);
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1], HANDLERS[2]),
+			computedTargets(program, jmpOf(false)));
+	}
+
+	/** A bad entry that occurs once, or is not the only kind between handlers, ends the table. */
+	@Test
+	public void otherBadEntriesStillEndAPlanarTable() throws Exception {
+		ProgramDB program = buildPlanar("00 10 00 20", "92 92 93 92", 4, false);
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1]), computedTargets(program, jmpOf(false)));
+
+		program = buildPlanar("00 10 00 01 00 20", "92 92 93 93 93 92", 6, false);
+		run(program);
+		assertEquals(List.of(HANDLERS[0], HANDLERS[1]), computedTargets(program, jmpOf(false)));
+	}
+
 	/** A recovered index guard ({@code CPY #2 / BCS}) beats the base distance: only 2 of the 4
 	 *  slots are reached, and the other two handlers are not followed. */
 	@Test

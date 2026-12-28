@@ -16,6 +16,7 @@
 package retromachines.descriptor;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -117,6 +118,25 @@ public class PointerTableAnalyzer extends AbstractAnalyzer {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The addresses of the words the game descriptor's {@code pointer_tables} states. The data
+	 * reference this analyzer adds from such a word marks its target as an entry point a person
+	 * vouches for (bead grm-n646).
+	 */
+	public static Set<Address> statedWords(Program program) {
+		Set<Address> out = new HashSet<>();
+		for (DescriptorHints.PointerTable t : DescriptorHints.parsePointerTables(program,
+			new ArrayList<>())) {
+			for (int i = 0; i < t.count(); i++) {
+				Address at = resolve(program, t.block(), t.start() + (long) i * t.stride());
+				if (at != null) {
+					out.add(at);
+				}
+			}
+		}
+		return out;
 	}
 
 	private void warnOnce(Set<String> reported, MessageLog log, String msg) {
