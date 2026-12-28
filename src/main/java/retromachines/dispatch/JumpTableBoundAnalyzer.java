@@ -2361,7 +2361,30 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			AnalyzerLog.info(this, "pin retracted " + stale.size() + " over-read case(s) at " +
 				switchAddr + "; cleared flow from " + cleared + " of them");
 		}
+		adoptCases(program, switchAddr, keptTargets, monitor);
 		return true;
+	}
+
+	/**
+	 * Recomputes the body of the function that holds a pinned switch when a case is in no function
+	 * (grm-jq6i). Stock switch analysis does this after it adds the references, but it skips a
+	 * switch that has them already. Lufia's sound driver had a second switch in such a case, 1ba8,
+	 * which then belonged to no function and got no override.
+	 */
+	private static void adoptCases(Program program, Address switchAddr, List<Address> cases,
+			TaskMonitor monitor) throws CancelledException {
+		Function owner = program.getFunctionManager().getFunctionContaining(switchAddr);
+		if (owner == null || owner.isThunk()) {
+			return;
+		}
+		for (Address c : cases) {
+			if (c.getAddressSpace().equals(switchAddr.getAddressSpace()) &&
+				program.getListing().getInstructionAt(c) != null &&
+				program.getFunctionManager().getFunctionContaining(c) == null) {
+				CreateFunctionCmd.fixupFunctionBody(program, owner, monitor);
+				return;
+			}
+		}
 	}
 
 	/**

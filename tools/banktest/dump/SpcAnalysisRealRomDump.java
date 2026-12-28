@@ -217,6 +217,7 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 	private void census(ProgramDB spc, List<String> lines) {
 		Listing listing = spc.getListing();
 		int instructions = 0;
+		int inNoFunction = 0; // grm-jq6i: switch cases that lost their function showed nowhere
 		// Address-sorted: the instruction iterator is address ordered already, TreeMap makes the
 		// invariant explicit for the sites.
 		TreeMap<Long, String> computed = new TreeMap<>();
@@ -227,6 +228,9 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 		while (it.hasNext()) {
 			Instruction in = it.next();
 			instructions++;
+			if (spc.getFunctionManager().getFunctionContaining(in.getMinAddress()) == null) {
+				inNoFunction++;
+			}
 			FlowType ft = in.getFlowType();
 			String mn = in.getMnemonicString().toUpperCase();
 			boolean isRet = mn.equals("RET") || mn.equals("RETI");
@@ -270,6 +274,7 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 		}
 		lines.add("REALROM spca instructions " + instructions);
 		lines.add("REALROM spca functions " + functions);
+		lines.add("REALROM spca instructions.inNoFunction " + inNoFunction);
 		lines.add("REALROM spca bookmarks.error " + errors);
 		lines.add("REALROM spca computed sites=" + computedSites + " withTargets=" + computedResolved);
 		for (var e : computed.entrySet()) {

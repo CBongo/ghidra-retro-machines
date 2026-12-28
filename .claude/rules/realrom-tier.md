@@ -48,7 +48,7 @@ runner and driver-table edits select `core`. **The scoped run suffices during de
 selections (shared code) still owe a full `check all` before push.** Never add a row to make a run cheaper; narrow a
 path only after checking what it can reach.
 
-After changing any SPC700 analyzer or `data/languages/spc700*.sinc`, run `realrom-test.sh check snes-spc-analysis`: nothing else in the real-ROM tier analyzes SPC700.
+After changing any SPC700 analyzer or `data/languages/spc700*.sinc`, run `realrom-test.sh check snes-spc-analysis`: nothing else in the real-ROM tier analyzes SPC700. The shared `dispatch/`, `flow/` and `dataflow/` code runs on the SPC700 too, so `check changed` adds the opt-in SPC700 sets for it; a plain `check all` does not (grm-jq6i).
 
 **Bistability: `realrom-test.sh repeat N [SET ...] --only <ids>` (bead grm-2a2a.11).** Imports each row
 N times solo (fresh, never cached, batch size 1) and reports per row the distinct dump sha256s with

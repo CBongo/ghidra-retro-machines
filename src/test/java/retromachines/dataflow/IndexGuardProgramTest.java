@@ -424,6 +424,27 @@ public class IndexGuardProgramTest extends AbstractProgramTest {
 		}
 	}
 
+	/** grm-jq6i: we get to the switch before stock, and FUN_0d40's body takes in the cases. */
+	@Test
+	public void overridePathBeforeStockGivesTheCasesToTheFunction() throws Exception {
+		build(GUARDED);
+		builder.disassemble("0xd40", 7, true);
+		Function function = inTxGet(program, "fn", () -> {
+			CreateFunctionCmd cmd = new CreateFunctionCmd(addr(0xd40));
+			cmd.applyTo(program, TaskMonitor.DUMMY);
+			return cmd.getFunction();
+		});
+		assertEquals(7, function.getBody().getNumAddresses());
+		inTx(program, "analyze", () -> {
+			new JumpTableBoundAnalyzer().boundFunctions(program, Set.of(function),
+				TaskMonitor.DUMMY, new MessageLog());
+		});
+		assertEquals(expectedTargets(), computedTargets());
+		for (Address handler : expectedTargets()) {
+			assertTrue("in no function: " + handler, function.getBody().contains(handler));
+		}
+	}
+
 	@Test
 	public void unguardedCallerLeavesTheTableAlone() throws Exception {
 		build(UNGUARDED);

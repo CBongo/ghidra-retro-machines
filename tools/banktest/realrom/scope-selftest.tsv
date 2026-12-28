@@ -66,8 +66,10 @@ machines/c64.yaml	c64-prg c64-vsf c64-boot
 machines/cbm-drive-1571.yaml	c64-vsf c64-boot
 machines/fragments/cbm-drive-1541-map.yaml	c64-vsf c64-boot
 src/main/java/retromachines/banking/BankContext.java	all
-src/main/java/retromachines/dispatch/JumpTableBoundAnalyzer.java	all
-src/main/java/retromachines/dispatch/BadDataCapSwitchRecoveryAnalyzer.java	all
+src/main/java/retromachines/dispatch/JumpTableBoundAnalyzer.java	all snes-spc-analysis spc-snap
+src/main/java/retromachines/flow/PopReturnHelperAnalyzer.java	all snes-spc-analysis spc-snap
+src/main/java/retromachines/dataflow/IndexGuardRecovery.java	all snes-spc-analysis spc-snap
+src/main/java/retromachines/dispatch/BadDataCapSwitchRecoveryAnalyzer.java	all snes-spc-analysis spc-snap
 src/main/java/retromachines/banking/BrandNewShared.java	all
 build.gradle	all
 ghidra_scripts/ExportGameDescriptor.java	all
