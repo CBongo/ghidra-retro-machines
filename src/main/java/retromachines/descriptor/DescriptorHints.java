@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -740,9 +741,24 @@ public final class DescriptorHints {
 	 * @param block the block the table is in, or null for the base space
 	 * @param name the interpreter's name, or null
 	 * @param opcodes what is stated, by opcode
+	 * @param other the name of a stream byte that does not go through the table, or null
+	 * @param streams where streams start
 	 */
 	public record StatedInterpreter(long table, String block, String name,
-			Map<Integer, StatedOpcode> opcodes) {}
+			Map<Integer, StatedOpcode> opcodes, String other, List<StatedStreams> streams) {}
+
+	/**
+	 * Where one stream starts, or a table of words that lead to several.
+	 *
+	 * @param at the stream's first byte, or the table's
+	 * @param count the number of words, or 0 when {@code at} is a stream
+	 * @param block the block they are in, or null for that of the interpreter's table
+	 * @param name a name for the streams
+	 * @param fields when not empty, the words lead to records, and these are the names of the
+	 *            stream addresses in one, by offset
+	 */
+	public record StatedStreams(long at, int count, String block, String name,
+			Map<Integer, String> fields) {}
 
 	/**
 	 * Formats the {@link #INTERPRETERS_PROPERTY} value.
@@ -809,19 +825,46 @@ public final class DescriptorHints {
 									p.get("name").getAsString());
 							}
 						}
-						opcodes.put(c.get("opcode").getAsInt(), new StatedOpcode(
-							stringOrNull(c, "name"),
-							c.has("length") ? c.get("length").getAsInt() : 0, operands));
+						StatedOpcode stated = new StatedOpcode(stringOrNull(c, "name"),
+							c.has("length") ? c.get("length").getAsInt() : 0, operands);
+						int first = c.get("opcode").getAsInt();
+						int last = c.has("last") ? c.get("last").getAsInt() : first;
+						for (int n = first; n <= last; n++) {
+							opcodes.put(n, stated);
+						}
 					}
 				}
 				out.add(new StatedInterpreter(o.get("table").getAsLong(), stringOrNull(o, "block"),
-					stringOrNull(o, "name"), opcodes));
+					stringOrNull(o, "name"), opcodes, stringOrNull(o, "other"),
+					streams(o.getAsJsonArray("streams"))));
 			}
 		}
 		catch (RuntimeException e) {
 			problems.add(INTERPRETERS_PROPERTY + " is malformed (" + e.getMessage() +
 				"); no interpreters hint applied");
 			return new java.util.ArrayList<>();
+		}
+		return out;
+	}
+
+	private static List<StatedStreams> streams(JsonArray in) {
+		List<StatedStreams> out = new java.util.ArrayList<>();
+		if (in == null) {
+			return out;
+		}
+		for (JsonElement el : in) {
+			JsonObject s = el.getAsJsonObject();
+			Map<Integer, String> fields = new java.util.TreeMap<>();
+			if (s.has("fields")) {
+				for (JsonElement field : s.getAsJsonArray("fields")) {
+					JsonObject f = field.getAsJsonObject();
+					fields.put(f.get("offset").getAsInt(), f.get("name").getAsString());
+				}
+			}
+			boolean table = s.has("table");
+			out.add(new StatedStreams(s.get(table ? "table" : "start").getAsLong(),
+				table ? s.get("count").getAsInt() : 0, stringOrNull(s, "block"),
+				s.get("name").getAsString(), fields));
 		}
 		return out;
 	}

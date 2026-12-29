@@ -35,3 +35,14 @@ pointer_tables:
     kind: code
     provenance: "read from the ROM 2026-12-28, bead grm-n646: indexed by $F92F LDA $F944,X; every
       word is the start of a routine in WE000, and $F982, the byte after the last word, is one too"
+
+# The virtual machine (bead grm-m36q.3). JSR $E4D1 is followed by a word, the size of the routine's
+# frame, and then by its bytecode, which the analysis finds, measures and comments by itself. Only
+# this opcode has to be stated: it leaves through the return address in the frame.
+interpreters:
+  - table: 0xECE6
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-28, bead grm-m36q.3: $EC35 copies $00-$07 back from the
+      frame, adds 1 to $00 and jumps through it; $E4D1 had stored the caller's return address there"

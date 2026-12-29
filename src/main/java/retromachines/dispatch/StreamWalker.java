@@ -20,11 +20,14 @@ import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
+import java.util.SortedSet;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressOutOfBoundsException;
@@ -43,6 +46,7 @@ import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeOpcode.End;
 import retromachines.dispatch.BytecodeOpcode.EndKind;
 import retromachines.dispatch.BytecodeOpcode.Operand;
+import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.dispatch.StreamValue.Kind;
 
 /**
@@ -61,6 +65,8 @@ final class StreamWalker {
 	private static final int FETCH_BUDGET = 600;
 	private static final int HANDLER_STEPS = 600;
 	private static final int HANDLER_BUDGET = 4000;
+	/** How far after the opcode a byte still counts as read from the stream. */
+	private static final int NEAR = 32;
 
 	/** Cell keys: a memory offset, or one of these tags with an offset. */
 	static final long INDEXED = 1L << 32;
@@ -72,6 +78,7 @@ final class StreamWalker {
 
 	/** Where the stack is at the fetch; nothing the interpreter did not push is above it. */
 	private static final long STACK_TOP = 0x1e0;
+	private static final long STACK_PAGE = 0x100;
 
 	/** What the walks need to know about the program. */
 	static final class Cpu {
@@ -169,6 +176,9 @@ final class StreamWalker {
 		private Address at;
 		private int steps;
 		private boolean viaSite;
+		/** Whether the opcode has been fetched, and the last stream byte read, on real bytes. */
+		private boolean fetched;
+		private long lastRead = -1;
 		private final Map<Long, StreamValue> cells;
 		/** Return addresses pushed so far, by offset: they carry the bank an offset loses. */
 		private final Map<Long, Address> returns;
@@ -183,6 +193,8 @@ final class StreamWalker {
 			this.at = at;
 			steps = o.steps + 1;
 			viaSite = o.viaSite;
+			fetched = o.fetched;
+			lastRead = o.lastRead;
 			cells = new HashMap<>(o.cells);
 			returns = new HashMap<>(o.returns);
 		}
@@ -211,8 +223,13 @@ final class StreamWalker {
 	private boolean complete = true;
 
 	private final Set<List<Object>> seen = new HashSet<>();
+	private final Map<List<Object>, Map<Long, StreamValue>> joined = new HashMap<>();
 	private final Deque<State> work = new ArrayDeque<>();
 	private Map<Long, StreamValue> uniques = new HashMap<>();
+	/** The instruction being run. */
+	private Address current;
+	/** Set when one command is run on its real bytes. */
+	private Real real;
 
 	/**
 	 * Creates a walk.
@@ -237,6 +254,99 @@ final class StreamWalker {
 				afterSites.add(instr.getFallThrough());
 			}
 		}
+	}
+
+	/** An operand word whose value the handler uses as an address. */
+	record Word(int lo, int hi, Operand use, long value) {}
+
+	/** What a walk over real bytes needs, and what it finds. */
+	static final class Real {
+		/** The bank the stream is in, and the command's offset there. */
+		private final AddressSpace space;
+		private final long at;
+		private final Interpreter interpreter;
+		private final boolean seeking;
+		/** Where the stream can go on, by offset; without the ends that load a saved position. */
+		final SortedSet<Long> next = new TreeSet<>();
+		final Set<Word> words = new LinkedHashSet<>();
+		/** The handler the table led to, or null when the dispatch dealt with the byte itself. */
+		Address handler;
+		/** Where a path was first given up, or null. */
+		Address lostAt;
+		/** The stream positions kept in other cells at the end, as a call does. */
+		final Set<Long> saved = new HashSet<>();
+
+		private Real(Interpreter interpreter, AddressSpace space, long at, boolean seeking) {
+			this.interpreter = interpreter;
+			this.space = space;
+			this.at = at;
+			this.seeking = seeking;
+		}
+	}
+
+	/**
+	 * Runs the interpreter on one command.
+	 *
+	 * @param cpu the program
+	 * @param i the interpreter
+	 * @param at the command's opcode
+	 * @return the finished walk; {@link #real} has the result
+	 */
+	static StreamWalker run(Cpu cpu, Interpreter i, Address at) {
+		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
+		w.real = new Real(i, at.getAddressSpace(), at.getOffset(), false);
+		Address from = i.callSite() != null ? i.callSite() : i.stream().fetch();
+		State s = new State(from);
+		w.placeAt(s, at.getOffset() - i.stream().start);
+		w.go(s, from);
+		return w;
+	}
+
+	/**
+	 * The offsets at which the stream can start when {@code call} enters the interpreter: known
+	 * when the position is made from the return address.
+	 *
+	 * @param cpu the program
+	 * @param i the interpreter
+	 * @param call the calling instruction
+	 * @return the offsets
+	 */
+	static SortedSet<Long> startsFrom(Cpu cpu, Interpreter i, Address call) {
+		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
+		w.real = new Real(i, call.getAddressSpace(), -1, true);
+		w.go(new State(call), call);
+		return w.real.next;
+	}
+
+	/** {@return the result of a walk over real bytes} */
+	Real real() {
+		return real;
+	}
+
+	/** Puts a known position in the cells it is kept in, as they are where the walk begins. */
+	private void placeAt(State s, long home) {
+		if (callSite != null) { // the fetch routine makes the copy and steps the home
+			putWord(s, stream.homeLo, stream.homeHi, home);
+			if (stream.index >= 0) {
+				s.cells.put(stream.index, StreamValue.konst(0));
+			}
+			return;
+		}
+		StreamValue lo = stream.stepped.get(stream.homeLo);
+		putWord(s, stream.homeLo, stream.homeHi, home + (lo == null ? 0 : (byte) lo.b()));
+		if (stream.isCopy()) {
+			putWord(s, stream.cell, next(stream.cell), home);
+		}
+		if (stream.index >= 0) {
+			StreamValue y = stream.stepped.get(stream.index);
+			s.cells.put(stream.index, StreamValue.konst(y == null ? 0 : y.b() & 0xff));
+		}
+		s.cells.put(register(cpu.index), StreamValue.konst(stream.index >= 0 ? 0 : stream.start));
+	}
+
+	private static void putWord(State s, long lo, long hi, long value) {
+		s.cells.put(lo, StreamValue.konst(value & 0xff));
+		s.cells.put(hi, StreamValue.konst(value >> 8 & 0xff));
 	}
 
 	/** {@return whether every path was followed to an end} */
@@ -268,7 +378,7 @@ final class StreamWalker {
 	void go(State from, Address at) {
 		State first = new State(from, at);
 		first.steps = 0;
-		if (!handler) {
+		if (!handler || real != null) {
 			write(first, register(cpu.sp), 2, StreamValue.konst(STACK_TOP));
 		}
 		if (cpu.decimal != null) {
@@ -280,7 +390,8 @@ final class StreamWalker {
 		while (!work.isEmpty()) {
 			State s = work.remove(); // shortest first: the far end of one must not starve another
 			if (budget-- <= 0 || s.steps >= maxSteps) {
-				complete = false;
+				current = s.at;
+				lost();
 				continue;
 			}
 			step(s);
@@ -464,6 +575,90 @@ final class StreamWalker {
 
 	private void lost() {
 		complete = false;
+		if (real != null && real.lostAt == null) {
+			real.lostAt = current;
+		}
+	}
+
+	/** Whether a walk over real bytes has come to the next fetch, or for the first time to one. */
+	private boolean reachesNextReal(State s) {
+		if (real.seeking) {
+			if (sites.contains(s.at)) {
+				endReal(cell(s, stream.cell), cell(s, next(stream.cell)),
+					cell(s, register(cpu.index)), s);
+				return true;
+			}
+			return false;
+		}
+		if (!atTop(s)) {
+			return false;
+		}
+		if (!s.fetched) {
+			s.fetched = afterSites.contains(s.at);
+			return false;
+		}
+		if (sites.contains(s.at)) {
+			if (callSite != null) {
+				homeReal(s);
+			}
+			else {
+				endReal(cell(s, stream.cell), cell(s, next(stream.cell)),
+					cell(s, register(cpu.index)), s);
+			}
+			return true;
+		}
+		if (afterSites.contains(s.at) && s.lastRead >= 0) {
+			operands.remove((int) (s.lastRead - real.at)); // the handler fetched the next opcode
+			real.next.add(s.lastRead);
+			return true;
+		}
+		return false;
+	}
+
+	private void homeReal(State s) {
+		endReal(cell(s, stream.homeLo), cell(s, stream.homeHi), stream.index >= 0
+				? cell(s, stream.index) : StreamValue.konst(stream.start), s);
+	}
+
+	private void endReal(StreamValue lo, StreamValue hi, StreamValue y, State s) {
+		if (lo.is(Kind.CONST) && hi.is(Kind.CONST) && y.is(Kind.CONST)) {
+			if (hi.a() == 0) {
+				return; // no stream in page 0: the end of one is marked so
+			}
+			real.next.add((lo.a() | hi.a() << 8) + y.a() & 0xffff);
+			noteWord(StreamValue.pair(lo, hi), Operand.STREAM);
+			keepSaved(s);
+			return;
+		}
+		StreamValue home = cell(s, stream.homeLo);
+		if (stream.isCopy() && home.is(Kind.CONST) && !lo.equals(home)) {
+			homeReal(s); // the copy now belongs to another voice
+			return;
+		}
+		if (!lo.is(Kind.START) || (lo.a() & REGISTER) != 0) {
+			lost();
+		}
+	}
+
+	/** Remembers the stream positions other cells hold at the end. */
+	private void keepSaved(State s) {
+		s.cells.forEach((key, lo) -> {
+			if ((key & REGISTER) == 0 && lo.is(Kind.CONST) && !stream.isHome(key) &&
+				key != stream.cell) {
+				StreamValue hi = s.cells.get(next(key));
+				if (hi != null && hi.is(Kind.CONST)) {
+					real.saved.add(lo.a() | hi.a() << 8);
+				}
+			}
+		});
+	}
+
+	private void noteWord(StreamValue v, Operand use) {
+		if (real != null && v.is(Kind.CONST) && v.b() > 0 && v.c() > 0) {
+			real.words.add(new Word((int) v.b(), (int) v.c(), use, v.a()));
+			note((int) v.b(), use);
+			note((int) v.c(), use);
+		}
 	}
 
 	private void atNextFetch(State s) {
@@ -480,6 +675,9 @@ final class StreamWalker {
 
 	/** Whether this is the next opcode's fetch, which ends a handler's path. */
 	private boolean reachesNext(State s) {
+		if (real != null) {
+			return reachesNextReal(s);
+		}
 		if (callSite == null ? sites.contains(s.at) && atTop(s)
 				: s.viaSite && s.at.equals(stream.fetch)) {
 			atNextFetch(s);
@@ -497,7 +695,49 @@ final class StreamWalker {
 		return false;
 	}
 
+	/**
+	 * Joins {@code s} with the paths that came here before with the same stack and position: a cell
+	 * they do not agree on is unknown from here on. Without this, each unknown flag in a handler
+	 * doubles the paths.
+	 *
+	 * @return false if that adds nothing, so the path can end
+	 */
+	private boolean joins(State s) {
+		List<Object> key = new ArrayList<>(List.of(s.at, s.fetched, s.lastRead));
+		for (long cell : new long[] { stream.homeLo, stream.homeHi, stream.index }) {
+			key.add(cell < 0 ? StreamValue.UNKNOWN : cell(s, cell));
+		}
+		key.add(read(s, register(cpu.sp), 2));
+		Map<Long, StreamValue> stack = new TreeMap<>();
+		s.cells.forEach((cell, v) -> {
+			if (cell >= STACK_PAGE && cell < STACK_PAGE + 0x100) {
+				stack.put(cell, v);
+			}
+		});
+		key.add(stack);
+		Map<Long, StreamValue> before = joined.get(key);
+		if (before == null) {
+			joined.put(key, new HashMap<>(s.cells));
+			return true;
+		}
+		Set<Long> cells = new HashSet<>(before.keySet());
+		cells.addAll(s.cells.keySet());
+		boolean changed = false;
+		for (long cell : cells) {
+			StreamValue old = before.get(cell);
+			if (old == null || !old.equals(s.cells.get(cell))) {
+				StreamValue none =
+					cpu.flags.contains(cell) ? StreamValue.FLAG : StreamValue.UNKNOWN;
+				changed |= !none.equals(old);
+				before.put(cell, none);
+			}
+		}
+		s.cells.putAll(before);
+		return changed;
+	}
+
 	private void step(State s) {
+		current = s.at;
 		Instruction instr = listing.getInstructionAt(s.at);
 		if (instr == null) {
 			lost();
@@ -506,7 +746,7 @@ final class StreamWalker {
 		if (handler && reachesNext(s)) {
 			return;
 		}
-		if (!seen.add(List.of(s.at, s.viaSite, s.cells.hashCode()))) {
+		if (real != null ? !joins(s) : !seen.add(List.of(s.at, s.viaSite, s.cells.hashCode()))) {
 			return;
 		}
 		if (!handler && s.steps > 0 && s.cells.values().stream().noneMatch(StreamValue::follows)) {
@@ -638,6 +878,9 @@ final class StreamWalker {
 	private void leave(State s, Instruction instr, StreamValue to) {
 		if (to.is(Kind.CONST)) {
 			Address back = s.returns.get(to.a());
+			if (back == null && real != null && resumesNative(to.a())) {
+				return;
+			}
 			if (back == null) {
 				back = in(instr.getMinAddress().getAddressSpace(), to.a());
 			}
@@ -653,7 +896,7 @@ final class StreamWalker {
 			return;
 		}
 		if (handler) {
-			end(home(s));
+			returns(s);
 			return;
 		}
 		for (Register r : cpu.general) {
@@ -664,7 +907,36 @@ final class StreamWalker {
 		}
 	}
 
+	/** The interpreter returns to its caller. */
+	private void returns(State s) {
+		if (real == null) {
+			end(home(s));
+		}
+		else if (!real.seeking) {
+			homeReal(s);
+		}
+	}
+
 	private void jump(State s, Instruction instr, StreamValue to) {
+		if (real != null && to.is(Kind.CONST) && !real.seeking) {
+			if (to.b() > 0 && to.c() > 0) {
+				noteWord(to, Operand.NATIVE);
+				comeBack(s);
+				return;
+			}
+			if (resumesNative(to.a())) {
+				return;
+			}
+			if (instr.getMinAddress().equals(real.interpreter.jump()) && real.handler == null) {
+				for (BytecodeOpcode o : real.interpreter.opcodes()) {
+					if (o.handler().getOffset() == to.a()) {
+						real.handler = o.handler();
+						work.add(new State(s, o.handler()));
+						return;
+					}
+				}
+			}
+		}
 		if (to.is(Kind.CONST)) {
 			Address[] flows = instr.getFlows();
 			Address at = flows.length == 1 ? flows[0]
@@ -705,6 +977,15 @@ final class StreamWalker {
 		}
 	}
 
+	/** Whether a jump goes to the bytes after the command: native code follows the stream. */
+	private boolean resumesNative(long to) {
+		if (to <= real.at || to >= real.at + NEAR || real.at < 0) {
+			return false;
+		}
+		effects.add(Effect.RESUME);
+		return true;
+	}
+
 	/** Native code called from the stream returns to whoever jumped to it. */
 	private void comeBack(State s) {
 		StreamValue sp = read(s, register(cpu.sp), 2);
@@ -719,7 +1000,7 @@ final class StreamWalker {
 				return;
 			}
 		}
-		end(home(s));
+		returns(s);
 	}
 
 	// ---------------------------------------------------------------- data
@@ -764,6 +1045,7 @@ final class StreamWalker {
 	}
 
 	private void noteAddress(StreamValue at) {
+		noteWord(at, Operand.ADDRESS);
 		if (at.is(Kind.PAIR) && at.lo().is(Kind.STREAM) && at.hi().is(Kind.STREAM)) {
 			note(at.lo(), Operand.ADDRESS);
 			note(at.hi(), Operand.ADDRESS);
@@ -798,6 +1080,12 @@ final class StreamWalker {
 				lo.b(), lo.c(), lo.d(), lo.lo(), null));
 		}
 		noteAddress(at);
+		if (real != null && at.is(Kind.CONST) && size == 1) {
+			StreamValue v = realByte(s, at.a());
+			if (v != null) {
+				return v;
+			}
+		}
 		if (at.is(Kind.CONST) && size <= 2 && !s.cells.containsKey(at.a())) {
 			StreamValue fixed = fixedBytes(instr, at.a(), size);
 			if (fixed != null) {
@@ -806,6 +1094,29 @@ final class StreamWalker {
 		}
 		long key = cellAt(at);
 		return key < 0 ? StreamValue.UNKNOWN : read(s, key, size);
+	}
+
+	/** A byte of the stream, or of the bank it is in; null when it has none there. */
+	private StreamValue realByte(State s, long offset) {
+		Address at = in(real.space, offset);
+		long distance = offset - real.at;
+		boolean near = real.at >= 0 && distance >= 0 && distance < NEAR;
+		MemoryBlock block = at == null ? null : cpu.program.getMemory().getBlock(at);
+		if (block == null || !block.isInitialized() || (!near && block.isWrite())) {
+			return null;
+		}
+		try {
+			long value = cpu.program.getMemory().getByte(at) & 0xff;
+			if (!near) {
+				return StreamValue.konst(value);
+			}
+			s.lastRead = offset;
+			note((int) distance, Operand.BYTE);
+			return new StreamValue(Kind.CONST, value, distance, 0, 0, null, null);
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
 	}
 
 	private StreamValue read(State s, Varnode vn) {
@@ -919,6 +1230,9 @@ final class StreamWalker {
 		}
 		if (x.is(Kind.FLAG) || y.is(Kind.FLAG)) {
 			StreamValue v = x.is(Kind.FLAG) ? y : x;
+			if (real != null && v.is(Kind.CONST)) {
+				return StreamValue.UNKNOWN; // the carry decides
+			}
 			// a carry into the low byte moves the position by a byte; into the high byte it is the
 			// low byte's own carry
 			return v.is(Kind.START) && (v.a() == stream.homeLo || v.a() == stream.index)

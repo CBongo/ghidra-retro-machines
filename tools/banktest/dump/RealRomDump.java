@@ -36,6 +36,9 @@ package dump;
 
 import support.RealRomDumpSupport;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -370,6 +373,13 @@ public class RealRomDump extends GhidraScript {
 		out.emitSample("sample.bankcomment", bankComments, SAMPLE_BANKCOMMENTS);
 		out.emitSample("sample.interpreter", interpreters, SAMPLE_NOTES);
 		out.emitSample("sample.opcode", opcodes, SAMPLE_NOTES);
+		List<String> bytecode = bytecode();
+		if (!bytecode.isEmpty()) { // the hash covers what the sample cuts off
+			println("REALROM hash.bytecode " + bytecode.size() + " " + HexFormat.of()
+					.formatHex(MessageDigest.getInstance("SHA-256")
+							.digest(String.join("\n", bytecode).getBytes(StandardCharsets.UTF_8))));
+		}
+		out.emitSample("sample.bytecode", bytecode, SAMPLE_NOTES);
 		out.emitSample("sample.ref", overlayRefs, SAMPLE_REFS);
 		out.emitSample("sample.warn", warnings, SAMPLE_WARNINGS);
 		out.emitSample("sample.note", notes, SAMPLE_NOTES);
@@ -399,5 +409,25 @@ public class RealRomDump extends GhidraScript {
 	// from the (overlay) space name, printed alongside where it matters.
 	private String fmt(Address addr) {
 		return RealRomDumpSupport.fmt(addr, 4);
+	}
+
+	/** The bytecode commands laid as data, and where a stream was given up (grm-m36q.3). */
+	private List<String> bytecode() {
+		List<String> out = new ArrayList<>();
+		for (Data d : currentProgram.getListing().getDefinedData(true)) {
+			if (d.getDataType().getCategoryPath().getPath().startsWith("/Bytecode/")) {
+				out.add(fmt(d.getMinAddress()) + " " + d.getDataType().getName() + "[" +
+					d.getLength() + "] " + d.getComment(CommentType.EOL));
+			}
+		}
+		for (Address at : currentProgram.getListing()
+				.getCommentAddressIterator(CommentType.PRE, currentProgram.getMemory(), true)) {
+			String pre = currentProgram.getListing().getComment(CommentType.PRE, at);
+			if (pre.contains("(grm-m36q.3)")) {
+				out.add(fmt(at) + " " + pre.replace('\n', ' '));
+			}
+		}
+		Collections.sort(out);
+		return out;
 	}
 }

@@ -226,7 +226,10 @@ public class GameCompilerTest {
 	public void compilesInterpreters() throws Exception {
 		JsonObject e = compile("interp", validYaml() + "interpreters:\n  - { table: 0x87C3, " +
 			"block: W8000_B12, name: music, provenance: p, opcodes: [{ opcode: 4, name: repeat, " +
-			"length: 4, operands: [{ offset: 2, name: target }] }] }\n")
+			"length: 4, operands: [{ offset: 2, name: target }] }, " +
+			"{ opcode: 0x20, last: 0x2F, name: tie }], other: note, " +
+			"streams: [{ table: 0x8A50, count: 24, name: song, " +
+			"fields: [{ offset: 1, name: sq1 }] }] }\n")
 						.getAsJsonArray("interpreters")
 						.get(0)
 						.getAsJsonObject();
@@ -234,6 +237,13 @@ public class GameCompilerTest {
 		assertEquals("music", e.get("name").getAsString());
 		JsonObject o = e.getAsJsonArray("opcodes").get(0).getAsJsonObject();
 		assertEquals(4, o.get("length").getAsInt());
+		JsonObject s = e.getAsJsonArray("streams").get(0).getAsJsonObject();
+		assertEquals(24, s.get("count").getAsInt());
+		assertEquals(0x2f, e.getAsJsonArray("opcodes")
+				.get(1)
+				.getAsJsonObject()
+				.get("last")
+				.getAsInt());
 		assertEquals("target",
 			o.getAsJsonArray("operands").get(0).getAsJsonObject().get("name").getAsString());
 	}
@@ -250,6 +260,12 @@ public class GameCompilerTest {
 		expectError("idup", v + "[{ opcode: 1, name: x }, { opcode: 1, name: y }] }\n",
 			"listed twice");
 		expectError("ilength", v + "[{ opcode: 1, length: 0 }] }\n", "'length:'");
+		expectError("irange", v + "[{ opcode: 1, last: 3, name: x }, { opcode: 2, name: y }] }\n",
+			"listed twice");
+		String s = validYaml() + "interpreters:\n  - { table: 1, provenance: p, streams: ";
+		expectError("istart", s + "[{ name: x }] }\n", "either 'start:' or 'table:'");
+		expectError("icount", s + "[{ table: 1, name: x }] }\n", "'count:'");
+		expectError("ifields", s + "[{ start: 1, name: x, count: 2 }] }\n", "belong to 'table:'");
 		expectError("ioperand",
 			v + "[{ opcode: 1, length: 2, operands: [{ offset: 2, name: x }] }] }\n", "'offset:'");
 	}

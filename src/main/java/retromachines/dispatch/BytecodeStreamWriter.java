@@ -1,0 +1,305 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.dispatch;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
+import java.util.stream.Collectors;
+
+import ghidra.app.services.Analyzer;
+import ghidra.app.util.importer.MessageLog;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.data.ByteDataType;
+import ghidra.program.model.data.CategoryPath;
+import ghidra.program.model.data.DataType;
+import ghidra.program.model.data.DataTypeConflictHandler;
+import ghidra.program.model.data.StructureDataType;
+import ghidra.program.model.data.WordDataType;
+import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.Listing;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.util.CodeUnitInsertionException;
+import ghidra.util.InvalidNameException;
+import ghidra.util.exception.InvalidInputException;
+
+import retromachines.descriptor.DescriptorHints.StatedInterpreter;
+import retromachines.descriptor.DescriptorHints.StatedOpcode;
+import retromachines.dispatch.BytecodeOpcode.Effect;
+import retromachines.dispatch.BytecodeOpcode.Operand;
+import retromachines.dispatch.BytecodeStreams.Command;
+import retromachines.dispatch.BytecodeStreams.Start;
+import retromachines.dispatch.InterpreterDetector.Interpreter;
+import retromachines.dispatch.StreamWalker.Word;
+import retromachines.support.AnalyzerCommentRecord;
+import retromachines.support.AnalyzerLog;
+import retromachines.support.AnnotationGuard;
+
+/**
+ * Puts the streams of an interpreter in the listing (bead grm-m36q.3): each command is one
+ * structure, named after its opcode, so the listing's mnemonic column reads as the script; an
+ * end-of-line comment gives the operands, and addresses among them get references. Only bytes that
+ * nothing else has defined are used, which {@link BytecodeStreams} has checked.
+ */
+final class BytecodeStreamWriter {
+
+	private static final String ROOT = "/Bytecode";
+
+	private final Program program;
+	private final Listing listing;
+	private final BytecodeStreams streams;
+	private final Interpreter interpreter;
+	private final CategoryPath category;
+	/** The layout each type name stands for. */
+	private final Map<String, String> layouts = new HashMap<>();
+	private final Map<String, DataType> types = new HashMap<>();
+
+	/**
+	 * Creates a writer.
+	 *
+	 * @param program the program
+	 * @param interpreter the interpreter
+	 * @param streams its streams
+	 */
+	BytecodeStreamWriter(Program program, Interpreter interpreter, BytecodeStreams streams) {
+		this.program = program;
+		this.interpreter = interpreter;
+		this.streams = streams;
+		listing = program.getListing();
+		String name = interpreter.name() != null ? interpreter.name()
+				: "table_" + interpreter.table().toString();
+		category = new CategoryPath(ROOT + "/" + identifier(name));
+	}
+
+	/** {@return whether {@code d} is a command this class laid} */
+	static boolean isOurs(Data d) {
+		return d.getDataType().getCategoryPath().getPath().startsWith(ROOT + "/");
+	}
+
+	/**
+	 * Writes everything.
+	 *
+	 * @param source the analyzer that writes, for the log
+	 * @param log the message log
+	 */
+	void write(Analyzer source, MessageLog log) {
+		try {
+			for (Command c : streams.commands.values()) {
+				if (listing.getDefinedDataAt(c.at()) == null) {
+					listing.createData(c.at(), typeOf(c));
+				}
+				comment(c);
+				references(c);
+			}
+			for (Map.Entry<Address, Address> r : streams.records.entrySet()) {
+				pointer(r.getKey(), r.getValue());
+			}
+			for (Start s : streams.starts.values()) {
+				if (streams.commands.containsKey(s.at())) {
+					AnnotationGuard.applyLabel(program, s.at(), s.name() != null
+							? identifier(prefix() + s.name())
+							: String.format("bytecode_%04x", s.at().getOffset()),
+						SourceType.ANALYSIS);
+				}
+				if (s.from() != null) {
+					pointer(s.from(), s.at());
+				}
+			}
+			streams.stops.forEach((at, why) -> AnalyzerCommentRecord.append(program, at,
+				CommentType.PRE, "bytecode not followed from here: " + why + " (grm-m36q.3)",
+				"bytecode not followed"));
+		}
+		catch (CodeUnitInsertionException | InvalidInputException e) {
+			AnalyzerLog.warn(source, log, "bytecode streams of table " + interpreter.table() +
+				": " + e.getMessage());
+		}
+	}
+
+	private String prefix() {
+		return interpreter.name() == null ? "" : interpreter.name() + "_";
+	}
+
+	/** Types the word at {@code from} when nothing else has, and refers from it to {@code to}. */
+	private void pointer(Address from, Address to) throws CodeUnitInsertionException {
+		if (listing.isUndefined(from, from.next())) {
+			listing.createData(from, WordDataType.dataType);
+		}
+		refer(from, to);
+	}
+
+	// ---------------------------------------------------------------- types
+
+	private DataType typeOf(Command c) {
+		SortedMap<Integer, Operand> operands = c.operands();
+		StructureDataType type = new StructureDataType(category, "x", 0,
+			program.getDataTypeManager());
+		type.add(ByteDataType.dataType, 1, "opcode", null);
+		for (int i = 1; i < c.length(); i++) {
+			Word w = wordAt(c, i);
+			String name = nameOf(c, i);
+			if (name == null) {
+				Operand use = operands.get(i);
+				name = use == null || use == Operand.BYTE ? "arg" + i
+						: identifier(use.label) + i;
+			}
+			if (w != null && w.hi() == i + 1) {
+				type.add(WordDataType.dataType, 2, identifier(name), null);
+				i++;
+			}
+			else {
+				type.add(ByteDataType.dataType, 1, identifier(name), null);
+			}
+		}
+		String layout = List.of(type.getDefinedComponents())
+				.stream()
+				.map(x -> x.getFieldName() + x.getLength())
+				.collect(Collectors.joining(","));
+		String base = identifier(nameOf(c));
+		String name = base;
+		for (int n = c.length(); !layout.equals(layouts.computeIfAbsent(name, k -> layout)); n++) {
+			name = base + "_" + n;
+		}
+		return types.computeIfAbsent(name, k -> {
+			try {
+				type.setName(k);
+			}
+			catch (InvalidNameException e) {
+				throw new IllegalStateException(e); // identifier() leaves only valid characters
+			}
+			return program.getDataTypeManager()
+					.addDataType(type, DataTypeConflictHandler.REPLACE_HANDLER);
+		});
+	}
+
+	private static Word wordAt(Command c, int offset) {
+		for (Word w : c.words()) {
+			if (Math.min(w.lo(), w.hi()) == offset && Math.abs(w.lo() - w.hi()) == 1) {
+				return w;
+			}
+		}
+		return null;
+	}
+
+	private String nameOf(Command c, int offset) {
+		return c.opcode() == null || c.opcode().stated() == null ? null
+				: c.opcode().stated().operands().get(offset);
+	}
+
+	private String nameOf(Command c) {
+		if (c.opcode() == null) {
+			StatedInterpreter stated = interpreter.stated();
+			StatedOpcode o = stated == null ? null : stated.opcodes().get(byteAt(c.at()));
+			return o != null && o.name() != null ? o.name()
+					: stated == null || stated.other() == null ? "direct" : stated.other();
+		}
+		return c.opcode().stated() != null && c.opcode().stated().name() != null
+				? c.opcode().stated().name()
+				: String.format("op_%02x", c.opcode().opcode());
+	}
+
+	/** Letters, digits and underscores only. */
+	private static String identifier(String s) {
+		return s.replaceAll("[^A-Za-z0-9_]+", "_");
+	}
+
+	// ---------------------------------------------------------------- comments and references
+
+	/** {@return the command in words} */
+	String text(Command c) {
+		StringBuilder sb = new StringBuilder(nameOf(c));
+		if (c.opcode() == null) {
+			sb.append(' ').append(hex(c.at(), 0));
+		}
+		int i = 1;
+		while (i < c.length()) {
+			Word w = wordAt(c, i);
+			String name = nameOf(c, i);
+			sb.append(' ').append(name == null ? "" : name + "=");
+			if (w == null) {
+				sb.append(hex(c.at(), i));
+				i++;
+				continue;
+			}
+			Address to = streams.resolve(c.at().getAddressSpace(), w.value());
+			sb.append(to == null ? String.format("%04x", w.value()) : to.toString());
+			i += 2;
+		}
+		if (c.opcode() != null && c.opcode().effects().contains(Effect.NATIVE)) {
+			sb.append("; native call");
+		}
+		List<Address> plain = c.jumps()
+				.stream()
+				.filter(j -> c.words().stream().noneMatch(w -> w.value() == j.getOffset()))
+				.toList();
+		if (!plain.isEmpty()) {
+			sb.append(" -> ").append(plain.stream().map(Address::toString)
+					.collect(Collectors.joining(", ")));
+		}
+		if (c.last() && c.jumps().isEmpty()) {
+			sb.append("; end");
+		}
+		return sb.toString();
+	}
+
+	private String hex(Address at, int offset) {
+		return String.format("%02x", byteAt(at.add(offset)));
+	}
+
+	/** A byte of a command; {@link BytecodeStreams} has read it before. */
+	private int byteAt(Address at) {
+		try {
+			return program.getMemory().getByte(at) & 0xff;
+		}
+		catch (MemoryAccessException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private void comment(Command c) {
+		String text = text(c);
+		AnalyzerCommentRecord.append(program, c.at(), CommentType.EOL, text, text);
+	}
+
+	private void references(Command c) {
+		for (Word w : c.words()) {
+			Address to = streams.resolve(c.at().getAddressSpace(), w.value());
+			if (to != null) {
+				refer(c.at().add(Math.min(w.lo(), w.hi())), to);
+			}
+		}
+		for (Address to : c.jumps()) {
+			if (c.words().stream().noneMatch(w -> w.value() == to.getOffset())) {
+				refer(c.at(), to);
+			}
+		}
+	}
+
+	private void refer(Address from, Address to) {
+		for (Reference r : program.getReferenceManager().getReferencesFrom(from)) {
+			if (r.getToAddress().equals(to) || !AnnotationGuard.mayDisplace(r)) {
+				return;
+			}
+		}
+		program.getReferenceManager()
+				.addMemoryReference(from, to, RefType.DATA, SourceType.ANALYSIS, 0);
+	}
+}

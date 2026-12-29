@@ -86,6 +86,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		DescriptorHints.parseInterpreters(program, problems);
 		problems.forEach(p -> AnalyzerLog.warn(this, log, p));
 		int found = 0;
+		int commands = 0;
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
@@ -102,12 +103,31 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				AnalyzerCommentRecord.append(program, i.jump(), CommentType.PRE, text,
 					"table " + i.table() + " (", "table " + i.table() + ",");
 				commentHandlers(program, i, log);
+				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);
+				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams);
+				if (TRACE.contains(i.jump())) {
+					trace(i, streams, writer);
+				}
+				writer.write(this, log);
+				commands += streams.commands.size();
 			}
 		}
 		if (found > 0) {
-			AnalyzerLog.info(this, "found " + found + " bytecode interpreter(s)");
+			AnalyzerLog.info(this, "found " + found + " bytecode interpreter(s), " + commands +
+				" command(s) in their streams");
 		}
 		return true;
+	}
+
+	private static void trace(Interpreter i, BytecodeStreams streams,
+			BytecodeStreamWriter writer) {
+		String who = i.jump() + " " + i.table() + " ";
+		streams.starts.values().forEach(s -> System.out.println(
+			"INTERP-START " + who + s.at() + (s.name() == null ? "" : " " + s.name())));
+		streams.commands.values().forEach(
+			c -> System.out.println("INTERP-CMD " + who + c.at() + " " + writer.text(c)));
+		streams.stops.forEach(
+			(at, why) -> System.out.println("INTERP-STOP " + who + at + " " + why));
 	}
 
 	/** One comment per handler: a handler can serve several opcodes. */

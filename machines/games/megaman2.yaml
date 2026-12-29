@@ -44,7 +44,8 @@ banking:
 # The music interpreter (bead grm-m36q.1). Names from the owner's decoder and notes,
 # nes/megaman2/mm2mid.pl and mm2work.txt in the game-music-extraction repository. Lengths are not
 # stated: the analysis derives them, and they agree. A byte of $20 or more is a note, a rest, a tie
-# ($20-$2F) or a triplet ($30-$3F) and does not go through this table.
+# ($20-$2F) or a triplet ($30-$3F) and does not go through this table. $8A50 is the table of songs:
+# each word leads to a flag byte and the addresses of the four voices' streams.
 interpreters:
   - table: 0x87C3
     block: W8000_B12
@@ -60,4 +61,16 @@ interpreters:
       - { opcode: 7, name: set_vs0d_vs0f, operands: [{ offset: 1, name: vs0d }, { offset: 2, name: vs0f }] }
       - { opcode: 8, name: set_vs06_vs14, operands: [{ offset: 1, name: value }] }
       - { opcode: 9, name: halt }
+      - { opcode: 0x20, last: 0x2F, name: tie }
+      - { opcode: 0x30, last: 0x3F, name: triplet }
+    other: note
+    streams:
+      - table: 0x8A50
+        count: 24
+        name: song
+        fields:
+          - { offset: 1, name: sq1 }
+          - { offset: 3, name: sq2 }
+          - { offset: 5, name: tri }
+          - { offset: 7, name: noise }
     provenance: "owner's mm2mid.pl and mm2work.txt (game-music-extraction), read 2026-12-28"

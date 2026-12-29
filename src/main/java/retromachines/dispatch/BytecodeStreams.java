@@ -1,0 +1,378 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.dispatch;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SortedMap;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Listing;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
+import ghidra.util.exception.CancelledException;
+import ghidra.util.task.TaskMonitor;
+
+import retromachines.descriptor.DescriptorHints.StatedStreams;
+import retromachines.dispatch.BytecodeOpcode.Effect;
+import retromachines.dispatch.BytecodeOpcode.EndKind;
+import retromachines.dispatch.BytecodeOpcode.LengthKind;
+import retromachines.dispatch.BytecodeOpcode.Operand;
+import retromachines.dispatch.InterpreterDetector.Interpreter;
+import retromachines.dispatch.StreamWalker.Word;
+
+/**
+ * Follows the streams of one interpreter, command by command (bead grm-m36q.3). Reads the program
+ * only; {@link BytecodeStreamWriter} puts the result in the listing.
+ *
+ * <p><b>One command.</b> {@link StreamWalker#run} runs the interpreter on the command's own bytes
+ * and says where the stream can go on. That covers jumps in any encoding, and bytes that the
+ * dispatch deals with itself, such as notes. When the opcode's length is proven and it does not
+ * jump, one run per opcode is enough.
+ *
+ * <p><b>Starts.</b> A stream that follows the call of the interpreter is found by itself. Others
+ * come from the game descriptor.
+ *
+ * <p><b>Where it stops.</b> At a command whose length is not proven, and at bytes that are already
+ * code or data. Nothing after that is guessed.
+ */
+final class BytecodeStreams {
+
+	/** An inline stream starts at most this far after the call. */
+	private static final int INLINE = 16;
+	private static final int MAX_COMMANDS = 200_000;
+
+	/**
+	 * One command of a stream.
+	 *
+	 * @param at its opcode
+	 * @param length its length in bytes
+	 * @param opcode the opcode, or null when the dispatch deals with the byte itself
+	 * @param operands the use of its operand bytes, by offset
+	 * @param words the operand words that are addresses
+	 * @param jumps where else the stream can go on
+	 * @param last whether the stream does not go on after it
+	 */
+	record Command(Address at, int length, BytecodeOpcode opcode,
+			SortedMap<Integer, Operand> operands, List<Word> words, List<Address> jumps,
+			boolean last) {}
+
+	/** The start of a stream: its name, or null, and the address of the word that leads to it. */
+	record Start(Address at, String name, Address from) {}
+
+	/** What is the same each time an opcode is used. */
+	private record Fixed(int length, BytecodeOpcode opcode, SortedMap<Integer, Operand> operands,
+			List<Word> words) {}
+
+	private final Program program;
+	private final Listing listing;
+	private final Interpreter interpreter;
+	private final StreamWalker.Cpu cpu;
+	private final TaskMonitor monitor;
+
+	final SortedMap<Address, Command> commands = new TreeMap<>();
+	final Map<Address, Start> starts = new LinkedHashMap<>();
+	/** Table words that lead to a record with stream addresses in it. */
+	final SortedMap<Address, Address> records = new TreeMap<>();
+	/** Where a stream could not be followed further, and why. */
+	final SortedMap<Address, String> stops = new TreeMap<>();
+	private final Map<Integer, Fixed> known = new HashMap<>();
+
+	/**
+	 * Follows every stream of {@code interpreter} whose start is known.
+	 *
+	 * @param program the program
+	 * @param interpreter the interpreter
+	 * @param monitor checked for each command
+	 * @throws CancelledException if the monitor is cancelled
+	 */
+	BytecodeStreams(Program program, Interpreter interpreter, TaskMonitor monitor)
+			throws CancelledException {
+		this.program = program;
+		this.interpreter = interpreter;
+		this.monitor = monitor;
+		listing = program.getListing();
+		cpu = new StreamWalker.Cpu(program);
+		findInline();
+		findStated();
+		Deque<Address> work = new ArrayDeque<>(starts.keySet());
+		while (!work.isEmpty() && commands.size() < MAX_COMMANDS) {
+			monitor.checkCancelled();
+			follow(work.remove(), work);
+		}
+	}
+
+	// ---------------------------------------------------------------- starts
+
+	/** Streams right after a call of the interpreter: the return address gives the position. */
+	private void findInline() throws CancelledException {
+		SortedSet<Address> entries = new TreeSet<>();
+		for (Address site : interpreter.sites()) {
+			Function f = program.getFunctionManager().getFunctionContaining(site);
+			if (f != null) {
+				entries.add(f.getEntryPoint());
+			}
+		}
+		for (Address entry : entries) {
+			for (Reference r : program.getReferenceManager().getReferencesTo(entry)) {
+				monitor.checkCancelled();
+				Address call = r.getFromAddress();
+				Instruction instr = listing.getInstructionAt(call);
+				if (instr == null || !r.getReferenceType().isCall()) {
+					continue;
+				}
+				SortedSet<Long> at = StreamWalker.startsFrom(cpu, interpreter, call);
+				long after = at.size() == 1 ? at.first() - instr.getMaxAddress().getOffset() : 0;
+				if (after > 0 && after <= INLINE) {
+					Address start = resolve(call.getAddressSpace(), at.first());
+					if (start != null) {
+						starts.putIfAbsent(start, new Start(start, null, null));
+					}
+				}
+			}
+		}
+	}
+
+	private void findStated() {
+		if (interpreter.stated() == null) {
+			return;
+		}
+		for (StatedStreams s : interpreter.stated().streams()) {
+			MemoryBlock block =
+				s.block() == null ? null : program.getMemory().getBlock(s.block());
+			AddressSpace space = block != null ? block.getStart().getAddressSpace()
+					: s.block() == null ? interpreter.table().getAddressSpace() : null;
+			if (space == null) {
+				continue;
+			}
+			if (s.count() == 0) {
+				state(resolve(space, s.at()), s.name(), null);
+			}
+			for (int n = 0; n < s.count(); n++) {
+				Address entry = resolve(space, s.at() + 2L * n);
+				Address to = word(entry);
+				String name = s.name() + String.format("_%02x", n);
+				if (to != null && s.fields().isEmpty()) {
+					state(to, name, entry);
+				}
+				else if (to != null) {
+					records.put(entry, to);
+					for (Map.Entry<Integer, String> field : s.fields().entrySet()) {
+						Address from = resolve(space, to.getOffset() + field.getKey());
+						state(word(from), name + "_" + field.getValue(), from);
+					}
+				}
+			}
+		}
+	}
+
+	private void state(Address at, String name, Address from) {
+		if (at != null) {
+			starts.putIfAbsent(at, new Start(at, name, from));
+		}
+	}
+
+	/** The address the word at {@code from} holds, or null: 0 stands for none. */
+	private Address word(Address from) {
+		if (from == null) {
+			return null;
+		}
+		try {
+			int lo = program.getMemory().getByte(from) & 0xff;
+			int hi = program.getMemory().getByte(from.next()) & 0xff;
+			return hi == 0 ? null : resolve(from.getAddressSpace(), lo | hi << 8);
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
+	}
+
+	/** {@return the loaded address at {@code offset}, seen from {@code space}, or null} */
+	Address resolve(AddressSpace space, long offset) {
+		AddressSpace base = program.getAddressFactory().getDefaultAddressSpace();
+		for (AddressSpace s : List.of(space, base)) {
+			Address at = StreamWalker.in(s, offset);
+			MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
+			if (block != null && block.isInitialized()) {
+				return at;
+			}
+		}
+		return null;
+	}
+
+	// ---------------------------------------------------------------- commands
+
+	private void follow(Address from, Deque<Address> work) throws CancelledException {
+		Address at = from;
+		while (at != null && !commands.containsKey(at) && !stops.containsKey(at)) {
+			monitor.checkCancelled();
+			SortedMap<Address, Command> before = commands.headMap(at);
+			if (!before.isEmpty()) {
+				Command c = commands.get(before.lastKey());
+				if (c.at().hasSameAddressSpace(at) && at.subtract(c.at()) < c.length()) {
+					stops.put(at, "inside another command");
+					return;
+				}
+			}
+			Command c = isFree(at, 1) ? read(at) : null;
+			if (c == null) {
+				stops.putIfAbsent(at, "the bytes are already code or data");
+				return;
+			}
+			SortedMap<Address, Command> after = commands.tailMap(at);
+			if (!isFree(at, c.length()) || (!after.isEmpty() &&
+				after.firstKey().hasSameAddressSpace(at) &&
+				after.firstKey().subtract(at) < c.length())) {
+				stops.put(at, "its operands are already code, data or another command");
+				return;
+			}
+			commands.put(at, c);
+			work.addAll(c.jumps());
+			at = c.last() ? null : resolve(at.getAddressSpace(), at.getOffset() + c.length());
+		}
+	}
+
+	/** Whether no code or data has been defined there, other than what an earlier run laid. */
+	private boolean isFree(Address at, int length) {
+		for (int i = 0; i < length; i++) {
+			Address a = at.add(i);
+			if (listing.getInstructionContaining(a) != null) {
+				return false;
+			}
+			Data d = listing.getDefinedDataContaining(a);
+			if (d != null && !BytecodeStreamWriter.isOurs(d)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The command at {@code at}; null, with the reason in {@link #stops}, if it is not certain. */
+	private Command read(Address at) {
+		int number;
+		try {
+			number = program.getMemory().getByte(at) & 0xff;
+		}
+		catch (MemoryAccessException e) {
+			stops.put(at, "no bytes");
+			return null;
+		}
+		Fixed fixed = known.get(number);
+		if (fixed != null) {
+			return new Command(at, fixed.length(), fixed.opcode(), fixed.operands(),
+				valuesOf(fixed.words(), at), List.of(), false);
+		}
+		StreamWalker w = StreamWalker.run(cpu, interpreter, at);
+		StreamWalker.Real real = w.real();
+		BytecodeOpcode o = opcodeOf(real.handler, number);
+		if (o == null && real.handler == null && !w.isComplete()) {
+			stops.put(at, String.format("byte %02x: its code could not be followed past %s", number,
+				real.lostAt));
+			return null;
+		}
+		int length = lengthOf(o, w);
+		boolean sure = o != null &&
+			(o.lengthKind() == LengthKind.PROVEN || o.lengthKind() == LengthKind.STATED);
+		if (!sure && !w.isComplete()) {
+			stops.put(at, "opcode " + (o == null ? String.format("%02x", number) : o.title()) +
+				" has no proven length: its code could not be followed past " + real.lostAt);
+			return null;
+		}
+		long after = at.getOffset() + length;
+		boolean jumps = o != null && o.effects().contains(Effect.GOTO);
+		boolean calls = o != null && o.effects().contains(Effect.SAVE);
+		// a complete run knows more than the model: a repeat with count 0 never goes on
+		boolean goesOn = real.next.contains(after) || (calls && real.saved.contains(after)) ||
+			(sure && !w.isComplete() && o.ends().stream().anyMatch(e -> e.value() == length &&
+				(e.kind() == EndKind.NEXT || e.kind() == EndKind.YIELD)));
+		List<Address> to = new ArrayList<>();
+		for (long next : real.next) {
+			if (next > at.getOffset() && next < after) {
+				stops.put(at, "opcode " + String.format("%02x", number) + " goes on inside itself");
+				return null;
+			}
+			Address target = resolve(at.getAddressSpace(), next);
+			if (next != after && next != at.getOffset() && target != null) {
+				to.add(target);
+			}
+		}
+		SortedMap<Integer, Operand> operands = new TreeMap<>(w.operands.headMap(length));
+		if (o != null) {
+			for (Map.Entry<Integer, Operand> e : o.operands().headMap(length).entrySet()) {
+				operands.putIfAbsent(e.getKey(), e.getValue());
+			}
+		}
+		List<Word> words = w.isComplete() || !real.words.isEmpty()
+				? real.words.stream().filter(x -> Math.max(x.lo(), x.hi()) < length).toList()
+				: List.of();
+		boolean same = o == null ? operands.isEmpty() && to.isEmpty() : sure && !jumps;
+		if (same && goesOn) {
+			known.put(number, new Fixed(length, o, operands, words));
+			to = List.of();
+		}
+		return new Command(at, length, o, operands, words, to, !goesOn);
+	}
+
+	private static int lengthOf(BytecodeOpcode o, StreamWalker w) {
+		if (o != null && (o.lengthKind() == LengthKind.PROVEN ||
+			o.lengthKind() == LengthKind.STATED || o.lengthKind() == LengthKind.READ)) {
+			return o.length();
+		}
+		return w.operands.isEmpty() ? 1 : w.operands.lastKey() + 1;
+	}
+
+	private BytecodeOpcode opcodeOf(Address handler, int number) {
+		BytecodeOpcode found = null;
+		for (BytecodeOpcode o : interpreter.opcodes()) {
+			if (o.handler().equals(handler)) {
+				if (o.opcode() == number) {
+					return o;
+				}
+				found = found == null ? o : found;
+			}
+		}
+		return found;
+	}
+
+	private List<Word> valuesOf(List<Word> words, Address at) {
+		List<Word> out = new ArrayList<>();
+		for (Word w : words) {
+			try {
+				long value = (program.getMemory().getByte(at.add(w.lo())) & 0xff) |
+					(program.getMemory().getByte(at.add(w.hi())) & 0xff) << 8;
+				out.add(new Word(w.lo(), w.hi(), w.use(), value));
+			}
+			catch (MemoryAccessException e) {
+				// a command at the end of the loaded bytes
+			}
+		}
+		return out;
+	}
+}

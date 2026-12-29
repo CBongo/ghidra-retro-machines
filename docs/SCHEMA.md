@@ -1607,6 +1607,17 @@ interpreters:
         operands:          # optional; a word is named at its first byte
           - { offset: 1, name: count }
           - { offset: 2, name: target }
+      - { opcode: 0x20, last: 0x2F, name: tie }   # last: the same for a range
+    other: note            # optional; a byte that does not go through the table
+    streams:               # optional; where streams start
+      - table: 0x8A50      # words that each lead to a stream, or with fields: to a record
+        count: 24
+        name: song
+        fields:            # stream addresses in the record, by offset; 0 stands for none
+          - { offset: 1, name: sq1 }
+          - { offset: 3, name: sq2 }
+      - start: 0xB000      # one stream
+        name: title
     provenance: "owner hand RE ..."
 ```
 
@@ -1618,6 +1629,14 @@ Validation (`InterpreterHintCompiler`): non-empty lists; the ranges above; an op
 stated length; no other keys; unique `(block, table)`, opcode and offset; an opcode must state something;
 `provenance` non-blank. Published by both ROM loaders as the `Retro Machines.Interpreters` program-info
 property; `ExportGameDescriptor.java` carries it verbatim.
+
+**Streams** (bead `grm-m36q.3`). Each command of a stream becomes one structure under `/Bytecode/<name>/`,
+named after its opcode, with an end-of-line comment that gives the operands and references on the
+addresses among them. A stream that follows the call of the interpreter (`JSR $E4D1` in Romance of the
+Three Kingdoms II) is found without being stated; `streams:` is for the others. `block:` on an item
+defaults to that of the interpreter's table. Labels are `<interpreter>_<name>_<index>_<field>`. A stream
+is followed up to a command whose length is not proven, or to bytes that are already code or data; a
+comment at that place says why. State the length of an opcode to get past it.
 
 A stated length that differs from a proven one is applied and logged as a warning. In the comments,
 "4 bytes" is proven or stated, "probably 2 bytes" means every path that was followed agrees but some

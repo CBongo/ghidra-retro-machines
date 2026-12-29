@@ -32,6 +32,10 @@ record StreamValue(Kind kind, long a, long b, long c, long d, StreamValue lo, St
 	enum Kind {
 		/** Unknown, plus the constant {@code a}. */
 		UNKNOWN,
+		/**
+		 * The number {@code a}. When a command is run on its real bytes, {@code b} is the offset of
+		 * the operand byte it was read from, and {@code c} that of the high byte of a word.
+		 */
 		CONST,
 		/** An unknown flag; read from flag cell {@code a}, and negated when {@code b} is 1. */
 		FLAG,
@@ -124,7 +128,9 @@ record StreamValue(Kind kind, long a, long b, long c, long d, StreamValue lo, St
 	/** {@return the word with these two bytes} */
 	static StreamValue pair(StreamValue lo, StreamValue hi) {
 		if (lo.is(Kind.CONST) && hi.is(Kind.CONST)) {
-			return konst(lo.a | hi.a << 8);
+			boolean operand = lo.b != 0 && hi.b != 0;
+			return new StreamValue(Kind.CONST, lo.a | hi.a << 8, operand ? lo.b : 0,
+				operand ? hi.b : 0, 0, null, null);
 		}
 		if (lo.is(Kind.FETCHED) && hi.is(Kind.CONST)) {
 			return new StreamValue(Kind.FETCHED, lo.a + (hi.a << 8), lo.b, lo.c, lo.d, lo.lo, null);
@@ -135,7 +141,7 @@ record StreamValue(Kind kind, long a, long b, long c, long d, StreamValue lo, St
 	/** {@return byte {@code i} of this} */
 	StreamValue part(int i) {
 		return switch (kind) {
-			case CONST -> konst((a >> (8 * i)) & 0xff);
+			case CONST -> i == 0 && a < 0x100 && c == 0 ? this : konst((a >> (8 * i)) & 0xff);
 			case FETCHED -> i > 0 ? konst(a >> 8 & 0xff)
 					: c == 1 ? new StreamValue(Kind.FETCHED, 0, a + b + d & 0xff, 1, 0, lo, null)
 							: new StreamValue(Kind.FETCHED, 0, b, c, a + d, lo, null);

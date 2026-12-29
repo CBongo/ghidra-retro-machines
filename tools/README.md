@@ -16,6 +16,7 @@ hardcoded.
 | How did disassembly reach a site (was it only a phantom seed?) | `banktest/probe/ReachProbe.java` |
 | Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/bankprobe/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |
 | Does an NES ROM hold a bytecode interpreter (game script, virtual machine, music driver), and which opcodes call 6502 code | `recon/interpscan.py [-v] [<rom\|dir>... \| --row <row-id>...]`; no path scans all of `GRM_ROM_DIR` in under a minute (grm-ljnv) |
+| Do the analyzer's Mega Man 2 music commands still agree with the owner's decoder | `recon/mm2_stream_check.py <INTERP-CMD lines>` (grm-m36q.3) |
 | Does an NES ROM route far calls through an inline-argument thunk (`JSR thunk / .byte bank / .word target`), and how many stubs call it | `recon/inline_arg_thunk_scan.py <rom.nes> \| --find <row-id>` |
 | Which references land in a different bank than the locally proven one | `banktest/bankprobe/BankContextProbe.java` |
 | Which computed jumps have no recovered table, and what are the targets | `banktest/probe/JumpTableProbe.java`, `DispatchTargetProbe.java` |

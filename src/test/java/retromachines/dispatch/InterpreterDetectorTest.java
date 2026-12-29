@@ -16,6 +16,7 @@
 package retromachines.dispatch;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -29,6 +30,8 @@ import ghidra.program.database.ProgramBuilder;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.SourceType;
@@ -251,6 +254,84 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		String comment = program.getListing().getComment(CommentType.PRE, addr(0x8400));
 		assertTrue(comment, comment.startsWith("opcode 01 call of vm: "));
 		assertTrue(comment, comment.contains("+1 routine (native address)"));
+	}
+
+	private void analyze(Program program) throws Exception {
+		inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
+			new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+	}
+
+	private String command(long at) {
+		Listing listing = builder.getProgram().getListing();
+		Data d = listing.getDefinedDataAt(addr(at));
+		return d == null ? null : d.getDataType().getName() + " " + d.getLength() + ": " +
+			listing.getComment(CommentType.EOL, addr(at));
+	}
+
+	/** Romance of the Three Kingdoms II, E4D1: a call of the interpreter, then its bytecode. */
+	private void inlineStream(String bytes) throws Exception {
+		virtualMachine("6c 06 00"); // 3: native code goes on after the stream
+		// PLA / STA $06 / PLA / STA $07 / INC $06 / BNE +2 / INC $07 / JMP $8000
+		code(0x8700, "68 85 06 68 85 07 e6 06 d0 02 e6 07 4c 00 80");
+		builder.createFunction("0x8700");
+		code(0x9000, "20 00 87");
+		builder.setBytes("0x9003", bytes, false);
+	}
+
+	@Test
+	public void aStreamAfterTheCallIsLaidOut() throws Exception {
+		inlineStream("00 01 40 84 02 0c 90 00 00 00 03 ea");
+		Program program = builder.getProgram();
+		analyze(program);
+		analyze(program); // and again changes nothing
+		assertEquals("op_00 1: op_00", command(0x9003));
+		assertEquals("op_01 3: op_01 8440; native call", command(0x9004));
+		assertEquals("op_02 3: op_02 900c", command(0x9007));
+		assertNull(command(0x900a)); // jumped over
+		assertEquals("op_00 1: op_00", command(0x900c));
+		assertEquals("op_03 1: op_03; end", command(0x900d));
+		assertNull(command(0x900e));
+		assertEquals(addr(0x8440), program.getReferenceManager()
+				.getReferencesFrom(addr(0x9005))[0].getToAddress());
+		assertEquals("bytecode_9003",
+			program.getSymbolTable().getPrimarySymbol(addr(0x9003)).getName());
+	}
+
+	@Test
+	public void aStreamStopsAtCodeAndAtAnUnprovenLength() throws Exception {
+		inlineStream("00 01 40 84 60");
+		code(0x9004, "a9 40"); // somebody has disassembled this
+		Program program = builder.getProgram();
+		analyze(program);
+		assertEquals("op_00 1: op_00", command(0x9003));
+		assertNull(command(0x9004));
+		assertTrue(program.getListing().getComment(CommentType.PRE, addr(0x9004))
+				.contains("already code or data"));
+	}
+
+	/** Mega Man 2, 8A50: a table of songs, each a flag and the addresses of its voices' streams. */
+	@Test
+	public void statedStreamsComeFromATableOfRecords() throws Exception {
+		virtualMachine("60");
+		Program program = builder.getProgram();
+		builder.setBytes("0x9100", "10 91", false);
+		builder.setBytes("0x9110", "0f 20 91 00 00", false);
+		builder.setBytes("0x9120", "00 02 20 91", false);
+		inTx(program, "hint", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(DescriptorHints.INTERPRETERS_PROPERTY, """
+						{ "interpreters": [ { "table": 33280, "name": "vm", "opcodes": [
+						  { "opcode": 2, "name": "goto",
+						    "operands": [ { "offset": 1, "name": "to" } ] } ],
+						  "streams": [ { "table": 37120, "count": 1, "name": "song", "fields": [
+						    { "offset": 1, "name": "sq1" }, { "offset": 3, "name": "sq2" } ] } ],
+						  "provenance": "p" } ] }"""));
+		analyze(program);
+		assertEquals("vm_song_00_sq1",
+			program.getSymbolTable().getPrimarySymbol(addr(0x9120)).getName());
+		assertEquals("op_00 1: op_00", command(0x9120));
+		assertEquals("goto 3: goto to=9120", command(0x9121));
+		assertEquals(addr(0x9120), program.getReferenceManager()
+				.getReferencesFrom(addr(0x9111))[0].getToAddress());
 	}
 
 	/** A skip on a condition: two distances, and neither is claimed. */

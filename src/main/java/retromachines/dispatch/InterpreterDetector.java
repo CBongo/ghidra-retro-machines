@@ -95,10 +95,18 @@ final class InterpreterDetector {
 	 * @param opcodes the opcodes, in table order
 	 * @param slots whether the opcodes are only slot numbers, the byte having been masked
 	 * @param advances whether the dispatch code itself moves the pointer on
-	 * @param name the name the game descriptor gives it, or null
+	 * @param callSite the call that fetches the opcode, or null when no routine does it
+	 * @param sites every place that fetches an opcode for this dispatch: a load, or such a call
+	 * @param stated what the game descriptor says about it, or null
 	 */
 	record Interpreter(Stream stream, Address jump, Address table, Address highTable,
-			List<BytecodeOpcode> opcodes, boolean slots, boolean advances, String name) {
+			List<BytecodeOpcode> opcodes, boolean slots, boolean advances, Address callSite,
+			Set<Address> sites, StatedInterpreter stated) {
+
+		/** {@return the name the game descriptor gives it, or null} */
+		String name() {
+			return stated == null ? null : stated.name();
+		}
 
 		/** {@return the opcodes whose handler has {@code effect}, perhaps none} */
 		SortedSet<Integer> opcodes(Effect effect) {
@@ -361,7 +369,7 @@ final class InterpreterDetector {
 		}
 		return walks.size() < MIN_HANDLERS ? null
 				: new Interpreter(stream, hit.jump(), low, high, opcodes, slots, hit.advances(),
-					hint == null ? null : hint.name());
+					hit.callSite(), sites, hint);
 	}
 
 	/** What the game descriptor says about the interpreter with this table, or null. */
