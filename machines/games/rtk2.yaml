@@ -26,6 +26,18 @@ game:
     file_sha256: "f07679db2c7f74bd2b0da95d15833220631033a399cde83db05a53986adc054f"
   provenance: "static analysis of the pinned rtk2 real-ROM row by an agent, 2026-12-28, bead grm-n646"
 
+# The game sets its banks once, at $F55F: mode 3 is the power-on value and $5100 is never written,
+# $5116 gets $FE (bank 30 of 32) at $F569. The helper $F99E can write $5116 only with X = 3, and every caller with a
+# constant X passes 1 or 2. The code at $C000-$DFFF is therefore always bank 30, and the loader puts
+# that bank in the base space (bead grm-m36q.6).
+#
+# NOT PROVEN: system calls at $FA6B and $FAAB take X from their argument, which bytecode supplies.
+# What was checked is that all nine routines the first bytecode found calls at $C000-$DFFF begin with
+# JSR $E4D1 in bank 30.
+banking:
+  initial_state: { prg_mode: 3, bank_5116: 30 }
+  fixed_after_init: [prg_mode, bank_5116]
+
 pointer_tables:
   # The 31 system calls. Number 0 is RESET. The table ends where the routine at $F982 begins.
   - start: 0xF944

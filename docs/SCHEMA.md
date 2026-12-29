@@ -1638,6 +1638,12 @@ defaults to that of the interpreter's table. Labels are `<interpreter>_<name>_<i
 is followed up to a command whose length is not proven, or to bytes that are already code or data; a
 comment at that place says why. State the length of an opcode to get past it.
 
+**Native routines** (bead `grm-m36q.6`). A routine that a stream calls becomes a function, and a stream that
+starts there is followed in turn. That needs the routine's bank: it is certain in the stream's own bank, in
+the interpreter's, and in a window that never changes. State the last kind with `banking.fixed_after_init`
+and `initial_state`, using the bank number as the cartridge decodes it (Romance of the Three Kingdoms II
+writes 126 for bank 30 of 32: state 30). In any other bank the address is shown in the comment only.
+
 A stated length that differs from a proven one is applied and logged as a warning. In the comments,
 "4 bytes" is proven or stated, "probably 2 bytes" means every path that was followed agrees but some
 were not followed, "reads 3 bytes" means the opcode never goes on to the byte after it (a goto), and

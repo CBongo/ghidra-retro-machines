@@ -63,6 +63,7 @@ import retromachines.support.AnnotationGuard;
 final class BytecodeStreamWriter {
 
 	private static final String ROOT = "/Bytecode";
+	private static final String STOP = "bytecode not followed";
 
 	private final Program program;
 	private final Listing listing;
@@ -104,9 +105,11 @@ final class BytecodeStreamWriter {
 	void write(Analyzer source, MessageLog log) {
 		try {
 			for (Command c : streams.commands.values()) {
-				if (listing.getDefinedDataAt(c.at()) == null) {
-					listing.createData(c.at(), typeOf(c));
-				}
+				typeOf(c); // all of them first: a new layout can replace one of an earlier run
+			}
+			for (Command c : streams.commands.values()) {
+				lay(c);
+				AnalyzerCommentRecord.withdrawOwn(program, c.at(), CommentType.PRE, STOP);
 				comment(c);
 				references(c);
 			}
@@ -124,14 +127,36 @@ final class BytecodeStreamWriter {
 					pointer(s.from(), s.at());
 				}
 			}
-			streams.stops.forEach((at, why) -> AnalyzerCommentRecord.append(program, at,
-				CommentType.PRE, "bytecode not followed from here: " + why + " (grm-m36q.3)",
-				"bytecode not followed"));
+			streams.stops.forEach((at, why) -> refresh(program, at, CommentType.PRE,
+				STOP + " from here: " + why + " (grm-m36q.3)", STOP));
 		}
 		catch (CodeUnitInsertionException | InvalidInputException e) {
 			AnalyzerLog.warn(source, log, "bytecode streams of table " + interpreter.table() +
 				": " + e.getMessage());
 		}
+	}
+
+	/**
+	 * Writes {@code text}, in place of what an earlier run wrote there when that begins with
+	 * {@code own}. The interpreter is described again whenever more code has been found.
+	 */
+	static void refresh(Program program, Address at, CommentType type, String text, String own) {
+		if (!AnalyzerCommentRecord.replaceOwn(program, at, type, text, own)) {
+			AnalyzerCommentRecord.append(program, at, type, text, own);
+		}
+	}
+
+	/** Lays the structure of {@code c}, unless an earlier run laid the same one. */
+	private void lay(Command c) throws CodeUnitInsertionException {
+		DataType type = typeOf(c);
+		Data d = listing.getDefinedDataAt(c.at());
+		if (d != null && d.getLength() == c.length() &&
+			d.getDataType().getPathName().equals(type.getPathName())) {
+			return;
+		}
+		// BytecodeStreams has checked that nothing but earlier commands is defined there
+		listing.clearCodeUnits(c.at(), c.at().add(c.length() - 1L), false);
+		listing.createData(c.at(), type);
 	}
 
 	private String prefix() {
@@ -239,7 +264,8 @@ final class BytecodeStreamWriter {
 				i++;
 				continue;
 			}
-			Address to = streams.resolve(c.at().getAddressSpace(), w.value());
+			Address to = w.use() == Operand.NATIVE ? streams.nativeTarget(c, w)
+					: streams.resolve(c.at().getAddressSpace(), w.value());
 			sb.append(to == null ? String.format("%04x", w.value()) : to.toString());
 			i += 2;
 		}
@@ -275,13 +301,13 @@ final class BytecodeStreamWriter {
 	}
 
 	private void comment(Command c) {
-		String text = text(c);
-		AnalyzerCommentRecord.append(program, c.at(), CommentType.EOL, text, text);
+		refresh(program, c.at(), CommentType.EOL, text(c), nameOf(c));
 	}
 
 	private void references(Command c) {
 		for (Word w : c.words()) {
-			Address to = streams.resolve(c.at().getAddressSpace(), w.value());
+			Address to = w.use() == Operand.NATIVE ? streams.nativeTarget(c, w)
+					: streams.resolve(c.at().getAddressSpace(), w.value());
 			if (to != null) {
 				refer(c.at().add(Math.min(w.lo(), w.hi())), to);
 			}

@@ -182,6 +182,33 @@ public class PopReturnHelperAnalyzer extends AbstractAnalyzer {
 		return true;
 	}
 
+	/**
+	 * Takes {@code entry} for a routine that discards its return address, on the word of another
+	 * analyzer (bead grm-m36q.6: a bytecode interpreter reads the bytes after the call, and the
+	 * bytecode's last opcode returns for the caller). Its calls are stopped now, and those found
+	 * later as soon as they are disassembled.
+	 *
+	 * @param program the program
+	 * @param entry the routine
+	 * @param monitor the monitor
+	 * @return the number of calls stopped now
+	 * @throws CancelledException if the monitor is cancelled
+	 */
+	public static int stopCallsOf(Program program, Address entry, TaskMonitor monitor)
+			throws CancelledException {
+		if (!PopReturnHelper.rememberDiscarding(program, entry)) {
+			return 0;
+		}
+		PopReturnHelperAnalyzer a = new PopReturnHelperAnalyzer();
+		a.levels = new PopReturnHelper.Levels(program);
+		Set<Function> unflagged = new LinkedHashSet<>();
+		int sites = a.applyHelper(program, entry, unflagged, monitor);
+		if (!unflagged.isEmpty()) {
+			restoreCallers(program, a.levels, unflagged, monitor);
+		}
+		return sites;
+	}
+
 	private Function functionAt(Program program, Address entry, Set<Function> unflagged,
 			TaskMonitor monitor) {
 		Function function = program.getFunctionManager().getFunctionAt(entry);

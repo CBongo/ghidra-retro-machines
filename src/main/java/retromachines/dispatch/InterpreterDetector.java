@@ -67,7 +67,8 @@ import retromachines.dispatch.StreamWalker.Stream;
  *
  * <p><b>Heuristic, by design.</b> Values are symbolic, a branch on an unknown flag takes both
  * arms, and a store through an unknown pointer is taken to miss the cells in use. A result is
- * therefore evidence for a comment, never for a change to the listing. Not found: a stream whose
+ * therefore evidence for a comment. Only a stream whose start and opcode lengths are certain
+ * ({@link BytecodeStreams}) changes the listing. Not found: a stream whose
  * position is an index added to a fixed base before each fetch (Dragon Power {@code 87C2}), a
  * chain of compares in place of a table, and handlers that are not disassembled. About nine in
  * ten hits of the byte-level survey with the same rules ({@code tools/recon/interpscan.py}) were

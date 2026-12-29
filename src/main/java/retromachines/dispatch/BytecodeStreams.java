@@ -29,6 +29,7 @@ import java.util.TreeSet;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.data.Undefined;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
@@ -40,6 +41,7 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
+import retromachines.banking.BankContext;
 import retromachines.descriptor.DescriptorHints.StatedStreams;
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeOpcode.EndKind;
@@ -95,10 +97,13 @@ final class BytecodeStreams {
 	private final Listing listing;
 	private final Interpreter interpreter;
 	private final StreamWalker.Cpu cpu;
+	private final BankContext banks;
 	private final TaskMonitor monitor;
 
 	final SortedMap<Address, Command> commands = new TreeMap<>();
 	final Map<Address, Start> starts = new LinkedHashMap<>();
+	/** The routines whose calls have a stream right after them. */
+	final SortedSet<Address> inlineEntries = new TreeSet<>();
 	/** Table words that lead to a record with stream addresses in it. */
 	final SortedMap<Address, Address> records = new TreeMap<>();
 	/** Where a stream could not be followed further, and why. */
@@ -106,7 +111,7 @@ final class BytecodeStreams {
 	private final Map<Integer, Fixed> known = new HashMap<>();
 
 	/**
-	 * Follows every stream of {@code interpreter} whose start is known.
+	 * Finds where the streams of {@code interpreter} start.
 	 *
 	 * @param program the program
 	 * @param interpreter the interpreter
@@ -120,8 +125,18 @@ final class BytecodeStreams {
 		this.monitor = monitor;
 		listing = program.getListing();
 		cpu = new StreamWalker.Cpu(program);
+		banks = BankContext.forProgram(program);
 		findInline();
 		findStated();
+	}
+
+	/**
+	 * Follows every stream whose start is known. Bytes that are code by now are left alone, so
+	 * code decoded from the streams themselves has to be gone.
+	 *
+	 * @throws CancelledException if the monitor is cancelled
+	 */
+	void follow() throws CancelledException {
 		Deque<Address> work = new ArrayDeque<>(starts.keySet());
 		while (!work.isEmpty() && commands.size() < MAX_COMMANDS) {
 			monitor.checkCancelled();
@@ -154,6 +169,7 @@ final class BytecodeStreams {
 					Address start = resolve(call.getAddressSpace(), at.first());
 					if (start != null) {
 						starts.putIfAbsent(start, new Start(start, null, null));
+						inlineEntries.add(entry);
 					}
 				}
 			}
@@ -227,6 +243,32 @@ final class BytecodeStreams {
 		return null;
 	}
 
+	/**
+	 * The native routine a word of a command leads to, or null if that is not certain (bead
+	 * grm-m36q.6). While a stream runs, the bank it is in and the bank of the interpreter are both
+	 * mapped. In any other banked window the word is an address in a bank nobody has settled,
+	 * unless the game descriptor says that the window's bank never changes.
+	 *
+	 * @param c the command
+	 * @param w one of its words
+	 * @return the routine's address, perhaps not disassembled yet
+	 */
+	Address nativeTarget(Command c, Word w) {
+		if (w.use() != Operand.NATIVE) {
+			return null;
+		}
+		Address to = resolve(c.at().getAddressSpace(), w.value());
+		if (to == null) {
+			return null;
+		}
+		MemoryBlock block = program.getMemory().getBlock(to);
+		if (block.contains(c.at()) || block.contains(interpreter.jump()) ||
+			!SplitDispatchTableAnalyzer.isBanked(program, block)) {
+			return to;
+		}
+		return banks == null ? null : banks.resolveFixed(to);
+	}
+
 	// ---------------------------------------------------------------- commands
 
 	private void follow(Address from, Deque<Address> work) throws CancelledException {
@@ -259,15 +301,22 @@ final class BytecodeStreams {
 		}
 	}
 
+	/**
+	 * Whether nothing has been defined at {@code a}. The {@code undefined1} that stock analysis
+	 * puts where an instruction reads does not count: false code decoded from bytecode leaves many.
+	 */
+	static boolean isFree(Listing listing, Address a) {
+		Data d = listing.getDefinedDataContaining(a);
+		return listing.getInstructionContaining(a) == null &&
+			(d == null || Undefined.isUndefined(d.getDataType()));
+	}
+
 	/** Whether no code or data has been defined there, other than what an earlier run laid. */
 	private boolean isFree(Address at, int length) {
 		for (int i = 0; i < length; i++) {
 			Address a = at.add(i);
-			if (listing.getInstructionContaining(a) != null) {
-				return false;
-			}
 			Data d = listing.getDefinedDataContaining(a);
-			if (d != null && !BytecodeStreamWriter.isOurs(d)) {
+			if (!isFree(listing, a) && (d == null || !BytecodeStreamWriter.isOurs(d))) {
 				return false;
 			}
 		}

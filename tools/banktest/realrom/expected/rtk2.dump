@@ -12,276 +12,156 @@ REALROM block MMC5_REGS 5100-5117 overlay=false
 REALROM block PRG_RAM 6000-7fff overlay=false
 REALROM block RAM 0000-07ff overlay=false
 REALROM block W8000 8000-9fff overlay=false
-REALROM block W8000_M0_B0 8000-ffff overlay=true
-REALROM block W8000_M0_B12 8000-ffff overlay=true
-REALROM block W8000_M0_B16 8000-ffff overlay=true
-REALROM block W8000_M0_B20 8000-ffff overlay=true
-REALROM block W8000_M0_B24 8000-ffff overlay=true
-REALROM block W8000_M0_B28 8000-ffff overlay=true
-REALROM block W8000_M0_B4 8000-ffff overlay=true
-REALROM block W8000_M0_B8 8000-ffff overlay=true
-REALROM block W8000_M1_B0 8000-bfff overlay=true
-REALROM block W8000_M1_B10 8000-bfff overlay=true
-REALROM block W8000_M1_B12 8000-bfff overlay=true
-REALROM block W8000_M1_B14 8000-bfff overlay=true
-REALROM block W8000_M1_B16 8000-bfff overlay=true
-REALROM block W8000_M1_B18 8000-bfff overlay=true
-REALROM block W8000_M1_B2 8000-bfff overlay=true
-REALROM block W8000_M1_B20 8000-bfff overlay=true
-REALROM block W8000_M1_B22 8000-bfff overlay=true
-REALROM block W8000_M1_B24 8000-bfff overlay=true
-REALROM block W8000_M1_B26 8000-bfff overlay=true
-REALROM block W8000_M1_B28 8000-bfff overlay=true
-REALROM block W8000_M1_B30 8000-bfff overlay=true
-REALROM block W8000_M1_B4 8000-bfff overlay=true
-REALROM block W8000_M1_B6 8000-bfff overlay=true
-REALROM block W8000_M1_B8 8000-bfff overlay=true
-REALROM block W8000_M2_B0 8000-bfff overlay=true
-REALROM block W8000_M2_B10 8000-bfff overlay=true
-REALROM block W8000_M2_B12 8000-bfff overlay=true
-REALROM block W8000_M2_B14 8000-bfff overlay=true
-REALROM block W8000_M2_B16 8000-bfff overlay=true
-REALROM block W8000_M2_B18 8000-bfff overlay=true
-REALROM block W8000_M2_B2 8000-bfff overlay=true
-REALROM block W8000_M2_B20 8000-bfff overlay=true
-REALROM block W8000_M2_B22 8000-bfff overlay=true
-REALROM block W8000_M2_B24 8000-bfff overlay=true
-REALROM block W8000_M2_B26 8000-bfff overlay=true
-REALROM block W8000_M2_B28 8000-bfff overlay=true
-REALROM block W8000_M2_B30 8000-bfff overlay=true
-REALROM block W8000_M2_B4 8000-bfff overlay=true
-REALROM block W8000_M2_B6 8000-bfff overlay=true
-REALROM block W8000_M2_B8 8000-bfff overlay=true
-REALROM block W8000_M3_B1 8000-9fff overlay=true
-REALROM block W8000_M3_B10 8000-9fff overlay=true
-REALROM block W8000_M3_B11 8000-9fff overlay=true
-REALROM block W8000_M3_B12 8000-9fff overlay=true
-REALROM block W8000_M3_B13 8000-9fff overlay=true
-REALROM block W8000_M3_B14 8000-9fff overlay=true
-REALROM block W8000_M3_B15 8000-9fff overlay=true
-REALROM block W8000_M3_B16 8000-9fff overlay=true
-REALROM block W8000_M3_B17 8000-9fff overlay=true
-REALROM block W8000_M3_B18 8000-9fff overlay=true
-REALROM block W8000_M3_B19 8000-9fff overlay=true
-REALROM block W8000_M3_B2 8000-9fff overlay=true
-REALROM block W8000_M3_B20 8000-9fff overlay=true
-REALROM block W8000_M3_B21 8000-9fff overlay=true
-REALROM block W8000_M3_B22 8000-9fff overlay=true
-REALROM block W8000_M3_B23 8000-9fff overlay=true
-REALROM block W8000_M3_B24 8000-9fff overlay=true
-REALROM block W8000_M3_B25 8000-9fff overlay=true
-REALROM block W8000_M3_B26 8000-9fff overlay=true
-REALROM block W8000_M3_B27 8000-9fff overlay=true
-REALROM block W8000_M3_B28 8000-9fff overlay=true
-REALROM block W8000_M3_B29 8000-9fff overlay=true
-REALROM block W8000_M3_B3 8000-9fff overlay=true
-REALROM block W8000_M3_B30 8000-9fff overlay=true
-REALROM block W8000_M3_B31 8000-9fff overlay=true
-REALROM block W8000_M3_B4 8000-9fff overlay=true
-REALROM block W8000_M3_B5 8000-9fff overlay=true
-REALROM block W8000_M3_B6 8000-9fff overlay=true
-REALROM block W8000_M3_B7 8000-9fff overlay=true
-REALROM block W8000_M3_B8 8000-9fff overlay=true
-REALROM block W8000_M3_B9 8000-9fff overlay=true
+REALROM block W8000_B1 8000-9fff overlay=true
+REALROM block W8000_B10 8000-9fff overlay=true
+REALROM block W8000_B11 8000-9fff overlay=true
+REALROM block W8000_B12 8000-9fff overlay=true
+REALROM block W8000_B13 8000-9fff overlay=true
+REALROM block W8000_B14 8000-9fff overlay=true
+REALROM block W8000_B15 8000-9fff overlay=true
+REALROM block W8000_B16 8000-9fff overlay=true
+REALROM block W8000_B17 8000-9fff overlay=true
+REALROM block W8000_B18 8000-9fff overlay=true
+REALROM block W8000_B19 8000-9fff overlay=true
+REALROM block W8000_B2 8000-9fff overlay=true
+REALROM block W8000_B20 8000-9fff overlay=true
+REALROM block W8000_B21 8000-9fff overlay=true
+REALROM block W8000_B22 8000-9fff overlay=true
+REALROM block W8000_B23 8000-9fff overlay=true
+REALROM block W8000_B24 8000-9fff overlay=true
+REALROM block W8000_B25 8000-9fff overlay=true
+REALROM block W8000_B26 8000-9fff overlay=true
+REALROM block W8000_B27 8000-9fff overlay=true
+REALROM block W8000_B28 8000-9fff overlay=true
+REALROM block W8000_B29 8000-9fff overlay=true
+REALROM block W8000_B3 8000-9fff overlay=true
+REALROM block W8000_B30 8000-9fff overlay=true
+REALROM block W8000_B31 8000-9fff overlay=true
+REALROM block W8000_B4 8000-9fff overlay=true
+REALROM block W8000_B5 8000-9fff overlay=true
+REALROM block W8000_B6 8000-9fff overlay=true
+REALROM block W8000_B7 8000-9fff overlay=true
+REALROM block W8000_B8 8000-9fff overlay=true
+REALROM block W8000_B9 8000-9fff overlay=true
 REALROM block WA000 a000-bfff overlay=false
-REALROM block WA000_M3_B1 a000-bfff overlay=true
-REALROM block WA000_M3_B10 a000-bfff overlay=true
-REALROM block WA000_M3_B11 a000-bfff overlay=true
-REALROM block WA000_M3_B12 a000-bfff overlay=true
-REALROM block WA000_M3_B13 a000-bfff overlay=true
-REALROM block WA000_M3_B14 a000-bfff overlay=true
-REALROM block WA000_M3_B15 a000-bfff overlay=true
-REALROM block WA000_M3_B16 a000-bfff overlay=true
-REALROM block WA000_M3_B17 a000-bfff overlay=true
-REALROM block WA000_M3_B18 a000-bfff overlay=true
-REALROM block WA000_M3_B19 a000-bfff overlay=true
-REALROM block WA000_M3_B2 a000-bfff overlay=true
-REALROM block WA000_M3_B20 a000-bfff overlay=true
-REALROM block WA000_M3_B21 a000-bfff overlay=true
-REALROM block WA000_M3_B22 a000-bfff overlay=true
-REALROM block WA000_M3_B23 a000-bfff overlay=true
-REALROM block WA000_M3_B24 a000-bfff overlay=true
-REALROM block WA000_M3_B25 a000-bfff overlay=true
-REALROM block WA000_M3_B26 a000-bfff overlay=true
-REALROM block WA000_M3_B27 a000-bfff overlay=true
-REALROM block WA000_M3_B28 a000-bfff overlay=true
-REALROM block WA000_M3_B29 a000-bfff overlay=true
-REALROM block WA000_M3_B3 a000-bfff overlay=true
-REALROM block WA000_M3_B30 a000-bfff overlay=true
-REALROM block WA000_M3_B31 a000-bfff overlay=true
-REALROM block WA000_M3_B4 a000-bfff overlay=true
-REALROM block WA000_M3_B5 a000-bfff overlay=true
-REALROM block WA000_M3_B6 a000-bfff overlay=true
-REALROM block WA000_M3_B7 a000-bfff overlay=true
-REALROM block WA000_M3_B8 a000-bfff overlay=true
-REALROM block WA000_M3_B9 a000-bfff overlay=true
+REALROM block WA000_B1 a000-bfff overlay=true
+REALROM block WA000_B10 a000-bfff overlay=true
+REALROM block WA000_B11 a000-bfff overlay=true
+REALROM block WA000_B12 a000-bfff overlay=true
+REALROM block WA000_B13 a000-bfff overlay=true
+REALROM block WA000_B14 a000-bfff overlay=true
+REALROM block WA000_B15 a000-bfff overlay=true
+REALROM block WA000_B16 a000-bfff overlay=true
+REALROM block WA000_B17 a000-bfff overlay=true
+REALROM block WA000_B18 a000-bfff overlay=true
+REALROM block WA000_B19 a000-bfff overlay=true
+REALROM block WA000_B2 a000-bfff overlay=true
+REALROM block WA000_B20 a000-bfff overlay=true
+REALROM block WA000_B21 a000-bfff overlay=true
+REALROM block WA000_B22 a000-bfff overlay=true
+REALROM block WA000_B23 a000-bfff overlay=true
+REALROM block WA000_B24 a000-bfff overlay=true
+REALROM block WA000_B25 a000-bfff overlay=true
+REALROM block WA000_B26 a000-bfff overlay=true
+REALROM block WA000_B27 a000-bfff overlay=true
+REALROM block WA000_B28 a000-bfff overlay=true
+REALROM block WA000_B29 a000-bfff overlay=true
+REALROM block WA000_B3 a000-bfff overlay=true
+REALROM block WA000_B30 a000-bfff overlay=true
+REALROM block WA000_B31 a000-bfff overlay=true
+REALROM block WA000_B4 a000-bfff overlay=true
+REALROM block WA000_B5 a000-bfff overlay=true
+REALROM block WA000_B6 a000-bfff overlay=true
+REALROM block WA000_B7 a000-bfff overlay=true
+REALROM block WA000_B8 a000-bfff overlay=true
+REALROM block WA000_B9 a000-bfff overlay=true
 REALROM block WC000 c000-dfff overlay=false
-REALROM block WC000_M1_B0 c000-ffff overlay=true
-REALROM block WC000_M1_B10 c000-ffff overlay=true
-REALROM block WC000_M1_B12 c000-ffff overlay=true
-REALROM block WC000_M1_B14 c000-ffff overlay=true
-REALROM block WC000_M1_B16 c000-ffff overlay=true
-REALROM block WC000_M1_B18 c000-ffff overlay=true
-REALROM block WC000_M1_B2 c000-ffff overlay=true
-REALROM block WC000_M1_B20 c000-ffff overlay=true
-REALROM block WC000_M1_B22 c000-ffff overlay=true
-REALROM block WC000_M1_B24 c000-ffff overlay=true
-REALROM block WC000_M1_B26 c000-ffff overlay=true
-REALROM block WC000_M1_B28 c000-ffff overlay=true
-REALROM block WC000_M1_B30 c000-ffff overlay=true
-REALROM block WC000_M1_B4 c000-ffff overlay=true
-REALROM block WC000_M1_B6 c000-ffff overlay=true
-REALROM block WC000_M1_B8 c000-ffff overlay=true
-REALROM block WC000_M2_B0 c000-dfff overlay=true
-REALROM block WC000_M2_B1 c000-dfff overlay=true
-REALROM block WC000_M2_B10 c000-dfff overlay=true
-REALROM block WC000_M2_B11 c000-dfff overlay=true
-REALROM block WC000_M2_B12 c000-dfff overlay=true
-REALROM block WC000_M2_B13 c000-dfff overlay=true
-REALROM block WC000_M2_B14 c000-dfff overlay=true
-REALROM block WC000_M2_B15 c000-dfff overlay=true
-REALROM block WC000_M2_B16 c000-dfff overlay=true
-REALROM block WC000_M2_B17 c000-dfff overlay=true
-REALROM block WC000_M2_B18 c000-dfff overlay=true
-REALROM block WC000_M2_B19 c000-dfff overlay=true
-REALROM block WC000_M2_B2 c000-dfff overlay=true
-REALROM block WC000_M2_B20 c000-dfff overlay=true
-REALROM block WC000_M2_B21 c000-dfff overlay=true
-REALROM block WC000_M2_B22 c000-dfff overlay=true
-REALROM block WC000_M2_B23 c000-dfff overlay=true
-REALROM block WC000_M2_B24 c000-dfff overlay=true
-REALROM block WC000_M2_B25 c000-dfff overlay=true
-REALROM block WC000_M2_B26 c000-dfff overlay=true
-REALROM block WC000_M2_B27 c000-dfff overlay=true
-REALROM block WC000_M2_B28 c000-dfff overlay=true
-REALROM block WC000_M2_B29 c000-dfff overlay=true
-REALROM block WC000_M2_B3 c000-dfff overlay=true
-REALROM block WC000_M2_B30 c000-dfff overlay=true
-REALROM block WC000_M2_B31 c000-dfff overlay=true
-REALROM block WC000_M2_B4 c000-dfff overlay=true
-REALROM block WC000_M2_B5 c000-dfff overlay=true
-REALROM block WC000_M2_B6 c000-dfff overlay=true
-REALROM block WC000_M2_B7 c000-dfff overlay=true
-REALROM block WC000_M2_B8 c000-dfff overlay=true
-REALROM block WC000_M2_B9 c000-dfff overlay=true
-REALROM block WC000_M3_B1 c000-dfff overlay=true
-REALROM block WC000_M3_B10 c000-dfff overlay=true
-REALROM block WC000_M3_B11 c000-dfff overlay=true
-REALROM block WC000_M3_B12 c000-dfff overlay=true
-REALROM block WC000_M3_B13 c000-dfff overlay=true
-REALROM block WC000_M3_B14 c000-dfff overlay=true
-REALROM block WC000_M3_B15 c000-dfff overlay=true
-REALROM block WC000_M3_B16 c000-dfff overlay=true
-REALROM block WC000_M3_B17 c000-dfff overlay=true
-REALROM block WC000_M3_B18 c000-dfff overlay=true
-REALROM block WC000_M3_B19 c000-dfff overlay=true
-REALROM block WC000_M3_B2 c000-dfff overlay=true
-REALROM block WC000_M3_B20 c000-dfff overlay=true
-REALROM block WC000_M3_B21 c000-dfff overlay=true
-REALROM block WC000_M3_B22 c000-dfff overlay=true
-REALROM block WC000_M3_B23 c000-dfff overlay=true
-REALROM block WC000_M3_B24 c000-dfff overlay=true
-REALROM block WC000_M3_B25 c000-dfff overlay=true
-REALROM block WC000_M3_B26 c000-dfff overlay=true
-REALROM block WC000_M3_B27 c000-dfff overlay=true
-REALROM block WC000_M3_B28 c000-dfff overlay=true
-REALROM block WC000_M3_B29 c000-dfff overlay=true
-REALROM block WC000_M3_B3 c000-dfff overlay=true
-REALROM block WC000_M3_B30 c000-dfff overlay=true
-REALROM block WC000_M3_B31 c000-dfff overlay=true
-REALROM block WC000_M3_B4 c000-dfff overlay=true
-REALROM block WC000_M3_B5 c000-dfff overlay=true
-REALROM block WC000_M3_B6 c000-dfff overlay=true
-REALROM block WC000_M3_B7 c000-dfff overlay=true
-REALROM block WC000_M3_B8 c000-dfff overlay=true
-REALROM block WC000_M3_B9 c000-dfff overlay=true
+REALROM block WC000_B0 c000-dfff overlay=true
+REALROM block WC000_B1 c000-dfff overlay=true
+REALROM block WC000_B10 c000-dfff overlay=true
+REALROM block WC000_B11 c000-dfff overlay=true
+REALROM block WC000_B12 c000-dfff overlay=true
+REALROM block WC000_B13 c000-dfff overlay=true
+REALROM block WC000_B14 c000-dfff overlay=true
+REALROM block WC000_B15 c000-dfff overlay=true
+REALROM block WC000_B16 c000-dfff overlay=true
+REALROM block WC000_B17 c000-dfff overlay=true
+REALROM block WC000_B18 c000-dfff overlay=true
+REALROM block WC000_B19 c000-dfff overlay=true
+REALROM block WC000_B2 c000-dfff overlay=true
+REALROM block WC000_B20 c000-dfff overlay=true
+REALROM block WC000_B21 c000-dfff overlay=true
+REALROM block WC000_B22 c000-dfff overlay=true
+REALROM block WC000_B23 c000-dfff overlay=true
+REALROM block WC000_B24 c000-dfff overlay=true
+REALROM block WC000_B25 c000-dfff overlay=true
+REALROM block WC000_B26 c000-dfff overlay=true
+REALROM block WC000_B27 c000-dfff overlay=true
+REALROM block WC000_B28 c000-dfff overlay=true
+REALROM block WC000_B29 c000-dfff overlay=true
+REALROM block WC000_B3 c000-dfff overlay=true
+REALROM block WC000_B31 c000-dfff overlay=true
+REALROM block WC000_B4 c000-dfff overlay=true
+REALROM block WC000_B5 c000-dfff overlay=true
+REALROM block WC000_B6 c000-dfff overlay=true
+REALROM block WC000_B7 c000-dfff overlay=true
+REALROM block WC000_B8 c000-dfff overlay=true
+REALROM block WC000_B9 c000-dfff overlay=true
 REALROM block WE000 e000-ffff overlay=false
-REALROM block WE000_M2_B0 e000-ffff overlay=true
-REALROM block WE000_M2_B1 e000-ffff overlay=true
-REALROM block WE000_M2_B10 e000-ffff overlay=true
-REALROM block WE000_M2_B11 e000-ffff overlay=true
-REALROM block WE000_M2_B12 e000-ffff overlay=true
-REALROM block WE000_M2_B13 e000-ffff overlay=true
-REALROM block WE000_M2_B14 e000-ffff overlay=true
-REALROM block WE000_M2_B15 e000-ffff overlay=true
-REALROM block WE000_M2_B16 e000-ffff overlay=true
-REALROM block WE000_M2_B17 e000-ffff overlay=true
-REALROM block WE000_M2_B18 e000-ffff overlay=true
-REALROM block WE000_M2_B19 e000-ffff overlay=true
-REALROM block WE000_M2_B2 e000-ffff overlay=true
-REALROM block WE000_M2_B20 e000-ffff overlay=true
-REALROM block WE000_M2_B21 e000-ffff overlay=true
-REALROM block WE000_M2_B22 e000-ffff overlay=true
-REALROM block WE000_M2_B23 e000-ffff overlay=true
-REALROM block WE000_M2_B24 e000-ffff overlay=true
-REALROM block WE000_M2_B25 e000-ffff overlay=true
-REALROM block WE000_M2_B26 e000-ffff overlay=true
-REALROM block WE000_M2_B27 e000-ffff overlay=true
-REALROM block WE000_M2_B28 e000-ffff overlay=true
-REALROM block WE000_M2_B29 e000-ffff overlay=true
-REALROM block WE000_M2_B3 e000-ffff overlay=true
-REALROM block WE000_M2_B30 e000-ffff overlay=true
-REALROM block WE000_M2_B31 e000-ffff overlay=true
-REALROM block WE000_M2_B4 e000-ffff overlay=true
-REALROM block WE000_M2_B5 e000-ffff overlay=true
-REALROM block WE000_M2_B6 e000-ffff overlay=true
-REALROM block WE000_M2_B7 e000-ffff overlay=true
-REALROM block WE000_M2_B8 e000-ffff overlay=true
-REALROM block WE000_M2_B9 e000-ffff overlay=true
-REALROM block WE000_M3_B0 e000-ffff overlay=true
-REALROM block WE000_M3_B1 e000-ffff overlay=true
-REALROM block WE000_M3_B10 e000-ffff overlay=true
-REALROM block WE000_M3_B11 e000-ffff overlay=true
-REALROM block WE000_M3_B12 e000-ffff overlay=true
-REALROM block WE000_M3_B13 e000-ffff overlay=true
-REALROM block WE000_M3_B14 e000-ffff overlay=true
-REALROM block WE000_M3_B15 e000-ffff overlay=true
-REALROM block WE000_M3_B16 e000-ffff overlay=true
-REALROM block WE000_M3_B17 e000-ffff overlay=true
-REALROM block WE000_M3_B18 e000-ffff overlay=true
-REALROM block WE000_M3_B19 e000-ffff overlay=true
-REALROM block WE000_M3_B2 e000-ffff overlay=true
-REALROM block WE000_M3_B20 e000-ffff overlay=true
-REALROM block WE000_M3_B21 e000-ffff overlay=true
-REALROM block WE000_M3_B22 e000-ffff overlay=true
-REALROM block WE000_M3_B23 e000-ffff overlay=true
-REALROM block WE000_M3_B24 e000-ffff overlay=true
-REALROM block WE000_M3_B25 e000-ffff overlay=true
-REALROM block WE000_M3_B26 e000-ffff overlay=true
-REALROM block WE000_M3_B27 e000-ffff overlay=true
-REALROM block WE000_M3_B28 e000-ffff overlay=true
-REALROM block WE000_M3_B29 e000-ffff overlay=true
-REALROM block WE000_M3_B3 e000-ffff overlay=true
-REALROM block WE000_M3_B30 e000-ffff overlay=true
-REALROM block WE000_M3_B4 e000-ffff overlay=true
-REALROM block WE000_M3_B5 e000-ffff overlay=true
-REALROM block WE000_M3_B6 e000-ffff overlay=true
-REALROM block WE000_M3_B7 e000-ffff overlay=true
-REALROM block WE000_M3_B8 e000-ffff overlay=true
-REALROM block WE000_M3_B9 e000-ffff overlay=true
-REALROM count blocks.total 257
-REALROM count blocks.overlay 244
+REALROM block WE000_B0 e000-ffff overlay=true
+REALROM block WE000_B1 e000-ffff overlay=true
+REALROM block WE000_B10 e000-ffff overlay=true
+REALROM block WE000_B11 e000-ffff overlay=true
+REALROM block WE000_B12 e000-ffff overlay=true
+REALROM block WE000_B13 e000-ffff overlay=true
+REALROM block WE000_B14 e000-ffff overlay=true
+REALROM block WE000_B15 e000-ffff overlay=true
+REALROM block WE000_B16 e000-ffff overlay=true
+REALROM block WE000_B17 e000-ffff overlay=true
+REALROM block WE000_B18 e000-ffff overlay=true
+REALROM block WE000_B19 e000-ffff overlay=true
+REALROM block WE000_B2 e000-ffff overlay=true
+REALROM block WE000_B20 e000-ffff overlay=true
+REALROM block WE000_B21 e000-ffff overlay=true
+REALROM block WE000_B22 e000-ffff overlay=true
+REALROM block WE000_B23 e000-ffff overlay=true
+REALROM block WE000_B24 e000-ffff overlay=true
+REALROM block WE000_B25 e000-ffff overlay=true
+REALROM block WE000_B26 e000-ffff overlay=true
+REALROM block WE000_B27 e000-ffff overlay=true
+REALROM block WE000_B28 e000-ffff overlay=true
+REALROM block WE000_B29 e000-ffff overlay=true
+REALROM block WE000_B3 e000-ffff overlay=true
+REALROM block WE000_B30 e000-ffff overlay=true
+REALROM block WE000_B4 e000-ffff overlay=true
+REALROM block WE000_B5 e000-ffff overlay=true
+REALROM block WE000_B6 e000-ffff overlay=true
+REALROM block WE000_B7 e000-ffff overlay=true
+REALROM block WE000_B8 e000-ffff overlay=true
+REALROM block WE000_B9 e000-ffff overlay=true
+REALROM count blocks.total 137
+REALROM count blocks.overlay 124
 REALROM count refs.intoOverlay.retargeted 9
 REALROM count refs.intoOverlay.intraOverlay 170
 REALROM count instrs.inOverlay 610
 REALROM count bankComments 12
 REALROM count warnings 5
-REALROM count notes 12
+REALROM count notes 14
 REALROM count symbols 24
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment f569 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=126 (wraps to 30),bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=1,bank_5116.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment f579 bank -> prg_mode=3,bank_5114=96 (wraps to 0),bank_5115=0,bank_5116=0,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=1,bank_5114.6=1; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment f581 bank -> prg_mode=3,bank_5114=0,bank_5115=97 (wraps to 1),bank_5116=0,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.4=0,bank_5115.5=1,bank_5115.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment fbd4 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment fdd7 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment fde2 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment fe44 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=0,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=0,bank_5116.2=0,bank_5116.3=0,bank_5116.4=0,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
-REALROM sample.bankcomment fea4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=0,bank_5117=31? via FUN_f99e [known: bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1; assumed from initial: prg_mode.0,prg_mode.1,bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=0,bank_5117=31? via FUN_f99e [known: bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=1,bank_5115.3=1,bank_5115.4=1,bank_5115.5=1,bank_5115.6=1; assumed from initial: prg_mode.0,prg_mode.1,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=0,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=0,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=0,bank_5116.2=0,bank_5116.3=0,bank_5116.4=0,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
+REALROM sample.bankcomment f579 bank -> prg_mode=3,bank_5114=96 (wraps to 0),bank_5115=0,bank_5116=30,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=1,bank_5114.6=1; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment f581 bank -> prg_mode=3,bank_5114=0,bank_5115=97 (wraps to 1),bank_5116=30,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.4=0,bank_5115.5=1,bank_5115.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment fbd4 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fdd7 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fde2 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fe44 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
+REALROM sample.bankcomment fea4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=1,bank_5115.3=1,bank_5115.4=1,bank_5115.5=1,bank_5115.6=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0; assumed from initial: bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
+REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
 REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8 (grm-ljnv)
 REALROM sample.opcode e52d opcode 00 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode e531 opcode 01 of vm: 1 byte (grm-m36q.1)
@@ -444,7 +324,132 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length (grm-m36q.1)
-REALROM hash.bytecode 49 7c25cb475af7d10d47255520cc0da735299ea11c110c3c0601e3632217123af8
+REALROM hash.bytecode 1161 b67955c5c408f6bbe09843321345058c144087b2b94bf16d94dca36bf30ca141
+REALROM sample.bytecode 8d46 op_a0[3] op_a0 0d 00
+REALROM sample.bytecode 8d49 bytecode not followed from here: opcode d5 has no proven length: its code could not be followed past e517 (grm-m36q.3)
+REALROM sample.bytecode a2f1 op_40[1] op_40
+REALROM sample.bytecode a2f2 op_a8[3] op_a8 60 78
+REALROM sample.bytecode a2f5 op_a8[3] op_a8 5e 78
+REALROM sample.bytecode a2f8 op_40[1] op_40
+REALROM sample.bytecode a2f9 op_a2[3] op_a2 fd ff
+REALROM sample.bytecode a2fc op_8a[3] op_8a f4 73
+REALROM sample.bytecode a2ff op_a8[3] op_a8 f2 7b
+REALROM sample.bytecode a302 op_41[1] op_41
+REALROM sample.bytecode a303 op_2b[1] op_2b
+REALROM sample.bytecode a304 op_d6[3] op_d6 a365
+REALROM sample.bytecode a307 op_a4[3] op_a4 f2 7b
+REALROM sample.bytecode a30a op_7f[1] op_7f
+REALROM sample.bytecode a30b op_d3[1] op_d3
+REALROM sample.bytecode a30c op_8c[3] op_8c ff 00
+REALROM sample.bytecode a30f op_c1[1] op_c1
+REALROM sample.bytecode a310 op_d8[3] op_d8 a35a
+REALROM sample.bytecode a313 op_a4[3] op_a4 f2 7b
+REALROM sample.bytecode a316 op_8f[2] op_8f 10
+REALROM sample.bytecode a318 op_d3[1] op_d3
+REALROM sample.bytecode a319 op_8b[2] op_8b 10
+REALROM sample.bytecode a31b op_da[1] op_da
+REALROM sample.bytecode a31c op_d8[3] op_d8 a34e
+REALROM sample.bytecode a31f op_ac[3] op_ac d1e4; native call
+REALROM sample.bytecode a322 op_ac[3] op_ac d33b; native call
+REALROM sample.bytecode a325 op_ac[3] op_ac e1f2; native call
+REALROM sample.bytecode a328 op_41[1] op_41
+REALROM sample.bytecode a329 op_a2[3] op_a2 fd ff
+REALROM sample.bytecode a32c op_6e[1] op_6e
+REALROM sample.bytecode a32d op_66[1] op_66
+REALROM sample.bytecode a32e op_e9[4] op_e9 c41d 04; native call
+REALROM sample.bytecode a332 op_8e[3] op_8e 9a bd
+REALROM sample.bytecode a335 op_e9[4] op_e9 c44a 02; native call
+REALROM sample.bytecode a339 op_8d[2] op_8d 10
+REALROM sample.bytecode a33b op_68[1] op_68
+REALROM sample.bytecode a33c op_e9[4] op_e9 c41d 04; native call
+REALROM sample.bytecode a340 op_3b[1] op_3b
+REALROM sample.bytecode a341 op_8e[3] op_8e ae bd
+REALROM sample.bytecode a344 op_e9[4] op_e9 c68c 04; native call
+REALROM sample.bytecode a348 op_ac[3] op_ac e0b4; native call
+REALROM sample.bytecode a34b op_d6[3] op_d6 a35a
+REALROM sample.bytecode a34e op_8d[2] op_8d 10
+REALROM sample.bytecode a350 op_a4[3] op_a4 f2 7b
+REALROM sample.bytecode a353 op_8f[2] op_8f 10
+REALROM sample.bytecode a355 op_b4[1] op_b4
+REALROM sample.bytecode a356 op_b3[1] op_b3
+REALROM sample.bytecode a357 op_d3[1] op_d3
+REALROM sample.bytecode a358 op_db[1] op_db
+REALROM sample.bytecode a359 op_d4[1] op_d4
+REALROM sample.bytecode a35a op_a4[3] op_a4 f2 7b
+REALROM sample.bytecode a35d op_8f[2] op_8f 19
+REALROM sample.bytecode a35f op_a8[3] op_a8 f2 7b
+REALROM sample.bytecode a362 op_0b[1] op_0b
+REALROM sample.bytecode a363 op_d0[1] op_d0
+REALROM sample.bytecode a364 op_2b[1] op_2b
+REALROM sample.bytecode a365 op_0b[1] op_0b
+REALROM sample.bytecode a366 op_8b[2] op_8b 2a
+REALROM sample.bytecode a368 op_c6[1] op_c6
+REALROM sample.bytecode a369 op_d7[3] op_d7 a307
+REALROM sample.bytecode a36c op_a0[3] op_a0 fd ff
+REALROM sample.bytecode a36f op_d8[3] op_d8 a38a
+REALROM sample.bytecode a372 op_ac[3] op_ac d30c; native call
+REALROM sample.bytecode a375 op_62[1] op_62
+REALROM sample.bytecode a376 op_e9[4] op_e9 d2ab 02; native call
+REALROM sample.bytecode a37a op_61[1] op_61
+REALROM sample.bytecode a37b op_e9[4] op_e9 d2f4 02; native call
+REALROM sample.bytecode a37f op_a5[3] op_a5 81 7c
+REALROM sample.bytecode a382 op_5f[1] op_5f
+REALROM sample.bytecode a383 op_da[1] op_da
+REALROM sample.bytecode a384 op_d8[3] op_d8 a38a
+REALROM sample.bytecode a387 op_ac[3] op_ac a56b; native call
+REALROM sample.bytecode a38a return[1] return; end
+REALROM sample.bytecode a390 op_40[1] op_40
+REALROM sample.bytecode a391 op_a8[3] op_a8 8c 7c
+REALROM sample.bytecode a394 op_40[1] op_40
+REALROM sample.bytecode a395 op_a8[3] op_a8 8e 7c
+REALROM sample.bytecode a398 op_40[1] op_40
+REALROM sample.bytecode a399 op_a8[3] op_a8 90 7c
+REALROM sample.bytecode a39c op_89[2] op_89 1f
+REALROM sample.bytecode a39e op_a8[3] op_a8 92 7c
+REALROM sample.bytecode a3a1 op_40[1] op_40
+REALROM sample.bytecode a3a2 op_a9[3] op_a9 94 7c
+REALROM sample.bytecode a3a5 op_8a[3] op_8a a3 01
+REALROM sample.bytecode a3a8 op_a8[3] op_a8 95 7c
+REALROM sample.bytecode a3ab op_61[1] op_61
+REALROM sample.bytecode a3ac op_60[1] op_60
+REALROM sample.bytecode a3ad op_61[1] op_61
+REALROM sample.bytecode a3ae op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode a3b2 op_60[1] op_60
+REALROM sample.bytecode a3b3 op_60[1] op_60
+REALROM sample.bytecode a3b4 op_60[1] op_60
+REALROM sample.bytecode a3b5 op_66[1] op_66
+REALROM sample.bytecode a3b6 op_e9[4] op_e9 eee6 08; native call
+REALROM sample.bytecode a3ba op_8e[3] op_8e be bd
+REALROM sample.bytecode a3bd op_65[1] op_65
+REALROM sample.bytecode a3be op_e9[4] op_e9 eee6 04; native call
+REALROM sample.bytecode a3c2 op_60[1] op_60
+REALROM sample.bytecode a3c3 op_e9[4] op_e9 d218 02; native call
+REALROM sample.bytecode a3c7 op_40[1] op_40
+REALROM sample.bytecode a3c8 op_a9[3] op_a9 15 79
+REALROM sample.bytecode a3cb op_40[1] op_40
+REALROM sample.bytecode a3cc op_a9[3] op_a9 16 79
+REALROM sample.bytecode a3cf op_41[1] op_41
+REALROM sample.bytecode a3d0 op_a9[3] op_a9 21 79
+REALROM sample.bytecode a3d3 op_40[1] op_40
+REALROM sample.bytecode a3d4 op_a9[3] op_a9 22 79
+REALROM sample.bytecode a3d7 op_40[1] op_40
+REALROM sample.bytecode a3d8 op_a8[3] op_a8 23 79
+REALROM sample.bytecode a3db op_8a[3] op_8a ff 00
+REALROM sample.bytecode a3de op_a9[3] op_a9 25 79
+REALROM sample.bytecode a3e1 op_40[1] op_40
+REALROM sample.bytecode a3e2 op_a8[3] op_a8 f2 7b
+REALROM sample.bytecode a3e5 op_8a[3] op_8a ff 00
+REALROM sample.bytecode a3e8 op_a9[3] op_a9 f4 7b
+REALROM sample.bytecode a3eb op_40[1] op_40
+REALROM sample.bytecode a3ec op_a9[3] op_a9 20 79
+REALROM sample.bytecode a3ef op_40[1] op_40
+REALROM sample.bytecode a3f0 op_a9[3] op_a9 8a 7c
+REALROM sample.bytecode a3f3 op_ac[3] op_ac d33b; native call
+REALROM sample.bytecode a3f6 op_40[1] op_40
+REALROM sample.bytecode a3f7 op_a9[3] op_a9 88 7c
+REALROM sample.bytecode a3fa op_8a[3] op_8a ff 00
+REALROM sample.bytecode a3fd op_a9[3] op_a9 89 7c
+REALROM sample.bytecode a400 return[1] return; end
 REALROM sample.bytecode a406 op_a5[3] op_a5 60 7c
 REALROM sample.bytecode a409 op_d7[3] op_d7 a412
 REALROM sample.bytecode a40c op_ac[3] op_ac a56b; native call
@@ -461,70 +466,149 @@ REALROM sample.bytecode a424 op_c0[1] op_c0
 REALROM sample.bytecode a425 op_d8[3] op_d8 a42b
 REALROM sample.bytecode a428 op_ac[3] op_ac a38b; native call
 REALROM sample.bytecode a42b return[1] return; end
-REALROM sample.bytecode e0ef op_60[1] op_60
-REALROM sample.bytecode e0f0 op_8e[3] op_8e 00 20
-REALROM sample.bytecode e0f3 op_8e[3] op_8e 00 60
-REALROM sample.bytecode e0f6 op_e9[4] op_e9 f395 06; native call
-REALROM sample.bytecode e0fa op_42[1] op_42
-REALROM sample.bytecode e0fb op_a9[3] op_a9 60 7c
-REALROM sample.bytecode e0fe op_8e[3] op_8e e0 00
-REALROM sample.bytecode e101 op_62[1] op_62
-REALROM sample.bytecode e102 op_62[1] op_62
-REALROM sample.bytecode e103 op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode e107 op_8a[3] op_8a ff 00
-REALROM sample.bytecode e10a op_a9[3] op_a9 60 7c
-REALROM sample.bytecode e10d op_8e[3] op_8e f2 00
-REALROM sample.bytecode e110 op_61[1] op_61
-REALROM sample.bytecode e111 op_62[1] op_62
-REALROM sample.bytecode e112 op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode e116 op_8e[3] op_8e f1 00
-REALROM sample.bytecode e119 op_61[1] op_61
-REALROM sample.bytecode e11a op_62[1] op_62
-REALROM sample.bytecode e11b op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode e11f op_8e[3] op_8e ed 00
-REALROM sample.bytecode e122 op_61[1] op_61
-REALROM sample.bytecode e123 op_62[1] op_62
-REALROM sample.bytecode e124 op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode e128 op_8e[3] op_8e e1 00
-REALROM sample.bytecode e12b op_61[1] op_61
-REALROM sample.bytecode e12c op_62[1] op_62
-REALROM sample.bytecode e12d op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode e131 op_41[1] op_41
-REALROM sample.bytecode e132 op_a9[3] op_a9 60 7c
-REALROM sample.bytecode e135 op_8e[3] op_8e e0 00
-REALROM sample.bytecode e138 op_62[1] op_62
-REALROM sample.bytecode e139 op_d6[3] op_d6 e11a
-REALROM sample.ref 8003 -> W8000_M3_B28::800a CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8007 -> W8000_M3_B28::800c UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 800c -> W8000_M3_B28::80ec UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8013 -> W8000_M3_B28::800c CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8018 -> W8000_M3_B28::801f CONDITIONAL_JUMP primary=true
-REALROM sample.ref 801c -> W8000_M3_B28::8021 UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref 8021 -> W8000_M3_B28::81bd UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8028 -> W8000_M3_B28::8021 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 802d -> W8000_M3_B28::8037 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 802f -> W8000_M3_B28::804b UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 803a -> W8000_M3_B28::8044 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 803c -> W8000_M3_B28::809b UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8044 -> W8000_M3_B28::8565 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8047 -> W8000_M3_B28::85be UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8057 -> W8000_M3_B28::809a CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8091 -> W8000_M3_B28::83c0 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 8098 -> W8000_M3_B28::805b CONDITIONAL_JUMP primary=true
-REALROM sample.ref 809e -> W8000_M3_B28::80eb CONDITIONAL_JUMP primary=true
-REALROM sample.ref 80a6 -> W8000_M3_B28::80eb CONDITIONAL_JUMP primary=true
-REALROM sample.ref 80e0 -> W8000_M3_B28::83c0 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 80e9 -> W8000_M3_B28::80aa CONDITIONAL_JUMP primary=true
-REALROM sample.ref 80f9 -> W8000_M3_B28::810f CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8106 -> W8000_M3_B28::810a CONDITIONAL_JUMP primary=true
-REALROM sample.ref 810d -> W8000_M3_B28::8147 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8112 -> W8000_M3_B28::817b CONDITIONAL_JUMP primary=true
+REALROM sample.bytecode a431 op_d6[3] op_d6 a437
+REALROM sample.bytecode a434 op_ac[3] op_ac abfd; native call
+REALROM sample.bytecode a437 op_a5[3] op_a5 20 79
+REALROM sample.bytecode a43a op_d7[3] op_d7 a434
+REALROM sample.bytecode a43d op_60[1] op_60
+REALROM sample.bytecode a43e op_3c[1] op_3c
+REALROM sample.bytecode a43f op_e9[4] op_e9 c234 04; native call
+REALROM sample.bytecode a443 op_2b[1] op_2b
+REALROM sample.bytecode a444 op_61[1] op_61
+REALROM sample.bytecode a445 op_3c[1] op_3c
+REALROM sample.bytecode a446 op_e9[4] op_e9 c234 04; native call
+REALROM sample.bytecode a44a op_2a[1] op_2a
+REALROM sample.bytecode a44b op_0c[1] op_0c
+REALROM sample.bytecode a44c op_7e[1] op_7e
+REALROM sample.bytecode a44d op_d3[1] op_d3
+REALROM sample.bytecode a44e op_a2[3] op_a2 fb ff
+REALROM sample.bytecode a451 op_8c[3] op_8c ff 00
+REALROM sample.bytecode a454 op_c0[1] op_c0
+REALROM sample.bytecode a455 op_d8[3] op_d8 a45e
+REALROM sample.bytecode a458 op_68[1] op_68
+REALROM sample.bytecode a459 op_8d[2] op_8d 38
+REALROM sample.bytecode a45b op_d6[3] op_d6 a483
+REALROM sample.bytecode a45e op_a0[3] op_a0 fb ff
+REALROM sample.bytecode a461 op_8c[3] op_8c 0a 60
+REALROM sample.bytecode a464 op_bb[1] op_bb
+REALROM sample.bytecode a465 op_d3[1] op_d3
+REALROM sample.bytecode a466 op_a2[3] op_a2 f8 ff
+REALROM sample.bytecode a469 op_5f[1] op_5f
+REALROM sample.bytecode a46a op_da[1] op_da
+REALROM sample.bytecode a46b op_a2[3] op_a2 fa ff
+REALROM sample.bytecode a46e op_a0[3] op_a0 f8 ff
+REALROM sample.bytecode a471 op_8c[3] op_8c c0 00
+REALROM sample.bytecode a474 op_da[1] op_da
+REALROM sample.bytecode a475 op_8b[2] op_8b 2d
+REALROM sample.bytecode a477 op_db[1] op_db
+REALROM sample.bytecode a478 op_a2[3] op_a2 f9 ff
+REALROM sample.bytecode a47b op_a0[3] op_a0 f9 ff
+REALROM sample.bytecode a47e op_b3[1] op_b3
+REALROM sample.bytecode a47f op_a0[3] op_a0 fa ff
+REALROM sample.bytecode a482 op_b3[1] op_b3
+REALROM sample.bytecode a483 op_61[1] op_61
+REALROM sample.bytecode a484 op_61[1] op_61
+REALROM sample.bytecode a485 op_3a[1] op_3a
+REALROM sample.bytecode a486 op_3b[1] op_3b
+REALROM sample.bytecode a487 op_67[1] op_67
+REALROM sample.bytecode a488 op_e9[4] op_e9 eee6 0e; native call
+REALROM sample.bytecode a48c return[1] return; end
+REALROM sample.bytecode a492 op_8a[3] op_8a f4 73
+REALROM sample.bytecode a495 op_2b[1] op_2b
+REALROM sample.bytecode a496 op_3b[1] op_3b
+REALROM sample.bytecode a497 op_e9[4] op_e9 a42c 02; native call
+REALROM sample.bytecode a49b op_0b[1] op_0b
+REALROM sample.bytecode a49c op_8f[2] op_8f 19
+REALROM sample.bytecode a49e op_2b[1] op_2b
+REALROM sample.bytecode a49f op_0b[1] op_0b
+REALROM sample.bytecode a4a0 op_8c[3] op_8c f5 77
+REALROM sample.bytecode a4a3 op_c6[1] op_c6
+REALROM sample.bytecode a4a4 op_d7[3] op_d7 a496
+REALROM sample.bytecode a4a7 return[1] return; end
+REALROM sample.bytecode a4ad op_d6[3] op_d6 a4b3
+REALROM sample.bytecode a4b0 op_ac[3] op_ac abfd; native call
+REALROM sample.bytecode a4b3 op_a5[3] op_a5 20 79
+REALROM sample.bytecode a4b6 op_d7[3] op_d7 a4b0
+REALROM sample.bytecode a4b9 op_a5[3] op_a5 81 7c
+REALROM sample.bytecode a4bc op_5f[1] op_5f
+REALROM sample.bytecode a4bd op_da[1] op_da
+REALROM sample.bytecode a4be op_a2[3] op_a2 ff ff
+REALROM sample.bytecode a4c1 op_a0[3] op_a0 ff ff
+REALROM sample.bytecode a4c4 op_d9[13] op_d9 02 00 00 00 a4d1 01 00 a537 a54a
+REALROM sample.bytecode a4d1 op_40[1] op_40
+REALROM sample.bytecode a4d2 op_85[2] op_85 fb
+REALROM sample.bytecode a4d4 op_8a[3] op_8a f4 73
+REALROM sample.bytecode a4d7 op_85[2] op_85 f5
+REALROM sample.bytecode a4d9 op_d6[3] op_d6 a516
+REALROM sample.bytecode a4dc op_60[1] op_60
+REALROM sample.bytecode a4dd op_87[2] op_87 f5
+REALROM sample.bytecode a4df op_e9[4] op_e9 c234 04; native call
+REALROM sample.bytecode a4e3 op_d1[1] op_d1
+REALROM sample.bytecode a4e4 op_85[2] op_85 f9
+REALROM sample.bytecode a4e6 op_61[1] op_61
+REALROM sample.bytecode a4e7 op_87[2] op_87 f5
+REALROM sample.bytecode a4e9 op_e9[4] op_e9 c234 04; native call
+REALROM sample.bytecode a4ed op_85[2] op_85 f7
+REALROM sample.bytecode a4ef op_8e[3] op_8e f9 00
+REALROM sample.bytecode a4f2 op_81[2] op_81 fb
+REALROM sample.bytecode a4f4 op_8c[3] op_8c e5 be
+REALROM sample.bytecode a4f7 op_bb[1] op_bb
+REALROM sample.bytecode a4f8 op_b3[1] op_b3
+REALROM sample.bytecode a4f9 op_81[2] op_81 fb
+REALROM sample.bytecode a4fb op_8c[3] op_8c bc be
+REALROM sample.bytecode a4fe op_bb[1] op_bb
+REALROM sample.bytecode a4ff op_b3[1] op_b3
+REALROM sample.bytecode a500 op_61[1] op_61
+REALROM sample.bytecode a501 op_61[1] op_61
+REALROM sample.bytecode a502 op_87[2] op_87 f7
+REALROM sample.bytecode a504 op_87[2] op_87 f9
+REALROM sample.bytecode a506 op_68[1] op_68
+REALROM sample.bytecode a507 op_e9[4] op_e9 eee6 10; native call
+REALROM sample.bytecode a50b op_81[2] op_81 f5
+REALROM sample.bytecode a50d op_8f[2] op_8f 19
+REALROM sample.bytecode a50f op_85[2] op_85 f5
+REALROM sample.bytecode a511 op_81[2] op_81 fb
+REALROM sample.bytecode a513 op_d0[1] op_d0
+REALROM sample.bytecode a514 op_85[2] op_85 fb
+REALROM sample.bytecode a516 op_81[2] op_81 f5
+REALROM sample.bytecode a518 op_8c[3] op_8c f5 77
+REALROM sample.bytecode a51b op_c6[1] op_c6
+REALROM sample.bytecode a51c op_d7[3] op_d7 a4dc
+REALROM sample.bytecode a51f op_ac[3] op_ac a48d; native call
+REALROM sample.bytecode.truncated 250 of 1161
+REALROM sample.ref 8003 -> W8000_B28::800a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8007 -> W8000_B28::800c UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 800c -> W8000_B28::80ec UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8013 -> W8000_B28::800c CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8018 -> W8000_B28::801f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 801c -> W8000_B28::8021 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8021 -> W8000_B28::81bd UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8028 -> W8000_B28::8021 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802d -> W8000_B28::8037 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 802f -> W8000_B28::804b UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 803a -> W8000_B28::8044 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 803c -> W8000_B28::809b UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8044 -> W8000_B28::8565 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8047 -> W8000_B28::85be UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8057 -> W8000_B28::809a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8091 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 8098 -> W8000_B28::805b CONDITIONAL_JUMP primary=true
+REALROM sample.ref 809e -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80a6 -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80e0 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
+REALROM sample.ref 80e9 -> W8000_B28::80aa CONDITIONAL_JUMP primary=true
+REALROM sample.ref 80f9 -> W8000_B28::810f CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8106 -> W8000_B28::810a CONDITIONAL_JUMP primary=true
+REALROM sample.ref 810d -> W8000_B28::8147 CONDITIONAL_JUMP primary=true
+REALROM sample.ref 8112 -> W8000_B28::817b CONDITIONAL_JUMP primary=true
 REALROM sample.ref.truncated 25 of 179
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn fa75 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn faae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn fb6e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn ff5d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
+REALROM sample.note e38b [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000c (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note e3b7 [CopyLoopAnalyzer] copy-shaped loop RAM:0080 -> RAM:0006 (9 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note e4dd [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000c (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note ec35 [CopyLoopAnalyzer] copy-shaped loop RAM:000c -> RAM:0000 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note f040 [CopyLoopAnalyzer] copy-shaped loop RAM:0010 -> RAM:0008 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.

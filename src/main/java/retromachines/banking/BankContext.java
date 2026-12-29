@@ -625,6 +625,18 @@ public final class BankContext {
 	}
 
 	/**
+	 * The address the base-space offset of {@code target} always reaches once the program is set up
+	 * (bead grm-m36q.6): what the layout mode and the fields a game descriptor declares
+	 * {@code fixed_after_init} settle without looking at any code.
+	 *
+	 * @param target an address whose offset is asked about
+	 * @return the address, or null when the window's bank can change
+	 */
+	public Address resolveFixed(Address target) {
+		return resolveUnder(walkSeed, target);
+	}
+
+	/**
 	 * {@code state} with every field no instruction writes set to its initial value (grm-1.11.18):
 	 * the premise of {@link #baseImageAlwaysRuns}, asked per field. An Apple II program that
 	 * switches the language card but never touches {@code ALTZP} runs with main memory's card, though

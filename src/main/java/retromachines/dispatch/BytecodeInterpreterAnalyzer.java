@@ -36,7 +36,7 @@ import ghidra.util.task.TaskMonitor;
 import retromachines.descriptor.DescriptorHints;
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
-import retromachines.support.AnalyzerCommentRecord;
+import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AnalyzerGates;
 import retromachines.support.AnalyzerLog;
 import retromachines.support.TraceSites;
@@ -45,11 +45,14 @@ import retromachines.support.TraceSites;
  * Says where the program interprets bytecode (bead grm-ljnv): a comment at the dispatching jump
  * names the stream pointer, the table, and the opcodes that call native code, jump, or resume
  * native code, and one at each handler gives its opcode, length and operands (bead grm-m36q.1).
- * {@link InterpreterDetector} does the work and states the limits; nothing but comments is written,
- * because the finding is evidence and not proof.
+ * {@link InterpreterDetector} does the work and states the limits. {@link BytecodeStreams} are laid
+ * out as commands, and {@link BytecodeNativeCalls} creates functions at the native routines they
+ * call.
  *
  * <p>It runs last: the handlers must have been disassembled, and the detector needs the whole
- * program, not the changed set.
+ * program, not the changed set. The routines it finds can start more streams. Their code is new to
+ * the analysis, which therefore calls this analyzer again when the others are done with it, until a
+ * run finds nothing new.
  */
 public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 
@@ -87,6 +90,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		problems.forEach(p -> AnalyzerLog.warn(this, log, p));
 		int found = 0;
 		int commands = 0;
+		int routines = 0;
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
@@ -100,21 +104,30 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			}
 			if (i.isInterpreter()) {
 				found++;
-				AnalyzerCommentRecord.append(program, i.jump(), CommentType.PRE, text,
-					"table " + i.table() + " (", "table " + i.table() + ",");
+				BytecodeStreamWriter.refresh(program, i.jump(), CommentType.PRE, text,
+					text.substring(0, text.indexOf(", stream pointer")));
 				commentHandlers(program, i, log);
 				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);
+				if (i.opcodes(Effect.RESUME).isEmpty()) {
+					// native code never goes on after the call, where the stream is
+					for (Address entry : streams.inlineEntries) {
+						PopReturnHelperAnalyzer.stopCallsOf(program, entry, monitor);
+					}
+				}
+				streams.follow();
 				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams);
 				if (TRACE.contains(i.jump())) {
 					trace(i, streams, writer);
 				}
 				writer.write(this, log);
 				commands += streams.commands.size();
+				routines += new BytecodeNativeCalls(program, i, streams).apply(monitor,
+					TRACE.contains(i.jump()));
 			}
 		}
 		if (found > 0) {
 			AnalyzerLog.info(this, "found " + found + " bytecode interpreter(s), " + commands +
-				" command(s) in their streams");
+				" command(s) in their streams, " + routines + " new native routine(s)");
 		}
 		return true;
 	}
@@ -147,7 +160,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			String more = opcodes.size() > 1 ? " and " + (opcodes.size() - 1) + " more" : "";
 			String who = owner + first.title() + more + " of " +
 				(i.name() != null ? i.name() : "table " + i.table());
-			AnalyzerCommentRecord.append(program, handler, CommentType.PRE,
+			BytecodeStreamWriter.refresh(program, handler, CommentType.PRE,
 				who + ": " + first.describe() + " (grm-m36q.1)", who + ":");
 		});
 	}

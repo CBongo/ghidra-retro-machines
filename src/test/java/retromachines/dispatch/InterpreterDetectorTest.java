@@ -16,6 +16,7 @@
 package retromachines.dispatch;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -31,6 +32,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.FlowOverride;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.RefType;
@@ -42,17 +44,19 @@ import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeOpcode.LengthKind;
 import retromachines.dispatch.BytecodeOpcode.Operand;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
+import retromachines.flow.PopReturnHelperAnalyzer;
 import retromachines.support.AbstractBundledLanguageTest;
 
 /** grm-ljnv: {@link InterpreterDetector} over small synthetic 6502 programs. */
 public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 
 	private ProgramBuilder builder;
+	private int textSize = 0x8000;
 
 	private void create() throws Exception {
 		builder = newBuilder("Test", "6502:LE:16:nmos");
 		uninitializedRam(builder, ".ram", "0x0", 0x800);
-		builder.createMemory(".text", "0x8000", 0x8000);
+		builder.createMemory(".text", "0x8000", textSize);
 	}
 
 	private void code(long at, String bytes) throws Exception {
@@ -295,6 +299,54 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 				.getReferencesFrom(addr(0x9005))[0].getToAddress());
 		assertEquals("bytecode_9003",
 			program.getSymbolTable().getPrimarySymbol(addr(0x9003)).getName());
+	}
+
+	/** Has the analysis disassemble, stop calls and interpret in turn, as it does by itself. */
+	private void settle(Program program) throws Exception {
+		for (int round = 0; round < 3; round++) {
+			inTx(program, "stop calls", () -> new PopReturnHelperAnalyzer().added(program,
+				new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+			analyze(program);
+		}
+	}
+
+	/** A stream whose interpreter is entered at 8700 and never goes on in native code. */
+	private void callingStream(String bytes) throws Exception {
+		inlineStream(bytes);
+		builder.clearCodeUnits("0x8460", "0x8462", false);
+		code(0x8460, "60");
+	}
+
+	/** Romance of the Three Kingdoms II: E9 E6 EE calls EEE6; most routines are bytecode too. */
+	@Test
+	public void nativeRoutinesThatBytecodeCallsBecomeFunctions() throws Exception {
+		callingStream("01 00 91 03");
+		builder.setBytes("0x9100", "20 00 87 01 20 91 03", false); // its stream decodes as code
+		builder.setBytes("0x9120", "a9 01 60", false);
+		Program program = builder.getProgram();
+		settle(program);
+		assertNotNull(program.getFunctionManager().getFunctionAt(addr(0x9100)));
+		assertNotNull(program.getFunctionManager().getFunctionAt(addr(0x9120)));
+		assertEquals(FlowOverride.CALL_RETURN,
+			program.getListing().getInstructionAt(addr(0x9100)).getFlowOverride());
+		assertNull(program.getListing().getInstructionAt(addr(0x9103)));
+		assertEquals("op_01 3: op_01 9120; native call", command(0x9103));
+	}
+
+	@Test
+	public void aNativeCallIntoAnUnknownBankIsLeftAlone() throws Exception {
+		textSize = 0x4000;
+		callingStream("01 00 c0 01 00 91 03");
+		builder.createMemory(".c000", "0xc000", 0x4000);
+		builder.createOverlayMemory("bank1", "0xc000", 0x4000);
+		builder.setBytes("0xc000", "a9 01 60", false);
+		builder.setBytes("0x9100", "02 a9 01 60", false); // 02 is no instruction
+		Program program = builder.getProgram();
+		settle(program);
+		assertEquals("op_01 3: op_01 c000; native call", command(0x9003));
+		assertEquals(0, program.getReferenceManager().getReferencesFrom(addr(0x9004)).length);
+		assertNull(program.getFunctionManager().getFunctionAt(addr(0xc000)));
+		assertNull(program.getFunctionManager().getFunctionAt(addr(0x9100)));
 	}
 
 	@Test

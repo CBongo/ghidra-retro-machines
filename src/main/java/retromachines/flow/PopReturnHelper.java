@@ -30,6 +30,8 @@ import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.FlowType;
+import ghidra.program.model.util.AddressSetPropertyMap;
+import ghidra.util.exception.DuplicateNameException;
 
 import retromachines.dataflow.CpuRegs;
 import retromachines.dataflow.PcodeShapes;
@@ -151,7 +153,40 @@ final class PopReturnHelper {
 		}
 	}
 
+	/** Entries another analyzer has proven to be level 1; see {@link #rememberDiscarding}. */
+	private static final String DISCARDING_MAP = "Retro Machines.Discards Return Address";
+
 	private PopReturnHelper() {
+	}
+
+	/**
+	 * Records that a call of {@code entry} never comes back to the instruction after it, for a
+	 * routine that cannot be measured here (bead grm-m36q.6). Kept with the program.
+	 *
+	 * @param program the program
+	 * @param entry the routine
+	 * @return whether that is new
+	 */
+	static boolean rememberDiscarding(Program program, Address entry) {
+		if (isKnownToDiscard(program, entry)) {
+			return false;
+		}
+		try {
+			AddressSetPropertyMap map = program.getAddressSetPropertyMap(DISCARDING_MAP);
+			if (map == null) {
+				map = program.createAddressSetPropertyMap(DISCARDING_MAP);
+			}
+			map.add(entry, entry);
+			return true;
+		}
+		catch (DuplicateNameException e) {
+			throw new IllegalStateException(e); // it did not exist a moment ago
+		}
+	}
+
+	private static boolean isKnownToDiscard(Program program, Address entry) {
+		AddressSetPropertyMap map = program.getAddressSetPropertyMap(DISCARDING_MAP);
+		return map != null && map.contains(entry);
 	}
 
 	/**
@@ -159,6 +194,8 @@ final class PopReturnHelper {
 	 * inconclusive one is asked again next time. A call cycle reads as a decline.
 	 */
 	static final class Levels {
+		private static final Unwind DISCARDS = new Unwind(1, 0, 0, 0, false);
+
 		private final Program program;
 		private final Map<Address, Unwind> cache = new HashMap<>();
 		private final Set<Address> inProgress = new HashSet<>();
@@ -169,6 +206,9 @@ final class PopReturnHelper {
 
 		/** Returns how the subroutine at {@code entry} returns, or null if inconclusive. */
 		Unwind of(Address entry) {
+			if (isKnownToDiscard(program, entry)) {
+				return DISCARDS; // before the cache: it can have become known since
+			}
 			Unwind cached = cache.get(entry);
 			if (cached != null) {
 				return cached;
