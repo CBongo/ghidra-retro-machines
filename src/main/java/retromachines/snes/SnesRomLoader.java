@@ -319,6 +319,7 @@ public class SnesRomLoader extends AbstractProgramWrapperLoader {
 		publishW65816Hints(info, gd, log);
 		DescriptorHints.publishCellValues(info, gd, log); // grm-9nxj.41.6
 		DescriptorHints.publishPointerTables(info, gd, log); // grm-hb6.29
+		DescriptorHints.publishInterpreters(info, gd, log); // grm-m36q.1
 	}
 
 	/** Publishes {@code w65816.dp_page_aligned} (a claim, so only a literal true counts). */

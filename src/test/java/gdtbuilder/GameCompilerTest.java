@@ -221,6 +221,39 @@ public class GameCompilerTest {
 		expectError("pdup", v + "pointer_tables:\n  - { " + ok + " }\n  - { " + ok + " }\n", "listed twice");
 	}
 
+	/** grm-m36q.1: names and lengths for the opcodes of a bytecode interpreter. */
+	@Test
+	public void compilesInterpreters() throws Exception {
+		JsonObject e = compile("interp", validYaml() + "interpreters:\n  - { table: 0x87C3, " +
+			"block: W8000_B12, name: music, provenance: p, opcodes: [{ opcode: 4, name: repeat, " +
+			"length: 4, operands: [{ offset: 2, name: target }] }] }\n")
+						.getAsJsonArray("interpreters")
+						.get(0)
+						.getAsJsonObject();
+		assertEquals(0x87C3, e.get("table").getAsInt());
+		assertEquals("music", e.get("name").getAsString());
+		JsonObject o = e.getAsJsonArray("opcodes").get(0).getAsJsonObject();
+		assertEquals(4, o.get("length").getAsInt());
+		assertEquals("target",
+			o.getAsJsonArray("operands").get(0).getAsJsonObject().get("name").getAsString());
+	}
+
+	@Test
+	public void interpretersRejections() throws Exception {
+		String v = validYaml() + "interpreters:\n  - { table: 1, provenance: p, opcodes: ";
+		expectError("iempty", validYaml() + "interpreters: []\n", "non-empty list");
+		expectError("inoprov", validYaml() + "interpreters:\n  - { table: 1 }\n", "'provenance:'");
+		expectError("inotable", validYaml() + "interpreters:\n  - { provenance: p }\n", "'table:'");
+		expectError("iunk", v + "[{ opcode: 1, kind: x }] }\n", "unknown key");
+		expectError("iopcode", v + "[{ opcode: 256, name: x }] }\n", "outside 0..255");
+		expectError("inothing", v + "[{ opcode: 1 }] }\n", "states nothing");
+		expectError("idup", v + "[{ opcode: 1, name: x }, { opcode: 1, name: y }] }\n",
+			"listed twice");
+		expectError("ilength", v + "[{ opcode: 1, length: 0 }] }\n", "'length:'");
+		expectError("ioperand",
+			v + "[{ opcode: 1, length: 2, operands: [{ offset: 2, name: x }] }] }\n", "'offset:'");
+	}
+
 	@Test
 	public void emptyFixedAfterInitIsRejected() throws Exception {
 		expectError("fixedempty", validYaml().replace("initial_state: { prg_mode: 1 }",

@@ -169,6 +169,10 @@ public class GameCompiler {
 		if (pointerTables != null) {
 			gameDoc.put("pointer_tables", pointerTables);
 		}
+		List<Map<String, Object>> interpreters = InterpreterHintCompiler.build(descriptor);
+		if (interpreters != null) {
+			gameDoc.put("interpreters", interpreters);
+		}
 		List<Map<String, Object>> symbols = buildSymbols(descriptor);
 		if (symbols != null) {
 			gameDoc.put("symbols", symbols);
@@ -506,7 +510,7 @@ public class GameCompiler {
 	}
 
 	/** The optional {@code block:} of {@code map} (null if absent), grammar-checked. */
-	private static String optionalBlock(Map<String, Object> map, String context) {
+	static String optionalBlock(Map<String, Object> map, String context) {
 		Object v = map.get("block");
 		return v == null ? null : checkBlockName(v.toString(), context);
 	}

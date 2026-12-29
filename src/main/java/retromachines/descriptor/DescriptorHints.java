@@ -252,6 +252,13 @@ public final class DescriptorHints {
 	public static final String POINTER_TABLES_PROPERTY = "Retro Machines.Pointer Tables";
 
 	/**
+	 * Program-info property carrying the game descriptor's top-level {@code interpreters} hint
+	 * (bead grm-m36q.1): JSON {@code {"source": <descriptor path>, "interpreters": [{table, block?,
+	 * name?, opcodes?, provenance}]}}. Read by {@code BytecodeInterpreterAnalyzer}.
+	 */
+	public static final String INTERPRETERS_PROPERTY = "Retro Machines.Interpreters";
+
+	/**
 	 * Program-info property listing the entry points a loader knows are reached
 	 * <em>asynchronously</em> -- on this hardware family, the 6502 {@code NMI} and {@code IRQ}
 	 * vector targets. Space-separated {@link Address#toString()} tokens (space-qualified, so
@@ -711,6 +718,116 @@ public final class DescriptorHints {
 			return new java.util.ArrayList<>();
 		}
 		return out;
+	}
+
+	// ------------------------------------------------------------------
+	// Names and lengths of bytecode opcodes (bead grm-m36q.1)
+	// ------------------------------------------------------------------
+
+	/**
+	 * What a descriptor states about one opcode.
+	 *
+	 * @param name its name, or null
+	 * @param length its length in bytes, or 0 when not stated
+	 * @param operands operand names by offset from the opcode
+	 */
+	public record StatedOpcode(String name, int length, Map<Integer, String> operands) {}
+
+	/**
+	 * One {@code interpreters} entry.
+	 *
+	 * @param table the offset of the first byte of the dispatch table
+	 * @param block the block the table is in, or null for the base space
+	 * @param name the interpreter's name, or null
+	 * @param opcodes what is stated, by opcode
+	 */
+	public record StatedInterpreter(long table, String block, String name,
+			Map<Integer, StatedOpcode> opcodes) {}
+
+	/**
+	 * Formats the {@link #INTERPRETERS_PROPERTY} value.
+	 *
+	 * @param gameDescriptor the compiled descriptor, or null
+	 * @param source where it came from
+	 * @return the value, or null when the descriptor has no such hint
+	 */
+	public static String formatInterpreters(JsonObject gameDescriptor, String source) {
+		if (gameDescriptor == null || !gameDescriptor.has("interpreters") ||
+			!gameDescriptor.get("interpreters").isJsonArray()) {
+			return null;
+		}
+		JsonObject root = new JsonObject();
+		root.addProperty("source", source);
+		root.add("interpreters", gameDescriptor.get("interpreters").deepCopy());
+		return root.toString();
+	}
+
+	/**
+	 * Publishes {@code interpreters} when the resolved descriptor carries it.
+	 *
+	 * @param info the program-info options
+	 * @param gd the descriptor
+	 * @param log the import log
+	 */
+	public static void publishInterpreters(Options info, GameDescriptorRegistry.GameDescriptor gd,
+			MessageLog log) {
+		String hints = formatInterpreters(gd.doc(), gd.gmapPath());
+		if (hints != null) {
+			info.setString(INTERPRETERS_PROPERTY, hints);
+			log.appendMsg("game descriptor " + gd.gmapPath() +
+				" names bytecode opcodes (interpreters)");
+		}
+	}
+
+	/**
+	 * Reads the recorded interpreters; malformed input is reported and ignored.
+	 *
+	 * @param program the program
+	 * @param problems receives a message when the property cannot be read
+	 * @return the entries, perhaps none
+	 */
+	public static List<StatedInterpreter> parseInterpreters(Program program,
+			List<String> problems) {
+		String spec = programInfoString(program, INTERPRETERS_PROPERTY);
+		List<StatedInterpreter> out = new java.util.ArrayList<>();
+		if (spec == null || spec.isBlank()) {
+			return out;
+		}
+		try {
+			JsonObject root = JsonParser.parseString(spec).getAsJsonObject();
+			for (JsonElement el : root.getAsJsonArray("interpreters")) {
+				JsonObject o = el.getAsJsonObject();
+				Map<Integer, StatedOpcode> opcodes = new HashMap<>();
+				if (o.has("opcodes")) {
+					for (JsonElement code : o.getAsJsonArray("opcodes")) {
+						JsonObject c = code.getAsJsonObject();
+						Map<Integer, String> operands = new HashMap<>();
+						if (c.has("operands")) {
+							for (JsonElement operand : c.getAsJsonArray("operands")) {
+								JsonObject p = operand.getAsJsonObject();
+								operands.put(p.get("offset").getAsInt(),
+									p.get("name").getAsString());
+							}
+						}
+						opcodes.put(c.get("opcode").getAsInt(), new StatedOpcode(
+							stringOrNull(c, "name"),
+							c.has("length") ? c.get("length").getAsInt() : 0, operands));
+					}
+				}
+				out.add(new StatedInterpreter(o.get("table").getAsLong(), stringOrNull(o, "block"),
+					stringOrNull(o, "name"), opcodes));
+			}
+		}
+		catch (RuntimeException e) {
+			problems.add(INTERPRETERS_PROPERTY + " is malformed (" + e.getMessage() +
+				"); no interpreters hint applied");
+			return new java.util.ArrayList<>();
+		}
+		return out;
+	}
+
+	private static String stringOrNull(JsonObject o, String key) {
+		return o.has(key) ? o.get(key).getAsString() : null;
 	}
 
 	// ------------------------------------------------------------------

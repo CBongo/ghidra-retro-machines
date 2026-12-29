@@ -55,6 +55,29 @@ REALROM sample.bankcomment fcc3 bank -> mirroring=0,prg_mode=3,prg_bank=13 via F
 REALROM sample.bankcomment fe79 bank -> mirroring=0,prg_mode=3,prg_bank=7 via FUN_f331 [switch-value flow]
 REALROM sample.bankcomment ffda bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
 REALROM sample.interpreter 8330 bytecode interpreter: table W8000_B14::8327 (high bytes at W8000_B14::8341), stream pointer $aa indexed, 23 opcodes (grm-ljnv)
+REALROM sample.opcode 8370 opcode 0c of table W8000_B14::8327: 1 byte (grm-m36q.1)
+REALROM sample.opcode 83cb opcode 0d of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 83d2 opcode 0e of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 83dc opcode 0f of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 83e6 opcode 10 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 8403 opcode 15 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 840a opcode 11 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 8411 opcode 12 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 8418 opcode 13 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 841f opcode 14 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 842d opcode 16 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 8450 opcode 17 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 845c opcode 18 of table W8000_B14::8327: unknown length; save pointer (grm-m36q.1)
+REALROM sample.opcode 8475 opcode 19 of table W8000_B14::8327: unknown length; save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 8e41 opcode 02 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode 9eb9 opcode 01 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode a676 opcode 00 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode ba83 opcode 03 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode c485 opcode 04 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode de7d opcode 07 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode ec6c opcode 09 of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode f376 opcode 0a of table W8000_B14::8327: unknown length (grm-m36q.1)
+REALROM sample.opcode fa38 opcode 08 of table W8000_B14::8327: unknown length (grm-m36q.1)
 REALROM sample.ref 8009 -> W8000_B14::801d CONDITIONAL_JUMP primary=true
 REALROM sample.ref 800f -> W8000_B14::8036 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8015 -> W8000_B14::8036 CONDITIONAL_JUMP primary=true

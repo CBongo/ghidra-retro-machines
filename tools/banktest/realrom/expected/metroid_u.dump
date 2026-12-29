@@ -36,6 +36,18 @@ REALROM sample.bankcomment ffc6 bank -> mirroring=0,prg_mode=3,prg_bank=0? [know
 REALROM sample.bankcomment ffc9 bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
 REALROM sample.bankcomment ffcc bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
 REALROM sample.bankcomment ffcf bank -> mirroring=0,prg_mode=3,prg_bank=0? [known: prg_mode.0=1,prg_mode.1=1; assumed from initial: mirroring.0,mirroring.1,prg_bank.0,prg_bank.1,prg_bank.2,prg_bank.3,prg_bank.4] [switch-value flow]
+REALROM sample.interpreter c297 bytecode interpreter: table ede2, stream pointer $00, 11 slots; goto: 0a (grm-ljnv)
+REALROM sample.opcode c45c slot 00 of table ede2: stays (grm-m36q.1)
+REALROM sample.opcode edf8 slot 01 of table ede2: probably 3 bytes; operands +1 byte, +2 byte (grm-m36q.1)
+REALROM sample.opcode edfe slot 02 of table ede2: probably 3 bytes; operands +1 byte, +2 byte (grm-m36q.1)
+REALROM sample.opcode ee63 slot 03 of table ede2: 1 byte (grm-m36q.1)
+REALROM sample.opcode eea1 slot 04 of table ede2: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode eea6 slot 05 of table ede2: probably 2 bytes (grm-m36q.1)
+REALROM sample.opcode eeae slot 06 of table ede2: probably 1 byte (grm-m36q.1)
+REALROM sample.opcode eeca slot 07 of table ede2: unknown length (grm-m36q.1)
+REALROM sample.opcode eeee slot 08 of table ede2: unknown length (grm-m36q.1)
+REALROM sample.opcode eef4 slot 09 of table ede2: probably 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode eefa slot 0a of table ede2: 1 byte; goto (grm-m36q.1)
 REALROM sample.ref 805e -> W8000_B1::80af CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8065 -> W8000_B1::80af CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8067 -> W8000_B1::8244 UNCONDITIONAL_CALL primary=true

@@ -20,6 +20,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.Test;
 
@@ -33,7 +34,10 @@ import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
-import retromachines.dispatch.InterpreterDetector.Effect;
+import retromachines.descriptor.DescriptorHints;
+import retromachines.dispatch.BytecodeOpcode.Effect;
+import retromachines.dispatch.BytecodeOpcode.LengthKind;
+import retromachines.dispatch.BytecodeOpcode.Operand;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.support.AbstractBundledLanguageTest;
 
@@ -56,6 +60,10 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		return builder.addr(hex(offset));
 	}
 
+	private static Set<Integer> numbers(Interpreter i) {
+		return i.opcodes().stream().map(BytecodeOpcode::opcode).collect(Collectors.toSet());
+	}
+
 	private Interpreter only() throws Exception {
 		List<Interpreter> found =
 			InterpreterDetector.find(builder.getProgram(), TaskMonitor.DUMMY);
@@ -64,38 +72,40 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 	}
 
 	/** Romance of the Three Kingdoms II, E517: split tables, one program counter in $06. */
-	private void virtualMachine() throws Exception {
+	private void virtualMachine(String handler3) throws Exception {
 		create();
 		code(0x8000, "a0 00 b1 06 e6 06 d0 02 e6 07 aa bd 00 82 85 00 bd 00 83 85 01 6c 00 00");
 		builder.setBytes("0x8200", "40 00 20 60", false);
 		builder.setBytes("0x8300", "84 84 84 84", false);
-		// 1: LDA ($06),Y / STA $10 / INY / LDA ($06),Y / STA $11 / JSR $8410 -> JMP ($0010)
-		code(0x8400, "b1 06 85 10 c8 b1 06 85 11 20 10 84 4c 00 80");
-		code(0x8410, "6c 10 00");
+		// 1: LDA ($06),Y / STA $10 / INY / LDA ($06),Y / STA $11 / JSR $8490 -> JMP ($0010), and
+		// step over 2
+		code(0x8400, "b1 06 85 10 c8 b1 06 85 11 20 90 84" +
+			" 18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80");
+		code(0x8490, "6c 10 00");
 		// 2: load $06/$07 from the stream
 		code(0x8420, "b1 06 aa c8 b1 06 86 06 85 07 4c 00 80");
 		code(0x8440, "e6 08 4c 00 80");
-		code(0x8460, "60");
+		code(0x8460, handler3);
 	}
 
 	@Test
 	public void aVirtualMachineNamesItsNativeCallAndGoto() throws Exception {
-		virtualMachine();
+		virtualMachine("60");
 		Interpreter i = only();
 		assertTrue(i.isInterpreter());
-		assertEquals(addr(0x8002), i.fetch());
+		assertEquals(addr(0x8002), i.stream().fetch());
 		assertEquals(addr(0x8015), i.jump());
-		assertEquals(0x06, i.cell());
+		assertEquals(0x06, i.stream().homeLo());
 		assertEquals(addr(0x8200), i.table());
 		assertEquals(addr(0x8300), i.highTable());
-		assertEquals(Set.of(0, 1, 2, 3), i.handlers().keySet());
+		assertEquals(Set.of(0, 1, 2, 3), numbers(i));
 		assertEquals(Set.of(1), i.opcodes(Effect.NATIVE));
 		assertEquals(Set.of(2), i.opcodes(Effect.GOTO));
 	}
 
 	@Test
 	public void theAnalyzerCommentsTheJumpOnce() throws Exception {
-		virtualMachine();
+		virtualMachine("60");
 		Program program = builder.getProgram();
 		for (int run = 0; run < 2; run++) {
 			inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
@@ -122,9 +132,9 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		code(0x8000, "20 00 81 20 50 81");
 		Interpreter i = only();
 		assertTrue(i.isInterpreter());
-		assertEquals(0xf0, i.cell());
+		assertEquals(0xf0, i.stream().homeLo());
 		assertEquals(addr(0x8006), i.table());
-		assertEquals(Set.of(0, 1, 2), i.handlers().keySet());
+		assertEquals(Set.of(0, 1, 2), numbers(i));
 		assertEquals(Set.of(0), i.opcodes(Effect.GOTO));
 	}
 
@@ -138,8 +148,174 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		code(0x8420, "a0 03 b1 06 85 10 60"); // read a field
 		code(0x8440, "a5 20 85 06 a5 21 85 07 60"); // next object
 		Interpreter i = only();
-		assertEquals(3, i.handlers().size());
+		assertEquals(3, i.opcodes().size());
 		assertFalse(i.isInterpreter());
+	}
+
+	private static BytecodeOpcode opcode(Interpreter i, int number) {
+		return i.opcodes().stream().filter(o -> o.opcode() == number).findFirst().orElseThrow();
+	}
+
+	private static void assertOpcode(Interpreter i, int number, LengthKind kind, int length,
+			Set<Integer> operands) {
+		BytecodeOpcode o = opcode(i, number);
+		assertEquals(o.describe() + o.ends(), kind, o.lengthKind());
+		assertEquals(o.describe(), length, o.length());
+		assertEquals(o.describe(), operands, o.operands().keySet());
+	}
+
+	@Test
+	public void lengthsCountTheDispatchesOwnAdvance() throws Exception {
+		// 3: read one byte, and step over it with an ADC
+		virtualMachine("b1 06 85 12 18 a5 06 69 01 85 06 90 02 e6 07 4c 00 80");
+		Interpreter i = only();
+		assertOpcode(i, 0, LengthKind.PROVEN, 1, Set.of());
+		assertOpcode(i, 2, LengthKind.READ, 3, Set.of(1, 2));
+		assertOpcode(i, 3, LengthKind.PROVEN, 2, Set.of(1));
+		assertEquals(Operand.STREAM, opcode(i, 2).operands().get(1));
+		assertEquals(Operand.NATIVE, opcode(i, 1).operands().get(2));
+	}
+
+	/**
+	 * Mega Man 2, 8935: the position is a field of the voice's block, reached through $ec, and $f4
+	 * is a scratch copy that the handlers use for other things.
+	 */
+	@Test
+	public void aPositionKeptInAVoiceBlock() throws Exception {
+		create();
+		code(0x8000, "20 00 81 20 50 81"); // the table follows
+		builder.setBytes("0x8006", "00 84 20 84 60 84", false);
+		// fetch: LDY #0 / LDA ($ec),Y / STA $f4 / INY / LDA ($ec),Y / STA $f5 / DEY / LDA ($f4),Y
+		code(0x8100, "a0 00 b1 ec 85 f4 c8 b1 ec 85 f5 88 b1 f4 aa" +
+			" a9 01 18 65 f4 91 ec a9 00 65 f5 c8 91 ec 8a 60");
+		builder.createFunction("0x8100");
+		code(0x8150, "8a 0a a8 c8 68 85 f4 68 85 f5 b1 f4 aa c8 b1 f4 85 f5 86 f4 6c f4 00");
+		// 0: one operand, stored in the block, and $f4 used as scratch
+		code(0x8400, "20 00 81 85 f4 a0 09 91 ec 4c 00 80");
+		// 1: goto
+		code(0x8420, "20 00 81 48 20 00 81 68 a0 00 91 ec c8 8a 91 ec 4c 00 80");
+		// 2: four operands, counted by a loop
+		code(0x8460, "a9 14 85 f6 20 00 81 a4 f6 91 ec e6 f6 a4 f6 c0 18 d0 f1 4c 00 80");
+		Interpreter i = only();
+		assertTrue(i.isInterpreter());
+		assertEquals("($ec)+0 (copied to $f4)", i.stream().describe());
+		assertOpcode(i, 0, LengthKind.PROVEN, 2, Set.of(1));
+		assertEquals(Set.of(1), i.opcodes(Effect.GOTO));
+		assertOpcode(i, 2, LengthKind.PROVEN, 5, Set.of(1, 2, 3, 4));
+	}
+
+	/**
+	 * Wizards and Warriors, EE41 and EE6C: base and index are saved per voice, and a second loop
+	 * fetches for the same dispatch.
+	 */
+	@Test
+	public void aPositionInTwoPartsAndTwoFetches() throws Exception {
+		create();
+		String load = "bd 82 07 85 c1 bd 83 07 85 c2 bc a3 07 b1 c1 ";
+		code(0x8000, load + "4c 00 81");
+		// a loop over the voices, which starts at voice 0: LDX #0 before the entry of the loop
+		code(0x803e, "a2 00 " + load + "c9 10 b0 03 4c 00 81 8a 18 69 04 aa d0 e2 60");
+		code(0x8100, "0a 84 c5 a8 b9 00 82 85 c7 b9 01 82 85 c8 a4 c5 6c c7 00");
+		builder.setBytes("0x8200", "00 83 20 83 40 83", false);
+		// 0: on to the next opcode in the second loop, whose fetch is not an operand
+		code(0x8300, "c8 98 9d a3 07 4c 40 80");
+		// 1: goto
+		code(0x8320, "c8 b1 c1 9d 82 07 c8 b1 c1 9d 83 07 a9 00 9d a3 07 4c 00 80");
+		// 2: one operand, then return: the index is saved past it
+		code(0x8340, "c8 b1 c1 9d e1 07 c8 98 9d a3 07 60");
+		Interpreter i = only();
+		assertTrue(i.isInterpreter());
+		assertEquals("$782 indexed (copied to $c1) plus $7a3 indexed", i.stream().describe());
+		assertOpcode(i, 0, LengthKind.PROVEN, 1, Set.of());
+		assertEquals(Set.of(1), i.opcodes(Effect.GOTO));
+		assertOpcode(i, 2, LengthKind.PROVEN, 2, Set.of(1));
+	}
+
+	/** What the descriptor states wins, and a stated length that is proven wrong is noticed. */
+	@Test
+	public void theDescriptorNamesOpcodes() throws Exception {
+		virtualMachine("60");
+		Program program = builder.getProgram();
+		inTx(program, "hint", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(DescriptorHints.INTERPRETERS_PROPERTY, """
+						{ "interpreters": [ { "table": 33280, "name": "vm", "opcodes": [
+						  { "opcode": 1, "name": "call",
+						    "operands": [ { "offset": 1, "name": "routine" } ] },
+						  { "opcode": 0, "length": 2 } ], "provenance": "p" } ] }"""));
+		Interpreter i = only();
+		assertEquals("vm", i.name());
+		assertOpcode(i, 0, LengthKind.STATED, 2, Set.of());
+		assertTrue(opcode(i, 0).contradicted());
+		inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
+			new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+		String comment = program.getListing().getComment(CommentType.PRE, addr(0x8400));
+		assertTrue(comment, comment.startsWith("opcode 01 call of vm: "));
+		assertTrue(comment, comment.contains("+1 routine (native address)"));
+	}
+
+	/** A skip on a condition: two distances, and neither is claimed. */
+	@Test
+	public void aLengthThatDependsOnThePathIsVariable() throws Exception {
+		virtualMachine("a5 20 f0 06 e6 06 d0 02 e6 07 4c 00 80");
+		assertOpcode(only(), 3, LengthKind.VARIABLE, -1, Set.of());
+	}
+
+	/**
+	 * Romance of the Three Kingdoms II, E6DD: the operand reader always returns with carry clear,
+	 * so the BCC after it is a jump, and the call behind it is not on any path.
+	 */
+	@Test
+	public void aBranchOnAKnownFlagIsNotAFork() throws Exception {
+		virtualMachine("20 a0 84 90 03 20 a0 84 4c 00 80");
+		// CLC / LDA $06 / ADC #1 / STA $06 / BCC +3 / INC $07 / CLC / RTS
+		code(0x84a0, "18 a5 06 69 01 85 06 90 03 e6 07 18 60");
+		assertOpcode(only(), 3, LengthKind.PROVEN, 2, Set.of());
+	}
+
+	/**
+	 * Dragon Ball Z (Famicom), bank 4 859A: the fetch routine steps the saved index before it
+	 * reads, so the position is already past the opcode at the load.
+	 */
+	@Test
+	public void aPositionSteppedBeforeTheRead() throws Exception {
+		create();
+		// JSR fetch / ASL A / TAY / copy the table entry / JMP ($0002)
+		code(0x8000, "20 00 81 0a a8 b9 00 82 85 02 b9 01 82 85 03 6c 02 00");
+		builder.setBytes("0x8200", "00 84 20 84 40 84", false);
+		// LDY $0322,X / INC $0322,X / LDA ($00),Y / RTS
+		code(0x8100, "bc 22 03 fe 22 03 b1 00 60");
+		builder.createFunction("0x8100");
+		code(0x8400, "20 00 81 85 10 4c 00 80"); // one operand
+		code(0x8420, "20 00 81 85 10 20 00 81 85 11 60"); // two, and leaves
+		code(0x8440, "20 00 81 9d 22 03 4c 00 80"); // the operand is the new index
+		Interpreter i = only();
+		assertOpcode(i, 0, LengthKind.PROVEN, 2, Set.of(1));
+		assertOpcode(i, 1, LengthKind.PROVEN, 3, Set.of(1, 2));
+	}
+
+	/** One handler in every slot selects nothing. */
+	@Test
+	public void aTableOfOneHandlerIsNotReported() throws Exception {
+		create();
+		code(0x8000, "a0 00 b1 06 e6 06 0a aa bd 00 82 85 00 bd 01 82 85 01 6c 00 00");
+		builder.setBytes("0x8200", "00 84 00 84 00 84 00 84", false);
+		code(0x8400, "b1 06 85 10 c8 b1 06 85 07 a5 10 85 06 4c 00 80");
+		assertEquals(List.of(),
+			InterpreterDetector.find(builder.getProgram(), TaskMonitor.DUMMY));
+	}
+
+	/** Carry not known at the ADC: the step is 1 or 2, so it must not be called proven. */
+	@Test
+	public void anUnknownCarryIsNotALength() throws Exception {
+		virtualMachine("a5 06 69 01 85 06 4c 00 80");
+		assertOpcode(only(), 3, LengthKind.UNKNOWN, -1, Set.of());
+	}
+
+	/** Code that is not there may change anything: one followed path is not a proof. */
+	@Test
+	public void aCallThatIsNotFollowedMakesTheLengthLikely() throws Exception {
+		virtualMachine("20 00 f0 e6 06 d0 02 e6 07 4c 00 80");
+		assertOpcode(only(), 3, LengthKind.LIKELY, 2, Set.of());
 	}
 
 	/** Adventure Island, C94D: LDA #$ff / SBC byte / ASL A / TAY, so slot 0 is opcode ff. */
@@ -154,7 +330,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		code(0x8420, "60");
 		code(0x8440, "60");
 		Interpreter i = only();
-		assertEquals(Set.of(0xff, 0xfe, 0xfd), i.handlers().keySet());
+		assertEquals(Set.of(0xff, 0xfe, 0xfd), numbers(i));
 		assertEquals(Set.of(0xff), i.opcodes(Effect.GOTO));
 	}
 
@@ -183,7 +359,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		code(0x8420, "60");
 		code(0x8440, "60");
 		Interpreter i = only();
-		assertEquals(Set.of(0xe0, 0xe1, 0xe2), i.handlers().keySet());
+		assertEquals(Set.of(0xe0, 0xe1, 0xe2), numbers(i));
 		assertEquals(Set.of(0xe0), i.opcodes(Effect.GOTO));
 		assertTrue(i.isInterpreter());
 	}

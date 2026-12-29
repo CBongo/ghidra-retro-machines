@@ -40,3 +40,24 @@ banking:
   # layout); folded in last, after banking.initial_state_expr, by
   # BoardStateFields.applyGameInitialStateHint.
   initial_state: { prg_bank: 14 }
+
+# The music interpreter (bead grm-m36q.1). Names from the owner's decoder and notes,
+# nes/megaman2/mm2mid.pl and mm2work.txt in the game-music-extraction repository. Lengths are not
+# stated: the analysis derives them, and they agree. A byte of $20 or more is a note, a rest, a tie
+# ($20-$2F) or a triplet ($30-$3F) and does not go through this table.
+interpreters:
+  - table: 0x87C3
+    block: W8000_B12
+    name: music
+    opcodes:
+      - { opcode: 0, name: tempo, operands: [{ offset: 1, name: tempo }] }
+      - { opcode: 1, name: set_vs09, operands: [{ offset: 1, name: value }] }
+      - { opcode: 2, name: duty_cycle, operands: [{ offset: 1, name: duty }] }
+      - { opcode: 3, name: volume_envelope, operands: [{ offset: 1, name: volume }] }
+      - { opcode: 4, name: repeat, operands: [{ offset: 1, name: count }, { offset: 2, name: target }] }
+      - { opcode: 5, name: octave_transpose, operands: [{ offset: 1, name: note_base }] }
+      - { opcode: 6, name: dotted_note, operands: [{ offset: 1, name: note }] }
+      - { opcode: 7, name: set_vs0d_vs0f, operands: [{ offset: 1, name: vs0d }, { offset: 2, name: vs0f }] }
+      - { opcode: 8, name: set_vs06_vs14, operands: [{ offset: 1, name: value }] }
+      - { opcode: 9, name: halt }
+    provenance: "owner's mm2mid.pl and mm2work.txt (game-music-extraction), read 2026-12-28"

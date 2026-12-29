@@ -60,6 +60,32 @@ REALROM sample.bankcomment fbee bank -> mirroring=0,prg_mode=3,prg_bank=3? via F
 REALROM sample.bankcomment ff97 bank -> mirroring=2,prg_mode=3,prg_bank=0 via FUN_fe96 [switch-value flow]
 REALROM sample.bankcomment ffe8 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.interpreter 8251 bytecode interpreter: table 8254 (high bytes at 826e), stream pointer $61, 26 slots; goto: 0e 0f 10 11 (grm-ljnv)
+REALROM sample.opcode 8288 slot 00 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 828d slot 01 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 8295 slot 02 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 8299 slot 03 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82bd slot 04 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82c1 slot 05 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82d4 slot 06 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82db slot 07 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82e6 slot 08 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 82ed slot 09 of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 82f6 slot 0a of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 82ff slot 0b of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 8308 slot 16 of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 8312 slot 17 of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 831c slot 0c of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 8323 slot 0d of table 8254: 3 bytes; operands +1 address, +2 address (grm-m36q.1)
+REALROM sample.opcode 8376 slot 19 of table 8254: probably 2 bytes; operands +1 byte; save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 8381 slot 18 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 8388 slot 15 of table 8254: 1 byte (grm-m36q.1)
+REALROM sample.opcode 8396 slot 14 of table 8254: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 83ad slot 0e of table 8254: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto (grm-m36q.1)
+REALROM sample.opcode 83c0 slot 0f of table 8254: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto (grm-m36q.1)
+REALROM sample.opcode 83d3 slot 10 of table 8254: reads 3 bytes; operands +1 stream address, +2 stream address; goto (grm-m36q.1)
+REALROM sample.opcode 83e1 slot 11 of table 8254: reads 3 bytes; operands +1 stream address, +2 stream address; goto, save pointer (grm-m36q.1)
+REALROM sample.opcode 83fe slot 12 of table 8254: reads 1 byte; load pointer (grm-m36q.1)
+REALROM sample.opcode 840b slot 13 of table 8254: 1 byte (grm-m36q.1)
 REALROM sample.ref 8000 -> W8000_B1::8030 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B3::8030 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B4::8e12 UNCONDITIONAL_JUMP primary=true

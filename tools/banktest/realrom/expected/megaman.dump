@@ -141,7 +141,24 @@ REALROM sample.bankcomment f24c bank -> 5 (bank=5) via FUN_d131
 REALROM sample.bankcomment f2e9 bank -> 5 (bank=5) via FUN_d131
 REALROM sample.bankcomment f6fa bank -> 5 (bank=5) via FUN_c3b3
 REALROM sample.bankcomment fa2b bank -> 5 (bank=5) via FUN_c3b3
-REALROM sample.interpreter 9576 bytecode interpreter: table PRG_LO_B4::95d1, stream pointer $f0, 7 opcodes; goto: 04 (grm-ljnv)
+REALROM sample.interpreter 9576 bytecode interpreter: table PRG_LO_B4::95d1, stream pointer $f0, 7 opcodes; goto: 04 (grm-ljnv); bytecode interpreter: table PRG_LO_B4::97cf, stream pointer ($ec)+0 (copied to $f4), 10 opcodes; goto: 04 (grm-ljnv)
+REALROM sample.opcode 95df opcode 00 of table PRG_LO_B4::95d1: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 95e7 opcode 01 of table PRG_LO_B4::95d1: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 95f1 opcode 02 of table PRG_LO_B4::95d1: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9601 opcode 03 of table PRG_LO_B4::95d1: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 961b opcode 04 of table PRG_LO_B4::95d1: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto (grm-m36q.1)
+REALROM sample.opcode 964c opcode 05 of table PRG_LO_B4::95d1: 5 bytes; operands +1 byte, +2 byte, +3 byte, +4 byte (grm-m36q.1)
+REALROM sample.opcode 9662 opcode 06 of table PRG_LO_B4::95d1: unknown length (grm-m36q.1)
+REALROM sample.opcode 97e3 opcode 00 of table PRG_LO_B4::97cf: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 97ed opcode 01 of table PRG_LO_B4::97cf: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 97f7 opcode 02 of table PRG_LO_B4::97cf: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9807 opcode 03 of table PRG_LO_B4::97cf: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9821 opcode 04 of table PRG_LO_B4::97cf: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto (grm-m36q.1)
+REALROM sample.opcode 9869 opcode 05 of table PRG_LO_B4::97cf: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9886 opcode 06 of table PRG_LO_B4::97cf: probably 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9899 opcode 07 of table PRG_LO_B4::97cf: 3 bytes; operands +1 byte, +2 byte (grm-m36q.1)
+REALROM sample.opcode 98d3 opcode 08 of table PRG_LO_B4::97cf: probably 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode 9923 opcode 09 of table PRG_LO_B4::97cf: reads 1 byte; load pointer (grm-m36q.1)
 REALROM sample.ref 9000 -> PRG_LO_B4::923f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 9005 -> PRG_LO_B4::900a CONDITIONAL_JUMP primary=true
 REALROM sample.ref 9007 -> PRG_LO_B4::912a UNCONDITIONAL_JUMP primary=true

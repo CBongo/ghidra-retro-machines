@@ -298,6 +298,10 @@ REALROM sample.bankcomment ffa0 bank -> prg_mode=2,bank_5114=0,bank_5115=2,bank_
 REALROM sample.bankcomment ffb0 bank -> prg_mode=2,bank_5114=0,bank_5115=2,bank_5116=0,bank_5117=31? via FUN_e2e6 [known: prg_mode.0=0,prg_mode.1=1,bank_5115.0=0,bank_5115.1=1,bank_5115.2=0,bank_5115.3=0,bank_5115.4=0,bank_5115.5=0,bank_5115.6=0; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.bankcomment ffc0 bank -> prg_mode=2,bank_5114=0,bank_5115=20,bank_5116=0,bank_5117=31? via FUN_e2e6 [known: prg_mode.0=0,prg_mode.1=1,bank_5115.0=0,bank_5115.1=0,bank_5115.2=1,bank_5115.3=0,bank_5115.4=1,bank_5115.5=0,bank_5115.6=0; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.interpreter 8034 bytecode interpreter: table W8000_B24::8703, stream pointer $e0, 4 slots; goto: 01 02 03 (grm-ljnv)
+REALROM sample.opcode 833a slot 00 of table W8000_B24::8703: probably 1 byte; save pointer (grm-m36q.1)
+REALROM sample.opcode 8363 slot 01 of table W8000_B24::8703: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 83a7 slot 02 of table W8000_B24::8703: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 85a3 slot 03 of table W8000_B24::8703: unknown length; goto, save pointer, load pointer (grm-m36q.1)
 REALROM sample.ref 8001 -> W8000_B18::8240 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8003 -> W8000_B24::8037 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B2::890c UNCONDITIONAL_CALL primary=true

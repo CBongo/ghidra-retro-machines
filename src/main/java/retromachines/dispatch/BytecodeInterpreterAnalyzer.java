@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 package retromachines.dispatch;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.SortedSet;
 import java.util.stream.Collectors;
 
@@ -23,13 +26,15 @@ import ghidra.app.services.AbstractAnalyzer;
 import ghidra.app.services.AnalysisPriority;
 import ghidra.app.services.AnalyzerType;
 import ghidra.app.util.importer.MessageLog;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Program;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
-import retromachines.dispatch.InterpreterDetector.Effect;
+import retromachines.descriptor.DescriptorHints;
+import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.support.AnalyzerCommentRecord;
 import retromachines.support.AnalyzerGates;
@@ -39,8 +44,9 @@ import retromachines.support.TraceSites;
 /**
  * Says where the program interprets bytecode (bead grm-ljnv): a comment at the dispatching jump
  * names the stream pointer, the table, and the opcodes that call native code, jump, or resume
- * native code. {@link InterpreterDetector} does the work and states the limits; nothing but the
- * comment is written, because the finding is evidence and not proof.
+ * native code, and one at each handler gives its opcode, length and operands (bead grm-m36q.1).
+ * {@link InterpreterDetector} does the work and states the limits; nothing but comments is written,
+ * because the finding is evidence and not proof.
  *
  * <p>It runs last: the handlers must have been disassembled, and the detector needs the whole
  * program, not the changed set.
@@ -76,18 +82,26 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 	@Override
 	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
 			throws CancelledException {
+		List<String> problems = new ArrayList<>();
+		DescriptorHints.parseInterpreters(program, problems);
+		problems.forEach(p -> AnalyzerLog.warn(this, log, p));
 		int found = 0;
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
-				System.out.println("INTERP " + i.jump() + " fetch " + i.fetch() +
+				System.out.println("INTERP " + i.jump() + " fetch " + i.stream().fetch() +
 					(i.isInterpreter() ? " yes " : " no ") + (i.advances() ? "advances " : "") +
-					text + " all=" + i.effects());
+					text);
+				i.opcodes().forEach(o -> System.out.println("INTERP-OP " + i.jump() + " " +
+					i.table() + String.format(" %02x ", o.opcode()) + o.handler() + " " +
+					o.describe() +
+					"  " + o.ends()));
 			}
 			if (i.isInterpreter()) {
 				found++;
 				AnalyzerCommentRecord.append(program, i.jump(), CommentType.PRE, text,
-					PREFIX + "table " + i.table());
+					"table " + i.table() + " (", "table " + i.table() + ",");
+				commentHandlers(program, i, log);
 			}
 		}
 		if (found > 0) {
@@ -96,20 +110,39 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		return true;
 	}
 
+	/** One comment per handler: a handler can serve several opcodes. */
+	private void commentHandlers(Program program, Interpreter i, MessageLog log) {
+		Map<Address, List<BytecodeOpcode>> byHandler = new LinkedHashMap<>();
+		for (BytecodeOpcode o : i.opcodes()) {
+			byHandler.computeIfAbsent(o.handler(), h -> new ArrayList<>()).add(o);
+			if (o.contradicted()) {
+				AnalyzerLog.warn(this, log, "interpreter table " + i.table() + ": opcode " +
+					o.title() + " is stated as " + o.length() + " bytes, but its handler at " +
+					o.handler() + " takes " + o.distances().first());
+			}
+		}
+		String owner = (i.slots() ? "slot " : "opcode ");
+		byHandler.forEach((handler, opcodes) -> {
+			BytecodeOpcode first = opcodes.get(0);
+			String more = opcodes.size() > 1 ? " and " + (opcodes.size() - 1) + " more" : "";
+			String who = owner + first.title() + more + " of " +
+				(i.name() != null ? i.name() : "table " + i.table());
+			AnalyzerCommentRecord.append(program, handler, CommentType.PRE,
+				who + ": " + first.describe() + " (grm-m36q.1)", who + ":");
+		});
+	}
+
 	/** The comment for {@code i}. */
 	static String describe(Interpreter i) {
 		StringBuilder sb = new StringBuilder(PREFIX);
-		sb.append("table ").append(i.table());
+		sb.append(i.name() == null ? "" : i.name() + ", ").append("table ").append(i.table());
 		if (i.highTable().subtract(i.table()) != 1) {
 			sb.append(" (high bytes at ").append(i.highTable()).append(')');
 		}
-		sb.append(", stream pointer $").append(String.format("%02x", i.cell()));
-		if (i.indexed()) {
-			sb.append(" indexed");
-		}
+		sb.append(", stream pointer ").append(i.stream().describe());
 		// a masked byte gives slot numbers: "slot 1" may be the commands d0 to df
 		String unit = i.slots() ? " slots" : " opcodes";
-		sb.append(", ").append(i.handlers().size()).append(unit);
+		sb.append(", ").append(i.opcodes().size()).append(unit);
 		for (Effect e : List.of(Effect.NATIVE, Effect.GOTO, Effect.RESUME)) {
 			SortedSet<Integer> ops = i.opcodes(e);
 			if (!ops.isEmpty()) {

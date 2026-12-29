@@ -137,7 +137,11 @@ REALROM sample.bankcomment dd28 bank -> mirroring=0,prg_mode=3,prg_bank=3? [know
 REALROM sample.bankcomment dd41 bank -> mirroring=0,prg_mode=3,prg_bank=1? via FUN_cea7 [known: prg_mode.0=1,prg_mode.1=1,prg_bank.0=1,prg_bank.1=0,prg_bank.2=0,prg_bank.3=0,prg_bank.4=0; assumed from initial: mirroring.0,mirroring.1] [switch-value flow]
 REALROM sample.bankcomment ffda bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffdd bank -> mirroring=0,prg_mode=3,prg_bank=31 (wraps to 7) via FUN_c310 [switch-value flow]
-REALROM sample.interpreter 894e bytecode interpreter: table 8fc4, stream pointer $e0, 4 slots (grm-ljnv)
+REALROM sample.interpreter 894e bytecode interpreter: table 8fc4, stream pointer $e0, 4 slots; goto: 01 02 03 (grm-ljnv)
+REALROM sample.opcode 8cfb slot 00 of table 8fc4: probably 1 byte; save pointer (grm-m36q.1)
+REALROM sample.opcode 8d22 slot 01 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 8d70 slot 02 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 8e66 slot 03 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
 REALROM sample.ref 8003 -> W8000_B6::8007 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8005 -> W8000_B5::8012 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> W8000_B6::8010 UNCONDITIONAL_CALL primary=true

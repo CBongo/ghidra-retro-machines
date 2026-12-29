@@ -331,16 +331,23 @@ public class GameDescriptorExportRoundTripTest extends AbstractBundledLanguageTe
 				    { "start": 32784, "block": "PRG_LO_B1", "count": 4, "stride": 5, "width": 2,
 				      "kind": "code", "provenance": "hand RE" },
 				    { "start": 4096, "count": 1, "stride": 2, "width": 2, "kind": "code",
-				      "provenance": "p" } ] }
+				      "provenance": "p" } ],
+				  "interpreters": [
+				    { "table": 34755, "block": "PRG_LO_B1", "name": "music", "opcodes": [
+				      { "opcode": 4, "name": "repeat", "length": 4,
+				        "operands": [ { "offset": 1, "name": "count" } ] } ],
+				      "provenance": "hand RE" } ] }
 				""").getAsJsonObject();
 		String cells = DescriptorHints.formatCellValues(descriptor, "curated.gmap");
 		String tables = DescriptorHints.formatPointerTables(descriptor, "curated.gmap");
+		String interpreters = DescriptorHints.formatInterpreters(descriptor, "curated.gmap");
 		ProgramBuilder b = newBuilder();
 		ProgramDB src = b.getProgram();
 		edit(src, () -> {
 			var info = src.getOptions(ghidra.program.model.listing.Program.PROGRAM_INFO);
 			info.setString(DescriptorHints.CELL_VALUES_PROPERTY, cells);
 			info.setString(DescriptorHints.POINTER_TABLES_PROPERTY, tables);
+			info.setString(DescriptorHints.INTERPRETERS_PROPERTY, interpreters);
 		});
 
 		GameDescriptorExporter.Result result =
@@ -361,6 +368,7 @@ public class GameDescriptorExportRoundTripTest extends AbstractBundledLanguageTe
 
 		assertEquals(cells, DescriptorHints.formatCellValues(curated, "curated.gmap"));
 		assertEquals(tables, DescriptorHints.formatPointerTables(curated, "curated.gmap"));
+		assertEquals(interpreters, DescriptorHints.formatInterpreters(curated, "curated.gmap"));
 	}
 
 	/** A property recorded before grm-hb6.34 has no provenance: reported, never exported invalid. */

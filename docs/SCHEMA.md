@@ -1588,6 +1588,42 @@ A stated target also ends any other jump table that would run over it (`JumpTabl
 under a banked window too, because the hint names the target's space.
 `ExportGameDescriptor.java` carries the key verbatim, provenance included (`grm-hb6.34`).
 
+### `interpreters` (bead `grm-m36q.1`)
+
+A top-level, processor-independent hint that names the opcodes of an embedded bytecode interpreter: a
+script language, a virtual machine, a music driver. The analysis finds the interpreter, its opcodes and
+most lengths itself (`BytecodeInterpreterAnalyzer`), so this key holds only what it cannot know, names,
+and the lengths it cannot prove. First user: `machines/games/megaman2.yaml`, the music driver.
+
+```yaml
+interpreters:
+  - table: 0x87C3          # first byte of the dispatch table (the low bytes, if it is split)
+    block: W8000_B12       # optional; omitted = base space
+    name: music            # optional
+    opcodes:               # optional; list only what you want to state
+      - opcode: 4          # 0..255; the slot number when the comment says "slots"
+        name: repeat       # optional
+        length: 4          # optional, 1..255, the opcode byte included; wins over the analysis
+        operands:          # optional; a word is named at its first byte
+          - { offset: 1, name: count }
+          - { offset: 2, name: target }
+    provenance: "owner hand RE ..."
+```
+
+The interpreter is identified by its table and not by the jump, because one jump can serve several
+tables (Mega Man 2 dispatches music and sound effects through the same routine). An opcode is identified
+by number, not by handler, because handlers are shared.
+
+Validation (`InterpreterHintCompiler`): non-empty lists; the ranges above; an operand offset inside the
+stated length; no other keys; unique `(block, table)`, opcode and offset; an opcode must state something;
+`provenance` non-blank. Published by both ROM loaders as the `Retro Machines.Interpreters` program-info
+property; `ExportGameDescriptor.java` carries it verbatim.
+
+A stated length that differs from a proven one is applied and logged as a warning. In the comments,
+"4 bytes" is proven or stated, "probably 2 bytes" means every path that was followed agrees but some
+were not followed, "reads 3 bytes" means the opcode never goes on to the byte after it (a goto), and
+"stays" means the pointer does not move.
+
 ### Annotation layer and export (bead `grm-hb6.5`)
 
 A game descriptor may carry `symbols:` -- the machine-descriptor set shape (`set`, `default`,

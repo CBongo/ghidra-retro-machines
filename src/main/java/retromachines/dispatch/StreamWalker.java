@@ -1,0 +1,1153 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.dispatch;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
+
+import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOutOfBoundsException;
+import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.lang.Register;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Listing;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.pcode.PcodeOp;
+import ghidra.program.model.pcode.Varnode;
+import ghidra.program.model.symbol.Reference;
+
+import retromachines.dispatch.BytecodeOpcode.Effect;
+import retromachines.dispatch.BytecodeOpcode.End;
+import retromachines.dispatch.BytecodeOpcode.EndKind;
+import retromachines.dispatch.BytecodeOpcode.Operand;
+import retromachines.dispatch.StreamValue.Kind;
+
+/**
+ * Runs 6502-family code on symbolic values, to follow a byte fetched from a stream to the jump it
+ * selects, or to see what a handler does to the stream pointer (beads grm-ljnv, grm-m36q.1). Used
+ * by {@link InterpreterDetector}, which states what the results may be used for.
+ *
+ * <p>Every path is taken up to a budget; a branch on an unknown flag forks, and each side then
+ * knows the flag. The stack is memory at known addresses. A handler starts in the state of the
+ * dispatch that jumps to it, so the distance the pointer has moved when the next opcode is fetched
+ * is the length of the opcode, whoever moved it.
+ */
+final class StreamWalker {
+
+	private static final int FETCH_STEPS = 60;
+	private static final int FETCH_BUDGET = 600;
+	private static final int HANDLER_STEPS = 600;
+	private static final int HANDLER_BUDGET = 4000;
+
+	/** Cell keys: a memory offset, or one of these tags with an offset. */
+	static final long INDEXED = 1L << 32;
+	static final long REGISTER = 1L << 33;
+	private static final long UNIQUE = 1L << 34;
+	/** A cell reached through the pointer in another cell; the distance is in bits 40 to 47. */
+	static final long THROUGH = 1L << 60;
+	static final int THROUGH_SHIFT = 40;
+
+	/** Where the stack is at the fetch; nothing the interpreter did not push is above it. */
+	private static final long STACK_TOP = 0x1e0;
+
+	/** What the walks need to know about the program. */
+	static final class Cpu {
+		final Program program;
+		final Listing listing;
+		final Register sp;
+		private final Register decimal;
+		/** The register a stream is read with: {@code (p),Y}. */
+		final Register index;
+		private final Register accumulator;
+		private final List<Register> general = new ArrayList<>();
+		private final Set<Long> flags = new HashSet<>();
+		private final Map<Address, PcodeOp[]> pcodes = new HashMap<>();
+
+		Cpu(Program program) {
+			this.program = program;
+			listing = program.getListing();
+			sp = program.getCompilerSpec().getStackPointer();
+			decimal = program.getRegister("D");
+			index = program.getRegister("Y");
+			accumulator = program.getRegister("A");
+			for (String name : List.of("A", "X", "Y")) {
+				Register r = program.getRegister(name);
+				if (r != null) {
+					general.add(r);
+				}
+			}
+			for (String name : List.of("C", "Z", "N", "V", "I", "B")) {
+				Register r = program.getRegister(name);
+				if (r != null) {
+					flags.add(REGISTER | r.getOffset());
+				}
+			}
+		}
+
+		/** {@return whether the program has the registers a walk needs} */
+		boolean usable() {
+			return sp != null && index != null && accumulator != null;
+		}
+
+		/** {@return the p-code of {@code instr}, kept for the next path} */
+		PcodeOp[] pcode(Instruction instr) {
+			return pcodes.computeIfAbsent(instr.getMinAddress(), a -> instr.getPcode());
+		}
+	}
+
+	/**
+	 * Where a stream's position is kept.
+	 *
+	 * @param fetch the instruction that loads the opcode
+	 * @param cell the cell pair {@code fetch} reads through
+	 * @param homeLo the cell the low byte of the position was loaded from; {@code cell} itself when
+	 *            it is not a copy
+	 * @param homeHi the same for the high byte
+	 * @param index the cell or register whose value is added to the pointer, or -1
+	 * @param start the constant added in its place
+	 * @param stepped the cells of the position that the code before {@code fetch} has already moved
+	 *            on, with what they hold at the fetch
+	 */
+	record Stream(Address fetch, long cell, long homeLo, long homeHi, long index, int start,
+			Map<Long, StreamValue> stepped) {
+
+		/** {@return whether {@code cell} is only a working copy} */
+		boolean isCopy() {
+			return homeLo != cell;
+		}
+
+		private boolean isHome(long key) {
+			return key == homeLo || key == homeHi;
+		}
+
+		/** {@return where the position is kept, in words} */
+		String describe() {
+			StringBuilder sb = new StringBuilder(cellName(homeLo));
+			if (isCopy()) {
+				sb.append(" (copied to ").append(cellName(cell)).append(')');
+			}
+			if (index >= 0 && (index & REGISTER) == 0) {
+				sb.append(" plus ").append(cellName(index));
+			}
+			return sb.toString();
+		}
+	}
+
+	/** {@return a cell key in words: {@code $06}, {@code $0782 indexed}, {@code ($ec)+4}} */
+	static String cellName(long key) {
+		if ((key & THROUGH) != 0) {
+			return "(" + cellName(key & (INDEXED | 0xffff)) + ")+" + (key >> THROUGH_SHIFT & 0xff);
+		}
+		return String.format("$%02x", key & 0xffff) + ((key & INDEXED) != 0 ? " indexed" : "");
+	}
+
+	/** A point on one path. */
+	static final class State {
+		private Address at;
+		private int steps;
+		private boolean viaSite;
+		private final Map<Long, StreamValue> cells;
+		/** Return addresses pushed so far, by offset: they carry the bank an offset loses. */
+		private final Map<Long, Address> returns;
+
+		State(Address at) {
+			this.at = at;
+			cells = new HashMap<>();
+			returns = new HashMap<>();
+		}
+
+		State(State o, Address at) {
+			this.at = at;
+			steps = o.steps + 1;
+			viaSite = o.viaSite;
+			cells = new HashMap<>(o.cells);
+			returns = new HashMap<>(o.returns);
+		}
+	}
+
+	/** A jump the fetched byte selects. */
+	record Hit(Address jump, StreamValue lo, StreamValue hi, long bias, AddressSpace space,
+			boolean advances, State state, Address callSite) {}
+
+	private final Cpu cpu;
+	private final Listing listing;
+	private final Stream stream;
+	private final boolean handler;
+	/** The call of the fetch routine that got this opcode, when there is such a routine. */
+	private final Address callSite;
+	/** Where opcodes are fetched: the loads, or the calls of the fetch routine. */
+	private final Set<Address> sites = new HashSet<>();
+	private final Set<Address> afterSites = new HashSet<>();
+
+	final List<Hit> hits = new ArrayList<>();
+	/** States in which a fetch routine returns to its caller with the byte. */
+	final List<State> returned = new ArrayList<>();
+	final Set<Effect> effects = EnumSet.noneOf(Effect.class);
+	final SortedMap<Integer, Operand> operands = new TreeMap<>();
+	final Set<End> ends = new HashSet<>();
+	private boolean complete = true;
+
+	private final Set<List<Object>> seen = new HashSet<>();
+	private final Deque<State> work = new ArrayDeque<>();
+	private Map<Long, StreamValue> uniques = new HashMap<>();
+
+	/**
+	 * Creates a walk.
+	 *
+	 * @param cpu the program
+	 * @param stream the stream whose byte or pointer is followed
+	 * @param handler whether a handler is run, not the dispatch
+	 * @param callSite the call that fetches an opcode, or null when no routine does it
+	 * @param more other places that fetch an opcode for the same dispatch
+	 */
+	StreamWalker(Cpu cpu, Stream stream, boolean handler, Address callSite, Set<Address> more) {
+		this.cpu = cpu;
+		listing = cpu.listing;
+		this.stream = stream;
+		this.handler = handler;
+		this.callSite = callSite;
+		sites.addAll(more);
+		sites.add(callSite == null ? stream.fetch : callSite);
+		for (Address at : sites) {
+			Instruction instr = listing.getInstructionAt(at);
+			if (instr != null && instr.getFallThrough() != null) {
+				afterSites.add(instr.getFallThrough());
+			}
+		}
+	}
+
+	/** {@return whether every path was followed to an end} */
+	boolean isComplete() {
+		return complete;
+	}
+
+	/** {@return the state at the fetch: the working copy and the index are the opcode's} */
+	State atFetch() {
+		State s = new State(stream.fetch);
+		s.cells.putAll(stream.stepped);
+		if (stream.isCopy()) {
+			s.cells.put(stream.cell, StreamValue.start(stream.homeLo, 0, true));
+			s.cells.put(next(stream.cell), StreamValue.start(stream.homeHi, 0, true));
+		}
+		s.cells.put(register(cpu.index), stream.index >= 0
+				? StreamValue.start(stream.index, 0, true) : StreamValue.konst(stream.start));
+		return s;
+	}
+
+	/** {@return the state after a fetch routine has returned to {@code at}} */
+	static State resumedAt(State routine, Address at) {
+		State s = new State(routine, at);
+		s.steps = 0;
+		return s;
+	}
+
+	/** Runs every path from {@code first}, up to the budget. */
+	void go(State from, Address at) {
+		State first = new State(from, at);
+		first.steps = 0;
+		if (!handler) {
+			write(first, register(cpu.sp), 2, StreamValue.konst(STACK_TOP));
+		}
+		if (cpu.decimal != null) {
+			first.cells.put(register(cpu.decimal), StreamValue.konst(0));
+		}
+		work.add(first);
+		int budget = handler ? HANDLER_BUDGET : FETCH_BUDGET;
+		int maxSteps = handler ? HANDLER_STEPS : FETCH_STEPS;
+		while (!work.isEmpty()) {
+			State s = work.remove(); // shortest first: the far end of one must not starve another
+			if (budget-- <= 0 || s.steps >= maxSteps) {
+				complete = false;
+				continue;
+			}
+			step(s);
+		}
+	}
+
+	/**
+	 * Runs the straight line that leads to the fetch, to see where the pointer comes from.
+	 *
+	 * @param cpu the program
+	 * @param fetch the instruction that loads the opcode
+	 * @param cell the pointer it reads through
+	 * @param usesIndex whether it adds the index register
+	 * @param back how many instructions to start before it
+	 * @return the stream
+	 */
+	static Stream trace(Cpu cpu, Instruction fetch, long cell, boolean usesIndex, int back) {
+		Address at = fetch.getMinAddress();
+		Stream plain = new Stream(at, cell, cell, next(cell),
+			usesIndex ? register(cpu.index) : -1, 0, Map.of());
+		Deque<Instruction> line = new ArrayDeque<>();
+		Instruction i = fetch;
+		while (line.size() < back) {
+			Instruction before = cpu.listing.getInstructionBefore(i.getMinAddress());
+			if (before == null || !i.getMinAddress().equals(before.getFallThrough())) {
+				break;
+			}
+			line.push(before);
+			i = before;
+		}
+		StreamWalker w = new StreamWalker(cpu, plain, false, null, Set.of());
+		State s = new State(at);
+		if (cpu.decimal != null) {
+			s.cells.put(register(cpu.decimal), StreamValue.konst(0));
+		}
+		for (Instruction instr : line) {
+			w.uniques = new HashMap<>();
+			if (isJumpedTo(cpu, instr.getMinAddress())) {
+				cpu.general.forEach(r -> s.cells.remove(register(r))); // not only from above
+			}
+			if (instr.getFlowType().isCall()) {
+				w.forgetRegisters(s);
+			}
+			else if (instr.getFlowType().isFallthrough()) {
+				PcodeOp[] ops = cpu.pcode(instr);
+				for (int n = 0; n < ops.length; n++) {
+					n += w.skip(s, ops[n]);
+					w.data(s, instr, ops[Math.min(n, ops.length - 1)], false);
+				}
+			}
+		}
+		StreamValue lo = w.cell(s, cell);
+		StreamValue hi = w.cell(s, next(cell));
+		boolean copied = isWhole(lo) && isWhole(hi) && lo.a() != hi.a();
+		StreamValue y = w.cell(s, register(cpu.index));
+		long index = -1;
+		int start = 0;
+		if (usesIndex) {
+			index = isWhole(y) ? y.a() : register(cpu.index);
+			if (y.is(Kind.CONST)) {
+				index = -1;
+				start = (int) y.a();
+			}
+		}
+		// LDY idx / INC idx / LDA (p),Y: the saved position is past the opcode before it is read
+		Map<Long, StreamValue> stepped = new HashMap<>();
+		for (long key : copied ? new long[] { lo.a(), hi.a(), index } : new long[] { index }) {
+			StreamValue v =
+				key >= 0 && (key & REGISTER) == 0 ? w.cell(s, key) : StreamValue.UNKNOWN;
+			if (v.is(Kind.START) && v.a() == key && v.moved()) {
+				stepped.put(key, v);
+			}
+		}
+		return new Stream(at, cell, copied ? lo.a() : cell, copied ? hi.a() : next(cell), index,
+			start, stepped);
+	}
+
+	private static boolean isJumpedTo(Cpu cpu, Address at) {
+		for (Reference r : cpu.program.getReferenceManager().getReferencesTo(at)) {
+			if (r.getReferenceType().isFlow()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether {@code v} is still exactly what a memory cell held. */
+	private static boolean isWhole(StreamValue v) {
+		return v.is(Kind.START) && !v.moved() && v.d() == 0 && (v.a() & REGISTER) == 0;
+	}
+
+	/**
+	 * The pointer cell an instruction loads one byte through.
+	 *
+	 * @param cpu the program
+	 * @param instr the instruction
+	 * @return the cell, or -1
+	 */
+	static long pointerCell(Cpu cpu, Instruction instr) {
+		StreamWalker w = new StreamWalker(cpu,
+			new Stream(instr.getMinAddress(), -1, -1, -1, register(cpu.index), 0, Map.of()),
+			false, null, Set.of());
+		State s = new State(instr.getMinAddress());
+		long found = -1;
+		for (PcodeOp op : cpu.pcode(instr)) {
+			if (op.getOpcode() == PcodeOp.LOAD && op.getOutput().getSize() == 1) {
+				StreamValue at = w.pointer(w.operand(s, op.getInput(1)));
+				if (at != null) {
+					found = at.a();
+				}
+			}
+			w.data(s, instr, op, false);
+		}
+		return found;
+	}
+
+	// ---------------------------------------------------------------- control flow
+
+	private boolean atTop(State s) {
+		return read(s, register(cpu.sp), 2).isConst(STACK_TOP);
+	}
+
+	/** Whether the position has moved since the fetch. */
+	private boolean advanced(State s) {
+		for (StreamValue v : s.cells.values()) {
+			if (v.is(Kind.START) && v.moved() && (stream.isHome(v.a()) || v.a() == stream.index)) {
+				return true;
+			}
+		}
+		StreamValue y = cell(s, register(cpu.index)); // a constant index may be what moves
+		return stream.index < 0 && y.is(Kind.CONST) && y.a() != stream.start;
+	}
+
+	/** How far {@code lo}, {@code hi} plus the index {@code y} is from the opcode. */
+	private End position(StreamValue lo, StreamValue hi, StreamValue y) {
+		if (lo.is(Kind.STREAM) && hi.is(Kind.STREAM)) {
+			return lo.b() == 0 ? new End(EndKind.GOTO, (int) lo.a()) : new End(EndKind.LOST, 0);
+		}
+		if (!lo.is(Kind.START) || lo.a() != stream.homeLo) {
+			return new End(EndKind.LOAD, 0);
+		}
+		if (lo.d() > 0) {
+			return new End(EndKind.GOTO, (int) lo.d() - 1);
+		}
+		if (!lo.isExact() || !hi.is(Kind.START) || hi.a() != stream.homeHi) {
+			return new End(EndKind.LOST, 0);
+		}
+		int moved = (byte) lo.b();
+		if (stream.index >= 0) {
+			if (y.is(Kind.CONST)) {
+				return new End(EndKind.LOAD, 0); // back to the start of the block
+			}
+			if (!y.isExact() || y.a() != stream.index) {
+				return new End(EndKind.LOST, 0);
+			}
+			return new End(EndKind.NEXT, moved + (byte) y.b());
+		}
+		return y.is(Kind.CONST) ? new End(EndKind.NEXT, moved + (int) y.a() - stream.start)
+				: new End(EndKind.LOST, 0);
+	}
+
+	/** The position in its home: what the interpreter finds when it comes back to this stream. */
+	private End home(State s) {
+		End e = position(cell(s, stream.homeLo), cell(s, stream.homeHi), stream.index >= 0
+				? cell(s, stream.index) : StreamValue.konst(stream.start));
+		return e.kind() == EndKind.NEXT ? new End(EndKind.YIELD, e.value()) : e;
+	}
+
+	private void end(End e) {
+		if (handler) {
+			ends.add(e);
+			if (e.value() != 0 && (e.kind() == EndKind.NEXT || e.kind() == EndKind.YIELD)) {
+				effects.add(Effect.ADVANCE);
+			}
+			if (e.kind() == EndKind.GOTO) {
+				effects.add(Effect.GOTO);
+				note(e.value(), Operand.STREAM);
+			}
+		}
+	}
+
+	private void lost() {
+		complete = false;
+	}
+
+	private void atNextFetch(State s) {
+		StreamValue lo = cell(s, stream.cell);
+		StreamValue hi = cell(s, next(stream.cell));
+		End e = position(lo, hi, cell(s, register(cpu.index)));
+		if (e.kind() == EndKind.LOAD && stream.isCopy() && !lo.is(Kind.CONST)) {
+			End kept = home(s); // the copy now belongs to another voice
+			end(kept.kind() == EndKind.YIELD ? kept : e);
+			return;
+		}
+		end(e);
+	}
+
+	/** Whether this is the next opcode's fetch, which ends a handler's path. */
+	private boolean reachesNext(State s) {
+		if (callSite == null ? sites.contains(s.at) && atTop(s)
+				: s.viaSite && s.at.equals(stream.fetch)) {
+			atNextFetch(s);
+			return true;
+		}
+		// or the dispatch is entered after its fetch, with a byte the handler has read itself
+		if (afterSites.contains(s.at) && atTop(s)) {
+			StreamValue a = cell(s, register(cpu.accumulator));
+			if (a.is(Kind.STREAM) && a.b() == 0 && a.c() == 0) {
+				operands.remove((int) a.a()); // it was the next opcode, not an operand
+				end(new End(EndKind.NEXT, (int) a.a()));
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void step(State s) {
+		Instruction instr = listing.getInstructionAt(s.at);
+		if (instr == null) {
+			lost();
+			return;
+		}
+		if (handler && reachesNext(s)) {
+			return;
+		}
+		if (!seen.add(List.of(s.at, s.viaSite, s.cells.hashCode()))) {
+			return;
+		}
+		if (!handler && s.steps > 0 && s.cells.values().stream().noneMatch(StreamValue::follows)) {
+			return;
+		}
+		if (handler && callSite != null && sites.contains(s.at) && atTop(s)) {
+			s.viaSite = true;
+		}
+		uniques = new HashMap<>();
+		PcodeOp[] ops = cpu.pcode(instr);
+		for (int i = 0; i < ops.length; i++) {
+			PcodeOp op = ops[i];
+			switch (op.getOpcode()) {
+				case PcodeOp.BRANCH, PcodeOp.CBRANCH -> {
+					if (op.getInput(0).isConstant()) {
+						i += skip(s, op) - 1;
+						continue;
+					}
+					StreamValue cond = op.getOpcode() == PcodeOp.CBRANCH
+							? read(s, op.getInput(1)) : StreamValue.konst(1);
+					if (!cond.isConst(0)) {
+						branch(s, instr, cond);
+					}
+					if (cond.is(Kind.CONST) && cond.a() != 0) {
+						return;
+					}
+					learn(s, cond, false);
+				}
+				case PcodeOp.CALL -> {
+					call(s, instr);
+					return;
+				}
+				case PcodeOp.BRANCHIND, PcodeOp.CALLIND -> {
+					jump(s, instr, operand(s, op.getInput(0)));
+					return;
+				}
+				case PcodeOp.RETURN -> {
+					leave(s, instr, operand(s, op.getInput(0)));
+					return;
+				}
+				default -> data(s, instr, op, s.at.equals(stream.fetch) && s.steps == 0);
+			}
+		}
+		Address next = instr.getFallThrough();
+		if (next == null) {
+			lost();
+			return;
+		}
+		s.at = next;
+		s.steps++;
+		work.add(s);
+	}
+
+	/** How many operations a branch inside an instruction jumps; 1 when it does not. */
+	private int skip(State s, PcodeOp op) {
+		boolean branch = op.getOpcode() == PcodeOp.BRANCH;
+		if ((!branch && op.getOpcode() != PcodeOp.CBRANCH) || !op.getInput(0).isConstant()) {
+			return branch || op.getOpcode() == PcodeOp.CBRANCH ? 1 : 0;
+		}
+		StreamValue cond = branch ? StreamValue.konst(1) : read(s, op.getInput(1));
+		return cond.is(Kind.CONST) && cond.a() != 0 ? (int) op.getInput(0).getOffset() : 1;
+	}
+
+	/** After a branch on a flag, each side knows it. */
+	private void learn(State s, StreamValue cond, boolean taken) {
+		if (cond.is(Kind.FLAG) && cond.a() != 0) {
+			s.cells.put(cond.a(), StreamValue.konst(taken == (cond.b() == 0) ? 1 : 0));
+		}
+	}
+
+	private void branch(State s, Instruction instr, StreamValue cond) {
+		Address[] flows = instr.getFlows();
+		if (flows.length != 1) {
+			lost();
+			return;
+		}
+		if (!builtJump(s, instr, flows[0])) {
+			State to = new State(s, flows[0]);
+			learn(to, cond, true);
+			work.add(to);
+		}
+	}
+
+	/** A jump to RAM that holds a jump instruction this path has built. */
+	private boolean builtJump(State s, Instruction instr, Address to) {
+		if (listing.getInstructionAt(to) != null) {
+			return false;
+		}
+		StreamValue target = read(s, to.getOffset() + 1, 2);
+		if (target.is(Kind.PAIR)) {
+			jump(s, instr, target);
+		}
+		else {
+			lost();
+		}
+		return true;
+	}
+
+	private void call(State s, Instruction instr) {
+		Address next = instr.getFallThrough();
+		Address after = instr.getMaxAddress().next();
+		Address[] flows = instr.getFlows();
+		if (flows.length == 1 && after != null && listing.getInstructionAt(flows[0]) != null) {
+			State in = new State(s, flows[0]);
+			in.returns.put(after.getOffset(), after);
+			in.returns.put(after.getOffset() - 1, after);
+			work.add(in);
+			return;
+		}
+		if (flows.length == 1) {
+			builtJump(s, instr, flows[0]);
+		}
+		lost(); // the callee is not followed: it may change anything
+		if (next != null) {
+			State over = new State(s, next);
+			StreamValue sp = read(over, register(cpu.sp), 2);
+			write(over, register(cpu.sp), 2, add(sp, StreamValue.konst(2), 2));
+			forgetRegisters(over);
+			work.add(over);
+		}
+	}
+
+	private void forgetRegisters(State s) {
+		for (Register r : cpu.general) {
+			s.cells.put(register(r), StreamValue.UNKNOWN);
+		}
+	}
+
+	private void leave(State s, Instruction instr, StreamValue to) {
+		if (to.is(Kind.CONST)) {
+			Address back = s.returns.get(to.a());
+			if (back == null) {
+				back = in(instr.getMinAddress().getAddressSpace(), to.a());
+			}
+			if (back == null) {
+				lost();
+				return;
+			}
+			work.add(new State(s, back));
+			return;
+		}
+		if (to.is(Kind.PAIR) && !to.lo().is(Kind.START)) {
+			jump(s, instr, to);
+			return;
+		}
+		if (handler) {
+			end(home(s));
+			return;
+		}
+		for (Register r : cpu.general) {
+			if (cell(s, register(r)).is(Kind.FETCHED)) {
+				returned.add(s);
+				return;
+			}
+		}
+	}
+
+	private void jump(State s, Instruction instr, StreamValue to) {
+		if (to.is(Kind.CONST)) {
+			Address[] flows = instr.getFlows();
+			Address at = flows.length == 1 ? flows[0]
+					: in(instr.getMinAddress().getAddressSpace(), to.a());
+			if (at == null) {
+				lost();
+				return;
+			}
+			work.add(new State(s, at));
+		}
+		else if (to.is(Kind.PAIR) && to.lo().is(Kind.TABLE) && to.hi().is(Kind.TABLE)) {
+			AddressSpace space = instr.getMinAddress().getAddressSpace();
+			for (Address back : s.returns.values()) {
+				if (Math.abs(back.getOffset() - to.lo().a()) <= 2) {
+					space = back.getAddressSpace(); // the table follows the call
+				}
+			}
+			hits.add(new Hit(instr.getMinAddress(), to.lo(), to.hi(), to.a(), space, advanced(s),
+				new State(s, s.at), callSite));
+			lost();
+		}
+		else if (handler && to.is(Kind.PAIR) && to.lo().is(Kind.STREAM) &&
+			to.hi().is(Kind.STREAM)) {
+			effects.add(Effect.NATIVE);
+			note(to.lo(), Operand.NATIVE);
+			note(to.hi(), Operand.NATIVE);
+			comeBack(s);
+		}
+		else if (handler) {
+			StreamValue p = pointer(to);
+			if (p != null && p.a() == stream.homeLo) {
+				effects.add(Effect.RESUME);
+				end(new End(EndKind.RESUME, 0));
+			}
+			else {
+				lost();
+			}
+		}
+	}
+
+	/** Native code called from the stream returns to whoever jumped to it. */
+	private void comeBack(State s) {
+		StreamValue sp = read(s, register(cpu.sp), 2);
+		StreamValue back = sp.is(Kind.CONST) ? read(s, sp.a() + 1, 2) : StreamValue.UNKNOWN;
+		if (back.is(Kind.CONST)) {
+			Address to = s.returns.get(back.a());
+			if (to != null) {
+				State after = new State(s, to);
+				write(after, register(cpu.sp), 2, StreamValue.konst(sp.a() + 2));
+				forgetRegisters(after);
+				work.add(after);
+				return;
+			}
+		}
+		end(home(s));
+	}
+
+	// ---------------------------------------------------------------- data
+
+	/** Runs one operation that does not change the flow. */
+	private void data(State s, Instruction instr, PcodeOp op, boolean first) {
+		switch (op.getOpcode()) {
+			case PcodeOp.BRANCH, PcodeOp.CBRANCH, PcodeOp.CALL, PcodeOp.BRANCHIND, PcodeOp.CALLIND,
+					PcodeOp.RETURN -> {
+				// not data
+			}
+			case PcodeOp.CALLOTHER -> {
+				if (op.getOutput() != null) {
+					write(s, op.getOutput(), StreamValue.UNKNOWN);
+				}
+			}
+			case PcodeOp.STORE -> {
+				StreamValue at = operand(s, op.getInput(1));
+				noteAddress(at);
+				write(s, cellAt(at), op.getInput(2).getSize(), operand(s, op.getInput(2)));
+			}
+			case PcodeOp.LOAD -> write(s, op.getOutput(), load(s, instr,
+				operand(s, op.getInput(1)), op.getOutput().getSize(), first));
+			default -> {
+				if (op.getOutput() != null) {
+					write(s, op.getOutput(), evaluate(s, op));
+				}
+			}
+		}
+	}
+
+	private void note(StreamValue v, Operand use) {
+		if (v.is(Kind.STREAM) && v.b() == 0) {
+			note((int) v.a(), use);
+		}
+	}
+
+	private void note(int offset, Operand use) {
+		if (handler && offset > 0) {
+			operands.merge(offset, use, (x, y) -> x.compareTo(y) >= 0 ? x : y);
+		}
+	}
+
+	private void noteAddress(StreamValue at) {
+		if (at.is(Kind.PAIR) && at.lo().is(Kind.STREAM) && at.hi().is(Kind.STREAM)) {
+			note(at.lo(), Operand.ADDRESS);
+			note(at.hi(), Operand.ADDRESS);
+		}
+		else if (at.is(Kind.STREAM) && at.d() != 0) {
+			note(at, Operand.INDEX);
+		}
+	}
+
+	private StreamValue load(State s, Instruction instr, StreamValue at, int size, boolean first) {
+		StreamValue p = pointer(at);
+		if (p != null && p.a() == stream.homeLo) {
+			boolean known = p.isExact() && (p.d() == 1) == (stream.index >= 0);
+			long offset = p.b() - (stream.index >= 0 ? 0 : stream.start);
+			if (!handler) {
+				return size == 1 && (first || (known && offset == 0)) ? StreamValue.FETCHED
+						: StreamValue.UNKNOWN;
+			}
+			StreamValue v = StreamValue.stream((short) offset, known);
+			note(v, Operand.BYTE);
+			if (!known) {
+				lost();
+			}
+			return size == 1 ? v
+					: StreamValue.pair(v, StreamValue.stream((short) offset + 1, known));
+		}
+		if (at.is(Kind.FETCHED)) {
+			boolean down = at.c() < 0; // slot 0 is then the opcode that makes the index 0
+			StreamValue lo = new StreamValue(Kind.TABLE, at.a() + (down ? 0 : at.d()) & 0xffff,
+				at.b(), at.c(), down ? at.d() : 0, at.lo(), null);
+			return size == 1 ? lo : StreamValue.pair(lo, new StreamValue(Kind.TABLE, lo.a() + 1,
+				lo.b(), lo.c(), lo.d(), lo.lo(), null));
+		}
+		noteAddress(at);
+		if (at.is(Kind.CONST) && size <= 2 && !s.cells.containsKey(at.a())) {
+			StreamValue fixed = fixedBytes(instr, at.a(), size);
+			if (fixed != null) {
+				return fixed;
+			}
+		}
+		long key = cellAt(at);
+		return key < 0 ? StreamValue.UNKNOWN : read(s, key, size);
+	}
+
+	private StreamValue read(State s, Varnode vn) {
+		if (vn.isConstant()) {
+			return StreamValue.konst(vn.getOffset() & (vn.getSize() == 1 ? 0xff : 0xffff));
+		}
+		return read(s, key(vn), vn.getSize());
+	}
+
+	private StreamValue read(State s, long key, int size) {
+		if (size > 2) {
+			return StreamValue.UNKNOWN;
+		}
+		StreamValue lo = cell(s, key);
+		return size == 1 ? lo : StreamValue.pair(lo, cell(s, next(key)));
+	}
+
+	private StreamValue cell(State s, long key) {
+		if ((key & UNIQUE) != 0) {
+			return uniques.getOrDefault(key, StreamValue.UNKNOWN);
+		}
+		StreamValue v = s.cells.get(key);
+		if (cpu.flags.contains(key) && (v == null || v.is(Kind.FLAG))) {
+			return StreamValue.of(Kind.FLAG, key);
+		}
+		return v != null ? v : StreamValue.start(key, 0, true);
+	}
+
+	private void write(State s, Varnode vn, StreamValue v) {
+		write(s, key(vn), vn.getSize(), v);
+	}
+
+	private void write(State s, long key, int size, StreamValue v) {
+		if (key < 0) {
+			return;
+		}
+		if ((key & UNIQUE) != 0) {
+			if (size <= 2) {
+				uniques.put(key, v.part(0));
+				if (size == 2) {
+					uniques.put(key + 1, v.part(1));
+					uniques.put(key | INDEXED, v); // a sum such as a pair plus 1 has no exact bytes
+				}
+			}
+			return;
+		}
+		for (int i = 0; i < Math.min(size, 2); i++) {
+			long to = i == 0 ? key : next(key);
+			StreamValue part = v.part(i);
+			if ((key & REGISTER) == 0 && handler) {
+				noteStore(to, part);
+			}
+			s.cells.put(to, part.is(Kind.FLAG) ? StreamValue.FLAG : part);
+		}
+	}
+
+	private void noteStore(long key, StreamValue v) {
+		boolean position = v.is(Kind.START) && stream.isHome(v.a());
+		if (stream.isHome(key)) {
+			if (v.is(Kind.STREAM)) {
+				effects.add(Effect.GOTO);
+				note(v, Operand.STREAM);
+			}
+			else if (!position) {
+				effects.add(Effect.LOAD);
+			}
+			else if (v.d() > 0) {
+				effects.add(Effect.GOTO);
+				note((int) v.d() - 1, Operand.STREAM);
+			}
+			else if (v.moved()) {
+				effects.add(Effect.ADVANCE);
+			}
+		}
+		else if (position && key != stream.cell && key != next(stream.cell)) {
+			effects.add(Effect.SAVE);
+		}
+	}
+
+	private StreamValue operand(State s, Varnode vn) {
+		if (vn.isUnique() && vn.getSize() == 2) {
+			StreamValue v = uniques.get(key(vn) | INDEXED);
+			if (v != null) {
+				return v;
+			}
+		}
+		return read(s, vn);
+	}
+
+	/** {@code v} as a pointer held in two cells, or null. */
+	private StreamValue pointer(StreamValue v) {
+		if (v.is(Kind.POINTER)) {
+			return v;
+		}
+		if (v.is(Kind.PAIR) && v.a() == 0 && v.lo().is(Kind.START) && v.hi().is(Kind.START)) {
+			long lo = v.lo().a();
+			long hi = v.hi().a();
+			if ((lo & REGISTER) == 0 &&
+				(hi == next(lo) || (lo == stream.homeLo && hi == stream.homeHi))) {
+				return new StreamValue(Kind.POINTER, lo, (byte) v.lo().b(),
+					v.lo().c() | (v.lo().d() != 0 ? 1 : 0), 0, null, null);
+			}
+		}
+		return null;
+	}
+
+	private StreamValue add(StreamValue x, StreamValue y, int size) {
+		long mask = size == 1 ? 0xff : 0xffff;
+		if (x.is(Kind.CONST) && y.is(Kind.CONST)) {
+			return StreamValue.konst(x.a() + y.a() & mask);
+		}
+		if (x.is(Kind.FLAG) || y.is(Kind.FLAG)) {
+			StreamValue v = x.is(Kind.FLAG) ? y : x;
+			// a carry into the low byte moves the position by a byte; into the high byte it is the
+			// low byte's own carry
+			return v.is(Kind.START) && (v.a() == stream.homeLo || v.a() == stream.index)
+					? inexact(v) : v;
+		}
+		if (x.is(Kind.CONST)) {
+			return add(y, x, size);
+		}
+		StreamValue p = size == 1 ? null : pointer(x);
+		StreamValue q = size == 1 || p != null ? null : pointer(y);
+		if (p != null || q != null) {
+			return offset(p != null ? p : q, p != null ? y : x);
+		}
+		if (y.is(Kind.CONST)) {
+			return addConstant(x, y.a(), size, mask);
+		}
+		if (x.is(Kind.FETCHED) && x.equals(y)) {
+			return x.scaled(1);
+		}
+		// a pointer byte plus something unknown is still that pointer, moved
+		if (x.is(Kind.START) && stream.isHome(x.a())) {
+			return movedBy(x, y);
+		}
+		if (y.is(Kind.START) && stream.isHome(y.a())) {
+			return movedBy(y, x);
+		}
+		return x.is(Kind.START) ? inexact(x) : y.is(Kind.START) ? inexact(y) : StreamValue.UNKNOWN;
+	}
+
+	/** A byte of the position plus {@code by}, which may be an operand: a relative jump. */
+	private static StreamValue movedBy(StreamValue v, StreamValue by) {
+		long operand = by.is(Kind.STREAM) && by.b() == 0 ? by.a() + 1 : 0;
+		return new StreamValue(Kind.START, v.a(), v.b(), 1, operand, null, null);
+	}
+
+	private static StreamValue inexact(StreamValue v) {
+		return new StreamValue(v.kind(), v.a(), 0, 1, v.d(), null, null);
+	}
+
+	/** Pointer {@code p} plus an index. */
+	private StreamValue offset(StreamValue p, StreamValue by) {
+		if (by.is(Kind.CONST)) {
+			return new StreamValue(Kind.POINTER, p.a(), (short) (p.b() + by.a()), p.c(),
+				p.d(), null, null);
+		}
+		if (stream.index >= 0 && p.d() == 0 && by.is(Kind.START) && by.a() == stream.index) {
+			return new StreamValue(Kind.POINTER, p.a(), p.b() + (byte) by.b(), p.c() | by.c(), 1,
+				null, null);
+		}
+		return new StreamValue(Kind.POINTER, p.a(), 0, 1, 0, null, null);
+	}
+
+	private StreamValue addConstant(StreamValue x, long n, int size, long mask) {
+		return switch (x.kind()) {
+			case FETCHED -> size > 1
+					? new StreamValue(Kind.FETCHED, x.a() + n & mask, x.b(), x.c(), x.d(), x.lo(),
+						null)
+					: x.c() == 1 && x.d() == 0
+							? new StreamValue(Kind.FETCHED, 0, x.b() + n & 0xff, 1, 0, x.lo(), null)
+							: new StreamValue(Kind.FETCHED, 0, x.b(), x.c(), x.d() + (byte) n,
+								x.lo(), null);
+			case PAIR -> x.hi().isConst(0) ? add(x.lo(), StreamValue.konst(n), size)
+					: new StreamValue(Kind.PAIR, x.a() + n & mask, 0, 0, 0, x.lo(), x.hi());
+			case START -> new StreamValue(Kind.START, x.a(), x.b() + n & mask, x.c(), x.d(), null,
+				null);
+			case UNKNOWN -> StreamValue.of(Kind.UNKNOWN, x.a() + n & mask);
+			case STREAM -> n == 0 && size == 1 ? x
+					: new StreamValue(Kind.STREAM, x.a(), x.b(), 1, size > 1 ? 1 : 0, null, null);
+			default -> StreamValue.UNKNOWN;
+		};
+	}
+
+	private StreamValue evaluate(State s, PcodeOp op) {
+		int size = op.getOutput().getSize();
+		StreamValue x = operand(s, op.getInput(0));
+		StreamValue y = op.getNumInputs() > 1 ? operand(s, op.getInput(1)) : StreamValue.UNKNOWN;
+		switch (op.getOpcode()) {
+			case PcodeOp.COPY, PcodeOp.INT_ZEXT:
+				return x;
+			case PcodeOp.SUBPIECE:
+				return size == 1 && y.is(Kind.CONST) && y.a() < 2 ? x.part((int) y.a())
+						: y.isConst(0) ? x : StreamValue.UNKNOWN;
+			case PcodeOp.PIECE:
+				return size == 2 ? StreamValue.pair(y, x) : StreamValue.UNKNOWN;
+			case PcodeOp.INT_ADD:
+				return add(x, y, size);
+			case PcodeOp.INT_SUB:
+				return y.is(Kind.CONST) ? add(x, StreamValue.konst(-y.a() & 0xffff), size)
+						: y.is(Kind.FLAG) ? add(x, y, size)
+								: x.is(Kind.CONST) && y.is(Kind.FETCHED) && size == 1
+										? new StreamValue(Kind.FETCHED, 0, y.b(), -y.c(),
+											x.a() - y.d(), y.lo(), null)
+										: add(StreamValue.UNKNOWN, x, size);
+			case PcodeOp.INT_LEFT:
+				if (!y.is(Kind.CONST)) {
+					return StreamValue.UNKNOWN;
+				}
+				if (size == 2 && y.a() == 8) {
+					return StreamValue.pair(StreamValue.konst(0), x.part(0));
+				}
+				return x.is(Kind.CONST)
+						? StreamValue.konst(x.a() << y.a() & (size == 1 ? 0xff : 0xffff))
+						: x.is(Kind.FETCHED) && size == 1 && y.a() < 4 ? x.scaled(y.a())
+								: StreamValue.UNKNOWN;
+			case PcodeOp.INT_RIGHT:
+				return x.is(Kind.CONST) && y.is(Kind.CONST) ? StreamValue.konst(x.a() >> y.a())
+						: y.isConst(7) ? StreamValue.FLAG
+								: x.is(Kind.FETCHED) && size == 1 ? x.masked()
+										: StreamValue.UNKNOWN;
+			case PcodeOp.INT_OR:
+				if (size == 2 && x.part(1).isConst(0) && y.part(0).isConst(0)) {
+					return StreamValue.pair(x.part(0), y.part(1));
+				}
+				return x.is(Kind.CONST) && y.is(Kind.CONST) ? StreamValue.konst(x.a() | y.a())
+						: StreamValue.UNKNOWN;
+			case PcodeOp.INT_AND:
+				return x.is(Kind.CONST) && y.is(Kind.CONST) ? StreamValue.konst(x.a() & y.a())
+						: x.isConst(0) || y.isConst(0) ? StreamValue.konst(0)
+								: x.is(Kind.FETCHED) && y.is(Kind.CONST) ? x.masked()
+										: StreamValue.UNKNOWN;
+			case PcodeOp.INT_XOR:
+				return x.is(Kind.CONST) && y.is(Kind.CONST) ? StreamValue.konst(x.a() ^ y.a())
+						: StreamValue.UNKNOWN;
+			case PcodeOp.INT_EQUAL:
+				return equal(x, y);
+			case PcodeOp.INT_NOTEQUAL:
+				return negated(equal(x, y));
+			case PcodeOp.BOOL_NEGATE:
+				return negated(x);
+			case PcodeOp.INT_SLESS:
+				return x.is(Kind.CONST) && y.is(Kind.CONST) && size(op) == 1
+						? StreamValue.konst((byte) x.a() < (byte) y.a() ? 1 : 0) : StreamValue.FLAG;
+			case PcodeOp.INT_CARRY:
+				return x.is(Kind.CONST) && y.is(Kind.CONST)
+						? StreamValue.konst(x.a() + y.a() > (size(op) == 1 ? 0xff : 0xffff) ? 1 : 0)
+						: x.isConst(0) || y.isConst(0) ? StreamValue.konst(0) : StreamValue.FLAG;
+			case PcodeOp.INT_LESS:
+				return x.is(Kind.CONST) && y.is(Kind.CONST)
+						? StreamValue.konst(x.a() < y.a() ? 1 : 0) : StreamValue.FLAG;
+			case PcodeOp.INT_LESSEQUAL:
+				return x.is(Kind.CONST) && y.is(Kind.CONST)
+						? StreamValue.konst(x.a() <= y.a() ? 1 : 0) : StreamValue.FLAG;
+			case PcodeOp.BOOL_OR:
+				return x.isConst(0) ? y : y.isConst(0) ? x
+						: x.isConst(1) || y.isConst(1) ? StreamValue.konst(1) : StreamValue.FLAG;
+			case PcodeOp.INT_SLESSEQUAL, PcodeOp.INT_SCARRY, PcodeOp.INT_SBORROW,
+					PcodeOp.BOOL_AND, PcodeOp.BOOL_XOR:
+				return StreamValue.FLAG;
+			default:
+				return StreamValue.UNKNOWN;
+		}
+	}
+
+	private static StreamValue equal(StreamValue x, StreamValue y) {
+		if (x.is(Kind.CONST) && y.is(Kind.CONST)) {
+			return StreamValue.konst(x.a() == y.a() ? 1 : 0);
+		}
+		// "C == 0" is how a branch on a clear flag is written
+		return x.is(Kind.FLAG) && y.isConst(0) ? negated(x)
+				: x.is(Kind.FLAG) && y.isConst(1) ? x : StreamValue.FLAG;
+	}
+
+	private static StreamValue negated(StreamValue v) {
+		return v.is(Kind.CONST) ? StreamValue.konst(v.a() == 0 ? 1 : 0)
+				: v.is(Kind.FLAG) ? new StreamValue(Kind.FLAG, v.a(), 1 - v.b(), 0, 0, null, null)
+						: StreamValue.FLAG;
+	}
+
+	private static int size(PcodeOp op) {
+		return op.getInput(0).getSize();
+	}
+
+	// ---------------------------------------------------------------- cells
+
+	/** {@return the address, or null when the space has none there} */
+	static Address in(AddressSpace space, long offset) {
+		try {
+			return space.getAddress(offset);
+		}
+		catch (AddressOutOfBoundsException e) {
+			return null;
+		}
+	}
+
+	/** Bytes no program can change, read from {@code instr}'s own bank; else null. */
+	private StreamValue fixedBytes(Instruction instr, long offset, int size) {
+		Address at = in(instr.getMinAddress().getAddressSpace(), offset);
+		MemoryBlock block = at == null ? null : cpu.program.getMemory().getBlock(at);
+		if (block == null || !block.isInitialized() || block.isWrite() || block.isVolatile()) {
+			return null;
+		}
+		try {
+			byte[] bytes = new byte[size];
+			return cpu.program.getMemory().getBytes(at, bytes) != size ? null
+					: StreamValue.konst(
+						(bytes[0] & 0xff) | (size == 1 ? 0 : (bytes[1] & 0xff) << 8));
+		}
+		catch (MemoryAccessException e) {
+			return null;
+		}
+	}
+
+	private static long register(Register r) {
+		return REGISTER | r.getOffset();
+	}
+
+	private static long key(Varnode vn) {
+		return vn.getOffset() | (vn.isRegister() ? REGISTER : vn.isUnique() ? UNIQUE : 0);
+	}
+
+	/** The cell after {@code key}. */
+	private static long next(long key) {
+		return (key & THROUGH) != 0 ? key + (1L << THROUGH_SHIFT) : key + 1;
+	}
+
+	/** The cell an address value names, or -1. An unknown index gets a cell of its own. */
+	private long cellAt(StreamValue at) {
+		StreamValue p = pointer(at);
+		if (p != null) {
+			boolean field = p.isExact() && p.d() == 0 && p.b() >= 0 && p.b() < 0xff &&
+				(p.a() & ~(INDEXED | 0xffff)) == 0;
+			return field ? THROUGH | p.b() << THROUGH_SHIFT | p.a() : -1;
+		}
+		StreamValue v = at.is(Kind.PAIR) && at.hi().isConst(0) ? at.lo() : at;
+		return switch (v.kind()) {
+			case CONST -> v.a();
+			case UNKNOWN -> v.a() > 0 ? v.a() | INDEXED : -1;
+			case START -> v.b() > 0 ? v.b() | INDEXED : -1;
+			default -> -1;
+		};
+	}
+}

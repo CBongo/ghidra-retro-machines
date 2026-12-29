@@ -149,6 +149,7 @@ public class RealRomDump extends GhidraScript {
 
 		List<String> bankComments = new ArrayList<>();
 		List<String> interpreters = new ArrayList<>(); // grm-ljnv
+		List<String> opcodes = new ArrayList<>(); // grm-m36q.1
 		List<String> overlayRefs = new ArrayList<>();
 		long refsIntoOverlay = 0;
 		// Split on the SOURCE space (bead grm-jwh). refs.intoOverlay counts every reference
@@ -184,6 +185,9 @@ public class RealRomDump extends GhidraScript {
 			String pre = currentProgram.getListing().getComment(CommentType.PRE, at);
 			if (pre != null && pre.contains("bytecode interpreter: ")) {
 				interpreters.add(fmt(at) + " " + pre.replace('\n', ' '));
+			}
+			if (pre != null && pre.contains("(grm-m36q.1)")) {
+				opcodes.add(fmt(at) + " " + pre.replace('\n', ' '));
 			}
 
 			for (Reference r : instr.getReferencesFrom()) {
@@ -324,6 +328,7 @@ public class RealRomDump extends GhidraScript {
 			refsRetargeted + refsIntraOverlay);
 		Collections.sort(bankComments);
 		Collections.sort(interpreters);
+		Collections.sort(opcodes);
 		Collections.sort(overlayRefs);
 		Collections.sort(warnings);
 		Collections.sort(notes);
@@ -364,6 +369,7 @@ public class RealRomDump extends GhidraScript {
 
 		out.emitSample("sample.bankcomment", bankComments, SAMPLE_BANKCOMMENTS);
 		out.emitSample("sample.interpreter", interpreters, SAMPLE_NOTES);
+		out.emitSample("sample.opcode", opcodes, SAMPLE_NOTES);
 		out.emitSample("sample.ref", overlayRefs, SAMPLE_REFS);
 		out.emitSample("sample.warn", warnings, SAMPLE_WARNINGS);
 		out.emitSample("sample.note", notes, SAMPLE_NOTES);

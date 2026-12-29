@@ -356,6 +356,8 @@ public final class GameDescriptorExporter {
 			"cell_values", "cells", "cell");
 		putVerbatimTopLevel(doc, skipped, program, DescriptorHints.POINTER_TABLES_PROPERTY,
 			"pointer_tables", "tables", "start");
+		putVerbatimTopLevel(doc, skipped, program, DescriptorHints.INTERPRETERS_PROPERTY,
+			"interpreters", "interpreters", "table"); // grm-m36q.1
 		if (!entries.isEmpty()) {
 			Map<String, Object> set = new LinkedHashMap<>();
 			set.put("set", SET_NAME);

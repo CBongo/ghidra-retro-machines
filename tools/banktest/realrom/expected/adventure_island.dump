@@ -23,6 +23,20 @@ REALROM sample.bankcomment 8e8e bank -> 0? (chr_bank=0) via FUN_929e [known: chr
 REALROM sample.bankcomment 9438 bank -> 0? (chr_bank=0) [known: chr_bank.1=0; assumed from initial: chr_bank.0]
 REALROM sample.bankcomment 94b5 bank -> 0? (chr_bank=0) [known: chr_bank.1=0; assumed from initial: chr_bank.0]
 REALROM sample.interpreter c95c bytecode interpreter: table c95d, stream pointer $ad indexed, 14 opcodes; goto: f6 (grm-ljnv)
+REALROM sample.opcode ca7d opcode ff of table c95d: stays (grm-m36q.1)
+REALROM sample.opcode ca91 opcode fd of table c95d: probably 2 bytes; operands +1 byte; save pointer (grm-m36q.1)
+REALROM sample.opcode caaa opcode fb of table c95d: probably 2 bytes; operands +1 byte; load pointer (grm-m36q.1)
+REALROM sample.opcode cac1 opcode fc of table c95d: probably 1 byte; save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode cae1 opcode fa of table c95d: unknown length (grm-m36q.1)
+REALROM sample.opcode caee opcode f9 of table c95d: unknown length (grm-m36q.1)
+REALROM sample.opcode caf7 opcode f8 of table c95d: unknown length (grm-m36q.1)
+REALROM sample.opcode cb21 opcode f7 of table c95d: probably 1 byte; save pointer (grm-m36q.1)
+REALROM sample.opcode cb34 opcode fe of table c95d: reads 1 byte; load pointer (grm-m36q.1)
+REALROM sample.opcode cb43 opcode f6 of table c95d: reads 3 bytes; operands +1 stream address, +2 stream address; goto, save pointer (grm-m36q.1)
+REALROM sample.opcode cb60 opcode f3 of table c95d: reads 1 byte; load pointer (grm-m36q.1)
+REALROM sample.opcode cb6f opcode f4 of table c95d: probably 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode cb79 opcode f5 of table c95d: probably 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode cb85 opcode f2 of table c95d: probably 1 byte (grm-m36q.1)
 REALROM sample.warn b81a [NesBankingAnalyzer] Bank state becomes unknown here: mechanism write with a genuinely undeterminable value (value recovery could not pin down even one tracked bank bit -- e.g. a load of an unrelated address followed directly by the store, with no AND/ORA immediate to constrain it)
 REALROM sample.note 8965 [CopyLoopAnalyzer] copy-shaped loop RAM:8943 -> RAM:0694 (6 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.symbol 8000 RESET IMPORTED primary=true

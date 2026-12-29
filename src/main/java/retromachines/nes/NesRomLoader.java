@@ -879,6 +879,8 @@ public class NesRomLoader extends AbstractProgramWrapperLoader {
 					gameDescriptor, log);
 				DescriptorHints.publishPointerTables(program.getOptions(Program.PROGRAM_INFO),
 					gameDescriptor, log); // grm-hb6.29
+				DescriptorHints.publishInterpreters(program.getOptions(Program.PROGRAM_INFO),
+					gameDescriptor, log); // grm-m36q.1
 			}
 		}
 		return gameDescriptor;

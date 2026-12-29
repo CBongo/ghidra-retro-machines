@@ -100,7 +100,18 @@ REALROM sample.bankcomment ff8d bank -> 0 (bank=0)
 REALROM sample.bankcomment ff9e bank -> 0 (bank=0)
 REALROM sample.bankcomment ffb9 bank -> 0 (bank=0)
 REALROM sample.bankcomment ffbc bank -> 0 (bank=0) via FUN_804d
-REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $c1, 11 opcodes; goto: 01 05 (grm-ljnv)
+REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $782 indexed (copied to $c1) plus $7a3 indexed, 11 opcodes; goto: 01 05 (grm-ljnv)
+REALROM sample.opcode ef04 opcode 00 of table eeee: unknown length (grm-m36q.1)
+REALROM sample.opcode ef27 opcode 02 of table eeee: 1 byte (grm-m36q.1)
+REALROM sample.opcode ef33 opcode 03 of table eeee: probably 1 byte (grm-m36q.1)
+REALROM sample.opcode ef37 opcode 09 of table eeee: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode ef41 opcode 08 of table eeee: 1 byte (grm-m36q.1)
+REALROM sample.opcode ef4a opcode 07 of table eeee: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode ef54 opcode 0a of table eeee: 2 bytes; operands +1 byte (grm-m36q.1)
+REALROM sample.opcode ef5e opcode 04 of table eeee: 4 bytes; operands +1 byte, +2 byte, +3 byte (grm-m36q.1)
+REALROM sample.opcode ef74 opcode 01 of table eeee: reads 3 bytes; operands +1 stream address, +2 stream address; goto (grm-m36q.1)
+REALROM sample.opcode ef8c opcode 05 of table eeee: reads 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto, save pointer (grm-m36q.1)
+REALROM sample.opcode efbf opcode 06 of table eeee: reads 1 byte; load pointer (grm-m36q.1)
 REALROM sample.ref 8000 -> PRG_ALL_B1::80d4 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B2::860b UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B3::8c79 UNCONDITIONAL_CALL primary=true
