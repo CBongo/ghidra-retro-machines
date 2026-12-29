@@ -350,6 +350,10 @@ final class BytecodeStreams {
 		boolean sure = o != null &&
 			(o.lengthKind() == LengthKind.PROVEN || o.lengthKind() == LengthKind.STATED);
 		if (!sure && !w.isComplete()) {
+			BytecodeSwitch table = BytecodeSwitch.find(cpu, interpreter, at, w);
+			if (table != null) {
+				return switchAt(at, o, table);
+			}
 			stops.put(at, "opcode " + (o == null ? String.format("%02x", number) : o.title()) +
 				" has no proven length: its code could not be followed past " + real.lostAt);
 			return null;
@@ -387,6 +391,20 @@ final class BytecodeStreams {
 			to = List.of();
 		}
 		return new Command(at, length, o, operands, words, to, !goesOn);
+	}
+
+	private Command switchAt(Address at, BytecodeOpcode o, BytecodeSwitch table) {
+		Address after = resolve(at.getAddressSpace(), at.getOffset() + table.length());
+		SortedSet<Address> to = new TreeSet<>();
+		for (Word w : table.words()) {
+			Address target = resolve(at.getAddressSpace(), w.value());
+			if (target != null && !target.equals(at)) {
+				to.add(target);
+			}
+		}
+		boolean goesOn = after != null && to.remove(after);
+		return new Command(at, table.length(), o, table.operands(), table.words(),
+			List.copyOf(to), !goesOn);
 	}
 
 	private static int lengthOf(BytecodeOpcode o, StreamWalker w) {

@@ -324,9 +324,9 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length (grm-m36q.1)
-REALROM hash.bytecode 1161 b67955c5c408f6bbe09843321345058c144087b2b94bf16d94dca36bf30ca141
+REALROM hash.bytecode 1210 e9df5a84cddf615c4d313869ef8315d794b0bf00356b6323f93697b156e65240
 REALROM sample.bytecode 8d46 op_a0[3] op_a0 0d 00
-REALROM sample.bytecode 8d49 bytecode not followed from here: opcode d5 has no proven length: its code could not be followed past e517 (grm-m36q.3)
+REALROM sample.bytecode 8d49 op_d5[19] op_d5 ff ff 06 00 ad73 ad5c ad5c ad5c ad64 ad68 ad6c
 REALROM sample.bytecode a2f1 op_40[1] op_40
 REALROM sample.bytecode a2f2 op_a8[3] op_a8 60 78
 REALROM sample.bytecode a2f5 op_a8[3] op_a8 5e 78
@@ -575,7 +575,7 @@ REALROM sample.bytecode a518 op_8c[3] op_8c f5 77
 REALROM sample.bytecode a51b op_c6[1] op_c6
 REALROM sample.bytecode a51c op_d7[3] op_d7 a4dc
 REALROM sample.bytecode a51f op_ac[3] op_ac a48d; native call
-REALROM sample.bytecode.truncated 250 of 1161
+REALROM sample.bytecode.truncated 250 of 1210
 REALROM sample.ref 8003 -> W8000_B28::800a CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> W8000_B28::800c UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 800c -> W8000_B28::80ec UNCONDITIONAL_CALL primary=true

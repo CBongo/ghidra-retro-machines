@@ -172,7 +172,7 @@ REALROM sample.opcode 845e slot 13 of table W8000_B10::82b6: 1 byte (grm-m36q.1)
 REALROM sample.opcode 84be slot 1a of table W8000_B10::82b6: 2 bytes; operands +1 byte (grm-m36q.1)
 REALROM sample.opcode c85c slot 00 of table c854: probably 1 byte; save pointer, load pointer (grm-m36q.1)
 REALROM sample.opcode c86d slot 01 of table c854: unknown length; save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode c881 slot 02 of table c854: probably 2 bytes; operands +1 byte; save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode c881 slot 02 of table c854: probably 2 bytes; operands +1 byte; save pointer (grm-m36q.1)
 REALROM sample.opcode c8a1 slot 03 of table c854: unknown length; save pointer (grm-m36q.1)
 REALROM sample.ref 8000 -> W8000_B10::8020 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B2::9c00 UNCONDITIONAL_JUMP primary=true

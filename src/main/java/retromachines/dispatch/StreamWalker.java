@@ -67,6 +67,9 @@ final class StreamWalker {
 	private static final int HANDLER_BUDGET = 4000;
 	/** How far after the opcode a byte still counts as read from the stream. */
 	private static final int NEAR = 32;
+	/** A longer table is still one command when it is read with no larger gap than this. */
+	private static final int GAP = 8;
+	private static final int MAX_LENGTH = 0x400;
 
 	/** Cell keys: a memory offset, or one of these tags with an offset. */
 	static final long INDEXED = 1L << 32;
@@ -275,6 +278,10 @@ final class StreamWalker {
 		Address lostAt;
 		/** The stream positions kept in other cells at the end, as a call does. */
 		final Set<Long> saved = new HashSet<>();
+		/** The memory cells the handler read whose value is not known. */
+		final SortedSet<Long> inputs = new TreeSet<>();
+		/** The offset of the farthest operand byte read so far. */
+		private long reach;
 
 		private Real(Interpreter interpreter, AddressSpace space, long at, boolean seeking) {
 			this.interpreter = interpreter;
@@ -293,10 +300,27 @@ final class StreamWalker {
 	 * @return the finished walk; {@link #real} has the result
 	 */
 	static StreamWalker run(Cpu cpu, Interpreter i, Address at) {
+		return run(cpu, i, at, Map.of(), 0);
+	}
+
+	/**
+	 * Runs the interpreter on one command, with a value for some memory cells.
+	 *
+	 * @param cpu the program
+	 * @param i the interpreter
+	 * @param at the command's opcode
+	 * @param given the values, by cell
+	 * @param reach how far the command is known to go
+	 * @return the finished walk; {@link #real} has the result
+	 */
+	static StreamWalker run(Cpu cpu, Interpreter i, Address at, Map<Long, Integer> given,
+			int reach) {
 		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
 		w.real = new Real(i, at.getAddressSpace(), at.getOffset(), false);
 		Address from = i.callSite() != null ? i.callSite() : i.stream().fetch();
+		w.real.reach = reach;
 		State s = new State(from);
+		given.forEach((cell, value) -> s.cells.put(cell, StreamValue.konst(value)));
 		w.placeAt(s, at.getOffset() - i.stream().start);
 		w.go(s, from);
 		return w;
@@ -746,7 +770,9 @@ final class StreamWalker {
 		if (handler && reachesNext(s)) {
 			return;
 		}
-		if (real != null ? !joins(s) : !seen.add(List.of(s.at, s.viaSite, s.cells.hashCode()))) {
+		// the cells themselves, not their hash: that differs from run to run, and can collide
+		if (real != null ? !joins(s)
+				: !seen.add(List.of(s.at, s.viaSite, Map.copyOf(s.cells)))) {
 			return;
 		}
 		if (!handler && s.steps > 0 && s.cells.values().stream().noneMatch(StreamValue::follows)) {
@@ -1100,7 +1126,8 @@ final class StreamWalker {
 	private StreamValue realByte(State s, long offset) {
 		Address at = in(real.space, offset);
 		long distance = offset - real.at;
-		boolean near = real.at >= 0 && distance >= 0 && distance < NEAR;
+		boolean near = real.at >= 0 && distance >= 0 &&
+			distance < Math.min(Math.max(NEAR, real.reach + GAP), MAX_LENGTH);
 		MemoryBlock block = at == null ? null : cpu.program.getMemory().getBlock(at);
 		if (block == null || !block.isInitialized() || (!near && block.isWrite())) {
 			return null;
@@ -1111,6 +1138,7 @@ final class StreamWalker {
 				return StreamValue.konst(value);
 			}
 			s.lastRead = offset;
+			real.reach = Math.max(real.reach, distance);
 			note((int) distance, Operand.BYTE);
 			return new StreamValue(Kind.CONST, value, distance, 0, 0, null, null);
 		}
@@ -1141,6 +1169,9 @@ final class StreamWalker {
 		StreamValue v = s.cells.get(key);
 		if (cpu.flags.contains(key) && (v == null || v.is(Kind.FLAG))) {
 			return StreamValue.of(Kind.FLAG, key);
+		}
+		if (v == null && real != null && real.handler != null && key < STACK_PAGE) {
+			real.inputs.add(key);
 		}
 		return v != null ? v : StreamValue.start(key, 0, true);
 	}
@@ -1355,6 +1386,9 @@ final class StreamWalker {
 										: StreamValue.UNKNOWN;
 			case PcodeOp.INT_XOR:
 				return x.is(Kind.CONST) && y.is(Kind.CONST) ? StreamValue.konst(x.a() ^ y.a())
+						: StreamValue.UNKNOWN;
+			case PcodeOp.INT_NEGATE: // in the carry of SBC
+				return x.is(Kind.CONST) ? StreamValue.konst(~x.a() & (size == 1 ? 0xff : 0xffff))
 						: StreamValue.UNKNOWN;
 			case PcodeOp.INT_EQUAL:
 				return equal(x, y);

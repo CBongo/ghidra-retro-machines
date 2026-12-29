@@ -349,6 +349,42 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		assertNull(program.getFunctionManager().getFunctionAt(addr(0x9100)));
 	}
 
+	/** A stream whose first opcode, 3, has {@code handler}, and which ends in a loop at 9060. */
+	private void switching(String handler, String table) throws Exception {
+		inlineStream("03 " + table);
+		builder.setBytes("0x8203", "00", false);
+		builder.setBytes("0x8303", "85", false);
+		code(0x8500, handler);
+		builder.setBytes("0x9060", "00 02 60 90", false);
+		builder.setBytes("0x9070", "02 60 90", false);
+		analyze(builder.getProgram());
+	}
+
+	/** Romance of the Three Kingdoms II, D5: base, count, default, and one address per case. */
+	@Test
+	public void aSwitchIsFollowedToEveryCase() throws Exception {
+		switching("18 b1 06 65 20 85 20 c8 b1 06 65 21 85 21 c8 a5 20 d1 06 c8 a5 21 f1 06 c8" +
+			" b0 11 a5 20 0a 26 21 65 06 85 06 a5 21 65 07 85 07 a0 06" +
+			" b1 06 aa c8 b1 06 85 07 86 06 4c 00 80",
+			"fe ff 14 00 60 90" + " 60 90".repeat(19) + " 70 90 00");
+		String text = command(0x9003);
+		assertTrue(text, text.startsWith("op_03 47: op_03 fe ff 14 00 9060 "));
+		assertTrue(text, text.endsWith(" 9060 9070"));
+		assertEquals("op_00 1: op_00", command(0x9060));
+		assertEquals("op_02 3: op_02 9060", command(0x9070));
+		assertNull(command(0x9032)); // after the table
+	}
+
+	@Test
+	public void aTableWithNoEndIsNotFollowed() throws Exception {
+		switching("a5 20 0a 65 06 85 06 90 02 e6 07 b1 06 aa c8 b1 06 85 07 86 06 4c 00 80",
+			"60 90 70 90");
+		assertNull(command(0x9003));
+		String stop = builder.getProgram().getListing()
+				.getComment(CommentType.PRE, addr(0x9003));
+		assertTrue(stop, stop.contains("no proven length"));
+	}
+
 	@Test
 	public void aStreamStopsAtCodeAndAtAnUnprovenLength() throws Exception {
 		inlineStream("00 01 40 84 60");

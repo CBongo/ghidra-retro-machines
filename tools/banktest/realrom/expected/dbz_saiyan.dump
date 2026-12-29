@@ -53,7 +53,7 @@ REALROM sample.opcode 821c opcode 2a of table PRG_LO_B8::81c2: unknown length (g
 REALROM sample.opcode 821e opcode 03 and 2 more of table PRG_LO_B4::804b: unknown length; load pointer (grm-m36q.1)
 REALROM sample.opcode 823e opcode 2b of table PRG_LO_B8::81c2: unknown length (grm-m36q.1)
 REALROM sample.opcode 824a opcode 2c of table PRG_LO_B8::81c2: unknown length; goto (grm-m36q.1)
-REALROM sample.opcode 8276 opcode 28 of table PRG_LO_B8::81c2: unknown length (grm-m36q.1)
+REALROM sample.opcode 8276 opcode 28 of table PRG_LO_B8::81c2: probably 1 byte (grm-m36q.1)
 REALROM sample.opcode 8283 opcode 07 of table PRG_LO_B4::804b: 2 bytes; operands +1 byte; load pointer (grm-m36q.1)
 REALROM sample.opcode 8299 opcode 27 of table PRG_LO_B8::81c2: probably 3 bytes; operands +1 byte, +2 byte (grm-m36q.1)
 REALROM sample.opcode 829d opcode 08 of table PRG_LO_B4::804b: reads 2 bytes; operands +1 byte; load pointer (grm-m36q.1)

@@ -1636,7 +1636,10 @@ addresses among them. A stream that follows the call of the interpreter (`JSR $E
 Three Kingdoms II) is found without being stated; `streams:` is for the others. `block:` on an item
 defaults to that of the interpreter's table. Labels are `<interpreter>_<name>_<index>_<field>`. A stream
 is followed up to a command whose length is not proven, or to bytes that are already code or data; a
-comment at that place says why. State the length of an opcode to get past it.
+comment at that place says why. State the length of an opcode to get past it. A switch, whose table of
+addresses is part of the command, needs no statement (bead `grm-m36q.9`): the handler is run with one value
+after the other to see which address each takes. That works when the value is one or two adjacent bytes of
+memory and the handler checks it against a limit.
 
 **Native routines** (bead `grm-m36q.6`). A routine that a stream calls becomes a function, and a stream that
 starts there is followed in turn. That needs the routine's bank: it is certain in the stream's own bank, in
