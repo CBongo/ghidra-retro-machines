@@ -636,6 +636,35 @@ public final class BankContext {
 		return resolveUnder(walkSeed, target);
 	}
 
+	/** {@return what {@link #resolveFixed} goes by: what holds before any code is seen} */
+	public BankState fixedState() {
+		return walkSeed;
+	}
+
+	/**
+	 * The bank state after a program writes {@code value} to {@code offset} (bead grm-m36q.11), for
+	 * a caller that runs the code and knows both. Only registers that take a whole field in one
+	 * write are covered ({@link BankSwitchStrategy#depositWrittenByte}).
+	 *
+	 * @param state the state before the write
+	 * @param offset the address written
+	 * @param value the byte
+	 * @return the new state, or null when the write is not known to switch anything
+	 */
+	public BankState afterWrite(BankState state, long offset, int value) {
+		BankState after = null;
+		for (ConfiguredMechanism cm : mechanisms) {
+			MechanismState field =
+				cm.strategy().depositWrittenByte(offset, PartialByte.fullyKnown(value));
+			if (field != null) {
+				MechanismPlacement placement = cm.placement();
+				after = BankDataflowEngine.overwrite(after == null ? state : after,
+					placement.position(field), placement.positionMask(placement.widthMask()));
+			}
+		}
+		return after;
+	}
+
 	/**
 	 * {@code state} with every field no instruction writes set to its initial value (grm-1.11.18):
 	 * the premise of {@link #baseImageAlwaysRuns}, asked per field. An Apple II program that

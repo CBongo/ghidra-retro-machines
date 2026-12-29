@@ -15,15 +15,17 @@
  */
 package retromachines.dispatch;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.TreeMap;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -39,13 +41,19 @@ import retromachines.support.FunctionCreator;
  *
  * <p>Two things must hold. {@link BytecodeStreams#nativeTarget} must know the bank, and the bytes
  * must be free and decode as code. A stream is followed only over commands of certain length, so an
- * operand is not a byte of something else.
+ * operand is not a byte of something else. The same goes for the routines in other banks that
+ * {@link BytecodeFarCalls} finds.
  */
 final class BytecodeNativeCalls {
+
+	private static final int JSR = 0x20;
+	private static final int JMP = 0x4c;
 
 	private final Program program;
 	private final Interpreter interpreter;
 	private final BytecodeStreams streams;
+	/** What became of each routine, for the trace. */
+	private final Set<String> notes = new LinkedHashSet<>();
 
 	/**
 	 * Creates the pass.
@@ -64,13 +72,11 @@ final class BytecodeNativeCalls {
 	 * Creates the functions that are missing.
 	 *
 	 * @param monitor checked for each routine
-	 * @param trace whether to print each routine, and why one is left out
 	 * @return how many were created
 	 * @throws CancelledException if the monitor is cancelled
 	 */
-	int apply(TaskMonitor monitor, boolean trace) throws CancelledException {
+	int apply(TaskMonitor monitor) throws CancelledException {
 		TreeMap<Address, Address> routines = new TreeMap<>();
-		List<String> notes = new ArrayList<>();
 		for (Command c : streams.commands.values()) {
 			for (Word w : c.words()) {
 				if (w.use() != BytecodeOpcode.Operand.NATIVE) {
@@ -85,6 +91,8 @@ final class BytecodeNativeCalls {
 				}
 			}
 		}
+		streams.farCalls.forEach(
+			(at, targets) -> targets.forEach(to -> routines.putIfAbsent(to, at)));
 		Listing listing = program.getListing();
 		int made = 0;
 		for (Address to : routines.keySet()) {
@@ -96,7 +104,7 @@ final class BytecodeNativeCalls {
 			if (mayBeCode(to)) {
 				if (listing.getInstructionAt(to) == null) {
 					listing.clearCodeUnits(to, to, false); // at most a placeholder
-					new DisassembleCommand(new AddressSet(to), null, true).applyTo(program,
+					new DisassembleCommand(new AddressSet(to), stubAt(to), true).applyTo(program,
 						monitor);
 				}
 				boolean done = listing.getInstructionAt(to) != null &&
@@ -106,11 +114,42 @@ final class BytecodeNativeCalls {
 			}
 			notes.add(to + " from " + routines.get(to) + ": " + what);
 		}
-		if (trace) {
-			notes.forEach(n -> System.out.println("INTERP-NATIVE " + interpreter.jump() + " " +
-				interpreter.table() + " " + n));
-		}
 		return made;
+	}
+
+	/** Prints each routine that was no function yet, and why one is left out. */
+	void trace() {
+		notes.forEach(n -> System.out.println("INTERP-NATIVE " + interpreter.jump() + " " +
+			interpreter.table() + " " + n));
+	}
+
+	/**
+	 * The instructions of a routine that only calls the interpreter, perhaps after a jump, or null
+	 * for any other. A stream follows the call. Decoded as code, it would lead into other streams.
+	 */
+	private AddressSet stubAt(Address to) {
+		if (!interpreter.opcodes(BytecodeOpcode.Effect.RESUME).isEmpty()) {
+			return null;
+		}
+		AddressSet stub = new AddressSet();
+		Address at = to;
+		for (int n = 0; n < 2 && at != null; n++) {
+			try {
+				int opcode = program.getMemory().getByte(at) & 0xff;
+				int target = program.getMemory().getShort(at.add(1)) & 0xffff;
+				stub.add(at, at.add(2));
+				if (opcode == JSR) {
+					return streams.inlineEntries.stream().anyMatch(e -> e.getOffset() == target)
+							? stub
+							: null;
+				}
+				at = opcode == JMP ? streams.resolve(at.getAddressSpace(), target) : null;
+			}
+			catch (MemoryAccessException | AddressOutOfBoundsException e) {
+				return null; // at the end of the loaded bytes
+			}
+		}
+		return null;
 	}
 
 	/** Whether {@code to} is code, or a free byte where code decodes at least up to a call. */

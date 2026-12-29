@@ -18,10 +18,13 @@ package retromachines.dispatch;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
@@ -108,6 +111,9 @@ final class BytecodeStreams {
 	final SortedMap<Address, Address> records = new TreeMap<>();
 	/** Where a stream could not be followed further, and why. */
 	final SortedMap<Address, String> stops = new TreeMap<>();
+	/** The commands that switch a bank and jump into it, with the addresses they jump to. */
+	final SortedMap<Address, SortedSet<Address>> farCalls = new TreeMap<>();
+	private final Set<Address> followed = new HashSet<>();
 	private final Map<Integer, Fixed> known = new HashMap<>();
 
 	/**
@@ -131,17 +137,37 @@ final class BytecodeStreams {
 	}
 
 	/**
-	 * Follows every stream whose start is known. Bytes that are code by now are left alone, so
-	 * code decoded from the streams themselves has to be gone.
+	 * Follows the streams that it has not followed yet, then looks where their native calls lead.
+	 * Bytes that are code by now are left alone, so code decoded from the streams themselves has
+	 * to be gone.
 	 *
+	 * @return the commands that are new
 	 * @throws CancelledException if the monitor is cancelled
 	 */
-	void follow() throws CancelledException {
+	Collection<Command> follow() throws CancelledException {
+		Set<Address> old = Set.copyOf(commands.keySet());
 		Deque<Address> work = new ArrayDeque<>(starts.keySet());
+		work.removeIf(a -> !followed.add(a));
 		while (!work.isEmpty() && commands.size() < MAX_COMMANDS) {
 			monitor.checkCancelled();
 			follow(work.remove(), work);
 		}
+		List<Command> fresh =
+			commands.values().stream().filter(c -> !old.contains(c.at())).toList();
+		farCalls.putAll(BytecodeFarCalls.find(program, interpreter, this, fresh, monitor));
+		return fresh;
+	}
+
+	/**
+	 * Looks for streams again, after more code has been found.
+	 *
+	 * @return whether there are new ones
+	 * @throws CancelledException if the monitor is cancelled
+	 */
+	boolean findMore() throws CancelledException {
+		int before = starts.size();
+		findInline();
+		return starts.size() > before;
 	}
 
 	// ---------------------------------------------------------------- starts

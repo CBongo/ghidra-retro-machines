@@ -33,10 +33,13 @@ game:
 #
 # NOT PROVEN: system calls at $FA6B and $FAAB take X from their argument, which bytecode supplies.
 # What was checked is that all nine routines the first bytecode found calls at $C000-$DFFF begin with
-# JSR $E4D1 in bank 30.
+# JSR $E4D1 in bank 30. Since bead grm-m36q.11 the arguments of those calls are followed: none that is
+# known names a window other than $8000 and $A000.
+#
+# $5117 is never written: only X = 4 would reach it, and $F99E itself runs from its window.
 banking:
   initial_state: { prg_mode: 3, bank_5116: 30 }
-  fixed_after_init: [prg_mode, bank_5116]
+  fixed_after_init: [prg_mode, bank_5116, bank_5117]
 
 pointer_tables:
   # The 31 system calls. Number 0 is RESET. The table ends where the routine at $F982 begins.

@@ -15,6 +15,7 @@
  */
 package retromachines.dispatch;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,17 +98,18 @@ final class BytecodeStreamWriter {
 	}
 
 	/**
-	 * Writes everything.
+	 * Writes {@code commands}, and everything about the streams that is not a command.
 	 *
+	 * @param commands the commands that this writer has not written yet
 	 * @param source the analyzer that writes, for the log
 	 * @param log the message log
 	 */
-	void write(Analyzer source, MessageLog log) {
+	void write(Collection<Command> commands, Analyzer source, MessageLog log) {
 		try {
-			for (Command c : streams.commands.values()) {
+			for (Command c : commands) {
 				typeOf(c); // all of them first: a new layout can replace one of an earlier run
 			}
-			for (Command c : streams.commands.values()) {
+			for (Command c : commands) {
 				lay(c);
 				AnalyzerCommentRecord.withdrawOwn(program, c.at(), CommentType.PRE, STOP);
 				comment(c);
@@ -272,6 +274,12 @@ final class BytecodeStreamWriter {
 		if (c.opcode() != null && c.opcode().effects().contains(Effect.NATIVE)) {
 			sb.append("; native call");
 		}
+		if (streams.farCalls.containsKey(c.at())) {
+			sb.append("; switches a bank and calls ").append(streams.farCalls.get(c.at())
+					.stream()
+					.map(Address::toString)
+					.collect(Collectors.joining(" or ")));
+		}
 		List<Address> plain = c.jumps()
 				.stream()
 				.filter(j -> c.words().stream().noneMatch(w -> w.value() == j.getOffset()))
@@ -311,6 +319,9 @@ final class BytecodeStreamWriter {
 			if (to != null) {
 				refer(c.at().add(Math.min(w.lo(), w.hi())), to);
 			}
+		}
+		if (streams.farCalls.containsKey(c.at())) {
+			streams.farCalls.get(c.at()).forEach(to -> refer(c.at(), to));
 		}
 		for (Address to : c.jumps()) {
 			if (c.words().stream().noneMatch(w -> w.value() == to.getOffset())) {

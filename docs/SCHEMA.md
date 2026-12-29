@@ -1647,6 +1647,14 @@ the interpreter's, and in a window that never changes. State the last kind with 
 and `initial_state`, using the bank number as the cartridge decodes it (Romance of the Three Kingdoms II
 writes 126 for bank 30 of 32: state 30). In any other bank the address is shown in the comment only.
 
+**Calls into other banks** (bead `grm-m36q.11`). A native routine may switch a bank and jump into it, with
+the bank taken from what earlier commands pushed. No statement is needed: the interpreter is run on those
+commands and the call, several times with different values in the memory nobody has set, and the target
+counts when the runs agree. Each way to the call is run by itself, so two branches that push different
+banks give two targets. The comment then says "switches a bank and calls `W8000_B17::8000`", and the
+routine there becomes a function. A bank that comes from a variable is left alone, and so is every call on
+a board whose registers do not take a whole bank number in one write (MMC1, MMC3).
+
 A stated length that differs from a proven one is applied and logged as a warning. In the comments,
 "4 bytes" is proven or stated, "probably 2 bytes" means every path that was followed agrees but some
 were not followed, "reads 3 bytes" means the opcode never goes on to the byte after it (a goto), and

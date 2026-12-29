@@ -317,13 +317,42 @@ final class StreamWalker {
 			int reach) {
 		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
 		w.real = new Real(i, at.getAddressSpace(), at.getOffset(), false);
-		Address from = i.callSite() != null ? i.callSite() : i.stream().fetch();
+		Address from = beginOf(i);
 		w.real.reach = reach;
 		State s = new State(from);
 		given.forEach((cell, value) -> s.cells.put(cell, StreamValue.konst(value)));
 		w.placeAt(s, at.getOffset() - i.stream().start);
 		w.go(s, from);
 		return w;
+	}
+
+	/** {@return where a run of one command begins} */
+	static Address beginOf(Interpreter i) {
+		return i.callSite() != null ? i.callSite() : i.stream().fetch();
+	}
+
+	/**
+	 * What the interpreter has in memory, and in the index register, when it is about to fetch the
+	 * opcode at {@code at}.
+	 *
+	 * @param cpu the program
+	 * @param i the interpreter
+	 * @param at the command's opcode
+	 * @return the bytes, by cell; null when the position is kept where no fixed address reaches it
+	 */
+	static Map<Long, Integer> cellsAt(Cpu cpu, Interpreter i, Address at) {
+		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
+		State s = new State(beginOf(i));
+		w.placeAt(s, at.getOffset() - i.stream().start);
+		Map<Long, Integer> cells = new HashMap<>();
+		for (Map.Entry<Long, StreamValue> e : s.cells.entrySet()) {
+			long cell = e.getKey();
+			if (cell > 0xffff && cell != register(cpu.index)) {
+				return null;
+			}
+			cells.put(cell, (int) e.getValue().a());
+		}
+		return cells;
 	}
 
 	/**
@@ -1469,7 +1498,8 @@ final class StreamWalker {
 		}
 	}
 
-	private static long register(Register r) {
+	/** {@return the cell key of {@code r}} */
+	static long register(Register r) {
 		return REGISTER | r.getOffset();
 	}
 

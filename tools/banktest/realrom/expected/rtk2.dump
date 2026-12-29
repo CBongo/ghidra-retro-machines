@@ -142,24 +142,24 @@ REALROM block WE000_B9 e000-ffff overlay=true
 REALROM count blocks.total 137
 REALROM count blocks.overlay 124
 REALROM count refs.intoOverlay.retargeted 9
-REALROM count refs.intoOverlay.intraOverlay 170
-REALROM count instrs.inOverlay 610
+REALROM count refs.intoOverlay.intraOverlay 284
+REALROM count instrs.inOverlay 1799
 REALROM count bankComments 12
 REALROM count warnings 5
-REALROM count notes 14
+REALROM count notes 15
 REALROM count symbols 24
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
 REALROM sample.bankcomment f569 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=126 (wraps to 30),bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=1,bank_5116.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.bankcomment f579 bank -> prg_mode=3,bank_5114=96 (wraps to 0),bank_5115=0,bank_5116=30,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=1,bank_5114.6=1; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
 REALROM sample.bankcomment f581 bank -> prg_mode=3,bank_5114=0,bank_5115=97 (wraps to 1),bank_5116=30,bank_5117=31? [known: prg_mode.0=1,prg_mode.1=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.4=0,bank_5115.5=1,bank_5115.6=1; assumed from initial: bank_5114.0,bank_5114.1,bank_5114.2,bank_5114.3,bank_5114.4,bank_5114.5,bank_5114.6,bank_5116.0,bank_5116.1,bank_5116.2,bank_5116.3,bank_5116.4,bank_5116.5,bank_5116.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment fbd4 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
-REALROM sample.bankcomment fdd7 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fbd4 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5115.0=0,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.5=0,bank_5115.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.4] [switch-value flow]
+REALROM sample.bankcomment fdd7 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=0,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.5=0,bank_5115.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.4] [switch-value flow]
 REALROM sample.bankcomment fde2 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment fe44 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
-REALROM sample.bankcomment fea4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6,bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=1,bank_5115.1=0,bank_5115.2=1,bank_5115.3=1,bank_5115.4=1,bank_5115.5=1,bank_5115.6=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0; assumed from initial: bank_5117.0,bank_5117.1,bank_5117.2,bank_5117.3,bank_5117.4,bank_5117.5,bank_5117.6] [switch-value flow]
-REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment fea4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
+REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
+REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=0,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.5=0,bank_5115.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.4] [switch-value flow]
 REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
 REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8 (grm-ljnv)
@@ -324,258 +324,264 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length (grm-m36q.1)
-REALROM hash.bytecode 1210 e9df5a84cddf615c4d313869ef8315d794b0bf00356b6323f93697b156e65240
-REALROM sample.bytecode 8d46 op_a0[3] op_a0 0d 00
-REALROM sample.bytecode 8d49 op_d5[19] op_d5 ff ff 06 00 ad73 ad5c ad5c ad5c ad64 ad68 ad6c
-REALROM sample.bytecode a2f1 op_40[1] op_40
-REALROM sample.bytecode a2f2 op_a8[3] op_a8 60 78
-REALROM sample.bytecode a2f5 op_a8[3] op_a8 5e 78
-REALROM sample.bytecode a2f8 op_40[1] op_40
-REALROM sample.bytecode a2f9 op_a2[3] op_a2 fd ff
-REALROM sample.bytecode a2fc op_8a[3] op_8a f4 73
-REALROM sample.bytecode a2ff op_a8[3] op_a8 f2 7b
-REALROM sample.bytecode a302 op_41[1] op_41
-REALROM sample.bytecode a303 op_2b[1] op_2b
-REALROM sample.bytecode a304 op_d6[3] op_d6 a365
-REALROM sample.bytecode a307 op_a4[3] op_a4 f2 7b
-REALROM sample.bytecode a30a op_7f[1] op_7f
-REALROM sample.bytecode a30b op_d3[1] op_d3
-REALROM sample.bytecode a30c op_8c[3] op_8c ff 00
-REALROM sample.bytecode a30f op_c1[1] op_c1
-REALROM sample.bytecode a310 op_d8[3] op_d8 a35a
-REALROM sample.bytecode a313 op_a4[3] op_a4 f2 7b
-REALROM sample.bytecode a316 op_8f[2] op_8f 10
-REALROM sample.bytecode a318 op_d3[1] op_d3
-REALROM sample.bytecode a319 op_8b[2] op_8b 10
-REALROM sample.bytecode a31b op_da[1] op_da
-REALROM sample.bytecode a31c op_d8[3] op_d8 a34e
-REALROM sample.bytecode a31f op_ac[3] op_ac d1e4; native call
-REALROM sample.bytecode a322 op_ac[3] op_ac d33b; native call
-REALROM sample.bytecode a325 op_ac[3] op_ac e1f2; native call
-REALROM sample.bytecode a328 op_41[1] op_41
-REALROM sample.bytecode a329 op_a2[3] op_a2 fd ff
-REALROM sample.bytecode a32c op_6e[1] op_6e
-REALROM sample.bytecode a32d op_66[1] op_66
-REALROM sample.bytecode a32e op_e9[4] op_e9 c41d 04; native call
-REALROM sample.bytecode a332 op_8e[3] op_8e 9a bd
-REALROM sample.bytecode a335 op_e9[4] op_e9 c44a 02; native call
-REALROM sample.bytecode a339 op_8d[2] op_8d 10
-REALROM sample.bytecode a33b op_68[1] op_68
-REALROM sample.bytecode a33c op_e9[4] op_e9 c41d 04; native call
-REALROM sample.bytecode a340 op_3b[1] op_3b
-REALROM sample.bytecode a341 op_8e[3] op_8e ae bd
-REALROM sample.bytecode a344 op_e9[4] op_e9 c68c 04; native call
-REALROM sample.bytecode a348 op_ac[3] op_ac e0b4; native call
-REALROM sample.bytecode a34b op_d6[3] op_d6 a35a
-REALROM sample.bytecode a34e op_8d[2] op_8d 10
-REALROM sample.bytecode a350 op_a4[3] op_a4 f2 7b
-REALROM sample.bytecode a353 op_8f[2] op_8f 10
-REALROM sample.bytecode a355 op_b4[1] op_b4
-REALROM sample.bytecode a356 op_b3[1] op_b3
-REALROM sample.bytecode a357 op_d3[1] op_d3
-REALROM sample.bytecode a358 op_db[1] op_db
-REALROM sample.bytecode a359 op_d4[1] op_d4
-REALROM sample.bytecode a35a op_a4[3] op_a4 f2 7b
-REALROM sample.bytecode a35d op_8f[2] op_8f 19
-REALROM sample.bytecode a35f op_a8[3] op_a8 f2 7b
-REALROM sample.bytecode a362 op_0b[1] op_0b
-REALROM sample.bytecode a363 op_d0[1] op_d0
-REALROM sample.bytecode a364 op_2b[1] op_2b
-REALROM sample.bytecode a365 op_0b[1] op_0b
-REALROM sample.bytecode a366 op_8b[2] op_8b 2a
-REALROM sample.bytecode a368 op_c6[1] op_c6
-REALROM sample.bytecode a369 op_d7[3] op_d7 a307
-REALROM sample.bytecode a36c op_a0[3] op_a0 fd ff
-REALROM sample.bytecode a36f op_d8[3] op_d8 a38a
-REALROM sample.bytecode a372 op_ac[3] op_ac d30c; native call
-REALROM sample.bytecode a375 op_62[1] op_62
-REALROM sample.bytecode a376 op_e9[4] op_e9 d2ab 02; native call
-REALROM sample.bytecode a37a op_61[1] op_61
-REALROM sample.bytecode a37b op_e9[4] op_e9 d2f4 02; native call
-REALROM sample.bytecode a37f op_a5[3] op_a5 81 7c
-REALROM sample.bytecode a382 op_5f[1] op_5f
-REALROM sample.bytecode a383 op_da[1] op_da
-REALROM sample.bytecode a384 op_d8[3] op_d8 a38a
-REALROM sample.bytecode a387 op_ac[3] op_ac a56b; native call
-REALROM sample.bytecode a38a return[1] return; end
-REALROM sample.bytecode a390 op_40[1] op_40
-REALROM sample.bytecode a391 op_a8[3] op_a8 8c 7c
-REALROM sample.bytecode a394 op_40[1] op_40
-REALROM sample.bytecode a395 op_a8[3] op_a8 8e 7c
-REALROM sample.bytecode a398 op_40[1] op_40
-REALROM sample.bytecode a399 op_a8[3] op_a8 90 7c
-REALROM sample.bytecode a39c op_89[2] op_89 1f
-REALROM sample.bytecode a39e op_a8[3] op_a8 92 7c
-REALROM sample.bytecode a3a1 op_40[1] op_40
-REALROM sample.bytecode a3a2 op_a9[3] op_a9 94 7c
-REALROM sample.bytecode a3a5 op_8a[3] op_8a a3 01
-REALROM sample.bytecode a3a8 op_a8[3] op_a8 95 7c
-REALROM sample.bytecode a3ab op_61[1] op_61
-REALROM sample.bytecode a3ac op_60[1] op_60
-REALROM sample.bytecode a3ad op_61[1] op_61
-REALROM sample.bytecode a3ae op_e9[4] op_e9 eee6 06; native call
-REALROM sample.bytecode a3b2 op_60[1] op_60
-REALROM sample.bytecode a3b3 op_60[1] op_60
-REALROM sample.bytecode a3b4 op_60[1] op_60
-REALROM sample.bytecode a3b5 op_66[1] op_66
-REALROM sample.bytecode a3b6 op_e9[4] op_e9 eee6 08; native call
-REALROM sample.bytecode a3ba op_8e[3] op_8e be bd
-REALROM sample.bytecode a3bd op_65[1] op_65
-REALROM sample.bytecode a3be op_e9[4] op_e9 eee6 04; native call
-REALROM sample.bytecode a3c2 op_60[1] op_60
-REALROM sample.bytecode a3c3 op_e9[4] op_e9 d218 02; native call
-REALROM sample.bytecode a3c7 op_40[1] op_40
-REALROM sample.bytecode a3c8 op_a9[3] op_a9 15 79
-REALROM sample.bytecode a3cb op_40[1] op_40
-REALROM sample.bytecode a3cc op_a9[3] op_a9 16 79
-REALROM sample.bytecode a3cf op_41[1] op_41
-REALROM sample.bytecode a3d0 op_a9[3] op_a9 21 79
-REALROM sample.bytecode a3d3 op_40[1] op_40
-REALROM sample.bytecode a3d4 op_a9[3] op_a9 22 79
-REALROM sample.bytecode a3d7 op_40[1] op_40
-REALROM sample.bytecode a3d8 op_a8[3] op_a8 23 79
-REALROM sample.bytecode a3db op_8a[3] op_8a ff 00
-REALROM sample.bytecode a3de op_a9[3] op_a9 25 79
-REALROM sample.bytecode a3e1 op_40[1] op_40
-REALROM sample.bytecode a3e2 op_a8[3] op_a8 f2 7b
-REALROM sample.bytecode a3e5 op_8a[3] op_8a ff 00
-REALROM sample.bytecode a3e8 op_a9[3] op_a9 f4 7b
-REALROM sample.bytecode a3eb op_40[1] op_40
-REALROM sample.bytecode a3ec op_a9[3] op_a9 20 79
-REALROM sample.bytecode a3ef op_40[1] op_40
-REALROM sample.bytecode a3f0 op_a9[3] op_a9 8a 7c
-REALROM sample.bytecode a3f3 op_ac[3] op_ac d33b; native call
-REALROM sample.bytecode a3f6 op_40[1] op_40
-REALROM sample.bytecode a3f7 op_a9[3] op_a9 88 7c
-REALROM sample.bytecode a3fa op_8a[3] op_8a ff 00
-REALROM sample.bytecode a3fd op_a9[3] op_a9 89 7c
-REALROM sample.bytecode a400 return[1] return; end
-REALROM sample.bytecode a406 op_a5[3] op_a5 60 7c
-REALROM sample.bytecode a409 op_d7[3] op_d7 a412
-REALROM sample.bytecode a40c op_ac[3] op_ac a56b; native call
-REALROM sample.bytecode a40f op_d6[3] op_d6 a42b
-REALROM sample.bytecode a412 op_a5[3] op_a5 60 7c
-REALROM sample.bytecode a415 op_51[1] op_51
-REALROM sample.bytecode a416 op_c0[1] op_c0
-REALROM sample.bytecode a417 op_d8[3] op_d8 a420
-REALROM sample.bytecode a41a op_ac[3] op_ac a2ec; native call
-REALROM sample.bytecode a41d op_d6[3] op_d6 a42b
-REALROM sample.bytecode a420 op_a5[3] op_a5 60 7c
-REALROM sample.bytecode a423 op_52[1] op_52
-REALROM sample.bytecode a424 op_c0[1] op_c0
-REALROM sample.bytecode a425 op_d8[3] op_d8 a42b
-REALROM sample.bytecode a428 op_ac[3] op_ac a38b; native call
-REALROM sample.bytecode a42b return[1] return; end
-REALROM sample.bytecode a431 op_d6[3] op_d6 a437
-REALROM sample.bytecode a434 op_ac[3] op_ac abfd; native call
-REALROM sample.bytecode a437 op_a5[3] op_a5 20 79
-REALROM sample.bytecode a43a op_d7[3] op_d7 a434
-REALROM sample.bytecode a43d op_60[1] op_60
-REALROM sample.bytecode a43e op_3c[1] op_3c
-REALROM sample.bytecode a43f op_e9[4] op_e9 c234 04; native call
-REALROM sample.bytecode a443 op_2b[1] op_2b
-REALROM sample.bytecode a444 op_61[1] op_61
-REALROM sample.bytecode a445 op_3c[1] op_3c
-REALROM sample.bytecode a446 op_e9[4] op_e9 c234 04; native call
-REALROM sample.bytecode a44a op_2a[1] op_2a
-REALROM sample.bytecode a44b op_0c[1] op_0c
-REALROM sample.bytecode a44c op_7e[1] op_7e
-REALROM sample.bytecode a44d op_d3[1] op_d3
-REALROM sample.bytecode a44e op_a2[3] op_a2 fb ff
-REALROM sample.bytecode a451 op_8c[3] op_8c ff 00
-REALROM sample.bytecode a454 op_c0[1] op_c0
-REALROM sample.bytecode a455 op_d8[3] op_d8 a45e
-REALROM sample.bytecode a458 op_68[1] op_68
-REALROM sample.bytecode a459 op_8d[2] op_8d 38
-REALROM sample.bytecode a45b op_d6[3] op_d6 a483
-REALROM sample.bytecode a45e op_a0[3] op_a0 fb ff
-REALROM sample.bytecode a461 op_8c[3] op_8c 0a 60
-REALROM sample.bytecode a464 op_bb[1] op_bb
-REALROM sample.bytecode a465 op_d3[1] op_d3
-REALROM sample.bytecode a466 op_a2[3] op_a2 f8 ff
-REALROM sample.bytecode a469 op_5f[1] op_5f
-REALROM sample.bytecode a46a op_da[1] op_da
-REALROM sample.bytecode a46b op_a2[3] op_a2 fa ff
-REALROM sample.bytecode a46e op_a0[3] op_a0 f8 ff
-REALROM sample.bytecode a471 op_8c[3] op_8c c0 00
-REALROM sample.bytecode a474 op_da[1] op_da
-REALROM sample.bytecode a475 op_8b[2] op_8b 2d
-REALROM sample.bytecode a477 op_db[1] op_db
-REALROM sample.bytecode a478 op_a2[3] op_a2 f9 ff
-REALROM sample.bytecode a47b op_a0[3] op_a0 f9 ff
-REALROM sample.bytecode a47e op_b3[1] op_b3
-REALROM sample.bytecode a47f op_a0[3] op_a0 fa ff
-REALROM sample.bytecode a482 op_b3[1] op_b3
-REALROM sample.bytecode a483 op_61[1] op_61
-REALROM sample.bytecode a484 op_61[1] op_61
-REALROM sample.bytecode a485 op_3a[1] op_3a
-REALROM sample.bytecode a486 op_3b[1] op_3b
-REALROM sample.bytecode a487 op_67[1] op_67
-REALROM sample.bytecode a488 op_e9[4] op_e9 eee6 0e; native call
-REALROM sample.bytecode a48c return[1] return; end
-REALROM sample.bytecode a492 op_8a[3] op_8a f4 73
-REALROM sample.bytecode a495 op_2b[1] op_2b
-REALROM sample.bytecode a496 op_3b[1] op_3b
-REALROM sample.bytecode a497 op_e9[4] op_e9 a42c 02; native call
-REALROM sample.bytecode a49b op_0b[1] op_0b
-REALROM sample.bytecode a49c op_8f[2] op_8f 19
-REALROM sample.bytecode a49e op_2b[1] op_2b
-REALROM sample.bytecode a49f op_0b[1] op_0b
-REALROM sample.bytecode a4a0 op_8c[3] op_8c f5 77
-REALROM sample.bytecode a4a3 op_c6[1] op_c6
-REALROM sample.bytecode a4a4 op_d7[3] op_d7 a496
-REALROM sample.bytecode a4a7 return[1] return; end
-REALROM sample.bytecode a4ad op_d6[3] op_d6 a4b3
-REALROM sample.bytecode a4b0 op_ac[3] op_ac abfd; native call
-REALROM sample.bytecode a4b3 op_a5[3] op_a5 20 79
-REALROM sample.bytecode a4b6 op_d7[3] op_d7 a4b0
-REALROM sample.bytecode a4b9 op_a5[3] op_a5 81 7c
-REALROM sample.bytecode a4bc op_5f[1] op_5f
-REALROM sample.bytecode a4bd op_da[1] op_da
-REALROM sample.bytecode a4be op_a2[3] op_a2 ff ff
-REALROM sample.bytecode a4c1 op_a0[3] op_a0 ff ff
-REALROM sample.bytecode a4c4 op_d9[13] op_d9 02 00 00 00 a4d1 01 00 a537 a54a
-REALROM sample.bytecode a4d1 op_40[1] op_40
-REALROM sample.bytecode a4d2 op_85[2] op_85 fb
-REALROM sample.bytecode a4d4 op_8a[3] op_8a f4 73
-REALROM sample.bytecode a4d7 op_85[2] op_85 f5
-REALROM sample.bytecode a4d9 op_d6[3] op_d6 a516
-REALROM sample.bytecode a4dc op_60[1] op_60
-REALROM sample.bytecode a4dd op_87[2] op_87 f5
-REALROM sample.bytecode a4df op_e9[4] op_e9 c234 04; native call
-REALROM sample.bytecode a4e3 op_d1[1] op_d1
-REALROM sample.bytecode a4e4 op_85[2] op_85 f9
-REALROM sample.bytecode a4e6 op_61[1] op_61
-REALROM sample.bytecode a4e7 op_87[2] op_87 f5
-REALROM sample.bytecode a4e9 op_e9[4] op_e9 c234 04; native call
-REALROM sample.bytecode a4ed op_85[2] op_85 f7
-REALROM sample.bytecode a4ef op_8e[3] op_8e f9 00
-REALROM sample.bytecode a4f2 op_81[2] op_81 fb
-REALROM sample.bytecode a4f4 op_8c[3] op_8c e5 be
-REALROM sample.bytecode a4f7 op_bb[1] op_bb
-REALROM sample.bytecode a4f8 op_b3[1] op_b3
-REALROM sample.bytecode a4f9 op_81[2] op_81 fb
-REALROM sample.bytecode a4fb op_8c[3] op_8c bc be
-REALROM sample.bytecode a4fe op_bb[1] op_bb
-REALROM sample.bytecode a4ff op_b3[1] op_b3
-REALROM sample.bytecode a500 op_61[1] op_61
-REALROM sample.bytecode a501 op_61[1] op_61
-REALROM sample.bytecode a502 op_87[2] op_87 f7
-REALROM sample.bytecode a504 op_87[2] op_87 f9
-REALROM sample.bytecode a506 op_68[1] op_68
-REALROM sample.bytecode a507 op_e9[4] op_e9 eee6 10; native call
-REALROM sample.bytecode a50b op_81[2] op_81 f5
-REALROM sample.bytecode a50d op_8f[2] op_8f 19
-REALROM sample.bytecode a50f op_85[2] op_85 f5
-REALROM sample.bytecode a511 op_81[2] op_81 fb
-REALROM sample.bytecode a513 op_d0[1] op_d0
-REALROM sample.bytecode a514 op_85[2] op_85 fb
-REALROM sample.bytecode a516 op_81[2] op_81 f5
-REALROM sample.bytecode a518 op_8c[3] op_8c f5 77
-REALROM sample.bytecode a51b op_c6[1] op_c6
-REALROM sample.bytecode a51c op_d7[3] op_d7 a4dc
-REALROM sample.bytecode a51f op_ac[3] op_ac a48d; native call
-REALROM sample.bytecode.truncated 250 of 1210
+REALROM hash.bytecode 35409 32d7f2ed1f219a88a1731b60439418595890738fcd768069c6739bffa08cee37
+REALROM sample.bytecode 8008 op_40[1] op_40
+REALROM sample.bytecode 8008 op_61[1] op_61
+REALROM sample.bytecode 8008 op_62[1] op_62
+REALROM sample.bytecode 8008 op_62[1] op_62
+REALROM sample.bytecode 8008 op_a0[3] op_a0 0d 00
+REALROM sample.bytecode 8008 op_a5[3] op_a5 2e 78
+REALROM sample.bytecode 8009 op_64[1] op_64
+REALROM sample.bytecode 8009 op_64[1] op_64
+REALROM sample.bytecode 8009 op_8e[3] op_8e 7a a5
+REALROM sample.bytecode 8009 op_d6[3] op_d6 W8000_B18::808c
+REALROM sample.bytecode 800a op_e9[4] op_e9 eee6 04; native call
+REALROM sample.bytecode 800a op_e9[4] op_e9 eee6 04; native call
+REALROM sample.bytecode 800b op_8c[3] op_8c f0 00
+REALROM sample.bytecode 800b op_a9[3] op_a9 09 7d
+REALROM sample.bytecode 800c op_0f[1] op_0f
+REALROM sample.bytecode 800c op_8e[3] op_8e e0 00
+REALROM sample.bytecode 800d op_2a[1] op_2a
+REALROM sample.bytecode 800e op_0d[1] op_0d
+REALROM sample.bytecode 800e op_2b[1] op_2b
+REALROM sample.bytecode 800e op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 800e op_a2[3] op_a2 ff ff
+REALROM sample.bytecode 800e op_da[1] op_da
+REALROM sample.bytecode 800f op_1e[1] op_1e
+REALROM sample.bytecode 800f op_54[1] op_54
+REALROM sample.bytecode 800f op_62[1] op_62
+REALROM sample.bytecode 800f op_8e[3] op_8e ee 00
+REALROM sample.bytecode 8010 op_bb[1] op_bb
+REALROM sample.bytecode 8010 op_be[1] op_be
+REALROM sample.bytecode 8010 op_e9[4] op_e9 f412 08; native call; switches a bank and calls a57a
+REALROM sample.bytecode 8011 op_2b[1] op_2b
+REALROM sample.bytecode 8011 op_8e[3] op_8e f0 00
+REALROM sample.bytecode 8011 op_a2[3] op_a2 ff ff
+REALROM sample.bytecode 8011 op_b3[1] op_b3
+REALROM sample.bytecode 8012 op_62[1] op_62
+REALROM sample.bytecode 8012 op_62[1] op_62
+REALROM sample.bytecode 8012 op_d6[3] op_d6 W8000_B18::8082
+REALROM sample.bytecode 8013 op_62[1] op_62
+REALROM sample.bytecode 8013 op_63[1] op_63
+REALROM sample.bytecode 8014 op_62[1] op_62
+REALROM sample.bytecode 8014 op_a5[3] op_a5 2e 78
+REALROM sample.bytecode 8014 op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode 8014 op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode 8014 return[1] return; end
+REALROM sample.bytecode 8015 op_0b[1] op_0b
+REALROM sample.bytecode 8015 op_63[1] op_63
+REALROM sample.bytecode 8016 op_d1[1] op_d1
+REALROM sample.bytecode 8016 op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode 8017 op_5f[1] op_5f
+REALROM sample.bytecode 8017 op_5f[1] op_5f
+REALROM sample.bytecode 8018 op_ac[3] op_ac W8000_B13::8235; native call
+REALROM sample.bytecode 8018 op_da[1] op_da
+REALROM sample.bytecode 8018 op_da[1] op_da
+REALROM sample.bytecode 8018 return[1] return; end
+REALROM sample.bytecode 8019 op_a2[3] op_a2 fe ff
+REALROM sample.bytecode 8019 op_b3[1] op_b3
+REALROM sample.bytecode 801a op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 801a op_a5[3] op_a5 5d 78
+REALROM sample.bytecode 801b op_3b[1] op_3b
+REALROM sample.bytecode 801c op_62[1] op_62
+REALROM sample.bytecode 801c op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 801d op_54[1] op_54
+REALROM sample.bytecode 801d op_54[1] op_54
+REALROM sample.bytecode 801d op_63[1] op_63
+REALROM sample.bytecode 801e op_bd[1] op_bd
+REALROM sample.bytecode 801e op_c0[1] op_c0
+REALROM sample.bytecode 801e op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode 801f op_52[1] op_52
+REALROM sample.bytecode 801f op_b4[1] op_b4
+REALROM sample.bytecode 801f op_d8[3] op_d8 W8000_B15::8028
+REALROM sample.bytecode 8020 op_bb[1] op_bb
+REALROM sample.bytecode 8020 op_c0[1] op_c0
+REALROM sample.bytecode 8021 op_8c[3] op_8c b8 8c
+REALROM sample.bytecode 8021 op_d8[3] op_d8 W8000_B1::8032
+REALROM sample.bytecode 8022 op_ac[3] op_ac W8000_B15::88db; native call
+REALROM sample.bytecode 8022 return[1] return; end
+REALROM sample.bytecode 8024 op_a0[3] op_a0 fe ff
+REALROM sample.bytecode 8024 op_bb[1] op_bb
+REALROM sample.bytecode 8025 op_d3[1] op_d3
+REALROM sample.bytecode 8025 op_d6[3] op_d6 W8000_B15::802b
+REALROM sample.bytecode 8026 op_5f[1] op_5f
+REALROM sample.bytecode 8027 op_55[1] op_55
+REALROM sample.bytecode 8027 op_da[1] op_da
+REALROM sample.bytecode 8028 op_8a[3] op_8a 31 60
+REALROM sample.bytecode 8028 op_ac[3] op_ac a2b8; native call
+REALROM sample.bytecode 8028 op_b3[1] op_b3
+REALROM sample.bytecode 8028 op_c0[1] op_c0
+REALROM sample.bytecode 8029 op_a0[3] op_a0 fb ff
+REALROM sample.bytecode 8029 op_d8[3] op_d8 W8000_B1::8032
+REALROM sample.bytecode 802b op_2b[1] op_2b
+REALROM sample.bytecode 802b op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 802c op_40[1] op_40
+REALROM sample.bytecode 802c op_54[1] op_54
+REALROM sample.bytecode 802c op_8e[3] op_8e e7 00
+REALROM sample.bytecode 802d op_a2[3] op_a2 fd ff
+REALROM sample.bytecode 802d op_bd[1] op_bd
+REALROM sample.bytecode 802e op_a0[3] op_a0 0f 00
+REALROM sample.bytecode 802e op_b3[1] op_b3
+REALROM sample.bytecode 802e op_b4[1] op_b4
+REALROM sample.bytecode 802f op_62[1] op_62
+REALROM sample.bytecode 802f op_bb[1] op_bb
+REALROM sample.bytecode 802f op_d6[3] op_d6 W8000_B1::8051
+REALROM sample.bytecode 8030 op_63[1] op_63
+REALROM sample.bytecode 8030 op_a2[3] op_a2 fa ff
+REALROM sample.bytecode 8030 op_d6[3] op_d6 W8000_B13::805c
+REALROM sample.bytecode 8031 op_b3[1] op_b3
+REALROM sample.bytecode 8031 op_e9[4] op_e9 eee6 06; native call
+REALROM sample.bytecode 8032 op_a0[3] op_a0 0d 00
+REALROM sample.bytecode 8032 op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 8033 op_0b[1] op_0b
+REALROM sample.bytecode 8033 op_0b[1] op_0b
+REALROM sample.bytecode 8034 op_8f[2] op_8f 13
+REALROM sample.bytecode 8034 op_d1[1] op_d1
+REALROM sample.bytecode 8035 op_55[1] op_55
+REALROM sample.bytecode 8035 op_5f[1] op_5f
+REALROM sample.bytecode 8035 op_b3[1] op_b3
+REALROM sample.bytecode 8035 return[1] return; end
+REALROM sample.bytecode 8036 op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 8036 op_b0[1] op_b0
+REALROM sample.bytecode 8036 op_c0[1] op_c0
+REALROM sample.bytecode 8036 op_da[1] op_da
+REALROM sample.bytecode 8037 op_8b[2] op_8b ff
+REALROM sample.bytecode 8037 op_b3[1] op_b3
+REALROM sample.bytecode 8037 op_d8[3] op_d8 W8000_B1::8048
+REALROM sample.bytecode 8038 op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 8039 op_b3[1] op_b3
+REALROM sample.bytecode 8039 op_c1[1] op_c1
+REALROM sample.bytecode 803a op_8e[3] op_8e 6f ab
+REALROM sample.bytecode 803a op_a0[3] op_a0 fe ff
+REALROM sample.bytecode 803a op_d8[3] op_d8 W8000_B13::804e
+REALROM sample.bytecode 803b op_40[1] op_40
+REALROM sample.bytecode 803b op_54[1] op_54
+REALROM sample.bytecode 803c op_a2[3] op_a2 ff ff
+REALROM sample.bytecode 803c op_bd[1] op_bd
+REALROM sample.bytecode 803d op_55[1] op_55
+REALROM sample.bytecode 803d op_8e[3] op_8e e0 00
+REALROM sample.bytecode 803d op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 803d op_b4[1] op_b4
+REALROM sample.bytecode 803e op_bb[1] op_bb
+REALROM sample.bytecode 803e op_c0[1] op_c0
+REALROM sample.bytecode 803f op_0c[1] op_0c
+REALROM sample.bytecode 803f op_8c[3] op_8c b8 8c
+REALROM sample.bytecode 803f op_d8[3] op_d8 W8000_B1::8048
+REALROM sample.bytecode 8040 op_62[1] op_62
+REALROM sample.bytecode 8040 op_b0[1] op_b0
+REALROM sample.bytecode 8040 op_b3[1] op_b3
+REALROM sample.bytecode 8041 op_61[1] op_61
+REALROM sample.bytecode 8041 op_d8[3] op_d8 W8000_B15::8081
+REALROM sample.bytecode 8041 op_e9[4] op_e9 f412 0c; native call; switches a bank and calls ab6f
+REALROM sample.bytecode 8042 op_3b[1] op_3b
+REALROM sample.bytecode 8042 op_8e[3] op_8e f5 00
+REALROM sample.bytecode 8042 op_bb[1] op_bb
+REALROM sample.bytecode 8043 op_d3[1] op_d3
+REALROM sample.bytecode 8043 op_e9[4] op_e9 c05f 04; native call
+REALROM sample.bytecode 8044 op_0c[1] op_0c
+REALROM sample.bytecode 8044 op_b3[1] op_b3
+REALROM sample.bytecode 8045 op_72[1] op_72
+REALROM sample.bytecode 8045 op_a0[3] op_a0 fa ff
+REALROM sample.bytecode 8045 op_d6[3] op_d6 W8000_B1::8051
+REALROM sample.bytecode 8045 return[1] return; end
+REALROM sample.bytecode 8046 op_b0[1] op_b0
+REALROM sample.bytecode 8047 op_b4[1] op_b4
+REALROM sample.bytecode 8047 op_d8[3] op_d8 W8000_B15::8081
+REALROM sample.bytecode 8048 op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 8048 op_b4[1] op_b4
+REALROM sample.bytecode 8048 op_c0[1] op_c0
+REALROM sample.bytecode 8049 op_c8[1] op_c8
+REALROM sample.bytecode 8049 op_d8[3] op_d8 W8000_B13::804e
+REALROM sample.bytecode 804a op_0c[1] op_0c
+REALROM sample.bytecode 804a op_d8[3] op_d8 W8000_B18::8061
+REALROM sample.bytecode 804b op_40[1] op_40
+REALROM sample.bytecode 804b op_72[1] op_72
+REALROM sample.bytecode 804b op_8c[3] op_8c 4e 9e
+REALROM sample.bytecode 804c op_0b[1] op_0b
+REALROM sample.bytecode 804c op_b0[1] op_b0
+REALROM sample.bytecode 804c op_d6[3] op_d6 W8000_B17::8067
+REALROM sample.bytecode 804d op_0b[1] op_0b
+REALROM sample.bytecode 804d op_b3[1] op_b3
+REALROM sample.bytecode 804d return[1] return; end
+REALROM sample.bytecode 804e op_0c[1] op_0c
+REALROM sample.bytecode 804e op_a0[3] op_a0 fd ff
+REALROM sample.bytecode 804e op_bb[1] op_bb
+REALROM sample.bytecode 804e op_d1[1] op_d1
+REALROM sample.bytecode 804f op_5f[1] op_5f
+REALROM sample.bytecode 804f op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 804f op_b0[1] op_b0
+REALROM sample.bytecode 804f op_d3[1] op_d3
+REALROM sample.bytecode 8050 op_b3[1] op_b3
+REALROM sample.bytecode 8050 op_b3[1] op_b3
+REALROM sample.bytecode 8050 op_da[1] op_da
+REALROM sample.bytecode 8051 op_62[1] op_62
+REALROM sample.bytecode 8051 op_b3[1] op_b3
+REALROM sample.bytecode 8051 op_d0[1] op_d0
+REALROM sample.bytecode 8051 op_e9[4] op_e9 W8000_B15::94b9 04; native call
+REALROM sample.bytecode 8052 op_62[1] op_62
+REALROM sample.bytecode 8052 op_8c[3] op_8c 10 7d
+REALROM sample.bytecode 8052 op_a0[3] op_a0 0b 00
+REALROM sample.bytecode 8052 op_a2[3] op_a2 fd ff
+REALROM sample.bytecode 8053 op_e9[4] op_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B7::a000
+REALROM sample.bytecode 8055 op_2a[1] op_2a
+REALROM sample.bytecode 8055 op_54[1] op_54
+REALROM sample.bytecode 8055 op_bb[1] op_bb
+REALROM sample.bytecode 8055 op_d1[1] op_d1
+REALROM sample.bytecode 8056 op_0b[1] op_0b
+REALROM sample.bytecode 8056 op_b3[1] op_b3
+REALROM sample.bytecode 8056 op_bd[1] op_bd
+REALROM sample.bytecode 8056 op_d7[3] op_d7 W8000_B15::8063
+REALROM sample.bytecode 8057 op_43[1] op_43
+REALROM sample.bytecode 8057 op_8f[2] op_8f 15
+REALROM sample.bytecode 8057 op_b4[1] op_b4
+REALROM sample.bytecode 8057 return[1] return; end
+REALROM sample.bytecode 8058 op_bb[1] op_bb
+REALROM sample.bytecode 8058 op_d4[1] op_d4
+REALROM sample.bytecode 8059 op_2b[1] op_2b
+REALROM sample.bytecode 8059 op_8c[3] op_8c b8 8c
+REALROM sample.bytecode 8059 op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 8059 op_a4[3] op_a4 f2 7b
+REALROM sample.bytecode 805a op_8f[2] op_8f eb
+REALROM sample.bytecode 805c op_2a[1] op_2a
+REALROM sample.bytecode 805c op_8c[3] op_8c 04 7d
+REALROM sample.bytecode 805c op_a0[3] op_a0 fd ff
+REALROM sample.bytecode 805c op_bb[1] op_bb
+REALROM sample.bytecode 805d op_8a[3] op_8a 84 a7
+REALROM sample.bytecode 805d op_aa[3] op_aa 2f 78
+REALROM sample.bytecode 805d op_d3[1] op_d3
+REALROM sample.bytecode 805e op_a2[3] op_a2 fa ff
+REALROM sample.bytecode 805f op_8c[3] op_8c d7 00
+REALROM sample.bytecode 805f op_bb[1] op_bb
+REALROM sample.bytecode 8060 op_b3[1] op_b3
+REALROM sample.bytecode 8060 op_d6[3] op_d6 W8000_B15::8080
+REALROM sample.bytecode 8060 op_e9[4] op_e9 d1b3 02; native call
+REALROM sample.bytecode 8061 op_40[1] op_40
+REALROM sample.bytecode 8061 op_a0[3] op_a0 fa ff
+REALROM sample.bytecode 8062 op_c6[1] op_c6
+REALROM sample.bytecode 8062 op_d4[1] op_d4
+REALROM sample.bytecode 8063 op_3a[1] op_3a
+REALROM sample.bytecode 8063 op_a0[3] op_a0 ff ff
+REALROM sample.bytecode 8063 op_d7[3] op_d7 W8000_B13::8033
+REALROM sample.bytecode 8064 op_8a[3] op_8a ff 00
+REALROM sample.bytecode 8064 op_b3[1] op_b3
+REALROM sample.bytecode 8064 op_e9[4] op_e9 d8ba 02; native call
+REALROM sample.bytecode 8065 op_0b[1] op_0b
+REALROM sample.bytecode 8066 op_40[1] op_40
+REALROM sample.bytecode 8066 op_d0[1] op_d0
+REALROM sample.bytecode 8066 op_d1[1] op_d1
+REALROM sample.bytecode 8067 op_a2[3] op_a2 ff ff
+REALROM sample.bytecode 8067 op_a9[3] op_a9 82 7c
+REALROM sample.bytecode 8067 op_b3[1] op_b3
+REALROM sample.bytecode 8067 return[1] return; end
+REALROM sample.bytecode 8068 op_6a[1] op_6a
+REALROM sample.bytecode 8068 op_d7[3] op_d7 W8000_B15::806f
+REALROM sample.bytecode.truncated 250 of 35409
+REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8000 -> W8000_B17::8945 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8000 -> W8000_B18::86fa UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8000 -> W8000_B1::8397 UNCONDITIONAL_JUMP primary=true
+REALROM sample.ref 8000 -> W8000_B8::829f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B28::800a CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> W8000_B28::800c UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 800c -> W8000_B28::80ec UNCONDITIONAL_CALL primary=true
@@ -595,13 +601,7 @@ REALROM sample.ref 8091 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8098 -> W8000_B28::805b CONDITIONAL_JUMP primary=true
 REALROM sample.ref 809e -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80a6 -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
-REALROM sample.ref 80e0 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
-REALROM sample.ref 80e9 -> W8000_B28::80aa CONDITIONAL_JUMP primary=true
-REALROM sample.ref 80f9 -> W8000_B28::810f CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8106 -> W8000_B28::810a CONDITIONAL_JUMP primary=true
-REALROM sample.ref 810d -> W8000_B28::8147 CONDITIONAL_JUMP primary=true
-REALROM sample.ref 8112 -> W8000_B28::817b CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 179
+REALROM sample.ref.truncated 25 of 293
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn fa75 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn faae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
@@ -618,12 +618,13 @@ REALROM sample.note f230 [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000
 REALROM sample.note f23e [CopyLoopAnalyzer] copy-shaped loop RAM:0008 -> RAM:0000 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note f26b [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:0002 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note f27e [CopyLoopAnalyzer] copy-shaped loop RAM:0002 -> RAM:000c (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note f3b8 [CopyLoopAnalyzer] copy-shaped loop RAM:0002 -> RAM:0008 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note fe3e [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fdda from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across control flow fddd..fe3b -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.note feb8 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fea7 from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at feaf -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.note febe [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fe9c from write-through bank shadow 070d -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at fea4 -- the save/restore idiom. The bank after this call is whatever 070d held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_fe9c (nothing switches between its entry and the read), so it is the shadow as the caller left it: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
 REALROM sample.symbol 6000 case_0 USER_DEFINED primary=true
 REALROM sample.symbol 8000 case_1 USER_DEFINED primary=false
-REALROM sample.symbol a000 case_2 USER_DEFINED primary=true
+REALROM sample.symbol a000 case_2 USER_DEFINED primary=false
 REALROM sample.symbol c000 case_3 USER_DEFINED primary=true
 REALROM sample.symbol e000 case_4 USER_DEFINED primary=false
 REALROM sample.symbol f500 RESET IMPORTED primary=true

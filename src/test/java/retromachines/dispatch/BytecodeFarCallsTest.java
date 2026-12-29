@@ -1,0 +1,184 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.dispatch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import ghidra.app.util.importer.MessageLog;
+import ghidra.program.database.ProgramBuilder;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Program;
+import ghidra.util.classfinder.ClassFileInfo;
+import ghidra.util.classfinder.ClassSearcher;
+import ghidra.util.task.TaskMonitor;
+
+import retromachines.banking.strategy.MemoryLatchBankSwitchStrategy;
+import retromachines.descriptor.DescriptorHints;
+import retromachines.nes.NesRomLoader;
+import retromachines.support.AbstractBundledLanguageTest;
+
+/**
+ * grm-m36q.11: {@link BytecodeFarCalls} on a small synthetic MMC5 program. The interpreter is at
+ * 8000, and its opcodes are 0: step, 1: call a native routine, 2: goto, 3: put a byte in $30. The
+ * native routine at 9200 puts bank [$30] at A000 and jumps there.
+ */
+public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
+
+	private static final String SWITCH = "a5 30 8d 15 51 4c 00 a0";
+
+	private ProgramBuilder builder;
+	private String opcode0 = "e6 08 4c 00 80";
+	private Object savedMap;
+	private boolean savedHasSearched;
+
+	private static Field searcher(String name) throws Exception {
+		Field f = ClassSearcher.class.getDeclaredField(name);
+		f.setAccessible(true);
+		return f;
+	}
+
+	/** Makes the one strategy of the board known; put back afterwards, as the JVM is shared. */
+	@Before
+	public void setUp() throws Exception {
+		savedHasSearched = searcher("hasSearched").getBoolean(null);
+		savedMap = searcher("extensionPointSuffixToInfoMap").get(null);
+		Map<Object, Object> map = new HashMap<>();
+		if (savedMap instanceof Map<?, ?> old) {
+			map.putAll(old);
+		}
+		map.put("BankSwitchStrategy", Set.of(new ClassFileInfo("grm-m36q.11-test",
+			MemoryLatchBankSwitchStrategy.class.getName(), "BankSwitchStrategy", "")));
+		searcher("extensionPointSuffixToInfoMap").set(null, map);
+		searcher("hasSearched").set(null, true);
+	}
+
+	@After
+	public void tearDown() throws Exception {
+		searcher("extensionPointSuffixToInfoMap").set(null, savedMap);
+		searcher("hasSearched").set(null, savedHasSearched);
+	}
+
+	private void create(String nativeRoutine, String stream) throws Exception {
+		builder = newBuilder("Test", "6502:LE:16:nmos");
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory("W8000", "0x8000", 0x2000);
+		builder.createMemory("WA000", "0xa000", 0x2000);
+		builder.createMemory("WC000", "0xc000", 0x4000);
+		builder.createOverlayMemory("WA000_B5", "0xa000", 0x2000);
+		builder.setBytes("WA000_B5::a000", "a9 01 60", false);
+		builder.createOverlayMemory("WA000_B6", "0xa000", 0x2000);
+		builder.setBytes("WA000_B6::a000", "a9 02 60", false);
+		builder.setBytes("0x8000",
+			"a0 00 b1 06 e6 06 d0 02 e6 07 aa bd 00 82 85 00 bd 00 83 85 01 6c 00 00", true);
+		builder.setBytes("0x8200", "40 00 20 60", false);
+		builder.setBytes("0x8300", "84 84 84 84", false);
+		builder.setBytes("0x8400", "b1 06 85 10 c8 b1 06 85 11 20 90 84" +
+			" 18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
+		builder.setBytes("0x8490", "6c 10 00", true);
+		builder.setBytes("0x8420", "b1 06 aa c8 b1 06 86 06 85 07 4c 00 80", true);
+		builder.setBytes("0x8440", opcode0, true);
+		builder.setBytes("0x8460", "b1 06 85 30 e6 06 d0 02 e6 07 4c 00 80", true);
+		builder.setBytes("0x8700", "68 85 06 68 85 07 e6 06 d0 02 e6 07 4c 00 80", true);
+		builder.createFunction("0x8700");
+		builder.setBytes("0x9000", "20 00 87", true);
+		builder.setBytes("0x9003", stream, false);
+		builder.setBytes("0x9200", nativeRoutine, true);
+		Program program = builder.getProgram();
+		inTx(program, "describe import", () -> {
+			program.setExecutableFormat(NesRomLoader.NAME);
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/nes-mmc5.map");
+			program.getOptions(Program.PROGRAM_INFO)
+					.setString(DescriptorHints.LAYOUT_MODE_PROPERTY, "3");
+		});
+		inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
+			new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+	}
+
+	private String comment(String at) {
+		return builder.getProgram()
+				.getListing()
+				.getComment(CommentType.EOL, builder.addr(at));
+	}
+
+	private boolean targetIsFunction() {
+		Address target = builder.addr("WA000_B5::a000");
+		return builder.getProgram().getFunctionManager().getFunctionAt(target) != null;
+	}
+
+	/** Romance of the Three Kingdoms II, E034: the bank is pushed a few commands earlier. */
+	@Test
+	public void theBankComesFromAnEarlierCommand() throws Exception {
+		create(SWITCH, "03 85 00 01 00 92 02 02 90");
+		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000",
+			comment("0x9006"));
+		assertTrue(targetIsFunction());
+	}
+
+	@Test
+	public void aBankNobodyKnowsIsLeftAlone() throws Exception {
+		create(SWITCH, "00 00 01 00 92 02 02 90");
+		assertEquals("op_01 9200; native call", comment("0x9005"));
+		assertFalse(targetIsFunction());
+	}
+
+	/** Romance of the Three Kingdoms II, bank 1 8053: two branches push a bank each. */
+	@Test
+	public void eachWayToTheCallHasItsOwnBank() throws Exception {
+		create(SWITCH, "03 85 01 00 92 03 86 02 05 90");
+		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000 or " +
+			"WA000_B6::a000", comment("0x9005"));
+	}
+
+	/** Opcode 0 at 8440 now writes through a pointer nobody knows, here before the bank is set. */
+	@Test
+	public void aCommandThatCannotBeRunIsSkipped() throws Exception {
+		opcode0 = "a5 40 91 41 4c 00 80";
+		create(SWITCH, "00 03 85 01 00 92 02 02 90");
+		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000",
+			comment("0x9006"));
+	}
+
+	/** The routine jumps away only for some values of a byte the stream has nothing to do with. */
+	@Test
+	public void aJumpThatDependsOnUnknownMemoryIsLeftAlone() throws Exception {
+		create("a5 31 29 01 f0 01 60 " + SWITCH, "03 85 01 00 92 02 02 90");
+		assertEquals("op_01 9200; native call", comment("0x9005"));
+	}
+
+	/** Switching without going there is an ordinary bank switch. */
+	@Test
+	public void aRoutineThatOnlySwitchesIsNoFarCall() throws Exception {
+		create("a5 30 8d 15 51 60", "03 85 01 00 92 02 02 90");
+		assertEquals("op_01 9200; native call", comment("0x9005"));
+		assertNull(builder.getProgram().getListing().getInstructionAt(
+			builder.addr("WA000_B5::a000")));
+	}
+}

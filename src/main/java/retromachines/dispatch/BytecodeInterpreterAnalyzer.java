@@ -50,9 +50,9 @@ import retromachines.support.TraceSites;
  * call.
  *
  * <p>It runs last: the handlers must have been disassembled, and the detector needs the whole
- * program, not the changed set. The routines it finds can start more streams. Their code is new to
- * the analysis, which therefore calls this analyzer again when the others are done with it, until a
- * run finds nothing new.
+ * program, not the changed set. The routines it finds can start more streams, which are followed
+ * in the same run. Their code is new to the analysis, which therefore calls this analyzer again
+ * when the others are done with it, until a run finds nothing new.
  */
 public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 
@@ -108,21 +108,26 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					text.substring(0, text.indexOf(", stream pointer")));
 				commentHandlers(program, i, log);
 				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);
-				if (i.opcodes(Effect.RESUME).isEmpty()) {
-					// native code never goes on after the call, where the stream is
-					for (Address entry : streams.inlineEntries) {
-						PopReturnHelperAnalyzer.stopCallsOf(program, entry, monitor);
-					}
-				}
-				streams.follow();
 				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams);
+				BytecodeNativeCalls calls = new BytecodeNativeCalls(program, i, streams);
+				int made;
+				do {
+					if (i.opcodes(Effect.RESUME).isEmpty()) {
+						// native code never goes on after the call, where the stream is
+						for (Address entry : streams.inlineEntries) {
+							PopReturnHelperAnalyzer.stopCallsOf(program, entry, monitor);
+						}
+					}
+					writer.write(streams.follow(), this, log);
+					made = calls.apply(monitor);
+					routines += made;
+				}
+				while (made > 0 && streams.findMore());
 				if (TRACE.contains(i.jump())) {
 					trace(i, streams, writer);
+					calls.trace();
 				}
-				writer.write(this, log);
 				commands += streams.commands.size();
-				routines += new BytecodeNativeCalls(program, i, streams).apply(monitor,
-					TRACE.contains(i.jump()));
 			}
 		}
 		if (found > 0) {
