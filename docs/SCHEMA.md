@@ -1655,6 +1655,14 @@ banks give two targets. The comment then says "switches a bank and calls `W8000_
 routine there becomes a function. A bank that comes from a variable is left alone, and so is every call on
 a board whose registers do not take a whole bank number in one write (MMC1, MMC3).
 
+**The bank of the other window** (bead `grm-m36q.12`). While a stream runs, its own bank is mapped. What is in the
+other windows is up to its callers, so the banks are carried along the streams, from the far calls and the
+native calls that switch a bank to the routines they lead to. A call into another window is resolved when all
+callers bring the same bank: "native call, in the bank its callers have there". It says "its known callers" when
+others exist whose banks are not known; the routine must then also be one that calls the interpreter. A stream
+that runs or jumps into another window is followed there on the same terms, but only with every caller known.
+Assumed: a native call comes back with the banks as they were, unless running it shows a switch.
+
 **What an opcode does** (bead `grm-m36q.4`). No statement is needed: each handler is run a few hundred times
 on made-up memory, and the simplest formula that is right in every run is written above the handler and, with
 the operands filled in, beside each command. Then every value of the bytes the handler reads (up to 8 operands and 8 cells) is tried, so a

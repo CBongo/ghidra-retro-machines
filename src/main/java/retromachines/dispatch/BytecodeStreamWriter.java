@@ -310,15 +310,23 @@ final class BytecodeStreamWriter {
 				continue;
 			}
 			Address to = w.use() == Operand.NATIVE ? streams.nativeTarget(c, w)
-					: streams.resolve(c.at().getAddressSpace(), w.value());
+					: streams.streamTarget(c, w);
 			sb.append(to == null ? String.format("%04x", w.value()) : to.toString());
 			i += 2;
 		}
 		if (c.opcode() != null && c.opcode().effects().contains(Effect.NATIVE)) {
 			sb.append("; native call");
+			for (Word w : c.words()) {
+				BytecodeBanks.Settled s = streams.settled(c, w);
+				if (s != null) {
+					sb.append(s.all() ? ", in the bank its callers have there"
+							: ", in the bank its known callers have there");
+				}
+			}
 		}
 		if (streams.farCalls.containsKey(c.at())) {
 			sb.append("; switches a bank and calls ").append(streams.farCalls.get(c.at())
+					.keySet()
 					.stream()
 					.map(Address::toString)
 					.collect(Collectors.joining(" or ")));
@@ -327,11 +335,22 @@ final class BytecodeStreamWriter {
 				.stream()
 				.filter(j -> c.words().stream().noneMatch(w -> w.value() == j.getOffset()))
 				.toList();
+		if (streams.crossings.containsKey(c.at())) {
+			String ahead = streams.ahead(c) == null ? "bank not known"
+					: streams.ahead(c)
+							.stream()
+							.filter(a -> c.words()
+									.stream()
+									.noneMatch(w -> w.value() == a.getOffset()))
+							.map(a -> "at " + a)
+							.collect(Collectors.joining(" and "));
+			sb.append(ahead.isEmpty() ? "" : "; goes on in another window, " + ahead);
+		}
 		if (!plain.isEmpty()) {
 			sb.append(" -> ").append(plain.stream().map(Address::toString)
 					.collect(Collectors.joining(", ")));
 		}
-		if (c.last() && c.jumps().isEmpty()) {
+		if (c.last() && c.jumps().isEmpty() && !streams.crossings.containsKey(c.at())) {
 			sb.append("; end");
 		}
 		OpcodeMeaning m = c.opcode() == null ? null : meaningOf(c.opcode());
@@ -367,17 +386,28 @@ final class BytecodeStreamWriter {
 	private void references(Command c) {
 		for (Word w : c.words()) {
 			Address to = w.use() == Operand.NATIVE ? streams.nativeTarget(c, w)
-					: streams.resolve(c.at().getAddressSpace(), w.value());
+					: streams.streamTarget(c, w);
+			withdraw(BytecodeStreams.wordAt(c, w), to);
 			if (to != null) {
-				refer(c.at().add(Math.min(w.lo(), w.hi())), to);
+				refer(BytecodeStreams.wordAt(c, w), to);
 			}
 		}
 		if (streams.farCalls.containsKey(c.at())) {
-			streams.farCalls.get(c.at()).forEach(to -> refer(c.at(), to));
+			streams.farCalls.get(c.at()).keySet().forEach(to -> refer(c.at(), to));
 		}
 		for (Address to : c.jumps()) {
 			if (c.words().stream().noneMatch(w -> w.value() == to.getOffset())) {
 				refer(c.at(), to);
+			}
+		}
+	}
+
+	/** Removes what an earlier pass, which knew other callers, took for the target. */
+	private void withdraw(Address from, Address to) {
+		for (Reference r : program.getReferenceManager().getReferencesFrom(from)) {
+			if (r.getSource() == SourceType.ANALYSIS && r.getReferenceType().isData() &&
+				!r.getToAddress().equals(to)) {
+				program.getReferenceManager().delete(r);
 			}
 		}
 	}

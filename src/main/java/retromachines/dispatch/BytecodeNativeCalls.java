@@ -21,11 +21,9 @@ import java.util.TreeMap;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.program.model.address.Address;
-import ghidra.program.model.address.AddressOutOfBoundsException;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
-import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -45,9 +43,6 @@ import retromachines.support.FunctionCreator;
  * {@link BytecodeFarCalls} finds.
  */
 final class BytecodeNativeCalls {
-
-	private static final int JSR = 0x20;
-	private static final int JMP = 0x4c;
 
 	private final Program program;
 	private final Interpreter interpreter;
@@ -92,7 +87,7 @@ final class BytecodeNativeCalls {
 			}
 		}
 		streams.farCalls.forEach(
-			(at, targets) -> targets.forEach(to -> routines.putIfAbsent(to, at)));
+			(at, targets) -> targets.keySet().forEach(to -> routines.putIfAbsent(to, at)));
 		Listing listing = program.getListing();
 		int made = 0;
 		for (Address to : routines.keySet()) {
@@ -124,32 +119,12 @@ final class BytecodeNativeCalls {
 	}
 
 	/**
-	 * The instructions of a routine that only calls the interpreter, perhaps after a jump, or null
-	 * for any other. A stream follows the call. Decoded as code, it would lead into other streams.
+	 * What to disassemble of a routine that only calls the interpreter; null, no limit, for any
+	 * other. Decoded as code, the stream after the call would lead into other streams.
 	 */
 	private AddressSet stubAt(Address to) {
-		if (!interpreter.opcodes(BytecodeOpcode.Effect.RESUME).isEmpty()) {
-			return null;
-		}
-		AddressSet stub = new AddressSet();
-		Address at = to;
-		for (int n = 0; n < 2 && at != null; n++) {
-			try {
-				int opcode = program.getMemory().getByte(at) & 0xff;
-				int target = program.getMemory().getShort(at.add(1)) & 0xffff;
-				stub.add(at, at.add(2));
-				if (opcode == JSR) {
-					return streams.inlineEntries.stream().anyMatch(e -> e.getOffset() == target)
-							? stub
-							: null;
-				}
-				at = opcode == JMP ? streams.resolve(at.getAddressSpace(), target) : null;
-			}
-			catch (MemoryAccessException | AddressOutOfBoundsException e) {
-				return null; // at the end of the loaded bytes
-			}
-		}
-		return null;
+		return interpreter.opcodes(BytecodeOpcode.Effect.RESUME).isEmpty() ? streams.stubAt(to)
+				: null;
 	}
 
 	/** Whether {@code to} is code, or a free byte where code decodes at least up to a call. */

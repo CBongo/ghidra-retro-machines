@@ -38,6 +38,7 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.banking.BankContext;
+import retromachines.banking.BankState;
 import retromachines.cpu.Nmos6502;
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeStreams.Command;
@@ -60,6 +61,9 @@ import retromachines.dispatch.InterpreterDetector.Interpreter;
  * something else: then nothing unknown has decided it. A run is given up, and says nothing, when
  * it reads a banked window whose bank is not known, or writes to ROM: junk has led it astray.
  *
+ * <p><b>Switching only.</b> System call 3 of that game puts a bank in a window and comes back, and
+ * the stream then calls into that window. For such a command {@link Switch} tells what it changes.
+ *
  * <p>Only boards whose bank registers take a whole number in one write are covered
  * ({@link BankContext#afterWrite}).
  */
@@ -72,6 +76,31 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	/** So many runs must agree; the others can have lost their way. */
 	private static final int MIN_AGREE = 3;
 	private static final int STACK_TOP = 0xe0;
+
+	/**
+	 * What a native call does to the banks.
+	 *
+	 * @param touched the bits it sets
+	 * @param after the ones of them whose value is known
+	 */
+	record Switch(int touched, BankState after) {
+
+		/** {@return what can be said when it is either this or {@code other}} */
+		Switch or(Switch other) {
+			return other == null ? this
+					: new Switch(touched | other.touched, BankState.merge(after, other.after));
+		}
+	}
+
+	/**
+	 * What the runs have shown.
+	 *
+	 * @param targets for each command that jumps into a bank, the addresses, each with the banks
+	 *            that are switched in on the way there
+	 * @param switches what the commands do to the banks that switch and come back
+	 */
+	record Found(SortedMap<Address, SortedMap<Address, Switch>> targets,
+			Map<Address, Switch> switches) {}
 
 	/** How a run ended, when it did not end in another bank. */
 	private enum End {
@@ -104,6 +133,8 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	private boolean lost;
 	/** How many commands it has begun. */
 	private int fetched;
+	/** What the runs of one line did to the banks, or null: nothing. */
+	private Switch switched;
 
 	private BytecodeFarCalls(Program program, Interpreter interpreter, BytecodeStreams streams,
 			BankContext banks) {
@@ -135,13 +166,13 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	 * @param streams its streams, already followed
 	 * @param commands the commands to look at
 	 * @param monitor checked for each call
-	 * @return the addresses each such command jumps to
+	 * @return what they do
 	 * @throws CancelledException if the monitor is cancelled
 	 */
-	static SortedMap<Address, SortedSet<Address>> find(Program program, Interpreter interpreter,
+	static Found find(Program program, Interpreter interpreter,
 			BytecodeStreams streams, Collection<Command> commands, TaskMonitor monitor)
 			throws CancelledException {
-		SortedMap<Address, SortedSet<Address>> found = new TreeMap<>();
+		Found found = new Found(new TreeMap<>(), new HashMap<>());
 		BankContext banks = BankContext.forProgram(program);
 		if (banks == null) {
 			return found;
@@ -150,10 +181,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		for (Command c : commands) {
 			monitor.checkCancelled();
 			if (isNative(c)) {
-				SortedSet<Address> to = calls.targetsOf(c);
-				if (!to.isEmpty()) {
-					found.put(c.at(), to);
-				}
+				calls.run(c, found);
 			}
 		}
 		return found;
@@ -203,28 +231,40 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 					: c;
 	}
 
-	private SortedSet<Address> targetsOf(Command call) {
-		SortedSet<Address> found = new TreeSet<>();
+	private void run(Command call, Found found) {
 		for (List<Command> line : linesTo(call)) {
 			Address to = targetOf(line);
 			if (to != null) {
-				found.add(to);
+				found.targets.computeIfAbsent(call.at(), a -> new TreeMap<>())
+						.merge(to, switched, Switch::or);
+			}
+			else if (switched != null) {
+				found.switches.merge(call.at(), switched, Switch::or);
 			}
 		}
-		return found;
 	}
 
-	/** Where the last command of {@code line} jumps, if nothing unknown decides it. */
+	/**
+	 * Where the last command of {@code line} jumps, if nothing unknown decides it. Otherwise null,
+	 * and {@link #switched} tells what the command does to the banks before it comes back.
+	 */
 	private Address targetOf(List<Command> path) {
 		List<Command> line = path;
 		while (true) {
 			Address found = null;
 			int agree = 0;
 			int stuck = 0;
+			boolean back = false;
+			switched = null;
 			for (junk = 0; junk < RUNS; junk++) {
-				Object end = run(line.get(0).at(), line.size());
+				Object end = run(line);
+				if (end == End.NOTHING && switched != null) {
+					back = true; // the other runs tell whether it is always the same bank
+					continue;
+				}
 				if (end == End.NOTHING || (found != null && end instanceof Address &&
 					!found.equals(end))) {
+					switched = null;
 					return null;
 				}
 				if (end instanceof Address to) {
@@ -235,9 +275,13 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 					stuck = Math.max(stuck, fetched);
 				}
 			}
+			if (back) {
+				return null;
+			}
 			if (agree >= MIN_AGREE) {
 				return found;
 			}
+			switched = null;
 			if (stuck == 0) {
 				return null;
 			}
@@ -247,11 +291,13 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	}
 
 	/**
-	 * Runs {@code count} commands from {@code at}.
+	 * Runs the commands of {@code line}.
 	 *
 	 * @return the address in another bank that the last of them jumps to, or an {@link End}
 	 */
-	private Object run(Address at, int count) {
+	private Object run(List<Command> line) {
+		int count = line.size();
+		Address at = line.get(0).at();
 		Map<Long, Integer> cells = StreamWalker.cellsAt(walker, interpreter, at);
 		if (cells == null) {
 			return End.LOST;
@@ -278,6 +324,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		for (int n = 0; n < MAX_STEPS; n++) {
 			int pc = cpu.pc();
 			if (fetches.contains(pc) && ++fetched > count) {
+				noteSwitch(isAfter(line.get(count - 1)));
 				return End.NOTHING;
 			}
 			Address here = view.locate(pc);
@@ -288,6 +335,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 			if (fetched == count && from != null && !block.equals(from) &&
 				banks.resolveFixed(here) == null &&
 				here.equals(banks.resolveUnder(view.state(), here))) {
+				noteSwitch(true);
 				return here;
 			}
 			from = block;
@@ -295,7 +343,31 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 				return End.LOST;
 			}
 		}
+		noteSwitch(false);
 		return fetched < count ? End.LOST : End.NOTHING;
+	}
+
+	/** Adds what this run has done to the banks; their state counts only if {@code sure}. */
+	private void noteSwitch(boolean sure) {
+		BankState fixed = banks.fixedState();
+		BankState now = view.state();
+		int touched = now.knownMask() & ~(fixed.knownMask() & ~(fixed.bits() ^ now.bits()));
+		if (touched != 0) {
+			switched = new Switch(touched, sure ? now.restrictedTo(touched) : BankState.unknown())
+					.or(switched);
+		}
+	}
+
+	/** Whether the interpreter is about to fetch what follows {@code c}, not another stream. */
+	private boolean isAfter(Command c) {
+		Address next = streams.resolve(c.at().getAddressSpace(), c.at().getOffset() + c.length());
+		Map<Long, Integer> cells =
+			next == null ? null : StreamWalker.cellsAt(walker, interpreter, next);
+		return cells != null && cells.entrySet()
+				.stream()
+				.allMatch(e -> e.getValue() == (e.getKey() == StreamWalker.register(walker.index)
+						? cpu.y()
+						: peek((int) (e.getKey() & 0xffff))));
 	}
 
 	/**

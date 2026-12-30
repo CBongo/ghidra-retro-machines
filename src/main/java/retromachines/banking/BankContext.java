@@ -642,6 +642,17 @@ public final class BankContext {
 	}
 
 	/**
+	 * What {@code state} becomes when the bytes at {@code at} are mapped (bead grm-m36q.12).
+	 *
+	 * @param at an address, in a bank's overlay or not
+	 * @param state the state to begin with
+	 * @return the state with the bank of {@code at} in it; {@code state} when it is in no overlay
+	 */
+	public BankState withMapped(Address at, BankState state) {
+		return BankDataflowEngine.clampToResidence(at, state, board, new HashMap<>());
+	}
+
+	/**
 	 * The bank state after a program writes {@code value} to {@code offset} (bead grm-m36q.11), for
 	 * a caller that runs the code and knows both. Only registers that take a whole field in one
 	 * write are covered ({@link BankSwitchStrategy#depositWrittenByte}).

@@ -17,10 +17,12 @@ package retromachines.dispatch;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +56,10 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	private static final String SWITCH = "a5 30 8d 15 51 4c 00 a0";
 
 	private ProgramBuilder builder;
+	/** The rest of the memory: address and bytes, alternately. */
+	private String[] more = {};
+	/** Which of them to disassemble. */
+	private String codeAt;
 	private String opcode0 = "e6 08 4c 00 80";
 	private Object savedMap;
 	private boolean savedHasSearched;
@@ -110,6 +116,16 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("0x9000", "20 00 87", true);
 		builder.setBytes("0x9003", stream, false);
 		builder.setBytes("0x9200", nativeRoutine, true);
+		if (more.length > 0) {
+			builder.createOverlayMemory("WC000_B7", "0xc000", 0x2000);
+			builder.createOverlayMemory("WC000_B8", "0xc000", 0x2000);
+			// switches the window at C000, and the one at A000, and comes back
+			builder.setBytes("0x9210", "a5 30 8d 16 51 60", true);
+			builder.setBytes("0x9220", "a5 30 8d 15 51 60", true);
+		}
+		for (int i = 0; i < more.length; i += 2) {
+			builder.setBytes(more[i], more[i + 1], more[i].equals(codeAt));
+		}
 		Program program = builder.getProgram();
 		inTx(program, "describe import", () -> {
 			program.setExecutableFormat(NesRomLoader.NAME);
@@ -171,6 +187,72 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	public void aJumpThatDependsOnUnknownMemoryIsLeftAlone() throws Exception {
 		create("a5 31 29 01 f0 01 60 " + SWITCH, "03 85 01 00 92 02 02 90");
 		assertEquals("call_native_01 9200; native call", comment("0x9005"));
+	}
+
+	/** A routine in bank 5 calls C000. The banks of both windows are set before it is called. */
+	private static final String[] CALLS_C000 = {
+		"WA000_B5::a000", "20 00 87 01 00 c0 02 03 a0",
+		"WC000_B7::c000", "20 00 87 00 02 03 c0",
+		"WC000_B8::c000", "a9 01 60" };
+
+	/** Romance of the Three Kingdoms II, bank 2 A000: 96E5 is in the bank of the caller. */
+	@Test
+	public void theCallersKnowTheBankOfTheOtherWindow() throws Exception {
+		more = CALLS_C000;
+		create(SWITCH, "03 87 01 10 92 03 85 01 00 92 02 0a 90");
+		assertEquals("call_native_01 WC000_B7::c000; native call, in the bank its callers have " +
+			"there", comment("WA000_B5::a003"));
+		assertNotNull(builder.getProgram()
+				.getFunctionManager()
+				.getFunctionAt(builder.addr("WC000_B7::c000")));
+	}
+
+	@Test
+	public void callersWithDifferentBanksSettleNothing() throws Exception {
+		more = CALLS_C000;
+		create(SWITCH, "03 87 01 10 92 03 85 01 00 92" +
+			" 03 88 01 10 92 03 85 01 00 92 02 14 90");
+		assertEquals("call_native_01 c000; native call", comment("WA000_B5::a003"));
+	}
+
+	/** The routine at A000 of bank 5 is also called by machine code, whose banks nobody knows. */
+	@Test
+	public void anUnknownCallerIsSaidWhenTheRoutineLooksRight() throws Exception {
+		more = Arrays.copyOf(CALLS_C000, CALLS_C000.length + 2);
+		more[CALLS_C000.length] = "WA000_B5::a100";
+		more[CALLS_C000.length + 1] = "20 00 a0 60";
+		codeAt = "WA000_B5::a100";
+		create(SWITCH, "03 87 01 10 92 03 85 01 00 92 02 0a 90");
+		assertEquals("call_native_01 WC000_B7::c000; native call, in the bank its known callers " +
+			"have there", comment("WA000_B5::a003"));
+	}
+
+	@Test
+	public void anUnknownCallerCountsWhenTheRoutineIsOrdinaryCode() throws Exception {
+		more = Arrays.copyOf(CALLS_C000, CALLS_C000.length + 2);
+		more[CALLS_C000.length] = "WA000_B5::a100";
+		more[CALLS_C000.length + 1] = "20 00 a0 60";
+		codeAt = "WA000_B5::a100";
+		create(SWITCH, "03 88 01 10 92 03 85 01 00 92 02 0a 90");
+		assertEquals("call_native_01 c000; native call", comment("WA000_B5::a003"));
+	}
+
+	/** Romance of the Three Kingdoms II, bank 15 9FFE: the stream goes on in bank 16. */
+	@Test
+	public void aStreamGoesOnInTheBankThatItHasSwitchedIn() throws Exception {
+		more = new String[] { "WA000_B5::a010", "00 02 10 a0" };
+		create(SWITCH, "03 85 01 20 92 02 10 a0");
+		assertEquals("goto_02 WA000_B5::a010", comment("0x9008"));
+		assertEquals("add_00; $08 += 1", comment("WA000_B5::a010"));
+	}
+
+	@Test
+	public void aStreamStopsWhereTheBankIsNotKnown() throws Exception {
+		more = new String[] { "WA000_B5::a010", "00 02 10 a0" };
+		create(SWITCH, "02 10 a0");
+		assertEquals("goto_02 a010; goes on in another window, bank not known",
+			comment("0x9003"));
+		assertNull(comment("0xa010"));
 	}
 
 	/** Switching without going there is an ordinary bank switch. */

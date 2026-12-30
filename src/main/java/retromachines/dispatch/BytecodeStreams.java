@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
@@ -31,6 +32,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressOutOfBoundsException;
+import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSpace;
 import ghidra.program.model.data.Undefined;
 import ghidra.program.model.listing.Data;
@@ -46,6 +49,8 @@ import ghidra.util.task.TaskMonitor;
 
 import retromachines.banking.BankContext;
 import retromachines.descriptor.DescriptorHints.StatedStreams;
+import retromachines.dispatch.BytecodeBanks.Outcome;
+import retromachines.dispatch.BytecodeBanks.Settled;
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeOpcode.EndKind;
 import retromachines.dispatch.BytecodeOpcode.LengthKind;
@@ -73,6 +78,8 @@ final class BytecodeStreams {
 	/** An inline stream starts at most this far after the call. */
 	private static final int INLINE = 16;
 	private static final int MAX_COMMANDS = 200_000;
+	private static final int JSR = 0x20;
+	private static final int JMP = 0x4c;
 
 	/**
 	 * One command of a stream.
@@ -111,8 +118,17 @@ final class BytecodeStreams {
 	final SortedMap<Address, Address> records = new TreeMap<>();
 	/** Where a stream could not be followed further, and why. */
 	final SortedMap<Address, String> stops = new TreeMap<>();
+	/** The routines that only call the interpreter, by the call: where the stream starts. */
+	final SortedMap<Address, Address> stubs = new TreeMap<>();
 	/** The commands that switch a bank and jump into it, with the addresses they jump to. */
-	final SortedMap<Address, SortedSet<Address>> farCalls = new TreeMap<>();
+	final SortedMap<Address, SortedMap<Address, BytecodeFarCalls.Switch>> farCalls =
+		new TreeMap<>();
+	/** The native calls that switch a bank and come back. */
+	final Map<Address, BytecodeFarCalls.Switch> bankSwitches = new HashMap<>();
+	/** The commands after which the stream goes on in another banked window: the offsets there. */
+	final SortedMap<Address, SortedSet<Long>> crossings = new TreeMap<>();
+	/** What only the callers know: the banks of other windows. */
+	private Outcome settled = Outcome.NOTHING;
 	/** The cell that each opcode with a table of cases goes by, by opcode. */
 	final SortedMap<Integer, Integer> switches = new TreeMap<>();
 	private final Set<Address> followed = new HashSet<>();
@@ -143,21 +159,42 @@ final class BytecodeStreams {
 	 * Bytes that are code by now are left alone, so code decoded from the streams themselves has
 	 * to be gone.
 	 *
-	 * @return the commands that are new
+	 * @return the commands that are new, and those whose native call now leads elsewhere
 	 * @throws CancelledException if the monitor is cancelled
 	 */
 	Collection<Command> follow() throws CancelledException {
 		Set<Address> old = Set.copyOf(commands.keySet());
+		Outcome before = settled;
 		Deque<Address> work = new ArrayDeque<>(starts.keySet());
 		work.removeIf(a -> !followed.add(a));
-		while (!work.isEmpty() && commands.size() < MAX_COMMANDS) {
-			monitor.checkCancelled();
-			follow(work.remove(), work);
+		do {
+			Set<Address> done = Set.copyOf(commands.keySet());
+			while (!work.isEmpty() && commands.size() < MAX_COMMANDS) {
+				monitor.checkCancelled();
+				follow(work.remove(), work);
+			}
+			List<Command> fresh =
+				commands.values().stream().filter(c -> !done.contains(c.at())).toList();
+			BytecodeFarCalls.Found found =
+				BytecodeFarCalls.find(program, interpreter, this, fresh, monitor);
+			farCalls.putAll(found.targets());
+			bankSwitches.putAll(found.switches());
+			if (banks != null) {
+				settled = BytecodeBanks.settle(program, this, banks, monitor);
+			}
+			settled.ahead().values().forEach(work::addAll);
+			work.removeIf(a -> commands.containsKey(a) || stops.containsKey(a));
 		}
-		List<Command> fresh =
-			commands.values().stream().filter(c -> !old.contains(c.at())).toList();
-		farCalls.putAll(BytecodeFarCalls.find(program, interpreter, this, fresh, monitor));
-		return fresh;
+		while (!work.isEmpty() && commands.size() < MAX_COMMANDS);
+		return commands.values()
+				.stream()
+				.filter(c -> !old.contains(c.at()) ||
+					!Objects.equals(before.ahead().get(c.at()), ahead(c)) || c.words()
+							.stream()
+							.map(w -> wordAt(c, w))
+							.anyMatch(a -> !Objects.equals(before.calls().get(a),
+								settled.calls().get(a))))
+				.toList();
 	}
 
 	/**
@@ -198,6 +235,7 @@ final class BytecodeStreams {
 					if (start != null) {
 						starts.putIfAbsent(start, new Start(start, null, null));
 						inlineEntries.add(entry);
+						stubs.putIfAbsent(call, start);
 					}
 				}
 			}
@@ -275,13 +313,66 @@ final class BytecodeStreams {
 	 * The native routine a word of a command leads to, or null if that is not certain (bead
 	 * grm-m36q.6). While a stream runs, the bank it is in and the bank of the interpreter are both
 	 * mapped. In any other banked window the word is an address in a bank nobody has settled,
-	 * unless the game descriptor says that the window's bank never changes.
+	 * unless the game descriptor says that the window's bank never changes, or the callers of the
+	 * stream do ({@link BytecodeBanks}).
 	 *
 	 * @param c the command
 	 * @param w one of its words
 	 * @return the routine's address, perhaps not disassembled yet
 	 */
 	Address nativeTarget(Command c, Word w) {
+		Settled s = settled(c, w);
+		return s != null ? s.to() : certainTarget(c, w);
+	}
+
+	/** {@return where a word leads whose bank only the callers know, or null} */
+	Settled settled(Command c, Word w) {
+		return settled.calls().get(wordAt(c, w));
+	}
+
+	/** {@return where the stream goes on in another window after {@code c}, or null} */
+	SortedSet<Address> ahead(Command c) {
+		return settled.ahead().get(c.at());
+	}
+
+	/** {@return where a word of a command leads that is a stream address, or null} */
+	Address streamTarget(Command c, Word w) {
+		SortedSet<Long> crossed = crossings.get(c.at());
+		if (crossed == null || !crossed.contains(w.value())) {
+			return resolve(c.at().getAddressSpace(), w.value());
+		}
+		return ahead(c) == null ? null
+				: ahead(c).stream()
+						.filter(a -> a.getOffset() == w.value())
+						.findFirst()
+						.orElse(null);
+	}
+
+	/**
+	 * The address at {@code offset} when the stream goes on there from {@code at}. In another
+	 * banked window it depends on the bank there: then null, and {@link #crossings} has the offset.
+	 */
+	private Address onward(Address at, long offset) {
+		Address to = resolve(at.getAddressSpace(), offset);
+		MemoryBlock block = to == null ? null : program.getMemory().getBlock(to);
+		if (block == null || block.contains(at) ||
+			!SplitDispatchTableAnalyzer.isBanked(program, block)) {
+			return to;
+		}
+		Address fixed = banks == null ? null : banks.resolveFixed(to);
+		if (fixed == null) {
+			crossings.computeIfAbsent(at, a -> new TreeSet<>()).add(offset);
+		}
+		return fixed;
+	}
+
+	/** {@return where a word of a command is} */
+	static Address wordAt(Command c, Word w) {
+		return c.at().add(Math.min(w.lo(), w.hi()));
+	}
+
+	/** {@link #nativeTarget}, without asking the callers. */
+	Address certainTarget(Command c, Word w) {
 		if (w.use() != Operand.NATIVE) {
 			return null;
 		}
@@ -295,6 +386,33 @@ final class BytecodeStreams {
 			return to;
 		}
 		return banks == null ? null : banks.resolveFixed(to);
+	}
+
+	/**
+	 * The instructions of a routine that only calls the interpreter, perhaps after a jump, or null
+	 * for any other. The stream follows the call.
+	 *
+	 * @param routine its first byte, perhaps not disassembled yet
+	 */
+	AddressSet stubAt(Address routine) {
+		AddressSet stub = new AddressSet();
+		Address at = routine;
+		for (int n = 0; n < 2 && at != null; n++) {
+			try {
+				int opcode = program.getMemory().getByte(at) & 0xff;
+				int target = program.getMemory().getShort(at.add(1)) & 0xffff;
+				stub.add(at, at.add(2));
+				if (opcode == JSR) {
+					return inlineEntries.stream().anyMatch(e -> e.getOffset() == target) ? stub
+							: null;
+				}
+				at = opcode == JMP ? resolve(at.getAddressSpace(), target) : null;
+			}
+			catch (MemoryAccessException | AddressOutOfBoundsException e) {
+				return null; // at the end of the loaded bytes
+			}
+		}
+		return null;
 	}
 
 	// ---------------------------------------------------------------- commands
@@ -325,7 +443,7 @@ final class BytecodeStreams {
 			}
 			commands.put(at, c);
 			work.addAll(c.jumps());
-			at = c.last() ? null : resolve(at.getAddressSpace(), at.getOffset() + c.length());
+			at = c.last() ? null : onward(at, at.getOffset() + c.length());
 		}
 	}
 
@@ -402,7 +520,7 @@ final class BytecodeStreams {
 				stops.put(at, "opcode " + String.format("%02x", number) + " goes on inside itself");
 				return null;
 			}
-			Address target = resolve(at.getAddressSpace(), next);
+			Address target = next == after ? null : onward(at, next);
 			if (next != after && next != at.getOffset() && target != null) {
 				to.add(target);
 			}
@@ -428,7 +546,7 @@ final class BytecodeStreams {
 		Address after = resolve(at.getAddressSpace(), at.getOffset() + table.length());
 		SortedSet<Address> to = new TreeSet<>();
 		for (Word w : table.words()) {
-			Address target = resolve(at.getAddressSpace(), w.value());
+			Address target = onward(at, w.value());
 			if (target != null && !target.equals(at)) {
 				to.add(target);
 			}
