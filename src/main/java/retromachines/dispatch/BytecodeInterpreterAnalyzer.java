@@ -91,6 +91,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		int found = 0;
 		int commands = 0;
 		int routines = 0;
+		List<InterpreterState.Known> known = new ArrayList<>();
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
@@ -105,6 +106,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			if (i.isInterpreter()) {
 				found++;
 				OpcodeMeanings.Result meanings = OpcodeMeanings.of(program, i, monitor);
+				known.add(new InterpreterState.Known(i, meanings));
 				CellNames names = new CellNames(program, meanings.words());
 				String said = meanings.stack() == null ? text
 						: text.replace(LAST, "; stack pointer " + names.cell(meanings.stack().n(),
@@ -140,6 +142,13 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				commands += streams.commands.size();
 			}
 		}
+		for (InterpreterState state : InterpreterState.of(program, known, monitor)) {
+			InterpreterStateWriter writer = new InterpreterStateWriter(program, state, known);
+			writer.write(this, log);
+			if (TRACE.contains(state.owner().jump())) {
+				trace(program, state, writer, known);
+			}
+		}
 		if (found > 0) {
 			AnalyzerLog.info(this, "found " + found + " bytecode interpreter(s), " + commands +
 				" command(s) in their streams, " + routines + " new native routine(s)");
@@ -156,6 +165,24 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			c -> System.out.println("INTERP-CMD " + who + c.at() + " " + writer.text(c)));
 		streams.stops.forEach(
 			(at, why) -> System.out.println("INTERP-STOP " + who + at + " " + why));
+	}
+
+	private static void trace(Program program, InterpreterState state,
+			InterpreterStateWriter writer, List<InterpreterState.Known> known) {
+		String who = "INTERP-STATE " + state.owner().jump() + " " + state.owner().table() + " ";
+		if (state.hasVoices()) {
+			System.out.println(who + writer.describe());
+		}
+		state.fields().values().forEach(f -> trace(program, state, who + "field ", f, known));
+		state.cells().values().forEach(f -> trace(program, state, who + "cell ", f, known));
+	}
+
+	private static void trace(Program program, InterpreterState state, String who,
+			InterpreterState.Field f, List<InterpreterState.Known> known) {
+		System.out.println(who + String.format("%02x ", f.at()) + f.size() + " " +
+			InterpreterState.nameOf(f) + " W " +
+			state.users(program, f.writes(), known) + " R " +
+			state.users(program, f.reads(), known));
 	}
 
 	private static void traceMeaning(Interpreter i, BytecodeOpcode o, OpcodeMeaning m,

@@ -270,6 +270,32 @@ public class GameCompilerTest {
 			v + "[{ opcode: 1, length: 2, operands: [{ offset: 2, name: x }] }] }\n", "'offset:'");
 	}
 
+	/** grm-m36q.5: the state of a voice. */
+	@Test
+	public void theVoiceOfAnInterpreterIsCarried() throws Exception {
+		String v = validYaml() + "interpreters:\n  - { table: 1, provenance: p, voice: ";
+		JsonObject voice = compile("voice", v + "{ start: 0x500, size: 0x1F, count: 4, fields: " +
+			"[{ offset: 7, name: pitch, size: 2 }, { offset: 9, name: tempo }] } }\n")
+						.getAsJsonArray("interpreters")
+						.get(0)
+						.getAsJsonObject()
+						.getAsJsonObject("voice");
+		assertEquals(0x500, voice.get("start").getAsInt());
+		assertEquals(0x1f, voice.get("size").getAsInt());
+		assertEquals(4, voice.get("count").getAsInt());
+		JsonObject field = voice.getAsJsonArray("fields").get(0).getAsJsonObject();
+		assertEquals(7, field.get("offset").getAsInt());
+		assertEquals("pitch", field.get("name").getAsString());
+		assertEquals(2, field.get("size").getAsInt());
+		expectError("vempty", v + "{} }\n", "non-empty mapping");
+		expectError("vkey", v + "{ length: 3 } }\n", "unknown key");
+		expectError("vsize", v + "{ fields: [{ offset: 1, name: a, size: 3 }] } }\n", "'size:'");
+		expectError("vover", v + "{ fields: [{ offset: 1, name: a, size: 2 }, " +
+			"{ offset: 2, name: b }] } }\n", "overlaps another");
+		expectError("vname", v + "{ fields: [{ offset: 1, name: a }, { offset: 2, name: a }] } }\n",
+			"used twice");
+	}
+
 	@Test
 	public void emptyFixedAfterInitIsRejected() throws Exception {
 		expectError("fixedempty", validYaml().replace("initial_state: { prg_mode: 1 }",

@@ -743,9 +743,29 @@ public final class DescriptorHints {
 	 * @param opcodes what is stated, by opcode
 	 * @param other the name of a stream byte that does not go through the table, or null
 	 * @param streams where streams start
+	 * @param voice the state it keeps for each voice, or null
 	 */
 	public record StatedInterpreter(long table, String block, String name,
-			Map<Integer, StatedOpcode> opcodes, String other, List<StatedStreams> streams) {}
+			Map<Integer, StatedOpcode> opcodes, String other, List<StatedStreams> streams,
+			StatedVoice voice) {}
+
+	/**
+	 * The state that an interpreter keeps for each voice or object.
+	 *
+	 * @param start the address of the first voice's block, or -1
+	 * @param size the size of a block, or 0
+	 * @param count the number of voices, or 0
+	 * @param fields the fields, by offset in a block or, for arrays, by address
+	 */
+	public record StatedVoice(int start, int size, int count, Map<Integer, StatedField> fields) {}
+
+	/**
+	 * A field of that state.
+	 *
+	 * @param name its name
+	 * @param size 1 or 2 bytes, or 0 when that is not stated
+	 */
+	public record StatedField(String name, int size) {}
 
 	/**
 	 * Where one stream starts, or a table of words that lead to several.
@@ -836,7 +856,7 @@ public final class DescriptorHints {
 				}
 				out.add(new StatedInterpreter(o.get("table").getAsLong(), stringOrNull(o, "block"),
 					stringOrNull(o, "name"), opcodes, stringOrNull(o, "other"),
-					streams(o.getAsJsonArray("streams"))));
+					streams(o.getAsJsonArray("streams")), voice(o.getAsJsonObject("voice"))));
 			}
 		}
 		catch (RuntimeException e) {
@@ -845,6 +865,26 @@ public final class DescriptorHints {
 			return new java.util.ArrayList<>();
 		}
 		return out;
+	}
+
+	private static StatedVoice voice(JsonObject in) {
+		if (in == null) {
+			return null;
+		}
+		Map<Integer, StatedField> fields = new java.util.TreeMap<>();
+		if (in.has("fields")) {
+			for (JsonElement field : in.getAsJsonArray("fields")) {
+				JsonObject f = field.getAsJsonObject();
+				fields.put(f.get("offset").getAsInt(),
+					new StatedField(f.get("name").getAsString(), intOr(f, "size", 0)));
+			}
+		}
+		return new StatedVoice(intOr(in, "start", -1), intOr(in, "size", 0),
+			intOr(in, "count", 0), fields);
+	}
+
+	private static int intOr(JsonObject o, String key, int otherwise) {
+		return o.has(key) ? o.get(key).getAsInt() : otherwise;
 	}
 
 	private static List<StatedStreams> streams(JsonArray in) {

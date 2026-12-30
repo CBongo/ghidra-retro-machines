@@ -47,7 +47,7 @@ final class InterpreterHintCompiler {
 			Map<String, Object> e = new LinkedHashMap<>();
 			String ctx = "interpreters item";
 			keys(in, ctx, "table", "block", "name", "opcodes", "other", "streams",
-				"provenance");
+				"voice", "provenance");
 			long table = number(in, "table", ctx, 0, 0xFFFFFF);
 			ctx += " (table " + table + ")";
 			e.put("table", table);
@@ -65,10 +65,60 @@ final class InterpreterHintCompiler {
 			if (in.containsKey("streams")) {
 				e.put("streams", streams(in.get("streams"), ctx));
 			}
+			if (in.containsKey("voice")) {
+				e.put("voice", voice(in.get("voice"), ctx + ": 'voice:'"));
+			}
 			text(in, "provenance", ctx, e, true);
 			out.add(e);
 		}
 		return out;
+	}
+
+	private static Map<String, Object> voice(Object obj, String ctx) {
+		if (!(obj instanceof Map<?, ?> in) || in.isEmpty()) {
+			throw new IllegalArgumentException(ctx + " must be a non-empty mapping");
+		}
+		keys(in, ctx, "start", "size", "count", "fields");
+		Map<String, Object> e = new LinkedHashMap<>();
+		if (in.containsKey("start")) {
+			e.put("start", number(in, "start", ctx, 0, 0xFFFF));
+		}
+		if (in.containsKey("size")) {
+			e.put("size", number(in, "size", ctx, 1, 0x100));
+		}
+		if (in.containsKey("count")) {
+			e.put("count", number(in, "count", ctx, 1, 0x100));
+		}
+		if (in.containsKey("fields")) {
+			List<Map<String, Object>> fields = new ArrayList<>();
+			Set<Long> used = new LinkedHashSet<>();
+			Set<String> names = new LinkedHashSet<>();
+			for (Map<?, ?> f : maps(in.get("fields"), ctx + ": 'fields:'")) {
+				keys(f, ctx + ": field", "offset", "name", "size");
+				Map<String, Object> field = new LinkedHashMap<>();
+				long offset = number(f, "offset", ctx, 0, 0xFFFF);
+				field.put("offset", offset);
+				text(f, "name", ctx + ": field " + offset, field, true);
+				long size = 1;
+				if (f.containsKey("size")) {
+					size = number(f, "size", ctx + ": field " + offset, 1, 2);
+					field.put("size", size);
+				}
+				for (long n = offset; n < offset + size; n++) {
+					if (!used.add(n)) {
+						throw new IllegalArgumentException(
+							ctx + ": field " + offset + " overlaps another");
+					}
+				}
+				if (!names.add((String) field.get("name"))) {
+					throw new IllegalArgumentException(
+						ctx + ": the name of field " + offset + " is used twice");
+				}
+				fields.add(field);
+			}
+			e.put("fields", fields);
+		}
+		return e;
 	}
 
 	private static List<Map<String, Object>> streams(Object obj, String outer) {

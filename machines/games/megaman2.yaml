@@ -73,4 +73,14 @@ interpreters:
           - { offset: 3, name: sq2 }
           - { offset: 5, name: tri }
           - { offset: 7, name: noise }
+    # The analysis finds where the four blocks are; these are the names in mm2work.txt.
+    voice:
+      fields:
+        - { offset: 0x00, name: stream, size: 2 }
+        - { offset: 0x02, name: duration, size: 2 }
+        - { offset: 0x05, name: repeat_count }
+        - { offset: 0x07, name: pitch_table, size: 2 }
+        - { offset: 0x0A, name: pitch, size: 2 }
+        - { offset: 0x1A, name: pitch_offset, size: 2 }
+        - { offset: 0x1C, name: reg3_shadow }
     provenance: "owner's mm2mid.pl and mm2work.txt (game-music-extraction), read 2026-12-28"

@@ -222,6 +222,16 @@ Blocked on judgment, not effort.
 
 ---
 
+- [ ] **Do the generated interpreter documents read well?** (`grm-m36q.2` P3, asked 2026-12-30). The
+  script `DocumentInterpreter.java` writes Markdown about each bytecode interpreter in a program. Your
+  review of one script language and one music driver is what the bead waits for. Copies made that day are
+  in `build/interpreter-docs/` (not in git): `rtk2.md`, `megaman2.md`, `ff6.md`. To make one yourself,
+  run it on an analyzed program from Tools > Retro Machines > Document Interpreter. Need:
+  1. What is missing, wrong or in the way? For example, rtk2 lists all 1,099 stream starts.
+  2. Is one section per opcode wanted after the summary table, or only for those not worked out?
+  - **Why it matters:** the content is settled by tests, but not whether it helps someone who documents
+    a game.
+
 ## 5. Upstream (needs your GitHub identity)
 
 Agents can't file these — they need an account and CLA agreement.

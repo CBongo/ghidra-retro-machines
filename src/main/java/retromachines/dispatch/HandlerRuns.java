@@ -340,6 +340,11 @@ final class HandlerRuns implements Nmos6502.Bus {
 		return out;
 	}
 
+	/** {@return the cells that hold the index register while a handler uses it} */
+	Set<Integer> indexCells() {
+		return savedIndex;
+	}
+
 	/** {@return whether the interpreter keeps the state of several streams, by the X register} */
 	boolean isIndexed() {
 		return indexed;

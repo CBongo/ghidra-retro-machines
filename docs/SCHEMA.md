@@ -1635,6 +1635,13 @@ interpreters:
           - { offset: 3, name: sq2 }
       - start: 0xB000      # one stream
         name: title
+    voice:                 # optional; the state of one voice, or of one object that runs a script
+      start: 0x0500        # optional; the first voice's block
+      size: 0x1F           # optional, 1..256; the size of a block
+      count: 4             # optional, 1..256; how many voices
+      fields:              # optional; offset in the block, or for arrays the first voice's address
+        - { offset: 0x05, name: repeat_count }
+        - { offset: 0x07, name: pitch_table, size: 2 }   # size: 1 or 2 bytes
     provenance: "owner hand RE ..."
 ```
 
@@ -1657,6 +1664,20 @@ comment at that place says why. State the length of an opcode to get past it. A 
 addresses is part of the command, needs no statement (bead `grm-m36q.9`): the handler is run with one value
 after the other to see which address each takes. That works when the value is one or two adjacent bytes of
 memory and the handler checks it against a limit.
+
+**State** (bead `grm-m36q.5`). The memory that a music driver keeps for each voice becomes a data type under
+`/Bytecode state`. No statement is needed for that; `voice:` gives names, and what the analysis does not find.
+There are two layouts. When a pointer leads to the voice's block, there is one structure, `<interpreter>_voice`,
+with an array of it over the blocks and its type on the pointer, so the decompiler shows
+`music_voice_ptr->tempo`. When a register holds the voice, each field is an array, and so are the types. A field
+that an opcode sets to one operand gets that operand's name, if no other field would; `field_0e` means that
+nothing is known but its place, and its comment says which opcodes and routines use it. Memory that already has
+a data type, and a structure you have edited, stay as they are.
+
+**Documentation** (bead `grm-m36q.2`). `DocumentInterpreter.java` writes all of this as Markdown: how the stream
+is read, a table of the opcodes with their use counts, the state, the streams, the native routines, and each
+opcode by itself. Names stated here appear in it, so run it again after adding some. When the analysis does not
+report an interpreter, give the script an address in the routine that jumps to the handlers.
 
 **Native routines** (bead `grm-m36q.6`). A routine that a stream calls becomes a function, and a stream that
 starts there is followed in turn. That needs the routine's bank: it is certain in the stream's own bank, in

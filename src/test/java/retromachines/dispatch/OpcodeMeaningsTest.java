@@ -23,7 +23,10 @@ import java.util.List;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import ghidra.app.util.importer.MessageLog;
 import ghidra.program.database.ProgramBuilder;
+import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.SourceType;
@@ -225,6 +228,23 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		r.opcodes().values().forEach(m -> does.add(m.text(cells) + m.gapText()));
 		assertEquals(List.of("byte[X + 0x300] = byte[X + 0x300] + arg1",
 			"byte[X + 0x310] = arg2; $50 = arg1", "$5b = $5b & ~$8d", "goto $00 + arg1_2"), does);
+	}
+
+	/** grm-m36q.5: each field of a channel is an array, and all are equally far apart. */
+	@Test
+	public void theStateOfASoundDriverIsArrays() throws Exception {
+		// MOV $0320+X,A / MOV $0330+X,A / RET
+		ProgramBuilder builder = soundDriver(TWO_OPERANDS, "d5 20 03 d5 30 03 6f");
+		Program program = builder.getProgram();
+		builder.setWrite(program.getMemory().getBlock(builder.addr("0x0")), true);
+		inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
+			new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+		for (String at : List.of("0x02", "0x300", "0x310", "0x320", "0x330")) {
+			Data d = program.getListing().getDefinedDataAt(builder.addr(at));
+			assertNotNull(at, d);
+			assertEquals(at, 8, d.getNumComponents());
+			assertEquals(at, 16, d.getLength());
+		}
 	}
 
 	@BeforeClass

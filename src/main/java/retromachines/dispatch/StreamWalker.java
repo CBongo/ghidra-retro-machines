@@ -140,6 +140,11 @@ final class StreamWalker {
 			fixed = new FixedBytes(program);
 		}
 
+		/** {@return the registers that hold 0 all the time} */
+		List<Register> zeros() {
+			return zeros;
+		}
+
 		private void clear(State s) {
 			zeros.forEach(r -> s.cells.put(register(r), StreamValue.konst(0)));
 		}
