@@ -15,7 +15,9 @@ REALROM stack frames 0
 REALROM stack chain (none)
 REALROM stack end no valid return address at $01D0
 REALROM seed SPC_ENTRY 0861 fn=true op=DBNZ
-REALROM count instructions 979
-REALROM count functions 34
+REALROM count instructions 1172
+REALROM count functions 36
 REALROM count bookmarks.error 0
+REALROM interpreter 0b7c bytecode interpreter: table 0df3, stream pointer $30 indexed, 31 opcodes; goto: ef (grm-ljnv)
+REALROM interpreter handlers=31 partial=11
 === REALROM END ===

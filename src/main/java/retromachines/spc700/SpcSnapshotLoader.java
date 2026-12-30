@@ -319,6 +319,9 @@ public class SpcSnapshotLoader extends AbstractProgramWrapperLoader {
 			seedFrames(program, space, chain, log);
 		}
 		RetroAnalysisDefaults.apply(program, log, NAME);
+		SpcProgramMaterializer.turnOffReturnGuess(program);
+		log.appendMsg(NAME + ": the search for non-returning functions is off for this program " +
+			"(command handlers fall into other routines after a call; see grm-m36q.7)");
 	}
 
 	private MemoryBlock makeBlock(Program program, FileBytes fileBytes, AddressSpace space,

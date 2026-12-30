@@ -155,6 +155,7 @@ final class OpcodeVerbs {
 			case SHL -> "shl";
 			case SHR, SAR -> "shr";
 			case AND -> "and";
+			case CLEAR -> own ? "clear_bits" : "and_not";
 			case OR -> own && value.x().op() == Op.AND ? "set_bits" : "or";
 			case XOR -> "xor";
 			case NOT -> "not";

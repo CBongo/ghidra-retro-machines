@@ -99,12 +99,15 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 				lines.addAll(RealRomDumpSupport.spcPWriters(spc));   // grm-c9d.11
 			}
 			if (System.getenv("GRM_SPC_ERRORS") != null) {
-				// Diagnostic, off by default (grm-c9d.10): each Error bookmark's address and text.
-				var bi = spc.getBookmarkManager().getBookmarksIterator("Error");
-				while (bi.hasNext()) {
-					Bookmark b = bi.next();
-					lines.add("ERRORBM " + b.getAddress() + " " + b.getCategory() + ": " +
-						b.getComment());
+				// Diagnostic, off by default (grm-c9d.10): each Error bookmark's address and text,
+				// and those that analyzers leave, such as why a function is said not to return
+				for (String type : List.of("Error", "Analysis")) {
+					var bi = spc.getBookmarkManager().getBookmarksIterator(type);
+					while (bi.hasNext()) {
+						Bookmark b = bi.next();
+						lines.add(type.toUpperCase() + "BM " + b.getAddress() + " " +
+							b.getCategory() + ": " + b.getComment());
+					}
 				}
 			}
 		}
@@ -242,7 +245,8 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 			}
 			targets.sort(Long::compare);
 			long at = in.getMinAddress().getOffset();
-			if (isRet) {
+			// the last PUSH of a pushed target stands for the RET, when that is shared (grm-m36q.7)
+			if (isRet || mn.equals("PUSH")) {
 				if (!targets.isEmpty()) {
 					retSites.put(at, mn + " n=" + targets.size() + " " + hexList(targets));
 				}
@@ -284,6 +288,7 @@ public class SpcAnalysisRealRomDump extends GhidraScript {
 		for (var e : retSites.entrySet()) {
 			lines.add(String.format("REALROM spca retTrick %04x %s", e.getKey(), e.getValue()));
 		}
+		RealRomDumpSupport.interpreters(spc).forEach(l -> lines.add("REALROM spca " + l));
 	}
 
 	private static String hexList(List<Long> v) {

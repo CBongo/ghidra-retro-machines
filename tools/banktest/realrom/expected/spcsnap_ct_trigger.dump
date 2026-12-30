@@ -18,7 +18,9 @@ REALROM seed SPC_CALLEE_1 0377 fn=true op=BBS
 REALROM seed SPC_ENTRY 0412 fn=true op=BRA
 REALROM seed SPC_RET_1 02f2 fn=true op=CALL
 REALROM stack outermost 02f2 backward-flow=no
-REALROM count instructions 1753
-REALROM count functions 43
-REALROM count bookmarks.error 1
+REALROM count instructions 2671
+REALROM count functions 54
+REALROM count bookmarks.error 2
+REALROM interpreter 074a bytecode interpreter: table 153c, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fa (grm-ljnv)
+REALROM interpreter handlers=53 partial=31
 === REALROM END ===

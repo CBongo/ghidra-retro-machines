@@ -11,4 +11,6 @@ REALROM spca computed sites=1 withTargets=1
 REALROM spca computed 0d7d jump JMP n=9 0deb 0dec 0e0e 0e13 0e17 0e33 0f6b 0f92 0f9b
 REALROM spca retTrick sites=1
 REALROM spca retTrick 077f RET n=25 07b8 080f 081f 082f 0830 083f 085e 0871 0877 087e 0885 088c 08aa 08c0 08c6 08e7 08e8 090e 0917 09aa 09ab 09bd 09e7 0a12 0a1c
+REALROM spca interpreter 077f bytecode interpreter: table 077e, stream pointer $82 indexed, 28 opcodes; goto: f9 (grm-ljnv)
+REALROM spca interpreter handlers=25 partial=9
 === REALROM END ===

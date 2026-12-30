@@ -125,7 +125,7 @@ REALROM sample.opcode 885d opcode 05 of table W8000_B12::87c3: 2 bytes; operands
 REALROM sample.opcode 887a opcode 06 of table W8000_B12::87c3: probably 2 bytes; operands +1 byte does: return to the interpreter's caller not worked out: writes a block of memory; goes on at an address not worked out; changes $4015 in a way not worked out (grm-m36q.1)
 REALROM sample.opcode 888d opcode 07 of table W8000_B12::87c3: 3 bytes; operands +1 byte, +2 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
 REALROM sample.opcode 88c7 opcode 08 of table W8000_B12::87c3: probably 2 bytes; operands +1 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
-REALROM sample.opcode 8917 opcode 09 of table W8000_B12::87c3: reads 1 byte; load pointer does: goto $0d % $0d; return to the interpreter's caller not worked out: writes a block of memory; changes $00, $4015 in a way not worked out (grm-m36q.1)
+REALROM sample.opcode 8917 opcode 09 of table W8000_B12::87c3: reads 1 byte; load pointer does: return to the interpreter's caller not worked out: writes a block of memory; goes on at an address not worked out; changes $00, $4015 in a way not worked out (grm-m36q.1)
 REALROM sample.ref 8000 -> W8000_B12::8235 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B13::841f UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8003 -> W8000_B13::854d UNCONDITIONAL_JUMP primary=true

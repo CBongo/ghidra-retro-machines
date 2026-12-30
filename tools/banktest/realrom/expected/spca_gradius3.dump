@@ -3,10 +3,13 @@ REALROM program spca_gradius3.sfc
 REALROM sha256 93da752a0c76167d0907efa832367e5d14aab8e835b864f345c386071a9af718
 REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 4 entry 0400
-REALROM spca instructions 1221
-REALROM spca functions 37
+REALROM spca instructions 1443
+REALROM spca functions 38
 REALROM spca instructions.inNoFunction 0
 REALROM spca bookmarks.error 0
 REALROM spca computed sites=0 withTargets=0
-REALROM spca retTrick sites=0
+REALROM spca retTrick sites=1
+REALROM spca retTrick 0a60 PUSH n=26 0a9b 0b0d 0b35 0b55 0b6c 0b7c 0b8c 0b9b 0bed 0bf1 0bf2 0bf3 0bf7 0c03 0c06 0c0a 0c20 0c24 0c2d 0c46 0c4a 0c84 0c87 0c88 0cde 0cef
+REALROM spca interpreter 0a60 bytecode interpreter: table 0d3c, stream pointer $30 indexed, 31 opcodes; goto: ef (grm-ljnv)
+REALROM spca interpreter handlers=26 partial=8
 === REALROM END ===

@@ -67,6 +67,8 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		SHR(">>"),
 		SAR(">>"),
 		AND("&"),
+		/** {@code x} without the bits of {@code y}. */
+		CLEAR("& ~"),
 		OR("|"),
 		XOR("^"),
 		NOT("~"),
@@ -126,6 +128,7 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 				case SHR -> y >= 16 ? 0 : x >> y;
 				case SAR -> sx >> Math.min(y, 15) & 0xffff;
 				case AND -> x & y;
+				case CLEAR -> x & ~y;
 				case OR -> x | y;
 				case XOR -> x ^ y;
 				case EQ -> x == y ? 1 : 0;
@@ -334,6 +337,7 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 			case ADD -> y.op == Op.NUMBER && y.n >= 0xff00
 					? (x.op == Op.ADD ? x.text(names) : x.part(names)) + " - " + hex(0x10000 - y.n)
 					: sum(names);
+			case CLEAR -> x.part(names) + " & ~" + y.part(names);
 			default -> x.part(names) + " " + op.sign + (op.signed() ? "s " : " ") + y.part(names);
 		};
 	}

@@ -79,8 +79,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 
 	@Override
 	public boolean canAnalyze(Program program) {
-		String processor = program.getLanguage().getProcessor().toString();
-		return AnalyzerGates.is6502OrSpc700(program) && !"SPC700".equals(processor);
+		return AnalyzerGates.is6502OrSpc700(program);
 	}
 
 	@Override

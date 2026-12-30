@@ -29,6 +29,7 @@ import ghidra.program.model.lang.CompilerSpec;
 import ghidra.program.model.lang.Language;
 import ghidra.program.model.lang.LanguageID;
 import ghidra.program.model.listing.CommentType;
+import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.util.DefaultLanguageService;
@@ -58,7 +59,24 @@ public final class SpcProgramMaterializer {
 	private static final int SPACE = 0x10000;
 	private static final int IPL_ROM_START = 0xFFC0;
 
+	/** Ghidra's guess at functions that do not return; see {@link #turnOffReturnGuess}. */
+	private static final String STOCK_NO_RETURN = "Non-Returning Functions - Discovered";
+
 	private SpcProgramMaterializer() {
+	}
+
+	/**
+	 * Turns off Ghidra's search for non-returning functions, for this program only (bead
+	 * grm-m36q.7). Three calls that run on into the entry of another routine are its evidence. The
+	 * command handlers of sound drivers do that all the time: after fetching their operands they
+	 * fall into a routine that is also called. F-Zero lost the code after every call of the
+	 * routine that fetches a byte. The evidence is real, so clearing the flag does not last: the
+	 * same ruling as for the 65816 (grm-9nxj.39).
+	 *
+	 * @param program the SPC700 program
+	 */
+	public static void turnOffReturnGuess(Program program) {
+		program.getOptions(Program.ANALYSIS_PROPERTIES).setBoolean(STOCK_NO_RETURN, false);
 	}
 
 	/** The accumulated 64 KiB image: bytes, which bytes were written, and who wrote them. */
@@ -135,6 +153,7 @@ public final class SpcProgramMaterializer {
 		int tx = program.startTransaction("Create SPC700 upload image");
 		try {
 			populate(program, result, monitor);
+			turnOffReturnGuess(program);
 			ok = true;
 		}
 		finally {

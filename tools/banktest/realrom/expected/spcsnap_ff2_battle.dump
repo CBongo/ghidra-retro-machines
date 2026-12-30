@@ -18,7 +18,9 @@ REALROM seed SPC_CALLEE_1 10e9 fn=true op=MOV
 REALROM seed SPC_ENTRY 10ed fn=true op=RET
 REALROM seed SPC_RET_1 08aa fn=true op=MOV
 REALROM stack outermost 08aa backward-flow=no
-REALROM count instructions 1462
-REALROM count functions 18
+REALROM count instructions 1869
+REALROM count functions 22
 REALROM count bookmarks.error 0
+REALROM interpreter 0c7c bytecode interpreter: table 17ed, stream pointer $02 indexed, 46 opcodes; goto: f4 f5 (grm-ljnv)
+REALROM interpreter handlers=35 partial=22
 === REALROM END ===

@@ -243,7 +243,8 @@ final class InterpreterDetector {
 		for (Instruction instr : listing.getInstructions(true)) {
 			monitor.checkCancelled();
 			if (instr.getFlowType().isComputed() ||
-				(instr.getFlowType().isTerminal() && instr.getReferencesFrom().length > 0)) {
+				(instr.getFlowType().isTerminal() && instr.getReferencesFrom().length > 0) ||
+				cpu.selects(instr)) {
 				out.add(instr.getMinAddress());
 			}
 		}
@@ -348,19 +349,36 @@ final class InterpreterDetector {
 		int scale = (int) Math.abs(hit.lo().c());
 		int stride = apart == 1 ? Math.max(2, scale) : scale;
 		int limit = apart == 1 ? 256 / stride : (int) Math.min(256, apart);
-		StatedInterpreter hint = statedFor(low);
-		Map<Address, StreamWalker> walks = new HashMap<>();
+		// ASL A / LDA table,X with no subtraction: the shift drops bit 7, which the guard proves,
+		// and what is before the first entry is no part of the table
+		boolean high7 = apart == 1 && stride == 2 && !slots && hit.lo().b() == 0 &&
+			hit.least() >= 0x80;
+		int first = high7 ? hit.least() & 0x7f : 0;
+		Address table = StreamWalker.in(hit.space(), low.getOffset() + (long) first * stride);
+		if (table == null) {
+			return null;
+		}
+		StatedInterpreter hint = statedFor(table);
+		Map<Address, Map<Object, StreamWalker>> walks = new HashMap<>();
 		List<BytecodeOpcode> opcodes = new ArrayList<>();
-		for (int slot = 0; slot < limit; slot++) {
+		for (int slot = first; slot < limit; slot++) {
 			Address target = target(hit, low, high, (long) slot * stride);
 			if (target != null) {
 				long index = down ? hit.lo().d() / scale - slot : slot;
-				int opcode = slots ? slot : (int) (index - hit.lo().b() & 0xff);
-				StreamWalker w = walks.computeIfAbsent(target, h -> {
-					StreamWalker walk = new StreamWalker(cpu, stream, true, hit.callSite(), sites);
-					walk.go(hit.state(), h);
-					return walk;
-				});
+				int opcode = slots ? slot
+						: high7 ? slot | 0x80 : (int) (index - hit.lo().b() & 0xff);
+				if (apart == 1 && !slots && hit.lo().b() != 0 && opcode < hit.least()) {
+					break; // past ff: the guard keeps these out, and other data follows
+				}
+				State own = slots ? null
+						: StreamWalker.entering(cpu, stream, hit.callSite(), opcode, target);
+				State state = own == null ? hit.state() : own;
+				StreamWalker walk = new StreamWalker(cpu, stream, true, hit.callSite(), sites);
+				StreamWalker w = walks.computeIfAbsent(target, h -> new HashMap<>())
+						.computeIfAbsent(walk.position(state), k -> {
+							walk.go(state, target);
+							return walk;
+						});
 				opcodes.add(new BytecodeOpcode(opcode, target, w.operands, w.effects, w.ends,
 					w.isComplete(), w.code, hint == null ? null : hint.opcodes().get(opcode)));
 			}
@@ -369,7 +387,8 @@ final class InterpreterDetector {
 			}
 		}
 		return walks.size() < MIN_HANDLERS ? null
-				: new Interpreter(stream, hit.jump(), low, high, opcodes, slots, hit.advances(),
+				: new Interpreter(stream, hit.jump(), table,
+					table.add(high.subtract(low)), opcodes, slots, hit.advances(),
 					hit.callSite(), sites, hint);
 	}
 

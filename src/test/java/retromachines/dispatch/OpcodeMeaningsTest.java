@@ -17,6 +17,7 @@ package retromachines.dispatch;
 
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.BeforeClass;
@@ -24,6 +25,8 @@ import org.junit.Test;
 
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.symbol.RefType;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.dispatch.InterpreterDetector.Interpreter;
@@ -97,6 +100,42 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertEquals(text, m.text(names));
 		assertEquals(verb, m.verb());
 		assertEquals("", m.gapText());
+	}
+
+	/**
+	 * A sound driver on the SPC700: the state of a channel is at an index, which the interpreter
+	 * keeps in $44 while a handler uses X for something else.
+	 */
+	@Test
+	public void aSoundDriver() throws Exception {
+		ProgramBuilder builder = newBuilder("Test", "SPC700:LE:16:retro");
+		builder.createMemory("RAM", "0x0", 0x10000);
+		// MOV $44,X / CALL fetch / CMP A,#$fc / BCC / CALL dispatch / BRA
+		builder.setBytes("0x500", "d8 44 3f 30 05 68 fc 90 f9 3f 10 05 2f f4", true);
+		builder.setBytes("0x510",
+			"a8 fc 1c fd f6 01 10 2d f6 00 10 2d dd 5c fd f6 08 10 f0 03 5f 30 05 6f", true);
+		builder.setBytes("0x530", "e7 02 c4 26 bb 02 d0 02 bb 03 6f", true);
+		builder.setBytes("0x1000", "00 06 10 06 20 06 30 06 01 01 00 02", false);
+		builder.setBytes("0x600", "60 95 00 03 d5 00 03 6f", true); // CLRC / ADC / MOV $0300+X,A
+		builder.setBytes("0x610", "5d d8 50 f8 44 3f 30 05 d5 10 03 6f", true);
+		builder.setBytes("0x620", "e4 8d 4e 5b 00 6f", true); // MOV A,$8d / TCLR1 $005b
+		builder.setBytes("0x630", "fd 3f 30 05 dd eb 26 7a 00 d4 02 db 03 6f", true);
+		builder.createFunction("0x530");
+		builder.createFunction("0x510");
+		for (String to : List.of("0x600", "0x610", "0x620", "0x630")) {
+			builder.createMemoryReference("0x51b", to, RefType.COMPUTED_JUMP,
+				SourceType.ANALYSIS);
+		}
+		Program program = builder.getProgram();
+		List<Interpreter> found = InterpreterDetector.find(program, TaskMonitor.DUMMY);
+		assertEquals(1, found.size());
+		OpcodeMeanings.Result r =
+			OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
+		CellNames cells = new CellNames(program, r.words());
+		List<String> does = new ArrayList<>();
+		r.opcodes().values().forEach(m -> does.add(m.text(cells) + m.gapText()));
+		assertEquals(List.of("byte[X + 0x300] = byte[X + 0x300] + arg1",
+			"byte[X + 0x310] = arg2; $50 = arg1", "$5b = $5b & ~$8d", "goto $00 + arg1_2"), does);
 	}
 
 	@BeforeClass

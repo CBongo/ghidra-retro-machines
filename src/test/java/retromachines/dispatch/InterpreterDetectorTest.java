@@ -533,4 +533,69 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		assertEquals(Set.of(0xe0), i.opcodes(Effect.GOTO));
 		assertTrue(i.isInterpreter());
 	}
+
+	private void sound() throws Exception {
+		builder = newBuilder("Test", "SPC700:LE:16:retro");
+		builder.createMemory("RAM", "0x0", 0x4000);
+	}
+
+	private void pushTargets(long push, long... targets) throws Exception {
+		for (long t : targets) {
+			builder.createMemoryReference(hex(push), hex(t), RefType.COMPUTED_JUMP,
+				SourceType.ANALYSIS);
+		}
+	}
+
+	/** Final Fantasy III's sound driver, 05b5: the dispatch fetches the first operand, if any. */
+	@Test
+	public void aMusicDriverThatFetchesTheFirstOperandBeforeTheHandler() throws Exception {
+		sound();
+		code(0x500, "3f 30 05 68 fc 90 f9 3f 0c 05 2f f4");
+		// SBC A,#$fc / ASL A / MOV Y,A / push [$1001+Y],[$1000+Y] / MOV A,Y / LSR A / MOV Y,A
+		// / MOV A,$1008+Y / BEQ -> RET, else on to the fetch routine
+		code(0x50c, "a8 fc 1c fd f6 01 10 2d f6 00 10 2d dd 5c fd f6 08 10 f0 03 5f 30 05 6f");
+		// MOV A,[$02+X] / MOV $a2,A / INC $02+X / BNE / INC $03+X / RET
+		code(0x530, "e7 02 c4 a2 bb 02 d0 02 bb 03 6f");
+		builder.setBytes("0x1000", "00 06 10 06 20 06 30 06 00 01 02 02", false);
+		// Chrono Trigger: the lengths behind the table look like the address of code
+		code(0x100, "6f");
+		code(0x600, "ab 50 6f");
+		code(0x610, "c4 50 6f");
+		code(0x620, "d5 00 03 3f 30 05 d5 10 03 6f");
+		// a goto: the two operands plus the word at $00, where the song is
+		code(0x630, "fd 3f 30 05 dd eb a2 7a 00 d4 02 db 03 6f");
+		builder.createFunction("0x530");
+		builder.createFunction("0x50c");
+		pushTargets(0x517, 0x600, 0x610, 0x620, 0x630);
+		Interpreter i = only();
+		assertTrue(i.isInterpreter());
+		assertEquals(addr(0x517), i.jump());
+		assertEquals(Set.of(0xfc, 0xfd, 0xfe, 0xff), numbers(i));
+		assertEquals(List.of(1, 2, 3, 3),
+			i.opcodes().stream().map(BytecodeOpcode::length).collect(Collectors.toList()));
+		assertEquals(Set.of(0xff), i.opcodes(Effect.GOTO));
+	}
+
+	/** Nintendo's driver: the table's base is 2 * $e0 before its first entry. */
+	@Test
+	public void aTableThatBeginsAtTheGuardsOpcode() throws Exception {
+		sound();
+		// CALL fetch / CMP A,#$e0 / BCC / CALL dispatch / BRA
+		code(0x500, "3f 30 05 68 e0 90 f9 3f 0c 05 2f f4");
+		// ASL A / MOV Y,A / push [$0f41+Y],[$0f40+Y] / MOV A,Y / LSR A / MOV Y,A / MOV A,$0fa6+Y
+		code(0x50c, "1c fd f6 41 0f 2d f6 40 0f 2d dd 5c fd f6 a6 0f f0 03 5f 30 05 6f");
+		code(0x530, "e7 30 bb 30 d0 02 bb 31 fd 6f");
+		builder.setBytes("0x1000", "00 06 10 06 20 06 00 01 02", false);
+		code(0x600, "ab 50 6f");
+		code(0x610, "c4 50 6f");
+		code(0x620, "d4 20 3f 30 05 d4 21 6f");
+		builder.createFunction("0x530");
+		builder.createFunction("0x50c");
+		pushTargets(0x515, 0x600, 0x610, 0x620);
+		Interpreter i = only();
+		assertEquals(addr(0x1000), i.table());
+		assertEquals(Set.of(0xe0, 0xe1, 0xe2), numbers(i));
+		assertEquals(List.of(1, 2, 3),
+			i.opcodes().stream().map(BytecodeOpcode::length).collect(Collectors.toList()));
+	}
 }

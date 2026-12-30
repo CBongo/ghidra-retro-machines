@@ -130,6 +130,7 @@ public class SpcSnapRealRomDump extends GhidraScript {
 		println("REALROM count instructions " + currentProgram.getListing().getNumInstructions());
 		println("REALROM count functions " + currentProgram.getFunctionManager().getFunctionCount());
 		println("REALROM count bookmarks.error " + errors);
+		RealRomDumpSupport.interpreters(currentProgram).forEach(l -> println("REALROM " + l));
 		if (System.getenv("GRM_SPC_PWRITERS") != null) {
 			RealRomDumpSupport.spcPWriters(currentProgram).forEach(this::println);
 		}

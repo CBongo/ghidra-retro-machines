@@ -18,6 +18,7 @@ package retromachines.dispatch;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -82,11 +83,21 @@ import retromachines.w65816.dispatch.W65816RtsTrick;
  * this way, interleaved and hi first. The 65816 form (a 16-bit {@code PHA}, grm-gipk.11) is
  * recognized separately, by {@link W65816RtsTrick}.
  *
+ * <p><b>A first operand on the way</b> (grm-m36q.7). The N-SPC sound driver and its many
+ * relatives look up the command's length after the pushes, and fetch its first operand before the
+ * return: {@code ... PUSH A / MOV A,Y / LSR A / MOV Y,A / MOV A,!len+Y / BEQ ret / (fetch a byte) /
+ * ret: RET}. The code after the pushes is usually the routine that fetches any byte, so its
+ * {@code RET} is an ordinary return as well. {@link #recognizeBranching} takes this form, and the
+ * site is then the last {@code PUSH A}, not the {@code RET}: jumps from the {@code RET} would make
+ * every handler a part of that routine.
+ *
  * <p><b>The bound</b> ({@link #scan}). Entries are read in order from 0 until the first of
  * <ul>
  * <li>the entry's own table bytes would reach the lowest target seen so far that lies above the
  * table start ({@link Cut#ABOVE_TABLE_TARGET}; targets below the table are ignored, as in
  * {@link InlineJumpTableDispatch#scanTable});</li>
+ * <li>the entry's own table bytes would reach the table of command lengths that the dispatch reads
+ * with the same number (FF3: 60 commands at $1881, their lengths at $18f9);</li>
  * <li>the entry's own table bytes would reach ANOTHER dispatch site's table base that lies above
  * this table's start ({@link Cut#NEIGHBOUR_TABLE}, in the spirit of grm-2m07's
  * {@code JumpTableBound.boundByNeighbourTable}): adventure_island's 8efe table runs straight into
@@ -112,6 +123,9 @@ public final class RtsTrickDispatch {
 
 	/** How many instructions before the {@code RTS} the straight-line window may span. */
 	static final int MAX_WINDOW = 10;
+
+	/** How many instructions may lie between the last push and the return, on all paths. */
+	private static final int MAX_BRANCHING = 24;
 
 	/** Cap on interleaved entries (the index is a doubled byte, but nothing ends it for sure). */
 	static final int MAX_INTERLEAVED_ENTRIES = 128;
@@ -256,9 +270,12 @@ public final class RtsTrickDispatch {
 
 	/**
 	 * A recognized push pair: the two table bases, before any bound, the dialect's bias, and the
-	 * entry cap an {@code AND #mask} on the index allows (0 when there is none).
+	 * entry cap an {@code AND #mask} on the index allows (0 when there is none). {@code site} is
+	 * the return, or the last push when the way to the return branches. {@code tLengths} is then
+	 * the table of command lengths that the code in between reads, or -1.
 	 */
-	record Shape(Address rts, int tHi, int tLo, int bias, int maskCap, Address guardLoad) {
+	record Shape(Address site, int tHi, int tLo, int bias, int maskCap, Address guardLoad,
+			int tLengths) {
 		boolean interleaved() {
 			return tHi == tLo + 1;
 		}
@@ -298,10 +315,20 @@ public final class RtsTrickDispatch {
 		if (!MosOperands.isSubroutineReturn(rts)) {
 			return null;
 		}
+		Instruction[] w = window(program, rts);
+		int i = w.length - 2;
+		while (i >= 0 && d.isNoise(w[i])) {
+			i--;
+		}
+		return pushes(program, d, w, i, rts, rts);
+	}
+
+	/** {@code last} and the straight line of code before it. */
+	private static Instruction[] window(Program program, Instruction last) {
 		Listing listing = program.getListing();
 		ArrayDeque<Instruction> seq = new ArrayDeque<>();
-		seq.add(rts);
-		Instruction cur = rts;
+		seq.add(last);
+		Instruction cur = last;
 		for (int n = 0; n < MAX_WINDOW; n++) {
 			Instruction prev = listing.getInstructionBefore(cur.getMinAddress());
 			if (prev == null || !cur.getMinAddress().equals(prev.getFallThrough()) ||
@@ -311,16 +338,92 @@ public final class RtsTrickDispatch {
 			seq.addFirst(prev);
 			cur = prev;
 		}
-		Instruction[] w = seq.toArray(new Instruction[0]);
+		return seq.toArray(new Instruction[0]);
+	}
 
-		int i = w.length - 2;
-		while (i >= 0 && d.isNoise(w[i])) {
-			i--;
+	/**
+	 * The push-pair shape whose last push is {@code push}, when the code after it branches on its
+	 * way to the return, or null. SPC700 only: no 6502 program is known to do this.
+	 */
+	static Shape recognizeBranching(Program program, Instruction push) {
+		Dialect d = Dialect.of(program);
+		if (d != Dialect.SPC700 || !isPush(push)) {
+			return null;
 		}
+		Instruction ret = branchesToReturn(program, d, push);
+		if (ret == null) {
+			return null;
+		}
+		Instruction[] w = window(program, push);
+		Shape s = pushes(program, d, w, w.length - 1, ret, push);
+		return s == null ? null
+				: new Shape(s.site, s.tHi, s.tLo, s.bias, s.maskCap, s.guardLoad,
+					lengthTable(d, push));
+	}
+
+	/**
+	 * The table that the straight line after {@code push} reads with a new index, or -1. The index
+	 * is the command's number, which was doubled for the jump table: FF3 halves it again, Chrono
+	 * Trigger has kept it.
+	 */
+	private static int lengthTable(Dialect d, Instruction push) {
+		boolean x = false;
+		boolean y = false;
+		for (Instruction i = push.getNext(); i != null && isStraight(i); i = i.getNext()) {
+			int table = loadOperand(i);
+			if (table >= 0) {
+				return loadRegister(i) == 'X' ? x ? table : -1 : y ? table : -1;
+			}
+			x |= d.writesIndex(i, true);
+			y |= d.writesIndex(i, false);
+		}
+		return -1;
+	}
+
+	/** The return that all paths from {@code push} come to, with the stack as it is, or null. */
+	private static Instruction branchesToReturn(Program program, Dialect d, Instruction push) {
+		Listing listing = program.getListing();
+		Set<Address> seen = new HashSet<>();
+		ArrayDeque<Address> work = new ArrayDeque<>(List.of(push.getMaxAddress().next()));
+		Instruction ret = null;
+		boolean branches = false;
+		while (!work.isEmpty()) {
+			Address at = work.remove();
+			if (!seen.add(at)) {
+				continue;
+			}
+			Instruction instr = listing.getInstructionAt(at);
+			if (instr == null || seen.size() > MAX_BRANCHING) {
+				return null;
+			}
+			FlowType flow = instr.getFlowType();
+			if (MosOperands.isSubroutineReturn(instr)) {
+				ret = instr;
+			}
+			else if (d.isNoise(instr)) {
+				work.add(instr.getFallThrough());
+			}
+			else if (flow.isJump() && !flow.isComputed() && instr.getFlows().length == 1) {
+				work.add(instr.getFlows()[0]);
+				if (flow.isConditional()) {
+					branches = true;
+					work.add(instr.getMaxAddress().next());
+				}
+			}
+			else {
+				return null;
+			}
+		}
+		return branches ? ret : null;
+	}
+
+	/** The shape whose last push is {@code w[push2]}, or null; {@code site} gets its references. */
+	private static Shape pushes(Program program, Dialect d, Instruction[] w, int push2,
+			Instruction rts, Instruction site) {
+		int i = push2;
 		if (i < 1 || !isPush(w[i])) {
 			return null;
 		}
-		int push2 = i;
 		int load2 = i - 1;
 		int tLo = loadOperand(w[load2]);
 		char reg = loadRegister(w[load2]);
@@ -360,8 +463,8 @@ public final class RtsTrickDispatch {
 		if (bias == null) {
 			return null;
 		}
-		return new Shape(rts.getMinAddress(), tHi, tLo, bias, mask,
-			mask == 0 && d == Dialect.SPC700 ? w[load1].getMinAddress() : null);
+		return new Shape(site.getMinAddress(), tHi, tLo, bias, mask,
+			mask == 0 && d == Dialect.SPC700 ? w[load1].getMinAddress() : null, -1);
 	}
 
 	/**
@@ -463,7 +566,7 @@ public final class RtsTrickDispatch {
 	 * interleaved, else the lo and hi base. Empty when unresolvable.
 	 */
 	static List<Address> tableBases(Program program, Shape shape) {
-		AddressSpace space = shape.rts().getAddressSpace();
+		AddressSpace space = shape.site().getAddressSpace();
 		Memory memory = program.getMemory();
 		List<Address> out = new ArrayList<>();
 		out.add(InlineJumpTableDispatch.resolveTarget(space, memory, shape.tLo()));
@@ -475,7 +578,7 @@ public final class RtsTrickDispatch {
 
 	/** As {@link #scan(Program, Shape)}, also cut at any of {@code neighbourStarts}. */
 	static Site scan(Program program, Shape shape, Collection<Address> neighbourStarts) {
-		AddressSpace space = shape.rts().getAddressSpace();
+		AddressSpace space = shape.site().getAddressSpace();
 		Memory memory = program.getMemory();
 		boolean interleaved = shape.interleaved();
 		Address loBase = InlineJumpTableDispatch.resolveTarget(space, memory, shape.tLo());
@@ -559,7 +662,7 @@ public final class RtsTrickDispatch {
 			int lo = memory.getByte(loBase) & 0xff;
 			int hi = memory.getByte(hiBase) & 0xff;
 			long target = (lo | (hi << 8)) + shape.bias() & 0xffff;
-			return usableTarget(program, shape.rts().getAddressSpace(), loBase, target, loBase,
+			return usableTarget(program, shape.site().getAddressSpace(), loBase, target, loBase,
 				hiBase, 0, shape.interleaved() ? 2 : 1) != null;
 		}
 		catch (MemoryAccessException | RuntimeException e) {
@@ -569,7 +672,7 @@ public final class RtsTrickDispatch {
 
 	private static Site scanFrom(Program program, Shape shape, Address loBase, Address hiBase,
 			int cap, Cut capCut, Collection<Address> neighbourStarts) {
-		AddressSpace space = shape.rts().getAddressSpace();
+		AddressSpace space = shape.site().getAddressSpace();
 		Memory memory = program.getMemory();
 		boolean interleaved = shape.interleaved();
 		int stride = interleaved ? 2 : 1;
@@ -583,11 +686,19 @@ public final class RtsTrickDispatch {
 			}
 		}
 
+		if (shape.tLengths() >= 0) {
+			// it has no byte for a slot that the jump table does not have
+			long lengths = shape.tLengths() + (loBase.getOffset() - shape.tLo()) / stride;
+			if (lengths > tableStart) {
+				nextNeighbour = Math.min(nextNeighbour, lengths);
+			}
+		}
+
 		// grm-gipk.16.7: references at an entry position that are not this table's or dispatch's own.
 		long extentLen = (long) stride * cap;
 		List<EntryReferences.Extent> extents = List.of(new EntryReferences.Extent(loBase, extentLen),
 			new EntryReferences.Extent(hiBase, extentLen));
-		Set<Address> own = Set.of(shape.rts());
+		Set<Address> own = Set.of(shape.site());
 		IntFunction<EntryReferences.Hit> entryRef = i -> {
 			EntryReferences.Hit best = null;
 			for (Address pos : interleaved ? List.of(loBase.add(2L * i))

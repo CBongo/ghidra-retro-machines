@@ -22,7 +22,9 @@ REALROM seed SPC_RET_1 03dc fn=true op=CMP
 REALROM seed SPC_RET_2 033d fn=true op=BRA
 REALROM seed SPC_RET_3 02c2 fn=true op=MOV
 REALROM stack outermost 02c2 backward-flow=no
-REALROM count instructions 2023
-REALROM count functions 57
-REALROM count bookmarks.error 3
+REALROM count instructions 2619
+REALROM count functions 58
+REALROM count bookmarks.error 4
+REALROM interpreter 05c0 bytecode interpreter: table 1881, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fc (grm-ljnv)
+REALROM interpreter handlers=52 partial=28
 === REALROM END ===

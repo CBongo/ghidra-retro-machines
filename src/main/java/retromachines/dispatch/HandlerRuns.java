@@ -29,9 +29,12 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
 
 import retromachines.banking.BankContext;
 import retromachines.cpu.Nmos6502;
@@ -53,7 +56,8 @@ import retromachines.dispatch.InterpreterDetector.Interpreter;
  * pointer to memory of its own.
  *
  * <p><b>Runs that do not count.</b> When a junk pointer leads to the interpreter's own cells, or
- * two pointers to the same byte, the run shows an accident and is dropped.
+ * two pointers to the same byte, the run shows an accident and is dropped. The same goes for an
+ * index with which the position is in another of the interpreter's cells.
  */
 final class HandlerRuns implements Nmos6502.Bus {
 
@@ -169,7 +173,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final StreamWalker.Cpu walker;
 	private final Program program;
 	private final BankedView view;
-	private final Nmos6502 cpu = new Nmos6502(this, true);
+	private final HandlerCpu cpu;
 	private final Set<Integer> sites = new HashSet<>();
 	private final Set<Integer> afterSites = new HashSet<>();
 	private final int begin;
@@ -177,6 +181,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final boolean indexed;
 	/** Whether the cartridge has a multiplier at 5205 and 5206. */
 	private final boolean multiplier;
+	/** The cells in which the interpreter keeps the index register while a handler uses it. */
+	private final Set<Integer> savedIndex;
 	/** The bytes each byte value stands for: the handler it leads to, or -1. */
 	private final int[] handlers = new int[256];
 	/** Loaded bytes that cannot change, by page; an empty array where there are none. */
@@ -205,8 +211,9 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private Map<Integer, Integer> memory = new HashMap<>();
 	private final Map<Integer, Integer> owners = new HashMap<>();
 	private Set<Integer> position = Set.of();
+	/** Those of them whose address depends on the index register. */
+	private final Set<Integer> indexedPosition = new HashSet<>();
 	private int[] mode = {};
-	private int codeLeft;
 	private int codeAt;
 	private int codeSize;
 	private int pointerLeft;
@@ -227,6 +234,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		this.program = program;
 		this.interpreter = interpreter;
 		walker = new StreamWalker.Cpu(program);
+		cpu = HandlerCpu.of(program, this);
 		view = new BankedView(program, BankContext.forProgram(program));
 		view.reset(interpreter.jump(), interpreter.stream().fetch(), interpreter.table());
 		begin = offset(StreamWalker.beginOf(interpreter));
@@ -246,19 +254,70 @@ final class HandlerRuns implements Nmos6502.Bus {
 			}
 		}
 		indexed = usesX;
+		savedIndex = indexed ? savedIndex() : Set.of();
 		MemoryBlock registers = program.getMemory().getBlock(MMC5_REGISTERS);
 		multiplier = registers != null && registers.contains(registers.getStart()
 				.getNewAddress(MULTIPLIER));
 		for (int page = 2; page < 0xff; page++) {
 			Address at = view.locate(page << 8);
 			MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
-			if (romPage(page).length == 0 && (block == null || !block.isVolatile())) {
+			if (romPage(page).length == 0 && (block == null || !block.isVolatile()) &&
+				!walker.fixed.isUsed(page)) {
 				pages.add(page);
 			}
 		}
 		pointers.addAll(blocks);
 		for (int b = 0; b < 256; b++) {
 			handlers[b] = handlerOf(b);
+		}
+	}
+
+	/** The cells that handlers load X from, when nothing but X is ever stored there. */
+	private Set<Integer> savedIndex() {
+		Set<Integer> loaded = new HashSet<>();
+		Set<Integer> stored = new HashSet<>();
+		Set<Address> code = new HashSet<>();
+		interpreter.opcodes().forEach(o -> code.addAll(o.code()));
+		for (Instruction i : program.getListing().getInstructions(true)) {
+			int op;
+			int cell;
+			try {
+				byte[] b = i.getBytes();
+				op = b[0] & 0xff;
+				cell = b.length < 2 ? -1 : (b[1] & 0xff) |
+					(b.length < 3 ? 0 : (b[2] & 0xff) << 8);
+			}
+			catch (MemoryAccessException e) {
+				continue;
+			}
+			if (cpu.loadsX(op) && code.contains(i.getMinAddress())) {
+				loaded.add(cell);
+			}
+			else if (cpu.storesX(op)) {
+				stored.add(cell);
+			}
+		}
+		loaded.retainAll(stored);
+		AddressSpace space = program.getAddressFactory().getDefaultAddressSpace();
+		loaded.removeIf(cell -> {
+			for (Reference r : program.getReferenceManager()
+					.getReferencesTo(space.getAddress(cell))) {
+				Instruction i = program.getListing().getInstructionAt(r.getFromAddress());
+				if (i != null && r.getReferenceType().isWrite() && !storesX(i)) {
+					return true;
+				}
+			}
+			return false;
+		});
+		return loaded;
+	}
+
+	private boolean storesX(Instruction i) {
+		try {
+			return cpu.storesX(i.getByte(0) & 0xff);
+		}
+		catch (MemoryAccessException e) {
+			return false;
 		}
 	}
 
@@ -521,7 +580,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		cpu.setA(random.nextInt(0x100));
 		cpu.setX(r.x);
 		cpu.setY(random.nextInt(0x100));
-		cpu.setP(0x20 | random.nextInt(4));
+		cpu.setFlags(random.nextInt(4));
 		place(r.at);
 		r.position = position;
 		return r;
@@ -543,6 +602,12 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private void place(int at) {
 		Map<Integer, Integer> cells = positionOf(run, at);
 		position = new HashSet<>(cells.keySet());
+		indexedPosition.clear();
+		positions.get(at).keySet().forEach(cell -> {
+			if ((cell & StreamWalker.INDEXED) != 0 && (cell & StreamWalker.THROUGH) == 0) {
+				indexedPosition.add((int) (cell & 0xffff) + run.x);
+			}
+		});
 		cells.forEach((addr, v) -> {
 			if (addr < 0) {
 				cpu.setY(v);
@@ -603,10 +668,10 @@ final class HandlerRuns implements Nmos6502.Bus {
 				r.end = End.LOST;
 				return r;
 			}
-			if (op == 0x20) {
-				calls.push(new int[] { cpu.s(), pc + 2 });
+			if (cpu.isCall(op)) {
+				calls.push(new int[] { cpu.s(), pc + 3 - cpu.returnBias() });
 			}
-			if (op == 0x60) {
+			if (cpu.isReturn(op)) {
 				while (!calls.isEmpty() && cpu.s() > calls.peek()[0]) {
 					calls.pop();
 				}
@@ -621,16 +686,16 @@ final class HandlerRuns implements Nmos6502.Bus {
 					calls.peek()[1] == to) {
 					calls.pop();
 				}
-				else if (inside && leaves(pc, to + 1 & 0xffff, jumps)) {
+				else if (inside && leaves(pc, to + cpu.returnBias() & 0xffff, jumps)) {
 					cpu.setS(cpu.s() + 2);
-					if (!comesBack(r, to + 1 & 0xffff, calls)) {
+					if (!comesBack(r, to + cpu.returnBias() & 0xffff, calls)) {
 						return r;
 					}
 					continue;
 				}
 			}
-			if (inside && op == 0x6c) {
-				int low = romByte(pc + 1) | romByte(pc + 2) << 8;
+			if (inside && cpu.isIndirectJump(op)) {
+				int low = cpu.jumpCell(romByte(pc + 1) | romByte(pc + 2) << 8);
 				r.direct.add(low);
 				int to = peek(low) | peek(low + 1) << 8;
 				if (leaves(pc, to, jumps)) {
@@ -644,40 +709,24 @@ final class HandlerRuns implements Nmos6502.Bus {
 					continue;
 				}
 			}
-			if (Nmos6502.isBranch(op)) {
-				if (!step()) {
-					r.end = End.LOST;
-					return r;
-				}
-				if (inside) {
-					r.branches.putIfAbsent(pc, cpu.pc() != (pc + 2 & 0xffff));
-				}
-				continue;
-			}
-			if (op == 0xc9 || op == 0xe0 || op == 0xc0) {
+			boolean number = cpu.comparesNumber(op);
+			if (number) {
 				numbers.add(romByte(pc + 1));
 			}
-			int register = comparedBy(op);
+			int register = cpu.comparedRegister(op);
 			if (!step()) {
 				r.end = End.LOST;
 				return r;
 			}
+			if (inside && cpu.isBranch(op)) {
+				r.branches.putIfAbsent(pc, cpu.pc() != (pc + cpu.length(op) & 0xffff));
+			}
 			if (inside && register >= 0) {
-				boolean number = op == 0xc9 || op == 0xe0 || op == 0xc0;
 				r.compared.add(new int[] { register, number ? romByte(pc + 1) : peek(lastRead),
 					number ? -1 : lastRead });
 			}
 		}
 		return r;
-	}
-
-	/** The register that {@code op} compares with memory, or subtracts from; else -1. */
-	private int comparedBy(int op) {
-		return switch (op) {
-			case 0xe0, 0xe4, 0xec -> cpu.x();
-			case 0xc0, 0xc4, 0xcc -> cpu.y();
-			default -> (op & 0xc3) == 0xc1 && (op & 0xe0) != 0xa0 ? cpu.a() : -1;
-		};
 	}
 
 	private int stackWord() {
@@ -705,7 +754,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 			return false;
 		}
 		calls.pop();
-		cpu.setPc(stackWord() + 1 & 0xffff);
+		cpu.setPc(stackWord() + cpu.returnBias() & 0xffff);
 		cpu.setS(cpu.s() + 2);
 		cpu.setA(junk(0x10001));
 		cpu.setX(junk(0x10002));
@@ -737,18 +786,14 @@ final class HandlerRuns implements Nmos6502.Bus {
 		if (op < 0) {
 			return false;
 		}
-		int low = op & 0x1f;
-		boolean indirect = low == 0x11 || low == 0x01 || low == 0x13 || low == 0x03;
-		stacking = op == 0x48 || op == 0x08 || op == 0x68 || op == 0x28 || op == 0x20 ||
-			op == 0x60;
-		boolean index = low == 0x1d || low == 0x19 || low == 0x15 || low == 0x1e || low == 0x16 ||
-			op == 0xbc || op == 0xb4 || op == 0x94;
-		boolean names = !indirect && !index && !stacking;
-		codeLeft = Math.max(1, Nmos6502.length(op));
+		HandlerCpu.Access access = cpu.access(op);
+		boolean indirect = access == HandlerCpu.Access.POINTER;
+		stacking = access == HandlerCpu.Access.STACK;
 		codeAt = cpu.pc();
-		codeSize = codeLeft;
+		codeSize = Math.max(1, cpu.length(op));
 		pointerLeft = indirect ? 2 : 0;
-		owner = indirect ? romByte(cpu.pc() + 1) : names ? -1 : -2;
+		owner = indirect ? cpu.pointerCell(op, romByte(cpu.pc() + 1))
+				: access == HandlerCpu.Access.NAMED ? -1 : -2;
 		return cpu.step() && !lost;
 	}
 
@@ -775,6 +820,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		cpu.setA(0);
 		cpu.setX(0);
 		cpu.setY(0);
+		cpu.setFlags(0);
 		place(start);
 		List<Integer> out = new ArrayList<>();
 		int limit = max * DISPATCH_STEPS;
@@ -782,7 +828,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		for (int n = 0; n < limit; n++) {
 			int pc = cpu.pc();
 			next |= cpu.s() == STACK_TOP && sites.contains(pc);
-			if (cpu.s() >= STACK_TOP && romByte(pc) == 0x60) {
+			if (cpu.s() >= STACK_TOP && cpu.isReturn(romByte(pc))) {
 				Integer at = home(start);
 				if (at == null || at == 0) {
 					return out;
@@ -849,7 +895,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private int[] load(int page) {
 		Address at = view.locate(page << 8);
 		MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
-		if (block == null || !block.isInitialized() || block.isWrite() || block.isVolatile()) {
+		if (block == null || !block.isInitialized() || block.isVolatile() ||
+			!walker.fixed.anyIn(at, 0x100)) {
 			return new int[0];
 		}
 		byte[] bytes = new byte[0x100];
@@ -857,7 +904,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		try {
 			int n = program.getMemory().getBytes(at, bytes);
 			for (int i = 0; i < 0x100; i++) {
-				out[i] = i < n ? bytes[i] & 0xff : -1;
+				out[i] = i < n && walker.fixed.contains(at.add(i)) ? bytes[i] & 0xff : -1;
 			}
 		}
 		catch (MemoryAccessException e) {
@@ -884,6 +931,9 @@ final class HandlerRuns implements Nmos6502.Bus {
 		Integer given = r.given.get(addr);
 		if (given != null) {
 			return given;
+		}
+		if (savedIndex.contains(addr)) {
+			return r.x;
 		}
 		run = r;
 		mode = r.mode;
@@ -971,7 +1021,9 @@ final class HandlerRuns implements Nmos6502.Bus {
 		}
 		run.crossed |= owner >= 0 &&
 			(addr < 0x200 || (position.contains(addr) && !blocks.contains(owner)));
-		if (position.contains(addr)) {
+		// no real index puts the position into a cell with a name of its own
+		run.crossed |= owner == -1 && indexedPosition.contains(addr);
+		if (position.contains(addr) || (!write && savedIndex.contains(addr))) {
 			return;
 		}
 		if (!write) {
@@ -988,8 +1040,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 
 	@Override
 	public int read(int addr) {
-		if (codeLeft > 0 || (addr >= codeAt && addr < codeAt + codeSize)) {
-			codeLeft--; // an immediate operand is read again
+		if (addr >= codeAt && addr < codeAt + codeSize) {
 			int b = romByte(addr);
 			lost |= b < 0;
 			return Math.max(b, 0);

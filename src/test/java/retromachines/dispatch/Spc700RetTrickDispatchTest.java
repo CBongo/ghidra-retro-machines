@@ -283,6 +283,70 @@ public class Spc700RetTrickDispatchTest extends AbstractProgramTest {
 			program.getListing().getInstructionAt(addr(RET))));
 	}
 
+	// ---- grm-m36q.7: the way to the RET branches -------------------------------------------
+
+	/**
+	 * FF3 05b5 up to its RET, with the operand-length table at $18f9 (the N-SPC form): the RET at
+	 * $0e10 is the one of the routine at $0e06 that fetches a byte.
+	 */
+	private static final String FETCHING = "f6 c1 16 2d f6 c0 16 2d dd 5c fd f6 f9 18 f0 0a " +
+		"e7 02 c4 a2 bb 02 d0 02 bb 03 6f";
+	/** The last PUSH A: the RET, less the eighteen bytes between. */
+	private static final long LAST_PUSH = RET - 19;
+
+	private List<Address> jumpsFrom(long at) {
+		List<Address> out = new ArrayList<>();
+		for (Reference r : program.getReferenceManager().getReferencesFrom(addr(at))) {
+			if (r.getReferenceType().equals(RefType.COMPUTED_JUMP)) {
+				out.add(r.getToAddress());
+			}
+		}
+		return out;
+	}
+
+	@Test
+	public void operandFetchBeforeTheReturnStillResolves() throws Exception {
+		table(0x2000, 0x2010, 0x2020);
+		lay(FETCHING);
+		RtsTrickDispatchAnalyzer analyzer = new RtsTrickDispatchAnalyzer();
+		inTx(program, "analyze", () -> analyzer.added(program,
+			new AddressSet(addr(0x0d00), addr(RET)), TaskMonitor.DUMMY, new MessageLog()));
+		assertEquals(List.of(addr(0x2000), addr(0x2010), addr(0x2020)), jumpsFrom(LAST_PUSH));
+		assertTrue("the RET belongs to the fetch routine too", jumpsFrom(RET).isEmpty());
+		assertNotNull(program.getListing().getInstructionAt(addr(0x2020)));
+	}
+
+	/** FF3: 60 commands at $1881, and then their lengths, which would read as more addresses. */
+	@Test
+	public void lengthTableEndsTheJumpTable() throws Exception {
+		table(0x2000, 0x2010, 0x2020);
+		lay(FETCHING.replace("f6 f9 18", "f6 c4 16")); // the lengths after two words
+		RtsTrickDispatch.Site site = RtsTrickDispatch.scan(program,
+			RtsTrickDispatch.recognizeBranching(program,
+				program.getListing().getInstructionAt(addr(LAST_PUSH))));
+		assertEquals(List.of(addr(0x2000), addr(0x2010)), site.targets);
+		assertEquals(RtsTrickDispatch.Cut.NEIGHBOUR_TABLE, site.cut);
+	}
+
+	/** Chrono Trigger 075c: the number is in $a5, and a command without operands returns early. */
+	@Test
+	public void twoReturnsAndAKeptNumberResolve() throws Exception {
+		table(0x2000, 0x2010, 0x2020);
+		lay("f6 c1 16 2d f6 c0 16 2d eb a5 f6 c4 16 d0 01 6f e7 02 c4 a5 bb 02 d0 02 bb 03 6f");
+		RtsTrickDispatch.Site site = RtsTrickDispatch.scan(program,
+			RtsTrickDispatch.recognizeBranching(program,
+				program.getListing().getInstructionAt(addr(LAST_PUSH))));
+		assertEquals(List.of(addr(0x2000), addr(0x2010)), site.targets);
+	}
+
+	@Test
+	public void pushOnTheWayToTheReturnDeclines() throws Exception {
+		table(0x2000, 0x2010);
+		lay(FETCHING.replace("c4 a2", "2d 00")); // PUSH A / NOP on one of the two paths
+		assertNull(RtsTrickDispatch.recognizeBranching(program,
+			program.getListing().getInstructionAt(addr(LAST_PUSH))));
+	}
+
 	// ---- grm-gipk.18: caller-side CMP guard (7th Saga 077f) --------------------------------
 
 	/** The 7th Saga dispatcher: ASL A / MOV Y,A / table $16c0 (low) $16c1 (high) / RET at $0e10. */

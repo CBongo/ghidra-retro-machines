@@ -40,8 +40,10 @@ import java.util.List;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
+import ghidra.program.model.listing.CommentType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
@@ -211,5 +213,37 @@ public class RealRomDumpSupport {
 
 	public static String fmt(Address addr, int digits) {
 		return String.format("%0" + digits + "x", addr.getOffset());
+	}
+
+	/**
+	 * The bytecode interpreters that were found (grm-m36q.7): the comment at each dispatch, then
+	 * how many handlers have a comment, and how many of those say that something is not worked out.
+	 *
+	 * @param program the program
+	 * @return the lines, none when there is no interpreter
+	 */
+	public static List<String> interpreters(Program program) {
+		List<String> out = new ArrayList<>();
+		int handlers = 0;
+		int partial = 0;
+		Listing listing = program.getListing();
+		for (Address a : listing.getCommentAddressIterator(CommentType.PRE, program.getMemory(),
+			true)) {
+			String text = listing.getComment(CommentType.PRE, a);
+			if (text == null) {
+				continue;
+			}
+			if (text.contains("bytecode interpreter: ")) {
+				out.add("interpreter " + fmt(a, 4) + " " + text.replace('\n', ' '));
+			}
+			else if (text.contains("(grm-m36q.1)")) {
+				handlers++;
+				partial += text.contains("not worked out") ? 1 : 0;
+			}
+		}
+		if (!out.isEmpty()) {
+			out.add("interpreter handlers=" + handlers + " partial=" + partial);
+		}
+		return out;
 	}
 }

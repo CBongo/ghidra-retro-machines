@@ -3,11 +3,12 @@ REALROM program spca_pugsley.sfc
 REALROM sha256 b6957bae7fd97ba681afbf8962fe2138e209649fd88ed9add2d5233178680aaa
 REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 2 entry 0440
-REALROM spca instructions 1448
-REALROM spca functions 36
+REALROM spca instructions 1723
+REALROM spca functions 38
 REALROM spca instructions.inNoFunction 0
 REALROM spca bookmarks.error 2
 REALROM spca computed sites=0 withTargets=0
-REALROM spca retTrick sites=1
+REALROM spca retTrick sites=2
 REALROM spca retTrick 053c RET n=10 0555 0576 05ad 05cb 061c 061d 061e 063f 0646 0663
+REALROM spca retTrick 0ac2 PUSH n=32 0ade 0baa 0ca1 0cbe 0ccc 0cd0 0cd6 0cef 0cfb 0d06 0d16 0d1b 0d2d 0d37 0d49 0d4c 0d50 0d51 0d5d 0d60 0d64 0d7a 0d7e 0d87 0da0 0da4 0da6 0db9 0dda 0de1 0e49 0e5c
 === REALROM END ===

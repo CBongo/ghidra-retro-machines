@@ -3,10 +3,13 @@ REALROM program spca_fzero.sfc
 REALROM sha256 bf16c3c867c58e2ab061c70de9295b6930d63f29f81cc986f5ecae03e0ad18d2
 REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 7 entry 0800
-REALROM spca instructions 2460
+REALROM spca instructions 2606
 REALROM spca functions 72
 REALROM spca instructions.inNoFunction 0
 REALROM spca bookmarks.error 0
 REALROM spca computed sites=0 withTargets=0
-REALROM spca retTrick sites=0
+REALROM spca retTrick sites=1
+REALROM spca retTrick 0c66 PUSH n=27 0c79 0cd2 0ce0 0cf9 0d05 0d10 0d20 0d25 0d37 0d3c 0d4e 0d51 0d55 0d61 0d64 0d68 0d7e 0d82 0d8b 0da4 0da8 0dcb 0ded 0e0e 0e18 0e87 0e9a
+REALROM spca interpreter 0c66 bytecode interpreter: table 0ee9, stream pointer $30 indexed, 27 opcodes; goto: ef (grm-ljnv)
+REALROM spca interpreter handlers=27 partial=10
 === REALROM END ===

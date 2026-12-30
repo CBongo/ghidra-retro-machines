@@ -53,7 +53,7 @@ final class FormulaFinder {
 	/** A run that touches more addresses than this is in a loop. */
 	private static final int MAX_SET = 12;
 	private static final Op[] PAIRS = { Op.ADD, Op.SUB, Op.AND, Op.OR, Op.XOR, Op.MUL, Op.SHL,
-		Op.SHR, Op.SAR };
+		Op.SHR, Op.SAR, Op.CLEAR };
 	/** The parts of a byte that are most often tested for zero. */
 	private static final int[] ZERO_TESTS =
 		{ 0x7f, 0x3f, 0x1f, 0x0f, 0x07, 0x03, 0xf0, 0xe0, 0xc0, 0x70, 0x60, 0x30 };
@@ -451,7 +451,9 @@ final class FormulaFinder {
 			for (Term y : terms) {
 				int bits = x.size == 1 && y.size == 1 ? 8 : 16;
 				for (Op op : DIVISIONS) {
-					if (x.size <= size && y.size <= size && !(op.signed() && bits < 8 * size) &&
+					// x / x is 1 or not looked at, which would pass for a formula
+					if (x.size <= size && y.size <= size && !x.formula.equals(y.formula) &&
+						!(op.signed() && bits < 8 * size) &&
 						fits(t, mask, idx, i -> op.apply(x.values[i], y.values[i], bits))) {
 						return Formula.of(op, x.formula, y.formula);
 					}

@@ -53,7 +53,9 @@ import retromachines.flow.MosOperands;
  * bound). On the 6502 {@code RTS} is a return, so stock builds no switch and the targets stay
  * undisassembled; the real instances are adventure_island's bd50 (planar, hi table first) and
  * 8dd1, c6c9, c95c (interleaved). The SPC700's {@code PUSH A / RET} form (bias 0) is recognized
- * too, in the AKAO sound drivers (grm-gipk.8, {@link RtsTrickDispatch.Dialect}).
+ * too, in the AKAO sound drivers (grm-gipk.8, {@link RtsTrickDispatch.Dialect}), also when the
+ * code between the last push and the {@code RET} branches; the last {@code PUSH A} then stands for
+ * the {@code RTS} below (grm-m36q.7).
  *
  * <p>For every {@code RTS} in the newly-added set that is a recognized, bounded site this
  * <ol>
@@ -111,14 +113,17 @@ public class RtsTrickDispatchAnalyzer extends AbstractAnalyzer {
 		while (it.hasNext()) {
 			monitor.checkCancelled();
 			Instruction instr = it.next();
-			if (MosOperands.isSubroutineReturn(instr)) {
+			if (MosOperands.isSubroutineReturn(instr) ||
+				MosOperands.stackOp(instr) == MosOperands.StackOp.PUSH_A) {
 				rtsSites.add(instr);
 			}
 		}
 		// First recognize every site in the set, so each is bounded against ALL the tables known.
 		for (Instruction rts : rtsSites) {
 			monitor.checkCancelled();
-			RtsTrickDispatch.Shape shape = RtsTrickDispatch.recognize(program, rts);
+			RtsTrickDispatch.Shape shape = MosOperands.isSubroutineReturn(rts)
+					? RtsTrickDispatch.recognize(program, rts)
+					: RtsTrickDispatch.recognizeBranching(program, rts);
 			if (shape != null) {
 				shapes.put(rts.getMinAddress(), shape);
 				for (Address base : RtsTrickDispatch.tableBases(program, shape)) {
