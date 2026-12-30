@@ -138,10 +138,10 @@ REALROM sample.bankcomment dd41 bank -> mirroring=0,prg_mode=3,prg_bank=1? via F
 REALROM sample.bankcomment ffda bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffdd bank -> mirroring=0,prg_mode=3,prg_bank=31 (wraps to 7) via FUN_c310 [switch-value flow]
 REALROM sample.interpreter 894e bytecode interpreter: table 8fc4, stream pointer $e0, 4 slots; goto: 01 02 03 (grm-ljnv)
-REALROM sample.opcode 8cfb slot 00 of table 8fc4: probably 1 byte; save pointer (grm-m36q.1)
-REALROM sample.opcode 8d22 slot 01 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 8d70 slot 02 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 8e66 slot 03 of table 8fc4: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 8cfb slot 00 of table 8fc4: probably 1 byte; save pointer not worked out: never ran 897d, 897e, 8981, 8984 and 88 more (grm-m36q.1)
+REALROM sample.opcode 8d22 slot 01 of table 8fc4: unknown length; goto, save pointer, load pointer not worked out: never ran 8959, 895b, 895d, 8967 and 199 more (grm-m36q.1)
+REALROM sample.opcode 8d70 slot 02 of table 8fc4: unknown length; goto, save pointer, load pointer not worked out: never ran 8959, 895b, 895d, 897c and 255 more (grm-m36q.1)
+REALROM sample.opcode 8e66 slot 03 of table 8fc4: unknown length; goto, save pointer, load pointer not worked out: never ran 8959, 895b, 895d, 89e4 and 65 more (grm-m36q.1)
 REALROM sample.ref 8003 -> W8000_B6::8007 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8005 -> W8000_B5::8012 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> W8000_B6::8010 UNCONDITIONAL_CALL primary=true

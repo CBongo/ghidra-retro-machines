@@ -31,16 +31,16 @@ REALROM sample.bankcomment a130 bank -> mirroring=1,prg_mode=0,prg_bank=0 via FU
 REALROM sample.bankcomment ff85 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffea bank -> mirroring=0,prg_mode=3,prg_bank=0 via FUN_ff83 [switch-value flow]
 REALROM sample.interpreter c632 bytecode interpreter: table c635, stream pointer $40d indexed (copied to $d2) plus $42e indexed, 10 opcodes; goto: 01 05 (grm-ljnv)
-REALROM sample.opcode c605 opcode 00 of table c635: unknown length (grm-m36q.1)
-REALROM sample.opcode c612 opcode 02 of table c635: 1 byte (grm-m36q.1)
-REALROM sample.opcode c61e opcode 03 of table c635: probably 1 byte (grm-m36q.1)
-REALROM sample.opcode c649 opcode 09 of table c635: probably 3 bytes; operands +1 table index, +2 byte (grm-m36q.1)
-REALROM sample.opcode c688 opcode 08 of table c635: 1 byte (grm-m36q.1)
-REALROM sample.opcode c691 opcode 07 of table c635: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode c69b opcode 04 of table c635: 4 bytes; operands +1 byte, +2 byte, +3 byte (grm-m36q.1)
-REALROM sample.opcode c6b1 opcode 01 of table c635: reads 3 bytes; operands +1 stream address, +2 byte; goto (grm-m36q.1)
-REALROM sample.opcode c6c4 opcode 05 of table c635: reads 4 bytes; operands +1 byte, +2 stream address, +3 byte; goto, save pointer (grm-m36q.1)
-REALROM sample.opcode c6ed opcode 06 of table c635: stays (grm-m36q.1)
+REALROM sample.opcode c605 opcode 00 of table c635: unknown length not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c612 opcode 02 of table c635: 1 byte does: byte[X + 0x40b] = byte[X + 0x40b] & 0xfe not worked out: runs into something that cannot be run; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode c61e opcode 03 of table c635: probably 1 byte not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c649 opcode 09 of table c635: probably 3 bytes; operands +1 table index, +2 byte not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c688 opcode 08 of table c635: 1 byte does: byte[X + 0x43b] = 0xff (grm-m36q.1)
+REALROM sample.opcode c691 opcode 07 of table c635: 2 bytes; operands +1 byte does: byte[X + 0x43b] = arg1 (grm-m36q.1)
+REALROM sample.opcode c69b opcode 04 of table c635: 4 bytes; operands +1 byte, +2 byte, +3 byte does: byte[X + 0x41b] = arg1; byte[X + 0x41c] = arg2; byte[X + 0x41e] = arg3 (grm-m36q.1)
+REALROM sample.opcode c6b1 opcode 01 of table c635: reads 3 bytes; operands +1 stream address, +2 byte; goto does: goto arg1_2 (grm-m36q.1)
+REALROM sample.opcode c6c4 opcode 05 of table c635: reads 4 bytes; operands +1 byte, +2 stream address, +3 byte; goto, save pointer does: word[X + 0x42b] = here + 4; byte[X + 0x42d] = arg1; goto arg2_3 (grm-m36q.1)
+REALROM sample.opcode c6ed opcode 06 of table c635: stays does: byte[X + 0x42d] = byte[X + 0x42d] - 1 not worked out: goes on at an address not worked out (grm-m36q.1)
 REALROM sample.warn f8ce [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_ff89 whose bank argument could not be recovered at this call site
 REALROM sample.note 80de [CopyLoopAnalyzer] copy-shaped loop RAM:80f0 -> RAM:0200 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note 9376 [CopyLoopAnalyzer] copy-shaped loop RAM:ff77 -> RAM:021c (12 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.

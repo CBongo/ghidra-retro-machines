@@ -207,18 +207,18 @@ REALROM sample.bankcomment fd42 bank -> 3 (bank=3) via FUN_fc3f
 REALROM sample.bankcomment fd47 bank -> 0 (bank=0) via FUN_PRG_ALL_B2__fc2a
 REALROM sample.bankcomment fd47 bank -> 2 (bank=2) via FUN_PRG_ALL_B3__fc2a
 REALROM sample.interpreter ca51 bytecode interpreter: table PRG_ALL_B2::cab4, stream pointer $7e1 indexed (copied to $28), 12 slots; goto: 05 0b (grm-ljnv)
-REALROM sample.opcode cacc slot 00 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cad3 slot 01 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cada slot 02 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cae1 slot 03 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cae8 slot 04 of table PRG_ALL_B2::cab4: 1 byte (grm-m36q.1)
-REALROM sample.opcode caee slot 05 of table PRG_ALL_B2::cab4: reads 3 bytes; operands +1 stream address, +2 byte; goto, save pointer (grm-m36q.1)
-REALROM sample.opcode cb14 slot 06 of table PRG_ALL_B2::cab4: probably 1 byte; load pointer (grm-m36q.1)
-REALROM sample.opcode cb34 slot 09 of table PRG_ALL_B2::cab4: 1 byte (grm-m36q.1)
-REALROM sample.opcode cb37 slot 07 of table PRG_ALL_B2::cab4: stays (grm-m36q.1)
-REALROM sample.opcode cb3c slot 08 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cb43 slot 0a of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode cb4a slot 0b of table PRG_ALL_B2::cab4: reads 3 bytes; operands +1 stream address, +2 byte; goto (grm-m36q.1)
+REALROM sample.opcode cacc slot 00 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x780] = arg1 (grm-m36q.1)
+REALROM sample.opcode cad3 slot 01 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x781] = arg1 (grm-m36q.1)
+REALROM sample.opcode cada slot 02 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x7c2] = arg1 (grm-m36q.1)
+REALROM sample.opcode cae1 slot 03 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x7c3] = arg1 (grm-m36q.1)
+REALROM sample.opcode cae8 slot 04 of table PRG_ALL_B2::cab4: 1 byte does: $7e7 = 0xff (grm-m36q.1)
+REALROM sample.opcode caee slot 05 of table PRG_ALL_B2::cab4: reads 3 bytes; operands +1 stream address, +2 byte; goto, save pointer does: word[X + 0x7a0] = here + 2; byte[X + 0x7a2] = 0x2a; goto arg1_2 (grm-m36q.1)
+REALROM sample.opcode cb14 slot 06 of table PRG_ALL_B2::cab4: probably 1 byte; load pointer not worked out: never ran PRG_ALL_B2::ca25, PRG_ALL_B2::ca2b, PRG_ALL_B2::ca2d, PRG_ALL_B2::ca2f and 16 more (grm-m36q.1)
+REALROM sample.opcode cb34 slot 09 of table PRG_ALL_B2::cab4: 1 byte does: return to the interpreter's caller (grm-m36q.1)
+REALROM sample.opcode cb37 slot 07 of table PRG_ALL_B2::cab4: stays does: return to the interpreter's caller (grm-m36q.1)
+REALROM sample.opcode cb3c slot 08 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: $4011 = arg1 (grm-m36q.1)
+REALROM sample.opcode cb43 slot 0a of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x7e0] = arg1 (grm-m36q.1)
+REALROM sample.opcode cb4a slot 0b of table PRG_ALL_B2::cab4: reads 3 bytes; operands +1 stream address, +2 byte; goto does: goto arg1_2 (grm-m36q.1)
 REALROM sample.ref 805d -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8062 -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8067 -> PRG_ALL_B3::813c UNCONDITIONAL_CALL primary=true

@@ -70,10 +70,10 @@ REALROM sample.bankcomment ea66 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FU
 REALROM sample.bankcomment ec70 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_c183 [switch-value flow]
 REALROM sample.bankcomment ffd2 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.interpreter 9e9d bytecode interpreter: table 9760, stream pointer $a1, 6 opcodes; goto: fd fe (grm-ljnv)
-REALROM sample.opcode 976a opcode fb and 1 more of table 9760: unknown length; save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 977b opcode fd of table 9760: reads 3 bytes; operands +1 stream address, +2 stream address; goto, save pointer (grm-m36q.1)
-REALROM sample.opcode 978d opcode fe of table 9760: unknown length; goto, save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 97d2 opcode ff of table 9760: unknown length; load pointer (grm-m36q.1)
+REALROM sample.opcode 976a opcode fb and 1 more of table 9760: unknown length; save pointer, load pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode 977b opcode fd of table 9760: reads 3 bytes; operands +1 stream address, +2 stream address; goto, save pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode 978d opcode fe of table 9760: unknown length; goto, save pointer, load pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode 97d2 opcode ff of table 9760: unknown length; load pointer not worked out: never ran 97ff, 9802, 9804, 980f and 191 more (grm-m36q.1)
 REALROM sample.opcode a720 opcode 00 of table 9760: unknown length (grm-m36q.1)
 REALROM sample.ref 8004 -> W8000_B1::8192 DATA primary=true
 REALROM sample.ref 8009 -> W8000_B1::8193 DATA primary=true

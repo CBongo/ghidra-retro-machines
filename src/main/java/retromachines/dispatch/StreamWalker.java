@@ -223,6 +223,8 @@ final class StreamWalker {
 	final Set<Effect> effects = EnumSet.noneOf(Effect.class);
 	final SortedMap<Integer, Operand> operands = new TreeMap<>();
 	final Set<End> ends = new HashSet<>();
+	/** Every instruction some path has come to, before it fetches the next opcode. */
+	final Set<Address> code = new HashSet<>();
 	private boolean complete = true;
 
 	private final Set<List<Object>> seen = new HashSet<>();
@@ -341,17 +343,27 @@ final class StreamWalker {
 	 * @return the bytes, by cell; null when the position is kept where no fixed address reaches it
 	 */
 	static Map<Long, Integer> cellsAt(Cpu cpu, Interpreter i, Address at) {
+		Map<Long, Integer> cells = positionAt(cpu, i, at.getOffset());
+		boolean fixed =
+			cells.keySet().stream().allMatch(c -> c <= 0xffff || c == register(cpu.index));
+		return fixed ? cells : null;
+	}
+
+	/**
+	 * The cells that hold the position when the opcode at {@code offset} is about to be fetched,
+	 * also those that no fixed address reaches ({@link #INDEXED}, {@link #THROUGH}).
+	 *
+	 * @param cpu the program
+	 * @param i the interpreter
+	 * @param offset the command's opcode
+	 * @return the bytes, by cell
+	 */
+	static Map<Long, Integer> positionAt(Cpu cpu, Interpreter i, long offset) {
 		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
 		State s = new State(beginOf(i));
-		w.placeAt(s, at.getOffset() - i.stream().start);
+		w.placeAt(s, offset - i.stream().start);
 		Map<Long, Integer> cells = new HashMap<>();
-		for (Map.Entry<Long, StreamValue> e : s.cells.entrySet()) {
-			long cell = e.getKey();
-			if (cell > 0xffff && cell != register(cpu.index)) {
-				return null;
-			}
-			cells.put(cell, (int) e.getValue().a());
-		}
+		s.cells.forEach((cell, v) -> cells.put(cell, (int) v.a()));
 		return cells;
 	}
 
@@ -809,6 +821,9 @@ final class StreamWalker {
 		}
 		if (handler && callSite != null && sites.contains(s.at) && atTop(s)) {
 			s.viaSite = true;
+		}
+		if (!s.viaSite) {
+			code.add(s.at);
 		}
 		uniques = new HashMap<>();
 		PcodeOp[] ops = cpu.pcode(instr);

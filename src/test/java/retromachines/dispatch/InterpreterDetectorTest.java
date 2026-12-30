@@ -288,12 +288,13 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		Program program = builder.getProgram();
 		analyze(program);
 		analyze(program); // and again changes nothing
-		assertEquals("op_00 1: op_00", command(0x9003));
-		assertEquals("op_01 3: op_01 8440; native call", command(0x9004));
-		assertEquals("op_02 3: op_02 900c", command(0x9007));
+		assertEquals("add_00 1: add_00; $08 += 1", command(0x9003));
+		assertEquals("call_native_01 3: call_native_01 8440; native call", command(0x9004));
+		assertEquals("goto_02 3: goto_02 900c", command(0x9007));
 		assertNull(command(0x900a)); // jumped over
-		assertEquals("op_00 1: op_00", command(0x900c));
-		assertEquals("op_03 1: op_03; end", command(0x900d));
+		assertEquals("add_00 1: add_00; $08 += 1", command(0x900c));
+		assertEquals("jump_native_03 1: jump_native_03; end; jump to native code at here + 1",
+			command(0x900d));
 		assertNull(command(0x900e));
 		assertEquals(addr(0x8440), program.getReferenceManager()
 				.getReferencesFrom(addr(0x9005))[0].getToAddress());
@@ -330,7 +331,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		assertEquals(FlowOverride.CALL_RETURN,
 			program.getListing().getInstructionAt(addr(0x9100)).getFlowOverride());
 		assertNull(program.getListing().getInstructionAt(addr(0x9103)));
-		assertEquals("op_01 3: op_01 9120; native call", command(0x9103));
+		assertEquals("call_native_01 3: call_native_01 9120; native call", command(0x9103));
 	}
 
 	@Test
@@ -343,7 +344,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		builder.setBytes("0x9100", "02 a9 01 60", false); // 02 is no instruction
 		Program program = builder.getProgram();
 		settle(program);
-		assertEquals("op_01 3: op_01 c000; native call", command(0x9003));
+		assertEquals("call_native_01 3: call_native_01 c000; native call", command(0x9003));
 		assertEquals(0, program.getReferenceManager().getReferencesFrom(addr(0x9004)).length);
 		assertNull(program.getFunctionManager().getFunctionAt(addr(0xc000)));
 		assertNull(program.getFunctionManager().getFunctionAt(addr(0x9100)));
@@ -368,10 +369,10 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 			" b1 06 aa c8 b1 06 85 07 86 06 4c 00 80",
 			"fe ff 14 00 60 90" + " 60 90".repeat(19) + " 70 90 00");
 		String text = command(0x9003);
-		assertTrue(text, text.startsWith("op_03 47: op_03 fe ff 14 00 9060 "));
-		assertTrue(text, text.endsWith(" 9060 9070"));
-		assertEquals("op_00 1: op_00", command(0x9060));
-		assertEquals("op_02 3: op_02 9060", command(0x9070));
+		assertTrue(text, text.startsWith("switch_03 47: switch_03 fe ff 14 00 9060 "));
+		assertTrue(text, text.endsWith(" 9060 9070; switch on $20"));
+		assertEquals("add_00 1: add_00; $08 += 1", command(0x9060));
+		assertEquals("goto_02 3: goto_02 9060", command(0x9070));
 		assertNull(command(0x9032)); // after the table
 	}
 
@@ -391,7 +392,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		code(0x9004, "a9 40"); // somebody has disassembled this
 		Program program = builder.getProgram();
 		analyze(program);
-		assertEquals("op_00 1: op_00", command(0x9003));
+		assertEquals("add_00 1: add_00; $08 += 1", command(0x9003));
 		assertNull(command(0x9004));
 		assertTrue(program.getListing().getComment(CommentType.PRE, addr(0x9004))
 				.contains("already code or data"));
@@ -416,7 +417,7 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 		analyze(program);
 		assertEquals("vm_song_00_sq1",
 			program.getSymbolTable().getPrimarySymbol(addr(0x9120)).getName());
-		assertEquals("op_00 1: op_00", command(0x9120));
+		assertEquals("add_00 1: add_00; $08 += 1", command(0x9120));
 		assertEquals("goto 3: goto to=9120", command(0x9121));
 		assertEquals(addr(0x9120), program.getReferenceManager()
 				.getReferencesFrom(addr(0x9111))[0].getToAddress());

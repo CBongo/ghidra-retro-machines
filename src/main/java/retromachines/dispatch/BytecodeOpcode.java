@@ -33,10 +33,12 @@ import retromachines.descriptor.DescriptorHints.StatedOpcode;
  * @param effects what it does to the stream pointer
  * @param ends how its paths end
  * @param complete whether every path was followed to an end
+ * @param code the instructions its paths come to
  * @param stated what the game descriptor says about it, or null
  */
 record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> operands,
-		Set<Effect> effects, Set<End> ends, boolean complete, StatedOpcode stated) {
+		Set<Effect> effects, Set<End> ends, boolean complete, Set<Address> code,
+		StatedOpcode stated) {
 
 	/** What a handler does to the stream pointer. */
 	enum Effect {

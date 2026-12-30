@@ -1,0 +1,235 @@
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package retromachines.dispatch;
+
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import retromachines.dispatch.Formula.Names;
+import retromachines.dispatch.HandlerRuns.Input;
+import retromachines.dispatch.HandlerRuns.Patch;
+
+/**
+ * What an opcode does, as far as {@link OpcodeMeanings} has worked it out (bead grm-m36q.4).
+ *
+ * @param verb a word for it, such as {@code push}; null when there is none, or it is not certain
+ * @param statements what it does, in order
+ * @param gaps what is not worked out; empty when nothing is left
+ * @param untried the values, of an operand or a cell, with which no run came to an end
+ */
+record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
+		Map<Patch, BitSet> untried) {
+
+	/** The kinds of a statement. */
+	enum Kind {
+		/** Puts {@code value} in the cell {@code place}. */
+		SET,
+		/** Puts {@code value} in memory at the address {@code place}. */
+		STORE,
+		/** Puts {@code value} on the interpreter's stack. */
+		PUSH,
+		/** The stream goes on at {@code value}. */
+		GOTO,
+		/** Calls native code at {@code value}. */
+		CALL,
+		/** Jumps to native code at {@code value}. */
+		JUMP,
+		/** Ends the stream. */
+		END,
+		/** Goes back to the interpreter's caller. */
+		RETURN,
+		/** Copies {@code size} bytes from {@code value} to {@code place}. */
+		COPY,
+		/** Fills {@code size} bytes at {@code place} with {@code value}. */
+		FILL,
+		/**
+		 * Plays the part from {@code value} on, or from the command after the start, {@code size}
+		 * times in all. Without a size it is the other end of such a repeat.
+		 */
+		REPEAT,
+		/** Plays the stream at {@code value} and comes back; without a value it comes back. */
+		CALL_STREAM,
+		/** Goes on at the case that {@code value} chooses. */
+		SWITCH
+	}
+
+	/**
+	 * One thing it does.
+	 *
+	 * @param kind the kind
+	 * @param when the condition, or null
+	 * @param place where, or null
+	 * @param value what, or null
+	 * @param size how many bytes; null when {@code value} says it
+	 * @param note more words
+	 */
+	record Statement(Kind kind, Formula when, Formula place, Formula value, Formula size,
+			String note) {
+
+		/** Whether two bytes are stored: {@code size} says so, as a number has no width. */
+		private boolean isWord() {
+			return size != null && size.isNumber(2);
+		}
+
+		/** {@return this in words; {@code brief} leaves out where a stream goes on} */
+		String text(Names names, boolean brief) {
+			String s = switch (kind) {
+				case SET -> set(names);
+				case STORE -> (isWord() ? "word[" : "byte[") + place.text(names) + "] = " +
+					value.text(names);
+				case PUSH -> "push " + value.text(names);
+				case GOTO -> brief ? "goto" : "goto " + value.text(names);
+				case CALL -> "call native code" + (brief ? "" : " at " + value.text(names));
+				case JUMP -> "jump to native code at " + value.text(names);
+				case END -> "end the stream";
+				case RETURN -> "return to the interpreter's caller";
+				case COPY -> "copy " + size.text(names) + " bytes from [" + value.text(names) +
+					"] to [" + place.text(names) + "]";
+				case FILL -> "fill " + size.text(names) + " bytes at [" + place.text(names) +
+					"] with " + value.text(names);
+				case REPEAT -> size == null ? note + " of a repeat"
+						: "repeat" + (value == null || brief ? "" : " from " + value.text(names)) +
+							", " + times(size, names) + how(brief);
+				case CALL_STREAM -> value == null ? note
+						: "call the stream" + (brief ? "" : " at " + value.text(names)) +
+							(size == null ? "" : ", " + times(size, names)) + how(brief);
+				case SWITCH -> "switch on " + value.text(names);
+			};
+			return when == null ? s : "if " + when.text(names) + " " + s;
+		}
+
+		/** This with the operands filled in, or null when it then does nothing. */
+		private Statement with(int[] bytes) {
+			Formula cond = when == null ? null : when.with(bytes);
+			if (cond != null && cond.isNumber(0)) {
+				return null;
+			}
+			Formula to = value == null ? null : value.with(bytes);
+			if (kind == Kind.SET && place.equals(to)) {
+				return null;
+			}
+			boolean always = cond != null && cond.op() == Formula.Op.NUMBER;
+			return new Statement(kind, always ? null : cond,
+				place == null ? null : place.with(bytes), to,
+				size == null ? null : size.with(bytes), note);
+		}
+
+		private String how(boolean brief) {
+			return brief || note == null ? "" : ", " + note;
+		}
+
+		private static String times(Formula n, Names names) {
+			if (n.op() == Formula.Op.IF) {
+				return times(n.z(), names) + " (" + times(n.y(), names) + " when " +
+					n.x().x().text(names) + " is 0)";
+			}
+			return n.isNumber(FOREVER) ? "for ever"
+					: n.op() == Formula.Op.NUMBER ? n.n() + (n.n() == 1 ? " time" : " times")
+							: n.text(names) + " times";
+		}
+
+		private String set(Names names) {
+			Integer by = value.distanceFrom(place);
+			String cell = place.text(names);
+			if (by != null) {
+				return cell + (by < 0 ? " -= " + Formula.hex(-by) : " += " + Formula.hex(by));
+			}
+			boolean sum = value.op() == Formula.Op.ADD && value.x().equals(place);
+			return sum ? cell + " += " + value.y().text(names) : cell + " = " + value.text(names);
+		}
+	}
+
+	private static final int MAX_RANGES = 4;
+	/** Stands for a repeat without an end. */
+	static final int FOREVER = 0xffff;
+
+	/**
+	 * What one command does, with its operands filled in.
+	 *
+	 * @param names how cells are written
+	 * @param bytes the command
+	 * @return the words, perhaps none: what is plain from the command itself is left out
+	 */
+	String text(Names names, int[] bytes) {
+		boolean known = gaps.isEmpty() && isTried(bytes);
+		List<String> out = new ArrayList<>();
+		for (Statement s : statements) {
+			boolean whole = s.kind == Kind.REPEAT || s.kind == Kind.CALL_STREAM ||
+				s.kind == Kind.SWITCH;
+			boolean plain = s.when == null && (s.kind == Kind.CALL || s.kind == Kind.GOTO ||
+				s.kind == Kind.RETURN || s.kind == Kind.END);
+			Statement filled = s.with(bytes);
+			if (whole) {
+				return filled.text(names, true);
+			}
+			if (known && !plain && filled != null) {
+				out.add(filled.text(names, true));
+			}
+		}
+		return String.join("; ", out);
+	}
+
+	/** {@return whether nothing is left to work out} */
+	boolean isWhole() {
+		return gaps.isEmpty() && untried.isEmpty();
+	}
+
+	/** {@return what is not worked out, in words} */
+	String gapText() {
+		if (!gaps.isEmpty()) {
+			return String.join("; ", gaps);
+		}
+		List<String> out = new ArrayList<>();
+		untried.forEach((p, values) -> out.add("runs too long to tell when " + switch (p.input()) {
+			case OPERAND -> "arg" + p.which();
+			case CELL -> String.format("$%02x", p.which());
+			case FAR -> "a byte in memory";
+		} + " is " + ranges(values)));
+		return String.join("; ", out);
+	}
+
+	private static String ranges(BitSet values) {
+		List<String> out = new ArrayList<>();
+		for (int from = values.nextSetBit(0); from >= 0;) {
+			int to = values.nextClearBit(from) - 1;
+			out.add(from == to ? String.format("%02x", from)
+					: String.format("%02x-%02x", from, to));
+			from = values.nextSetBit(to + 1);
+		}
+		return out.size() > MAX_RANGES
+				? String.join(", ", out.subList(0, MAX_RANGES)) + " and others"
+				: String.join(", ", out);
+	}
+
+	/** Whether the operands of a command are values that were tried. */
+	private boolean isTried(int[] bytes) {
+		return untried.entrySet()
+				.stream()
+				.noneMatch(e -> e.getKey().input() == Input.OPERAND &&
+					e.getKey().which() < bytes.length &&
+					e.getValue().get(bytes[e.getKey().which()]));
+	}
+
+	/** {@return what it does in words} */
+	String text(Names names) {
+		return statements.stream()
+				.map(s -> s.text(names, false))
+				.collect(Collectors.joining("; "));
+	}
+}

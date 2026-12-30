@@ -362,7 +362,7 @@ final class InterpreterDetector {
 					return walk;
 				});
 				opcodes.add(new BytecodeOpcode(opcode, target, w.operands, w.effects, w.ends,
-					w.isComplete(), hint == null ? null : hint.opcodes().get(opcode)));
+					w.isComplete(), w.code, hint == null ? null : hint.opcodes().get(opcode)));
 			}
 			else if (apart == 1 && !opcodes.isEmpty()) {
 				break; // the end of a word table; a planar one may skip unused slots

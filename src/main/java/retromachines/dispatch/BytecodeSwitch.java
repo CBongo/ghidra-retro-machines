@@ -44,8 +44,10 @@ import retromachines.dispatch.StreamWalker.Word;
  * @param length the length of the command
  * @param words the addresses, in the order of the table
  * @param operands the use of the operand bytes, by offset
+ * @param cell where the value is, or its low byte
  */
-record BytecodeSwitch(int length, List<Word> words, SortedMap<Integer, Operand> operands) {
+record BytecodeSwitch(int length, List<Word> words, SortedMap<Integer, Operand> operands,
+		int cell) {
 
 	private static final int MAX_CASES = 256;
 	/** Values that belong to no case, unless the handler has no limit. */
@@ -153,7 +155,7 @@ record BytecodeSwitch(int length, List<Word> words, SortedMap<Integer, Operand> 
 		/** {@return the switch the runs have shown} */
 		BytecodeSwitch result() {
 			return new BytecodeSwitch(operands.lastKey() + 1, new ArrayList<>(taken.values()),
-				operands);
+				operands, cells.get(0).intValue());
 		}
 	}
 }

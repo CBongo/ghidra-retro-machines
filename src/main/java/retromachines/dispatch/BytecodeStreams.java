@@ -113,6 +113,8 @@ final class BytecodeStreams {
 	final SortedMap<Address, String> stops = new TreeMap<>();
 	/** The commands that switch a bank and jump into it, with the addresses they jump to. */
 	final SortedMap<Address, SortedSet<Address>> farCalls = new TreeMap<>();
+	/** The cell that each opcode with a table of cases goes by, by opcode. */
+	final SortedMap<Integer, Integer> switches = new TreeMap<>();
 	private final Set<Address> followed = new HashSet<>();
 	private final Map<Integer, Fixed> known = new HashMap<>();
 
@@ -378,6 +380,9 @@ final class BytecodeStreams {
 		if (!sure && !w.isComplete()) {
 			BytecodeSwitch table = BytecodeSwitch.find(cpu, interpreter, at, w);
 			if (table != null) {
+				if (o != null) {
+					switches.put(o.opcode(), table.cell());
+				}
 				return switchAt(at, o, table);
 			}
 			stops.put(at, "opcode " + (o == null ? String.format("%02x", number) : o.title()) +

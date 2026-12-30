@@ -33,16 +33,16 @@ REALROM sample.bankcomment c34c bank -> 6 (bank=6) via FUN_c0ec
 REALROM sample.bankcomment c415 bank -> 4 (bank=4) via FUN_c0ec
 REALROM sample.bankcomment c53e bank -> 6 (bank=6) via FUN_c0ec
 REALROM sample.interpreter e243 bytecode interpreter: table e246, stream pointer ($00)+0 (copied to $04), 10 slots; goto: 02 03 (grm-ljnv)
-REALROM sample.opcode e25a slot 00 of table e246: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode e275 slot 01 of table e246: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode e289 slot 02 of table e246: reads 3 bytes; operands +1 stream address, +2 byte; goto (grm-m36q.1)
-REALROM sample.opcode e296 slot 03 of table e246: reads 3 bytes; operands +1 stream address, +2 byte; goto (grm-m36q.1)
-REALROM sample.opcode e2c0 slot 04 of table e246: stays (grm-m36q.1)
-REALROM sample.opcode e2d7 slot 05 of table e246: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode e300 slot 06 of table e246: 1 byte (grm-m36q.1)
-REALROM sample.opcode e328 slot 07 of table e246: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode e343 slot 08 of table e246: 2 bytes; operands +1 byte (grm-m36q.1)
-REALROM sample.opcode e357 slot 09 of table e246: stays (grm-m36q.1)
+REALROM sample.opcode e25a slot 00 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e275 slot 01 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e289 slot 02 of table e246: reads 3 bytes; operands +1 stream address, +2 byte; goto does: goto arg1_2 (grm-m36q.1)
+REALROM sample.opcode e296 slot 03 of table e246: reads 3 bytes; operands +1 stream address, +2 byte; goto does: goto arg1_2 not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e2c0 slot 04 of table e246: stays not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e2d7 slot 05 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e300 slot 06 of table e246: 1 byte not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e328 slot 07 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e343 slot 08 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e357 slot 09 of table e246: stays does: $743 = $743 & 0x7f; return to the interpreter's caller not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.ref 8007 -> PRG_LO_B3::802e CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> PRG_LO_B5::8093 DATA primary=true
 REALROM sample.ref 800c -> PRG_LO_B5::8094 DATA primary=true

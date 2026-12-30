@@ -20,6 +20,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import ghidra.app.services.Analyzer;
@@ -64,12 +66,16 @@ import retromachines.support.AnnotationGuard;
 final class BytecodeStreamWriter {
 
 	private static final String ROOT = "/Bytecode";
+	/** A name made from the opcode's number, perhaps with a number for its layout. */
+	private static final Pattern GENERATED = Pattern.compile("([a-z_]+_[0-9a-f]{2})(_\\d+)?");
 	private static final String STOP = "bytecode not followed";
 
 	private final Program program;
 	private final Listing listing;
 	private final BytecodeStreams streams;
 	private final Interpreter interpreter;
+	private final OpcodeMeanings.Result meanings;
+	private final CellNames names;
 	private final CategoryPath category;
 	/** The layout each type name stands for. */
 	private final Map<String, String> layouts = new HashMap<>();
@@ -81,8 +87,13 @@ final class BytecodeStreamWriter {
 	 * @param program the program
 	 * @param interpreter the interpreter
 	 * @param streams its streams
+	 * @param meanings what its opcodes do
+	 * @param names how cells are written
 	 */
-	BytecodeStreamWriter(Program program, Interpreter interpreter, BytecodeStreams streams) {
+	BytecodeStreamWriter(Program program, Interpreter interpreter, BytecodeStreams streams,
+			OpcodeMeanings.Result meanings, CellNames names) {
+		this.meanings = meanings;
+		this.names = names;
 		this.program = program;
 		this.interpreter = interpreter;
 		this.streams = streams;
@@ -110,6 +121,7 @@ final class BytecodeStreamWriter {
 				typeOf(c); // all of them first: a new layout can replace one of an earlier run
 			}
 			for (Command c : commands) {
+				withdrawOther(c);
 				lay(c);
 				AnalyzerCommentRecord.withdrawOwn(program, c.at(), CommentType.PRE, STOP);
 				comment(c);
@@ -145,6 +157,34 @@ final class BytecodeStreamWriter {
 	static void refresh(Program program, Address at, CommentType type, String text, String own) {
 		if (!AnalyzerCommentRecord.replaceOwn(program, at, type, text, own)) {
 			AnalyzerCommentRecord.append(program, at, type, text, own);
+		}
+	}
+
+	/**
+	 * {@return what {@code o} does, or null when that is not known}
+	 *
+	 * @param o the opcode
+	 */
+	OpcodeMeaning meaningOf(BytecodeOpcode o) {
+		Integer cell = streams.switches.get(o.opcode());
+		if (cell != null) {
+			Formula on = Formula.of(
+				meanings.words().contains(cell) ? Formula.Op.CELL16 : Formula.Op.CELL8, cell);
+			return new OpcodeMeaning("switch", List.of(new OpcodeMeaning.Statement(
+				OpcodeMeaning.Kind.SWITCH, null, null, on, null, null)), List.of(), Map.of());
+		}
+		return meanings.opcodes().get(o.opcode());
+	}
+
+	/** Removes the comment of an earlier run that had another word for the opcode. */
+	private void withdrawOther(Command c) {
+		Data d = listing.getDefinedDataAt(c.at());
+		if (d == null || !isOurs(d)) {
+			return;
+		}
+		Matcher m = GENERATED.matcher(d.getDataType().getName());
+		if (m.matches() && !m.group(1).equals(nameOf(c))) {
+			AnalyzerCommentRecord.withdrawOwn(program, c.at(), CommentType.EOL, m.group(1));
 		}
 	}
 
@@ -238,9 +278,12 @@ final class BytecodeStreamWriter {
 			return o != null && o.name() != null ? o.name()
 					: stated == null || stated.other() == null ? "direct" : stated.other();
 		}
-		return c.opcode().stated() != null && c.opcode().stated().name() != null
-				? c.opcode().stated().name()
-				: String.format("op_%02x", c.opcode().opcode());
+		if (c.opcode().stated() != null && c.opcode().stated().name() != null) {
+			return c.opcode().stated().name();
+		}
+		OpcodeMeaning m = meaningOf(c.opcode());
+		return String.format("%s_%02x", m == null || m.verb() == null ? "op" : m.verb(),
+			c.opcode().opcode());
 	}
 
 	/** Letters, digits and underscores only. */
@@ -290,6 +333,15 @@ final class BytecodeStreamWriter {
 		}
 		if (c.last() && c.jumps().isEmpty()) {
 			sb.append("; end");
+		}
+		OpcodeMeaning m = c.opcode() == null ? null : meaningOf(c.opcode());
+		if (m != null) {
+			int[] bytes = new int[c.length()];
+			for (int k = 0; k < bytes.length; k++) {
+				bytes[k] = byteAt(c.at().add(k));
+			}
+			String does = m.text(names.of(c.opcode()), bytes);
+			sb.append(does.isEmpty() ? "" : "; " + does);
 		}
 		return sb.toString();
 	}

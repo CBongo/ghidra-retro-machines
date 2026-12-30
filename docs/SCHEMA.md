@@ -1655,6 +1655,27 @@ banks give two targets. The comment then says "switches a bank and calls `W8000_
 routine there becomes a function. A bank that comes from a variable is left alone, and so is every call on
 a board whose registers do not take a whole bank number in one write (MMC1, MMC3).
 
+**What an opcode does** (bead `grm-m36q.4`). No statement is needed: each handler is run a few hundred times
+on made-up memory, and the simplest formula that is right in every run is written above the handler and, with
+the operands filled in, beside each command. Then every value of the bytes the handler reads (up to 8 operands and 8 cells) is tried, so a
+special value is not missed. Repeats and calls are found by playing small scripts and counting the passes.
+
+| Text | Meaning |
+|---|---|
+| `$10`, `0x10` | what the cell at 10 holds; the number 10. A label of yours at the cell is used instead |
+| `arg1`, `arg1_2`, `signed arg1` | the operand byte at offset 1; the word at 1 and 2; the byte with its sign |
+| `low($0c)` | the low byte of a cell that holds a word |
+| `byte[$ec + 5]`, `word[...]` | memory at that address |
+| `X` | the voice or object the interpreter works on, when it keeps several by the X register |
+| `here` | the address of the command |
+| `<s`, `/s`, `>>s` | the signed operation |
+| `repeat from arg2_3, arg1 + 1 times (for ever when arg1 is 0), cannot be nested` | counted by playing it, the zero and the nesting too |
+
+An opcode without a name in the descriptor gets one from what it does and its number, such as `add_8f` or
+`repeat_04`; `op_xx` means that no single word fits or that something is missing. "Not worked out:" above a
+handler says what is missing, and then nothing is claimed beside the commands but repeats, calls and switches.
+"Runs too long to tell when `$0d` is 0a-80" means that these values were not seen to come to an end.
+
 A stated length that differs from a proven one is applied and logged as a warning. In the comments,
 "4 bytes" is proven or stated, "probably 2 bytes" means every path that was followed agrees but some
 were not followed, "reads 3 bytes" means the opcode never goes on to the byte after it (a goto), and

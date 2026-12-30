@@ -63,6 +63,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			"native code or jump.";
 
 	private static final String PREFIX = "bytecode interpreter: ";
+	private static final String LAST = " (grm-ljnv)";
 	/** More opcodes than this are counted, not listed. */
 	private static final int MAX_LISTED = 16;
 
@@ -104,11 +105,16 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			}
 			if (i.isInterpreter()) {
 				found++;
-				BytecodeStreamWriter.refresh(program, i.jump(), CommentType.PRE, text,
+				OpcodeMeanings.Result meanings = OpcodeMeanings.of(program, i, monitor);
+				CellNames names = new CellNames(program, meanings.words());
+				String said = meanings.stack() == null ? text
+						: text.replace(LAST, "; stack pointer " + names.cell(meanings.stack().n(),
+							meanings.words().contains(meanings.stack().n()) ? 2 : 1) + LAST);
+				BytecodeStreamWriter.refresh(program, i.jump(), CommentType.PRE, said,
 					text.substring(0, text.indexOf(", stream pointer")));
-				commentHandlers(program, i, log);
 				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);
-				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams);
+				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams,
+					meanings, names);
 				BytecodeNativeCalls calls = new BytecodeNativeCalls(program, i, streams);
 				int made;
 				do {
@@ -123,9 +129,11 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					routines += made;
 				}
 				while (made > 0 && streams.findMore());
+				commentHandlers(program, i, writer, names, log);
 				if (TRACE.contains(i.jump())) {
 					trace(i, streams, writer);
 					calls.trace();
+					i.opcodes().forEach(o -> traceMeaning(i, o, writer.meaningOf(o), names));
 				}
 				commands += streams.commands.size();
 			}
@@ -148,8 +156,17 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			(at, why) -> System.out.println("INTERP-STOP " + who + at + " " + why));
 	}
 
+	private static void traceMeaning(Interpreter i, BytecodeOpcode o, OpcodeMeaning m,
+			CellNames names) {
+		System.out.println("INTERP-DOES " + i.jump() + " " + i.table() +
+			String.format(" %02x ", o.opcode()) + (m == null ? "-"
+					: m.verb() + ": " + m.text(names.of(o)) +
+						(m.isWhole() ? "" : " [not worked out: " + m.gapText() + "]")));
+	}
+
 	/** One comment per handler: a handler can serve several opcodes. */
-	private void commentHandlers(Program program, Interpreter i, MessageLog log) {
+	private void commentHandlers(Program program, Interpreter i, BytecodeStreamWriter writer,
+			CellNames names, MessageLog log) {
 		Map<Address, List<BytecodeOpcode>> byHandler = new LinkedHashMap<>();
 		for (BytecodeOpcode o : i.opcodes()) {
 			byHandler.computeIfAbsent(o.handler(), h -> new ArrayList<>()).add(o);
@@ -165,8 +182,18 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			String more = opcodes.size() > 1 ? " and " + (opcodes.size() - 1) + " more" : "";
 			String who = owner + first.title() + more + " of " +
 				(i.name() != null ? i.name() : "table " + i.table());
+			OpcodeMeaning m = writer.meaningOf(first);
+			String does = m == null ? "" : m.text(names.of(first));
+			StringBuilder sb = new StringBuilder(who + ": " + first.describe());
+			if (!does.isEmpty()) {
+				sb.append(opcodes.size() > 1 ? "\n" + first.title() + " does: " : "\ndoes: ")
+						.append(does);
+			}
+			if (m != null && !m.isWhole()) {
+				sb.append("\nnot worked out: ").append(m.gapText());
+			}
 			BytecodeStreamWriter.refresh(program, handler, CommentType.PRE,
-				who + ": " + first.describe() + " (grm-m36q.1)", who + ":");
+				sb.append(" (grm-m36q.1)").toString(), who + ":");
 		});
 	}
 
@@ -191,6 +218,6 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 								.collect(Collectors.joining(" ")));
 			}
 		}
-		return sb.append(" (grm-ljnv)").toString();
+		return sb.append(LAST).toString();
 	}
 }

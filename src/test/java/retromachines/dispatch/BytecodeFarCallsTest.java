@@ -137,7 +137,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	@Test
 	public void theBankComesFromAnEarlierCommand() throws Exception {
 		create(SWITCH, "03 85 00 01 00 92 02 02 90");
-		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000",
+		assertEquals("call_native_01 9200; native call; switches a bank and calls WA000_B5::a000",
 			comment("0x9006"));
 		assertTrue(targetIsFunction());
 	}
@@ -145,7 +145,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	@Test
 	public void aBankNobodyKnowsIsLeftAlone() throws Exception {
 		create(SWITCH, "00 00 01 00 92 02 02 90");
-		assertEquals("op_01 9200; native call", comment("0x9005"));
+		assertEquals("call_native_01 9200; native call", comment("0x9005"));
 		assertFalse(targetIsFunction());
 	}
 
@@ -153,8 +153,8 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	@Test
 	public void eachWayToTheCallHasItsOwnBank() throws Exception {
 		create(SWITCH, "03 85 01 00 92 03 86 02 05 90");
-		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000 or " +
-			"WA000_B6::a000", comment("0x9005"));
+		assertEquals("call_native_01 9200; native call; switches a bank and calls " +
+			"WA000_B5::a000 or WA000_B6::a000", comment("0x9005"));
 	}
 
 	/** Opcode 0 at 8440 now writes through a pointer nobody knows, here before the bank is set. */
@@ -162,7 +162,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	public void aCommandThatCannotBeRunIsSkipped() throws Exception {
 		opcode0 = "a5 40 91 41 4c 00 80";
 		create(SWITCH, "00 03 85 01 00 92 02 02 90");
-		assertEquals("op_01 9200; native call; switches a bank and calls WA000_B5::a000",
+		assertEquals("call_native_01 9200; native call; switches a bank and calls WA000_B5::a000",
 			comment("0x9006"));
 	}
 
@@ -170,14 +170,14 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	@Test
 	public void aJumpThatDependsOnUnknownMemoryIsLeftAlone() throws Exception {
 		create("a5 31 29 01 f0 01 60 " + SWITCH, "03 85 01 00 92 02 02 90");
-		assertEquals("op_01 9200; native call", comment("0x9005"));
+		assertEquals("call_native_01 9200; native call", comment("0x9005"));
 	}
 
 	/** Switching without going there is an ordinary bank switch. */
 	@Test
 	public void aRoutineThatOnlySwitchesIsNoFarCall() throws Exception {
 		create("a5 30 8d 15 51 60", "03 85 01 00 92 02 02 90");
-		assertEquals("op_01 9200; native call", comment("0x9005"));
+		assertEquals("call_native_01 9200; native call", comment("0x9005"));
 		assertNull(builder.getProgram().getListing().getInstructionAt(
 			builder.addr("WA000_B5::a000")));
 	}

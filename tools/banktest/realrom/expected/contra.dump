@@ -48,10 +48,10 @@ REALROM sample.bankcomment c235 bank -> 3 (bank=3) via FUN_c139
 REALROM sample.bankcomment ce58 bank -> 2 (bank=2) via FUN_c139
 REALROM sample.bankcomment e16f bank -> 2 (bank=2) via FUN_c139
 REALROM sample.interpreter 8285 bytecode interpreter: table PRG_LO_B1::86cd, stream pointer $e0, 4 slots; goto: 01 02 03 (grm-ljnv)
-REALROM sample.opcode 84a2 slot 03 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 8500 slot 00 of table PRG_LO_B1::86cd: probably 1 byte; save pointer (grm-m36q.1)
-REALROM sample.opcode 8522 slot 01 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer (grm-m36q.1)
-REALROM sample.opcode 855c slot 02 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer (grm-m36q.1)
+REALROM sample.opcode 84a2 slot 03 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer not worked out: never ran PRG_LO_B1::829e, PRG_LO_B1::82a0, PRG_LO_B1::82a2, PRG_LO_B1::82a5 and 35 more (grm-m36q.1)
+REALROM sample.opcode 8500 slot 00 of table PRG_LO_B1::86cd: probably 1 byte; save pointer not worked out: never ran 879b, c13f, c142, c145 and 23 more (grm-m36q.1)
+REALROM sample.opcode 8522 slot 01 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer not worked out: never ran PRG_LO_B1::81e7, PRG_LO_B1::81e9, PRG_LO_B1::81eb, PRG_LO_B1::81ed and 180 more (grm-m36q.1)
+REALROM sample.opcode 855c slot 02 of table PRG_LO_B1::86cd: unknown length; goto, save pointer, load pointer not worked out: never ran PRG_LO_B1::81e7, PRG_LO_B1::81e9, PRG_LO_B1::81eb, PRG_LO_B1::81ed and 120 more (grm-m36q.1)
 REALROM sample.ref 8072 -> PRG_LO_B1::8705 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8075 -> PRG_LO_B1::808d CONDITIONAL_JUMP primary=true
 REALROM sample.ref 807f -> PRG_LO_B1::806d CONDITIONAL_JUMP primary=true

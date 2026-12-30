@@ -17,7 +17,6 @@ package retromachines.dispatch;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -39,7 +38,6 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.banking.BankContext;
-import retromachines.banking.BankState;
 import retromachines.cpu.Nmos6502;
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.BytecodeStreams.Command;
@@ -74,7 +72,6 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	/** So many runs must agree; the others can have lost their way. */
 	private static final int MIN_AGREE = 3;
 	private static final int STACK_TOP = 0xe0;
-	private static final int PAGE = 0x100;
 
 	/** How a run ended, when it did not end in another bank. */
 	private enum End {
@@ -90,6 +87,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	private final BytecodeStreams streams;
 	private final StreamWalker.Cpu walker;
 	private final BankContext banks;
+	private final BankedView view;
 	private final Set<Integer> fetches = new HashSet<>();
 	/** The commands that only go on at an address, by that address. */
 	private final Map<Address, List<Command>> gotos = new HashMap<>();
@@ -102,12 +100,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	/** The run that last wrote each byte of {@link #ram}: any other byte is junk. */
 	private final int[] written = new int[0x10000];
 	private int number;
-	/** Where each page is, under the banks of the moment; found when first used. */
-	private final Address[] pages = new Address[PAGE];
-	private final boolean[] looked = new boolean[PAGE];
 	private int junk;
-	private Address stream;
-	private BankState state;
 	private boolean lost;
 	/** How many commands it has begun. */
 	private int fetched;
@@ -119,6 +112,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		this.streams = streams;
 		this.banks = banks;
 		memory = program.getMemory();
+		view = new BankedView(program, banks);
 		walker = new StreamWalker.Cpu(program);
 		interpreter.sites().forEach(a -> fetches.add((int) a.getOffset()));
 		fetches.add((int) StreamWalker.beginOf(interpreter).getOffset());
@@ -263,9 +257,8 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 			return End.LOST;
 		}
 		number++;
-		stream = at;
-		state = banks.fixedState();
-		Arrays.fill(looked, false);
+		// while a stream runs, its bank and the interpreter's are mapped
+		view.reset(at, interpreter.jump());
 		lost = false;
 		cpu.setA(junkAt(0x10001));
 		cpu.setX(junkAt(0x10002));
@@ -287,13 +280,14 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 			if (fetches.contains(pc) && ++fetched > count) {
 				return End.NOTHING;
 			}
-			Address here = locate(pc);
+			Address here = view.locate(pc);
 			MemoryBlock block = here == null ? null : memory.getBlock(here);
 			if (block == null) {
 				return End.LOST;
 			}
 			if (fetched == count && from != null && !block.equals(from) &&
-				banks.resolveFixed(here) == null && here.equals(banks.resolveUnder(state, here))) {
+				banks.resolveFixed(here) == null &&
+				here.equals(banks.resolveUnder(view.state(), here))) {
 				return here;
 			}
 			from = block;
@@ -317,34 +311,6 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 
 	// ---------------------------------------------------------------- memory
 
-	/** The loaded byte the processor sees at {@code offset}, or null if its bank is not known. */
-	private Address locate(int offset) {
-		int page = offset >> 8;
-		if (!looked[page]) {
-			looked[page] = true;
-			pages[page] = find(page << 8);
-		}
-		return pages[page] == null ? null : pages[page].add(offset & 0xff);
-	}
-
-	private Address find(int offset) {
-		Address base = program.getAddressFactory().getDefaultAddressSpace().getAddress(offset);
-		Address banked = banks.resolveUnder(state, base);
-		if (banked != null) {
-			return banked;
-		}
-		// while a stream runs, its bank and the interpreter's are mapped
-		for (Address known : new Address[] { stream, interpreter.jump() }) {
-			Address at = StreamWalker.in(known.getAddressSpace(), offset);
-			MemoryBlock block = memory.getBlock(known);
-			if (at != null && block != null && block.contains(at)) {
-				return at;
-			}
-		}
-		MemoryBlock block = memory.getBlock(base);
-		return block == null || SplitDispatchTableAnalyzer.isBanked(program, block) ? null : base;
-	}
-
 	private int peek(int addr) {
 		return written[addr] == number ? ram[addr] : junkAt(addr);
 	}
@@ -356,7 +322,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 
 	@Override
 	public int read(int addr) {
-		Address at = locate(addr);
+		Address at = view.locate(addr);
 		if (at == null) { // no memory there, or a window whose bank is not known
 			lost |= memory.getBlock(program.getAddressFactory().getDefaultAddressSpace()
 					.getAddress(addr)) != null;
@@ -377,13 +343,10 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 
 	@Override
 	public void write(int addr, int value) {
-		BankState after = banks.afterWrite(state, addr, value);
-		if (after != null) {
-			state = after;
-			Arrays.fill(looked, false);
+		if (view.switchedBy(addr, value)) {
 			return;
 		}
-		Address at = locate(addr);
+		Address at = view.locate(addr);
 		MemoryBlock block = at == null ? null : memory.getBlock(at);
 		lost |= block != null && block.isInitialized() && !block.isWrite() && !block.isVolatile();
 		poke(addr, value);
