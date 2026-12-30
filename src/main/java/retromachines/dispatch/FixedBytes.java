@@ -24,6 +24,7 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.model.symbol.Reference;
 
 import retromachines.dataflow.PcodeShapes;
@@ -73,6 +74,16 @@ final class FixedBytes {
 		return inUse.get(page);
 	}
 
+	/** Whether {@code i} writes memory: the reference of an indexed store does not say so. */
+	private static boolean stores(Instruction i) {
+		for (PcodeOp op : i.getPcode()) {
+			if (op.getOpcode() == PcodeOp.STORE) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private AddressSet find() {
 		AddressSet out = new AddressSet();
 		// the addresses that code uses as data: whether it writes there
@@ -85,10 +96,11 @@ final class FixedBytes {
 			boolean data = false;
 			boolean written = false;
 			for (Reference r : program.getReferenceManager().getReferencesTo(to)) {
-				if (r.getReferenceType().isData() && program.getListing()
-						.getInstructionAt(r.getFromAddress()) != null) {
+				Instruction user = !r.getReferenceType().isData() ? null
+						: program.getListing().getInstructionAt(r.getFromAddress());
+				if (user != null) {
 					data = true;
-					written |= r.getReferenceType().isWrite();
+					written |= r.getReferenceType().isWrite() || stores(user);
 				}
 			}
 			if (data) {

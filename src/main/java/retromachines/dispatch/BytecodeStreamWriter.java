@@ -130,6 +130,11 @@ final class BytecodeStreamWriter {
 			for (Map.Entry<Address, Address> r : streams.records.entrySet()) {
 				pointer(r.getKey(), r.getValue());
 			}
+			for (SortedMap<Address, Address> called : streams.routines.values()) {
+				for (Map.Entry<Address, Address> r : called.entrySet()) {
+					pointer(r.getKey(), r.getValue());
+				}
+			}
 			for (Start s : streams.starts.values()) {
 				if (streams.commands.containsKey(s.at())) {
 					AnnotationGuard.applyLabel(program, s.at(), s.name() != null
@@ -331,6 +336,16 @@ final class BytecodeStreamWriter {
 					.map(Address::toString)
 					.collect(Collectors.joining(" or ")));
 		}
+		if (streams.routines.containsKey(c.at())) {
+			SortedMap<Address, Address> called = streams.routines.get(c.at());
+			sb.append("; calls ").append(called.values()
+					.stream()
+					.distinct()
+					.map(Address::toString)
+					.collect(Collectors.joining(" or ")))
+					.append(called.size() == 1 ? ", from " : ", from the table at ")
+					.append(called.firstKey());
+		}
 		List<Address> plain = c.jumps()
 				.stream()
 				.filter(j -> c.words().stream().noneMatch(w -> w.value() == j.getOffset()))
@@ -395,6 +410,7 @@ final class BytecodeStreamWriter {
 		if (streams.farCalls.containsKey(c.at())) {
 			streams.farCalls.get(c.at()).keySet().forEach(to -> refer(c.at(), to));
 		}
+		streams.routinesOf(c).forEach(to -> refer(c.at(), to));
 		for (Address to : c.jumps()) {
 			if (c.words().stream().noneMatch(w -> w.value() == to.getOffset())) {
 				refer(c.at(), to);

@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -78,6 +79,7 @@ final class BytecodeStreams {
 	/** An inline stream starts at most this far after the call. */
 	private static final int INLINE = 16;
 	private static final int MAX_COMMANDS = 200_000;
+	private static final int MAX_ROUTINES = 128;
 	private static final int JSR = 0x20;
 	private static final int JMP = 0x4c;
 
@@ -127,6 +129,10 @@ final class BytecodeStreams {
 	final Map<Address, BytecodeFarCalls.Switch> bankSwitches = new HashMap<>();
 	/** The native calls into a bank for which more callers can tell more. */
 	private final Set<Address> undecided = new TreeSet<>();
+	/** The commands that call a computed address, with the words in ROM that can give it. */
+	private final Map<Address, Set<BytecodeFarCalls.Words>> words = new HashMap<>();
+	/** The same commands: the routines, by the words that lead to them (grm-m36q.16). */
+	final SortedMap<Address, SortedMap<Address, Address>> routines = new TreeMap<>();
 	/** The commands after which the stream goes on in another banked window: the offsets there. */
 	final SortedMap<Address, SortedSet<Long>> crossings = new TreeMap<>();
 	/** What only the callers know: the banks of other windows. */
@@ -167,6 +173,7 @@ final class BytecodeStreams {
 	Collection<Command> follow() throws CancelledException {
 		Set<Address> old = Set.copyOf(commands.keySet());
 		Outcome before = settled;
+		Map<Address, SortedMap<Address, Address>> called = Map.copyOf(routines);
 		Map<Address, Set<Address>> far = new HashMap<>();
 		farCalls.forEach((at, to) -> far.put(at, Set.copyOf(to.keySet())));
 		Deque<Address> work = new ArrayDeque<>(starts.keySet());
@@ -179,6 +186,9 @@ final class BytecodeStreams {
 			}
 			List<Command> fresh =
 				commands.values().stream().filter(c -> !done.contains(c.at())).toList();
+			words.putAll(
+				BytecodeFarCalls.findWords(program, interpreter, this, fresh, monitor));
+			findRoutines();
 			findFarCalls(fresh);
 			if (banks != null) {
 				do {
@@ -195,12 +205,77 @@ final class BytecodeStreams {
 				.filter(c -> !old.contains(c.at()) ||
 					(farCalls.containsKey(c.at()) &&
 						!farCalls.get(c.at()).keySet().equals(far.get(c.at()))) ||
+					!Objects.equals(routines.get(c.at()), called.get(c.at())) ||
 					!Objects.equals(before.ahead().get(c.at()), ahead(c)) || c.words()
 							.stream()
 							.map(w -> wordAt(c, w))
 							.anyMatch(a -> !Objects.equals(before.calls().get(a),
 								settled.calls().get(a))))
 				.toList();
+	}
+
+	/**
+	 * Reads the tables of routines. No length is stated, so each routine has to be a function or
+	 * one that calls the interpreter: only few bytes in a ROM look like that. A table ends before
+	 * another one, before the first of its own routines, and at bytes that are something else.
+	 */
+	private void findRoutines() {
+		Set<Address> tables = new HashSet<>();
+		words.values().forEach(all -> all.forEach(w -> tables.add(w.at())));
+		words.forEach((call, all) -> {
+			SortedMap<Address, Address> found = new TreeMap<>();
+			for (BytecodeFarCalls.Words w : all) {
+				SortedMap<Address, Address> some = routinesAt(commands.get(call), w, tables);
+				if (!w.indexed() || some.size() > 1) {
+					found.putAll(some);
+				}
+			}
+			if (found.isEmpty()) {
+				routines.remove(call);
+			}
+			else {
+				routines.put(call, found);
+			}
+		});
+	}
+
+	private SortedMap<Address, Address> routinesAt(Command call, BytecodeFarCalls.Words from,
+			Set<Address> tables) {
+		SortedMap<Address, Address> found = new TreeMap<>();
+		Address end = null;
+		Address at = from.at();
+		for (int n = 0; n < (from.indexed() ? MAX_ROUTINES : 1); n++) {
+			if ((n > 0 && tables.contains(at)) || (end != null && at.compareTo(end) >= 0) ||
+				listing.getInstructionContaining(at) != null || isInCommand(at)) {
+				break;
+			}
+			Address to = word(at);
+			to = to == null ? null
+					: certainTarget(call, new Word(0, 0, Operand.NATIVE, to.getOffset()));
+			if (to == null || (stubAt(to) == null &&
+				program.getFunctionManager().getFunctionAt(to) == null)) {
+				break;
+			}
+			found.put(at, to);
+			if (to.hasSameAddressSpace(at) && to.compareTo(at) > 0 &&
+				(end == null || to.compareTo(end) < 0)) {
+				end = to;
+			}
+			Address next = StreamWalker.in(at.getAddressSpace(), at.getOffset() + 2);
+			if (next == null) {
+				break;
+			}
+			at = next;
+		}
+		return found;
+	}
+
+	/** {@return whether a command has been found that {@code at} is a part of} */
+	boolean isInCommand(Address at) {
+		SortedMap<Address, Command> before = commands.headMap(at);
+		Command c = commands.containsKey(at) || before.isEmpty() ? commands.get(at)
+				: commands.get(before.lastKey());
+		return c != null && c.at().hasSameAddressSpace(at) && at.subtract(c.at()) < c.length();
 	}
 
 	/** Runs these calls; {@return whether one has a target that was not known} */
@@ -219,15 +294,20 @@ final class BytecodeStreams {
 		return more;
 	}
 
+	/** {@return the routines at the computed addresses that {@code c} calls} */
+	Collection<Address> routinesOf(Command c) {
+		return routines.getOrDefault(c.at(), Collections.emptySortedMap()).values();
+	}
+
 	/** {@return the starts of the streams whose routines {@code c} calls} */
 	Set<Address> startsCalledBy(Command c) {
-		Set<Address> routines = new HashSet<>();
-		c.words().forEach(w -> routines.add(nativeTarget(c, w)));
+		Set<Address> called = new HashSet<>(routinesOf(c));
+		c.words().forEach(w -> called.add(nativeTarget(c, w)));
 		if (farCalls.containsKey(c.at())) {
-			routines.addAll(farCalls.get(c.at()).keySet());
+			called.addAll(farCalls.get(c.at()).keySet());
 		}
 		Set<Address> found = new HashSet<>();
-		for (Address routine : routines) {
+		for (Address routine : called) {
 			// a word that is no native call gives null
 			AddressSet stub = routine == null ? null : stubAt(routine);
 			if (stub != null) {
@@ -534,8 +614,7 @@ final class BytecodeStreams {
 			return null;
 		}
 		int length = lengthOf(o, w);
-		boolean sure = o != null &&
-			(o.lengthKind() == LengthKind.PROVEN || o.lengthKind() == LengthKind.STATED);
+		boolean sure = o != null && o.isSure();
 		if (!sure && !w.isComplete()) {
 			BytecodeSwitch table = BytecodeSwitch.find(cpu, interpreter, at, w);
 			if (table != null) {
@@ -553,8 +632,9 @@ final class BytecodeStreams {
 		boolean calls = o != null && o.effects().contains(Effect.SAVE);
 		// a complete run knows more than the model: a repeat with count 0 never goes on
 		boolean goesOn = real.next.contains(after) || (calls && real.saved.contains(after)) ||
-			(sure && !w.isComplete() && o.ends().stream().anyMatch(e -> e.value() == length &&
-				(e.kind() == EndKind.NEXT || e.kind() == EndKind.YIELD)));
+			(sure && !w.isComplete() && (o.lengthKind() == LengthKind.SKIPPED ||
+				o.ends().stream().anyMatch(e -> e.value() == length &&
+					(e.kind() == EndKind.NEXT || e.kind() == EndKind.YIELD))));
 		List<Address> to = new ArrayList<>();
 		for (long next : real.next) {
 			if (next > at.getOffset() && next < after) {
@@ -598,8 +678,7 @@ final class BytecodeStreams {
 	}
 
 	private static int lengthOf(BytecodeOpcode o, StreamWalker w) {
-		if (o != null && (o.lengthKind() == LengthKind.PROVEN ||
-			o.lengthKind() == LengthKind.STATED || o.lengthKind() == LengthKind.READ)) {
+		if (o != null && (o.isSure() || o.lengthKind() == LengthKind.READ)) {
 			return o.length();
 		}
 		return w.operands.isEmpty() ? 1 : w.operands.lastKey() + 1;

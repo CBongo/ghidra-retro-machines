@@ -129,6 +129,9 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				}
 				while (made > 0 && streams.findMore());
 				commentHandlers(program, i, writer, names, log);
+				if (i.ahead() != null) {
+					commentLookAhead(program, i, writer);
+				}
 				if (TRACE.contains(i.jump())) {
 					trace(i, streams, writer);
 					calls.trace();
@@ -159,8 +162,21 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			CellNames names) {
 		System.out.println("INTERP-DOES " + i.jump() + " " + i.table() +
 			String.format(" %02x ", o.opcode()) + (m == null ? "-"
-					: m.verb() + ": " + m.text(names.of(o)) +
+					: m.verb() + ": " + m.fullText(names.of(o)) +
 						(m.isWhole() ? "" : " [not worked out: " + m.gapText() + "]")));
+	}
+
+	private static void commentLookAhead(Program program, Interpreter i,
+			BytecodeStreamWriter writer) {
+		String who = "bytecode look-ahead of " +
+			(i.name() != null ? i.name() : "table " + i.table());
+		String handled = i.opcodes()
+				.stream()
+				.filter(o -> writer.meaningOf(o) != null && writer.meaningOf(o).ahead() != null)
+				.map(o -> String.format(Locale.ROOT, "%02x", o.opcode()))
+				.collect(Collectors.joining(" "));
+		BytecodeStreamWriter.refresh(program, i.ahead().stream().fetch(), CommentType.PRE,
+			who + ": deals with " + handled + ", skips the other opcodes (grm-m36q.17)", who + ":");
 	}
 
 	/** One comment per handler: a handler can serve several opcodes. */
@@ -173,6 +189,11 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				AnalyzerLog.warn(this, log, "interpreter table " + i.table() + ": opcode " +
 					o.title() + " is stated as " + o.length() + " bytes, but its handler at " +
 					o.handler() + " takes " + o.distances().first());
+			}
+			if (o.skippedWrong()) {
+				AnalyzerLog.info(this, "interpreter table " + i.table() + ": opcode " + o.title() +
+					" takes " + o.distances().first() + " bytes, but the look-ahead at " +
+					i.ahead().stream().fetch() + " skips " + o.skipped());
 			}
 		}
 		String owner = (i.slots() ? "slot " : "opcode ");
@@ -191,6 +212,13 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			if (m != null && !m.isWhole()) {
 				sb.append("\nnot worked out: ").append(m.gapText());
 			}
+			for (BytecodeOpcode o : opcodes) {
+				OpcodeMeaning own = writer.meaningOf(o);
+				if (own != null && own.ahead() != null) {
+					sb.append('\n').append(opcodes.size() > 1 ? o.title() + " " : "")
+							.append(own.aheadText(names.of(o)));
+				}
+			}
 			BytecodeStreamWriter.refresh(program, handler, CommentType.PRE,
 				sb.append(" (grm-m36q.1)").toString(), who + ":");
 		});
@@ -207,7 +235,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		// a masked byte gives slot numbers: "slot 1" may be the commands d0 to df
 		String unit = i.slots() ? " slots" : " opcodes";
 		sb.append(", ").append(i.opcodes().size()).append(unit);
-		for (Effect e : List.of(Effect.NATIVE, Effect.GOTO, Effect.RESUME)) {
+		for (Effect e : List.of(Effect.NATIVE, Effect.NATIVE_COMPUTED, Effect.GOTO,
+			Effect.RESUME)) {
 			SortedSet<Integer> ops = i.opcodes(e);
 			if (!ops.isEmpty()) {
 				sb.append("; ").append(e.label).append(": ").append(ops.size() > MAX_LISTED

@@ -659,6 +659,28 @@ final class StreamWalker {
 		return v.is(Kind.START) && !v.moved() && v.d() == 0 && (v.a() & REGISTER) == 0;
 	}
 
+	/** {@return whether {@code instr} loads a byte from memory at an address it works out} */
+	static boolean loadsByte(Cpu cpu, Instruction instr) {
+		for (PcodeOp op : cpu.pcode(instr)) {
+			if (op.getOpcode() == PcodeOp.LOAD && op.getOutput().getSize() == 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** {@return whether {@code instr} uses the register that streams are read with} */
+	static boolean usesIndex(Cpu cpu, Instruction instr) {
+		for (PcodeOp op : cpu.pcode(instr)) {
+			for (Varnode in : op.getInputs()) {
+				if (in.isRegister() && in.getOffset() == cpu.index.getOffset()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * The pointer cell an instruction loads one byte through.
 	 *
@@ -1040,11 +1062,11 @@ final class StreamWalker {
 			return false;
 		}
 		StreamValue target = read(s, to.getOffset() + 1, 2);
-		if (target.is(Kind.PAIR)) {
+		if (target.is(Kind.PAIR) && pointer(target) == null) {
 			jump(s, instr, target);
 		}
 		else {
-			lost();
+			lost(); // what was there before is no jump that this path has built
 		}
 		return true;
 	}
@@ -1194,6 +1216,11 @@ final class StreamWalker {
 				effects.add(Effect.RESUME);
 				end(new End(EndKind.RESUME, 0));
 			}
+			else if (p != null && p.a() < 0x10000 && returnOf(s) != null) {
+				// from an indexed cell it would be the interpreter itself, called again
+				effects.add(Effect.NATIVE_COMPUTED);
+				comeBack(s);
+			}
 			else {
 				lost();
 			}
@@ -1213,22 +1240,26 @@ final class StreamWalker {
 		return STACK_PAGE | (sp & 0xff);
 	}
 
-	/** Native code called from the stream returns to whoever jumped to it. */
-	private void comeBack(State s) {
+	/** Where a return goes now, if the handler itself has made the call; else null. */
+	private Address returnOf(State s) {
 		StreamValue sp = read(s, register(cpu.sp), 2);
 		StreamValue back = sp.is(Kind.CONST) ? read(s, stackCell(sp.a() + 1), 2)
 				: StreamValue.UNKNOWN;
-		if (back.is(Kind.CONST)) {
-			Address to = s.returns.get(back.a());
-			if (to != null) {
-				State after = new State(s, to);
-				write(after, register(cpu.sp), 2, StreamValue.konst(sp.a() + 2));
-				forgetRegisters(after);
-				work.add(after);
-				return;
-			}
+		return back.is(Kind.CONST) ? s.returns.get(back.a()) : null;
+	}
+
+	/** Native code called from the stream returns to whoever jumped to it. */
+	private void comeBack(State s) {
+		Address to = returnOf(s);
+		if (to == null) {
+			returns(s);
+			return;
 		}
-		returns(s);
+		State after = new State(s, to);
+		write(after, register(cpu.sp), 2,
+			StreamValue.konst(read(s, register(cpu.sp), 2).a() + 2));
+		forgetRegisters(after);
+		work.add(after);
 	}
 
 	// ---------------------------------------------------------------- data

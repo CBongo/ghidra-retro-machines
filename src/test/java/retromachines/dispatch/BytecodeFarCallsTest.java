@@ -103,8 +103,8 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("WA000_B6::a000", "a9 02 60", false);
 		builder.setBytes("0x8000",
 			"a0 00 b1 06 e6 06 d0 02 e6 07 aa bd 00 82 85 00 bd 00 83 85 01 6c 00 00", true);
-		builder.setBytes("0x8200", "40 00 20 60 80", false);
-		builder.setBytes("0x8300", "84 84 84 84 84", false);
+		builder.setBytes("0x8200", "40 00 20 60 80 d0 f0", false);
+		builder.setBytes("0x8300", "84 84 84 84 84 84 84", false);
 		builder.setBytes("0x8400", "b1 06 85 10 c8 b1 06 85 11 20 90 84" +
 			" 18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
 		builder.setBytes("0x8490", "6c 10 00", true);
@@ -113,6 +113,11 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("0x8460", "b1 06 85 30 e6 06 d0 02 e6 07 4c 00 80", true);
 		builder.setBytes("0x8480", "a5 31 d0 9c 4c c0 84", true);
 		builder.setBytes("0x84c0", "18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
+		// 05 LDA $0400 / ASL / TAX / $32 = word[$9500 + X]; 06 JSR 8498, which is JMP ($0032)
+		builder.setBytes("0x84d0",
+			"ad 00 04 0a aa bd 00 95 85 32 bd 01 95 85 33 4c 00 80", true);
+		builder.setBytes("0x84f0", "20 98 84 4c 00 80", true);
+		builder.setBytes("0x8498", "6c 32 00", true);
 		builder.setBytes("0x8700", "68 85 06 68 85 07 e6 06 d0 02 e6 07 4c 00 80", true);
 		builder.createFunction("0x8700");
 		builder.setBytes("0x9000", "20 00 87", true);
@@ -278,6 +283,30 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		assertEquals("goto_02 a010; goes on in another window, bank not known",
 			comment("0x9003"));
 		assertNull(comment("0xa010"));
+	}
+
+	/** Romance of the Three Kingdoms II, bank 10 A716: the index is in memory nobody knows. */
+	@Test
+	public void aComputedAddressComesFromATableOfRoutines() throws Exception {
+		more = new String[] { "0x9500", "00 96 10 96 34 12", "0x9600", "20 00 87 00 02 04 96",
+			"0x9610", "20 00 87 00 02 14 96" };
+		create(SWITCH, "05 06 02 05 90");
+		assertEquals("call_native_06; calls 9600 or 9610, from the table at 9500",
+			comment("0x9004"));
+		assertEquals("goto_02 9005; end", comment("0x9005"));
+		assertEquals("add_00; $08 += 1", comment("0x9613"));
+		assertNotNull(builder.getProgram()
+				.getFunctionManager()
+				.getFunctionAt(builder.addr("0x9610")));
+	}
+
+	/** The first word leads to a routine, the second does not: that is no table. */
+	@Test
+	public void oneRoutineIsNoTable() throws Exception {
+		more = new String[] { "0x9500", "00 96 10 96", "0x9600", "20 00 87 00 02 04 96" };
+		create(SWITCH, "05 06 02 05 90");
+		assertEquals("call_native_06", comment("0x9004"));
+		assertEquals("goto_02 9005; end", comment("0x9005"));
 	}
 
 	/** Switching without going there is an ordinary bank switch. */

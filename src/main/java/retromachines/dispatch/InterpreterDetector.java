@@ -35,8 +35,6 @@ import ghidra.program.model.listing.Listing;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
-import ghidra.program.model.pcode.PcodeOp;
-import ghidra.program.model.pcode.Varnode;
 import ghidra.program.model.symbol.Reference;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -99,10 +97,11 @@ final class InterpreterDetector {
 	 * @param callSite the call that fetches the opcode, or null when no routine does it
 	 * @param sites every place that fetches an opcode for this dispatch: a load, or such a call
 	 * @param stated what the game descriptor says about it, or null
+	 * @param ahead the loop that looks ahead in the same stream ({@link LookAhead}), or null
 	 */
 	record Interpreter(Stream stream, Address jump, Address table, Address highTable,
 			List<BytecodeOpcode> opcodes, boolean slots, boolean advances, Address callSite,
-			Set<Address> sites, StatedInterpreter stated) {
+			Set<Address> sites, StatedInterpreter stated, Interpreter ahead) {
 
 		/** {@return the name the game descriptor gives it, or null} */
 		String name() {
@@ -118,6 +117,18 @@ final class InterpreterDetector {
 				}
 			}
 			return out;
+		}
+
+		/** {@return this with its look-ahead, which also says how long opcodes are} */
+		private Interpreter with(Interpreter found) {
+			List<BytecodeOpcode> known = new ArrayList<>();
+			for (int n = 0; n < opcodes.size(); n++) {
+				BytecodeOpcode there = found.opcodes.get(n);
+				known.add(there.skipped() > 0 ? opcodes.get(n).skippedBy(there.skipped())
+						: opcodes.get(n));
+			}
+			return new Interpreter(stream, jump, table, highTable, known, slots, advances,
+				callSite, sites, stated, found);
 		}
 
 		private boolean has(Effect effect) {
@@ -192,7 +203,8 @@ final class InterpreterDetector {
 			monitor.checkCancelled();
 			Interpreter i = best(found);
 			if (i != null) {
-				out.add(i);
+				Interpreter ahead = i.isInterpreter() ? LookAhead.find(cpu, i, monitor) : null;
+				out.add(ahead == null ? i : i.with(ahead));
 			}
 		}
 		return out;
@@ -295,19 +307,13 @@ final class InterpreterDetector {
 
 	/** The stream {@code instr} loads a byte from, or null. */
 	private Stream streamOf(Instruction instr) {
-		boolean loads = false;
-		boolean usesIndex = false;
-		for (PcodeOp op : cpu.pcode(instr)) {
-			loads |= op.getOpcode() == PcodeOp.LOAD && op.getOutput().getSize() == 1;
-			for (Varnode in : op.getInputs()) {
-				usesIndex |= in.isRegister() && in.getOffset() == cpu.index.getOffset();
-			}
-		}
-		if (!loads || instr.getFallThrough() == null || !instr.getFlowType().isFallthrough()) {
+		if (!StreamWalker.loadsByte(cpu, instr) || instr.getFallThrough() == null ||
+			!instr.getFlowType().isFallthrough()) {
 			return null;
 		}
 		long cell = StreamWalker.pointerCell(cpu, instr);
-		return cell < 0 ? null : StreamWalker.trace(cpu, instr, cell, usesIndex, PROLOGUE);
+		return cell < 0 ? null : StreamWalker.trace(cpu, instr, cell,
+			StreamWalker.usesIndex(cpu, instr), PROLOGUE);
 	}
 
 	private List<Hit> follow(Stream stream) {
@@ -380,7 +386,7 @@ final class InterpreterDetector {
 							return walk;
 						});
 				opcodes.add(new BytecodeOpcode(opcode, target, w.operands, w.effects, w.ends,
-					w.isComplete(), w.code, hint == null ? null : hint.opcodes().get(opcode)));
+					w.isComplete(), w.code, hint == null ? null : hint.opcodes().get(opcode), 0));
 			}
 			else if (apart == 1 && !opcodes.isEmpty()) {
 				break; // the end of a word table; a planar one may skip unused slots
@@ -389,7 +395,7 @@ final class InterpreterDetector {
 		return walks.size() < MIN_HANDLERS ? null
 				: new Interpreter(stream, hit.jump(), table,
 					table.add(high.subtract(low)), opcodes, slots, hit.advances(),
-					hit.callSite(), sites, hint);
+					hit.callSite(), sites, hint, null);
 	}
 
 	/** What the game descriptor says about the interpreter with this table, or null. */

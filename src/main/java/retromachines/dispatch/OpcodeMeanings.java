@@ -249,12 +249,21 @@ final class OpcodeMeanings {
 		List<Object> key = new ArrayList<>(List.of(interpreter.table(), interpreter.jump(),
 			interpreter.sites()));
 		interpreter.opcodes().forEach(o -> key.add(List.of(o.opcode(), o.handler(), o.code())));
+		if (interpreter.ahead() != null) {
+			interpreter.ahead().opcodes().forEach(o -> key.add(o.code()));
+		}
 		synchronized (CACHE) {
 			Map<List<Object>, Result> known =
 				CACHE.computeIfAbsent(program, p -> new HashMap<>());
 			Result r = known.get(key);
 			if (r == null) {
 				r = find(program, interpreter, monitor);
+				if (interpreter.ahead() != null) {
+					Map<Integer, OpcodeMeaning> there =
+						find(program, interpreter.ahead(), monitor).opcodes();
+					r.opcodes()
+							.replaceAll((o, m) -> there.containsKey(o) ? m.with(there.get(o)) : m);
+				}
 				known.put(key, r);
 			}
 			return r;

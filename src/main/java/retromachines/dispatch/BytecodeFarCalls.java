@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,6 +72,12 @@ import retromachines.dispatch.InterpreterDetector.Interpreter;
  * <p><b>Switching only.</b> System call 3 of that game puts a bank in a window and comes back, and
  * the stream then calls into that window. For such a command {@link Switch} tells what it changes.
  *
+ * <p><b>Computed addresses.</b> A command can also call an address that earlier commands have
+ * worked out (bead grm-m36q.16): bank 10 {@code A716} there loads a word from the table at
+ * {@code BD94}.
+ * {@link #wordsOf} finds which word it is, however the index is computed: it runs the commands with
+ * every unknown byte of a variable at 0, then at 1, 2 and 3.
+ *
  * <p>Only boards whose bank registers take a whole number in one write are covered
  * ({@link BankContext#afterWrite}).
  */
@@ -86,6 +93,13 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	/** So many runs must agree; the others can have lost their way. */
 	private static final int MIN_AGREE = 3;
 	private static final int STACK_TOP = 0xe0;
+	/** How many values an unknown index is given. */
+	private static final int LEVELS = 4;
+	/**
+	 * Which unknown bytes are given them: bit 0 for those at even addresses, bit 1 for those at odd
+	 * ones, the others are 0. An index can be a byte anywhere, or the low half of a word.
+	 */
+	private static final int[] INDEX_BYTES = { 3, 1, 2 };
 
 	/**
 	 * What a native call does to the banks.
@@ -146,6 +160,12 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	private final int[] written = new int[0x10000];
 	private int number;
 	private int junk;
+	/** What the unknown index bytes outside pages 0 and 1 hold, or -1: junk. */
+	private int level = -1;
+	private int indexBytes;
+	/** The words this run has read from tables in ROM, by value, if {@link #level} is set. */
+	private final Map<Integer, Address> reads = new HashMap<>();
+	private Address lastRead;
 	private boolean lost;
 	/** How many commands it has begun. */
 	private int fetched;
@@ -206,7 +226,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		BytecodeFarCalls calls = new BytecodeFarCalls(program, interpreter, streams, banks);
 		for (Command c : commands) {
 			monitor.checkCancelled();
-			if (isNative(c)) {
+			if (isNative(c) && !isComputed(c)) {
 				calls.run(c, found);
 			}
 		}
@@ -214,7 +234,138 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	}
 
 	private static boolean isNative(Command c) {
-		return c.opcode() != null && c.opcode().effects().contains(Effect.NATIVE);
+		return c.opcode() != null && (c.opcode().effects().contains(Effect.NATIVE) ||
+			isComputed(c));
+	}
+
+	/** {@return whether {@code c} calls an address that earlier commands have worked out} */
+	static boolean isComputed(Command c) {
+		return c.opcode() != null && c.opcode().effects().contains(Effect.NATIVE_COMPUTED);
+	}
+
+	/**
+	 * The words in ROM from which a command can take the address that it calls.
+	 *
+	 * @param at the first word
+	 * @param indexed whether an index that is not known counts the words from there
+	 */
+	record Words(Address at, boolean indexed) {}
+
+	/**
+	 * Finds the words for the commands that call a computed address.
+	 *
+	 * @param program the program
+	 * @param interpreter the interpreter
+	 * @param streams its streams, already followed
+	 * @param commands the commands to look at
+	 * @param monitor checked for each command
+	 * @return for each such command, the words by each way to it for which they were found
+	 * @throws CancelledException if the monitor is cancelled
+	 */
+	static Map<Address, Set<Words>> findWords(Program program, Interpreter interpreter,
+			BytecodeStreams streams, Collection<Command> commands, TaskMonitor monitor)
+			throws CancelledException {
+		Map<Address, Set<Words>> found = new TreeMap<>();
+		BankContext banks = BankContext.forProgram(program);
+		if (banks == null || commands.stream().noneMatch(BytecodeFarCalls::isComputed)) {
+			return found;
+		}
+		BytecodeFarCalls calls = new BytecodeFarCalls(program, interpreter, streams, banks);
+		for (Command c : commands) {
+			monitor.checkCancelled();
+			if (!isComputed(c)) {
+				continue;
+			}
+			for (List<Command> line : calls.linesTo(c)) {
+				Words words = calls.wordsOf(line);
+				if (words != null) {
+					found.computeIfAbsent(c.at(), a -> new LinkedHashSet<>()).add(words);
+				}
+			}
+		}
+		return found;
+	}
+
+	/**
+	 * The words that the last command of {@code path} goes by, or null. An earlier command can
+	 * store an index that is in page 0, where unknown bytes are junk, or need what nobody knows.
+	 * Then it is left out: that makes more unknown, so what is found without it still holds.
+	 */
+	private Words wordsOf(List<Command> path) {
+		for (int n = 0; n < (path.size() - 1) * INDEX_BYTES.length; n++) {
+			List<Command> line = path.subList(n / INDEX_BYTES.length, path.size());
+			indexBytes = INDEX_BYTES[n % INDEX_BYTES.length];
+			List<Address> at = new ArrayList<>();
+			for (level = 0; level < LEVELS && at.size() == level; level++) {
+				Set<Object> ends = new HashSet<>();
+				for (junk = 0; junk < RUNS; junk++) {
+					ends.add(run(line));
+				}
+				ends.remove(End.LOST); // junk has led these astray
+				if (ends.size() == 1 && ends.iterator().next() instanceof Address word) {
+					at.add(word);
+				}
+			}
+			level = -1;
+			Words words = at.size() < LEVELS ? null : wordsAt(at, line);
+			if (words != null) {
+				return words;
+			}
+		}
+		return null;
+	}
+
+	private Words wordsAt(List<Address> at, List<Command> line) {
+		if (at.stream().allMatch(at.get(0)::equals)) {
+			return new Words(at.get(0), false);
+		}
+		for (int k = 1; k < at.size(); k++) {
+			long step = at.get(k).getOffset() - at.get(k - 1).getOffset();
+			if (step <= 0 || step % 2 != 0) {
+				return null;
+			}
+		}
+		// an index can begin at 1, but the script names the table itself
+		return new Words(
+			at.stream().filter(a -> isNamed(a, line)).findFirst().orElse(at.get(0)), true);
+	}
+
+	/** Whether a command of {@code line} has the address {@code a} as an operand. */
+	private boolean isNamed(Address a, List<Command> line) {
+		for (Command c : line) {
+			for (int i = 1; i + 1 < c.length(); i++) {
+				if ((byteAt(c.at().add(i)) | byteAt(c.at().add(i + 1L)) << 8) == a.getOffset()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Keeps the word that {@code at} makes with the byte read just before it. */
+	private void noteRead(Address at) {
+		Address before = lastRead;
+		lastRead = at;
+		if (before != null && at.hasSameAddressSpace(before) &&
+			Math.abs(at.subtract(before)) == 1) {
+			Address lo = at.compareTo(before) < 0 ? at : before;
+			reads.put(byteAt(lo) | byteAt(lo.next()) << 8, lo);
+		}
+	}
+
+	private int byteAt(Address at) {
+		try {
+			return memory.getByte(at) & 0xff;
+		}
+		catch (MemoryAccessException e) {
+			throw new IllegalStateException(e); // it has been read before
+		}
+	}
+
+	/** Whether {@code at} holds neither an instruction nor a command, so a read of it is data. */
+	private boolean isTable(Address at) {
+		return program.getListing().getInstructionContaining(at) == null &&
+			!streams.isInCommand(at);
 	}
 
 	/**
@@ -382,7 +533,8 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	/**
 	 * Runs the commands of {@code line}.
 	 *
-	 * @return the address in another bank that the last of them jumps to, or an {@link End}
+	 * @return the address in another bank that the last of them jumps to, or an {@link End}; when
+	 *         {@link #level} is set, the word in ROM that holds the address it jumps to
 	 */
 	private Object run(List<Command> line) {
 		int count = line.size();
@@ -395,6 +547,8 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		// while a stream runs, its bank and the interpreter's are mapped
 		view.reset(at, interpreter.jump(), line.get(count - 1).at());
 		lost = false;
+		reads.clear();
+		lastRead = null;
 		cpu.setA(junkAt(0x10001));
 		cpu.setX(junkAt(0x10002));
 		cpu.setY(junkAt(0x10003));
@@ -416,6 +570,10 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 					return End.LOST;
 				}
 				place(StreamWalker.cellsAt(walker, interpreter, next));
+			}
+			Address word = level >= 0 && fetched == count ? reads.get(pc) : null;
+			if (word != null) {
+				return word;
 			}
 			Address here = view.locate(pc);
 			MemoryBlock block = here == null ? null : memory.getBlock(here);
@@ -487,8 +645,14 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 	 * ones in the others, and the rest is anything.
 	 */
 	private int junkAt(int a) {
+		if (level >= 0 && a >= 0x200 && a < 0x10000) {
+			return (indexBytes >> (a & 1) & 1) * level;
+		}
 		int h = (a * 0x9E3779B1 ^ (junk + 1) * 0x85EBCA6B) * 0xC2B2AE35;
 		h ^= h >>> 15;
+		if (level >= 0) {
+			h &= ~1; // pointers lead to even addresses, so that a word begins at one
+		}
 		return (a & 1) == (junk & 1) ? 2 + Math.floorMod(h, 6) : h & 0xff;
 	}
 
@@ -514,6 +678,9 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 		MemoryBlock block = memory.getBlock(at);
 		if (block == null || isRam(block)) {
 			return peek(addr);
+		}
+		if (level >= 0 && isTable(at)) {
+			noteRead(at);
 		}
 		try {
 			return memory.getByte(at) & 0xff;

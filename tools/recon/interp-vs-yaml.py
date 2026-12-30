@@ -13,8 +13,9 @@ at names whose effect can be told without knowing the driver (`octave_inc` adds 
 target in the stream): ok, partial (nothing contradicts it, but it is not complete), DIFFERS, or -
 when the name promises nothing that can be checked. Exits 1 when an opcode differs.
 
-DIFFERS does not say who is wrong. A driver can handle an opcode in a look-ahead scan as well: FF3us
-does e5 and e7 at 05D4, so their handlers in the table are a bare RET (grm-m36q.17).
+DIFFERS does not say who is wrong. A driver can handle an opcode somewhere else than in the table:
+FF3us does e5 and e7 where it looks ahead to the next note, which the analyzer now knows about
+(grm-m36q.17), and their handlers are a bare RET.
 """
 import argparse
 import re

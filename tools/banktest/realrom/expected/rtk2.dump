@@ -142,8 +142,8 @@ REALROM block WE000_B9 e000-ffff overlay=true
 REALROM count blocks.total 137
 REALROM count blocks.overlay 124
 REALROM count refs.intoOverlay.retargeted 9
-REALROM count refs.intoOverlay.intraOverlay 318
-REALROM count instrs.inOverlay 2087
+REALROM count refs.intoOverlay.intraOverlay 324
+REALROM count instrs.inOverlay 2492
 REALROM count bankComments 12
 REALROM count warnings 5
 REALROM count notes 15
@@ -162,7 +162,7 @@ REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),b
 REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=0,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.5=0,bank_5115.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.4] [switch-value flow]
 REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
-REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8; stack pointer $02 (grm-ljnv)
+REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; native call of a computed address: dd ea; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8; stack pointer $02 (grm-ljnv)
 REALROM sample.opcode e52d opcode 00 of vm: 1 byte does: $08 = word[$04 - 0x18] (grm-m36q.1)
 REALROM sample.opcode e531 opcode 01 of vm: 1 byte does: $08 = word[$04 - 0x16] (grm-m36q.1)
 REALROM sample.opcode e535 opcode 02 of vm: 1 byte does: $08 = word[$04 - 0x14] (grm-m36q.1)
@@ -264,9 +264,9 @@ REALROM sample.opcode e7bd opcode a2 of vm: 3 bytes; operands +1 byte, +2 byte d
 REALROM sample.opcode e7c7 opcode a9 of vm: 3 bytes; operands +1 address, +2 address does: byte[arg1_2] = low($08) (grm-m36q.1)
 REALROM sample.opcode e7cc opcode a3 of vm: 3 bytes; operands +1 byte, +2 byte does: push byte[$04 + arg1_2] (grm-m36q.1)
 REALROM sample.opcode e7d6 opcode ab of vm: 3 bytes; operands +1 address, +2 address does: push byte[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7db opcode ea of vm: unknown length does: $02 += arg1; call native code at $08 (grm-m36q.1)
+REALROM sample.opcode e7db opcode ea of vm: 2 bytes; operands +1 byte; native call of a computed address does: $02 += arg1; call native code at $08 (grm-m36q.1)
 REALROM sample.opcode e7e6 opcode e9 of vm: 4 bytes; operands +1 native address, +2 native address, +3 byte; native call does: $02 += arg3; call native code at arg1_2 (grm-m36q.1)
-REALROM sample.opcode e7f1 opcode dd of vm: unknown length does: call native code at $08 (grm-m36q.1)
+REALROM sample.opcode e7f1 opcode dd of vm: 1 byte; native call of a computed address does: call native code at $08 (grm-m36q.1)
 REALROM sample.opcode e7fc opcode ac of vm: 3 bytes; operands +1 native address, +2 native address; native call does: call native code at arg1_2 (grm-m36q.1)
 REALROM sample.opcode e82b opcode ad of vm: probably 3 bytes; operands +1 byte, +2 byte does: $09 = 1 <=s arg2 ? ($09 + arg2) : $09; $0d = 1 <=s arg2 ? ($0d + arg2) : $0d; copy 1 <=s arg2 ? arg1_2 : arg1 bytes from [$08] to [$0c] not worked out: runs too long to tell when arg2 is 07-80 (grm-m36q.1)
 REALROM sample.opcode e84c opcode ae of vm: 2 bytes; operands +1 byte does: $02 += arg1 (grm-m36q.1)
@@ -324,7 +324,7 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 38554 a6f58ea0d9198a940c4d804581259fc8189f33cad09246e0ac0f3aeccec74cdb
+REALROM hash.bytecode 55799 75b3ded6ef5e53e081d2e354a51fbdc5688b6ac2dcba4fcbe10523bedefd43c2
 REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1
@@ -382,39 +382,57 @@ REALROM sample.bytecode 8019 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8019 store_a2[3] store_a2 fe ff; byte[$04 - 2] = low($08)
 REALROM sample.bytecode 801a load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
 REALROM sample.bytecode 801a load_a5[3] load_a5 5d 78; $08 = byte[0x785d]
+REALROM sample.bytecode 801a push_3e[1] push_3e; push word[$04 + 0xf]
 REALROM sample.bytecode 801b push_3b[1] push_3b; push word[$04 - 2]
+REALROM sample.bytecode 801b push_3d[1] push_3d; push word[$04 + 0xd]
 REALROM sample.bytecode 801c load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
+REALROM sample.bytecode 801c push_3c[1] push_3c; push word[$04 + 0xb]
 REALROM sample.bytecode 801c push_62[1] push_62; push 2
 REALROM sample.bytecode 801d push_63[1] push_63; push 3
+REALROM sample.bytecode 801d push_8e[3] push_8e 4e a2; push 0xa24e
 REALROM sample.bytecode 801d set_54[1] set_54; $0c = 4
 REALROM sample.bytecode 801d set_54[1] set_54; $0c = 4
 REALROM sample.bytecode 801e call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
+REALROM sample.bytecode 801e load_0c[1] load_0c; $08 = word[$04 + 0xb]
 REALROM sample.bytecode 801e shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
 REALROM sample.bytecode 801e test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
 REALROM sample.bytecode 801f goto_if_d8[3] goto_if_d8 W8000_B15::8028; if $08 == 0 goto
 REALROM sample.bytecode 801f pop_b4[1] pop_b4; $0c = pop()
 REALROM sample.bytecode 801f set_52[1] set_52; $0c = 2
+REALROM sample.bytecode 801f set_8c[3] set_8c f4 73; $0c = 0x73f4
 REALROM sample.bytecode 8020 add_bb[1] add_bb; $08 += $0c
+REALROM sample.bytecode 8020 push_8e[3] push_8e e0 00; push 0xe0
 REALROM sample.bytecode 8020 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
 REALROM sample.bytecode 8021 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if $08 == 0 goto
 REALROM sample.bytecode 8021 set_8c[3] set_8c b8 8c; $0c = 0x8cb8
 REALROM sample.bytecode 8022 call_native_ac[3] call_native_ac W8000_B15::88db; native call
 REALROM sample.bytecode 8022 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
+REALROM sample.bytecode 8022 sub_bc[1] sub_bc; $08 = $08 - $0c
+REALROM sample.bytecode 8023 push_62[1] push_62; push 2
+REALROM sample.bytecode 8023 set_8b[2] set_8b 19; $0c = 0x19
 REALROM sample.bytecode 8024 add_bb[1] add_bb; $08 += $0c
+REALROM sample.bytecode 8024 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls a24e; $02 += 0xc
 REALROM sample.bytecode 8024 load_a0[3] load_a0 fe ff; $08 = byte[$04 - 2]
+REALROM sample.bytecode 8025 div_b8[1] div_b8; $08 = $08 / $0c
 REALROM sample.bytecode 8025 goto_d6[3] goto_d6 W8000_B15::802b
 REALROM sample.bytecode 8025 load_d3[1] load_d3; $08 = byte[$08]
+REALROM sample.bytecode 8026 add_d0[1] add_d0; $08 += 1
 REALROM sample.bytecode 8026 set_5f[1] set_5f; $0c = 0xf
 REALROM sample.bytecode 8027 and_da[1] and_da; $08 = $08 & $0c
+REALROM sample.bytecode 8027 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8027 set_55[1] set_55; $0c = 5
 REALROM sample.bytecode 8028 call_native_ac[3] call_native_ac WA000_B16::a2b8; native call, in the bank its callers have there
+REALROM sample.bytecode 8028 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 8028 push_b3[1] push_b3; push $08
+REALROM sample.bytecode 8028 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
 REALROM sample.bytecode 8028 set_8a[3] set_8a 31 60; $08 = 0x6031
 REALROM sample.bytecode 8028 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
 REALROM sample.bytecode 8029 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if $08 == 0 goto
 REALROM sample.bytecode 8029 load_a0[3] load_a0 fb ff; $08 = byte[$04 - 5]
 REALROM sample.bytecode 802b load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
+REALROM sample.bytecode 802b push_b3[1] push_b3; push $08
 REALROM sample.bytecode 802b store_2b[1] store_2b; word[$04 - 2] = $08
+REALROM sample.bytecode 802c load_a0[3] load_a0 0f 00; $08 = byte[$04 + 0xf]
 REALROM sample.bytecode 802c push_8e[3] push_8e e7 00; push 0xe7
 REALROM sample.bytecode 802c set_40[1] set_40; $08 = 0
 REALROM sample.bytecode 802c set_54[1] set_54; $0c = 4
@@ -426,31 +444,41 @@ REALROM sample.bytecode 802e push_b3[1] push_b3; push $08
 REALROM sample.bytecode 802f add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 802f goto_d6[3] goto_d6 W8000_B1::8051
 REALROM sample.bytecode 802f push_62[1] push_62; push 2
+REALROM sample.bytecode 802f set_5d[1] set_5d; $0c = 0xd
 REALROM sample.bytecode 8030 goto_d6[3] goto_d6 W8000_B13::805c
+REALROM sample.bytecode 8030 mul_b5[1] mul_b5; $08 = $08 * $0c
 REALROM sample.bytecode 8030 push_63[1] push_63; push 3
 REALROM sample.bytecode 8030 store_a2[3] store_a2 fa ff; byte[$04 - 6] = low($08)
 REALROM sample.bytecode 8031 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
+REALROM sample.bytecode 8031 pop_b4[1] pop_b4; $0c = pop()
 REALROM sample.bytecode 8031 push_b3[1] push_b3; push $08
+REALROM sample.bytecode 8032 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8032 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 8032 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
 REALROM sample.bytecode 8033 load_0b[1] load_0b; $08 = word[$04 - 2]
 REALROM sample.bytecode 8033 load_0b[1] load_0b; $08 = word[$04 - 2]
+REALROM sample.bytecode 8033 set_8c[3] set_8c 90 7e; $0c = 0x7e90
 REALROM sample.bytecode 8034 add_8f[2] add_8f 13; $08 += 0x13
 REALROM sample.bytecode 8034 sub_d1[1] sub_d1; $08 -= 1
 REALROM sample.bytecode 8035 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8035 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
 REALROM sample.bytecode 8035 set_55[1] set_55; $0c = 5
 REALROM sample.bytecode 8035 set_5f[1] set_5f; $0c = 0xf
+REALROM sample.bytecode 8036 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8036 and_da[1] and_da; $08 = $08 & $0c
 REALROM sample.bytecode 8036 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
 REALROM sample.bytecode 8036 load_b0[1] load_b0; $08 = word[$08]
 REALROM sample.bytecode 8036 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
 REALROM sample.bytecode 8037 goto_if_d8[3] goto_if_d8 W8000_B1::8048; if $08 == 0 goto
+REALROM sample.bytecode 8037 load_d3[1] load_d3; $08 = byte[$08]
 REALROM sample.bytecode 8037 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8037 set_8b[2] set_8b ff; $0c = 0xffff
 REALROM sample.bytecode 8038 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
+REALROM sample.bytecode 8038 pop_b4[1] pop_b4; $0c = pop()
 REALROM sample.bytecode 8039 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; $08 = $08 != $0c
+REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; $08 = $08 != $0c
+REALROM sample.bytecode 803a goto_if_d7[3] goto_if_d7 W8000_B8::8057; if $08 != 0 goto
 REALROM sample.bytecode 803a goto_if_d8[3] goto_if_d8 W8000_B13::804e; if $08 == 0 goto
 REALROM sample.bytecode 803a load_a0[3] load_a0 fe ff; $08 = byte[$04 - 2]
 REALROM sample.bytecode 803a push_8e[3] push_8e 6f ab; push 0xab6f
@@ -459,6 +487,7 @@ REALROM sample.bytecode 803b set_54[1] set_54; $0c = 4
 REALROM sample.bytecode 803c shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
 REALROM sample.bytecode 803c store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08)
 REALROM sample.bytecode 803d load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
+REALROM sample.bytecode 803d load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 803d pop_b4[1] pop_b4; $0c = pop()
 REALROM sample.bytecode 803d push_8e[3] push_8e e0 00; push 0xe0
 REALROM sample.bytecode 803d set_55[1] set_55; $0c = 5
@@ -470,8 +499,10 @@ REALROM sample.bytecode 803f set_8c[3] set_8c b8 8c; $0c = 0x8cb8
 REALROM sample.bytecode 8040 load_b0[1] load_b0; $08 = word[$08]
 REALROM sample.bytecode 8040 push_62[1] push_62; push 2
 REALROM sample.bytecode 8040 push_b3[1] push_b3; push $08
+REALROM sample.bytecode 8040 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8041 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls ab6f; $02 += 0xc
 REALROM sample.bytecode 8041 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if $08 == 0 goto
+REALROM sample.bytecode 8041 load_a0[3] load_a0 0f 00; $08 = byte[$04 + 0xf]
 REALROM sample.bytecode 8041 push_61[1] push_61; push 1
 REALROM sample.bytecode 8042 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8042 push_3b[1] push_3b; push word[$04 - 2]
@@ -480,38 +511,48 @@ REALROM sample.bytecode 8043 call_native_e9[4] call_native_e9 c05f 04; native ca
 REALROM sample.bytecode 8043 load_d3[1] load_d3; $08 = byte[$08]
 REALROM sample.bytecode 8044 load_0c[1] load_0c; $08 = word[$04 + 0xb]
 REALROM sample.bytecode 8044 push_b3[1] push_b3; push $08
+REALROM sample.bytecode 8044 set_5d[1] set_5d; $0c = 0xd
 REALROM sample.bytecode 8045 add_72[1] add_72; $08 += 2
 REALROM sample.bytecode 8045 goto_d6[3] goto_d6 W8000_B1::8051
 REALROM sample.bytecode 8045 load_a0[3] load_a0 fa ff; $08 = byte[$04 - 6]
+REALROM sample.bytecode 8045 mul_b5[1] mul_b5; $08 = $08 * $0c
 REALROM sample.bytecode 8045 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
 REALROM sample.bytecode 8046 load_b0[1] load_b0; $08 = word[$08]
+REALROM sample.bytecode 8046 pop_b4[1] pop_b4; $0c = pop()
+REALROM sample.bytecode 8047 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8047 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if $08 == 0 goto
 REALROM sample.bytecode 8047 pop_b4[1] pop_b4; $0c = pop()
 REALROM sample.bytecode 8048 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
 REALROM sample.bytecode 8048 pop_b4[1] pop_b4; $0c = pop()
+REALROM sample.bytecode 8048 set_8c[3] set_8c f4 7d; $0c = 0x7df4
 REALROM sample.bytecode 8048 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
 REALROM sample.bytecode 8049 goto_if_d8[3] goto_if_d8 W8000_B13::804e; if $08 == 0 goto
 REALROM sample.bytecode 8049 test_gt_c8[1] test_gt_c8; $08 = $0c < $08
 REALROM sample.bytecode 804a goto_if_d8[3] goto_if_d8 W8000_B18::8061; if $08 == 0 goto
 REALROM sample.bytecode 804a load_0c[1] load_0c; $08 = word[$04 + 0xb]
 REALROM sample.bytecode 804b add_72[1] add_72; $08 += 2
+REALROM sample.bytecode 804b add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 804b set_40[1] set_40; $08 = 0
 REALROM sample.bytecode 804b set_8c[3] set_8c 4e 9e; $0c = 0x9e4e
 REALROM sample.bytecode 804c goto_d6[3] goto_d6 W8000_B17::8067
 REALROM sample.bytecode 804c load_0b[1] load_0b; $08 = word[$04 - 2]
 REALROM sample.bytecode 804c load_b0[1] load_b0; $08 = word[$08]
+REALROM sample.bytecode 804c load_d3[1] load_d3; $08 = byte[$08]
 REALROM sample.bytecode 804d load_0b[1] load_0b; $08 = word[$04 - 2]
 REALROM sample.bytecode 804d push_b3[1] push_b3; push $08
 REALROM sample.bytecode 804d return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
+REALROM sample.bytecode 804d set_8b[2] set_8b 2f; $0c = 0x2f
 REALROM sample.bytecode 804e add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 804e load_0c[1] load_0c; $08 = word[$04 + 0xb]
 REALROM sample.bytecode 804e load_a0[3] load_a0 fd ff; $08 = byte[$04 - 3]
 REALROM sample.bytecode 804e sub_d1[1] sub_d1; $08 -= 1
+REALROM sample.bytecode 804f and_da[1] and_da; $08 = $08 & $0c
 REALROM sample.bytecode 804f load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
 REALROM sample.bytecode 804f load_b0[1] load_b0; $08 = word[$08]
 REALROM sample.bytecode 804f load_d3[1] load_d3; $08 = byte[$08]
 REALROM sample.bytecode 804f set_5f[1] set_5f; $0c = 0xf
 REALROM sample.bytecode 8050 and_da[1] and_da; $08 = $08 & $0c
+REALROM sample.bytecode 8050 goto_if_d7[3] goto_if_d7 W8000_B8::8057; if $08 != 0 goto
 REALROM sample.bytecode 8050 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8050 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8051 add_d0[1] add_d0; $08 += 1
@@ -523,6 +564,8 @@ REALROM sample.bytecode 8052 push_62[1] push_62; push 2
 REALROM sample.bytecode 8052 set_8c[3] set_8c 10 7d; $0c = 0x7d10
 REALROM sample.bytecode 8052 store_a2[3] store_a2 fd ff; byte[$04 - 3] = low($08)
 REALROM sample.bytecode 8053 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B6::a000 or WA000_B7::a000; $02 += 6
+REALROM sample.bytecode 8053 set_40[1] set_40; $08 = 0
+REALROM sample.bytecode 8054 goto_d6[3] goto_d6 W8000_B8::8058
 REALROM sample.bytecode 8055 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8055 set_54[1] set_54; $0c = 4
 REALROM sample.bytecode 8055 store_2a[1] store_2a; word[$04 - 4] = $08
@@ -532,50 +575,7 @@ REALROM sample.bytecode 8056 load_0b[1] load_0b; $08 = word[$04 - 2]
 REALROM sample.bytecode 8056 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8056 shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
 REALROM sample.bytecode 8057 add_8f[2] add_8f 15; $08 += 0x15
-REALROM sample.bytecode 8057 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8057 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8057 set_43[1] set_43; $08 = 3
-REALROM sample.bytecode 8058 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8058 set_d4[1] set_d4; $0c = pop(); byte[$0c] = low($08)
-REALROM sample.bytecode 8059 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 8059 load_a4[3] load_a4 f2 7b; $08 = word[0x7bf2]
-REALROM sample.bytecode 8059 set_8c[3] set_8c b8 8c; $0c = 0x8cb8
-REALROM sample.bytecode 8059 store_2b[1] store_2b; word[$04 - 2] = $08
-REALROM sample.bytecode 805a add_8f[2] add_8f eb; $08 -= 0x15
-REALROM sample.bytecode 805c add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 805c load_a0[3] load_a0 fd ff; $08 = byte[$04 - 3]
-REALROM sample.bytecode 805c set_8c[3] set_8c 04 7d; $0c = 0x7d04
-REALROM sample.bytecode 805c store_2a[1] store_2a; word[$04 - 4] = $08
-REALROM sample.bytecode 805d load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 805d push_aa[3] push_aa 2f 78; push word[0x782f]
-REALROM sample.bytecode 805d set_8a[3] set_8a 84 a7; $08 = 0xa784
-REALROM sample.bytecode 805e store_a2[3] store_a2 fa ff; byte[$04 - 6] = low($08)
-REALROM sample.bytecode 805f add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 805f set_8c[3] set_8c d7 00; $0c = 0xd7
-REALROM sample.bytecode 8060 call_native_e9[4] call_native_e9 d1b3 02; native call; $02 += 2
-REALROM sample.bytecode 8060 goto_d6[3] goto_d6 W8000_B15::8080
-REALROM sample.bytecode 8060 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8061 load_a0[3] load_a0 fa ff; $08 = byte[$04 - 6]
-REALROM sample.bytecode 8061 set_40[1] set_40; $08 = 0
-REALROM sample.bytecode 8062 set_d4[1] set_d4; $0c = pop(); byte[$0c] = low($08)
-REALROM sample.bytecode 8062 test_lt_c6[1] test_lt_c6; $08 = $08 < $0c
-REALROM sample.bytecode 8063 goto_if_d7[3] goto_if_d7 W8000_B13::8033; if $08 != 0 goto
-REALROM sample.bytecode 8063 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 8063 push_3a[1] push_3a; push word[$04 - 4]
-REALROM sample.bytecode 8064 call_native_e9[4] call_native_e9 d8ba 02; native call; $02 += 2
-REALROM sample.bytecode 8064 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8064 set_8a[3] set_8a ff 00; $08 = 0xff
-REALROM sample.bytecode 8065 load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 8066 add_d0[1] add_d0; $08 += 1
-REALROM sample.bytecode 8066 set_40[1] set_40; $08 = 0
-REALROM sample.bytecode 8066 sub_d1[1] sub_d1; $08 -= 1
-REALROM sample.bytecode 8067 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8067 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8067 store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08)
-REALROM sample.bytecode 8067 store_a9[3] store_a9 82 7c; byte[0x7c82] = low($08)
-REALROM sample.bytecode 8068 goto_if_d7[3] goto_if_d7 W8000_B15::806f; if $08 != 0 goto
-REALROM sample.bytecode 8068 push_6a[1] push_6a; push 0xa
-REALROM sample.bytecode.truncated 250 of 38554
+REALROM sample.bytecode.truncated 250 of 55799
 REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B17::8945 UNCONDITIONAL_JUMP primary=true
@@ -601,7 +601,7 @@ REALROM sample.ref 8091 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8098 -> W8000_B28::805b CONDITIONAL_JUMP primary=true
 REALROM sample.ref 809e -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80a6 -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 327
+REALROM sample.ref.truncated 25 of 333
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn fa75 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn faae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site

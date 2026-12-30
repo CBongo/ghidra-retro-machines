@@ -35,15 +35,18 @@ import retromachines.descriptor.DescriptorHints.StatedOpcode;
  * @param complete whether every path was followed to an end
  * @param code the instructions its paths come to
  * @param stated what the game descriptor says about it, or null
+ * @param skipped how many bytes the driver's own look-ahead skips for it, or 0
  */
 record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> operands,
 		Set<Effect> effects, Set<End> ends, boolean complete, Set<Address> code,
-		StatedOpcode stated) {
+		StatedOpcode stated, int skipped) {
 
 	/** What a handler does to the stream pointer. */
 	enum Effect {
 		/** Jumps to an address it read from the stream: a call of native code. */
 		NATIVE("native call"),
+		/** Calls native code at an address from somewhere else, and goes on when it returns. */
+		NATIVE_COMPUTED("native call of a computed address"),
 		/** Loads the stream pointer from the stream. */
 		GOTO("goto"),
 		/** Jumps through the stream pointer: native code goes on after an inline stream. */
@@ -106,6 +109,8 @@ record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> o
 		STATED,
 		/** Every path was followed, and all that go on do so at this distance. */
 		PROVEN,
+		/** The handler does not say, but the code that looks ahead skips so many bytes. */
+		SKIPPED,
 		/** No path goes on after the opcode, so the length is the bytes the handler reads. */
 		READ,
 		/** Paths go on at different distances. */
@@ -135,7 +140,32 @@ record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> o
 
 	/** {@return how far {@link #length} can be trusted} */
 	LengthKind lengthKind() {
-		return stated != null && stated.length() > 0 ? LengthKind.STATED : derivedKind();
+		if (stated != null && stated.length() > 0) {
+			return LengthKind.STATED;
+		}
+		LengthKind own = derivedKind();
+		return skipped > 0 && (own == LengthKind.UNKNOWN || own == LengthKind.LIKELY)
+				? LengthKind.SKIPPED : own;
+	}
+
+	/** {@return whether the length is certain, wherever that is known from} */
+	boolean isSure() {
+		return switch (lengthKind()) {
+			case STATED, PROVEN, SKIPPED -> true;
+			default -> false;
+		};
+	}
+
+	/** {@return this, with the length the look-ahead gives it} */
+	BytecodeOpcode skippedBy(int length) {
+		return new BytecodeOpcode(opcode, handler, operands, effects, ends, complete, code, stated,
+			length);
+	}
+
+	/** {@return whether the look-ahead skips another length than the one that was proven} */
+	boolean skippedWrong() {
+		return skipped > 0 && derivedKind() == LengthKind.PROVEN &&
+			distances().first() != skipped;
 	}
 
 	/** {@return whether the descriptor states another length than the one that was proven} */
@@ -166,6 +196,7 @@ record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> o
 		return switch (lengthKind()) {
 			case STATED -> stated.length();
 			case PROVEN, LIKELY -> distances().first();
+			case SKIPPED -> skipped;
 			case READ, STAYS -> operands.isEmpty() ? 1 : operands.lastKey() + 1;
 			case VARIABLE, UNKNOWN -> -1;
 		};
@@ -174,7 +205,7 @@ record BytecodeOpcode(int opcode, Address handler, SortedMap<Integer, Operand> o
 	/** {@return one line: length, operands, and what happens to the stream pointer} */
 	String describe() {
 		StringBuilder sb = new StringBuilder(switch (lengthKind()) {
-			case STATED, PROVEN -> bytes(length());
+			case STATED, PROVEN, SKIPPED -> bytes(length());
 			case LIKELY -> "probably " + bytes(length());
 			case READ -> "reads " + bytes(length());
 			case STAYS -> "stays";

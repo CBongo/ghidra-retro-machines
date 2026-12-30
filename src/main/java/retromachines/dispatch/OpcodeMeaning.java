@@ -32,9 +32,36 @@ import retromachines.dispatch.HandlerRuns.Patch;
  * @param statements what it does, in order
  * @param gaps what is not worked out; empty when nothing is left
  * @param untried the values, of an operand or a cell, with which no run came to an end
+ * @param ahead what the driver's look-ahead does with it ({@link LookAhead}), or null when that
+ *            only skips it
  */
 record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
-		Map<Patch, BitSet> untried) {
+		Map<Patch, BitSet> untried, OpcodeMeaning ahead) {
+
+	private static final String AHEAD = "in the look-ahead: ";
+
+	/** A meaning without a look-ahead. */
+	OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
+			Map<Patch, BitSet> untried) {
+		this(verb, statements, gaps, untried, null);
+	}
+
+	/**
+	 * This, with what the look-ahead does. An opcode whose handler does nothing gets its name from
+	 * there: it is no {@code nop}.
+	 *
+	 * @param there the same opcode in the look-ahead
+	 * @return both
+	 */
+	OpcodeMeaning with(OpcodeMeaning there) {
+		if (there.statements.isEmpty() && there.isWhole()) {
+			return this;
+		}
+		boolean sets = there.statements.stream()
+				.allMatch(s -> s.kind == Kind.SET || s.kind == Kind.STORE);
+		return new OpcodeMeaning(!"nop".equals(verb) ? verb : sets ? there.verb : null, statements,
+			gaps, untried, there);
+	}
 
 	/** The kinds of a statement. */
 	enum Kind {
@@ -182,10 +209,14 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 				out.add(filled.text(names, true));
 			}
 		}
+		String later = ahead == null ? "" : ahead.text(names, bytes);
+		if (!later.isEmpty()) {
+			out.add(AHEAD + later);
+		}
 		return String.join("; ", out);
 	}
 
-	/** {@return whether nothing is left to work out} */
+	/** {@return whether nothing is left to work out in the handler} */
 	boolean isWhole() {
 		return gaps.isEmpty() && untried.isEmpty();
 	}
@@ -226,7 +257,22 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 					e.getValue().get(bytes[e.getKey().which()]));
 	}
 
-	/** {@return what it does in words} */
+	/** {@return what it does in words, the look-ahead included} */
+	String fullText(Names names) {
+		String own = text(names);
+		return ahead == null ? own : (own.isEmpty() ? "" : own + "; ") + aheadText(names);
+	}
+
+	/** {@return what the look-ahead does with it, in words; there has to be one} */
+	String aheadText(Names names) {
+		String s = ahead.statements.stream()
+				.map(x -> x.kind == Kind.RETURN && x.when == null ? "stop" : x.text(names, false))
+				.collect(Collectors.joining("; "));
+		return AHEAD + (ahead.isWhole() ? s
+				: (s.isEmpty() ? "" : s + "; ") + "not worked out: " + ahead.gapText());
+	}
+
+	/** {@return what the handler does in words} */
 	String text(Names names) {
 		return statements.stream()
 				.map(s -> s.text(names, false))

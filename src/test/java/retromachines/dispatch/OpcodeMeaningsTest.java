@@ -102,12 +102,14 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertEquals("", m.gapText());
 	}
 
+	private static final String TWO_OPERANDS = "5d d8 50 f8 44 3f 30 05 d5 10 03 6f";
+
 	/**
 	 * A sound driver on the SPC700: the state of a channel is at an index, which the interpreter
 	 * keeps in $44 while a handler uses X for something else.
 	 */
-	@Test
-	public void aSoundDriver() throws Exception {
+	private ProgramBuilder soundDriver(String handlerOfFd, String handlerOfFe)
+			throws Exception {
 		ProgramBuilder builder = newBuilder("Test", "SPC700:LE:16:retro");
 		builder.createMemory("RAM", "0x0", 0x10000);
 		// MOV $44,X / CALL fetch / CMP A,#$fc / BCC / CALL dispatch / BRA
@@ -117,8 +119,8 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("0x530", "e7 02 c4 26 bb 02 d0 02 bb 03 6f", true);
 		builder.setBytes("0x1000", "00 06 10 06 20 06 30 06 01 01 00 02", false);
 		builder.setBytes("0x600", "60 95 00 03 d5 00 03 6f", true); // CLRC / ADC / MOV $0300+X,A
-		builder.setBytes("0x610", "5d d8 50 f8 44 3f 30 05 d5 10 03 6f", true);
-		builder.setBytes("0x620", "e4 8d 4e 5b 00 6f", true); // MOV A,$8d / TCLR1 $005b
+		builder.setBytes("0x610", handlerOfFd, true);
+		builder.setBytes("0x620", handlerOfFe, true);
 		builder.setBytes("0x630", "fd 3f 30 05 dd eb 26 7a 00 d4 02 db 03 6f", true);
 		builder.createFunction("0x530");
 		builder.createFunction("0x510");
@@ -126,9 +128,69 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 			builder.createMemoryReference("0x51b", to, RefType.COMPUTED_JUMP,
 				SourceType.ANALYSIS);
 		}
+		for (String from : List.of("0x601", "0x604")) { // as analysis makes them, load or store
+			builder.createMemoryReference(from, "0x300", RefType.DATA, SourceType.ANALYSIS);
+		}
+		return builder;
+	}
+
+	/**
+	 * grm-m36q.17: the loop that looks ahead to the next note, in the shape of Final Fantasy III's.
+	 * It clears $a0 for fe, stops at ff, and skips the others by the lengths at $1010.
+	 */
+	private static void addLookAhead(ProgramBuilder builder) throws Exception {
+		// 540 MOV A,$02+X / MOV Y,$03+X / MOVW $90,YA / 546 MOV Y,#0 / 548 MOV A,[$90]+Y /
+		// CMP A,#$fc / BCC ret / INCW $90 / CMP A,#$fe / BNE / MOV $a0,#0 / BRA 546 /
+		// 559 CMP A,#$ff / BEQ ret / SETC / SBC A,#$fc / MOV Y,A / MOV A,!$1010+Y / BEQ 546 /
+		// MOV Y,A / 567 INCW $90 / DBNZ Y / BRA 548 / 56d RET
+		builder.setBytes("0x540", "f4 02 fb 03 da 90 8d 00 f7 90 68 fc 90 1f 3a 90 68 fe d0 05 " +
+			"8f 00 a0 2f ed 68 ff f0 10 80 a8 fc fd f6 10 10 f0 e0 fd 3a 90 fe fc 2f db 6f", true);
+		builder.setBytes("0x1010", "01 02 00 02", false);
+		builder.createFunction("0x540");
+		builder.createMemoryReference("0x561", "0x1010", RefType.DATA, SourceType.ANALYSIS);
+	}
+
+	@Test
+	public void anOpcodeThatOnlyTheLookAheadHandlesIsNoNop() throws Exception {
+		ProgramBuilder builder = soundDriver(TWO_OPERANDS, "6f");
+		addLookAhead(builder);
 		Program program = builder.getProgram();
 		List<Interpreter> found = InterpreterDetector.find(program, TaskMonitor.DUMMY);
 		assertEquals(1, found.size());
+		assertEquals("0548", found.get(0).ahead().stream().fetch().toString());
+		OpcodeMeanings.Result r =
+			OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
+		CellNames cells = new CellNames(program, r.words());
+		OpcodeMeaning fe = r.opcodes().get(0xfe);
+		assertEquals("set", fe.verb());
+		assertEquals("in the look-ahead: $a0 = 0", fe.fullText(cells));
+		assertEquals("in the look-ahead: $a0 = 0", fe.text(cells, new int[] { 0xfe }));
+		assertEquals("goto $00 + arg1_2; in the look-ahead: stop",
+			r.opcodes().get(0xff).fullText(cells));
+		assertNull("only skipped", r.opcodes().get(0xfc).ahead());
+	}
+
+	@Test
+	public void theLookAheadSaysHowLongAnOpcodeIs() throws Exception {
+		ProgramBuilder builder = soundDriver("5f 00 20", "5f 00 20"); // JMP to no code
+		List<BytecodeOpcode> before = InterpreterDetector
+				.find(builder.getProgram(), TaskMonitor.DUMMY).get(0).opcodes();
+		assertEquals(-1, before.get(1).length());
+		addLookAhead(builder);
+		List<BytecodeOpcode> after = InterpreterDetector
+				.find(builder.getProgram(), TaskMonitor.DUMMY).get(0).opcodes();
+		assertEquals(3, after.get(1).length());
+		assertTrue(after.get(1).isSure());
+		assertFalse("the look-ahead deals with fe itself", after.get(2).isSure());
+	}
+
+	@Test
+	public void aSoundDriver() throws Exception {
+		// MOV A,$8d / TCLR1 $005b
+		Program program = soundDriver(TWO_OPERANDS, "e4 8d 4e 5b 00 6f").getProgram();
+		List<Interpreter> found = InterpreterDetector.find(program, TaskMonitor.DUMMY);
+		assertEquals(1, found.size());
+		assertNull(found.get(0).ahead());
 		OpcodeMeanings.Result r =
 			OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
 		CellNames cells = new CellNames(program, r.words());

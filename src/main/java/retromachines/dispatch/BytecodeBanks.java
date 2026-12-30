@@ -331,6 +331,7 @@ final class BytecodeBanks {
 				found.add(to);
 			}
 		}
+		found.addAll(streams.routinesOf(c));
 		SortedMap<Address, Switch> far = streams.farCalls.get(c.at());
 		if (far != null) {
 			found.addAll(far.keySet());

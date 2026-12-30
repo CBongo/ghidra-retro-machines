@@ -86,6 +86,8 @@ final class BytecodeNativeCalls {
 				}
 			}
 		}
+		streams.routines.forEach(
+			(at, called) -> called.values().forEach(to -> routines.putIfAbsent(to, at)));
 		streams.farCalls.forEach(
 			(at, targets) -> targets.keySet().forEach(to -> routines.putIfAbsent(to, at)));
 		Listing listing = program.getListing();
