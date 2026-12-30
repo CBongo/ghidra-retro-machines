@@ -142,8 +142,8 @@ REALROM block WE000_B9 e000-ffff overlay=true
 REALROM count blocks.total 137
 REALROM count blocks.overlay 124
 REALROM count refs.intoOverlay.retargeted 9
-REALROM count refs.intoOverlay.intraOverlay 316
-REALROM count instrs.inOverlay 2083
+REALROM count refs.intoOverlay.intraOverlay 318
+REALROM count instrs.inOverlay 2087
 REALROM count bankComments 12
 REALROM count warnings 5
 REALROM count notes 15
@@ -324,7 +324,7 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 38542 676edf620efd86cbe875697360704f09732b1ee3466e4e451b31db91180a024a
+REALROM hash.bytecode 38554 a6f58ea0d9198a940c4d804581259fc8189f33cad09246e0ac0f3aeccec74cdb
 REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1
@@ -364,7 +364,7 @@ REALROM sample.bytecode 8012 push_62[1] push_62; push 2
 REALROM sample.bytecode 8013 push_62[1] push_62; push 2
 REALROM sample.bytecode 8013 push_63[1] push_63; push 3
 REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
-REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
+REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B10::a000 or WA000_B11::a000 or WA000_B12::a000; $02 += 6
 REALROM sample.bytecode 8014 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
 REALROM sample.bytecode 8014 push_62[1] push_62; push 2
 REALROM sample.bytecode 8014 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
@@ -522,7 +522,7 @@ REALROM sample.bytecode 8052 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
 REALROM sample.bytecode 8052 push_62[1] push_62; push 2
 REALROM sample.bytecode 8052 set_8c[3] set_8c 10 7d; $0c = 0x7d10
 REALROM sample.bytecode 8052 store_a2[3] store_a2 fd ff; byte[$04 - 3] = low($08)
-REALROM sample.bytecode 8053 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B7::a000; $02 += 6
+REALROM sample.bytecode 8053 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B6::a000 or WA000_B7::a000; $02 += 6
 REALROM sample.bytecode 8055 add_bb[1] add_bb; $08 += $0c
 REALROM sample.bytecode 8055 set_54[1] set_54; $0c = 4
 REALROM sample.bytecode 8055 store_2a[1] store_2a; word[$04 - 4] = $08
@@ -575,7 +575,7 @@ REALROM sample.bytecode 8067 store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08
 REALROM sample.bytecode 8067 store_a9[3] store_a9 82 7c; byte[0x7c82] = low($08)
 REALROM sample.bytecode 8068 goto_if_d7[3] goto_if_d7 W8000_B15::806f; if $08 != 0 goto
 REALROM sample.bytecode 8068 push_6a[1] push_6a; push 0xa
-REALROM sample.bytecode.truncated 250 of 38542
+REALROM sample.bytecode.truncated 250 of 38554
 REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B17::8945 UNCONDITIONAL_JUMP primary=true
@@ -601,7 +601,7 @@ REALROM sample.ref 8091 -> W8000_B28::83c0 UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8098 -> W8000_B28::805b CONDITIONAL_JUMP primary=true
 REALROM sample.ref 809e -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
 REALROM sample.ref 80a6 -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 325
+REALROM sample.ref.truncated 25 of 327
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn fa75 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn faae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site

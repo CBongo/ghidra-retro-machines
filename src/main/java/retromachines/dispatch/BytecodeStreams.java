@@ -125,6 +125,8 @@ final class BytecodeStreams {
 		new TreeMap<>();
 	/** The native calls that switch a bank and come back. */
 	final Map<Address, BytecodeFarCalls.Switch> bankSwitches = new HashMap<>();
+	/** The native calls into a bank for which more callers can tell more. */
+	private final Set<Address> undecided = new TreeSet<>();
 	/** The commands after which the stream goes on in another banked window: the offsets there. */
 	final SortedMap<Address, SortedSet<Long>> crossings = new TreeMap<>();
 	/** What only the callers know: the banks of other windows. */
@@ -165,6 +167,8 @@ final class BytecodeStreams {
 	Collection<Command> follow() throws CancelledException {
 		Set<Address> old = Set.copyOf(commands.keySet());
 		Outcome before = settled;
+		Map<Address, Set<Address>> far = new HashMap<>();
+		farCalls.forEach((at, to) -> far.put(at, Set.copyOf(to.keySet())));
 		Deque<Address> work = new ArrayDeque<>(starts.keySet());
 		work.removeIf(a -> !followed.add(a));
 		do {
@@ -175,12 +179,12 @@ final class BytecodeStreams {
 			}
 			List<Command> fresh =
 				commands.values().stream().filter(c -> !done.contains(c.at())).toList();
-			BytecodeFarCalls.Found found =
-				BytecodeFarCalls.find(program, interpreter, this, fresh, monitor);
-			farCalls.putAll(found.targets());
-			bankSwitches.putAll(found.switches());
+			findFarCalls(fresh);
 			if (banks != null) {
-				settled = BytecodeBanks.settle(program, this, banks, monitor);
+				do {
+					settled = BytecodeBanks.settle(program, this, banks, monitor);
+				}
+				while (findFarCalls(undecided.stream().map(a -> commands.get(a)).toList()));
 			}
 			settled.ahead().values().forEach(work::addAll);
 			work.removeIf(a -> commands.containsKey(a) || stops.containsKey(a));
@@ -189,12 +193,49 @@ final class BytecodeStreams {
 		return commands.values()
 				.stream()
 				.filter(c -> !old.contains(c.at()) ||
+					(farCalls.containsKey(c.at()) &&
+						!farCalls.get(c.at()).keySet().equals(far.get(c.at()))) ||
 					!Objects.equals(before.ahead().get(c.at()), ahead(c)) || c.words()
 							.stream()
 							.map(w -> wordAt(c, w))
 							.anyMatch(a -> !Objects.equals(before.calls().get(a),
 								settled.calls().get(a))))
 				.toList();
+	}
+
+	/** Runs these calls; {@return whether one has a target that was not known} */
+	private boolean findFarCalls(Collection<Command> calls) throws CancelledException {
+		BytecodeFarCalls.Found found =
+			BytecodeFarCalls.find(program, interpreter, this, calls, monitor);
+		boolean more = false;
+		for (Address at : found.targets().keySet()) {
+			SortedMap<Address, BytecodeFarCalls.Switch> to = found.targets().get(at);
+			SortedMap<Address, BytecodeFarCalls.Switch> old = farCalls.put(at, to);
+			more |= old == null || !old.keySet().equals(to.keySet());
+		}
+		bankSwitches.putAll(found.switches());
+		calls.forEach(c -> undecided.remove(c.at()));
+		undecided.addAll(found.undecided());
+		return more;
+	}
+
+	/** {@return the starts of the streams whose routines {@code c} calls} */
+	Set<Address> startsCalledBy(Command c) {
+		Set<Address> routines = new HashSet<>();
+		c.words().forEach(w -> routines.add(nativeTarget(c, w)));
+		if (farCalls.containsKey(c.at())) {
+			routines.addAll(farCalls.get(c.at()).keySet());
+		}
+		Set<Address> found = new HashSet<>();
+		for (Address routine : routines) {
+			// a word that is no native call gives null
+			AddressSet stub = routine == null ? null : stubAt(routine);
+			if (stub != null) {
+				stub.forEach(r -> found
+						.addAll(stubs.subMap(r.getMinAddress(), r.getMaxAddress()).values()));
+			}
+		}
+		return found;
 	}
 
 	/**

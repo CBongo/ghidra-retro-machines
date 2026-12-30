@@ -48,8 +48,8 @@ import retromachines.support.AbstractBundledLanguageTest;
 
 /**
  * grm-m36q.11: {@link BytecodeFarCalls} on a small synthetic MMC5 program. The interpreter is at
- * 8000, and its opcodes are 0: step, 1: call a native routine, 2: goto, 3: put a byte in $30. The
- * native routine at 9200 puts bank [$30] at A000 and jumps there.
+ * 8000, and its opcodes are 0: step, 1: call a native routine, 2: goto, 3: put a byte in $30, 4:
+ * goto if $31 is not 0. The native routine at 9200 puts bank [$30] at A000 and jumps there.
  */
 public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 
@@ -91,7 +91,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		searcher("hasSearched").set(null, savedHasSearched);
 	}
 
-	private void create(String nativeRoutine, String stream) throws Exception {
+	private void create(String nativeRoutine, String stream, String... routine) throws Exception {
 		builder = newBuilder("Test", "6502:LE:16:nmos");
 		uninitializedRam(builder, ".ram", "0x0", 0x800);
 		builder.createMemory("W8000", "0x8000", 0x2000);
@@ -103,19 +103,25 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("WA000_B6::a000", "a9 02 60", false);
 		builder.setBytes("0x8000",
 			"a0 00 b1 06 e6 06 d0 02 e6 07 aa bd 00 82 85 00 bd 00 83 85 01 6c 00 00", true);
-		builder.setBytes("0x8200", "40 00 20 60", false);
-		builder.setBytes("0x8300", "84 84 84 84", false);
+		builder.setBytes("0x8200", "40 00 20 60 80", false);
+		builder.setBytes("0x8300", "84 84 84 84 84", false);
 		builder.setBytes("0x8400", "b1 06 85 10 c8 b1 06 85 11 20 90 84" +
 			" 18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
 		builder.setBytes("0x8490", "6c 10 00", true);
 		builder.setBytes("0x8420", "b1 06 aa c8 b1 06 86 06 85 07 4c 00 80", true);
 		builder.setBytes("0x8440", opcode0, true);
 		builder.setBytes("0x8460", "b1 06 85 30 e6 06 d0 02 e6 07 4c 00 80", true);
+		builder.setBytes("0x8480", "a5 31 d0 9c 4c c0 84", true);
+		builder.setBytes("0x84c0", "18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
 		builder.setBytes("0x8700", "68 85 06 68 85 07 e6 06 d0 02 e6 07 4c 00 80", true);
 		builder.createFunction("0x8700");
 		builder.setBytes("0x9000", "20 00 87", true);
 		builder.setBytes("0x9003", stream, false);
 		builder.setBytes("0x9200", nativeRoutine, true);
+		if (routine.length > 0) {
+			builder.setBytes(routine[0], routine[1], false);
+			builder.disassemble(routine[0], 3);
+		}
 		if (more.length > 0) {
 			builder.createOverlayMemory("WC000_B7", "0xc000", 0x2000);
 			builder.createOverlayMemory("WC000_B8", "0xc000", 0x2000);
@@ -194,6 +200,25 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		"WA000_B5::a000", "20 00 87 01 00 c0 02 03 a0",
 		"WC000_B7::c000", "20 00 87 00 02 03 c0",
 		"WC000_B8::c000", "a9 01 60" };
+
+	/** Two callers of 9300, whose stream calls the bank that they have put in $30. */
+	private static final String TWO_CALLERS = "03 85 01 00 93 03 86 01 00 93 02 0d 90";
+
+	/** Romance of the Three Kingdoms II, bank 24 8003: the bank is an argument of the routine. */
+	@Test
+	public void theCallersOfTheRoutineKnowTheBank() throws Exception {
+		create(SWITCH, TWO_CALLERS, "0x9300", "20 00 87 01 00 92 02 06 93");
+		assertEquals("call_native_01 9200; native call; switches a bank and calls " +
+			"WA000_B5::a000 or WA000_B6::a000", comment("0x9303"));
+	}
+
+	/** Bank 15 80B5: a branch before the call, and two that put in what it needs before that. */
+	@Test
+	public void aBranchOnTheWayToTheCall() throws Exception {
+		create(SWITCH, "04 0b 90 03 85 04 0d 90 03 86 01 00 92 02 10 90");
+		assertEquals("call_native_01 9200; native call; switches a bank and calls " +
+			"WA000_B5::a000 or WA000_B6::a000", comment("0x900d"));
+	}
 
 	/** Romance of the Three Kingdoms II, bank 2 A000: 96E5 is in the bank of the caller. */
 	@Test
