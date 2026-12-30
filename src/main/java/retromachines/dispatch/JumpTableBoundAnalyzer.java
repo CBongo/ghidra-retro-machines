@@ -618,10 +618,25 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			Set<Address> seen = DECOMPILED.computeIfAbsent(program, p -> new HashSet<>());
 			int repeats = 0;
 			long t0 = System.nanoTime();
-			Map<Function, JumpTable[]> found = decompileTables(program, functions, monitor, log);
+			// grm-1kqf: a table whose index only callers check needs no decompile, and must not
+			// get one: the routine on its own reads all 128 slots.
+			Map<Function, JumpTable[]> stated = new HashMap<>();
+			Set<Function> toDecompile = new LinkedHashSet<>();
+			for (Function function : functions) {
+				JumpTable[] tables = CallerGuardedTable.tablesOf(program, function, monitor);
+				if (tables == null) {
+					toDecompile.add(function);
+				}
+				else {
+					stated.put(function, tables);
+				}
+			}
+			Map<Function, JumpTable[]> found = toDecompile.isEmpty() ? new HashMap<>()
+					: decompileTables(program, toDecompile, monitor, log);
 			if (found == null) {
 				return 0;
 			}
+			found.putAll(stated);
 			// In `functions` order whatever order the decompiles finished in, so everything
 			// below sees exactly the order a serial pass gave it.
 			for (Function function : functions) {
@@ -646,8 +661,9 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 				}
 			}
 			AnalyzerLog.info(this, String.format("decompiled %d function(s) in %.1fs (%d already " +
-				"decompiled by an earlier pass over this program) (grm-949h.2)", functions.size(),
-				(System.nanoTime() - t0) / 1e9, repeats));
+				"decompiled by an earlier pass over this program) (grm-949h.2)%s", toDecompile.size(),
+				(System.nanoTime() - t0) / 1e9, repeats, stated.isEmpty() ? ""
+						: ", " + stated.size() + " not: their callers' guards state the tables"));
 			// grm-rsxe: a second pass offers every table still declined the kept targets of the
 			// tables the first pass bounded (boundByKnownCode). Only this pass's own results feed
 			// it, so which tables it cuts does not depend on analysis order.

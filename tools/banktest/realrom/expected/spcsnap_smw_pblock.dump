@@ -22,7 +22,7 @@ REALROM seed SPC_RET_1 09d6 fn=true op=MOV
 REALROM seed SPC_RET_2 07b1 fn=true op=BRA
 REALROM seed SPC_RET_3 055e fn=true op=MOV
 REALROM stack outermost 055e backward-flow=no
-REALROM count instructions 1416
-REALROM count functions 48
+REALROM count instructions 1605
+REALROM count functions 49
 REALROM count bookmarks.error 0
 === REALROM END ===
