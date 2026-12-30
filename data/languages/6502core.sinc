@@ -61,6 +61,7 @@ define token opbyte (8)
 
 define token data8 (8)
    imm8		= (0,7)
+   imm8all	= (0,7)
    rel		= (0,7) signed
 ;
 
@@ -119,7 +120,7 @@ macro subtraction_flags1(register, operand, result) {
 	C = ( ((complement_register & operand) | (operand & result) | (result & complement_register)) & 0b10000000 ) == 0;
 }
 
-# The 16-bit pointer fetch for the two zero-page indirect modes, (zp,X) and (zp),Y. The
+# The 16-bit pointer fetch for the zero-page indirect modes: (zp,X), and (zp),Y at $FF. The
 # 6502 reads BOTH pointer bytes from the zero page: a pointer at $FF takes its high byte
 # from $00, never from $0100. Stock 6502.slaspec's `*:2 addr` crosses into page 1 there,
 # which is wrong ~1 case in 256 for every opcode using either mode (measured, grm-hzv8).
@@ -319,7 +320,10 @@ OP1: imm16,Y    is bbb=6 & Y; imm16		{ tmp:2 = imm16 + zext(Y); export *:1 tmp; 
 # Indirect X
 OP1: (imm8,X)   is bbb=0 & X; imm8		{ local zp:1 = imm8 + X; tmp:2 = 0; readZpPointer(tmp, zp); export *:1 tmp; }
 # Indirect Y
-OP1: (imm8),Y   is bbb=4 & Y; imm8		{ local zp:1 = imm8; tmp:2 = 0; readZpPointer(tmp, zp); tmp = tmp + zext(Y); export *:1 tmp; }
+# Only the pointer at $FF wraps. Every other one is read as a word, so that the decompiler sees one
+# pointer variable, which can have a type, and not two bytes put together.
+OP1: (imm8),Y   is bbb=4 & Y; imm8 & imm8all=0xff	{ local zp:1 = imm8; tmp:2 = 0; readZpPointer(tmp, zp); tmp = tmp + zext(Y); export *:1 tmp; }
+OP1: (imm8),Y   is bbb=4 & Y; imm8		{ local zp:2 = imm8; tmp:2 = *:2 zp; tmp = tmp + zext(Y); export *:1 tmp; }
 
 # Immediate
 OP2: "#"imm8    is bbb=0; imm8			{ tmp:1 = imm8; export tmp; }

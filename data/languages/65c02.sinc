@@ -8,7 +8,8 @@
 
 # (zp): a zero-page pointer, bbb=4 of the cc=2 column ($12,$32,...,$F2). The pointer read is the
 # same page-wrapping one the (zp),Y mode uses.
-OPZP: (imm8)   is bbb=4; imm8   { local zp:1 = imm8; tmp:2 = 0; readZpPointer(tmp, zp); export *:1 tmp; }
+OPZP: (imm8)   is bbb=4; imm8 & imm8all=0xff   { local zp:1 = imm8; tmp:2 = 0; readZpPointer(tmp, zp); export *:1 tmp; }
+OPZP: (imm8)   is bbb=4; imm8   { local zp:2 = imm8; tmp:2 = *:2 zp; export *:1 tmp; }
 
 :ORA OPZP    is (cc=2 & aaa=0) ... & OPZP
 {

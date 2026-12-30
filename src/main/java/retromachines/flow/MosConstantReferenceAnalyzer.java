@@ -34,6 +34,7 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.pcode.PcodeOp;
+import ghidra.program.model.pcode.Varnode;
 import ghidra.program.model.symbol.RefType;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
@@ -328,6 +329,48 @@ public abstract class MosConstantReferenceAnalyzer extends ConstantPropagationAn
 	}
 
 	/**
+	 * Joins the two bytes of the pointer that {@code instr} goes through, when both are known, so
+	 * that its load as one word finds them (grm-bd8q). {@link VarnodeContext} does not join a
+	 * normal constant and a "suspect" one, and it holds a zero from a register for suspect:
+	 * without this, every pointer to the start of a page that is set by {@code LDA #0 / STA zp}
+	 * would be unknown.
+	 */
+	private static void joinPointerBytes(VarnodeContext context, Instruction instr) {
+		int cell;
+		try {
+			int mode5 = instr.getByte(0) & 0x1f;
+			if (mode5 != 0x11 && mode5 != 0x12) { // (zp),Y, and (zp) of the 65C02
+				return;
+			}
+			cell = instr.getByte(1) & 0xff;
+		}
+		catch (MemoryAccessException e) {
+			return;
+		}
+		if (cell == 0xff) {
+			return; // that one is loaded as two bytes
+		}
+		Address at = instr.getProgram()
+				.getAddressFactory()
+				.getDefaultAddressSpace()
+				.getAddress(cell);
+		Varnode word = new Varnode(at, 2);
+		if (context.getValue(word, null) != null) {
+			return;
+		}
+		Varnode low = context.getValue(new Varnode(at, 1), null);
+		Varnode high = context.getValue(new Varnode(at.add(1), 1), null);
+		if (isNumber(context, low) && isNumber(context, high) && high.getOffset() != 0) {
+			long value = (low.getOffset() & 0xff) | (high.getOffset() & 0xff) << 8;
+			context.putValue(word, context.createConstantVarnode(value, 2), false);
+		}
+	}
+
+	private static boolean isNumber(VarnodeContext context, Varnode v) {
+		return v != null && (context.isConstant(v) || context.isSuspectConstant(v));
+	}
+
+	/**
 	 * Copies the shape of {@code ConstantPropagationAnalyzer.flowConstants} (:503-515) and
 	 * {@code X86Analyzer.flowConstants} (:46-99): install an evaluator that overrides
 	 * {@code evaluateReference}, re-apply the same fluent setter chain the stock
@@ -346,6 +389,12 @@ public abstract class MosConstantReferenceAnalyzer extends ConstantPropagationAn
 
 		ConstantPropagationContextEvaluator eval =
 			new ConstantPropagationContextEvaluator(monitor, trustWriteMemOption) {
+
+				@Override
+				public boolean evaluateContextBefore(VarnodeContext context, Instruction instr) {
+					joinPointerBytes(context, instr);
+					return super.evaluateContextBefore(context, instr);
+				}
 
 				@Override
 				public boolean evaluateReference(VarnodeContext context, Instruction instr,

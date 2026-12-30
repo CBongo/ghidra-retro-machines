@@ -52,15 +52,15 @@ public class Mos6502OpcodePcodeDifferentialTest extends AbstractBundledLanguageT
 	/**
 	 * Opcodes (mnemonic and hex byte) whose p-code is expected to differ from stock, in both new
 	 * languages: every ADC and SBC (grm-o9k/grm-ef46 carry and overflow fixes; decimal mode in
-	 * nmos); every (zp,X) and (zp),Y operand form of ORA/AND/EOR/ADC/STA/LDA/CMP/SBC (the
-	 * zero-page pointer wraps within page 0, per the 65x02 vectors); and the grm-m9nu hardware
-	 * conventions for BRK, JSR, RTS and PHP. JMP (ind) and RTI match stock.
+	 * nmos); every (zp,X) operand form of ORA/AND/EOR/ADC/STA/LDA/CMP/SBC (the zero-page pointer
+	 * wraps within page 0, per the 65x02 vectors); and the grm-m9nu hardware conventions for BRK,
+	 * JSR, RTS and PHP. JMP (ind) and RTI match stock, and so does (zp),Y but for the pointer at
+	 * $FF, the only one that wraps (grm-bd8q).
 	 */
 	private static final String EXPECTED_PCODE_DIFFS =
 		"[ADC(61), ADC(65), ADC(69), ADC(6d), ADC(71), ADC(75), ADC(79), ADC(7d), AND(21), " +
-			"AND(31), BRK(00), CMP(c1), CMP(d1), EOR(41), EOR(51), JSR(20), LDA(a1), LDA(b1), " +
-			"ORA(01), ORA(11), PHP(08), RTS(60), SBC(e1), SBC(e5), SBC(e9), SBC(ed), SBC(f1), " +
-			"SBC(f5), SBC(f9), SBC(fd), STA(81), STA(91)]";
+			"BRK(00), CMP(c1), EOR(41), JSR(20), LDA(a1), ORA(01), PHP(08), RTS(60), SBC(e1), " +
+			"SBC(e5), SBC(e9), SBC(ed), SBC(f1), SBC(f5), SBC(f9), SBC(fd), STA(81)]";
 
 	/**
 	 * The opcodes whose p-code differs between 2a03undoc and undoc: every ADC, SBC (including the
