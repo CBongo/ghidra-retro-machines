@@ -12,6 +12,9 @@ Prints one line per opcode: the known name, and what the analyzer worked out. Th
 at names whose effect can be told without knowing the driver (`octave_inc` adds 1, `goto` has a
 target in the stream): ok, partial (nothing contradicts it, but it is not complete), DIFFERS, or -
 when the name promises nothing that can be checked. Exits 1 when an opcode differs.
+
+DIFFERS does not say who is wrong. A driver can handle an opcode in a look-ahead scan as well: FF3us
+does e5 and e7 at 05D4, so their handlers in the table are a bare RET (grm-m36q.17).
 """
 import argparse
 import re
