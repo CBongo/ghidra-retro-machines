@@ -70,6 +70,7 @@ public final class IoMap {
 	private final List<Region> regions;
 	private final long[][] known;        // merged, sorted 24-bit intervals over every bank
 	private final long[][] anyBank;      // merged, sorted 16-bit offset intervals over all banks
+	private int multiplier = -1;
 
 	private IoMap(Program fallback, List<Region> regions) {
 		this.fallback = fallback;
@@ -120,6 +121,7 @@ public final class IoMap {
 	/** The I/O map of a compiled descriptor ({@code .map} JSON), without a program. */
 	public static IoMap fromMap(JsonObject map) {
 		List<Region> out = new ArrayList<>();
+		int multiplier = -1;
 		if (map.has("regions")) {
 			for (JsonElement e : map.getAsJsonArray("regions")) {
 				JsonObject r = e.getAsJsonObject();
@@ -134,6 +136,9 @@ public final class IoMap {
 				}
 				banks[(int) (lo >> 16) & 0xFF] = true;   // the home bank is implied
 				out.add(new Region(lo, hi, banks));
+				if (r.has("multiplier")) {
+					multiplier = r.get("multiplier").getAsInt();
+				}
 			}
 		}
 		if (map.has("windows")) {
@@ -147,7 +152,18 @@ public final class IoMap {
 				}
 			}
 		}
-		return new IoMap(null, out);
+		IoMap io = new IoMap(null, out);
+		io.multiplier = multiplier;
+		return io;
+	}
+
+	/**
+	 * {@return the first of the two registers of an unsigned 8x8 multiplier, or -1 when the machine
+	 * has none} The factors are written there, and the product is read back from the same two, low
+	 * byte first (docs/SCHEMA.md, "A multiplier").
+	 */
+	public int multiplier() {
+		return multiplier;
 	}
 
 	private static boolean hasIoOccupant(JsonObject window) {

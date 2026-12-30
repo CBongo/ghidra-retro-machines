@@ -584,9 +584,12 @@ final class StreamWalker {
 	 * @param cell the pointer it reads through
 	 * @param usesIndex whether it adds the index register
 	 * @param back how many instructions to start before it
+	 * @param firstPass whether only the first pass of a loop counts: a jump from behind the fetch
+	 *            is then no other way in
 	 * @return the stream
 	 */
-	static Stream trace(Cpu cpu, Instruction fetch, long cell, boolean usesIndex, int back) {
+	static Stream trace(Cpu cpu, Instruction fetch, long cell, boolean usesIndex, int back,
+			boolean firstPass) {
 		Address at = fetch.getMinAddress();
 		Stream plain = new Stream(at, cell, cell, next(cell),
 			usesIndex ? register(cpu.index) : -1, 0, usesIndex, Map.of());
@@ -605,7 +608,7 @@ final class StreamWalker {
 		cpu.clear(s);
 		for (Instruction instr : line) {
 			w.uniques = new HashMap<>();
-			if (isJumpedTo(cpu, instr.getMinAddress())) {
+			if (isJumpedTo(cpu, instr.getMinAddress(), firstPass ? at : null)) {
 				cpu.general.forEach(r -> s.cells.remove(register(r))); // not only from above
 			}
 			if (instr.getFlowType().isCall()) {
@@ -645,9 +648,11 @@ final class StreamWalker {
 			start, usesIndex, stepped);
 	}
 
-	private static boolean isJumpedTo(Cpu cpu, Address at) {
+	/** Whether something jumps to {@code at}, not counting what is behind {@code loop}. */
+	private static boolean isJumpedTo(Cpu cpu, Address at, Address loop) {
 		for (Reference r : cpu.program.getReferenceManager().getReferencesTo(at)) {
-			if (r.getReferenceType().isFlow()) {
+			if (r.getReferenceType().isFlow() &&
+				(loop == null || r.getFromAddress().compareTo(loop) < 0)) {
 				return true;
 			}
 		}

@@ -792,6 +792,23 @@ I/O knowledge therefore lives in the descriptor: the SNES declares `$2000-$5FFF`
 `$00-$3F`/`$80-$BF` this way (registers plus `materialize: false` gaps), the Apple IIgs's per-bank
 I/O regions (`IO_E0`, `SLOT_01`, ...) are already exact and declare no mirrors.
 
+### A multiplier: `multiplier:` (bead `grm-m36q.19`)
+
+```yaml
+- name: MMC5_MISC_REGS
+  start: 0x5200
+  end: 0x520A
+  kind: io
+  multiplier: 0x5205
+```
+
+The region has an unsigned 8x8 multiplier: the two factors are written to this address and the
+next, and the product is read back from the same two, low byte first. The code that runs a
+program's own routines (`BytecodeFarCalls`, `HandlerRuns`, by way of `IoMap.multiplier()`) then
+gives the product and not the byte that was written. MapCompiler rejects it on a region that is not
+`kind: io` or does not hold both registers. A multiplier whose factors and product have different
+addresses, like the SNES's, is not covered. One per machine.
+
 ## Boot copies (`copied_from`)
 
 Some code is not where it runs. The C64 KERNAL copies the CHRGET byte-fetch routine out of

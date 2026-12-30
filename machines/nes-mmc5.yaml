@@ -10,8 +10,9 @@
 # including a nametable-attribute extension), a vertical-split mode, a scanline IRQ, and
 # an 8x8 unsigned multiplier. This descriptor models PRG ROM BANKING ONLY -- CPU-side,
 # code/data placement, the same cut every other NES board descriptor here makes (vision
-# doc section 5.4 defers non-CPU spaces). CHR banking, ExRAM, split-screen, the IRQ, and
-# the multiplier are all NOT modeled and are out of scope for this file; see the
+# doc section 5.4 defers non-CPU spaces). CHR banking, ExRAM, split-screen and the IRQ
+# are all NOT modeled and are out of scope for this file (the multiplier is declared, for
+# the analyzers that run the program's own code, bead grm-m36q.19); see the
 # per-register notes below for exactly which bytes of the register file that leaves
 # untouched.
 #
@@ -59,7 +60,7 @@
 #     $5116  PRG bank register C (mode 2/3's $C000-$DFFF).
 #     $5117  PRG bank register D (every mode's top window -- see above).
 #   Registers in $5101-$5112/$5118-$51FF and the wider $5200-$5206 range (split-screen,
-#   IRQ, multiplier) are NOT modeled; see the per-topic notes below for which ones.
+#   IRQ) are NOT modeled, the multiplier only declared; see the per-topic notes below for which ones.
 #
 # BANK-NUMBER BIT LAYOUT ($5114-$5117, all four share one diagram per the wiki):
 #     7  bit  0
@@ -194,7 +195,7 @@
 #   CHR banking ($5120-$512B/$5130), the extra pulse-wave-plus-PCM sound channel
 #   ($5010/$5015), ExRAM and its four modes including the nametable/attribute extension
 #   ($5104, $5C00-$5FFF), the vertical-split mode ($5200-$5202), the scanline IRQ
-#   ($5203-$5204), the 8x8 unsigned multiplier ($5205-$5206), the MMC5A-only registers
+#   ($5203-$5204), the MMC5A-only registers
 #   ($5207-$520A), and PRG-RAM write-protect ($5102-$5103). None of these bytes are
 #   claimed by any mechanism below; writes to them fall through untracked, exactly like
 #   MMC3's CHR/IRQ registers and MMC2's CHR-latch registers. Several of them ARE declared
@@ -255,10 +256,11 @@ memory:
       start: 0x5200
       end: 0x520A
       kind: io
+      multiplier: 0x5205          # factors at $5205/$5206, the product read back there
       comment: "Vertical split mode ($5200-$5202), scanline IRQ compare/status
                 ($5203-$5204), the 8x8 unsigned multiplier ($5205-$5206), and the
-                MMC5A-only registers ($5207-$520A). None modeled -- declared for map
-                readability only; writes fall through untracked."
+                MMC5A-only registers ($5207-$520A). Only the multiplier is modeled;
+                writes to the others fall through untracked."
     - name: MMC5_EXRAM
       start: 0x5C00
       end: 0x5FFF
@@ -383,7 +385,7 @@ validation:
        select bit ($5114-$5116 bit 7) is NOT modeled --
        every window is always read as its ROM interpretation (see the SCHEMA QUESTION
        note above for the full reasoning and the schema limit this exposed). CHR
-       banking, ExRAM (all four modes), the vertical-split mode, the scanline IRQ, the
-       8x8 multiplier, the extra sound channel, and banked/write-protected PRG-RAM are
+       banking, ExRAM (all four modes), the vertical-split mode, the scanline IRQ,
+       the extra sound channel, and banked/write-protected PRG-RAM are
        all out of scope (vision doc section 5.4 / this bead) -- see the module notes
        above for exactly which register bytes that leaves untouched."

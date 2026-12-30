@@ -16,6 +16,7 @@
 package retromachines.dispatch;
 
 import java.util.Arrays;
+import java.util.function.IntUnaryOperator;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Program;
@@ -23,6 +24,7 @@ import ghidra.program.model.mem.MemoryBlock;
 
 import retromachines.banking.BankContext;
 import retromachines.banking.BankState;
+import retromachines.descriptor.IoMap;
 
 /**
  * Which loaded byte the processor sees at each address, while code is run on a concrete CPU (beads
@@ -40,6 +42,8 @@ final class BankedView {
 	private final boolean[] looked = new boolean[PAGES];
 	private Address[] mapped = {};
 	private BankState state;
+	/** The first of the two registers of a multiplier, or -1. */
+	private final int multiplier;
 
 	/**
 	 * Creates a view.
@@ -50,6 +54,24 @@ final class BankedView {
 	BankedView(Program program, BankContext banks) {
 		this.program = program;
 		this.banks = banks;
+		multiplier = IoMap.of(program).multiplier();
+	}
+
+	/** {@return whether a multiplier takes a factor at {@code addr}, and gives a product byte} */
+	boolean isMultiplier(int addr) {
+		return multiplier >= 0 && (addr == multiplier || addr == multiplier + 1);
+	}
+
+	/**
+	 * The byte of the product that is read at {@code addr}.
+	 *
+	 * @param addr one of the two registers
+	 * @param written tells what was last written to a register
+	 * @return the byte
+	 */
+	int product(int addr, IntUnaryOperator written) {
+		int product = written.applyAsInt(multiplier) * written.applyAsInt(multiplier + 1);
+		return addr == multiplier ? product & 0xff : product >> 8;
 	}
 
 	/**

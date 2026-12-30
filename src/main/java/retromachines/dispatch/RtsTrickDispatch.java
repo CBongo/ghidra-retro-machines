@@ -18,8 +18,10 @@ package retromachines.dispatch;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.Set;
@@ -91,13 +93,22 @@ import retromachines.w65816.dispatch.W65816RtsTrick;
  * site is then the last {@code PUSH A}, not the {@code RET}: jumps from the {@code RET} would make
  * every handler a part of that routine.
  *
+ * <p><b>A handler for some commands only</b> (grm-m36q.18). Chrono Trigger 077d, where the driver
+ * looks ahead, tests the high byte and does without a handler when it is 0. It keeps the byte in a
+ * cell while it pushes the address that the handler returns to:
+ * {@code MOV A,!t1+Y / BEQ none / MOV cell,A / (push an address) / MOV A,cell / PUSH A /
+ * MOV A,!t2+Y / PUSH A / RET}. See {@link #parkedLoad}. An entry with the high byte 0 is then an
+ * unused slot, a null target.
+ *
  * <p><b>The bound</b> ({@link #scan}). Entries are read in order from 0 until the first of
  * <ul>
  * <li>the entry's own table bytes would reach the lowest target seen so far that lies above the
  * table start ({@link Cut#ABOVE_TABLE_TARGET}; targets below the table are ignored, as in
  * {@link InlineJumpTableDispatch#scanTable});</li>
  * <li>the entry's own table bytes would reach the table of command lengths that the dispatch reads
- * with the same number (FF3: 60 commands at $1881, their lengths at $18f9);</li>
+ * with the same number (FF3: 60 commands at $1881, their lengths at $18f9), or there are more
+ * entries than lengths between that table and this one (Chrono Trigger: 60 lengths at $15b4, then
+ * the table at $15f0);</li>
  * <li>the entry's own table bytes would reach ANOTHER dispatch site's table base that lies above
  * this table's start ({@link Cut#NEIGHBOUR_TABLE}, in the spirit of grm-2m07's
  * {@code JumpTableBound.boundByNeighbourTable}): adventure_island's 8efe table runs straight into
@@ -144,6 +155,9 @@ public final class RtsTrickDispatch {
 
 	/** Cap on planar entries: the index register is a byte. */
 	static final int MAX_PLANAR_ENTRIES = 256;
+
+	private static final int MOV_A_DP = 0xe4;
+	private static final int MOV_DP_A = 0xc4;
 
 	private RtsTrickDispatch() {
 	}
@@ -272,10 +286,11 @@ public final class RtsTrickDispatch {
 	 * A recognized push pair: the two table bases, before any bound, the dialect's bias, and the
 	 * entry cap an {@code AND #mask} on the index allows (0 when there is none). {@code site} is
 	 * the return, or the last push when the way to the return branches. {@code tLengths} is then
-	 * the table of command lengths that the code in between reads, or -1.
+	 * the table of command lengths that the code in between reads, or -1. {@code unusedSlots} says
+	 * that the code tests for a high byte of 0 and does not go there.
 	 */
 	record Shape(Address site, int tHi, int tLo, int bias, int maskCap, Address guardLoad,
-			int tLengths) {
+			int tLengths, boolean unusedSlots) {
 		boolean interleaved() {
 			return tHi == tLo + 1;
 		}
@@ -286,7 +301,10 @@ public final class RtsTrickDispatch {
 		}
 	}
 
-	/** A bounded site: the table's lo base, the kept targets (word + 1) and why it ended. */
+	/**
+	 * A bounded site: the table's lo base, the kept targets (word + 1; null for an unused slot) and
+	 * why it ended.
+	 */
 	static final class Site {
 		final Shape shape;
 		/** The low byte of entry 0 (interleaved: the word table's start). */
@@ -358,18 +376,18 @@ public final class RtsTrickDispatch {
 		Shape s = pushes(program, d, w, w.length - 1, ret, push);
 		return s == null ? null
 				: new Shape(s.site, s.tHi, s.tLo, s.bias, s.maskCap, s.guardLoad,
-					lengthTable(d, push));
+					lengthTable(d, push.getNext()), s.unusedSlots);
 	}
 
 	/**
-	 * The table that the straight line after {@code push} reads with a new index, or -1. The index
+	 * The table that the straight line from {@code first} reads with a new index, or -1. The index
 	 * is the command's number, which was doubled for the jump table: FF3 halves it again, Chrono
 	 * Trigger has kept it.
 	 */
-	private static int lengthTable(Dialect d, Instruction push) {
+	private static int lengthTable(Dialect d, Instruction first) {
 		boolean x = false;
 		boolean y = false;
-		for (Instruction i = push.getNext(); i != null && isStraight(i); i = i.getNext()) {
+		for (Instruction i = first; i != null && isStraight(i); i = i.getNext()) {
 			int table = loadOperand(i);
 			if (table >= 0) {
 				return loadRegister(i) == 'X' ? x ? table : -1 : y ? table : -1;
@@ -441,6 +459,20 @@ public final class RtsTrickDispatch {
 			return null;
 		}
 		int load1 = i - 1;
+		Parked parked = d == Dialect.SPC700 ? parkedLoad(program, d, w[load1], reg) : null;
+		if (parked != null) {
+			for (int k = load1; k <= push2; k++) {
+				if (hasNonFallThroughFlowInto(program, w[k].getMinAddress())) {
+					return null;
+				}
+			}
+			Integer bias = returnBias(program, d, rts);
+			int tHi = loadOperand(parked.load);
+			return bias == null || tHi != tLo + 1 ? null
+					: new Shape(site.getMinAddress(), tHi, tLo, bias, 0,
+						parked.load.getMinAddress(), lengthTable(d, parked.none),
+						parked.none != null);
+		}
 		int tHi = loadOperand(w[load1]);
 		if (tHi < 0 || loadRegister(w[load1]) != reg || tHi == tLo) {
 			return null;
@@ -464,7 +496,65 @@ public final class RtsTrickDispatch {
 			return null;
 		}
 		return new Shape(site.getMinAddress(), tHi, tLo, bias, mask,
-			mask == 0 && d == Dialect.SPC700 ? w[load1].getMinAddress() : null, -1);
+			mask == 0 && d == Dialect.SPC700 ? w[load1].getMinAddress() : null, -1, false);
+	}
+
+	/**
+	 * The load of a high byte that is kept in a cell.
+	 *
+	 * @param load the load
+	 * @param none where the code goes on when the byte is 0; null when that is not tested
+	 */
+	private record Parked(Instruction load, Instruction none) {}
+
+	/**
+	 * The table load whose byte {@code reload} takes from a direct-page cell, or null. Between the
+	 * two the code may only push the accumulator, or do what changes neither memory nor the index
+	 * register {@code reg}, and nothing may jump in.
+	 */
+	private static Parked parkedLoad(Program program, Dialect d, Instruction reload, char reg) {
+		int cell = directCell(reload, MOV_A_DP);
+		Instruction at = reload;
+		for (int n = 0; cell >= 0 && n < MAX_WINDOW; n++) {
+			Instruction before = before(program, at);
+			if (before == null || !isStraight(before) || d.writesIndex(before, reg == 'X')) {
+				return null;
+			}
+			if (directCell(before, MOV_DP_A) == cell) {
+				Instruction load = before(program, before);
+				Instruction none = null;
+				if (load != null && MosOperands.isBeq(load)) {
+					none = program.getListing().getInstructionAt(load.getFlows()[0]);
+					load = none == null ? null : before(program, load);
+				}
+				return load == null || loadOperand(load) < 0 || loadRegister(load) != reg ? null
+						: new Parked(load, none);
+			}
+			if (!isPush(before) &&
+				(MosOperands.touchesStack(before) || PcodeShapes.writesMemory(before))) {
+				return null;
+			}
+			at = before;
+		}
+		return null;
+	}
+
+	/** The instruction from which alone {@code at} is come to, by falling through; or null. */
+	private static Instruction before(Program program, Instruction at) {
+		Instruction before = program.getListing().getInstructionBefore(at.getMinAddress());
+		return before == null || !at.getMinAddress().equals(before.getFallThrough()) ||
+			hasNonFallThroughFlowInto(program, at.getMinAddress()) ? null : before;
+	}
+
+	/** The cell of the direct-page move {@code instr} when it has that opcode, else -1. */
+	private static int directCell(Instruction instr, int opcode) {
+		try {
+			return instr.getLength() == 2 && (instr.getByte(0) & 0xff) == opcode
+					? instr.getByte(1) & 0xff : -1;
+		}
+		catch (MemoryAccessException e) {
+			return -1;
+		}
 	}
 
 	/**
@@ -686,13 +776,18 @@ public final class RtsTrickDispatch {
 			}
 		}
 
+		long numbers = Long.MAX_VALUE;
 		if (shape.tLengths() >= 0) {
 			// it has no byte for a slot that the jump table does not have
 			long lengths = shape.tLengths() + (loBase.getOffset() - shape.tLo()) / stride;
 			if (lengths > tableStart) {
 				nextNeighbour = Math.min(nextNeighbour, lengths);
 			}
+			else {
+				numbers = tableStart - lengths; // the lengths end where the jump table begins
+			}
 		}
+		long most = numbers;
 
 		// grm-gipk.16.7: references at an entry position that are not this table's or dispatch's own.
 		long extentLen = (long) stride * cap;
@@ -718,7 +813,7 @@ public final class RtsTrickDispatch {
 			if (Math.max(loOff, hiOff) >= lowestAbove(tableStart, before)) {
 				return TableScorer.Entry.rejected(Cut.ABOVE_TABLE_TARGET);
 			}
-			if (Math.max(loOff, hiOff) >= fNextNeighbour) {
+			if (Math.max(loOff, hiOff) >= fNextNeighbour || i >= most) {
 				return TableScorer.Entry.rejected(Cut.NEIGHBOUR_TABLE);
 			}
 			int lo;
@@ -729,6 +824,9 @@ public final class RtsTrickDispatch {
 			}
 			catch (MemoryAccessException | RuntimeException e) {
 				return TableScorer.Entry.rejected(Cut.INVALID_TARGET);
+			}
+			if (hi == 0 && shape.unusedSlots()) {
+				return TableScorer.Entry.accepted(loBase, List.of()); // stands for null
 			}
 			long target = (lo | (hi << 8)) + shape.bias() & 0xffff;
 			Address targetAddr = usableTarget(program, space, loBase, target, loBase, hiBase, i,
@@ -747,11 +845,13 @@ public final class RtsTrickDispatch {
 					: List.of(new TableScorer.Term<>(Cut.ENTRY_REFERENCED, W65816JumpTables.LABEL_P)));
 		}, TableScorer.HARD_ONLY);
 		List<Address> kept = new ArrayList<>(walked.targets());
-		while (!kept.isEmpty() && isTrap(program, dialect, kept.get(kept.size() - 1))) {
+		kept.replaceAll(t -> t.equals(loBase) ? null : t); // no target is in the table itself
+		while (!kept.isEmpty() && (kept.get(kept.size() - 1) == null ||
+			isTrap(program, dialect, kept.get(kept.size() - 1)))) {
 			kept.remove(kept.size() - 1); // a table never ends on a placeholder
 		}
 		Cut cut = walked.endedBy() != null ? walked.endedBy() : capCut;
-		if (cut == Cut.DECLINED || kept.size() < 2) {
+		if (cut == Cut.DECLINED || kept.stream().filter(Objects::nonNull).count() < 2) {
 			return null;
 		}
 		String endNote = null;
@@ -759,7 +859,7 @@ public final class RtsTrickDispatch {
 			EntryReferences.Hit h = entryRef.apply(kept.size());
 			endNote = h == null ? null : h.describe();
 		}
-		return new Site(shape, loBase, cut, List.copyOf(kept), endNote);
+		return new Site(shape, loBase, cut, Collections.unmodifiableList(kept), endNote);
 	}
 
 	/**

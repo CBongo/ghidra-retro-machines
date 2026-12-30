@@ -190,6 +190,9 @@ public class RtsTrickDispatchAnalyzer extends AbstractAnalyzer {
 		ReferenceManager refs = program.getReferenceManager();
 		for (Address target : targets) {
 			monitor.checkCancelled();
+			if (target == null) {
+				continue; // an unused slot
+			}
 			if (InlineJumpTableDispatch.isCrossWindow(program, site.loBase, target)) {
 				continue; // grm-rnf0: the wrong bank's bytes; leave it to the state-side pass
 			}

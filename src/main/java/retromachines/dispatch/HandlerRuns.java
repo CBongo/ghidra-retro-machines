@@ -76,8 +76,6 @@ final class HandlerRuns implements Nmos6502.Bus {
 	/** So many bytes from the opcode on belong to the stream. */
 	static final int STREAM = 48;
 	private static final int STACK_TOP = 0xe0;
-	private static final String MMC5_REGISTERS = "MMC5_MISC_REGS";
-	private static final int MULTIPLIER = 0x5205;
 	private static final int STACK_BOTTOM = 0x180;
 	private static final int STACK_END = 0x1e2;
 	private static final int[] EDGES = { 0, 1, 0xff, 0x100, 0x7fff, 0x8000, 0xfffe, 0xffff };
@@ -179,8 +177,6 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final int begin;
 	private final int fetch;
 	private final boolean indexed;
-	/** Whether the cartridge has a multiplier at 5205 and 5206. */
-	private final boolean multiplier;
 	/** The cells in which the interpreter keeps the index register while a handler uses it. */
 	private final Set<Integer> savedIndex;
 	/** The bytes each byte value stands for: the handler it leads to, or -1. */
@@ -196,6 +192,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private boolean learning;
 	/** Indirect jumps that always go to the same place: part of the handler. */
 	private final Set<Integer> fixedJumps = new HashSet<>();
+	/** The code of the handler, as far as the walk has followed it. */
+	private final Set<Integer> own = new HashSet<>();
 	private final Set<Integer> numbers = new TreeSet<>();
 	/** The cells that hold the position, for each position that has come up. */
 	private final Map<Integer, Map<Long, Integer>> positions = new HashMap<>();
@@ -255,9 +253,6 @@ final class HandlerRuns implements Nmos6502.Bus {
 		}
 		indexed = usesX;
 		savedIndex = indexed ? savedIndex() : Set.of();
-		MemoryBlock registers = program.getMemory().getBlock(MMC5_REGISTERS);
-		multiplier = registers != null && registers.contains(registers.getStart()
-				.getNewAddress(MULTIPLIER));
 		for (int page = 2; page < 0xff; page++) {
 			Address at = view.locate(page << 8);
 			MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
@@ -362,6 +357,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 			return List.of();
 		}
 		numbers.clear();
+		own.clear();
+		opcode.code().forEach(a -> own.add(offset(a)));
 		fixedJumps.clear();
 		pointers.clear();
 		pointers.addAll(blocks);
@@ -686,7 +683,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 					calls.peek()[1] == to) {
 					calls.pop();
 				}
-				else if (inside && leaves(pc, to + cpu.returnBias() & 0xffff, jumps)) {
+				else if (inside && !own.contains(to + cpu.returnBias() & 0xffff) &&
+					leaves(pc, to + cpu.returnBias() & 0xffff, jumps)) {
 					cpu.setS(cpu.s() + 2);
 					if (!comesBack(r, to + cpu.returnBias() & 0xffff, calls)) {
 						return r;
@@ -994,12 +992,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	}
 
 	private int peek(int addr) {
-		if (multiplier && (addr == MULTIPLIER || addr == MULTIPLIER + 1) &&
-			memory.containsKey(addr)) {
-			int product = stored(MULTIPLIER) * stored(MULTIPLIER + 1);
-			return addr == MULTIPLIER ? product & 0xff : product >> 8;
-		}
-		return stored(addr);
+		return memory.containsKey(addr) && view.isMultiplier(addr)
+				? view.product(addr, this::stored) : stored(addr);
 	}
 
 	private int stored(int addr) {

@@ -61,6 +61,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	/** Which of them to disassemble. */
 	private String codeAt;
 	private String opcode0 = "e6 08 4c 00 80";
+	private String loadWord = "ad 00 04 0a aa bd 00 95 85 32 bd 01 95 85 33 4c 00 80";
 	private Object savedMap;
 	private boolean savedHasSearched;
 
@@ -114,8 +115,7 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		builder.setBytes("0x8480", "a5 31 d0 9c 4c c0 84", true);
 		builder.setBytes("0x84c0", "18 a5 06 69 02 85 06 90 02 e6 07 4c 00 80", true);
 		// 05 LDA $0400 / ASL / TAX / $32 = word[$9500 + X]; 06 JSR 8498, which is JMP ($0032)
-		builder.setBytes("0x84d0",
-			"ad 00 04 0a aa bd 00 95 85 32 bd 01 95 85 33 4c 00 80", true);
+		builder.setBytes("0x84d0", loadWord, true);
 		builder.setBytes("0x84f0", "20 98 84 4c 00 80", true);
 		builder.setBytes("0x8498", "6c 32 00", true);
 		builder.setBytes("0x8700", "68 85 06 68 85 07 e6 06 d0 02 e6 07 4c 00 80", true);
@@ -298,6 +298,27 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 		assertNotNull(builder.getProgram()
 				.getFunctionManager()
 				.getFunctionAt(builder.addr("0x9610")));
+	}
+
+	/**
+	 * Romance of the Three Kingdoms II, bank 6 A770 (grm-m36q.19): the table has rows of three
+	 * words, and the MMC5 multiplies the row's number by the size of one.
+	 */
+	@Test
+	public void aTableWithRowsNeedsTheMultiplier() throws Exception {
+		// $5205 = $0400 / $5206 = 6 / $32 = $5205 / A = $0402 * 2 + $32 / X = A /
+		// $32 = word[$9500 + X]
+		String load = "ad 00 04 8d 05 52 a9 06 8d 06 52 ad 05 52 85 32 ad 02 04 0a 18 65 32 aa " +
+			"bd 00 95 85 32 bd 01 95 85 33 4c 00 80";
+		more = new String[] { "0x9500", "00 96 10 96 20 96 30 96 34 12",
+			"0x9600", "20 00 87 00 02 04 96", "0x9610", "20 00 87 00 02 14 96",
+			"0x9620", "20 00 87 00 02 24 96", "0x9630", "20 00 87 00 02 34 96",
+			"0x8520", load };
+		codeAt = "0x8520";
+		loadWord = "4c 20 85";
+		create(SWITCH, "05 06 02 05 90");
+		assertEquals("call_native_06; calls 9600 or 9610 or 9620 or 9630, from the table at 9500",
+			comment("0x9004"));
 	}
 
 	/** The first word leads to a routine, the second does not: that is no table. */

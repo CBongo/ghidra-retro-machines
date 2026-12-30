@@ -99,11 +99,23 @@ public class IoMapTest {
 		assertRejected("    - { name: R, start: 0x2100, end: 0x21ff, kind: ram, materialize: false }\n",
 			"only valid on kind: io");
 		assertRejected(ok + "materialize: 'no' }\n", "true or false");
+		assertRejected(ok + "multiplier: 0x21ff }\n", "both of its registers");
+		assertRejected("    - { name: R, start: 0x2100, end: 0x21ff, kind: ram, multiplier: 0x2100 }\n",
+			"needs kind: io");
 		assertRejected(ok + "materialize: false, type: X }\n", "'type'");
 		assertRejected(ok + "materialize: false }\n" +
 			"    - { name: S, start: 0x2180, end: 0x2190, kind: io }\n", "overlaps region");
 		assertRejected(ok + "mirror_banks: '00-01' }\n" +
 			"    - { name: M, start: 0x12100, end: 0x121ff, kind: ram }\n", "over materialized ram");
+	}
+
+	@Test
+	public void aMultiplier() throws Exception {
+		String region = "    - { name: R, start: 0x5200, end: 0x520a, kind: io";
+		assertEquals(0x5205, IoMap.fromMap(JsonParser.parseString(
+			compileRegions(region + ", multiplier: 0x5205 }\n")).getAsJsonObject()).multiplier());
+		assertEquals(-1, IoMap.fromMap(JsonParser.parseString(
+			compileRegions(region + " }\n")).getAsJsonObject()).multiplier());
 	}
 
 	@Test

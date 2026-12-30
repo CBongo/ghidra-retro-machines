@@ -76,7 +76,8 @@ import retromachines.dispatch.InterpreterDetector.Interpreter;
  * worked out (bead grm-m36q.16): bank 10 {@code A716} there loads a word from the table at
  * {@code BD94}.
  * {@link #wordsOf} finds which word it is, however the index is computed: it runs the commands with
- * every unknown byte of a variable at 0, then at 1, 2 and 3.
+ * every unknown byte of a variable at 0, then at 1, 2 and 3. A table with rows takes a product,
+ * which a multiplier in the cartridge can work out ({@link BankedView#product}, grm-m36q.19).
  *
  * <p>Only boards whose bank registers take a whole number in one write are covered
  * ({@link BankContext#afterWrite}).
@@ -669,6 +670,9 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 
 	@Override
 	public int read(int addr) {
+		if (written[addr] == number && view.isMultiplier(addr)) {
+			return view.product(addr, this::peek);
+		}
 		Address at = view.locate(addr);
 		if (at == null) { // no memory there, or a window whose bank is not known
 			lost |= memory.getBlock(program.getAddressFactory().getDefaultAddressSpace()

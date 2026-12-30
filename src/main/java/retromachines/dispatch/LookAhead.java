@@ -42,6 +42,8 @@ import retromachines.dispatch.StreamWalker.Stream;
  * stream, and reads on from there up to the next note. It compares each opcode with the few that
  * matter, and skips the others with its table of lengths. Final Fantasy III {@code 05D4}: slur off
  * and roll off do their work here only, and their handlers in the table are a bare {@code RET}.
+ * Nintendo's driver (F-Zero {@code 100A}, bead grm-m36q.20) leaves the copy alone and moves on with
+ * the index register, which is 0 on the first pass.
  *
  * <p>The result is an {@link Interpreter} of its own, with the same opcodes. Each has the
  * instruction after the fetch as its handler: which way the comparisons go is settled by the
@@ -123,7 +125,8 @@ final class LookAhead {
 			return null;
 		}
 		Stream s =
-			StreamWalker.trace(cpu, fetch, cell, StreamWalker.usesIndex(cpu, fetch), PROLOGUE);
+			StreamWalker.trace(cpu, fetch, cell, StreamWalker.usesIndex(cpu, fetch), PROLOGUE,
+				true);
 		if (s.index() >= 0) {
 			return null; // where in the copy it reads is not known
 		}
@@ -140,7 +143,7 @@ final class LookAhead {
 				.getReferencesTo(routine.getEntryPoint())) {
 			Instruction call = cpu.listing.getInstructionAt(r.getFromAddress());
 			if (call != null && r.getReferenceType().isCall() && callers++ < MAX_CALLERS &&
-				isCopy(of, StreamWalker.trace(cpu, call, cell, false, PROLOGUE))) {
+				isCopy(of, StreamWalker.trace(cpu, call, cell, false, PROLOGUE, true))) {
 				return new Stream(s.fetch(), cell, of.homeLo(), of.homeHi(), -1, s.start(),
 					s.usesY(), Map.of());
 			}

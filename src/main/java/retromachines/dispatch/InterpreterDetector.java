@@ -313,7 +313,7 @@ final class InterpreterDetector {
 		}
 		long cell = StreamWalker.pointerCell(cpu, instr);
 		return cell < 0 ? null : StreamWalker.trace(cpu, instr, cell,
-			StreamWalker.usesIndex(cpu, instr), PROLOGUE);
+			StreamWalker.usesIndex(cpu, instr), PROLOGUE, false);
 	}
 
 	private List<Hit> follow(Stream stream) {

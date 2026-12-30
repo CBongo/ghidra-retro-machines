@@ -170,6 +170,33 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertNull("only skipped", r.opcodes().get(0xfc).ahead());
 	}
 
+	/**
+	 * grm-m36q.20: Nintendo's driver leaves the copied position alone and moves on with Y. It
+	 * follows a jump, here ff, by copying the new position and going back to the start.
+	 */
+	@Test
+	public void aLookAheadCanMoveOnWithTheIndexRegister() throws Exception {
+		ProgramBuilder builder = soundDriver(TWO_OPERANDS, "6f");
+		// 540 MOV A,$02+X / MOV Y,$03+X / 544 MOVW $90,YA / MOV Y,#0 / 548 MOV A,[$90]+Y /
+		// CMP A,#$ff / BEQ 55f / CMP A,#$fe / BEQ ret / CMP A,#$fc / BCC ret /
+		// PUSH Y / MOV Y,A / POP A / ADC A,!$0f14+Y / MOV Y,A / BRA 548 /
+		// 55f INC Y / MOV A,[$90]+Y / PUSH A / INC Y / MOV A,[$90]+Y / MOV Y,A / POP A / BRA 544 /
+		// 56a RET
+		builder.setBytes("0x540", "f4 02 fb 03 da 90 8d 00 f7 90 68 ff f0 11 68 fe f0 18 " +
+			"68 fc 90 14 6d fd ae 96 14 0f fd 2f e9 fc f7 90 2d fc f7 90 fd ae 2f da 6f", true);
+		builder.setBytes("0x1010", "01 02 00 02", false);
+		builder.createFunction("0x540");
+		Program program = builder.getProgram();
+		Interpreter found = InterpreterDetector.find(program, TaskMonitor.DUMMY).get(0);
+		assertNotNull(found.ahead());
+		assertEquals("0548", found.ahead().stream().fetch().toString());
+		OpcodeMeanings.Result r = OpcodeMeanings.of(program, found, TaskMonitor.DUMMY);
+		CellNames cells = new CellNames(program, r.words());
+		assertEquals("goto $00 + arg1_2; in the look-ahead: goto arg1_2",
+			r.opcodes().get(0xff).fullText(cells));
+		assertNull("only skipped", r.opcodes().get(0xfd).ahead());
+	}
+
 	@Test
 	public void theLookAheadSaysHowLongAnOpcodeIs() throws Exception {
 		ProgramBuilder builder = soundDriver("5f 00 20", "5f 00 20"); // JMP to no code

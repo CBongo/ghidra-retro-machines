@@ -3,15 +3,16 @@ REALROM program spca_ct.sfc
 REALROM sha256 06d1c2b06b716052c5596aaa0c2e5632a027fee1a9a28439e509f813c30829a9
 REALROM language 65816:LE:24:retro
 REALROM spca recovery stop IPL_DONE blocks 6 entry 0200
-REALROM spca instructions 2741
-REALROM spca functions 51
+REALROM spca instructions 2833
+REALROM spca functions 52
 REALROM spca instructions.inNoFunction 0
 REALROM spca bookmarks.error 2
 REALROM spca computed sites=0 withTargets=0
-REALROM spca retTrick sites=3
+REALROM spca retTrick sites=4
 REALROM spca retTrick 074a PUSH n=53 12dd 1722 1732 1751 1757 175f 1770 1791 179a 17ba 17ce 17f2 17fd 1801 1805 1826 186e 192e 1938 198e 1998 19ee 19fa 1a04 1a0e 1a15 1a2c 1a3c 1a68 1a78 1a98 1ab5 1ac5 1ac9 1acf 1afc 1b2a 1b3d 1b4f 1b5f 1b72 1b9a 1ba8 1bac 1bee 1c09 1c64 1c94 1cef 1cf2 1cf6 1cfb 1d4a
+REALROM spca retTrick 0793 RET n=7 1b86 1bd9 1bdd 1bfc 1c39 1cc9 1d2a
 REALROM spca retTrick 0e10 RET n=24 0e11 0e1a 0e22 0e2a 0e7f 0e82 0eaa 0ed6 0ee6 0f00 0f0e 0f17 0f3c 0fa5 0fac 0fb5 0fbe 100e 129d 12b6 12bd 12dd 12f2 132e
 REALROM spca retTrick 1064 PUSH n=6 107c 10ec 1167 11b2 11e4 1206
 REALROM spca interpreter 074a bytecode interpreter: table 1554, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fa (grm-ljnv)
-REALROM spca interpreter handlers=53 partial=35
+REALROM spca interpreter handlers=53 partial=30
 === REALROM END ===

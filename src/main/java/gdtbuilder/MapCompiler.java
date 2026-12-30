@@ -493,6 +493,14 @@ public class MapCompiler {
 			// carrying it through the compiler only advertised a policy nothing honoured.
 			copyIfPresent(region, r, "prg_placeable");
 			buildMirrorAndMaterialize(region, r, name, start, end);
+			if (region.containsKey("multiplier")) {
+				int at = requireAddr(region, "multiplier", "memory.regions[] '" + name + "'");
+				if (!"io".equals(r.get("kind")) || at < start || at >= end) {
+					throw new IllegalArgumentException("memory.regions[] '" + name +
+						"': 'multiplier' needs kind: io, and both of its registers in the region");
+				}
+				r.put("multiplier", at);
+			}
 
 			// Typed sub-structure on a PLAIN REGION, not only inside a window occupant
 			// (grm-9nxj.9). Until the SNES there was no machine that needed it: every

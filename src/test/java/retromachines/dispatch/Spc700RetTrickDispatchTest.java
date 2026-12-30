@@ -21,6 +21,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Before;
@@ -345,6 +346,63 @@ public class Spc700RetTrickDispatchTest extends AbstractProgramTest {
 		lay(FETCHING.replace("c4 a2", "2d 00")); // PUSH A / NOP on one of the two paths
 		assertNull(RtsTrickDispatch.recognizeBranching(program,
 			program.getListing().getInstructionAt(addr(LAST_PUSH))));
+	}
+
+	// ---- grm-m36q.18: the high byte is tested, and kept in a cell ---------------------------
+
+	/**
+	 * Chrono Trigger 077d up to its RET at 0793: the handler returns to 0768, and a command whose
+	 * high byte is 0 has none.
+	 */
+	private static final String PARKED = "f6 c1 16 f0 12 c4 9b e8 07 2d e8 68 2d e4 9b 2d " +
+		"f6 c0 16 2d 8d 00 6f";
+
+	private RtsTrickDispatch.Shape parked(String code) throws Exception {
+		builder.setBytes("0x2000", "00 6f", false);
+		builder.setBytes("0x2010", "00 6f", false);
+		// the last word points into the table, which ends it
+		builder.setBytes("0x16c0", "00 00 00 20 00 00 10 20 00 00 c0 16", false);
+		if (program.getListing().getInstructionAt(addr(0x0e11)) == null) {
+			builder.setBytes("0x0e11", "6f", true); // where the BEQ goes
+		}
+		lay(code);
+		return RtsTrickDispatch.recognize(program,
+			program.getListing().getInstructionAt(addr(RET)));
+	}
+
+	@Test
+	public void aCommandWithoutAHandlerLeavesItsSlotUnused() throws Exception {
+		RtsTrickDispatch.Shape shape = parked(PARKED);
+		assertNotNull(shape);
+		assertTrue(shape.unusedSlots());
+		assertEquals(Arrays.asList(null, addr(0x2000), null, addr(0x2010)),
+			RtsTrickDispatch.scan(program, shape).targets);
+		analyze();
+		assertEquals(List.of(addr(0x2000), addr(0x2010)), computedJumpTargets());
+		assertNotNull(program.getListing().getInstructionAt(addr(0x2010)));
+		assertNull("0 is no target", program.getListing().getInstructionAt(addr(0)));
+	}
+
+	/** The lengths are at $16be, right before the table: there are two of them. */
+	@Test
+	public void lengthsBeforeTheTableEndIt() throws Exception {
+		builder.setBytes("0x0e11", "eb 92 f6 be 16 6f", false);
+		builder.disassemble("0x0e11", 6, true);
+		RtsTrickDispatch.Shape shape = parked(PARKED);
+		assertEquals(0x16be, shape.tLengths());
+		builder.setBytes("0x16c0", "00 20 10 20 00 20 00 20", false);
+		RtsTrickDispatch.Site site = RtsTrickDispatch.scan(program, shape);
+		assertEquals(List.of(addr(0x2000), addr(0x2010)), site.targets);
+	}
+
+	@Test
+	public void aCellThatIsWrittenAgainDeclines() throws Exception {
+		assertNull(parked(PARKED.replace("e8 07 2d", "c4 9a 2d"))); // another cell: it may be 9b
+	}
+
+	@Test
+	public void theIndexChangedWhileTheByteIsKeptDeclines() throws Exception {
+		assertNull(parked(PARKED.replace("e8 07 2d", "00 fc 2d"))); // INC Y
 	}
 
 	// ---- grm-gipk.18: caller-side CMP guard (7th Saga 077f) --------------------------------
