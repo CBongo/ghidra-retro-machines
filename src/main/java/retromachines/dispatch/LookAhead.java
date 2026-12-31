@@ -184,6 +184,6 @@ final class LookAhead {
 		}
 		return skipped * 2 < out.size() ? null
 				: new Interpreter(stream, i.jump(), i.table(), i.highTable(), out, false, true,
-					null, sites, null, null);
+					null, sites, null, null, Set.of());
 	}
 }

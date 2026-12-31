@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import ghidra.app.services.AbstractAnalyzer;
@@ -95,6 +96,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
+				System.out.println("INTERP-FETCH " + i.jump() + " " + i.table() + " " +
+					new TreeSet<>(i.sites()));
 				System.out.println("INTERP " + i.jump() + " fetch " + i.stream().fetch() +
 					(i.isInterpreter() ? " yes " : " no ") + (i.advances() ? "advances " : "") +
 					text);

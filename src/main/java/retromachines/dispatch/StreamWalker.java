@@ -70,6 +70,12 @@ final class StreamWalker {
 	/** A longer table is still one command when it is read with no larger gap than this. */
 	private static final int GAP = 8;
 	private static final int MAX_LENGTH = 0x400;
+	/** How many instructions a pointer is loaded with. */
+	private static final int COPY_REACH = 6;
+	/** The most handlers of a jump table that is not the interpreter's own. */
+	private static final int MAX_CASES = 16;
+	/** The words an opcode can reach as the index: a biased table begins before its data. */
+	private static final int MAX_SLOTS = 256;
 
 	/** Cell keys: a memory offset, or one of these tags with an offset. */
 	static final long INDEXED = 1L << 32;
@@ -102,6 +108,7 @@ final class StreamWalker {
 		private final Set<Long> flags = new HashSet<>();
 		private final Map<Address, PcodeOp[]> pcodes = new HashMap<>();
 		private final Map<Address, Boolean> selecting = new HashMap<>();
+		private final Map<Long, Map<Long, Long>> saved = new HashMap<>();
 		/** The bytes that stay as they are loaded. */
 		final FixedBytes fixed;
 		/** The registers that hold 0 all the time: decimal mode, and the SPC700's page flag. */
@@ -164,6 +171,35 @@ final class StreamWalker {
 				}
 				return false;
 			});
+		}
+
+		/**
+		 * {@return the cell pairs that the pointer in {@code cell} is loaded from somewhere in the
+		 * program, low byte to high byte: where a voice's position is kept between two ticks}
+		 */
+		Map<Long, Long> saved(long cell) {
+			Map<Long, Long> known = saved.get(cell);
+			if (known != null) {
+				return known;
+			}
+			Map<Long, Long> found = new HashMap<>();
+			for (long at = cell; cell <= 0xffff && at <= cell + 1; at++) {
+				Address to = program.getAddressFactory().getDefaultAddressSpace().getAddress(at);
+				for (Reference r : program.getReferenceManager().getReferencesTo(to)) {
+					Instruction store = listing.getInstructionAt(r.getFromAddress());
+					Instruction after = store == null || !r.getReferenceType().isWrite() ||
+						store.getFallThrough() == null ? null
+								: listing.getInstructionAt(store.getFallThrough());
+					if (after != null) {
+						Stream s = trace(this, after, cell, false, COPY_REACH, false);
+						if (s.isCopy()) {
+							found.put(s.homeLo, s.homeHi);
+						}
+					}
+				}
+			}
+			saved.put(cell, found);
+			return found;
 		}
 
 		/** {@return whether the program has the registers a walk needs} */
@@ -289,6 +325,13 @@ final class StreamWalker {
 	/** Every instruction some path has come to, before it fetches the next opcode. */
 	final Set<Address> code = new HashSet<>();
 	private boolean complete = true;
+	/** Whether some path stores the position where the pointer is loaded from, and returns. */
+	private boolean saves;
+	/** The ends of the paths that return without doing so, and those of the others. */
+	private final Set<End> unsaved = new HashSet<>();
+	private final Set<End> certain = new HashSet<>();
+	/** The interpreter's own jump, which is no case of a handler, or null. */
+	private Address dispatch;
 
 	private final Set<List<Object>> seen = new HashSet<>();
 	private final Map<List<Object>, Map<Long, StreamValue>> joined = new HashMap<>();
@@ -449,6 +492,12 @@ final class StreamWalker {
 		w.real = new Real(i, call.getAddressSpace(), -1, true);
 		w.go(new State(call), call);
 		return w.real.next;
+	}
+
+	/** {@return this, with the interpreter's own jump: a handler that comes to it goes on there} */
+	StreamWalker of(Address jump) {
+		dispatch = jump;
+		return this;
 	}
 
 	/** {@return the result of a walk over real bytes} */
@@ -745,10 +794,15 @@ final class StreamWalker {
 		if (lo.d() > 0) {
 			return new End(EndKind.GOTO, (int) lo.d() - 1);
 		}
-		if (!lo.isExact() || !hi.is(Kind.START) || hi.a() != stream.homeHi) {
+		if (!lo.isExact() || !hi.is(Kind.START) ||
+			(hi.a() != stream.homeHi && !isSavedPage(hi))) {
 			return new End(EndKind.LOST, 0);
 		}
 		int moved = (byte) lo.b();
+		if (lo.hasIndex()) {
+			return y.is(Kind.CONST) ? new End(EndKind.NEXT, moved + (byte) y.a())
+					: new End(EndKind.LOST, 0);
+		}
 		if (stream.index >= 0) {
 			if (y.is(Kind.CONST)) {
 				return new End(EndKind.LOAD, 0); // back to the start of the block
@@ -762,6 +816,43 @@ final class StreamWalker {
 				: new End(EndKind.LOST, 0);
 	}
 
+	/**
+	 * Whether {@code hi} is the high byte of a saved position that was left alone. ADC lo, STA lo,
+	 * BCC skips the high byte of the copy when there is no carry: it is the same already.
+	 */
+	private boolean isSavedPage(StreamValue hi) {
+		return hi.is(Kind.START) && !hi.moved() && hi.d() == 0 &&
+			cpu.saved(stream.cell).containsValue(hi.a());
+	}
+
+	/**
+	 * Whether the position is not stored where the pointer is loaded from when the interpreter
+	 * returns. That matters when only the index register has moved, which does not outlive this.
+	 */
+	private boolean isUnsaved(State s) {
+		StreamValue lo = cell(s, stream.homeLo);
+		return stream.index == register(cpu.index) && lo.is(Kind.START) &&
+			lo.a() == stream.homeLo && !lo.moved() && lo.d() == 0 &&
+			cpu.saved(stream.cell).keySet().stream().noneMatch(s.cells::containsKey);
+	}
+
+	/** {@return whether a path of this handler saves the position before it returns} */
+	boolean saves() {
+		return saves;
+	}
+
+	/**
+	 * Takes back the ends of the paths that return without saving the position. To be called when
+	 * other handlers save it, so that the caller does not. Such a path has stopped the voice, but
+	 * only when the handler has another that goes on.
+	 */
+	void dropUnsaved() {
+		if (!unsaved.isEmpty() && certain.stream().anyMatch(e -> e.kind() == EndKind.NEXT)) {
+			ends.retainAll(certain);
+			ends.add(new End(EndKind.YIELD, 0));
+		}
+	}
+
 	/** The position in its home: what the interpreter finds when it comes back to this stream. */
 	private End home(State s) {
 		End e = position(cell(s, stream.homeLo), cell(s, stream.homeHi), stream.index >= 0
@@ -772,6 +863,7 @@ final class StreamWalker {
 	private void end(End e) {
 		if (handler) {
 			ends.add(e);
+			certain.add(e);
 			if (e.value() != 0 && (e.kind() == EndKind.NEXT || e.kind() == EndKind.YIELD)) {
 				effects.add(Effect.ADVANCE);
 			}
@@ -829,7 +921,9 @@ final class StreamWalker {
 				? cell(s, stream.index) : StreamValue.konst(stream.start), s);
 	}
 
-	private void endReal(StreamValue lo, StreamValue hi, StreamValue y, State s) {
+	private void endReal(StreamValue lo, StreamValue high, StreamValue y, State s) {
+		StreamValue hi = lo.is(Kind.CONST) && isSavedPage(high)
+				? StreamValue.konst((real.at - stream.start) >> 8 & 0xff) : high;
 		if (lo.is(Kind.CONST) && hi.is(Kind.CONST) && y.is(Kind.CONST)) {
 			if (hi.a() == 0) {
 				return; // no stream in page 0: the end of one is marked so
@@ -891,6 +985,9 @@ final class StreamWalker {
 				: s.viaSite && s.at.equals(stream.fetch)) {
 			atNextFetch(s);
 			return true;
+		}
+		if (callSite != null && s.viaSite && afterSites.contains(s.at) && atTop(s)) {
+			return true; // fetched in another way, as from video memory: the stream is not there
 		}
 		// or the dispatch is entered after its fetch, with a byte the handler has read itself
 		if (afterSites.contains(s.at) && atTop(s)) {
@@ -1149,7 +1246,19 @@ final class StreamWalker {
 	/** The interpreter returns to its caller. */
 	private void returns(State s) {
 		if (real == null) {
-			end(home(s));
+			End e = home(s);
+			if (isUnsaved(s)) {
+				boolean known = certain.contains(e);
+				end(e);
+				unsaved.add(e);
+				if (!known) {
+					certain.remove(e);
+				}
+			}
+			else {
+				end(e);
+				saves |= cpu.saved(stream.cell).keySet().stream().anyMatch(s.cells::containsKey);
+			}
 		}
 		else if (!real.seeking) {
 			homeReal(s);
@@ -1211,7 +1320,9 @@ final class StreamWalker {
 			}
 			hits.add(new Hit(selectorOf(s, instr), to.lo(), to.hi(), to.a(), space, advanced(s),
 				new State(s, s.at), callSite, (int) s.least));
-			lost();
+			if (!handler || to.a() != 0 || !followsCases(s, instr, to.lo().a(), MAX_SLOTS)) {
+				lost();
+			}
 		}
 		else if (handler && to.is(Kind.PAIR) && to.lo().is(Kind.STREAM) &&
 			to.hi().is(Kind.STREAM)) {
@@ -1231,10 +1342,39 @@ final class StreamWalker {
 				effects.add(Effect.NATIVE_COMPUTED);
 				comeBack(s);
 			}
-			else {
+			else if (p == null || (p.a() & ~0xffff) != INDEXED ||
+				!followsCases(s, instr, p.a() & 0xffff, MAX_CASES)) {
 				lost();
 			}
 		}
+	}
+
+	/**
+	 * Goes on at every target of a jump through the table at {@code table}, when they are known and
+	 * all among its first {@code slots} words.
+	 */
+	private boolean followsCases(State s, Instruction instr, long table, int slots) {
+		Set<Address> targets = new LinkedHashSet<>();
+		for (Reference r : instr.getReferencesFrom()) {
+			if (r.getReferenceType().isJump() && r.getReferenceType().isComputed()) {
+				targets.add(r.getToAddress());
+			}
+		}
+		Set<Long> words = new HashSet<>();
+		for (int n = 0; n < slots; n++) {
+			StreamValue word = fixedBytes(instr, table + 2L * n, 2);
+			if (word != null) {
+				words.add(word.a());
+			}
+		}
+		// a jump that several tables share has targets that are not of this one
+		if (selectorOf(s, instr).equals(dispatch) || targets.isEmpty() ||
+			targets.size() > MAX_CASES ||
+			!targets.stream().allMatch(t -> words.contains(t.getOffset()))) {
+			return false;
+		}
+		targets.forEach(t -> work.add(new State(s, t)));
+		return true;
 	}
 
 	/** Whether a jump goes to the bytes after the command: native code follows the stream. */
@@ -1511,7 +1651,7 @@ final class StreamWalker {
 			if ((lo & REGISTER) == 0 &&
 				(hi == next(lo) || (lo == stream.homeLo && hi == stream.homeHi))) {
 				return new StreamValue(Kind.POINTER, lo, (byte) v.lo().b(),
-					v.lo().c() | (v.lo().d() != 0 ? 1 : 0), 0, null, null);
+					v.lo().c() | (v.lo().d() != 0 ? 1 : 0), v.lo().hasIndex() ? 1 : 0, null, null);
 			}
 		}
 		return null;
@@ -1564,7 +1704,12 @@ final class StreamWalker {
 	}
 
 	/** A byte of the position plus {@code by}, which may be an operand: a relative jump. */
-	private static StreamValue movedBy(StreamValue v, StreamValue by) {
+	private StreamValue movedBy(StreamValue v, StreamValue by) {
+		if (stream.index >= 0 && by.a() == stream.index && by.isExact() && by.d() == 0 &&
+			v.isExact() && v.d() == 0 && !v.hasIndex()) {
+			return new StreamValue(Kind.START, v.a(), v.b() + by.b() & 0xff, 0, 0,
+				StreamValue.FLAG, null);
+		}
 		long operand = by.is(Kind.STREAM) && by.b() == 0 ? by.a() + 1 : 0;
 		return new StreamValue(Kind.START, v.a(), v.b(), 1, operand, null, null);
 	}
@@ -1606,8 +1751,8 @@ final class StreamWalker {
 								x.lo(), null);
 			case PAIR -> x.hi().isConst(0) ? add(x.lo(), StreamValue.konst(n), size)
 					: new StreamValue(Kind.PAIR, x.a() + n & mask, 0, 0, 0, x.lo(), x.hi());
-			case START -> new StreamValue(Kind.START, x.a(), x.b() + n & mask, x.c(), x.d(), null,
-				null);
+			case START -> new StreamValue(Kind.START, x.a(), x.b() + n & mask, x.c(), x.d(),
+				x.lo(), null);
 			case UNKNOWN -> StreamValue.of(Kind.UNKNOWN, x.a() + n & mask);
 			case STREAM -> n == 0 && size == 1 ? x
 					: new StreamValue(Kind.STREAM, x.a(), x.b(), 1, size > 1 ? 1 : 0, null, null);

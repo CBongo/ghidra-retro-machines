@@ -41,7 +41,8 @@ record StreamValue(Kind kind, long a, long b, long c, long d, StreamValue lo, St
 		FLAG,
 		/**
 		 * What cell {@code a} held at the fetch, plus {@code b}; not exact when {@code c} is 1.
-		 * {@code d} is 1 more than the offset of the operand added to it, if one was.
+		 * {@code d} is 1 more than the offset of the operand added to it, if one was. {@code lo} is
+		 * set when the index register the stream is read with has been added.
 		 */
 		START,
 		/**
@@ -106,7 +107,12 @@ record StreamValue(Kind kind, long a, long b, long c, long d, StreamValue lo, St
 
 	/** {@return whether this has moved from what the cell held} */
 	boolean moved() {
-		return b != 0 || c != 0;
+		return b != 0 || c != 0 || hasIndex();
+	}
+
+	/** {@return whether this is a pointer byte to which the stream's index has been added} */
+	boolean hasIndex() {
+		return kind == Kind.START && lo != null;
 	}
 
 	/** {@return whether the value still depends on which byte was fetched} */

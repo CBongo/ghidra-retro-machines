@@ -31,10 +31,10 @@ REALROM sample.bankcomment a130 bank -> mirroring=1,prg_mode=0,prg_bank=0 via FU
 REALROM sample.bankcomment ff85 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffea bank -> mirroring=0,prg_mode=3,prg_bank=0 via FUN_ff83 [switch-value flow]
 REALROM sample.interpreter c632 bytecode interpreter: table c635, stream pointer $40d indexed (copied to $d2) plus $42e indexed, 10 opcodes; goto: 01 05 (grm-ljnv)
-REALROM sample.opcode c605 opcode 00 of table c635: unknown length not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
-REALROM sample.opcode c612 opcode 02 of table c635: 1 byte does: byte[X + 0x40b] = byte[X + 0x40b] & 0xfe not worked out: runs into something that cannot be run; goes on at an address not worked out (grm-m36q.1)
-REALROM sample.opcode c61e opcode 03 of table c635: probably 1 byte not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
-REALROM sample.opcode c649 opcode 09 of table c635: probably 3 bytes; operands +1 table index, +2 byte not worked out: writes a block of memory; runs into something that cannot be run; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c605 opcode 00 of table c635: unknown length not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c612 opcode 02 of table c635: 1 byte does: byte[X + 0x40b] = byte[X + 0x40b] & 0xfe (grm-m36q.1)
+REALROM sample.opcode c61e opcode 03 of table c635: probably 1 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
+REALROM sample.opcode c649 opcode 09 of table c635: probably 3 bytes; operands +1 table index, +2 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
 REALROM sample.opcode c688 opcode 08 of table c635: 1 byte does: byte[X + 0x43b] = 0xff (grm-m36q.1)
 REALROM sample.opcode c691 opcode 07 of table c635: 2 bytes; operands +1 byte does: byte[X + 0x43b] = arg1 (grm-m36q.1)
 REALROM sample.opcode c69b opcode 04 of table c635: 4 bytes; operands +1 byte, +2 byte, +3 byte does: byte[X + 0x41b] = arg1; byte[X + 0x41c] = arg2; byte[X + 0x41e] = arg3 (grm-m36q.1)

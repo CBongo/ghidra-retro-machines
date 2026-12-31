@@ -519,6 +519,44 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 			BytecodeInterpreterAnalyzer.describe(i).contains("3 slots; goto: 00"));
 	}
 
+	/**
+	 * grm-m36q.8, Konami's music driver (Contra, 825C): a flag chooses between two fetches, and
+	 * only one leads to the table. The position is saved per voice, at $0166 and $016c.
+	 */
+	@Test
+	public void aDriverThatFetchesInTwoPlaces() throws Exception {
+		create();
+		code(0x8000, "a5 20 d0 2c b1 e0 29 30 4a 4a 4a aa bd 00 82 85 00 bd 01 82 85 01" +
+			" a6 25 b1 e0 29 0f 6c 00 00"); // X is the voice again
+		code(0x8030, "b1 e0 85 12 c8 60");
+		builder.setBytes("0x8200", "00 84 20 84 40 84 60 84", false);
+		// 0: a note, which saves the position and returns
+		code(0x8400, "c8 98 18 65 e0 9d 66 01 a9 00 65 e1 9d 6c 01 60");
+		// 1: an operand if $21 says so: that is no fetch of an opcode
+		code(0x8420, "c8 a5 21 f0 05 b1 e0 85 11 c8 4c 00 80");
+		// 2: save the position, its high byte only on a carry, and load it again
+		code(0x8440, "c8 98 18 65 e0 9d 66 01 90 07 a5 e1 69 00 9d 6c 01" +
+			" 20 c0 84 4c 00 80");
+		code(0x84c0, "bd 66 01 85 e0 bd 6c 01 85 e1 a0 00 60");
+		builder.createFunction("0x84c0");
+		// 3: on, or stop the voice: that returns and saves nothing
+		code(0x8460, "a5 22 f0 04 c8 4c 00 80 c8 c8 60");
+		builder.createMemoryReference("0x84c3", "0xe0", RefType.WRITE, SourceType.ANALYSIS);
+		builder.createMemoryReference("0x84c8", "0xe1", RefType.WRITE, SourceType.ANALYSIS);
+		Program program = builder.getProgram();
+		// a jump to a function, as the Shared Return Calls analyzer marks it
+		inTx(program, "override", () -> program.getListing()
+				.getInstructionAt(addr(0x842a))
+				.setFlowOverride(FlowOverride.CALL_RETURN));
+		Interpreter i = only();
+		assertEquals(Set.of(addr(0x8004), addr(0x8030)), i.sites());
+		assertOpcode(i, 0, LengthKind.PROVEN, 1, Set.of());
+		assertEquals(LengthKind.VARIABLE, opcode(i, 1).lengthKind());
+		assertEquals(Set.of(1, 2), opcode(i, 1).distances());
+		assertOpcode(i, 2, LengthKind.PROVEN, 1, Set.of());
+		assertOpcode(i, 3, LengthKind.PROVEN, 1, Set.of());
+	}
+
 	/** SEC / SBC #$e0 before the table: slot 0 is opcode e0. */
 	@Test
 	public void aBiasedIndexGivesTheOpcodeAsWritten() throws Exception {

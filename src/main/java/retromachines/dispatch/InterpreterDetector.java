@@ -17,6 +17,7 @@ package retromachines.dispatch;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressOverflowException;
@@ -98,10 +100,13 @@ final class InterpreterDetector {
 	 * @param sites every place that fetches an opcode for this dispatch: a load, or such a call
 	 * @param stated what the game descriptor says about it, or null
 	 * @param ahead the loop that looks ahead in the same stream ({@link LookAhead}), or null
+	 * @param before what the code between a fetch routine and the table does to the stream pointer:
+	 *            some commands are told by a comparison, and never come to the table
 	 */
 	record Interpreter(Stream stream, Address jump, Address table, Address highTable,
 			List<BytecodeOpcode> opcodes, boolean slots, boolean advances, Address callSite,
-			Set<Address> sites, StatedInterpreter stated, Interpreter ahead) {
+			Set<Address> sites, StatedInterpreter stated, Interpreter ahead,
+			Set<Effect> before) {
 
 		/** {@return the name the game descriptor gives it, or null} */
 		String name() {
@@ -128,7 +133,7 @@ final class InterpreterDetector {
 						: opcodes.get(n));
 			}
 			return new Interpreter(stream, jump, table, highTable, known, slots, advances,
-				callSite, sites, stated, found);
+				callSite, sites, stated, found, before);
 		}
 
 		private boolean has(Effect effect) {
@@ -143,7 +148,8 @@ final class InterpreterDetector {
 					.count();
 			boolean moves = advances || opcodes(Effect.ADVANCE).size() * 2L > known;
 			return moves && (has(Effect.GOTO) || has(Effect.NATIVE) || has(Effect.RESUME) ||
-				(has(Effect.SAVE) && has(Effect.LOAD)));
+				(has(Effect.SAVE) && has(Effect.LOAD)) ||
+				before.containsAll(List.of(Effect.SAVE, Effect.LOAD)));
 		}
 	}
 
@@ -242,6 +248,18 @@ final class InterpreterDetector {
 				}
 			}
 			Interpreter i = describe(f.stream, f.hit, sites);
+			if (i != null && f.hit.callSite() == null && !i.advances()) {
+				Set<Address> more = OtherFetches.find(cpu, f.stream, sites,
+					i.opcodes()
+							.stream()
+							.collect(Collectors.toMap(BytecodeOpcode::handler,
+								BytecodeOpcode::code, (x, y) -> x))
+							.values());
+				if (!more.isEmpty()) {
+					sites.addAll(more);
+					i = describe(f.stream, f.hit, sites);
+				}
+			}
 			if (i != null && i.isInterpreter()) {
 				return i;
 			}
@@ -379,7 +397,8 @@ final class InterpreterDetector {
 				State own = slots ? null
 						: StreamWalker.entering(cpu, stream, hit.callSite(), opcode, target);
 				State state = own == null ? hit.state() : own;
-				StreamWalker walk = new StreamWalker(cpu, stream, true, hit.callSite(), sites);
+				StreamWalker walk =
+					new StreamWalker(cpu, stream, true, hit.callSite(), sites).of(hit.jump());
 				StreamWalker w = walks.computeIfAbsent(target, h -> new HashMap<>())
 						.computeIfAbsent(walk.position(state), k -> {
 							walk.go(state, target);
@@ -392,10 +411,30 @@ final class InterpreterDetector {
 				break; // the end of a word table; a planar one may skip unused slots
 			}
 		}
+		List<StreamWalker> all =
+			walks.values().stream().flatMap(m -> m.values().stream()).toList();
+		if (all.stream().anyMatch(StreamWalker::saves)) {
+			all.forEach(StreamWalker::dropUnsaved);
+		}
 		return walks.size() < MIN_HANDLERS ? null
 				: new Interpreter(stream, hit.jump(), table,
 					table.add(high.subtract(low)), opcodes, slots, hit.advances(),
-					hit.callSite(), sites, hint, null);
+					hit.callSite(), sites, hint, null,
+					hit.callSite() == null ? Set.of() : beforeTable(stream, hit, sites));
+	}
+
+	private Set<Effect> beforeTable(Stream stream, Hit hit, Set<Address> sites) {
+		StreamWalker routine = new StreamWalker(cpu, stream, false, null, Set.of());
+		routine.go(routine.atFetch(), stream.fetch());
+		Address next = listing.getInstructionAt(hit.callSite()).getFallThrough();
+		Set<Effect> out = EnumSet.noneOf(Effect.class);
+		for (State state : routine.returned) {
+			StreamWalker w =
+				new StreamWalker(cpu, stream, true, hit.callSite(), sites).of(hit.jump());
+			w.go(state, next);
+			out.addAll(w.effects);
+		}
+		return out;
 	}
 
 	/** What the game descriptor says about the interpreter with this table, or null. */

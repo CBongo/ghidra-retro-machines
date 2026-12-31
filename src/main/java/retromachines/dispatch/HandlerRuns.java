@@ -175,7 +175,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final Set<Integer> sites = new HashSet<>();
 	private final Set<Integer> afterSites = new HashSet<>();
 	private final int begin;
-	private final int fetch;
+	/** The loads that fetch an opcode. */
+	private final Set<Integer> loads = new HashSet<>();
 	private final boolean indexed;
 	/** The cells in which the interpreter keeps the index register while a handler uses it. */
 	private final Set<Integer> savedIndex;
@@ -236,10 +237,13 @@ final class HandlerRuns implements Nmos6502.Bus {
 		view = new BankedView(program, BankContext.forProgram(program));
 		view.reset(interpreter.jump(), interpreter.stream().fetch(), interpreter.table());
 		begin = offset(StreamWalker.beginOf(interpreter));
-		fetch = offset(interpreter.stream().fetch());
+		loads.add(offset(interpreter.stream().fetch()));
 		for (Address site : interpreter.sites()) {
 			sites.add(offset(site));
 			afterSites.add(offset(program.getListing().getInstructionAt(site).getFallThrough()));
+		}
+		if (interpreter.callSite() == null) {
+			loads.addAll(sites);
 		}
 		sites.add(begin);
 		boolean usesX = false;
@@ -775,7 +779,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 			if (!step()) {
 				break;
 			}
-			if (pc == fetch) {
+			if (loads.contains(pc)) {
 				found = lastRead;
 				break;
 			}
@@ -844,7 +848,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 			if (!step()) {
 				return out;
 			}
-			if (pc == fetch && next) {
+			if (next && loads.contains(pc)) {
 				next = false;
 				out.add(lastRead);
 				if (out.size() > max) {
