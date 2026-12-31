@@ -25,6 +25,7 @@ import ghidra.program.database.ProgramBuilder;
 import ghidra.program.database.ProgramDB;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Listing;
+import ghidra.program.model.pcode.PcodeOp;
 
 import retromachines.support.AbstractBundledLanguageTest;
 /**
@@ -32,12 +33,9 @@ import retromachines.support.AbstractBundledLanguageTest;
  * The decode table is SPCdra's, carried over verbatim; see {@code NOTICE} and
  * {@code data/languages/spc700core.sinc}/{@code spc700ops.sinc}.
  * <p>
- * <b>DELIBERATELY does not assert p-code.</b> The semantics in {@code spc700ops.sinc} are
- * known-incorrect and are being rewritten against this file as a diff base (bead
- * grm-c9d.3). Do NOT add a p-code/PcodeOp assertion here to "improve coverage" -- doing so
- * would pin broken behaviour that the rewrite is specifically meant to replace. This class
- * covers only what is sound today: mnemonic text, full operand text, and instruction length
- * (disassembly).
+ * It covers mnemonic text, full operand text and instruction length (disassembly). What the p-code
+ * computes is checked by the vector tiers ({@code Spc700VectorSampleTest} and its exhaustive
+ * sibling); only the shape of the direct-page word access, which no vector can see, is pinned here.
  * <p>
  * Full operand text (via {@code Instruction.toString()}) is pinned deliberately, not
  * incidentally: grm-c9d.3's leading plan restructures the {@code ADDR8}/{@code ADDR16}
@@ -92,6 +90,38 @@ public class Spc700LanguageTest extends AbstractBundledLanguageTest {
 	public void languageResolves() {
 		assertEquals(LANGUAGE_ID, program.getLanguage().getLanguageID().getIdAsString());
 		assertEquals("SPC700", program.getLanguage().getProcessor().toString());
+	}
+
+	/**
+	 * grm-yfwh: a word in the direct page is read and written as a word, so that the decompiler sees
+	 * one variable. Only the one at $FF, whose high byte wraps to $00 of the page, is two bytes.
+	 */
+	@Test
+	public void directPageWordIsOneAccessExceptAtTheEndOfThePage() throws Exception {
+		// MOV A,[dp]+Y / MOV [dp]+Y,A / MOVW YA,dp / ADDW / SUBW / CMPW
+		for (String op : new String[] { "f7", "d7", "ba", "7a", "9a", "5a" }) {
+			assertEquals(op, 1, wordAccesses(op + " 10", PcodeOp.LOAD));
+			assertEquals(op, 0, wordAccesses(op + " ff", PcodeOp.LOAD));
+		}
+		// MOVW dp,YA / INCW / DECW
+		for (String op : new String[] { "da", "3a", "1a" }) {
+			assertEquals(op, 1, wordAccesses(op + " 10", PcodeOp.STORE));
+			assertEquals(op, 0, wordAccesses(op + " ff", PcodeOp.STORE));
+		}
+		builder.clearCodeUnits("0x0200", "0x0202", false);
+		assertEquals("MOV A,[0xff]+Y", decode("f7 ff").toString());
+	}
+
+	private int wordAccesses(String bytes, int opcode) throws Exception {
+		builder.clearCodeUnits("0x0200", "0x0202", false);
+		int n = 0;
+		for (PcodeOp op : decode(bytes).getPcode()) {
+			if (op.getOpcode() == opcode) {
+				int size = opcode == PcodeOp.LOAD ? op.getOutput().getSize() : op.getInput(2).getSize();
+				n += size == 2 ? 1 : 0;
+			}
+		}
+		return n;
 	}
 
 	@Test

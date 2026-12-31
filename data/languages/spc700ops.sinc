@@ -99,9 +99,8 @@
 	resultFlags(A);
 }
 
-:MOV A,[ADDR8]+Y is op=0xF7 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:MOV A,[DPWORD]+Y is op=0xF7 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	A = *:1 addr;
 	
 	resultFlags(A);
@@ -200,9 +199,8 @@
 	*:1 addr = A;
 }
 
-:MOV [ADDR8]+Y,A is op=0xD7 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:MOV [DPWORD]+Y,A is op=0xD7 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	*:1 addr = A;
 }
 
@@ -346,9 +344,8 @@
 	A = result;
 }
 
-:ADC A,[ADDR8]+Y is op=0x97 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:ADC A,[DPWORD]+Y is op=0x97 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1;
 	aluADC(tmp,result);
@@ -465,9 +462,8 @@
 	A = result;
 }
 
-:SBC A,[ADDR8]+Y is op=0xB7 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:SBC A,[DPWORD]+Y is op=0xB7 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1;
 	aluSBC(tmp,result);
@@ -599,9 +595,8 @@
 	$(CF) = (A >= tmp);
 }
 
-:CMP A,[ADDR8]+Y is op=0x77 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:CMP A,[DPWORD]+Y is op=0x77 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1 = A - tmp;
 	
@@ -777,9 +772,8 @@
 	$(ZF) = (result == 0);
 }
 
-:AND A,[ADDR8]+Y is op=0x37 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:AND A,[DPWORD]+Y is op=0x37 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1 = A & tmp;
 	
@@ -899,9 +893,8 @@
 	$(ZF) = (result == 0);
 }
 
-:OR A,[ADDR8]+Y is op=0x17 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:OR A,[DPWORD]+Y is op=0x17 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1 = A | tmp;
 	
@@ -1021,9 +1014,8 @@
 	$(ZF) = (result == 0);
 }
 
-:EOR A,[ADDR8]+Y is op=0x57 & A & Y; ADDR8 {
-	local ptr:2; dpWordRead(ADDR8, ptr);
-	local addr:2 = ptr + zext(Y);
+:EOR A,[DPWORD]+Y is op=0x57 & A & Y; DPWORD {
+	local addr:2 = DPWORD + zext(Y);
 	local tmp:1 = *:1 addr;
 	local result:1 = A ^ tmp;
 	
@@ -1277,19 +1269,22 @@
 #======================================================#
 # Table C-11: 16-bit Data Transmission Commands        #
 #======================================================#
-:MOVW YA,ADDR8 is op=0xBA & YA; ADDR8 { local tmp:2; dpWordRead(ADDR8, tmp); YA = tmp; resultFlags(tmp); }
+:MOVW YA,DPWORD is op=0xBA & YA; DPWORD { local tmp:2 = DPWORD; YA = tmp; resultFlags(tmp); }
 
-:MOVW ADDR8,YA is op=0xDA & YA; ADDR8 { local tmp:2 = YA; dpWordWrite(ADDR8, tmp); }
+:MOVW ADDR8,YA is op=0xDA & YA; ADDR8 & imm8all=0xff { local tmp:2 = YA; dpWordWrite(ADDR8, tmp); }
+:MOVW ADDR8,YA is op=0xDA & YA; ADDR8 { *:2 ADDR8 = YA; }
 
 #======================================================#
 # Table C-12: 16-bit Operation Commands                #
 #======================================================#
-:INCW ADDR8 is op=0x3A; ADDR8 { local tmp:2; dpWordRead(ADDR8, tmp); tmp = tmp + 1; dpWordWrite(ADDR8, tmp); resultFlags(tmp); }
+:INCW ADDR8 is op=0x3A; ADDR8 & imm8all=0xff { local tmp:2; dpWordRead(ADDR8, tmp); tmp = tmp + 1; dpWordWrite(ADDR8, tmp); resultFlags(tmp); }
+:INCW ADDR8 is op=0x3A; ADDR8 { local tmp:2 = *:2 ADDR8; tmp = tmp + 1; *:2 ADDR8 = tmp; resultFlags(tmp); }
 
-:DECW ADDR8 is op=0x1A; ADDR8 { local tmp:2; dpWordRead(ADDR8, tmp); tmp = tmp - 1; dpWordWrite(ADDR8, tmp); resultFlags(tmp); }
+:DECW ADDR8 is op=0x1A; ADDR8 & imm8all=0xff { local tmp:2; dpWordRead(ADDR8, tmp); tmp = tmp - 1; dpWordWrite(ADDR8, tmp); resultFlags(tmp); }
+:DECW ADDR8 is op=0x1A; ADDR8 { local tmp:2 = *:2 ADDR8; tmp = tmp - 1; *:2 ADDR8 = tmp; resultFlags(tmp); }
 
-:ADDW YA,ADDR8 is op=0x7A & YA; ADDR8 {
-	local operand:2; dpWordRead(ADDR8, operand);
+:ADDW YA,DPWORD is op=0x7A & YA; DPWORD {
+	local operand:2 = DPWORD;
 	local before:2 = YA;
 	local wideBefore:4 = zext(before);
 	local wideOperand:4 = zext(operand);
@@ -1301,8 +1296,8 @@
 	resultFlags(YA);
 }
 
-:SUBW YA,ADDR8 is op=0x9A & YA; ADDR8 {
-	local operand:2; dpWordRead(ADDR8, operand);
+:SUBW YA,DPWORD is op=0x9A & YA; DPWORD {
+	local operand:2 = DPWORD;
 	local before:2 = YA;
 	$(HF) = (((before & 0xFFF) - (operand & 0xFFF)) & 0x1000) == 0;
 	$(CF) = before >= operand;
@@ -1311,8 +1306,8 @@
 	resultFlags(YA);
 }
 
-:CMPW YA,ADDR8 is op=0x5A & YA; ADDR8 {
-	local tmp:2; dpWordRead(ADDR8, tmp);
+:CMPW YA,DPWORD is op=0x5A & YA; DPWORD {
+	local tmp:2 = DPWORD;
 	local result:2 = YA - tmp;
 	
 	$(NF) = (result s< 0);

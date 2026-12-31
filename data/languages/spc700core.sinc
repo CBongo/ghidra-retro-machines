@@ -85,6 +85,7 @@ define token opcode (8)
 
 define token data8 (8)
    imm8		= (0,7)
+   imm8all	= (0,7)
    simm8	= (0,7) signed
 ;
 
@@ -149,7 +150,10 @@ macro dpIndex(base, idx, result) {
 # against the exhaustive vector suite, grm-c9d.3 increment 6: BA 0164 with P=0, dp=0xFF reads its
 # high byte from 0x0000, not 0x0100; 9A 00FB with P=1, dp=0xFF reads its high byte from 0x0100,
 # not 0x0200). An ordinary `*:2 base` does a plain 16-bit access and gets this wrong at the page
-# boundary, so both bytes are addressed explicitly via dpIndex(base,1,...) instead.
+# boundary, so both bytes are addressed explicitly via dpIndex(base,1,...) instead -- but only where
+# the address may be 0xFF. An instruction that names another one reads and writes a word (DPWORD
+# below), so that the decompiler sees one variable, which can have a type, and not two bytes put
+# together (grm-yfwh, as grm-bd8q did for the 6502).
 macro dpWordRead(base, result) {
 	local lo:1 = *:1 base;
 	local hiAddr:2; dpIndex(base, 1, hiAddr);
@@ -169,6 +173,10 @@ macro dpWordWrite(base, value) {
 # not the byte/word stored there -- constructor bodies in spc700ops.sinc dereference it
 # themselves (*:1 ADDR8, *:2 ADDR8, dpIndex(ADDR8,X,...), etc).
 ADDR8: 	imm8 	is imm8 	{ local dpaddr:2; dpFold(imm8, dpaddr); export dpaddr; }
+
+# DPWORD exports the word stored at a direct-page address, for the operands that read one.
+DPWORD:	imm8	is imm8 & imm8all=0xff	{ local ptr:2; dpFold(imm8, ptr); local value:2; dpWordRead(ptr, value); export value; }
+DPWORD:	imm8	is imm8	{ local ptr:2; dpFold(imm8, ptr); local value:2 = *:2 ptr; export value; }
 
 # ADDR16 (dynamic export) is for control-flow targets ONLY -- goto/call on a dynamic
 # export uses the export's ADDRESS (imm16 itself), giving a direct, statically-analyzable
