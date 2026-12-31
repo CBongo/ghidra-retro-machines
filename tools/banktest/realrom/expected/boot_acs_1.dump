@@ -106,6 +106,6 @@ REALROM stage 02d0 - stage 4: LOAD "EA"<9D>", went on at $02D0
 REALROM stage 0880 entry stage 5: entered code the program wrote at $0400-$9FFF, went on at $0880
 REALROM count instructions 2377
 REALROM count functions 180
-REALROM count symbols 230
+REALROM count symbols 233
 REALROM count bookmarks.error 16
 === REALROM END ===

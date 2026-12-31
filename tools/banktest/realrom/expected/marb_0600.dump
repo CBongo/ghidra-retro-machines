@@ -98,6 +98,6 @@ REALROM plate $DD00&3=0: VIC bank $C000
 REALROM plate VIC-II: $D011=1B $D016=D8 $D018=98
 REALROM count instructions 3091
 REALROM count functions 144
-REALROM count symbols 186
+REALROM count symbols 189
 REALROM count bookmarks.error 5
 === REALROM END ===

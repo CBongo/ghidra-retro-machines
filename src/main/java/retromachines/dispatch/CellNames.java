@@ -22,11 +22,13 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 
+import retromachines.dataflow.HardwareShadows;
 import retromachines.descriptor.DescriptorHints.StatedOpcode;
 
 /**
  * Writes the cells and operands in what an opcode does (bead grm-m36q.4). The user's names come
- * first: a label at the cell, or a name that the game descriptor gives an operand.
+ * first: a label at the cell, or a name that the game descriptor gives an operand. The shadow of a
+ * hardware register has its name too.
  */
 final class CellNames implements Formula.Names {
 
@@ -61,7 +63,9 @@ final class CellNames implements Formula.Names {
 		Address at = StreamWalker.in(program.getAddressFactory().getDefaultAddressSpace(), addr);
 		Symbol s = at == null ? null : program.getSymbolTable().getPrimarySymbol(at);
 		if (s != null && (s.getSource() == SourceType.USER_DEFINED ||
-			s.getSource() == SourceType.IMPORTED)) {
+			s.getSource() == SourceType.IMPORTED ||
+			(s.getSource() == SourceType.ANALYSIS &&
+				s.getName().endsWith(HardwareShadows.SUFFIX)))) {
 			name = s.getName();
 		}
 		return size == 1 && words.contains(addr) ? "low(" + name + ")" : name;

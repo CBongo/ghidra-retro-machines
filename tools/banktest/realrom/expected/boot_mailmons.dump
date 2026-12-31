@@ -129,6 +129,6 @@ REALROM stage 4149 LAB_4147+2 stage 11: entered code the program wrote at $4100-
 REALROM stage 4100 boot_stage_12 stage 12: entered code the program wrote at $4100-$44FF, went on at $4100
 REALROM count instructions 3070
 REALROM count functions 223
-REALROM count symbols 279
+REALROM count symbols 281
 REALROM count bookmarks.error 21
 === REALROM END ===
