@@ -159,6 +159,9 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		String operand(int offset, int size, boolean signed);
 	}
 
+	/** So many registers of the sound chip are for one voice. */
+	private static final int VOICE_REGISTERS = 10;
+
 	/** Names a cell by its address, and an operand by its place. */
 	static final Names PLAIN = new Names() {
 		@Override
@@ -369,8 +372,7 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 			case LOAD8 -> "byte[" + x.text(names) + "]";
 			case LOAD16 -> "word[" + x.text(names) + "]";
 			case POP -> "pop()";
-			case DSP -> "DSP " + (x == null ? SpcSnapshotLoader.dspName(n)
-					: "[" + x.text(names) + "]");
+			case DSP -> "DSP " + (x == null ? SpcSnapshotLoader.dspName(n) : voiceRegister(names));
 			case NOT, NEG -> op.sign + x.part(names);
 			case STEP -> "(" + x.part(names) + " - " + y.part(names) + ") * 0x100 /s " +
 				z.part(names);
@@ -383,13 +385,23 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		};
 	}
 
+	/** A register of the voice that an index chooses: {@code ADSR1[...]}. */
+	private String voiceRegister(Names names) {
+		boolean sum = x.op == Op.ADD && x.y.op == Op.NUMBER;
+		int reg = sum ? x.y.n : 0;
+		return reg >= VOICE_REGISTERS ? "[" + x.text(names) + "]"
+				: SpcSnapshotLoader.dspName(reg).substring("V0".length()) + "[" +
+					(sum ? x.x : x).text(names) + "]";
+	}
+
 	private String sum(Names names) {
 		String right = y.part(names);
 		String left = x.op == Op.ADD ? x.text(names) : x.part(names);
 		return right.startsWith("-") ? left + " - " + right.substring(1) : left + " + " + right;
 	}
 
-	private String part(Names names) {
+	/** {@return this in words, in parentheses when it has more than one part} */
+	String part(Names names) {
 		boolean whole = x == null || op == Op.LOAD8 || op == Op.LOAD16 || op == Op.DSP;
 		return whole ? text(names) : "(" + text(names) + ")";
 	}

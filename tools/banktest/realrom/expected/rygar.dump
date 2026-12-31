@@ -42,7 +42,7 @@ REALROM sample.opcode e2d7 slot 05 of table e246: 2 bytes; operands +1 byte not 
 REALROM sample.opcode e300 slot 06 of table e246: 1 byte not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
 REALROM sample.opcode e328 slot 07 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.opcode e343 slot 08 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
-REALROM sample.opcode e357 slot 09 of table e246: stays does: $743 = $743 & 0x7f; return to the interpreter's caller not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode e357 slot 09 of table e246: stays does: clear bit 7 of $743; return to the interpreter's caller not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.ref 8007 -> PRG_LO_B3::802e CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8007 -> PRG_LO_B5::8093 DATA primary=true
 REALROM sample.ref 800c -> PRG_LO_B5::8094 DATA primary=true

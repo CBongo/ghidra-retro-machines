@@ -119,10 +119,12 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 		/** {@return this in words; {@code brief} leaves out where a stream goes on} */
 		String text(Names names, boolean brief) {
 			String s = switch (kind) {
-				case SET -> set(names);
-				case STORE -> (isWord() ? "word[" : "byte[") + place.text(names) + "] = " +
-					value.text(names);
-				case DSP -> place.text(names) + " = " + value.text(names);
+				case SET -> ChangeText.of(place.text(names), place, value, place.isWide(), names);
+				case STORE -> ChangeText.of(
+					(isWord() ? "word[" : "byte[") + place.text(names) + "]",
+					Formula.of(isWord() ? Formula.Op.LOAD16 : Formula.Op.LOAD8, place), value,
+					isWord(), names);
+				case DSP -> ChangeText.of(place.text(names), place, value, false, names);
 				case PUSH -> "push " + value.text(names);
 				case GOTO -> brief ? "goto" : "goto " + value.text(names);
 				case CALL -> "call native code" + (brief ? "" : " at " + value.text(names));
@@ -173,16 +175,6 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 					: n.op() == Formula.Op.NUMBER ? n.n() + (n.n() == 1 ? " time" : " times")
 							: n.text(names) + " times";
 		}
-
-		private String set(Names names) {
-			Integer by = value.distanceFrom(place);
-			String cell = place.text(names);
-			if (by != null) {
-				return cell + (by < 0 ? " -= " + Formula.hex(-by) : " += " + Formula.hex(by));
-			}
-			boolean sum = value.op() == Formula.Op.ADD && value.x().equals(place);
-			return sum ? cell + " += " + value.y().text(names) : cell + " = " + value.text(names);
-		}
 	}
 
 	private static final int MAX_RANGES = 4;
@@ -198,7 +190,7 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 	 */
 	String text(Names names, int[] bytes) {
 		boolean known = gaps.isEmpty() && isTried(bytes);
-		List<String> out = new ArrayList<>();
+		List<Statement> said = new ArrayList<>();
 		for (Statement s : statements) {
 			boolean whole = s.kind == Kind.REPEAT || s.kind == Kind.CALL_STREAM ||
 				s.kind == Kind.SWITCH;
@@ -209,9 +201,10 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 				return filled.text(names, true);
 			}
 			if (known && !plain && filled != null) {
-				out.add(filled.text(names, true));
+				said.add(filled);
 			}
 		}
+		List<String> out = texts(said, names, true);
 		String later = ahead == null ? "" : ahead.text(names, bytes);
 		if (!later.isEmpty()) {
 			out.add(AHEAD + later);
@@ -275,10 +268,46 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 				: (s.isEmpty() ? "" : s + "; ") + "not worked out: " + ahead.gapText());
 	}
 
+	/** {@return what it does in words, one thing in each, the look-ahead last} */
+	List<String> lines(Names names) {
+		List<String> out = texts(statements, names, false);
+		if (ahead != null) {
+			out.add(aheadText(names));
+		}
+		return out;
+	}
+
 	/** {@return what the handler does in words} */
 	String text(Names names) {
-		return statements.stream()
-				.map(s -> s.text(names, false))
-				.collect(Collectors.joining("; "));
+		return String.join("; ", texts(statements, names, false));
+	}
+
+	/**
+	 * {@return the statements in words} What is put in a cell and also goes elsewhere, such as from
+	 * the copy of a register to the register, is worked out in words only for the cell.
+	 */
+	private static List<String> texts(List<Statement> all, Names names, boolean brief) {
+		List<String> out = new ArrayList<>();
+		for (Statement s : all) {
+			String text = s.text(names, brief);
+			for (Statement cell : s.kind == Kind.DSP ? all : List.<Statement> of()) {
+				if (cell.when == null && !cell.isWord() && cell.value != null &&
+					cell.value.x() != null && cell.value.op() != Formula.Op.IF &&
+					(cell.kind == Kind.STORE ||
+						(cell.kind == Kind.SET && !cell.place.isWide()))) {
+					String where = cell.place.text(names);
+					String is = " = " + cell.value.text(names);
+					int at = text.indexOf(is);
+					String rest = at < 0 ? "?" : text.substring(at + is.length());
+					if (rest.isEmpty() || rest.startsWith(" if ")) {
+						text = text.substring(0, at) + " = the new value of " +
+							(cell.kind == Kind.STORE ? "byte[" + where + "]" : where) + rest;
+						break;
+					}
+				}
+			}
+			out.add(text);
+		}
+		return out;
 	}
 }

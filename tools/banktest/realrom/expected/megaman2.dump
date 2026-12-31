@@ -113,27 +113,27 @@ REALROM sample.bankcomment ffe1 bank -> mirroring=0,prg_mode=3,prg_bank=14? [kno
 REALROM sample.interpreter 856a bytecode interpreter: table W8000_B12::85c5, stream pointer $f0, 7 opcodes; goto: 04 (grm-ljnv); bytecode interpreter: music, table W8000_B12::87c3, stream pointer ($ec)+0 (copied to $f4), 10 opcodes; goto: 04 (grm-ljnv)
 REALROM sample.opcode 85d3 opcode 00 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: $f2 = arg1 (grm-m36q.1)
 REALROM sample.opcode 85db opcode 01 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: byte[$ec + 0x10] = arg1 (grm-m36q.1)
-REALROM sample.opcode 85e5 opcode 02 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: byte[$ec + 0x13] = arg1 | (byte[$ec + 0x13] & 0x3f) (grm-m36q.1)
+REALROM sample.opcode 85e5 opcode 02 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: clear bits 6-7 of byte[$ec + 0x13], then byte[$ec + 0x13] |= arg1 (grm-m36q.1)
 REALROM sample.opcode 85f5 opcode 03 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: byte[$ec + 0x13] = $ee == 2 ? arg1 : (arg1 | (byte[$ec + 0x13] & 0xc0)) (grm-m36q.1)
-REALROM sample.opcode 860f opcode 04 of table W8000_B12::85c5: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto does: repeat from arg2_3, arg1 + 1 times (for ever when arg1 is 0), cannot be nested; $f3 = arg1 == 0 ? $f3 : (arg1 == $f3 ? 0 : ($f3 + 1)); goto arg1 == 0 ? arg2_3 : (arg1 == $f3 ? (here + 4) : arg2_3) (grm-m36q.1)
+REALROM sample.opcode 860f opcode 04 of table W8000_B12::85c5: 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto does: repeat from arg2_3, arg1 + 1 times (for ever when arg1 is 0), cannot be nested; $f3 = (arg1 == $f3 ? 0 : ($f3 + 1)) if arg1 != 0; goto arg1 == 0 ? arg2_3 : (arg1 == $f3 ? (here + 4) : arg2_3) (grm-m36q.1)
 REALROM sample.opcode 8640 opcode 05 of table W8000_B12::85c5: 5 bytes; operands +1 byte, +2 byte, +3 byte, +4 byte does: byte[$ec + 0x14] = arg1; byte[$ec + 0x15] = arg2; byte[$ec + 0x16] = arg3; byte[$ec + 0x17] = arg4 (grm-m36q.1)
-REALROM sample.opcode 8656 opcode 06 of table W8000_B12::85c5: unknown length does: $e0 = $e0 & 0xf; $e1 = 0; $ef = $ef & 0xfe; return to the interpreter's caller not worked out: writes memory at an address not worked out (grm-m36q.1)
+REALROM sample.opcode 8656 opcode 06 of table W8000_B12::85c5: unknown length does: clear bits 4-7 of $e0; $e1 = 0; clear bit 0 of $ef; return to the interpreter's caller not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.opcode 87d7 opcode 00 tempo of music: 2 bytes; operands +1 tempo (byte) does: byte[$ec + 4] = tempo (grm-m36q.1)
 REALROM sample.opcode 87e1 opcode 01 set_vs09 of music: 2 bytes; operands +1 value (byte) does: byte[$ec + 9] = value (grm-m36q.1)
-REALROM sample.opcode 87eb opcode 02 duty_cycle of music: 2 bytes; operands +1 duty (byte) does: byte[$ec + 0xc] = duty | (byte[$ec + 0xc] & 0x3f) (grm-m36q.1)
+REALROM sample.opcode 87eb opcode 02 duty_cycle of music: 2 bytes; operands +1 duty (byte) does: clear bits 6-7 of byte[$ec + 0xc], then byte[$ec + 0xc] |= duty (grm-m36q.1)
 REALROM sample.opcode 87fb opcode 03 volume_envelope of music: 2 bytes; operands +1 volume (byte) does: byte[$ec + 0xc] = $ee == 2 ? volume : (volume | (byte[$ec + 0xc] & 0xc0)) (grm-m36q.1)
-REALROM sample.opcode 8815 opcode 04 repeat of music: 4 bytes; operands +1 count (byte), +2 target (stream address), +3 stream address; goto does: repeat from target, count + 1 times (for ever when count is 0), cannot be nested; byte[$ec + 5] = count == 0 ? byte[$ec + 5] : (count == (byte[$ec + 5] & 0x7f) ? (byte[$ec + 5] & 0x80) : (((byte[$ec + 5] & 0x7f) + 1) | (byte[$ec + 5] & 0x80))); goto count == 0 ? target : (count == (byte[$ec + 5] & 0x7f) ? (here + 4) : target) (grm-m36q.1)
+REALROM sample.opcode 8815 opcode 04 repeat of music: 4 bytes; operands +1 count (byte), +2 target (stream address), +3 stream address; goto does: repeat from target, count + 1 times (for ever when count is 0), cannot be nested; byte[$ec + 5] = (count == (byte[$ec + 5] & 0x7f) ? (byte[$ec + 5] & 0x80) : (((byte[$ec + 5] & 0x7f) + 1) | (byte[$ec + 5] & 0x80))) if count != 0; goto count == 0 ? target : (count == (byte[$ec + 5] & 0x7f) ? (here + 4) : target) (grm-m36q.1)
 REALROM sample.opcode 885d opcode 05 octave_transpose of music: 2 bytes; operands +1 note_base (byte) does: word[$ec + 7] = ((note_base << 1) & 0xff) + 0x8985 (grm-m36q.1)
 REALROM sample.opcode 887a opcode 06 dotted_note of music: probably 2 bytes; operands +1 note (byte) does: return to the interpreter's caller not worked out: writes a block of memory; changes $4015 in a way not worked out (grm-m36q.1)
-REALROM sample.opcode 888d opcode 07 set_vs0d_vs0f of music: 3 bytes; operands +1 vs0d (byte), +2 vs0f (byte) does: byte[$ec + 0xd] = vs0d; byte[$ec + 0xe] = (vs0d & 0x7f) == 0 ? byte[$ec + 0xe] : 0; byte[$ec + 0xf] = (vs0d & 0x7f) == 0 ? vs0f : ((vs0d & 0x80) == 0 ? (vs0f & 0xf0) : (vs0f | 0xf)) (grm-m36q.1)
-REALROM sample.opcode 88c7 opcode 08 set_vs06_vs14 of music: probably 2 bytes; operands +1 value (byte) does: byte[$ec + 6] = value | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + ((value << 2) & 0xff)]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + ((value << 2) & 0xff) + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + ((value << 2) & 0xff) + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + ((value << 2) & 0xff) + 3] (grm-m36q.1)
-REALROM sample.opcode 8917 opcode 09 halt of music: reads 1 byte; load pointer does: $e0 = $e0 & 0xf0; end the stream; return to the interpreter's caller not worked out: writes memory at an address not worked out; changes $4015 in a way not worked out (grm-m36q.1)
-REALROM hash.bytecode 9329 f4144108970e1f2f02eb49424a5c714e9a197d5d2077b1c9e0b78f007175f3f3
+REALROM sample.opcode 888d opcode 07 set_vs0d_vs0f of music: 3 bytes; operands +1 vs0d (byte), +2 vs0f (byte) does: byte[$ec + 0xd] = vs0d; byte[$ec + 0xe] = 0 if (vs0d & 0x7f) != 0; byte[$ec + 0xf] = (vs0d & 0x7f) == 0 ? vs0f : ((vs0d & 0x80) == 0 ? (vs0f & 0xf0) : (vs0f | 0xf)) (grm-m36q.1)
+REALROM sample.opcode 88c7 opcode 08 set_vs06_vs14 of music: probably 2 bytes; operands +1 value (byte) does: clear bits 0-4 of byte[$ec + 6], then byte[$ec + 6] |= value; byte[$ec + 0x14] = byte[$57c + ((value << 2) & 0xff)] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + ((value << 2) & 0xff) + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + ((value << 2) & 0xff) + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + ((value << 2) & 0xff) + 3] if ($ef & 1) == 0 (grm-m36q.1)
+REALROM sample.opcode 8917 opcode 09 halt of music: reads 1 byte; load pointer does: clear bits 0-3 of $e0; end the stream; return to the interpreter's caller not worked out: writes memory at an address not worked out; changes $4015 in a way not worked out (grm-m36q.1)
+REALROM hash.bytecode 9329 00dfb4c11de75c5096eb87fcc0d2d9c94d378c34c31cd02bd67d7db70c44b958
 REALROM sample.bytecode 8ae1 tempo[2] tempo tempo=06; byte[$ec + 4] = 6
 REALROM sample.bytecode 8ae3 volume_envelope[2] volume_envelope volume=3d; byte[$ec + 0xc] = $ee == 2 ? 0x3d : (0x3d | (byte[$ec + 0xc] & 0xc0))
 REALROM sample.bytecode 8ae5 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=86 vs0f=10; byte[$ec + 0xd] = 0x86; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8ae8 octave_transpose[2] octave_transpose note_base=17; word[$ec + 7] = 0x89b3
-REALROM sample.bytecode 8aea duty_cycle[2] duty_cycle duty=00; byte[$ec + 0xc] = 0 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8aea duty_cycle[2] duty_cycle duty=00; clear bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8aec note[1] note a5
 REALROM sample.bytecode 8aed note[1] note 68
 REALROM sample.bytecode 8aee note[1] note 60
@@ -215,7 +215,7 @@ REALROM sample.bytecode 8b48 note[1] note 76
 REALROM sample.bytecode 8b49 note[1] note b8
 REALROM sample.bytecode 8b4a note[1] note a0
 REALROM sample.bytecode 8b4b octave_transpose[2] octave_transpose note_base=23; word[$ec + 7] = 0x89cb
-REALROM sample.bytecode 8b4d duty_cycle[2] duty_cycle duty=40; byte[$ec + 0xc] = 0x40 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8b4d duty_cycle[2] duty_cycle duty=40; bits 6-7 of byte[$ec + 0xc] = 1
 REALROM sample.bytecode 8b4f volume_envelope[2] volume_envelope volume=3d; byte[$ec + 0xc] = $ee == 2 ? 0x3d : (0x3d | (byte[$ec + 0xc] & 0xc0))
 REALROM sample.bytecode 8b51 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=92 vs0f=10; byte[$ec + 0xd] = 0x92; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8b54 note[1] note 80
@@ -229,9 +229,9 @@ REALROM sample.bytecode 8b5b note[1] note 8a
 REALROM sample.bytecode 8b5c note[1] note 8c
 REALROM sample.bytecode 8b5d note[1] note 80
 REALROM sample.bytecode 8b5e tie[2] tie 21 a5
-REALROM sample.bytecode 8b60 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8b60 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b62 note[1] note a5
-REALROM sample.bytecode 8b63 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8b63 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b65 note[1] note 88
 REALROM sample.bytecode 8b66 note[1] note 87
 REALROM sample.bytecode 8b67 note[1] note 80
@@ -257,9 +257,9 @@ REALROM sample.bytecode 8b7b note[1] note 8a
 REALROM sample.bytecode 8b7c note[1] note 8c
 REALROM sample.bytecode 8b7d note[1] note 80
 REALROM sample.bytecode 8b7e tie[2] tie 21 a5
-REALROM sample.bytecode 8b80 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8b80 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b82 note[1] note a5
-REALROM sample.bytecode 8b83 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8b83 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b85 note[1] note 88
 REALROM sample.bytecode 8b86 note[1] note 87
 REALROM sample.bytecode 8b87 note[1] note 80
@@ -270,28 +270,28 @@ REALROM sample.bytecode 8b8b note[1] note 8a
 REALROM sample.bytecode 8b8c note[1] note 87
 REALROM sample.bytecode 8b8d tie[2] tie 21 85
 REALROM sample.bytecode 8b8f tie[2] tie 21 a5
-REALROM sample.bytecode 8b91 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8b91 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b93 note[1] note a5
-REALROM sample.bytecode 8b94 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8b94 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8b96 note[1] note 80
 REALROM sample.bytecode 8b97 note[1] note 85
 REALROM sample.bytecode 8b98 note[1] note 88
 REALROM sample.bytecode 8b99 note[1] note 8c
-REALROM sample.bytecode 8b9a duty_cycle[2] duty_cycle duty=c0; byte[$ec + 0xc] = 0xc0 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8b9a duty_cycle[2] duty_cycle duty=c0; set bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8b9c set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=a2 vs0f=10; byte[$ec + 0xd] = 0xa2; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8b9f tie[2] tie 21 cf
-REALROM sample.bytecode 8ba1 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8ba1 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8ba3 note[1] note cf
-REALROM sample.bytecode 8ba4 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8ba4 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8ba6 tie[2] tie 21 ae
-REALROM sample.bytecode 8ba8 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8ba8 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8baa note[1] note ae
-REALROM sample.bytecode 8bab set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8bab set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bad tie[2] tie 21 ad
-REALROM sample.bytecode 8baf set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8baf set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bb1 note[1] note ad
-REALROM sample.bytecode 8bb2 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
-REALROM sample.bytecode 8bb4 duty_cycle[2] duty_cycle duty=80; byte[$ec + 0xc] = 0x80 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8bb2 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
+REALROM sample.bytecode 8bb4 duty_cycle[2] duty_cycle duty=80; bits 6-7 of byte[$ec + 0xc] = 2
 REALROM sample.bytecode 8bb6 note[1] note 88
 REALROM sample.bytecode 8bb7 dotted_note[2] dotted_note note=a5
 REALROM sample.bytecode 8bb9 note[1] note 80
@@ -306,20 +306,20 @@ REALROM sample.bytecode 8bc1 note[1] note 8a
 REALROM sample.bytecode 8bc2 note[1] note 88
 REALROM sample.bytecode 8bc3 note[1] note 85
 REALROM sample.bytecode 8bc4 note[1] note 83
-REALROM sample.bytecode 8bc5 duty_cycle[2] duty_cycle duty=c0; byte[$ec + 0xc] = 0xc0 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8bc5 duty_cycle[2] duty_cycle duty=c0; set bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8bc7 tie[2] tie 21 cf
-REALROM sample.bytecode 8bc9 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8bc9 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bcb note[1] note cf
-REALROM sample.bytecode 8bcc set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8bcc set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bce tie[2] tie 21 ae
-REALROM sample.bytecode 8bd0 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8bd0 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bd2 note[1] note ae
-REALROM sample.bytecode 8bd3 set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
+REALROM sample.bytecode 8bd3 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bd5 tie[2] tie 21 ad
-REALROM sample.bytecode 8bd7 set_vs06_vs14[2] set_vs06_vs14 value=01; byte[$ec + 6] = 1 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c + 4]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 4 + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 4 + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 4 + 3]
+REALROM sample.bytecode 8bd7 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bd9 note[1] note ad
-REALROM sample.bytecode 8bda set_vs06_vs14[2] set_vs06_vs14 value=00; byte[$ec + 6] = 0 | (byte[$ec + 6] & 0xe0); byte[$ec + 0x14] = ($ef & 1) != 0 ? byte[$ec + 0x14] : byte[$57c]; byte[$ec + 0x15] = ($ef & 1) != 0 ? byte[$ec + 0x15] : byte[$57c + 1]; byte[$ec + 0x16] = ($ef & 1) != 0 ? byte[$ec + 0x16] : byte[$57c + 2]; byte[$ec + 0x17] = ($ef & 1) != 0 ? byte[$ec + 0x17] : byte[$57c + 3]
-REALROM sample.bytecode 8bdc duty_cycle[2] duty_cycle duty=80; byte[$ec + 0xc] = 0x80 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8bda set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
+REALROM sample.bytecode 8bdc duty_cycle[2] duty_cycle duty=80; bits 6-7 of byte[$ec + 0xc] = 2
 REALROM sample.bytecode 8bde note[1] note 88
 REALROM sample.bytecode 8bdf dotted_note[2] dotted_note note=a5
 REALROM sample.bytecode 8be1 note[1] note 80
@@ -336,7 +336,7 @@ REALROM sample.bytecode 8beb note[1] note 96
 REALROM sample.bytecode 8bec note[1] note 98
 REALROM sample.bytecode 8bed repeat[4] repeat count=00 target=W8000_B12::8b4d; repeat, for ever
 REALROM sample.bytecode 8bf1 tempo[2] tempo tempo=06; byte[$ec + 4] = 6
-REALROM sample.bytecode 8bf3 duty_cycle[2] duty_cycle duty=00; byte[$ec + 0xc] = 0 | (byte[$ec + 0xc] & 0x3f)
+REALROM sample.bytecode 8bf3 duty_cycle[2] duty_cycle duty=00; clear bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8bf5 octave_transpose[2] octave_transpose note_base=17; word[$ec + 7] = 0x89b3
 REALROM sample.bytecode 8bf7 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=e0 vs0f=10; byte[$ec + 0xd] = 0xe0; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8bfa volume_envelope[2] volume_envelope volume=38; byte[$ec + 0xc] = $ee == 2 ? 0x38 : (0x38 | (byte[$ec + 0xc] & 0xc0))

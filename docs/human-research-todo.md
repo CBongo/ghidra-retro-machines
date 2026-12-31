@@ -222,16 +222,6 @@ Blocked on judgment, not effort.
 
 ---
 
-- [ ] **Do the generated interpreter documents read well?** (`grm-m36q.2` P3, asked 2026-12-30). The
-  script `DocumentInterpreter.java` writes Markdown about each bytecode interpreter in a program. Your
-  review of one script language and one music driver is what the bead waits for. Copies made that day are
-  in `build/interpreter-docs/` (not in git): `rtk2.md`, `megaman2.md`, `ff6.md`. To make one yourself,
-  run it on an analyzed program from Tools > Retro Machines > Document Interpreter. Need:
-  1. What is missing, wrong or in the way? For example, rtk2 lists all 1,099 stream starts.
-  2. Is one section per opcode wanted after the summary table, or only for those not worked out?
-  - **Why it matters:** the content is settled by tests, but not whether it helps someone who documents
-    a game.
-
 ## 5. Upstream (needs your GitHub identity)
 
 Agents can't file these — they need an account and CLA agreement.
@@ -513,3 +503,4 @@ Agents don't write into your ROM library or other personal directories.
 | Faceball 2000 (SNES): what is the script record format? | **There are no such records (owner, 2026-12-24).** The tables, e.g. `$03:AE3D`, are plain 24-bit pointers of 3 bytes. DBR is `$03` for most of the game, and the exceptions restore it with PHB/PLB. Checked in the ROM: the bank byte comes first, and null entries are skipped by the code. | `grm-gipk.17` |
 | Equinox (SNES): is DBR really not PBR at the RTS-trick sites? | **Yes: DBR is `$00` in general (owner, 2026-12-24).** The site at `81:8795` uses the word table at `$00:B5D0`, with targets in bank `$81`. Checked in the ROM, also for the tables at `$00:B566` and `$00:B4F8`. The sites at `81:94b0` and `81:b9d4` name bank `$81` in the instruction, so DBR does not matter there. | `grm-gipk.15` |
 | SPC700 Lufia driver: how is the `17bd` dispatch entered, and what is data? | **`1664` only through the table of `043a` (owner, 2026-12-24).** Wrong code from an earlier address left it in the middle of an instruction. `17a3` is where the `17bd` handlers return to, so the dispatcher loops. Checked in the driver. `$1f99-$1fa0` is a bit mask table (01 02 04 ... 80). The other data regions follow from what is reachable. | `grm-c9d.13` |
+| Do the generated interpreter documents read well (4.x)? | **Three changes wanted (owner, 2026-12-31).** Group stream starts by song, which matters mostly for the NES drivers, where all are in one list. The table of opcodes and the detail say the same things twice. Say bit math in words, such as "updates bits 5-7 of $00", instead of ANDs and ORs. | `grm-m36q.2` |

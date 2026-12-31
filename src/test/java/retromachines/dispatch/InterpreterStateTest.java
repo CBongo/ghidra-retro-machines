@@ -159,13 +159,10 @@ public class InterpreterStateTest extends AbstractBundledLanguageTest {
 		analyze("");
 		String text = InterpreterDocument.of(program, null, false, TaskMonitor.DUMMY);
 		assertContains(text, "\n## music\n");
-		assertContains(text, "| `00` | tempo | 2 |  | `voice.tempo = tempo` |");
-		assertContains(text, "| `03` | (store) | 1 |  | `byte[$ec + 7] = voice.tempo` |");
+		assertContains(text, "| `00` | tempo | 2 |  | `8400` | `voice.tempo = tempo` |");
+		assertContains(text, "| `03` | (store) | 1 |  | `8460` | `byte[$ec + 7] = voice.tempo` |");
 		assertContains(text, "There are 3 voices. Each has a block of `0x10` bytes");
 		assertContains(text, "| `04` | 1 | `tempo` | opcode 00 tempo | opcode 03 |  |");
-		assertContains(text, "- Calls: `FUN_8200`");
-		assertContains(text, "- Meaning: tempo");
-		assertContains(text, "- Meaning: _(not known: fill in)_");
 		assertFalse(text.contains("```c"));
 	}
 

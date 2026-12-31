@@ -102,7 +102,7 @@ REALROM sample.bankcomment ffb9 bank -> 0 (bank=0)
 REALROM sample.bankcomment ffbc bank -> 0 (bank=0) via FUN_804d
 REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $782 indexed (copied to $c1) plus $7a3 indexed, 11 opcodes; goto: 01 05 (grm-ljnv)
 REALROM sample.opcode ef04 opcode 00 of table eeee: unknown length not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out; changes $59a in a way not worked out (grm-m36q.1)
-REALROM sample.opcode ef27 opcode 02 of table eeee: 1 byte does: byte[X + 0x780] = byte[X + 0x780] & 0xfe (grm-m36q.1)
+REALROM sample.opcode ef27 opcode 02 of table eeee: 1 byte does: clear bit 0 of byte[X + 0x780] (grm-m36q.1)
 REALROM sample.opcode ef33 opcode 03 of table eeee: probably 1 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out; changes $59a in a way not worked out (grm-m36q.1)
 REALROM sample.opcode ef37 opcode 09 of table eeee: 2 bytes; operands +1 byte does: $59b = arg1 (grm-m36q.1)
 REALROM sample.opcode ef41 opcode 08 of table eeee: 1 byte does: byte[X + 0x7e0] = 0xff (grm-m36q.1)
@@ -111,7 +111,7 @@ REALROM sample.opcode ef54 opcode 0a of table eeee: 2 bytes; operands +1 byte do
 REALROM sample.opcode ef5e opcode 04 of table eeee: 4 bytes; operands +1 byte, +2 byte, +3 byte does: byte[X + 0x7c0] = arg1; byte[X + 0x7c1] = arg2; byte[X + 0x7c3] = arg3 (grm-m36q.1)
 REALROM sample.opcode ef74 opcode 01 of table eeee: reads 3 bytes; operands +1 stream address, +2 stream address; goto does: goto arg1_2 (grm-m36q.1)
 REALROM sample.opcode ef8c opcode 05 of table eeee: reads 4 bytes; operands +1 byte, +2 stream address, +3 stream address; goto, save pointer does: call the stream at arg2_3, arg1 times (256 times when arg1 is 0), cannot be nested; word[X + 0x7a0] = here + 4; byte[X + 0x7a2] = arg1; goto arg2_3 (grm-m36q.1)
-REALROM sample.opcode efbf opcode 06 of table eeee: reads 1 byte; load pointer does: return from a call; byte[X + 0x7a2] = byte[X + 0x7a2] - 1 not worked out: goes on at an address not worked out (grm-m36q.1)
+REALROM sample.opcode efbf opcode 06 of table eeee: reads 1 byte; load pointer does: return from a call; byte[X + 0x7a2] -= 1 not worked out: goes on at an address not worked out (grm-m36q.1)
 REALROM sample.ref 8000 -> PRG_ALL_B1::80d4 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B2::860b UNCONDITIONAL_CALL primary=true
 REALROM sample.ref 8000 -> PRG_ALL_B3::8c79 UNCONDITIONAL_CALL primary=true

@@ -227,8 +227,8 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		CellNames cells = new CellNames(program, r.words());
 		List<String> does = new ArrayList<>();
 		r.opcodes().values().forEach(m -> does.add(m.text(cells) + m.gapText()));
-		assertEquals(List.of("byte[X + 0x300] = byte[X + 0x300] + arg1",
-			"byte[X + 0x310] = arg2; $50 = arg1", "$5b = $5b & ~$8d", "goto $00 + arg1_2"), does);
+		assertEquals(List.of("byte[X + 0x300] += arg1",
+			"byte[X + 0x310] = arg2; $50 = arg1", "$5b &= ~$8d", "goto $00 + arg1_2"), does);
 	}
 
 	/** grm-m36q.5: each field of a channel is an array, and all are equally far apart. */
@@ -307,7 +307,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 	@Test
 	public void oneSpecialValueIsFound() throws Exception {
 		OpcodeMeaning m = meaning(SPECIAL);
-		assertEquals(m.gapText(), "$12 = arg1 != 0x37 ? $12 : 0", m.text(names));
+		assertEquals(m.gapText(), "$12 = 0 if arg1 == 0x37", m.text(names));
 	}
 
 	@Test
@@ -373,6 +373,27 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertSays("$60 = 7", does.get(2));
 	}
 
+	/** grm-m36q.2, Final Fantasy VI 1568: a field of a register, unless the voice is taken. */
+	@Test
+	public void aFieldIsMovedIntoPlace() throws Exception {
+		// AND A,#7 / XCN A / MOV $52,A / MOV A,!$0320+X / AND A,#$0f / OR A,$52 / OR A,#$80 /
+		// MOV !$0320+X,A / MOV A,$60 / OR A,$61 / AND A,$62 / BEQ +1 / RET /
+		// MOV $f2,#$0c / MOV A,!$0320+X / MOV $f3,A / RET
+		ProgramBuilder builder = soundDriver("5f 00 07", "6f"); // JMP $0700
+		builder.setBytes("0700", "28 07 9f c4 52 f5 20 03 28 0f 04 52 08 80 d5 20 03 " +
+			"e4 60 04 61 24 62 f0 01 6f 8f 0c f2 f5 20 03 c4 f3 6f", true);
+		for (String from : List.of("0x705", "0x70e", "0x71d")) { // as analysis makes them
+			builder.createMemoryReference(from, "0x320", RefType.DATA, SourceType.ANALYSIS);
+		}
+		OpcodeMeaning m = meaningsOf(builder.getProgram()).get(0xfd);
+		assertEquals(m.text(Formula.PLAIN), "", m.gapText());
+		List<String> lines = m.lines(Formula.PLAIN);
+		assertTrue(lines.toString(), lines.contains(
+			"bits 4-6 of byte[X + 0x320] = bits 0-2 of arg1, and set bit 7"));
+		assertTrue(lines.toString(), lines.contains(
+			"DSP MVOLL = the new value of byte[X + 0x320] if (($60 | $61) & $62) == 0"));
+	}
+
 	/** grm-m36q.14: a register of the sound chip is one place, however it is reached. */
 	@Test
 	public void aRegisterOfTheSoundChip() throws Exception {
@@ -382,7 +403,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		String echo = "c4 50 3f 30 05 8f 2c f2 c4 f3 6f";
 		SortedMap<Integer, OpcodeMeaning> does =
 			meaningsOf(soundDriver(voice, "6f").getProgram());
-		assertSays("DSP [((X << 3) & 0x7f) + 5] = arg1", does.get(0xfd));
+		assertSays("DSP ADSR1[(X << 3) & 0x7f] = arg1", does.get(0xfd));
 		does = meaningsOf(soundDriver(echo, "6f").getProgram());
 		assertSays("$50 = arg1; DSP EVOLL = arg2", does.get(0xfd));
 	}

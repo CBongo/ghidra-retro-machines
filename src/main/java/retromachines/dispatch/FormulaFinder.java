@@ -683,10 +683,28 @@ final class FormulaFinder {
 
 	/** Each bit is that of one of two terms, or of either, or fixed. */
 	private Formula bits(int[] t, int[] idx) {
+		List<Term> withMoved = new ArrayList<>(terms);
+		for (Term x : terms) {
+			for (int by = 1; by < 8 && x.formula.op() == Op.BYTE; by++) { // put in place first
+				withMoved.add(moved(x, Op.SHL, by));
+				withMoved.add(moved(x, Op.SHR, by));
+			}
+		}
+		for (Term x : withMoved.subList(terms.size(), withMoved.size())) {
+			int same = 0xff;
+			int zero = 0xff;
+			for (int i : idx) {
+				same &= ~(x.values[i] ^ t[i]);
+				zero &= ~t[i];
+			}
+			if ((same | zero) == 0xff && zero != 0xff) {
+				return masked(x.formula, same & ~zero);
+			}
+		}
 		for (int m = 0; m < terms.size(); m++) {
-			for (int n = m + 1; n < terms.size(); n++) {
+			for (int n = m + 1; n < withMoved.size(); n++) {
 				Term x = terms.get(m);
-				Term y = terms.get(n);
+				Term y = withMoved.get(n);
 				if (x.size != 1 || y.size != 1) {
 					continue;
 				}
@@ -715,6 +733,12 @@ final class FormulaFinder {
 			}
 		}
 		return null;
+	}
+
+	private Term moved(Term x, Op op, int by) {
+		int[] v = new int[x.values.length];
+		Arrays.setAll(v, i -> op.apply(x.values[i], by, 8) & 0xff);
+		return new Term(Formula.of(op, x.formula, Formula.number(by)), v, 1);
 	}
 
 	private static Formula masked(Formula f, int mask) {
@@ -779,6 +803,31 @@ final class FormulaFinder {
 				Formula f = x.size == 1 && y.size == 1 ? testBits(t, idx, x, y) : null;
 				if (f != null) {
 					return f;
+				}
+			}
+		}
+		return testCommon(t, idx);
+	}
+
+	/** Whether two bytes have a bit in common, or one of two bytes with a third. */
+	private Formula testCommon(int[] t, int[] idx) {
+		List<Term> bytes = inputs.stream()
+				.filter(x -> x.size == 1 && x.formula.op() != Op.BYTE)
+				.toList();
+		for (Term z : bytes) {
+			for (int m = 0; m < bytes.size(); m++) {
+				Term x = bytes.get(m);
+				// a sound driver asks whether something else has the voice
+				for (int n = m; n < (dsp ? bytes.size() : m + 1); n++) {
+					Term y = bytes.get(n);
+					for (Op op : new Op[] { Op.EQ, Op.NE }) {
+						if (x != z && y != z && fits(t, 1, idx,
+							i -> op.apply((x.values[i] | y.values[i]) & z.values[i], 0, 8))) {
+							return Formula.of(op, Formula.of(Op.AND, x == y ? x.formula
+									: Formula.of(Op.OR, x.formula, y.formula), z.formula),
+								Formula.number(0));
+						}
+					}
 				}
 			}
 		}

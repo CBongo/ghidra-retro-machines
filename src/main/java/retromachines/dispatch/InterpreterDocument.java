@@ -43,6 +43,7 @@ import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.dispatch.BytecodeStreams.Command;
+import retromachines.dispatch.BytecodeStreams.Song;
 import retromachines.dispatch.BytecodeStreams.Start;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.dispatch.InterpreterState.Field;
@@ -58,6 +59,8 @@ import retromachines.dispatch.InterpreterState.Known;
 public final class InterpreterDocument {
 
 	private static final int MAX_PLACES = 4;
+	/** What an opcode does is in the table when it is no longer than this. */
+	private static final int MAX_IN_TABLE = 100;
 	private static final int DECOMPILE_SECONDS = 30;
 	private static final String BLANK = "_(not known: fill in)_";
 
@@ -228,10 +231,17 @@ public final class InterpreterDocument {
 			cells();
 			where();
 			natives();
-			line("### Opcodes in detail");
+			boolean any = false;
 			for (BytecodeOpcode o : i.opcodes()) {
 				monitor.checkCancelled();
-				detail(o);
+				if (twinOf(o) == null && hasDetail(o)) {
+					if (!any) {
+						line("### Opcodes in detail");
+						line("Only those that the table does not say everything about.");
+						any = true;
+					}
+					detail(o);
+				}
 			}
 		}
 
@@ -323,6 +333,41 @@ public final class InterpreterDocument {
 			});
 		}
 
+		private List<String> linesOf(BytecodeOpcode o) {
+			OpcodeMeaning m = meanings.opcodes().get(o.opcode());
+			return m == null ? List.of()
+					: m.lines(names.of(o)).stream().map(this::withFields).toList();
+		}
+
+		/** The first opcode with the same handler, if it does the same; else null. */
+		private BytecodeOpcode twinOf(BytecodeOpcode o) {
+			BytecodeOpcode first = i.opcodes()
+					.stream()
+					.filter(p -> p.handler().equals(o.handler()))
+					.findFirst()
+					.orElse(o);
+			OpcodeMeaning m = meanings.opcodes().get(o.opcode());
+			OpcodeMeaning n = meanings.opcodes().get(first.opcode());
+			return first.opcode() == o.opcode() || !nameOf(first).equals(nameOf(o)) || m == null ||
+				n == null || !m.text(names.of(o)).equals(n.text(names.of(first))) ||
+				!m.gapText().equals(n.gapText()) ? null : first;
+		}
+
+		/** What the look-ahead does with an opcode, when it is not the same for its twin. */
+		private String aheadOf(BytecodeOpcode o, BytecodeOpcode twin) {
+			OpcodeMeaning m = meanings.opcodes().get(o.opcode());
+			OpcodeMeaning n = meanings.opcodes().get(twin.opcode());
+			String mine = m.ahead() == null ? "" : m.aheadText(names.of(o));
+			String other = n.ahead() == null ? "" : n.aheadText(names.of(twin));
+			return mine.equals(other) ? "" : ", but " + (mine.isEmpty()
+					? "not in the look-ahead, which only skips it" : code(withFields(mine)));
+		}
+
+		/** Whether there is more to say than fits in the table. */
+		private boolean hasDetail(BytecodeOpcode o) {
+			return decompiler != null || !isWhole(o) || doesOf(o).length() > MAX_IN_TABLE;
+		}
+
 		private boolean isWhole(BytecodeOpcode o) {
 			OpcodeMeaning m = meanings.opcodes().get(o.opcode());
 			return m != null && m.isWhole();
@@ -331,14 +376,19 @@ public final class InterpreterDocument {
 		private void summary() {
 			line("### " + (i.slots() ? "Slots" : "Opcodes"));
 			line("A name in parentheses is only a word for what the opcode does. The length has " +
-				"the opcode byte in it.");
-			header("Opcode", "Name", "Length", "Uses", "What it does");
+				"the opcode byte in it. What does not fit here, or is not all known, is under " +
+				"\"Opcodes in detail\".");
+			header("Opcode", "Name", "Length", "Uses", "Handler", "What it does");
 			for (BytecodeOpcode o : i.opcodes()) {
-				String does = code(doesOf(o));
+				BytecodeOpcode twin = twinOf(o);
+				String does = twin != null
+						? "same as " + code(hex(twin.opcode())) + aheadOf(o, twin)
+						: !isWhole(o) ? "**not all worked out**: see below"
+								: hasDetail(o) && decompiler == null ? "see below"
+										: code(doesOf(o));
 				row(code(hex(o.opcode())), nameOf(o), lengthOf(o),
 					streams.commands.isEmpty() ? "" : "" + usesOf(o).size(),
-					isWhole(o) ? does : does.isEmpty() ? "not worked out"
-							: does + " and something not worked out");
+					code(o.handler().toString()), does);
 			}
 			out.append('\n');
 			if (!others.isEmpty()) {
@@ -354,25 +404,28 @@ public final class InterpreterDocument {
 		private void detail(BytecodeOpcode o) {
 			String name = nameOf(o);
 			line("#### " + code(hex(o.opcode())) + (name.isEmpty() ? "" : " " + name));
-			Function f = program.getFunctionManager().getFunctionAt(o.handler());
-			out.append("- Handler: ")
-					.append(code(o.handler().toString()))
-					.append(f == null ? "" : " " + code(f.getName()))
-					.append(shared(o))
-					.append('\n');
+			String same = i.opcodes()
+					.stream()
+					.filter(p -> o.equals(twinOf(p)))
+					.map(p -> code(hex(p.opcode())))
+					.collect(Collectors.joining(", "));
+			if (!same.isEmpty()) {
+				out.append("- Also: ").append(same).append('\n');
+			}
 			out.append("- Bytes: ").append(o.describe()).append('\n');
-			String does = doesOf(o);
+			List<String> does = linesOf(o);
 			if (!does.isEmpty()) {
-				out.append("- Does: ").append(code(does)).append('\n');
+				out.append("- Does:\n");
+				does.forEach(s -> out.append("  - ").append(code(s)).append('\n'));
 			}
 			if (!isWhole(o)) {
 				OpcodeMeaning m = meanings.opcodes().get(o.opcode());
 				out.append("- Not worked out: ")
 						.append(m == null ? "anything" : withFields(m.gapText()))
 						.append('\n');
+				memory("Reads", o, false);
+				memory("Writes", o, true);
 			}
-			memory("Reads", o, false);
-			memory("Writes", o, true);
 			List<String> calls = callsOf(o);
 			if (!calls.isEmpty()) {
 				out.append("- Calls: ").append(String.join(", ", calls)).append('\n');
@@ -380,23 +433,13 @@ public final class InterpreterDocument {
 			List<Command> used = usesOf(o);
 			if (!streams.commands.isEmpty()) {
 				out.append("- Used: ").append(used.isEmpty() ? "not in the streams found"
-						: times(used.size()) + ", at " + places(used)).append('\n');
+						: "at " + places(used)).append('\n');
 			}
-			out.append("- Meaning: ")
-					.append(o.stated() != null && o.stated().name() != null
-							? o.stated().name().replace('_', ' ')
-							: BLANK)
-					.append("\n\n");
+			if (o.stated() == null || o.stated().name() == null) {
+				out.append("- Meaning: ").append(BLANK).append('\n');
+			}
+			out.append('\n');
 			decompiled(o);
-		}
-
-		private String shared(BytecodeOpcode o) {
-			String same = i.opcodes()
-					.stream()
-					.filter(p -> p.opcode() != o.opcode() && p.handler().equals(o.handler()))
-					.map(p -> code(hex(p.opcode())))
-					.collect(Collectors.joining(", "));
-			return same.isEmpty() ? "" : ", shared with " + same;
 		}
 
 		private String places(List<Command> used) {
@@ -534,8 +577,13 @@ public final class InterpreterDocument {
 				return;
 			}
 			line("### Streams");
-			header("Start", "Name", "First command");
-			for (Start s : streams.starts.values()) {
+			Set<Address> inSongs = songs();
+			List<Start> rest =
+				streams.starts.values().stream().filter(s -> !inSongs.contains(s.at())).toList();
+			if (!rest.isEmpty()) {
+				header("Start", "Name", "First command");
+			}
+			for (Start s : rest) {
 				Command first = streams.commands.get(s.at());
 				row(code(s.at().toString()), s.name() == null ? "" : s.name(),
 					first == null ? "not followed" : code(writer.text(first)));
@@ -550,6 +598,31 @@ public final class InterpreterDocument {
 						.append('\n'));
 				out.append('\n');
 			}
+		}
+
+		/** Lists the songs of each table, a stream for each part; {@return the streams in them} */
+		private Set<Address> songs() {
+			Set<Address> found = new HashSet<>();
+			for (String table : streams.songs.stream().map(Song::table).distinct().toList()) {
+				List<Song> songs =
+					streams.songs.stream().filter(s -> s.table().equals(table)).toList();
+				List<String> parts =
+					songs.stream().flatMap(s -> s.parts().keySet().stream()).distinct().toList();
+				List<String> cells = new ArrayList<>(List.of("Name", "Record"));
+				cells.addAll(parts);
+				header(cells.toArray(String[]::new));
+				for (Song s : songs) {
+					cells = new ArrayList<>(List.of(s.name(), code(s.at().toString())));
+					for (String part : parts) {
+						Address at = s.parts().get(part);
+						cells.add(at == null ? "" : code(at.toString()));
+					}
+					row(cells.toArray(String[]::new));
+					found.addAll(s.parts().values());
+				}
+				out.append('\n');
+			}
+			return found;
 		}
 
 		/** The routines that streams lead to. */

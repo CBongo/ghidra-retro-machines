@@ -1680,8 +1680,9 @@ nothing is known but its place, and its comment says which opcodes and routines 
 a data type, and a structure you have edited, stay as they are.
 
 **Documentation** (bead `grm-m36q.2`). `DocumentInterpreter.java` writes all of this as Markdown: how the stream
-is read, a table of the opcodes with their use counts, the state, the streams, the native routines, and each
-opcode by itself. Names stated here appear in it, so run it again after adding some. When the analysis does not
+is read, a table of the opcodes with their use counts, the state, the streams (a row for each song when a
+stated table has fields), the native routines, and by themselves the opcodes that the table cannot explain in
+full. Names stated here appear in it, so run it again after adding some. When the analysis does not
 report an interpreter, give the script an address in the routine that jumps to the handlers.
 
 **Native routines** (bead `grm-m36q.6`). A routine that a stream calls becomes a function, and a stream that
@@ -1717,6 +1718,9 @@ special value is not missed. Repeats and calls are found by playing small script
 | `arg1`, `arg1_2`, `signed arg1` | the operand byte at offset 1; the word at 1 and 2; the byte with its sign |
 | `low($0c)` | the low byte of a cell that holds a word |
 | `byte[$ec + 5]`, `word[...]` | memory at that address |
+| `bits 5-7 of $00 = bits 0-2 of arg1` | those bits change, and the others stay; also `set bit 7 of $00`, `clear ...`, `flip ...` |
+| `$10 = 0 if arg1 == 0` | when the condition does not hold, nothing changes |
+| `the new value of $10` | what the same opcode puts in `$10` |
 | `X` | the voice or object the interpreter works on, when it keeps several by the X register |
 | `here` | the address of the command |
 | `<s`, `/s`, `>>s` | the signed operation |

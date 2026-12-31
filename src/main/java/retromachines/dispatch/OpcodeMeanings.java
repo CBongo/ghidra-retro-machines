@@ -33,6 +33,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Program;
@@ -115,6 +116,8 @@ final class OpcodeMeanings {
 		final Map<Place, Formula> words = new LinkedHashMap<>();
 		/** The places it changes; one without a formula is in neither map. */
 		final Set<Place> changed = new LinkedHashSet<>();
+		/** The bits that change in some run, for a place that changes in many. */
+		final Map<Place, Integer> moved = new HashMap<>();
 		/** The places it writes at, when some addresses are still without one; else null. */
 		Set<Formula> placed;
 		final List<Statement> blocks = new ArrayList<>();
@@ -468,6 +471,13 @@ final class OpcodeMeanings {
 			if (f != null) {
 				s.bytes.put(place, f);
 			}
+			int[] bits = IntStream.range(0, n)
+					.map(i -> (before[i] ^ after[i]) & 0xff)
+					.filter(b -> b != 0)
+					.toArray();
+			if (bits.length >= MIN_RUNS) {
+				s.moved.put(place, Arrays.stream(bits).reduce(0, (a, b) -> a | b));
+			}
 		}
 	}
 
@@ -802,7 +812,9 @@ final class OpcodeMeanings {
 			done.add(p);
 			Formula one = s.bytes.get(p);
 			if (one == null) {
-				open.add(runner.named(p.old(1)).text(Formula.PLAIN));
+				int moved = s.moved.getOrDefault(p, 0xff);
+				open.add((moved == 0xff ? "" : ChangeText.bits(moved) + " of ") +
+					runner.named(p.old(1)).text(Formula.PLAIN));
 			}
 			else {
 				Formula both = runner.isDsp(p.offset()) ? null

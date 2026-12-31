@@ -101,6 +101,16 @@ final class BytecodeStreams {
 	/** The start of a stream: its name, or null, and the address of the word that leads to it. */
 	record Start(Address at, String name, Address from) {}
 
+	/**
+	 * A song: a record of a stated table, with a stream for each part.
+	 *
+	 * @param table the name of the table
+	 * @param name the name of the song
+	 * @param at where the record is
+	 * @param parts the starts, by the name of the part; one stream can be in several songs
+	 */
+	record Song(String table, String name, Address at, Map<String, Address> parts) {}
+
 	/** What is the same each time an opcode is used. */
 	private record Fixed(int length, BytecodeOpcode opcode, SortedMap<Integer, Operand> operands,
 			List<Word> words) {}
@@ -118,6 +128,8 @@ final class BytecodeStreams {
 	final SortedSet<Address> inlineEntries = new TreeSet<>();
 	/** Table words that lead to a record with stream addresses in it. */
 	final SortedMap<Address, Address> records = new TreeMap<>();
+	/** The songs, in the order of their tables. */
+	final List<Song> songs = new ArrayList<>();
 	/** Where a stream could not be followed further, and why. */
 	final SortedMap<Address, String> stops = new TreeMap<>();
 	/** The routines that only call the interpreter, by the call: where the stream starts. */
@@ -387,9 +399,15 @@ final class BytecodeStreams {
 				}
 				else if (to != null) {
 					records.put(entry, to);
+					Map<String, Address> parts = new LinkedHashMap<>();
+					songs.add(new Song(s.name(), name, to, parts));
 					for (Map.Entry<Integer, String> field : s.fields().entrySet()) {
 						Address from = resolve(space, to.getOffset() + field.getKey());
-						state(word(from), name + "_" + field.getValue(), from);
+						Address start = word(from);
+						state(start, name + "_" + field.getValue(), from);
+						if (start != null) {
+							parts.put(field.getValue(), start);
+						}
 					}
 				}
 			}

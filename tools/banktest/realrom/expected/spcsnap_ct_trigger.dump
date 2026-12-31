@@ -22,5 +22,5 @@ REALROM count instructions 2763
 REALROM count functions 54
 REALROM count bookmarks.error 2
 REALROM interpreter 074a bytecode interpreter: table 153c, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fa (grm-ljnv)
-REALROM interpreter handlers=53 partial=29
+REALROM interpreter handlers=53 partial=24
 === REALROM END ===
