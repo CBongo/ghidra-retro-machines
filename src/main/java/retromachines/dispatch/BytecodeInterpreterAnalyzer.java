@@ -15,6 +15,7 @@
  */
 package retromachines.dispatch;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -93,6 +94,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 		int commands = 0;
 		int routines = 0;
 		List<InterpreterState.Known> known = new ArrayList<>();
+		Map<Interpreter, String> prefixes = new HashMap<>();
 		for (Interpreter i : InterpreterDetector.find(program, monitor)) {
 			String text = describe(i);
 			if (TRACE.contains(i.jump())) {
@@ -116,6 +118,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 							meanings.words().contains(meanings.stack().n()) ? 2 : 1) + LAST);
 				String purpose = InterpreterPurpose.of(program, i, meanings.stack() != null,
 					TRACE.contains(i.jump()), monitor);
+				String prefix = InterpreterPurpose.prefix(purpose);
+				prefixes.put(i, prefix);
 				if (purpose != null) {
 					said = said.replace(LAST, "; for " + purpose + LAST);
 				}
@@ -123,7 +127,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					text.substring(0, text.indexOf(", stream pointer")));
 				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);
 				BytecodeStreamWriter writer = new BytecodeStreamWriter(program, i, streams,
-					meanings, names);
+					meanings, names, prefix);
 				BytecodeNativeCalls calls = new BytecodeNativeCalls(program, i, streams);
 				int made;
 				do {
@@ -151,7 +155,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 			}
 		}
 		for (InterpreterState state : InterpreterState.of(program, known, monitor)) {
-			InterpreterStateWriter writer = new InterpreterStateWriter(program, state, known);
+			InterpreterStateWriter writer = new InterpreterStateWriter(program, state, known,
+				prefixes.get(state.owner()));
 			writer.write(this, log);
 			if (TRACE.contains(state.owner().jump())) {
 				trace(program, state, writer, known);

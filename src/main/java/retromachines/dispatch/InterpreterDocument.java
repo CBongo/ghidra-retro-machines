@@ -186,6 +186,8 @@ public final class InterpreterDocument {
 		private final DecompInterface decompiler;
 		private final CellNames names;
 		private final BytecodeStreams streams;
+		/** What it is for, or null. */
+		private final String purpose;
 		private final BytecodeStreamWriter writer;
 		/** The commands of the streams, by opcode. */
 		private final Map<Integer, List<Command>> uses = new TreeMap<>();
@@ -203,7 +205,9 @@ public final class InterpreterDocument {
 				Pattern.quote(voices.isBlock() ? names.cell(voices.pointer(), 2) : "X") +
 				"(?: \\+ (0x[0-9a-f]+|[0-9]+))?\\]");
 			streams = new BytecodeStreams(program, i, monitor);
-			writer = new BytecodeStreamWriter(program, i, streams, meanings, names);
+			purpose = InterpreterPurpose.of(program, i, meanings.stack() != null, false, monitor);
+			writer = new BytecodeStreamWriter(program, i, streams, meanings, names,
+				InterpreterPurpose.prefix(purpose));
 		}
 
 		void write() throws CancelledException {
@@ -245,10 +249,8 @@ public final class InterpreterDocument {
 			}
 		}
 
-		private void howItWorks() throws CancelledException {
+		private void howItWorks() {
 			line("### How it works");
-			String purpose =
-				InterpreterPurpose.of(program, i, meanings.stack() != null, false, monitor);
 			out.append("- **What it is for**: ")
 					.append(purpose == null ? BLANK : purpose)
 					.append(".\n");

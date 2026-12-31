@@ -1683,7 +1683,9 @@ a data type, and a structure you have edited, stay as they are.
 hardware tells it: "for sound: writes `$4000`, `$4001`", "for picture: writes `PPUADDR`", or "for general script:
 has a stack and calls native code". The registers are those that the handlers write, the code after the fetch,
 and what these call, two calls deep. So far this covers the NES and the SPC700, where every interpreter is a
-sound driver. Without evidence nothing is said. A name you state is shown beside it.
+sound driver. Without evidence nothing is said. A name you state is shown beside it. Where you state no name, the
+labels of streams and the types of the state begin with `sound_`, `picture_` or `script_`, or with `bytecode_` when
+the purpose is not known.
 
 **Documentation** (bead `grm-m36q.2`). `DocumentInterpreter.java` writes all of this as Markdown: how the stream
 is read, a table of the opcodes with their use counts, the state, the streams (a row for each song when a

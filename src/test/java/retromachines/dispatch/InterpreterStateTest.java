@@ -229,6 +229,26 @@ public class InterpreterStateTest extends AbstractBundledLanguageTest {
 		assertNull(purposeWith("8d 01 20 ad 00 40 60"));
 	}
 
+	/** grm-m36q.24: names say what it is for; one made before that was known changes. */
+	@Test
+	public void aNameFollowsThePurpose() throws Exception {
+		assertEquals("bytecode_", InterpreterPurpose.prefix(null));
+		assertEquals("sound_", InterpreterPurpose.prefix(purposeWith("8d 00 40 60")));
+		assertEquals("script_", InterpreterPurpose.prefix("general script: has a stack"));
+		inTx(program, "label", () -> {
+			InterpreterPurpose.label(program, at(0x8500), "bytecode_8500");
+			InterpreterPurpose.label(program, at(0x8500), "sound_8500");
+			program.getSymbolTable().createLabel(at(0x8501), "bytecode_8501",
+				SourceType.USER_DEFINED);
+			InterpreterPurpose.label(program, at(0x8501), "sound_8501");
+		});
+		assertEquals(1, program.getSymbolTable().getSymbols(at(0x8500)).length);
+		assertEquals("sound_8500",
+			program.getSymbolTable().getPrimarySymbol(at(0x8500)).getName());
+		assertEquals("bytecode_8501",
+			program.getSymbolTable().getPrimarySymbol(at(0x8501)).getName());
+	}
+
 	private static void assertContains(String text, String part) {
 		assertTrue(text, text.contains(part));
 	}

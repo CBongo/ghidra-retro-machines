@@ -76,6 +76,7 @@ final class BytecodeStreamWriter {
 	private final Interpreter interpreter;
 	private final OpcodeMeanings.Result meanings;
 	private final CellNames names;
+	private final String unnamed;
 	private final CategoryPath category;
 	/** The layout each type name stands for. */
 	private final Map<String, String> layouts = new HashMap<>();
@@ -89,9 +90,11 @@ final class BytecodeStreamWriter {
 	 * @param streams its streams
 	 * @param meanings what its opcodes do
 	 * @param names how cells are written
+	 * @param unnamed what the name of a stream begins with when nobody has named it
 	 */
 	BytecodeStreamWriter(Program program, Interpreter interpreter, BytecodeStreams streams,
-			OpcodeMeanings.Result meanings, CellNames names) {
+			OpcodeMeanings.Result meanings, CellNames names, String unnamed) {
+		this.unnamed = unnamed;
 		this.meanings = meanings;
 		this.names = names;
 		this.program = program;
@@ -137,10 +140,9 @@ final class BytecodeStreamWriter {
 			}
 			for (Start s : streams.starts.values()) {
 				if (streams.commands.containsKey(s.at())) {
-					AnnotationGuard.applyLabel(program, s.at(), s.name() != null
-							? identifier(prefix() + s.name())
-							: String.format("bytecode_%04x", s.at().getOffset()),
-						SourceType.ANALYSIS);
+					InterpreterPurpose.label(program, s.at(),
+						s.name() != null ? identifier(prefix() + s.name())
+								: unnamed + String.format("%04x", s.at().getOffset()));
 				}
 				if (s.from() != null) {
 					pointer(s.from(), s.at());

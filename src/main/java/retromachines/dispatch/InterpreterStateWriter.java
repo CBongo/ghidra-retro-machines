@@ -47,6 +47,9 @@ import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.program.model.util.CodeUnitInsertionException;
+import ghidra.util.InvalidNameException;
+import ghidra.util.exception.AssertException;
+import ghidra.util.exception.DuplicateNameException;
 import ghidra.util.exception.InvalidInputException;
 
 import retromachines.dispatch.InterpreterState.Field;
@@ -81,15 +84,17 @@ final class InterpreterStateWriter {
 	 * @param program the program
 	 * @param state the state of one interpreter
 	 * @param all all interpreters of the program
+	 * @param unnamed what a name begins with when nobody has named the interpreter
 	 */
-	InterpreterStateWriter(Program program, InterpreterState state, List<Known> all) {
+	InterpreterStateWriter(Program program, InterpreterState state, List<Known> all,
+			String unnamed) {
 		this.program = program;
 		this.state = state;
 		this.all = all;
 		listing = program.getListing();
 		String name = state.owner().name();
 		prefix = name != null ? name.replaceAll("[^A-Za-z0-9_]+", "_")
-				: String.format(Locale.ROOT, "bytecode_%04x", state.owner().table().getOffset());
+				: unnamed + String.format(Locale.ROOT, "%04x", state.owner().table().getOffset());
 		category = new CategoryPath(ROOT);
 	}
 
@@ -191,6 +196,15 @@ final class InterpreterStateWriter {
 		}
 		type.setDescription(says + MARK + Integer.toHexString(layoutOf(type).hashCode()));
 		DataType old = program.getDataTypeManager().getDataType(category, name);
+		for (String former : old != null ? List.<String> of()
+				: InterpreterPurpose.formerNames(name)) {
+			DataType other = program.getDataTypeManager().getDataType(category, former);
+			if (other != null) {
+				rename(other, name);
+				old = other;
+				break;
+			}
+		}
 		if (old instanceof Structure s) {
 			String text = s.getDescription();
 			int mark = text == null ? -1 : text.lastIndexOf('#');
@@ -202,6 +216,15 @@ final class InterpreterStateWriter {
 		}
 		return program.getDataTypeManager()
 				.addDataType(type, DataTypeConflictHandler.REPLACE_HANDLER);
+	}
+
+	private static void rename(DataType type, String name) {
+		try {
+			type.setName(name);
+		}
+		catch (InvalidNameException | DuplicateNameException e) {
+			throw new AssertException(e); // no type has the name, and it is an identifier
+		}
 	}
 
 	/** What an edit of a structure changes. */
@@ -270,7 +293,7 @@ final class InterpreterStateWriter {
 
 	private void label(int at, String name) throws InvalidInputException {
 		if (program.getMemory().contains(address(at)) && !isNamed(address(at))) {
-			AnnotationGuard.applyLabel(program, address(at), name, SourceType.ANALYSIS);
+			InterpreterPurpose.label(program, address(at), name);
 		}
 	}
 

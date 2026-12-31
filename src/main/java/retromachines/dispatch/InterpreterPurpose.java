@@ -34,13 +34,16 @@ import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.util.exception.CancelledException;
+import ghidra.util.exception.InvalidInputException;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.dispatch.BytecodeOpcode.Effect;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.nes.NesRomLoader;
+import retromachines.support.AnnotationGuard;
 
 /**
  * What an interpreter is for (bead grm-m36q.24), told by the hardware that its opcodes write to.
@@ -70,6 +73,52 @@ final class InterpreterPurpose {
 	private InterpreterPurpose(Program program, TaskMonitor monitor) {
 		this.program = program;
 		this.monitor = monitor;
+	}
+
+	/** What the name of a stream or a type begins with when nobody has named the interpreter. */
+	private static final List<String> PREFIXES =
+		List.of("bytecode_", "sound_", "picture_", "script_");
+
+	/**
+	 * {@return the prefix for names, such as {@code sound_}}
+	 *
+	 * @param purpose what {@link #of} said, or null
+	 */
+	static String prefix(String purpose) {
+		return purpose == null || purpose.startsWith("sound and picture") ? "bytecode_"
+				: purpose.startsWith("general script") ? "script_"
+						: purpose.substring(0, purpose.indexOf(':')) + "_";
+	}
+
+	/** {@return the names that {@code name} could have had before its purpose was known} */
+	static List<String> formerNames(String name) {
+		return PREFIXES.stream()
+				.filter(name::startsWith)
+				.findFirst()
+				.map(own -> PREFIXES.stream()
+						.filter(p -> !p.equals(own))
+						.map(p -> p + name.substring(own.length()))
+						.toList())
+				.orElse(List.of());
+	}
+
+	/**
+	 * Labels a place. More code can be known than in an earlier run, and with it the purpose: then
+	 * the label of that run gets the new name.
+	 *
+	 * @param program the program
+	 * @param at the place
+	 * @param name the name
+	 * @throws InvalidInputException if the name cannot be used
+	 */
+	static void label(Program program, Address at, String name) throws InvalidInputException {
+		List<String> former = formerNames(name);
+		for (Symbol s : program.getSymbolTable().getSymbols(at)) {
+			if (s.getSource() == SourceType.ANALYSIS && former.contains(s.getName())) {
+				s.delete();
+			}
+		}
+		AnnotationGuard.applyLabel(program, at, name, SourceType.ANALYSIS);
 	}
 
 	/**
