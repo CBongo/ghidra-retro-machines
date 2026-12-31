@@ -115,6 +115,8 @@ final class OpcodeMeanings {
 		final Map<Place, Formula> words = new LinkedHashMap<>();
 		/** The places it changes; one without a formula is in neither map. */
 		final Set<Place> changed = new LinkedHashSet<>();
+		/** The places it writes at, when some addresses are still without one; else null. */
+		Set<Formula> placed;
 		final List<Statement> blocks = new ArrayList<>();
 		final List<Statement> flow = new ArrayList<>();
 		final List<String> gaps = new ArrayList<>();
@@ -178,7 +180,17 @@ final class OpcodeMeanings {
 		}
 
 		/** A run in which something changes that has no formula and too few runs to find one. */
-		Run rare(List<Run> runs, List<Run> every) {
+		Run rare(List<Run> runs, List<Run> every, Set<Integer> cells) {
+			if (placed != null) {
+				for (Run r : every) {
+					SortedSet<Integer> left = blockOf(r, cells);
+					left.removeIf(a -> r.after(a) == r.before(a));
+					placed.forEach(f -> left.remove(f.in(r)));
+					if (!left.isEmpty()) {
+						return r;
+					}
+				}
+			}
 			for (Place p : changed) {
 				if (bytes.containsKey(p) || words.containsKey(p)) {
 					continue;
@@ -343,14 +355,17 @@ final class OpcodeMeanings {
 					break;
 				}
 			}
+			boolean broken = odd != null;
 			if (odd == null) {
-				odd = s.rare(runs, every);
+				odd = s.rare(runs, every, cells);
 			}
 			if (odd == null) {
 				return s;
 			}
 			if (round == MAX_ROUNDS) {
-				s.gaps.add("does something else for some values");
+				if (broken) { // else it is only a place that has not been found
+					s.gaps.add("does something else for some values");
+				}
 				return s;
 			}
 			runs.addAll(runner.like(o, odd, cells));
@@ -361,7 +376,7 @@ final class OpcodeMeanings {
 	private Seen look(BytecodeOpcode o, List<Run> runs, SortedSet<Integer> cells) {
 		Seen s = new Seen(o);
 		FormulaFinder finder = new FormulaFinder(runs, cells, runner.bytesFor(o).size() > 1,
-			runner.isIndexed());
+			runner.isIndexed(), runner.hasDsp());
 		boolean[] all = new boolean[runs.size()];
 		Arrays.fill(all, true);
 		SortedSet<Integer> fixed = new TreeSet<>();
@@ -461,8 +476,10 @@ final class OpcodeMeanings {
 	}
 
 	private static Place placeOf(Formula f) {
-		return f.op() == Op.ADD && f.y().op() == Op.NUMBER
-				? new Place(f.x(), (short) f.y().n(), false) : new Place(f, 0, false);
+		return f.op() == Op.NUMBER ? new Place(null, f.n(), true)
+				: f.op() == Op.ADD && f.y().op() == Op.NUMBER
+						? new Place(f.x(), (short) f.y().n(), false)
+						: new Place(f, 0, false);
 	}
 
 	/** What it writes at addresses that differ from run to run. */
@@ -483,14 +500,22 @@ final class OpcodeMeanings {
 			return;
 		}
 		Map<Formula, int[]> places = finder.placesIn(far);
-		if (places == null) {
+		boolean whole = true;
+		for (int i = 0; i < far.size(); i++) {
+			SortedSet<Integer> left = new TreeSet<>(far.get(i));
+			int run = i;
+			places.values().forEach(at -> left.remove(at[run]));
+			whole &= left.isEmpty();
+		}
+		if (!whole) {
+			s.placed = places.keySet();
 			s.gaps.add("writes memory at an address not worked out");
 			return;
 		}
 		places.forEach((f, at) -> {
 			Place p = placeOf(f);
 			fit(s, finder, runs, all, p, i -> at[i], true);
-			fit(s, finder, runs, all, new Place(p.base(), p.offset() - 1, false), i -> at[i] - 1,
+			fit(s, finder, runs, all, new Place(p.base(), p.offset() - 1, p.cell()), i -> at[i] - 1,
 				false);
 		});
 	}
@@ -657,7 +682,7 @@ final class OpcodeMeanings {
 	}
 
 	private SortedSet<Address> missed(BytecodeOpcode o) {
-		SortedSet<Address> out = new TreeSet<>(o.code());
+		SortedSet<Address> out = new TreeSet<>(runner.ownCode(o));
 		out.removeIf(a -> runner.covered.contains((int) a.getOffset() & 0xffff));
 		return out;
 	}
@@ -712,7 +737,7 @@ final class OpcodeMeanings {
 	/** Whether the two bytes of {@code f} depend on each other: they are one number. */
 	private static boolean carries(Formula f) {
 		return switch (f.op()) {
-			case SIGNED -> true;
+			case SIGNED, STEP -> true;
 			case ADD, SUB -> f.isWide() || (f.y().n() > 0xff && f.y().n() < 0xff00);
 			case MUL, DIV, MOD, SDIV, SMOD, SHL, SHR, SAR, NEG -> f.isWide();
 			case IF -> carries(f.y()) || carries(f.z());
@@ -771,23 +796,21 @@ final class OpcodeMeanings {
 			if (word != null) {
 				done.add(low);
 				done.add(low.next());
-				out.add(new Statement(low.cell() ? Kind.SET : Kind.STORE, null,
-					low.cell() ? low.old(2) : low.address(), word, Formula.number(2), null));
+				out.add(change(low, word, 2));
 				continue;
 			}
 			done.add(p);
 			Formula one = s.bytes.get(p);
 			if (one == null) {
-				open.add(p.cell() ? String.format("$%02x", p.offset()) : "memory");
+				open.add(runner.named(p.old(1)).text(Formula.PLAIN));
 			}
 			else {
-				Formula both = wordOf(one, s.bytes.get(p.next()));
+				Formula both = runner.isDsp(p.offset()) ? null
+						: wordOf(one, s.bytes.get(p.next()));
 				if (both != null) {
 					done.add(p.next());
 				}
-				out.add(new Statement(p.cell() ? Kind.SET : Kind.STORE, null,
-					p.cell() ? p.old(both == null ? 1 : 2) : p.address(),
-					both == null ? one : both, Formula.number(both == null ? 1 : 2), null));
+				out.add(change(p, both == null ? one : both, both == null ? 1 : 2));
 			}
 		}
 		if (!open.isEmpty()) {
@@ -799,6 +822,16 @@ final class OpcodeMeanings {
 		}
 		out.addAll(s.blocks);
 		return out;
+	}
+
+	private Statement change(Place p, Formula by, int size) {
+		Formula value = runner.named(by);
+		if (runner.isDsp(p.offset())) {
+			return new Statement(Kind.DSP, null, runner.named(p.old(1)), value,
+				Formula.number(size), null);
+		}
+		return new Statement(p.cell() ? Kind.SET : Kind.STORE, null,
+			p.cell() ? p.old(size) : p.address(), value, Formula.number(size), null);
 	}
 
 	/** The word cell whose two bytes {@code low} and {@code high} are, or null. */

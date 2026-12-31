@@ -434,7 +434,7 @@ final class StreamWalker {
 		w.real.reach = reach;
 		State s = new State(from);
 		given.forEach((cell, value) -> s.cells.put(cell, StreamValue.konst(value)));
-		w.placeAt(s, at.getOffset() - i.stream().start);
+		w.placeAt(s, at.getOffset() - i.stream().start, 0);
 		w.go(s, from);
 		return w;
 	}
@@ -454,7 +454,7 @@ final class StreamWalker {
 	 * @return the bytes, by cell; null when the position is kept where no fixed address reaches it
 	 */
 	static Map<Long, Integer> cellsAt(Cpu cpu, Interpreter i, Address at) {
-		Map<Long, Integer> cells = positionAt(cpu, i, at.getOffset());
+		Map<Long, Integer> cells = positionAt(cpu, i, at.getOffset(), 0);
 		boolean fixed =
 			cells.keySet().stream().allMatch(c -> c <= 0xffff || c == register(cpu.index));
 		return fixed ? cells : null;
@@ -467,12 +467,13 @@ final class StreamWalker {
 	 * @param cpu the program
 	 * @param i the interpreter
 	 * @param offset the command's opcode
+	 * @param index how much of it the index holds, when the stream has one
 	 * @return the bytes, by cell
 	 */
-	static Map<Long, Integer> positionAt(Cpu cpu, Interpreter i, long offset) {
+	static Map<Long, Integer> positionAt(Cpu cpu, Interpreter i, long offset, int index) {
 		StreamWalker w = new StreamWalker(cpu, i.stream(), true, i.callSite(), i.sites());
 		State s = new State(beginOf(i));
-		w.placeAt(s, offset - i.stream().start);
+		w.placeAt(s, offset - i.stream().start - index, index);
 		Map<Long, Integer> cells = new HashMap<>();
 		s.cells.forEach((cell, v) -> cells.put(cell, (int) v.a()));
 		return cells;
@@ -506,11 +507,11 @@ final class StreamWalker {
 	}
 
 	/** Puts a known position in the cells it is kept in, as they are where the walk begins. */
-	private void placeAt(State s, long home) {
+	private void placeAt(State s, long home, int index) {
 		if (callSite != null) { // the fetch routine makes the copy and steps the home
 			putWord(s, stream.homeLo, stream.homeHi, home);
 			if (stream.index >= 0) {
-				s.cells.put(stream.index, StreamValue.konst(0));
+				s.cells.put(stream.index, StreamValue.konst(index));
 			}
 			return;
 		}
@@ -521,11 +522,11 @@ final class StreamWalker {
 		}
 		if (stream.index >= 0) {
 			StreamValue y = stream.stepped.get(stream.index);
-			s.cells.put(stream.index, StreamValue.konst(y == null ? 0 : y.b() & 0xff));
+			s.cells.put(stream.index, StreamValue.konst(index + (y == null ? 0 : y.b()) & 0xff));
 		}
 		if (stream.usesY) {
 			s.cells.put(register(cpu.index),
-				StreamValue.konst(stream.index >= 0 ? 0 : stream.start));
+				StreamValue.konst(stream.index >= 0 ? index : stream.start));
 		}
 	}
 

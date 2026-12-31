@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 import retromachines.dispatch.HandlerRuns.Run;
+import retromachines.spc700.SpcSnapshotLoader;
 
 /**
  * What a value is, in terms of the operands of a command and of the memory before it (bead
@@ -44,6 +45,8 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		WORD(""),
 		/** The address of the command. */
 		HERE(""),
+		/** The address the interpreter's index counts from: the start of the stream's block. */
+		BASE(""),
 		/** The byte in the cell at {@code n}. */
 		CELL8(""),
 		/** The word in the cell at {@code n}. */
@@ -54,6 +57,8 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		LOAD8(""),
 		/** The word at address {@code x}. */
 		LOAD16(""),
+		/** The sound chip's register {@code n}, or the one that {@code x} chooses. */
+		DSP(""),
 		/** What was on top of the interpreter's stack, and is taken off it. */
 		POP(""),
 		ADD("+"),
@@ -79,6 +84,8 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		LE("<="),
 		SLT("<"),
 		SLE("<="),
+		/** The step from {@code y} to {@code x} in {@code z} steps, in 1/256, rounded to 0. */
+		STEP(""),
 		/** {@code y} if {@code x} is not 0, else {@code z}. */
 		IF("");
 
@@ -152,6 +159,24 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		String operand(int offset, int size, boolean signed);
 	}
 
+	/** Names a cell by its address, and an operand by its place. */
+	static final Names PLAIN = new Names() {
+		@Override
+		public String cell(int addr, int size) {
+			return String.format("$%02x", addr);
+		}
+
+		@Override
+		public String operand(int offset, int size, boolean signed) {
+			return (signed ? "signed " : "") + (offset == 0 ? "opcode" : "arg" + offset);
+		}
+	};
+
+	/** {@return the step from {@code from} to {@code to} in {@code steps} steps, in 1/256} */
+	static int step(int to, int from, int steps) {
+		return (to - from) * 0x100 / steps & 0xffff;
+	}
+
 	/** {@return the constant {@code n}} */
 	static Formula number(int n) {
 		return of(Op.NUMBER, n);
@@ -188,11 +213,16 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 		return op == Op.NUMBER && n == v;
 	}
 
+	/** {@return whether this is where the stream is, or its block} */
+	boolean isPosition() {
+		return op == Op.HERE || op == Op.BASE;
+	}
+
 	/** {@return whether this has a word in it, not only bytes and numbers} */
 	boolean isWide() {
 		return switch (op) {
-			case SIGNED, WORD, HERE, CELL16, LOAD16, POP -> true;
-			case NUMBER, BYTE, CELL8, INDEX, LOAD8 -> false;
+			case SIGNED, WORD, HERE, BASE, CELL16, LOAD16, POP, STEP -> true;
+			case NUMBER, BYTE, CELL8, INDEX, LOAD8, DSP -> false;
 			default -> !op.compares() && ((x != null && x.isWide()) || (y != null && y.isWide()) ||
 				(z != null && z.isWide()));
 		};
@@ -267,15 +297,21 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 			case SIGNED -> (byte) r.stream[n] & 0xffff;
 			case WORD -> r.stream[n] | r.stream[n + 1] << 8;
 			case HERE -> r.at;
+			case BASE -> r.base;
 			case CELL8 -> r.before(n);
 			case CELL16 -> r.before(n) | r.before(n + 1) << 8;
 			case INDEX -> r.x;
 			case LOAD8 -> r.before(a);
 			case LOAD16 -> r.before(a) | r.before(a + 1) << 8;
-			case POP -> -1;
+			case POP, DSP -> -1;
 			case NOT -> ~a & 0xffff;
 			case NEG -> -a & 0xffff;
 			case IF -> a != 0 ? y.in(r) : z.in(r);
+			case STEP -> {
+				int b = y.in(r);
+				int c = z.in(r);
+				yield b < 0 || c <= 0 ? -1 : step(a, b, c);
+			}
 			default -> {
 				int b = y.in(r);
 				yield b < 0 ? -1 : op.apply(a, b, x.isWord() || y.isWord() ? 16 : 8);
@@ -326,13 +362,18 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 			case SIGNED -> names.operand(n, 1, true);
 			case WORD -> names.operand(n, 2, false);
 			case HERE -> "here";
+			case BASE -> "base";
 			case CELL8 -> names.cell(n, 1);
 			case CELL16 -> names.cell(n, 2);
 			case INDEX -> "X";
 			case LOAD8 -> "byte[" + x.text(names) + "]";
 			case LOAD16 -> "word[" + x.text(names) + "]";
 			case POP -> "pop()";
+			case DSP -> "DSP " + (x == null ? SpcSnapshotLoader.dspName(n)
+					: "[" + x.text(names) + "]");
 			case NOT, NEG -> op.sign + x.part(names);
+			case STEP -> "(" + x.part(names) + " - " + y.part(names) + ") * 0x100 /s " +
+				z.part(names);
 			case IF -> x.text(names) + " ? " + y.part(names) + " : " + z.part(names);
 			case ADD -> y.op == Op.NUMBER && y.n >= 0xff00
 					? (x.op == Op.ADD ? x.text(names) : x.part(names)) + " - " + hex(0x10000 - y.n)
@@ -349,7 +390,7 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 	}
 
 	private String part(Names names) {
-		boolean whole = x == null || op == Op.LOAD8 || op == Op.LOAD16;
+		boolean whole = x == null || op == Op.LOAD8 || op == Op.LOAD16 || op == Op.DSP;
 		return whole ? text(names) : "(" + text(names) + ")";
 	}
 

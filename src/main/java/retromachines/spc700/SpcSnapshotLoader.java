@@ -448,7 +448,7 @@ public class SpcSnapshotLoader extends AbstractProgramWrapperLoader {
 	 * @param reg the DSP register number
 	 * @return its name
 	 */
-	static String dspName(int reg) {
+	public static String dspName(int reg) {
 		int lo = reg & 0x0F;
 		if (lo <= 9) {
 			return "V" + (reg >> 4) + VOICE_REGS[lo];

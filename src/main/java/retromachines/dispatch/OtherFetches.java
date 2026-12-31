@@ -88,6 +88,24 @@ final class OtherFetches {
 		return known;
 	}
 
+	/**
+	 * The places between a handler and the next fetch where the interpreter has work of its own.
+	 *
+	 * @param cpu the program
+	 * @param stream the stream
+	 * @param begin where the interpreter goes on: a fetch, or the call of the routine that does it
+	 * @param handlers the code that each handler comes to
+	 * @return places that several handlers go to
+	 */
+	static Set<Address> heads(StreamWalker.Cpu cpu, Stream stream, Address begin,
+			Collection<Set<Address>> handlers) {
+		OtherFetches f = new OtherFetches(cpu, stream);
+		Set<Address> found = f.before(begin);
+		found.removeIf(at -> f.waysIn(at).size() < MIN_WAYS_IN ||
+			handlers.stream().filter(code -> code.contains(at)).count() < MIN_HANDLERS);
+		return found;
+	}
+
 	/** The places from which {@code fetch} is reached with the position left alone. */
 	private Set<Address> before(Address fetch) {
 		Set<Address> found = new HashSet<>();

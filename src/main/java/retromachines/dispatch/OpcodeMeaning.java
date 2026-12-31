@@ -69,6 +69,8 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 		SET,
 		/** Puts {@code value} in memory at the address {@code place}. */
 		STORE,
+		/** Puts {@code value} in the sound chip's register {@code place}. */
+		DSP,
 		/** Puts {@code value} on the interpreter's stack. */
 		PUSH,
 		/** The stream goes on at {@code value}. */
@@ -120,6 +122,7 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 				case SET -> set(names);
 				case STORE -> (isWord() ? "word[" : "byte[") + place.text(names) + "] = " +
 					value.text(names);
+				case DSP -> place.text(names) + " = " + value.text(names);
 				case PUSH -> "push " + value.text(names);
 				case GOTO -> brief ? "goto" : "goto " + value.text(names);
 				case CALL -> "call native code" + (brief ? "" : " at " + value.text(names));

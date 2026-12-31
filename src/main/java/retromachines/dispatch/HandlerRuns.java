@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSpace;
@@ -78,6 +79,17 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private static final int STACK_TOP = 0xe0;
 	private static final int STACK_BOTTOM = 0x180;
 	private static final int STACK_END = 0x1e2;
+	/** The opcodes of MOVW YA,dp, MOVW dp,YA and SUBW YA,dp. */
+	private static final int MOVW_LOAD = 0xba;
+	private static final int MOVW_STORE = 0xda;
+	private static final int SUBW = 0x9a;
+	/** The SPC700's window on the registers of its sound chip. */
+	private static final int DSP_ADDRESS = 0xf2;
+	private static final int DSP_DATA = 0xf3;
+	/** A cell that chooses the stream is less than this. */
+	private static final int STREAMS = 4;
+	/** The index into a block is mostly small, and now and then about to pass 0x80. */
+	private static final int SMALL_INDEX = 0x60;
 	private static final int[] EDGES = { 0, 1, 0xff, 0x100, 0x7fff, 0x8000, 0xfffe, 0xffff };
 
 	/** The way a run ended. */
@@ -113,8 +125,12 @@ final class HandlerRuns implements Nmos6502.Bus {
 		final int seed;
 		/** Where the opcode is. */
 		int at;
+		/** Where the block starts that the interpreter's index counts from; else the same. */
+		int base;
 		/** The index register at the start. */
 		int x;
+		/** The same at the load of the opcode. */
+		private int xAtFetch;
 		End end;
 		/** Where the next opcode is; 0 when the stream has ended, -1 when it is not known. */
 		int next = -1;
@@ -157,7 +173,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 
 		/** {@return whether {@code addr} belongs to the position, or to the processor's stack} */
 		boolean isPosition(int addr) {
-			return position.contains(addr) || (addr >= STACK_BOTTOM && addr <= STACK_END);
+			return position.contains(addr) || (addr >= STACK_BOTTOM && addr <= STACK_END) ||
+				(dsp >= 0 && (addr == DSP_ADDRESS || addr == DSP_DATA));
 		}
 
 		/** {@return what is at {@code addr} after the run} */
@@ -174,12 +191,20 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final HandlerCpu cpu;
 	private final Set<Integer> sites = new HashSet<>();
 	private final Set<Integer> afterSites = new HashSet<>();
+	/** Where the interpreter's own work before a fetch begins. */
+	private final Set<Integer> heads = new HashSet<>();
 	private final int begin;
 	/** The loads that fetch an opcode. */
 	private final Set<Integer> loads = new HashSet<>();
 	private final boolean indexed;
 	/** The cells in which the interpreter keeps the index register while a handler uses it. */
 	private final Set<Integer> savedIndex;
+	/** The cells that a fetch works the index register out from. */
+	private final Set<Integer> chosenBy = new HashSet<>();
+	/** The cells that hold 0 all the time. */
+	private final Set<Integer> zeros = new HashSet<>();
+	/** The page that stands for the sound chip's registers, or -1. */
+	private int dsp = -1;
 	/** The bytes each byte value stands for: the handler it leads to, or -1. */
 	private final int[] handlers = new int[256];
 	/** Loaded bytes that cannot change, by page; an empty array where there are none. */
@@ -197,7 +222,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final Set<Integer> own = new HashSet<>();
 	private final Set<Integer> numbers = new TreeSet<>();
 	/** The cells that hold the position, for each position that has come up. */
-	private final Map<Integer, Map<Long, Integer>> positions = new HashMap<>();
+	private final Map<List<Integer>, Map<Long, Integer>> positions = new HashMap<>();
 	/** The handler instructions that were run, by address. */
 	final Set<Integer> covered = new HashSet<>();
 
@@ -246,8 +271,17 @@ final class HandlerRuns implements Nmos6502.Bus {
 			loads.addAll(sites);
 		}
 		sites.add(begin);
+		List<Set<Address>> code = new ArrayList<>();
+		interpreter.opcodes()
+				.stream()
+				.collect(Collectors.toMap(BytecodeOpcode::handler, BytecodeOpcode::code,
+					(x, y) -> x))
+				.values()
+				.forEach(code::add);
+		OtherFetches.heads(walker, interpreter.stream(), StreamWalker.beginOf(interpreter), code)
+				.forEach(a -> heads.add(offset(a)));
 		boolean usesX = false;
-		for (long cell : StreamWalker.positionAt(walker, interpreter, 0x1234).keySet()) {
+		for (long cell : StreamWalker.positionAt(walker, interpreter, 0x1234, 0).keySet()) {
 			if ((cell & StreamWalker.INDEXED) != 0) {
 				usesX = true;
 			}
@@ -265,10 +299,163 @@ final class HandlerRuns implements Nmos6502.Bus {
 				pages.add(page);
 			}
 		}
+		if (StreamWalker.isSpc700(program) && !pages.isEmpty()) {
+			List<Integer> free = new ArrayList<>(pages);
+			free.removeAll(namedPages());
+			dsp = free.isEmpty() ? -1 : free.get(free.size() - 1);
+			pages.removeIf(page -> page == dsp);
+			findZeros();
+		}
+		if (indexed) {
+			findChosenBy();
+		}
 		pointers.addAll(blocks);
 		for (int b = 0; b < 256; b++) {
 			handlers[b] = handlerOf(b);
 		}
+	}
+
+	/**
+	 * Notes the words in page 0 that are 0, that no instruction writes by name, and that something
+	 * is subtracted from: Nintendo's driver changes a sign that way. A write with an index does
+	 * not count, because a loop that clears memory or reads the ports comes to them too.
+	 */
+	private void findZeros() {
+		AddressSpace space = program.getAddressFactory().getDefaultAddressSpace();
+		for (Instruction i : program.getListing().getInstructions(true)) {
+			if (!isOpcode(i, MOVW_LOAD) || !isOpcode(i.getNext(), SUBW)) {
+				continue;
+			}
+			int word = operand(i);
+			try {
+				if (program.getMemory().getShort(space.getAddress(word)) == 0 &&
+					!isWritten(space, word)) {
+					zeros.addAll(List.of(word, word + 1));
+				}
+			}
+			catch (MemoryAccessException e) {
+				return; // not a snapshot: what page 0 holds is not known
+			}
+		}
+	}
+
+	/** {@return whether an instruction names a word as a place to write to} */
+	private boolean isWritten(AddressSpace space, int word) {
+		for (int a = Math.max(0, word - 1); a <= word + 1; a++) {
+			for (Reference r : program.getReferenceManager().getReferencesTo(space.getAddress(a))) {
+				Instruction i = program.getListing().getInstructionAt(r.getFromAddress());
+				// from the byte before, only a word reaches it
+				if (r.getReferenceType().isWrite() && i != null &&
+					(a >= word || isOpcode(i, MOVW_STORE))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean isOpcode(Instruction i, int opcode) {
+		try {
+			return i != null && (i.getByte(0) & 0xff) == opcode;
+		}
+		catch (MemoryAccessException e) {
+			return false;
+		}
+	}
+
+	/** The number after the opcode, or -1. */
+	private static int operand(Instruction i) {
+		try {
+			byte[] b = i.getBytes();
+			return b.length < 2 ? -1 : (b[1] & 0xff) | (b.length < 3 ? 0 : (b[2] & 0xff) << 8);
+		}
+		catch (MemoryAccessException e) {
+			return -1;
+		}
+	}
+
+	/** The pages that some instruction names an address in. */
+	private Set<Integer> namedPages() {
+		Set<Integer> out = new HashSet<>();
+		for (Instruction i : program.getListing().getInstructions(true)) {
+			try {
+				if (i.getLength() == 3) {
+					int page = i.getByte(2) & 0xff;
+					out.add(page);
+					out.add(page + 1); // with an index
+				}
+			}
+			catch (MemoryAccessException e) {
+				out.add(0); // not an instruction that can be read: it names nothing
+			}
+		}
+		return out;
+	}
+
+	/** {@return whether the program has the SPC700's sound chip} */
+	boolean hasDsp() {
+		return dsp >= 0;
+	}
+
+	/** Whether {@code addr} stands for a register of the sound chip. */
+	boolean isDsp(int addr) {
+		return dsp >= 0 && (addr >> 8 & 0xff) == dsp;
+	}
+
+	/** {@return {@code f} with the sound chip's registers in place of what stands for them} */
+	Formula named(Formula f) {
+		return dsp < 0 ? f : f.replace(p -> {
+			if (p.op() == Formula.Op.CELL8 && isDsp(p.n())) {
+				return Formula.of(Formula.Op.DSP, p.n() & 0xff);
+			}
+			Formula at = p.op() == Formula.Op.LOAD8 && p.x().op() == Formula.Op.ADD ? p.x() : null;
+			return at != null && at.y().op() == Formula.Op.NUMBER && isDsp(at.y().n())
+					? Formula.of(Formula.Op.DSP, Formula.plus(at.x(), at.y().n() & 0xff)) : p;
+		});
+	}
+
+	/** {@return whether what a cell can hold is known, so that no other value is tried} */
+	private boolean isGiven(int addr) {
+		return chosenBy.contains(addr) || zeros.contains(addr);
+	}
+
+	/** Notes the cells that X comes from at the fetch, when the fetch sets X itself. */
+	private void findChosenBy() {
+		Run r = new Run(0);
+		r.mode = new int[5];
+		mode = r.mode;
+		r.at = -STREAM;
+		Set<Integer> read = new HashSet<>();
+		Set<Integer> seen = new HashSet<>();
+		for (int x = 1; x < 3; x++) {
+			seen.add(xAtFetch(r, x, read));
+		}
+		if (seen.size() == 1) { // whatever X was before
+			chosenBy.addAll(read);
+		}
+	}
+
+	/** The index register when the opcode is loaded; {@code read} gets the cells it has read. */
+	private int xAtFetch(Run r, int x, Set<Integer> read) {
+		start(r);
+		cpu.setX(x);
+		int found = x;
+		for (int n = 0; n < DISPATCH_STEPS; n++) {
+			if (loads.contains(cpu.pc())) {
+				found = cpu.x();
+				break;
+			}
+			lastRead = -1;
+			int op = romByte(cpu.pc());
+			if (!step()) {
+				break;
+			}
+			if (lastRead >= 0 && !stacking && cpu.access(op) == HandlerCpu.Access.NAMED) {
+				read.add(lastRead);
+			}
+		}
+		r.writes.clear();
+		return found;
 	}
 
 	/** The cells that handlers load X from, when nothing but X is ever stored there. */
@@ -278,13 +465,10 @@ final class HandlerRuns implements Nmos6502.Bus {
 		Set<Address> code = new HashSet<>();
 		interpreter.opcodes().forEach(o -> code.addAll(o.code()));
 		for (Instruction i : program.getListing().getInstructions(true)) {
+			int cell = operand(i);
 			int op;
-			int cell;
 			try {
-				byte[] b = i.getBytes();
-				op = b[0] & 0xff;
-				cell = b.length < 2 ? -1 : (b[1] & 0xff) |
-					(b.length < 3 ? 0 : (b[2] & 0xff) << 8);
+				op = i.getByte(0) & 0xff;
 			}
 			catch (MemoryAccessException e) {
 				continue;
@@ -342,6 +526,38 @@ final class HandlerRuns implements Nmos6502.Bus {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * {@return the instructions of a handler that are not only reached by way of the
+	 * interpreter's own work}
+	 */
+	Set<Address> ownCode(BytecodeOpcode opcode) {
+		if (heads.isEmpty()) {
+			return opcode.code();
+		}
+		Set<Address> found = new HashSet<>(List.of(opcode.handler()));
+		Deque<Address> work = new ArrayDeque<>(found);
+		while (!work.isEmpty()) {
+			Address at = work.remove();
+			Instruction i = program.getListing().getInstructionAt(at);
+			if (i == null || heads.contains(offset(at))) {
+				continue;
+			}
+			List<Address> next = new ArrayList<>(List.of(i.getFlows()));
+			if (i.getFallThrough() != null) {
+				next.add(i.getFallThrough());
+			}
+			for (Reference r : i.getReferencesFrom()) {
+				if (r.getReferenceType().isFlow()) {
+					next.add(r.getToAddress());
+				}
+			}
+			next.stream().filter(opcode.code()::contains).filter(found::add).forEach(work::add);
+		}
+		found.retainAll(opcode.code());
+		found.removeIf(a -> heads.contains(offset(a)));
+		return found;
 	}
 
 	/** {@return the cells that hold the index register while a handler uses it} */
@@ -414,7 +630,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 			reach = Math.max(reach, r.reach);
 			most = Math.max(most, farReads(r, cells).size());
 			for (int a : r.reads) {
-				if (cells.contains(a) && romByte(a) < 0) {
+				if (cells.contains(a) && romByte(a) < 0 && !isGiven(a)) {
 					read.add(a);
 				}
 			}
@@ -551,7 +767,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		}
 		Map<Integer, Integer> given = Map.of();
 		if (patched == null) {
-			if (c[2] < 0 || romByte(c[2]) >= 0) {
+			if (c[2] < 0 || romByte(c[2]) >= 0 || isGiven(c[2])) {
 				return r;
 			}
 			given = Map.of(c[2], c[0] + near & 0xff);
@@ -573,6 +789,9 @@ final class HandlerRuns implements Nmos6502.Bus {
 		int page = usable() ? pages.get(4 * random.nextInt(pages.size() / 4)) : 2;
 		int low = random.nextInt(4) == 0 ? 0xf8 + random.nextInt(8) : random.nextInt(0xd0);
 		r.at = page << 8 | low;
+		int index = interpreter.stream().index() < 0 ? 0 : random.nextInt(4) > 0
+				? random.nextInt(SMALL_INDEX) : 0x80 - random.nextInt(8);
+		r.base = r.at - index & 0xffff;
 		r.x = indexed ? random.nextInt(0x40) : random.nextInt(0x100);
 		for (int k = 1; k < STREAM; k++) {
 			r.stream[k] = operand(random, k);
@@ -582,12 +801,13 @@ final class HandlerRuns implements Nmos6502.Bus {
 			r.stream[patched[0]] = patched[1];
 		}
 		r.given = patchedCells;
+		r.xAtFetch = chosenBy.isEmpty() ? r.x : xAtFetch(r, r.x, new HashSet<>());
 		start(r);
 		cpu.setA(random.nextInt(0x100));
 		cpu.setX(r.x);
 		cpu.setY(random.nextInt(0x100));
 		cpu.setFlags(random.nextInt(4));
-		place(r.at);
+		place(r.at, index);
 		r.position = position;
 		return r;
 	}
@@ -604,14 +824,14 @@ final class HandlerRuns implements Nmos6502.Bus {
 		cpu.setPc(begin);
 	}
 
-	/** Puts the position in the cells it is kept in. */
-	private void place(int at) {
-		Map<Integer, Integer> cells = positionOf(run, at);
+	/** Puts the position in the cells it is kept in, {@code index} of it in the index. */
+	private void place(int at, int index) {
+		Map<Integer, Integer> cells = positionOf(run, at, index);
 		position = new HashSet<>(cells.keySet());
 		indexedPosition.clear();
-		positions.get(at).keySet().forEach(cell -> {
+		positions.get(List.of(at, index)).keySet().forEach(cell -> {
 			if ((cell & StreamWalker.INDEXED) != 0 && (cell & StreamWalker.THROUGH) == 0) {
-				indexedPosition.add((int) (cell & 0xffff) + run.x);
+				indexedPosition.add((int) (cell & 0xffff) + run.xAtFetch);
 			}
 		});
 		cells.forEach((addr, v) -> {
@@ -625,22 +845,42 @@ final class HandlerRuns implements Nmos6502.Bus {
 	}
 
 	/** The addresses the position is kept at, with its bytes; -1 stands for the Y register. */
-	private Map<Integer, Integer> positionOf(Run r, int at) {
+	private Map<Integer, Integer> positionOf(Run r, int at, int index) {
 		Map<Integer, Integer> out = new HashMap<>();
-		positions.computeIfAbsent(at, a -> StreamWalker.positionAt(walker, interpreter, a))
+		positions.computeIfAbsent(List.of(at, index),
+			k -> StreamWalker.positionAt(walker, interpreter, at, index))
 				.forEach((cell, v) -> {
 			if (cell == StreamWalker.register(walker.index)) {
 				out.put(-1, v);
 				return;
 			}
-			int addr = (int) (cell & 0xffff) + ((cell & StreamWalker.INDEXED) != 0 ? r.x : 0);
-			if ((cell & StreamWalker.THROUGH) != 0) {
-				int field = (int) (cell >> StreamWalker.THROUGH_SHIFT & 0xff);
-				addr = (r.before(addr) | r.before(addr + 1) << 8) + field;
-			}
-			out.put(addr & 0xffff, v);
+			out.put(resolve(r, cell), v);
 		});
 		return out;
+	}
+
+	/** The address of a cell of the position in this run. */
+	private static int resolve(Run r, long cell) {
+		int addr = (int) (cell & 0xffff) + ((cell & StreamWalker.INDEXED) != 0 ? r.xAtFetch : 0);
+		if ((cell & StreamWalker.THROUGH) != 0) {
+			int field = (int) (cell >> StreamWalker.THROUGH_SHIFT & 0xff);
+			addr = (r.before(addr) | r.before(addr + 1) << 8) + field;
+		}
+		return addr & 0xffff;
+	}
+
+	/** Where the stream goes on by what its cells hold now, or -1. */
+	private int kept(Run r) {
+		StreamWalker.Stream s = interpreter.stream();
+		long y = StreamWalker.register(walker.index);
+		if ((s.homeLo() & StreamWalker.REGISTER) != 0 || !s.stepped().isEmpty() ||
+			(s.index() != y && s.index() >= 0 && (s.index() & StreamWalker.REGISTER) != 0)) {
+			return -1;
+		}
+		int index = s.index() < 0 ? s.start() : s.index() == y ? cpu.y()
+				: peek(resolve(r, s.index()));
+		return (peek(resolve(r, s.homeLo())) | peek(resolve(r, s.homeHi())) << 8) + index &
+			0xffff;
 	}
 
 	private Run run(int seed, List<Integer> bytes, Map<Integer, Set<Integer>> jumps) {
@@ -655,10 +895,13 @@ final class HandlerRuns implements Nmos6502.Bus {
 			inside |= n > 0 && pc == handler;
 			if (inside) {
 				covered.add(pc);
-				if (cpu.s() == STACK_TOP && sites.contains(pc)) {
+				if (cpu.s() == STACK_TOP && (sites.contains(pc) || heads.contains(pc))) {
 					r.end = End.NEXT;
 					recording = false;
 					r.next = nextFetch();
+					if (r.next < 0 && !sites.contains(pc)) {
+						r.next = kept(r); // the interpreter does something else first
+					}
 					return r;
 				}
 				if (cpu.s() == STACK_TOP && afterSites.contains(pc) && lastStream > r.at &&
@@ -821,6 +1064,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		r.mode = new int[] { -1, 0, 0, 0, 0 };
 		mode = r.mode;
 		r.at = -STREAM;
+		r.base = r.at;
 		r.x = 0;
 		start(r);
 		memory.putAll(script);
@@ -828,7 +1072,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 		cpu.setX(0);
 		cpu.setY(0);
 		cpu.setFlags(0);
-		place(start);
+		place(start, 0);
 		List<Integer> out = new ArrayList<>();
 		int limit = max * DISPATCH_STEPS;
 		boolean next = false;
@@ -842,7 +1086,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 				}
 				start(r); // the caller calls again when the stream's time has come
 				cpu.setX(0);
-				place(at);
+				place(at, 0);
 				continue;
 			}
 			if (!step()) {
@@ -861,7 +1105,7 @@ final class HandlerRuns implements Nmos6502.Bus {
 
 	/** The position in its home, 0 when the stream has ended, or null when it is not known. */
 	private Integer home(int like) {
-		Map<Integer, Integer> cells = positionOf(run, like);
+		Map<Integer, Integer> cells = positionOf(run, like, 0);
 		StreamWalker.Stream s = interpreter.stream();
 		if (s.index() >= 0 || (s.homeLo() & StreamWalker.REGISTER) != 0) {
 			return null;
@@ -942,8 +1186,14 @@ final class HandlerRuns implements Nmos6502.Bus {
 		if (savedIndex.contains(addr)) {
 			return r.x;
 		}
+		if (zeros.contains(addr)) {
+			return 0;
+		}
 		run = r;
 		mode = r.mode;
+		if (chosenBy.contains(addr)) {
+			return Math.floorMod(hash(addr), STREAMS);
+		}
 		return junk(addr);
 	}
 
@@ -1064,13 +1314,24 @@ final class HandlerRuns implements Nmos6502.Bus {
 			}
 			return peek(addr);
 		}
-		lastRead = addr;
-		note(addr, false);
-		return peek(addr);
+		int at = register(addr);
+		lastRead = at;
+		note(at, false);
+		return peek(at);
+	}
+
+	/** The byte that stands for the sound chip's register when {@code addr} is the way to it. */
+	private int register(int addr) {
+		if (dsp < 0 || addr != DSP_DATA || stacking || owner != -1) {
+			return addr;
+		}
+		owner = -2; // which register it is differs from run to run
+		return dsp << 8 | peek(DSP_ADDRESS);
 	}
 
 	@Override
-	public void write(int addr, int value) {
+	public void write(int address, int value) {
+		int addr = register(address);
 		if (view.switchedBy(addr, value)) {
 			view.reset(interpreter.jump(), interpreter.stream().fetch(), interpreter.table());
 			lost = true;

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.IntUnaryOperator;
 
@@ -50,6 +51,8 @@ final class FormulaFinder {
 	static final int MIN_RUNS = 12;
 	private static final int MAX_TERMS = 60;
 	private static final int MAX_DEPTH = 2;
+	/** One in so many runs has to write at a place. */
+	private static final int PLACES = 16;
 	/** A run that touches more addresses than this is in a loop. */
 	private static final int MAX_SET = 12;
 	private static final Op[] PAIRS = { Op.ADD, Op.SUB, Op.AND, Op.OR, Op.XOR, Op.MUL, Op.SHL,
@@ -75,6 +78,7 @@ final class FormulaFinder {
 	}
 
 	private final HandlerRuns.Run[] runs;
+	private final boolean dsp;
 	private final int[] all;
 	private final List<Term> terms = new ArrayList<>();
 	/** The terms, without what a place held that is looked at just now. */
@@ -94,17 +98,20 @@ final class FormulaFinder {
 	 * @param cells the cells that instructions name themselves
 	 * @param severalOpcodes whether the runs have different opcode bytes
 	 * @param indexed whether the X register chooses the stream
+	 * @param dsp whether there is a sound chip whose registers are 16 apart
 	 */
 	FormulaFinder(List<Run> runs, SortedSet<Integer> cells, boolean severalOpcodes,
-			boolean indexed) {
+			boolean indexed, boolean dsp) {
+		this.dsp = dsp;
 		this.runs = runs.toArray(new Run[0]);
 		all = new int[this.runs.length];
 		Arrays.setAll(all, i -> i);
-		int reach = 0;
+		// a table that happens to lie behind the stream in a run or two is no operand
+		int[] reaches = runs.stream().mapToInt(r -> r.reach).sorted().toArray();
+		int reach = reaches[Math.max(0, reaches.length - MIN_RUNS / 2)];
 		SortedSet<Integer> read = new TreeSet<>();
 		Set<Integer> branches = new TreeSet<>();
 		for (Run r : runs) {
-			reach = Math.max(reach, r.reach);
 			for (int c : r.reads) {
 				if (cells.contains(c)) {
 					read.add(c);
@@ -135,7 +142,13 @@ final class FormulaFinder {
 		if (indexed) {
 			add(Formula.of(Op.INDEX, 0), 1, i -> this.runs[i].x);
 		}
-		add(Formula.of(Op.HERE, 0), 2, i -> this.runs[i].at);
+		Formula here = Formula.of(Op.HERE, 0);
+		Formula base = Formula.of(Op.BASE, 0);
+		add(here, 2, i -> this.runs[i].at);
+		if (runs.stream().anyMatch(r -> r.base != r.at)) {
+			add(base, 2, i -> this.runs[i].base);
+			add(Formula.of(Op.SUB, here, base), 1, i -> this.runs[i].at - this.runs[i].base);
+		}
 		for (int layer = 0; layer < 2; layer++) {
 			addLoads();
 		}
@@ -151,7 +164,11 @@ final class FormulaFinder {
 			passed.put(pc, was);
 		}
 		// where the stream happens to be decides nothing
-		inputs = terms.stream().filter(t -> t.formula.op() != Op.HERE).toList();
+		inputs = terms.stream().filter(t -> !isPosition(t)).toList();
+	}
+
+	private static boolean isPosition(Term t) {
+		return t.formula.isPosition() || (t.formula.x() != null && t.formula.x().isPosition());
 	}
 
 	private static int word(Run r, int addr) {
@@ -208,16 +225,22 @@ final class FormulaFinder {
 				bases.add(shifted(x, 1));
 				bases.add(shifted(x, 2));
 				bases.add(times(x, 4));
+				if (dsp) {
+					bases.add(voice(x));
+					bases.add(shifted(x, 3));
+					bases.add(shifted(x, 4));
+					bases.add(swapped(x));
+				}
 			}
 		}
 		int single = bases.size();
 		for (Term x : List.copyOf(terms)) {
-			if (x.size != 2 || x.formula.op() == Op.HERE) {
+			if (x.size != 2 || isPosition(x)) {
 				continue;
 			}
 			for (int n = 0; n < single; n++) {
 				Term y = bases.get(n);
-				if (!y.formula.equals(x.formula) && y.formula.op() != Op.HERE) {
+				if (!y.formula.equals(x.formula) && !isPosition(y)) {
 					int[] v = new int[all.length];
 					Arrays.setAll(v, i -> x.values[i] + y.values[i] & 0xffff);
 					bases.add(new Term(Formula.sum(x.formula, y.formula), v, 2));
@@ -225,7 +248,7 @@ final class FormulaFinder {
 			}
 		}
 		for (Term b : bases) {
-			if (b.formula.op() == Op.HERE) {
+			if (isPosition(b)) {
 				continue;
 			}
 			// how far each address is from the base: the right distance is there in most runs
@@ -262,26 +285,62 @@ final class FormulaFinder {
 			Formula.number(0xff)), v, 1);
 	}
 
+	/** 8 times an index of which bit 4 is for sound effects: 16 times the number of the voice. */
+	private Term voice(Term x) {
+		int[] v = new int[all.length];
+		Arrays.setAll(v, i -> x.values[i] << 3 & 0x7f);
+		return new Term(Formula.of(Op.AND, Formula.of(Op.SHL, x.formula, Formula.number(3)),
+			Formula.number(0x7f)), v, 1);
+	}
+
+	/** A byte with its halves swapped, which makes 16 times a small one. */
+	private Term swapped(Term x) {
+		int[] v = new int[all.length];
+		Arrays.setAll(v, i -> (x.values[i] << 4 | x.values[i] >> 4) & 0xff);
+		return new Term(Formula.of(Op.AND,
+			Formula.of(Op.OR, Formula.of(Op.SHL, x.formula, Formula.number(4)),
+				Formula.of(Op.SHR, x.formula, Formula.number(4))),
+			Formula.number(0xff)), v, 1);
+	}
+
 	private Term times(Term x, int by) {
 		int[] v = new int[all.length];
 		Arrays.setAll(v, i -> x.values[i] * by & 0xffff);
 		return new Term(Formula.of(Op.MUL, x.formula, Formula.number(by)), v, 2);
 	}
 
+	/** The addresses that many runs have in common: a register that only some of them write. */
+	private List<Term> fixed(List<SortedSet<Integer>> sets) {
+		Map<Integer, Integer> count = new TreeMap<>();
+		sets.forEach(s -> s.forEach(a -> count.merge(a, 1, Integer::sum)));
+		List<Term> out = new ArrayList<>();
+		count.forEach((a, n) -> {
+			if (n >= Math.max(MIN_RUNS, all.length / PLACES)) {
+				int[] v = new int[all.length];
+				Arrays.fill(v, a);
+				out.add(new Term(Formula.number(a), v, 2));
+			}
+		});
+		return out;
+	}
+
 	/**
 	 * Finds formulas for addresses that differ from run to run.
 	 *
 	 * @param sets the addresses of each run
-	 * @return the formulas, with their value in each run
+	 * @return the formulas, with their value in each run; perhaps not for all addresses
 	 */
 	Map<Formula, int[]> placesIn(List<SortedSet<Integer>> sets) {
 		Map<Formula, int[]> out = new LinkedHashMap<>();
 		List<SortedSet<Integer>> left = new ArrayList<>();
 		sets.forEach(s -> left.add(new TreeSet<>(s)));
-		List<Term> found = addresses(sets, 8);
+		List<Term> found = addresses(sets, PLACES);
+		if (dsp) {
+			found.addAll(0, fixed(sets));
+		}
 		while (true) {
 			Term best = null;
-			int most = Math.max(MIN_RUNS, all.length / 8) - 1;
+			int most = Math.max(MIN_RUNS, all.length / PLACES) - 1;
 			for (Term t : found) {
 				int hits = 0;
 				for (int i : all) {
@@ -298,9 +357,11 @@ final class FormulaFinder {
 			for (int i : all) {
 				left.get(i).remove(best.values[i]);
 			}
-			out.put(best.formula, best.values);
+			int first = best.values[0]; // a constant of the program can stand for the address
+			out.put(Arrays.stream(best.values).allMatch(v -> v == first) ? Formula.number(first)
+					: best.formula, best.values);
 		}
-		return left.stream().allMatch(Set::isEmpty) ? out : null;
+		return out;
 	}
 
 	/**
@@ -442,6 +503,14 @@ final class FormulaFinder {
 				}
 			}
 		}
+		Formula field = bitField(t, size, idx);
+		if (field != null) {
+			return field;
+		}
+		Formula step = dsp && size == 2 ? step(t, idx) : null;
+		if (step != null) {
+			return step;
+		}
 		Formula other = notSum(t, size, mask, idx);
 		return other != null ? other : division(t, size, mask, idx);
 	}
@@ -456,6 +525,53 @@ final class FormulaFinder {
 						!(op.signed() && bits < 8 * size) &&
 						fits(t, mask, idx, i -> op.apply(x.values[i], y.values[i], bits))) {
 						return Formula.of(op, x.formula, y.formula);
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Some bits of a word: shifted by one byte, and masked with an entry of a table. */
+	private Formula bitField(int[] t, int size, int[] idx) {
+		for (Term x : terms) {
+			for (Term by : terms) {
+				if (size != 2 || x.size != 2 || by.size != 1 || isPosition(x) ||
+					by.formula.x() != null) {
+					continue;
+				}
+				int[] v = new int[all.length];
+				Arrays.setAll(v, i -> Op.SHR.apply(x.values[i], by.values[i], 16));
+				for (Term m : terms) {
+					if (m.formula.op() == Op.LOAD16 &&
+						fits(t, 0xffff, idx, i -> v[i] & m.values[i])) {
+						return Formula.of(Op.AND, Formula.of(Op.SHR, x.formula, by.formula),
+							m.formula);
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** What a fade adds each time: the way to a target, divided by the number of steps. */
+	private Formula step(int[] t, int[] idx) {
+		for (Term x : terms) {
+			if (x.size != 1) {
+				continue;
+			}
+			Term half = new Term(Formula.of(Op.AND, x.formula, Formula.number(0x7f)),
+				Arrays.stream(x.values).map(v -> v & 0x7f).toArray(), 1);
+			for (Term to : List.of(x, half, shifted(x, 1))) {
+				for (Term from : terms) {
+					if (from.size != 1) {
+						continue;
+					}
+					for (Term n : terms) {
+						if (n.size == 1 && fits(t, 0xffff, idx, i -> n.values[i] == 0 ? -1
+								: Formula.step(to.values[i], from.values[i], n.values[i]))) {
+							return new Formula(Op.STEP, to.formula, from.formula, n.formula, 0);
+						}
 					}
 				}
 			}

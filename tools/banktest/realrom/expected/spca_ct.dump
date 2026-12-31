@@ -14,5 +14,5 @@ REALROM spca retTrick 0793 RET n=7 1b86 1bd9 1bdd 1bfc 1c39 1cc9 1d2a
 REALROM spca retTrick 0e10 RET n=24 0e11 0e1a 0e22 0e2a 0e7f 0e82 0eaa 0ed6 0ee6 0f00 0f0e 0f17 0f3c 0fa5 0fac 0fb5 0fbe 100e 129d 12b6 12bd 12dd 12f2 132e
 REALROM spca retTrick 1064 PUSH n=6 107c 10ec 1167 11b2 11e4 1206
 REALROM spca interpreter 074a bytecode interpreter: table 1554, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fa (grm-ljnv)
-REALROM spca interpreter handlers=53 partial=30
+REALROM spca interpreter handlers=53 partial=29
 === REALROM END ===

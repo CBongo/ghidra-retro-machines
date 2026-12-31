@@ -89,6 +89,7 @@ final class OpcodeVerbs {
 			case PUSH -> "push";
 			case STORE -> "store";
 			case SET -> verb(s.place(), s.value());
+			case DSP -> "set_dsp";
 			default -> null;
 		};
 	}
@@ -144,8 +145,8 @@ final class OpcodeVerbs {
 		return switch (value.op()) {
 			case POP -> "pop";
 			case LOAD8, LOAD16 -> "load";
-			case INDEX, HERE -> "set";
-			case NUMBER, BYTE, SIGNED, WORD, CELL8, CELL16 -> "set";
+			case INDEX, HERE, BASE -> "set";
+			case NUMBER, BYTE, SIGNED, WORD, CELL8, CELL16, DSP, STEP -> "set";
 			case ADD -> !own ? "set" : value.distanceFrom(place) != null &&
 				value.distanceFrom(place) < 0 ? "sub" : "add";
 			case SUB -> "sub";

@@ -19,6 +19,7 @@ import static org.junit.Assert.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.SortedMap;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -315,5 +316,93 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertNull(m.verb());
 		assertEquals("changes $11 in a way not worked out", m.gapText());
 		assertEquals("", m.text(names));
+	}
+
+	/** An interpreter at 8000 with handlers at 8400, 8420 and 8440, on the 6502. */
+	private SortedMap<Integer, OpcodeMeaning> small(String fetch, String... handlers)
+			throws Exception {
+		ProgramBuilder builder = newBuilder("Test", "6502:LE:16:nmos");
+		uninitializedRam(builder, ".ram", "0x0", 0x800);
+		builder.createMemory(".text", "0x8000", 0x1000);
+		// fetch / ASL A / TAX / copy the table entry / JMP ($0000)
+		builder.setBytes("0x8000", fetch + " 0a aa bd 00 82 85 00 bd 01 82 85 01 6c 00 00", true);
+		builder.setBytes("0x8200", "00 84 20 84 40 84", false);
+		for (int k = 0; k < handlers.length; k++) {
+			builder.setBytes("0x84" + 2 * k + "0", handlers[k], true);
+		}
+		builder.setBytes("0x8100", "a5 fa 0a aa a1 40 f6 40 d0 02 f6 41 60", true);
+		builder.createFunction("0x8100");
+		return meaningsOf(builder.getProgram());
+	}
+
+	private static SortedMap<Integer, OpcodeMeaning> meaningsOf(Program program)
+			throws Exception {
+		List<Interpreter> found = InterpreterDetector.find(program, TaskMonitor.DUMMY);
+		assertEquals(1, found.size());
+		return OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY).opcodes();
+	}
+
+	private static void assertSays(String text, OpcodeMeaning m) {
+		assertEquals("", m.gapText());
+		assertEquals(text, m.text(Formula.PLAIN));
+	}
+
+	/** grm-m36q.14, Wizards and Warriors ef8c: an offset of 0 is the start of the block. */
+	@Test
+	public void aPositionInABlock() throws Exception {
+		// LDY $20 / LDA ($06),Y / INC $20
+		SortedMap<Integer, OpcodeMeaning> does = small("a4 20 b1 06 e6 20",
+			"a9 00 85 20" + LOOP, // LDA #0 / STA $20
+			"a4 20 b1 06 85 10 e6 20" + LOOP, // an operand
+			"a5 20 85 30" + LOOP); // keeps the offset
+		assertSays("goto base", does.get(0));
+		assertSays("$10 = arg1", does.get(1));
+		assertSays("$30 = (here - base) + 1", does.get(2));
+	}
+
+	/** grm-m36q.14, Adventure Island cb8c: the fetch loads X, which chooses the pointer. */
+	@Test
+	public void aFetchThatLoadsTheIndexItself() throws Exception {
+		// JSR $8100: LDA $fa / ASL A / TAX / LDA ($40,X) / INC $40,X / BNE +2 / INC $41,X / RTS
+		SortedMap<Integer, OpcodeMeaning> does = small("20 00 81",
+			"a6 fa a9 01 95 50" + LOOP, // LDX $fa / LDA #1 / STA $50,X
+			"a6 fa b5 50 95 58" + LOOP,
+			"a9 07 85 60" + LOOP);
+		assertSays("byte[$fa + 0x50] = 1", does.get(0));
+		assertSays("byte[$fa + 0x58] = byte[$fa + 0x50]", does.get(1));
+		assertSays("$60 = 7", does.get(2));
+	}
+
+	/** grm-m36q.14: a register of the sound chip is one place, however it is reached. */
+	@Test
+	public void aRegisterOfTheSoundChip() throws Exception {
+		// PUSH A / MOV A,X / ASL A x3 / AND A,#$70 / OR A,#5 / MOV $f2,A / POP A / MOV $f3,A / RET
+		String voice = "2d 7d 1c 1c 1c 28 7f 08 05 c4 f2 ae c4 f3 6f";
+		// MOV $50,A / CALL fetch / MOV $f2,#$2c / MOV $f3,A / RET
+		String echo = "c4 50 3f 30 05 8f 2c f2 c4 f3 6f";
+		SortedMap<Integer, OpcodeMeaning> does =
+			meaningsOf(soundDriver(voice, "6f").getProgram());
+		assertSays("DSP [((X << 3) & 0x7f) + 5] = arg1", does.get(0xfd));
+		does = meaningsOf(soundDriver(echo, "6f").getProgram());
+		assertSays("$50 = arg1; DSP EVOLL = arg2", does.get(0xfd));
+	}
+
+	/**
+	 * grm-m36q.14, Nintendo's driver: a fade adds the distance over the number of steps. $7e holds
+	 * 0 for ever, and the step is subtracted from it to change its sign.
+	 */
+	@Test
+	public void theStepOfAFade() throws Exception {
+		// MOV $50,A / CALL fetch / SETC / SBC A,!$0300+X / PUSH PSW / BCS +3 / EOR A,#$ff / INC A /
+		// MOV X,$50 / MOV Y,#0 / DIV YA,X / MOV $53,A / MOV A,#0 / DIV YA,X / MOV $52,A /
+		// POP PSW / BCS +6 / MOVW YA,$7e / SUBW YA,$52 / BRA +2 / MOVW YA,$52 / MOV X,$44 /
+		// MOV !$0310+X,A / MOV A,Y / MOV !$0311+X,A / RET
+		String fade = "c4 50 3f 30 05 80 b5 00 03 0d b0 03 48 ff bc f8 50 8d 00 9e c4 53 e8 00" +
+			" 9e c4 52 8e b0 06 ba 7e 9a 52 2f 02 ba 52 f8 44 d5 10 03 dd d5 11 03 6f";
+		ProgramBuilder builder = soundDriver("5f 00 07", "6f"); // JMP $0700
+		builder.setBytes("0x700", fade, true);
+		OpcodeMeaning m = meaningsOf(builder.getProgram()).get(0xfd);
+		assertTrue(m.text(Formula.PLAIN) + " / " + m.gapText(), m.text(Formula.PLAIN)
+				.contains("word[X + 0x310] = (arg2 - byte[X + 0x300]) * 0x100 /s arg1"));
 	}
 }

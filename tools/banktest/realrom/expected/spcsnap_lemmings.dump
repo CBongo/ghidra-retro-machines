@@ -19,5 +19,5 @@ REALROM count instructions 1172
 REALROM count functions 36
 REALROM count bookmarks.error 0
 REALROM interpreter 0b7c bytecode interpreter: table 0df3, stream pointer $30 indexed, 31 opcodes; goto: ef (grm-ljnv)
-REALROM interpreter handlers=31 partial=11
+REALROM interpreter handlers=31 partial=7
 === REALROM END ===
