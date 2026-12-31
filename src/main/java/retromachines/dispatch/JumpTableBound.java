@@ -1208,6 +1208,8 @@ public final class JumpTableBound {
 		/** {@link #boundByIndexGuard}: grm-c9d.8.2 -- the slots a recovered {@code CMP #imm}
 		 *  guard says the dispatch reaches ({@link IndexGuardRecovery}). */
 		INDEX_GUARD,
+		/** {@link #boundByStatedTable}: grm-oua7 -- the game descriptor states the table. */
+		STATED_TABLE,
 		/** {@link #boundByExtentOverlap}: grm-c9d.8.6 -- cut at the first entry whose bytes lie in
 		 *  an earlier target's decoded code (the table runs into its own handler). */
 		EXTENT_OVERLAP,
@@ -1385,6 +1387,11 @@ public final class JumpTableBound {
 	 */
 	public static Result boundBySearchLoop(int count, long lowestTarget) {
 		return Result.bounded(count, lowestTarget, Rule.SEARCH_LOOP);
+	}
+
+	/** grm-oua7: the length a game descriptor's {@code pointer_tables} states, taken as given. */
+	public static Result boundByStatedTable(int count, long lowestTarget) {
+		return Result.bounded(count, lowestTarget, Rule.STATED_TABLE);
 	}
 
 	/**

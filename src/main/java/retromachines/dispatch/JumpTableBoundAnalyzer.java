@@ -1116,6 +1116,10 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 			searched = switchInstr == null ? null
 					: SearchLoopDispatch.cases(program, switchInstr, realCases);
 		}
+		// grm-oua7: a person counted the table. Only for a case list that has one case per word.
+		int stated = lowestMovingTableAddr == null || isCrossBank || trim != null ||
+			deduped != null ? 0
+					: PointerTableAnalyzer.statedCodeWords(program, lowestMovingTableAddr);
 		JumpTableBound.Result result;
 		if (guarded) {
 			long lowest = Long.MAX_VALUE;
@@ -1133,6 +1137,13 @@ public class JumpTableBoundAnalyzer extends AbstractAnalyzer {
 		}
 		else if (mixed) {
 			result = deduped;
+		}
+		else if (stated >= 2 && stated <= realCases.size()) {
+			long lowest = Long.MAX_VALUE;
+			for (Address a : realCases.subList(0, stated)) {
+				lowest = Math.min(lowest, a.getOffset());
+			}
+			result = JumpTableBound.boundByStatedTable(stated, lowest);
 		}
 		else {
 			result = JumpTableBound.bound(targets, loadTables, tableBlock);

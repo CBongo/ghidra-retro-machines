@@ -157,11 +157,13 @@ public final class BoardStateFields {
 	 * @param resolvedInitialState {@link #resolveInitialState}'s result against {@code boardMap}
 	 * @param gameDescriptor the compiled game descriptor ({@code .gmap} JSON)
 	 * @param gameDescriptorPath the game descriptor's path, for log messages
+	 * @param imageSize the size of the PRG image, which decides the banks there are: a value beyond
+	 *            them is wrapped if the board declares {@code banking.bank_wrap}, else refused
 	 * @return {@code resolvedInitialState} with the hint's fields applied, or unchanged when the
 	 *         game descriptor declares no {@code banking.initial_state} hint
 	 */
 	public static Long applyGameInitialStateHint(JsonObject boardMap, Long resolvedInitialState,
-			JsonObject gameDescriptor, String gameDescriptorPath, MessageLog log) {
+			JsonObject gameDescriptor, String gameDescriptorPath, long imageSize, MessageLog log) {
 		JsonObject gameBanking = gameDescriptor.getAsJsonObject("banking");
 		if (gameBanking == null || !gameBanking.has("initial_state")) {
 			return resolvedInitialState;
@@ -204,6 +206,18 @@ public final class BoardStateFields {
 					" bits; leaving the field at its previously resolved value");
 				continue;
 			}
+			Long bank = bankInImage(boardMap, field, value, imageSize);
+			if (bank == null) {
+				log.appendMsg(gameDescriptorPath + ": banking.initial_state '" + fieldName + ": " +
+					value + "' names no bank of the " + imageSize + "-byte PRG image; leaving " +
+					"the field at its previously resolved value");
+				continue;
+			}
+			if (bank != value) {
+				log.appendMsg(gameDescriptorPath + ": banking.initial_state '" + fieldName + ": " +
+					value + "' wraps to bank " + bank + " of this image");
+				value = bank;
+			}
 			if (exprFields.contains(fieldName)) {
 				log.appendMsg(gameDescriptorPath + ": banking.initial_state '" + fieldName +
 					"' overrides the value banking.initial_state_expr had set for it");
@@ -211,6 +225,58 @@ public final class BoardStateFields {
 			packed = field.pos().deposit(packed, value);
 		}
 		return packed;
+	}
+
+	/**
+	 * The bank that {@code value} in {@code field} selects in an image of {@code imageSize} bytes,
+	 * or null if there is none (bead grm-wygk). A value within the image, or in a field that no
+	 * window is placed by, is returned as it is. The others are wrapped as
+	 * {@code banking.bank_wrap} says, so that the loader finds the slice for the base space and the
+	 * analyzers, which wrap what the code writes, agree with it on which bank that is.
+	 */
+	private static Long bankInImage(JsonObject boardMap, FieldSpec field, long value,
+			long imageSize) {
+		WindowPlanner.LayoutPlan plan = WindowPlanner.planWindows(boardMap, new MessageLog(), "");
+		List<WindowPlanner.PlannedWindow> windows = new ArrayList<>(plan.invariant());
+		windows.addAll(plan.varying());
+		windows.removeIf(w -> w.expr() == null ||
+			!DescriptorExpressions.referencedFields(w.expr()).equals(Set.of(field.name())));
+		if (windows.isEmpty() ||
+			windows.stream().anyMatch(w -> isInImage(w, field, value, imageSize))) {
+			return value;
+		}
+		JsonObject banking = boardMap.getAsJsonObject("banking");
+		if (!banking.has("bank_wrap")) {
+			return null;
+		}
+		if (banking.getAsJsonPrimitive("bank_wrap").isNumber()) {
+			long bank = value & banking.get("bank_wrap").getAsLong();
+			return windows.stream().anyMatch(w -> isInImage(w, field, bank, imageSize)) ? bank : null;
+		}
+		if (Long.bitCount(imageSize) != 1) {
+			return null; // what the missing address lines do is not known; see BankWrap
+		}
+		for (long banks = 1; banks <= field.widthMask(); banks <<= 1) {
+			long bank = value & (banks - 1);
+			if (windows.stream().allMatch(w -> isInImage(w, field, bank, imageSize) &&
+				offsetOf(w, field, bank, imageSize) == offsetOf(w, field, value, imageSize) %
+					imageSize)) {
+				return bank;
+			}
+		}
+		return null;
+	}
+
+	private static long offsetOf(WindowPlanner.PlannedWindow window, FieldSpec field, long value,
+			long imageSize) {
+		return DescriptorExpressions.evalExpr(window.expr(), imageSize, window.length(),
+			Map.of(field.name(), value));
+	}
+
+	private static boolean isInImage(WindowPlanner.PlannedWindow window, FieldSpec field, long value,
+			long imageSize) {
+		long offset = offsetOf(window, field, value, imageSize);
+		return offset >= 0 && offset + window.length() <= imageSize;
 	}
 
 	/**

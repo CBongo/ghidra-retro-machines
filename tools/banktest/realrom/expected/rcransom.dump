@@ -42,15 +42,16 @@ REALROM block WC000 c000-dfff overlay=false
 REALROM block WE000 e000-ffff overlay=false
 REALROM count blocks.total 38
 REALROM count blocks.overlay 30
-REALROM count refs.intoOverlay.retargeted 58
-REALROM count refs.intoOverlay.intraOverlay 2739
-REALROM count instrs.inOverlay 13048
-REALROM count bankComments 90
+REALROM count refs.intoOverlay.retargeted 59
+REALROM count refs.intoOverlay.intraOverlay 2793
+REALROM count instrs.inOverlay 13429
+REALROM count bankComments 91
 REALROM count warnings 10
 REALROM count notes 20
 REALROM count symbols 108
 REALROM count jumptable.wordArrays 5
 REALROM count jumptable.planarArrays 1
+REALROM sample.bankcomment 8cb5 bank -> select=5,prg_mode=0,r6=4,r7=5 via FUN_fe74 [switch-value flow]
 REALROM sample.bankcomment 9c4d bank -> select=5,prg_mode=0,r6=2,r7=3 via FUN_fe74 [switch-value flow]
 REALROM sample.bankcomment b734 bank -> select=5,prg_mode=0,r6=4,r7=5 via FUN_fe74 [switch-value flow]
 REALROM sample.bankcomment b93c bank -> select=1,prg_mode=0,r6=12,r7=13 via FUN_WA000_B13__ba21 [switch-value flow]
@@ -199,7 +200,7 @@ REALROM sample.ref 8011 -> W8000_B12::8019 CONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> W8000_B4::9b53 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> WA000_B11::b8d2 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8012 -> WA000_B3::ae3f UNCONDITIONAL_JUMP primary=true
-REALROM sample.ref.truncated 25 of 2797
+REALROM sample.ref.truncated 25 of 2852
 REALROM sample.warn c2ac [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site
 REALROM sample.warn c418 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site
 REALROM sample.warn c452 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_fed1 whose bank argument could not be recovered at this call site

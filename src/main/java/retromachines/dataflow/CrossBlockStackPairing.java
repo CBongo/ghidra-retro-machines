@@ -54,6 +54,7 @@ import retromachines.banking.strategy.BankSwitchStrategy;
 import retromachines.flow.FlowEdges;
 import retromachines.banking.MechanismState;
 import retromachines.flow.MosOperands;
+import retromachines.flow.PushedReturnCall;
 /**
  * Cross-block PHA/PLA pairing: the bounded all-paths backward search that finds the push a
  * {@code PLA} pops when {@link StoredValueScanner}'s straight-line walk gives up, plus the
@@ -283,10 +284,12 @@ public final class CrossBlockStackPairing {
 	/**
 	 * Whether {@code instr}'s own (un-overridden) flow is a jump while its effective flow is a
 	 * call: a {@code JMP} re-typed by shared-return analysis (grm-hsv.13). Ghidra emits the
-	 * overridden p-code, so only the prototype's flow type can tell (grm-jjuc R3).
+	 * overridden p-code, so only the prototype's flow type can tell (grm-jjuc R3). A jump that
+	 * pushed its return address first is a real call (grm-oua7).
 	 */
 	private static boolean isJumpRetypedAsCall(Instruction instr) {
-		return instr.getPrototype().getFlowType(instr.getInstructionContext()).isJump();
+		return !PushedReturnCall.isMarked(instr) &&
+			instr.getPrototype().getFlowType(instr.getInstructionContext()).isJump();
 	}
 
 	/**

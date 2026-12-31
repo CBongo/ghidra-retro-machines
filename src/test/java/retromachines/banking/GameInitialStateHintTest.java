@@ -52,6 +52,27 @@ public class GameInitialStateHintTest {
 			}
 			""";
 
+	/** MMC5's shape: the same register at 16 and at 8 KiB, and a bank number wider than the image. */
+	private static final String MMC5_SHAPE = """
+			{
+			  "layouts": [
+			    { "when": { "mode": 2 }, "windows": [
+			      { "name": "W", "start": 32768, "end": 49151, "size": 16384,
+			        "maps": { "expr": "(bank >> 1) * 0x4000" } } ] },
+			    { "when": { "mode": 3 }, "windows": [
+			      { "name": "W", "start": 32768, "end": 40959, "size": 8192,
+			        "maps": { "expr": "bank * 0x2000" } } ] }
+			  ],
+			  "banking": {
+			    WRAP
+			    "initial_state": 3,
+			    "state": [ { "name": "mode", "bits": 2 }, { "name": "bank", "bits": 7 } ]
+			  }
+			}
+			""";
+
+	private static final long IMAGE_SIZE = 0x40000;
+
 	private static JsonObject json(String text) {
 		return JsonParser.parseString(text).getAsJsonObject();
 	}
@@ -66,7 +87,7 @@ public class GameInitialStateHintTest {
 		// select=1 (bits 0-2), r6=2 (bits 4-5) -> literal 9 = 0b01001 has select=1, prg_mode=1,
 		// r6=0. Hint sets prg_mode to 0: expect select and r6 untouched, prg_mode bit cleared.
 		Long result = BoardStateFields.applyGameInitialStateHint(json(MMC3_SHAPE), 9L,
-			gameDoc("{ \"prg_mode\": 0 }"), "games/test.gmap", log);
+			gameDoc("{ \"prg_mode\": 0 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertEquals(Long.valueOf(1), result); // 0b00001: select=1, prg_mode=0, r6=0
 	}
 
@@ -76,7 +97,7 @@ public class GameInitialStateHintTest {
 		// literal prg_mode is 1 (bit 3 of 9); hint sets it to... itself would be a no-op test,
 		// so flip it and confirm the packed result actually changed.
 		Long result = BoardStateFields.applyGameInitialStateHint(json(MMC3_SHAPE), 9L,
-			gameDoc("{ \"prg_mode\": 0 }"), "games/test.gmap", log);
+			gameDoc("{ \"prg_mode\": 0 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertEquals("hint must change the packed value away from the compiled literal",
 			Long.valueOf(1), result);
 	}
@@ -91,11 +112,40 @@ public class GameInitialStateHintTest {
 			"\"initial_state\": 9, \"initial_state_expr\": { \"r6\": \"image_size\" },");
 		long afterExpr = 9L | (3L << 4); // pretend the expr resolved r6 to 3
 		Long result = BoardStateFields.applyGameInitialStateHint(json(boardWithExpr), afterExpr,
-			gameDoc("{ \"r6\": 1 }"), "games/test.gmap", log);
+			gameDoc("{ \"r6\": 1 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertEquals(Long.valueOf(9L | (1L << 4)), result);
 		assertTrue("overriding an initial_state_expr field must be logged",
 			log.toString().contains("overrides"));
 		assertTrue(log.toString(), log.toString().contains("r6"));
+	}
+
+	/** Applies {@code bank: 126} on a board with {@code wrap}; returns the bank that results. */
+	private static long bankAfterHint(String wrap, long imageSize, MessageLog log) {
+		Long result = BoardStateFields.applyGameInitialStateHint(
+			json(MMC5_SHAPE.replace("WRAP", wrap)), 3L, gameDoc("{ \"bank\": 126 }"),
+			"games/test.gmap", imageSize, log);
+		assertEquals("the mode keeps its value", 3L, result & 3);
+		return result >> 2;
+	}
+
+	/** Bead grm-wygk: rtk2 writes bank 126 on a cartridge of 32 banks. */
+	@Test
+	public void bankBeyondTheImageWrapsAsTheBoardSays() {
+		MessageLog log = new MessageLog();
+		assertEquals(30, bankAfterHint("\"bank_wrap\": \"image\",", IMAGE_SIZE, log));
+		assertTrue(log.toString(), log.toString().contains("wraps to bank 30"));
+		assertEquals(14, bankAfterHint("\"bank_wrap\": 15,", IMAGE_SIZE, new MessageLog()));
+		assertEquals("the image has the bank", 126,
+			bankAfterHint("\"bank_wrap\": \"image\",", 0x100000, new MessageLog()));
+	}
+
+	@Test
+	public void bankBeyondTheImageIsRefusedWithoutAWrap() {
+		MessageLog log = new MessageLog();
+		assertEquals(0, bankAfterHint("", IMAGE_SIZE, log));
+		assertTrue(log.toString(), log.toString().contains("names no bank"));
+		assertEquals("no power of two", 0,
+			bankAfterHint("\"bank_wrap\": \"image\",", 0x60000, new MessageLog()));
 	}
 
 	@Test
@@ -103,7 +153,7 @@ public class GameInitialStateHintTest {
 		MessageLog log = new MessageLog();
 		JsonObject gameDoc = json("{ \"game\": { \"id\": \"x\" } }"); // no banking at all
 		assertEquals(Long.valueOf(9), BoardStateFields.applyGameInitialStateHint(
-			json(MMC3_SHAPE), 9L, gameDoc, "games/test.gmap", log));
+			json(MMC3_SHAPE), 9L, gameDoc, "games/test.gmap", IMAGE_SIZE, log));
 		assertEquals("", log.toString().trim());
 	}
 
@@ -113,7 +163,7 @@ public class GameInitialStateHintTest {
 	public void unknownFieldNameIsRefusedAndLogged() {
 		MessageLog log = new MessageLog();
 		Long result = BoardStateFields.applyGameInitialStateHint(json(MMC3_SHAPE), 9L,
-			gameDoc("{ \"nope\": 1 }"), "games/test.gmap", log);
+			gameDoc("{ \"nope\": 1 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertEquals("unknown field must leave the packed value untouched", Long.valueOf(9),
 			result);
 		assertTrue(log.toString(), log.toString().contains("nope"));
@@ -125,7 +175,7 @@ public class GameInitialStateHintTest {
 		MessageLog log = new MessageLog();
 		// prg_mode is 1 bit wide; 2 does not fit.
 		Long result = BoardStateFields.applyGameInitialStateHint(json(MMC3_SHAPE), 9L,
-			gameDoc("{ \"prg_mode\": 2 }"), "games/test.gmap", log);
+			gameDoc("{ \"prg_mode\": 2 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertEquals("out-of-range value must leave the field at its previously resolved value",
 			Long.valueOf(9), result);
 		assertTrue(log.toString(), log.toString().contains("does not fit"));
@@ -138,7 +188,7 @@ public class GameInitialStateHintTest {
 		// resolveInitialState returns null when the board descriptor has no banking.initial_state
 		// at all (e.g. NROM) -- nothing to fold a field value into.
 		Long result = BoardStateFields.applyGameInitialStateHint(json("{}"), null,
-			gameDoc("{ \"prg_mode\": 1 }"), "games/test.gmap", log);
+			gameDoc("{ \"prg_mode\": 1 }"), "games/test.gmap", IMAGE_SIZE, log);
 		assertNull(result);
 		assertTrue(log.toString(), log.toString().contains("no banking.initial_state"));
 	}
@@ -149,7 +199,7 @@ public class GameInitialStateHintTest {
 		JsonObject gameDoc =
 			json("{ \"banking\": { \"initial_state\": { \"prg_mode\": \"not-a-number\" } } }");
 		Long result = BoardStateFields.applyGameInitialStateHint(json(MMC3_SHAPE), 9L, gameDoc,
-			"games/test.gmap", log);
+			"games/test.gmap", IMAGE_SIZE, log);
 		assertEquals(Long.valueOf(9), result);
 		assertTrue(log.toString(), log.toString().contains("prg_mode"));
 	}

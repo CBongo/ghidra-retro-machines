@@ -139,6 +139,21 @@ public class PointerTableAnalyzer extends AbstractAnalyzer {
 		return out;
 	}
 
+	/**
+	 * The number of words in the table of code addresses that the game descriptor states at
+	 * {@code start}, or 0 if it states none there (bead grm-oua7).
+	 */
+	public static int statedCodeWords(Program program, Address start) {
+		for (DescriptorHints.PointerTable t : DescriptorHints.parsePointerTables(program,
+			new ArrayList<>())) {
+			if (t.stride() == 2 && t.width() == 2 && "code".equals(t.kind()) &&
+				start.equals(resolve(program, t.block(), t.start()))) {
+				return t.count();
+			}
+		}
+		return 0;
+	}
+
 	private void warnOnce(Set<String> reported, MessageLog log, String msg) {
 		if (reported.add(msg)) {
 			AnalyzerLog.warn(this, log, msg);

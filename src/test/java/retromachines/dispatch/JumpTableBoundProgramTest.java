@@ -240,6 +240,17 @@ public class JumpTableBoundProgramTest extends AbstractBundledLanguageTest {
 		return casesAfterBounding(program);
 	}
 
+	/** grm-oua7: the length that the game descriptor states for the table itself is taken as it is. */
+	@Test
+	public void statedTableHasItsStatedLength() throws Exception {
+		ProgramDB program = buildProgram(TABLE, false);
+		inTx(program, "state", () -> program.getOptions(Program.PROGRAM_INFO)
+				.setString(DescriptorHints.POINTER_TABLES_PROPERTY,
+					"{\"source\":\"t\",\"tables\":[{\"start\":" + TABLE + ",\"count\":5," +
+						"\"width\":2,\"kind\":\"code\"}]}"));
+		assertEquals(5, casesAfterBounding(program));
+	}
+
 	/** The same call says nothing when an overlay covers the table: it may land in another bank. */
 	@Test
 	public void callIntoABankedWindowDoesNotCutABaseSpaceTable() throws Exception {

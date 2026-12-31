@@ -368,6 +368,9 @@ final class PopReturnHelper {
 	}
 
 	private static Effect effect(Instruction instr) {
+		if (PushedReturnCall.isReturnPush(instr)) {
+			return Effect.OTHER;
+		}
 		switch (MosOperands.stackOp(instr)) {
 			case PUSH_A:
 				return Effect.PHA;

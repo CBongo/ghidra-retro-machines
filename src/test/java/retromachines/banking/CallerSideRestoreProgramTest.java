@@ -379,6 +379,30 @@ public class CallerSideRestoreProgramTest extends AbstractProgramTest {
 	}
 
 	/**
+	 * C (indexed, bead grm-mej.38). rtk2 {@code fece} reads its shadow by {@code LDA $070C,X} with
+	 * a known X. That names one cell as well as a plain address does; with an unknown X it does not.
+	 */
+	@Test
+	public void indexedReadBackIsRecognizedWhenTheIndexIsKnown() throws Exception {
+		MirrorAwareStrategy strategy =
+			new MirrorAwareStrategy(singleMirror("0x29", BankMirrors.Kind.WRITE_THROUGH));
+		HelperModel helper = mirrorHelper(strategy);
+		StateOracle oracle = a -> BankState.unknown();
+		put("0x9000", "60"); // RTS (work)
+		put("0x9100", "8d 00 e0"); // STA $E000  -- single-instruction helper
+		// LDX #2 (or LDX $40) / LDA $0027,X / PHA / JSR work / PLA / JSR helper / RTS
+		String rest = "bd 27 00 48 20 00 90 68 20 00 91 60";
+		put("0x8000", "a2 02 " + rest);
+		put("0x8100", "a6 40 " + rest);
+
+		StoredValueScanner.ReadBack readBack = recoverWithOracle(helper, "0x800a", oracle).readBack();
+		assertNotNull(readBack);
+		assertEquals(addr("0x29"), readBack.cell());
+		assertEquals(addr("0x8002"), readBack.readAt());
+		assertNull(recoverWithOracle(helper, "0x810a", oracle).readBack());
+	}
+
+	/**
 	 * C (variant). The same shape, but with {@code callerSideHooks} answering
 	 * {@link #mirrorAnswersUnknown} rather than declining outright with {@code null} -- an "I know
 	 * this is a mirror but have nothing to say" answer. {@code stopped()} discards a

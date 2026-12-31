@@ -55,6 +55,7 @@ import retromachines.flow.FlowEdges;
 import retromachines.banking.MechanismPlacement;
 import retromachines.banking.MechanismState;
 import retromachines.flow.MosOperands;
+import retromachines.flow.PushedReturnCall;
 import retromachines.banking.SaveRestoreTrampolines;
 /**
  * Per-call-site helper <em>argument recovery</em>: what value a caller actually passed a
@@ -2969,7 +2970,7 @@ public final class HelperArgumentRecovery {
 		Register wanted = stackPointer.getBaseRegister();
 		for (Object o : instr.getResultObjects()) {
 			if (o instanceof Register r && wanted.equals(r.getBaseRegister())) {
-				return true;
+				return !PushedReturnCall.isReturnPush(instr); // a part of a balanced call
 			}
 		}
 		return false;

@@ -209,10 +209,27 @@ public final class MosOperands {
 		return null;
 	}
 
-	/** Net stack-pointer change in bytes (0 when it is not a constant). */
+	/**
+	 * Net stack-pointer change in bytes (0 when it is not a constant). A push of the return address
+	 * of a call made by hand counts as a part of that call, which is balanced like a {@code JSR}
+	 * (grm-oua7).
+	 */
 	private static int stackDelta(Instruction instr) {
+		int delta = rawStackDelta(instr);
+		return delta == -1 && PushedReturnCall.isReturnPush(instr) ? 0 : delta;
+	}
+
+	/** The change of the stack pointer by {@code instr} itself; see {@link #stackDelta}. */
+	static int rawStackDelta(Instruction instr) {
 		return PcodeShapes.netStackDelta(instr, CpuRegs.of(instr.getProgram().getLanguage()))
 			.orElse(0);
+	}
+
+	/** Whether {@code instr} itself is {@code PHA}, whatever it pushes A for. */
+	static boolean pushesA(Instruction instr) {
+		Register acc = regOf(instr, 'A');
+		return rawStackDelta(instr) == -1 && acc != null &&
+			acc.equals(PcodeShapes.pushedRegister(instr));
 	}
 
 	/** Whether {@code instr} sets {@code reg} to {@code reg + k} ({@code INX} = +1, {@code DEY} = -1). */

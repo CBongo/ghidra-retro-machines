@@ -27,7 +27,8 @@ game:
   provenance: "static analysis of the pinned rtk2 real-ROM row by an agent, 2026-12-28, bead grm-n646"
 
 # The game sets its banks once, at $F55F: mode 3 is the power-on value and $5100 is never written,
-# $5116 gets $FE (bank 30 of 32) at $F569. The helper $F99E can write $5116 only with X = 3, and every caller with a
+# $5116 gets $FE at $F569: bank 126, which wraps to 30 on this cartridge of 32 banks (bead grm-wygk).
+# The helper $F99E can write $5116 only with X = 3, and every caller with a
 # constant X passes 1 or 2. The code at $C000-$DFFF is therefore always bank 30, and the loader puts
 # that bank in the base space (bead grm-m36q.6).
 #
@@ -38,7 +39,7 @@ game:
 #
 # $5117 is never written: only X = 4 would reach it, and $F99E itself runs from its window.
 banking:
-  initial_state: { prg_mode: 3, bank_5116: 30 }
+  initial_state: { prg_mode: 3, bank_5116: 126 }
   fixed_after_init: [prg_mode, bank_5116, bank_5117]
 
 pointer_tables:

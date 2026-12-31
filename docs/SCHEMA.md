@@ -1121,6 +1121,9 @@ banking:
   (bead `grm-y0ml`) the board descriptor performs. An unknown field name or an
   out-of-range value is logged and that one field is left at its previously resolved
   value -- never thrown, never guessed.
+  A bank may be given as the game writes it: one beyond the end of the image is wrapped the
+  way the board's `banking.bank_wrap` says, and the log names the bank it became. On a board
+  that states no wrap, such a bank is refused like any other bad value (bead `grm-wygk`).
 
 **This hint kind is consumed by the LOADER, at import, not by an analyzer** -- a
 deliberate, narrow exception to this tier's general preference (see
@@ -1603,6 +1606,8 @@ creates a function there unless one exists. The hint wins over existing instruct
 bytes (cleared, logged). An unresolvable block or unmapped target is logged once and skipped.
 A stated target also ends any other jump table that would run over it (`JumpTableBoundAnalyzer`, `grm-n646`),
 under a banked window too, because the hint names the target's space.
+The stated `count` is also the length of the switch that reads the table: Ghidra often reads such a table to
+its limit of 128 entries, and the rest is garbage (`grm-oua7`).
 `ExportGameDescriptor.java` carries the key verbatim, provenance included (`grm-hb6.34`).
 
 ### `interpreters` (bead `grm-m36q.1`)

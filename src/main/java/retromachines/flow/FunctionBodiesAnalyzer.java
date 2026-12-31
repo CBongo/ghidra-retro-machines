@@ -178,7 +178,8 @@ public class FunctionBodiesAnalyzer extends AbstractAnalyzer {
 		return free;
 	}
 
-	private static boolean isCalled(Program program, Address at) {
+	/** Whether some code calls {@code at}. */
+	static boolean isCalled(Program program, Address at) {
 		for (Reference r : program.getReferenceManager().getReferencesTo(at)) {
 			if (r.getReferenceType().isCall()) {
 				return true;

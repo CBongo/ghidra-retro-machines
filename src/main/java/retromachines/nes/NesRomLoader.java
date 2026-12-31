@@ -965,7 +965,7 @@ public class NesRomLoader extends AbstractProgramWrapperLoader {
 			Integer hintedMode = BoardStateFields.gameHintedLayoutMode(map, initialState,
 				gameDescriptor.doc());
 			initialState = BoardStateFields.applyGameInitialStateHint(map, initialState,
-				gameDescriptor.doc(), gameDescriptor.gmapPath(), log);
+				gameDescriptor.doc(), gameDescriptor.gmapPath(), header.prgSize(), log);
 			if (hintedMode != null) {
 				if (liveMode != null && !liveMode.equals(hintedMode)) {
 					log.appendMsg(gameDescriptor.gmapPath() + ": layout mode " + hintedMode +

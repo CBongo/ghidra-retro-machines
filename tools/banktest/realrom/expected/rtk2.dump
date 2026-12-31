@@ -146,7 +146,7 @@ REALROM count refs.intoOverlay.intraOverlay 324
 REALROM count instrs.inOverlay 2561
 REALROM count bankComments 12
 REALROM count warnings 5
-REALROM count notes 15
+REALROM count notes 18
 REALROM count symbols 24
 REALROM count jumptable.wordArrays 1
 REALROM count jumptable.planarArrays 0
@@ -324,7 +324,7 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 59390 3ce0e1d7906836f44f2593fa03b99a4fa17363aa2f001915e2aea16676b5a07f
+REALROM hash.bytecode 59388 7783cf87fee83ee0b81cc551a278f2d752845fa781ac0b3f7a4c9a82d0f7d19d
 REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
 REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1
@@ -575,7 +575,7 @@ REALROM sample.bytecode 8056 load_0b[1] load_0b; $08 = word[$04 - 2]
 REALROM sample.bytecode 8056 push_b3[1] push_b3; push $08
 REALROM sample.bytecode 8056 shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
 REALROM sample.bytecode 8057 add_8f[2] add_8f 15; $08 += 0x15
-REALROM sample.bytecode.truncated 250 of 59390
+REALROM sample.bytecode.truncated 250 of 59388
 REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B17::8945 UNCONDITIONAL_JUMP primary=true
@@ -604,11 +604,13 @@ REALROM sample.ref 80a6 -> W8000_B28::80eb CONDITIONAL_JUMP primary=true
 REALROM sample.ref.truncated 25 of 333
 REALROM sample.warn f525 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f55f, which this analyzer models with no argument register, so no caller argument was sought at this call site; its effect is not resolved here
 REALROM sample.warn fa75 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
+REALROM sample.warn fa94 [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn faae [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.warn fb6e [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
-REALROM sample.warn ff5d [NesBankingAnalyzer] Bank state becomes unknown here: call to bank-switch helper FUN_f99e whose bank argument could not be recovered at this call site
 REALROM sample.note e38b [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000c (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note e3b7 [CopyLoopAnalyzer] copy-shaped loop RAM:0080 -> RAM:0006 (9 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note e3f4 [CopyLoopAnalyzer] copy-shaped loop RAM:0006 -> RAM:0080 (9 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
+REALROM sample.note e40c [CopyLoopAnalyzer] copy-shaped loop RAM:000c -> RAM:0000 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note e4dd [CopyLoopAnalyzer] copy-shaped loop RAM:0000 -> RAM:000c (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note ec35 [CopyLoopAnalyzer] copy-shaped loop RAM:000c -> RAM:0000 (8 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
 REALROM sample.note f040 [CopyLoopAnalyzer] copy-shaped loop RAM:0010 -> RAM:0008 (4 bytes) recognized but NOT materialized: nothing jumps into the destination and the payload does not decode as a subroutine, so there is no evidence it holds code. If it does, materialize it with the Run From Elsewhere Transfer script or a descriptor copied_from hint.
@@ -622,10 +624,11 @@ REALROM sample.note f3b8 [CopyLoopAnalyzer] copy-shaped loop RAM:0002 -> RAM:000
 REALROM sample.note fe3e [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fdda from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across control flow fddd..fe3b -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.note feb8 [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fea7 from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at feaf -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.note febe [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fe9c from write-through bank shadow 070d -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across the call at fea4 -- the save/restore idiom. The bank after this call is whatever 070d held at that read, not a fresh value this analyzer failed to pin down. That read sits at the ENTRY of FUN_fe9c (nothing switches between its entry and the read), so it is the shadow as the caller left it: each of its call sites' own bank, which those sites already track -- the call passes it through unchanged. A property of the game, not a gap in analysis.
+REALROM sample.note ff5d [NesBankingAnalyzer] Bank value is RESTORED here, not resolved: this call re-commits the bank READ BACK at fece from write-through bank shadow 070e -- a RAM cell the switch code keeps in step with every bank it commits, so the byte read is the last bank committed through it, carried on the stack across control flow fed1..ff5a -- the save/restore idiom. The bank after this call is whatever 070e held at that read, not a fresh value this analyzer failed to pin down. A property of the game, not a gap in analysis.
 REALROM sample.symbol 6000 case_0 USER_DEFINED primary=true
 REALROM sample.symbol 8000 case_1 USER_DEFINED primary=false
 REALROM sample.symbol a000 case_2 USER_DEFINED primary=false
-REALROM sample.symbol c000 case_3 USER_DEFINED primary=true
+REALROM sample.symbol c000 case_3 USER_DEFINED primary=false
 REALROM sample.symbol e000 case_4 USER_DEFINED primary=false
 REALROM sample.symbol f500 RESET IMPORTED primary=true
 REALROM sample.symbol f671 NMI IMPORTED primary=true

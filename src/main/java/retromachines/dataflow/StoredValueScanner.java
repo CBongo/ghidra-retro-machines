@@ -1114,7 +1114,7 @@ public final class StoredValueScanner {
 					// grm-mej.8: a read-back of a live-bank mirror stays a read-back when the strategy
 					// can ALSO partly evaluate it (see restoredKeepingValue). Same shape test as the
 					// mirror branch below; only the reason and the ReadBack change, never the value.
-					if (aAcc == 0xFF && oAcc == 0x00 && MosOperands.plainAbsoluteTarget(prev) != null &&
+					if (aAcc == 0xFF && oAcc == 0x00 && readsOneCell(prev, target) &&
 						hooks.isLiveBankMirror(target)) {
 						Scan restored = restoredKeepingValue(aAcc, oAcc, mask, base,
 							new ReadBack(target, prev.getMinAddress(), carriedAcross,
@@ -1175,14 +1175,14 @@ public final class StoredValueScanner {
 				// live at that read, not an argument we failed to pin down (bead grm-yflf):
 				// megaman2's `LDA $29 / PHA / JSR c96b / PLA / JSR c000` re-commits whatever the
 				// write-through shadow held before the inner call. Classified on the read's
-				// SHAPE -- fixed non-indexed address, identity accumulators (the stored byte IS
+				// SHAPE -- one proven address, identity accumulators (the stored byte IS
 				// the read byte) -- independently of whether the strategy would resolve its
 				// value: a mirror the hook answers null for (stale, or a kind it refuses) is
 				// still a mirror, and Hooks.isLiveBankMirror is the kind query that says so.
 				// The value stays whatever the hook said (unknown when it declined), so the
 				// deposit is unchanged; only the reason and the ReadBack differ.
 				boolean readBack = aAcc == 0xFF && oAcc == 0x00 &&
-					MosOperands.plainAbsoluteTarget(prev) != null && hooks.isLiveBankMirror(target);
+					readsOneCell(prev, target) && hooks.isLiveBankMirror(target);
 				if (mirrored != null || readBack) {
 					if (readBack && mirrored != null) {
 						// grm-mej.8: a partly known mirror value keeps its read-back too.
@@ -2898,5 +2898,15 @@ public final class StoredValueScanner {
 		catch (MemoryAccessException e) {
 			return false;
 		}
+	}
+
+	/**
+	 * Whether {@code load} reads {@code target} and nothing else: a plain absolute load, or an
+	 * absolute-indexed one whose index is proven, which is what a known {@code target} means (bead
+	 * grm-mej.38: rtk2 fece saves its bank shadow by {@code LDA $070C,X} with X = 2).
+	 */
+	private static boolean readsOneCell(Instruction load, Address target) {
+		return MosOperands.plainAbsoluteTarget(load) != null ||
+			(target != null && isAbsoluteIndexed(load));
 	}
 }
