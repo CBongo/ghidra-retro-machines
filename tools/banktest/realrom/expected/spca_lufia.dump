@@ -14,8 +14,8 @@ REALROM spca computed 19da jump JMP n=11 19fd 1a01 1a09 1a16 1a23 1a3e 1a56 1abd
 REALROM spca computed 1ba8 jump JMP n=24 1be6 1bee 1bf8 1c02 1c12 1c24 1c27 1c2a 1c2d 1c30 1c33 1c36 1c48 1c62 1c7a 1c8c 1c96 1ca0 1cb3 1cb6 1ccb 1cd5 1cea 1cf7
 REALROM spca computed 21ab jump JMP n=7 21ce 21d1 21de 21f4 2201 221e 2243
 REALROM spca retTrick sites=0
-REALROM spca interpreter 19da bytecode interpreter: table 19dd, stream pointer $220 indexed (copied to $08), 16 opcodes (grm-ljnv)
-REALROM spca interpreter 1ba8 bytecode interpreter: table 1bb6, stream pointer $08, 24 opcodes (grm-ljnv)
-REALROM spca interpreter 21ab bytecode interpreter: table 21ae, stream pointer $340 indexed (copied to $14), 16 opcodes (grm-ljnv)
+REALROM spca interpreter 19da bytecode interpreter: table 19dd, stream pointer $220 indexed (copied to $08), 16 opcodes; for sound: runs on the sound processor (grm-ljnv)
+REALROM spca interpreter 1ba8 bytecode interpreter: table 1bb6, stream pointer $08, 24 opcodes; for sound: runs on the sound processor (grm-ljnv)
+REALROM spca interpreter 21ab bytecode interpreter: table 21ae, stream pointer $340 indexed (copied to $14), 16 opcodes; for sound: runs on the sound processor (grm-ljnv)
 REALROM spca interpreter handlers=42 partial=39
 === REALROM END ===

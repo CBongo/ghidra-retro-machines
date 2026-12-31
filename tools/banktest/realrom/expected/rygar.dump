@@ -32,7 +32,7 @@ REALROM sample.bankcomment c1d6 bank -> 4 (bank=4) via FUN_c0ec
 REALROM sample.bankcomment c34c bank -> 6 (bank=6) via FUN_c0ec
 REALROM sample.bankcomment c415 bank -> 4 (bank=4) via FUN_c0ec
 REALROM sample.bankcomment c53e bank -> 6 (bank=6) via FUN_c0ec
-REALROM sample.interpreter e243 bytecode interpreter: table e246, stream pointer ($00)+0 (copied to $04), 10 slots; goto: 02 03 (grm-ljnv)
+REALROM sample.interpreter e243 bytecode interpreter: table e246, stream pointer ($00)+0 (copied to $04), 10 slots; goto: 02 03; for sound: writes $4001 (grm-ljnv)
 REALROM sample.opcode e25a slot 00 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.opcode e275 slot 01 of table e246: 2 bytes; operands +1 byte not worked out: writes memory at an address not worked out (grm-m36q.1)
 REALROM sample.opcode e289 slot 02 of table e246: reads 3 bytes; operands +1 stream address, +2 byte; goto does: goto arg1_2 (grm-m36q.1)

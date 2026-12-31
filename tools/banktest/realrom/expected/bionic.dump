@@ -108,7 +108,7 @@ REALROM sample.bankcomment eafb bank -> mirroring=0,prg_mode=3,prg_bank=10 via F
 REALROM sample.bankcomment eb03 bank -> mirroring=0,prg_mode=3,prg_bank=14 via FUN_dcbe [switch-value flow]
 REALROM sample.bankcomment fa0f bank -> mirroring=0,prg_mode=3,prg_bank=3 via FUN_dcaa [switch-value flow]
 REALROM sample.bankcomment ffe1 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
-REALROM sample.interpreter 856a bytecode interpreter: table W8000_B12::85c5, stream pointer $10, 7 opcodes; goto: 04 (grm-ljnv); bytecode interpreter: table W8000_B12::87c3, stream pointer ($0c)+0 (copied to $14), 10 opcodes; goto: 04 (grm-ljnv)
+REALROM sample.interpreter 856a bytecode interpreter: table W8000_B12::85c5, stream pointer $10, 7 opcodes; goto: 04; for sound: writes $4000, $4001, SND_CHN (grm-ljnv); bytecode interpreter: table W8000_B12::87c3, stream pointer ($0c)+0 (copied to $14), 10 opcodes; goto: 04; for sound: writes $4000, $4001, SND_CHN (grm-ljnv)
 REALROM sample.opcode 85d3 opcode 00 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: $12 = arg1 (grm-m36q.1)
 REALROM sample.opcode 85db opcode 01 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: byte[$0c + 0x10] = arg1 (grm-m36q.1)
 REALROM sample.opcode 85e5 opcode 02 of table W8000_B12::85c5: 2 bytes; operands +1 byte does: clear bits 6-7 of byte[$0c + 0x13], then byte[$0c + 0x13] |= arg1 (grm-m36q.1)

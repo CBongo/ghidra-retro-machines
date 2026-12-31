@@ -13,6 +13,6 @@ REALROM spca retTrick 05c0 PUSH n=52 0fd3 11af 11b8 11d0 11d3 11e4 1205 1212 123
 REALROM spca retTrick 0a12 RET n=6 0a1b 0a1e 0a23 0a26 0b3d 0fd3
 REALROM spca retTrick 0c69 RET n=15 0c6a 0ce5 0d09 0d35 0d61 0d6f 0dc3 0dca 0e38 0f83 0f9c 0fa3 0fd3 0fe8 1002
 REALROM spca retTrick 0e65 PUSH n=5 0e76 0eb2 0ee6 0f13 0f31
-REALROM spca interpreter 05c0 bytecode interpreter: table 1881, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fc (grm-ljnv)
+REALROM spca interpreter 05c0 bytecode interpreter: table 1881, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fc; for sound: runs on the sound processor (grm-ljnv)
 REALROM spca interpreter handlers=52 partial=20
 === REALROM END ===

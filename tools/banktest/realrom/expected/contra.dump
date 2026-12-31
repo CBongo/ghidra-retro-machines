@@ -47,7 +47,7 @@ REALROM sample.bankcomment c22d bank -> 5 (bank=5) via FUN_c139
 REALROM sample.bankcomment c235 bank -> 3 (bank=3) via FUN_c139
 REALROM sample.bankcomment ce58 bank -> 2 (bank=2) via FUN_c139
 REALROM sample.bankcomment e16f bank -> 2 (bank=2) via FUN_c139
-REALROM sample.interpreter 8285 bytecode interpreter: table PRG_LO_B1::86cd, stream pointer $e0, 4 slots; goto: 03 (grm-ljnv)
+REALROM sample.interpreter 8285 bytecode interpreter: table PRG_LO_B1::86cd, stream pointer $e0, 4 slots; goto: 03; for sound: writes $4000, $4001, $4002 and 4 more (grm-ljnv)
 REALROM sample.opcode 84a2 slot 03 of table PRG_LO_B1::86cd: 4 bytes; operands +1 stream address, +2 stream address, +3 stream address; goto, save pointer, load pointer not worked out: never ran 879b, c13f, c142, c145 and 80 more (grm-m36q.1)
 REALROM sample.opcode 8500 slot 00 of table PRG_LO_B1::86cd: probably 1 byte; save pointer not worked out: never ran 879b, c13f, c142, c145 and 23 more (grm-m36q.1)
 REALROM sample.opcode 8522 slot 01 of table PRG_LO_B1::86cd: variable length [2, 4] not worked out: never ran 879b, c13f, c142, c145 and 112 more (grm-m36q.1)

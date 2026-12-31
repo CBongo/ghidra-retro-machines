@@ -206,7 +206,7 @@ REALROM sample.bankcomment fd42 bank -> 3 (bank=3) via FUN_PRG_ALL_B2__fc3f
 REALROM sample.bankcomment fd42 bank -> 3 (bank=3) via FUN_fc3f
 REALROM sample.bankcomment fd47 bank -> 0 (bank=0) via FUN_PRG_ALL_B2__fc2a
 REALROM sample.bankcomment fd47 bank -> 2 (bank=2) via FUN_PRG_ALL_B3__fc2a
-REALROM sample.interpreter ca51 bytecode interpreter: table PRG_ALL_B2::cab4, stream pointer $7e1 indexed (copied to $28), 12 slots; goto: 05 0b (grm-ljnv)
+REALROM sample.interpreter ca51 bytecode interpreter: table PRG_ALL_B2::cab4, stream pointer $7e1 indexed (copied to $28), 12 slots; goto: 05 0b; for sound: writes $4011 (grm-ljnv)
 REALROM sample.opcode cacc slot 00 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x780] = arg1 (grm-m36q.1)
 REALROM sample.opcode cad3 slot 01 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x781] = arg1 (grm-m36q.1)
 REALROM sample.opcode cada slot 02 of table PRG_ALL_B2::cab4: 2 bytes; operands +1 byte does: byte[X + 0x7c2] = arg1 (grm-m36q.1)

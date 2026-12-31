@@ -114,6 +114,11 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				String said = meanings.stack() == null ? text
 						: text.replace(LAST, "; stack pointer " + names.cell(meanings.stack().n(),
 							meanings.words().contains(meanings.stack().n()) ? 2 : 1) + LAST);
+				String purpose = InterpreterPurpose.of(program, i, meanings.stack() != null,
+					TRACE.contains(i.jump()), monitor);
+				if (purpose != null) {
+					said = said.replace(LAST, "; for " + purpose + LAST);
+				}
 				BytecodeStreamWriter.refresh(program, i.jump(), CommentType.PRE, said,
 					text.substring(0, text.indexOf(", stream pointer")));
 				BytecodeStreams streams = new BytecodeStreams(program, i, monitor);

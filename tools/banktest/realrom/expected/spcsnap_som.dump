@@ -18,6 +18,6 @@ REALROM seed SPC_ENTRY 028e fn=true op=DBNZ
 REALROM count instructions 2221
 REALROM count functions 30
 REALROM count bookmarks.error 0
-REALROM interpreter 0559 bytecode interpreter: table 1428, stream pointer $0c indexed, 46 opcodes; goto: f9 fa fb (grm-ljnv)
+REALROM interpreter 0559 bytecode interpreter: table 1428, stream pointer $0c indexed, 46 opcodes; goto: f9 fa fb; for sound: runs on the sound processor (grm-ljnv)
 REALROM interpreter handlers=44 partial=13
 === REALROM END ===

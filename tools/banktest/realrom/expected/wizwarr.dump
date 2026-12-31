@@ -100,7 +100,7 @@ REALROM sample.bankcomment ff8d bank -> 0 (bank=0)
 REALROM sample.bankcomment ff9e bank -> 0 (bank=0)
 REALROM sample.bankcomment ffb9 bank -> 0 (bank=0)
 REALROM sample.bankcomment ffbc bank -> 0 (bank=0) via FUN_804d
-REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $782 indexed (copied to $c1) plus $7a3 indexed, 11 opcodes; goto: 01 05 (grm-ljnv)
+REALROM sample.interpreter eeeb bytecode interpreter: table eeee, stream pointer $782 indexed (copied to $c1) plus $7a3 indexed, 11 opcodes; goto: 01 05; for sound: writes $4000, $4001, $4002 and 1 more (grm-ljnv)
 REALROM sample.opcode ef04 opcode 00 of table eeee: unknown length not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out; changes $59a in a way not worked out (grm-m36q.1)
 REALROM sample.opcode ef27 opcode 02 of table eeee: 1 byte does: clear bit 0 of byte[X + 0x780] (grm-m36q.1)
 REALROM sample.opcode ef33 opcode 03 of table eeee: probably 1 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out; changes $59a in a way not worked out (grm-m36q.1)

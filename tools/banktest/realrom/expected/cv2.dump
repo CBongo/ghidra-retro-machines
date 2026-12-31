@@ -69,7 +69,7 @@ REALROM sample.bankcomment ea4d bank -> mirroring=0,prg_mode=3,prg_bank=2 via FU
 REALROM sample.bankcomment ea66 bank -> mirroring=0,prg_mode=3,prg_bank=4 via FUN_c183 [switch-value flow]
 REALROM sample.bankcomment ec70 bank -> mirroring=0,prg_mode=3,prg_bank=1 via FUN_c183 [switch-value flow]
 REALROM sample.bankcomment ffd2 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
-REALROM sample.interpreter 9e9d bytecode interpreter: table 9760, stream pointer $a1, 5 opcodes; goto: fd fe (grm-ljnv)
+REALROM sample.interpreter 9e9d bytecode interpreter: table 9760, stream pointer $a1, 5 opcodes; goto: fd fe; for sound: writes $4000, $4001, $4002 and 7 more (grm-ljnv)
 REALROM sample.opcode 976a opcode fb and 1 more of table 9760: 1 byte; save pointer, load pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
 REALROM sample.opcode 977b opcode fd of table 9760: reads 3 bytes; operands +1 stream address, +2 stream address; goto, save pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)
 REALROM sample.opcode 978d opcode fe of table 9760: 2 bytes; operands +1 byte; goto, save pointer, load pointer not worked out: writes memory at an address not worked out; goes on at an address not worked out (grm-m36q.1)

@@ -73,7 +73,7 @@ REALROM sample.bankcomment f9c7 bank -> 3 (bank=3) via FUN_c34c
 REALROM sample.bankcomment ff92 bank -> 6 (bank=6) via FUN_c34c
 REALROM sample.bankcomment ff9e bank -> 6 (bank=6) via FUN_c34c
 REALROM sample.bankcomment ffaa bank -> 3 (bank=3) via FUN_c34c
-REALROM sample.interpreter 956a bytecode interpreter: table PRG_LO_B5::95c5, stream pointer $ea, 7 opcodes; goto: 04 (grm-ljnv); bytecode interpreter: table PRG_LO_B5::97c3, stream pointer ($e6)+0 (copied to $ee), 10 opcodes; goto: 04 (grm-ljnv)
+REALROM sample.interpreter 956a bytecode interpreter: table PRG_LO_B5::95c5, stream pointer $ea, 7 opcodes; goto: 04; for sound: writes $4000, $4001, SND_CHN (grm-ljnv); bytecode interpreter: table PRG_LO_B5::97c3, stream pointer ($e6)+0 (copied to $ee), 10 opcodes; goto: 04; for sound: writes $4000, $4001, SND_CHN (grm-ljnv)
 REALROM sample.opcode 95d3 opcode 00 of table PRG_LO_B5::95c5: 2 bytes; operands +1 byte does: $ec = arg1 (grm-m36q.1)
 REALROM sample.opcode 95db opcode 01 of table PRG_LO_B5::95c5: 2 bytes; operands +1 byte does: byte[$e6 + 0x10] = arg1 (grm-m36q.1)
 REALROM sample.opcode 95e5 opcode 02 of table PRG_LO_B5::95c5: 2 bytes; operands +1 byte does: clear bits 6-7 of byte[$e6 + 0x13], then byte[$e6 + 0x13] |= arg1 (grm-m36q.1)

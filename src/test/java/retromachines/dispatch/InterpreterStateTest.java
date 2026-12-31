@@ -32,9 +32,11 @@ import ghidra.program.model.data.Structure;
 import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.util.NumericUtilities;
 import ghidra.util.task.TaskMonitor;
 
 import retromachines.descriptor.DescriptorHints;
+import retromachines.nes.NesRomLoader;
 import retromachines.support.AbstractBundledLanguageTest;
 
 /**
@@ -159,6 +161,7 @@ public class InterpreterStateTest extends AbstractBundledLanguageTest {
 		analyze("");
 		String text = InterpreterDocument.of(program, null, false, TaskMonitor.DUMMY);
 		assertContains(text, "\n## music\n");
+		assertContains(text, "- **What it is for**: _(not known: fill in)_.");
 		assertContains(text, "| `00` | tempo | 2 |  | `8400` | `voice.tempo = tempo` |");
 		assertContains(text, "| `03` | (store) | 1 |  | `8460` | `byte[$ec + 7] = voice.tempo` |");
 		assertContains(text, "There are 3 voices. Each has a block of `0x10` bytes");
@@ -186,6 +189,44 @@ public class InterpreterStateTest extends AbstractBundledLanguageTest {
 		assertNull(InterpreterDocument.of(program, null, false, TaskMonitor.DUMMY));
 		assertContains(InterpreterDocument.of(program, at(0x810e), false, TaskMonitor.DUMMY),
 			"does not take this for an interpreter");
+	}
+
+	/** What the interpreter is for when the handler of opcode 2 is {@code code}. */
+	private String purposeWith(String code) throws Exception {
+		inTx(program, "handler", () -> {
+			program.setExecutableFormat(NesRomLoader.NAME);
+			program.getListing().clearCodeUnits(at(0x8440), at(0x844f), false);
+			program.getMemory().setBytes(at(0x8440), NumericUtilities
+					.convertStringToBytes(code.replace(" ", "")));
+			new DisassembleCommand(at(0x8440), null, true).applyTo(program);
+		});
+		return InterpreterPurpose.of(program,
+			InterpreterDetector.find(program, TaskMonitor.DUMMY).get(0), false, false,
+			TaskMonitor.DUMMY);
+	}
+
+	/** grm-m36q.24: the registers that the handlers write tell what it is for. */
+	@Test
+	public void aSoundDriverWritesTheChannels() throws Exception {
+		assertEquals("sound: writes $4000, $4015", purposeWith("8d 00 40 8d 15 40 60"));
+	}
+
+	/** grm-m36q.24, Dragon Ball Z II: a script that switches the sound off is no sound driver. */
+	@Test
+	public void theChannelSwitchAloneSaysNothing() throws Exception {
+		assertNull(purposeWith("8d 15 40 60"));
+	}
+
+	/** grm-m36q.24, River City Ransom c854. */
+	@Test
+	public void aPictureScriptWritesThePictureChip() throws Exception {
+		assertEquals("picture: writes $2006, $2007", purposeWith("8d 06 20 8d 07 20 60"));
+	}
+
+	/** grm-m36q.24: turning the picture off, or reading a register, says nothing. */
+	@Test
+	public void theControlRegistersAndReadsSayNothing() throws Exception {
+		assertNull(purposeWith("8d 01 20 ad 00 40 60"));
 	}
 
 	private static void assertContains(String text, String part) {

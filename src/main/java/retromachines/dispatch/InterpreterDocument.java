@@ -245,8 +245,13 @@ public final class InterpreterDocument {
 			}
 		}
 
-		private void howItWorks() {
+		private void howItWorks() throws CancelledException {
 			line("### How it works");
+			String purpose =
+				InterpreterPurpose.of(program, i, meanings.stack() != null, false, monitor);
+			out.append("- **What it is for**: ")
+					.append(purpose == null ? BLANK : purpose)
+					.append(".\n");
 			out.append("- **Position in the stream**: ")
 					.append(code(i.stream().describe()))
 					.append(".\n");

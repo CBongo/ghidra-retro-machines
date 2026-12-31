@@ -30,7 +30,7 @@ REALROM sample.bankcomment a128 bank -> mirroring=0,prg_mode=0,prg_bank=0 via FU
 REALROM sample.bankcomment a130 bank -> mirroring=1,prg_mode=0,prg_bank=0 via FUN_ff89 [switch-value flow]
 REALROM sample.bankcomment ff85 bank -> mirroring=0,prg_mode=3,prg_bank=0 [switch-value flow]
 REALROM sample.bankcomment ffea bank -> mirroring=0,prg_mode=3,prg_bank=0 via FUN_ff83 [switch-value flow]
-REALROM sample.interpreter c632 bytecode interpreter: table c635, stream pointer $40d indexed (copied to $d2) plus $42e indexed, 10 opcodes; goto: 01 05 (grm-ljnv)
+REALROM sample.interpreter c632 bytecode interpreter: table c635, stream pointer $40d indexed (copied to $d2) plus $42e indexed, 10 opcodes; goto: 01 05; for sound: writes $4000, $4001, $4002 and 1 more (grm-ljnv)
 REALROM sample.opcode c605 opcode 00 of table c635: unknown length not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)
 REALROM sample.opcode c612 opcode 02 of table c635: 1 byte does: clear bit 0 of byte[X + 0x40b] (grm-m36q.1)
 REALROM sample.opcode c61e opcode 03 of table c635: probably 1 byte not worked out: writes a block of memory; goes on at an address not worked out; returns to the interpreter's caller on a condition not worked out (grm-m36q.1)

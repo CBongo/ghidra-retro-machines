@@ -1679,6 +1679,12 @@ that an opcode sets to one operand gets that operand's name, if no other field w
 nothing is known but its place, and its comment says which opcodes and routines use it. Memory that already has
 a data type, and a structure you have edited, stay as they are.
 
+**What an interpreter is for** (bead `grm-m36q.24`). The comment at the dispatch says it with the reason, when the
+hardware tells it: "for sound: writes `$4000`, `$4001`", "for picture: writes `PPUADDR`", or "for general script:
+has a stack and calls native code". The registers are those that the handlers write, the code after the fetch,
+and what these call, two calls deep. So far this covers the NES and the SPC700, where every interpreter is a
+sound driver. Without evidence nothing is said. A name you state is shown beside it.
+
 **Documentation** (bead `grm-m36q.2`). `DocumentInterpreter.java` writes all of this as Markdown: how the stream
 is read, a table of the opcodes with their use counts, the state, the streams (a row for each song when a
 stated table has fields), the native routines, and by themselves the opcodes that the table cannot explain in

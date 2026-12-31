@@ -25,6 +25,6 @@ REALROM stack outermost 02c2 backward-flow=no
 REALROM count instructions 2619
 REALROM count functions 58
 REALROM count bookmarks.error 4
-REALROM interpreter 05c0 bytecode interpreter: table 1881, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fc (grm-ljnv)
+REALROM interpreter 05c0 bytecode interpreter: table 1881, stream pointer $02 indexed, 60 opcodes; goto: f5 f6 fc; for sound: runs on the sound processor (grm-ljnv)
 REALROM interpreter handlers=52 partial=20
 === REALROM END ===

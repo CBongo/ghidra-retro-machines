@@ -10,6 +10,6 @@ REALROM spca bookmarks.error 0
 REALROM spca computed sites=0 withTargets=0
 REALROM spca retTrick sites=1
 REALROM spca retTrick 0c7c PUSH n=35 0cde 0cf4 0d47 0d4e 0d57 0db1 0e0b 0e2b 0e47 0e5f 0e8a 0e8e 0ebc 0ec0 0ee5 0ee9 0f0f 0f13 0f1e 0f2d 0f37 0f4d 0f78 0f9b 0fbf 0ff0 0ffb 1004 1005 1006 101f 1033 104c 105c 105d
-REALROM spca interpreter 0c7c bytecode interpreter: table 17ed, stream pointer $02 indexed, 46 opcodes; goto: f4 f5 (grm-ljnv)
+REALROM spca interpreter 0c7c bytecode interpreter: table 17ed, stream pointer $02 indexed, 46 opcodes; goto: f4 f5; for sound: runs on the sound processor (grm-ljnv)
 REALROM spca interpreter handlers=35 partial=22
 === REALROM END ===
