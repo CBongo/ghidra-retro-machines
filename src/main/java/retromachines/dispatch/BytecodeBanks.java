@@ -77,9 +77,19 @@ final class BytecodeBanks {
 	 * Where a call leads that depends on the callers.
 	 *
 	 * @param to the routine
-	 * @param all whether every caller is known
+	 * @param by how that is known
 	 */
-	record Settled(Address to, boolean all) {}
+	record Settled(Address to, By by) {}
+
+	/** How the bank of a call is known. */
+	enum By {
+		/** Every caller is known, and has this bank there. */
+		ALL_CALLERS,
+		/** The known callers have it there. */
+		KNOWN_CALLERS,
+		/** The game is one that we know, and other calls from the same bank have it there. */
+		OTHER_CALLS
+	}
 
 	/**
 	 * What the callers settle.
@@ -123,6 +133,8 @@ final class BytecodeBanks {
 	private final Program program;
 	private final BytecodeStreams streams;
 	private final BankContext banks;
+	/** Where calls lead that something else has settled, by the address of the word. */
+	private final Map<Address, Address> known;
 	private final TaskMonitor monitor;
 	/** The calls whose bank only the callers know: the command and the word, by the word. */
 	private final SortedMap<Address, Command> open = new TreeMap<>();
@@ -139,10 +151,11 @@ final class BytecodeBanks {
 	private final Deque<Address> work = new ArrayDeque<>();
 
 	private BytecodeBanks(Program program, BytecodeStreams streams, BankContext banks,
-			TaskMonitor monitor) {
+			Map<Address, Address> known, TaskMonitor monitor) {
 		this.program = program;
 		this.streams = streams;
 		this.banks = banks;
+		this.known = known;
 		this.monitor = monitor;
 	}
 
@@ -153,13 +166,15 @@ final class BytecodeBanks {
 	 * @param program the program
 	 * @param streams the streams, with what their native calls do to the banks
 	 * @param banks the banks of the program
+	 * @param known where calls lead for which the callers do not decide, by the address of the word
 	 * @param monitor checked for each command
 	 * @return where they lead; those that are not settled are left out
 	 * @throws CancelledException if the monitor is cancelled
 	 */
 	static Outcome settle(Program program, BytecodeStreams streams,
-			BankContext banks, TaskMonitor monitor) throws CancelledException {
-		return new BytecodeBanks(program, streams, banks, monitor).settle();
+			BankContext banks, Map<Address, Address> known, TaskMonitor monitor)
+			throws CancelledException {
+		return new BytecodeBanks(program, streams, banks, known, monitor).settle();
 	}
 
 	private Outcome settle() throws CancelledException {
@@ -220,8 +235,14 @@ final class BytecodeBanks {
 			Address sure = banks.resolveUnder(b.agreed(true), to);
 			Address likely = sure != null ? sure : banks.resolveUnder(b.agreed(false), to);
 			if (likely != null && program.getMemory().contains(likely) &&
-				(sure != null || streams.stubAt(likely) != null)) {
-				settled.put(at, new Settled(likely, sure != null));
+				(sure != null || (streams.stubAt(likely) != null && !known.containsKey(at)))) {
+				settled.put(at,
+					new Settled(likely, sure != null ? By.ALL_CALLERS : By.KNOWN_CALLERS));
+			}
+		});
+		known.forEach((at, to) -> {
+			if (open.containsKey(at)) {
+				settled.putIfAbsent(at, new Settled(to, By.OTHER_CALLS));
 			}
 		});
 		return settled;

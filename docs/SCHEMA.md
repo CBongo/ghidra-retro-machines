@@ -1723,6 +1723,9 @@ callers bring the same bank: "native call, in the bank its callers have there". 
 others exist whose banks are not known; the routine must then also be one that calls the interpreter. A stream
 that runs or jumps into another window is followed there on the same terms, but only with every caller known.
 Assumed: a native call comes back with the banks as they were, unless running it shows a switch.
+In Koei's NES games (bead `grm-m36q.30`) the calls of one bank nearly always reach one and the same bank in
+the other window, or its strings are all in one. Where the callers do not decide, that bank is taken:
+"native call, in the bank other calls from here show".
 
 **What an opcode does** (bead `grm-m36q.4`). No statement is needed: each handler is run a few hundred times
 on made-up memory, and the simplest formula that is right in every run is written above the handler and, with

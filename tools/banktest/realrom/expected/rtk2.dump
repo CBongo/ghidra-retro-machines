@@ -324,7 +324,7 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 63956 7812573385e66685fe17f290bd6a0d2647860f068f31d9887211be55d3f5a2c2
+REALROM hash.bytecode 63956 4ebd753b127f6a01c36a39c446a1392578ba4b36915c8d648b05029d259fac96
 REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; acc = low(param2)
 REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; acc = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1

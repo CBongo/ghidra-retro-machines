@@ -22,6 +22,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +30,9 @@ import java.util.Set;
 import org.junit.Test;
 
 import ghidra.program.database.mem.FileBytes;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.data.CharDataType;
+import ghidra.program.model.data.PointerDataType;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.symbol.SourceType;
@@ -99,6 +103,88 @@ public class KoeiBytecodeProgramTest extends AbstractProgramTest {
 			place(FIXED, 0xc111), new KoeiRom.Target(place(0, 0x8000), 0),
 			place(FIXED, 0xc115), new KoeiRom.Target(place(FIXED, 0xf000), 0)), rom.targets);
 		assertEquals(Map.of(0, 0xa001), rom.ends);
+	}
+
+	/** Bank 2 calls a routine of bank 3 five times, then a native one, and prints its string. */
+	static byte[] twoWindows(byte[] file) {
+		byte[] header = { 'N', 'E', 'S', 0x1a, 3, 0, 0x50, 0 };
+		image(file);
+		System.arraycopy(file, 16 + 0x4000, file, 16 + 0x8000, 0x4000);
+		System.arraycopy(header, 0, file, 0, header.length);
+		Arrays.fill(file, 16 + 0x4000, 16 + 0x8000, (byte) 0);
+		put(file, 2, 0x8000, ENTER + "ac 00 a0 ac 00 a0 ac 00 a0 ac 00 a0 ac 00 a0 ac 00 b0 " +
+			"8e 00 b1 e9 00 f0 02 cf");
+		put(file, 3, 0xa000, ENTER + "d6 08 a0 cf");
+		put(file, 3, 0xb000, "a9 01 60");
+		put(file, 3, 0xb100, "48 65 6c 6c 6f 00");
+		return file;
+	}
+
+	/** A copy of an image with four banks. */
+	private static byte[] other(byte[] image) {
+		return twoWindows(Arrays.copyOf(image, SIZE + 0x4000));
+	}
+
+	@Test
+	public void callsIntoTheOtherWindowReachTheBankThatTheOthersReach() {
+		KoeiRom rom = KoeiRom.of(other(file));
+		assertEquals(Map.of(2, 3), rom.partners);
+		assertEquals(new KoeiRom.Target(place(3, 0xb000), 0), rom.targets.get(place(2, 0x8014)));
+		assertTrue(rom.natives().contains(place(3, 0xb000)));
+	}
+
+	@Test
+	public void tooFewCallsDoNotDecide() {
+		byte[] image = other(file);
+		put(image, 2, 0x8005, "61 61 61"); // one call less
+		KoeiRom rom = KoeiRom.of(image);
+		assertEquals(Map.of(), rom.partners);
+		assertNull(rom.targets.get(place(2, 0x8014)));
+	}
+
+	@Test
+	public void stringsTellTheBankWhereNoCallDoes() {
+		byte[] image = other(file);
+		StringBuilder code = new StringBuilder(ENTER);
+		for (int n = 0; n < 10; n++) {
+			code.append(String.format("8e %02x b1 ", 1 + 4 * n));
+			put(image, 3, 0xb101 + 4 * n, "41 62 63 00");
+		}
+		put(image, 3, 0xb100, "00");
+		put(image, 2, 0x8000, code + "cf");
+		assertEquals(Map.of(2, 3), KoeiRom.of(image).partners);
+		put(image, 2, 0x8005, "61 61 61"); // one string less
+		assertEquals(Map.of(), KoeiRom.of(image).partners);
+	}
+
+	@Test
+	public void aPointerIntoTheOtherWindowShowsItsText() throws Exception {
+		byte[] image = other(file);
+		builder = newBuilder("Game", "6502:LE:16:2a03");
+		program = builder.getProgram();
+		inTx(program, "image", () -> program.getMemory()
+				.createFileBytes("game.nes", 0, image.length, new ByteArrayInputStream(image),
+					TaskMonitor.DUMMY));
+		Program made = KoeiBytecodeProgram.create(program, "bytecode", this, t -> {},
+			TaskMonitor.DUMMY);
+		try {
+			Address text = made.getAddressFactory().getAddress("W8000_B2::b100");
+			assertEquals('H', made.getMemory().getByte(text));
+			assertEquals("W8000_B2_with_B3", made.getMemory().getBlock(text).getName());
+			assertEquals("Hello", made.getListing().getDataAt(text).getValue());
+			inTx(made, "a type", () -> made.getFunctionManager()
+					.getFunctionAt(made.getAddressFactory().getAddress("f000"))
+					.getParameter(0)
+					.setDataType(new PointerDataType(CharDataType.dataType),
+						SourceType.USER_DEFINED));
+			String c = KoeiLanguageTest.decompile(made, made.getFunctionManager()
+					.getFunctionAt(made.getAddressFactory().getAddress("W8000_B2::8000")));
+			assertTrue(c, c.contains("native_WA000_B3_b000("));
+			assertTrue(c, c.contains("Hello"));
+		}
+		finally {
+			made.release(this);
+		}
 	}
 
 	@Test

@@ -17,8 +17,10 @@ package retromachines.koei;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import ghidra.app.cmd.disassemble.DisassembleCommand;
 import ghidra.app.services.AbstractAnalyzer;
@@ -77,7 +79,7 @@ public class KoeiRoutineAnalyzer extends AbstractAnalyzer {
 			return true;
 		}
 		Map<Long, Address> places = new HashMap<>();
-		addresses(program, rom, places);
+		addresses(program, rom, rom.starts, places);
 		Address entry = places.get(rom.inFile(new KoeiRom.Place(KoeiRom.FIXED, rom.entry())));
 		if (entry == null) {
 			return true;
@@ -115,8 +117,44 @@ public class KoeiRoutineAnalyzer extends AbstractAnalyzer {
 		return true;
 	}
 
-	/** Where the program has the start of each routine, and the interpreter, by file offset. */
-	private static void addresses(Program program, KoeiRom rom, Map<Long, Address> places) {
+	/**
+	 * What calls into the other window reach (bead grm-m36q.30). The word in such a call is an
+	 * address in a bank that it does not name; {@link KoeiRom} knows it from the other calls.
+	 *
+	 * @param program any program
+	 * @return the routines, by the address of the word; empty when it is no such game
+	 */
+	public static Map<Address, Address> callsIntoOtherWindow(Program program) {
+		byte[] file = KoeiBytecodeProgram.fileOf(program);
+		KoeiRom rom = file == null ? null : KoeiRom.of(file);
+		if (rom == null) {
+			return Map.of();
+		}
+		Map<KoeiRom.Place, KoeiRom.Place> calls = new HashMap<>();
+		rom.targets.forEach((at, t) -> {
+			if (t.words() == 0 && t.to().bank() != KoeiRom.FIXED &&
+				t.to().bank() != at.bank()) {
+				calls.put(new KoeiRom.Place(at.bank(), at.at() + 1), t.to());
+			}
+		});
+		Set<KoeiRom.Place> wanted = new HashSet<>(calls.keySet());
+		wanted.addAll(calls.values());
+		Map<Long, Address> places = new HashMap<>();
+		addresses(program, rom, wanted, places);
+		Map<Address, Address> found = new HashMap<>();
+		calls.forEach((word, to) -> {
+			Address at = places.get(rom.inFile(word));
+			Address routine = places.get(rom.inFile(to));
+			if (at != null && routine != null) {
+				found.put(at, routine);
+			}
+		});
+		return found;
+	}
+
+	/** Where the program has each place, and the interpreter, by file offset. */
+	private static void addresses(Program program, KoeiRom rom, Set<KoeiRom.Place> wanted,
+			Map<Long, Address> places) {
 		for (MemoryBlock b : program.getMemory().getBlocks()) {
 			MemoryBlockSourceInfo from = b.getSourceInfos().get(0);
 			if (from.getFileBytes().isEmpty()) {
@@ -124,7 +162,7 @@ public class KoeiRoutineAnalyzer extends AbstractAnalyzer {
 			}
 			long first = from.getFileBytesOffset(b.getStart());
 			add(rom, new KoeiRom.Place(KoeiRom.FIXED, rom.entry()), b, first, places);
-			rom.starts.forEach(p -> add(rom, p, b, first, places));
+			wanted.forEach(p -> add(rom, p, b, first, places));
 		}
 	}
 

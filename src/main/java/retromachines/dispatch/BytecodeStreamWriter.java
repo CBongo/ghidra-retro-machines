@@ -327,8 +327,11 @@ final class BytecodeStreamWriter {
 			for (Word w : c.words()) {
 				BytecodeBanks.Settled s = streams.settled(c, w);
 				if (s != null) {
-					sb.append(s.all() ? ", in the bank its callers have there"
-							: ", in the bank its known callers have there");
+					sb.append(switch (s.by()) {
+						case ALL_CALLERS -> ", in the bank its callers have there";
+						case KNOWN_CALLERS -> ", in the bank its known callers have there";
+						case OTHER_CALLS -> ", in the bank other calls from here show";
+					});
 				}
 			}
 		}

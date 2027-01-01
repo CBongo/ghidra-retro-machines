@@ -59,6 +59,11 @@ final class KoeiRom {
 	private static final int MAX_FRAME = 2048;
 	private static final int ENTER_SIZE = 5;
 	private static final int MAX_CASES = 512;
+	/** So many calls of a bank must be settled before they decide others. */
+	private static final int MIN_VOTES = 5;
+	/** So many strings decide which bank is there, when no other has more than half of them. */
+	private static final int MIN_STRINGS = 10;
+	private static final int MAX_STRING = 200;
 
 	static final int JSR = 0x20;
 	static final int CALL = 0xac;
@@ -140,6 +145,11 @@ final class KoeiRom {
 	final Map<Place, List<Place>> cases = new LinkedHashMap<>();
 	/** What the calls with a constant operand reach. One that is not here is not known. */
 	final Map<Place, Target> targets = new TreeMap<>();
+	/**
+	 * The bank that is in the other window while a bank runs, where its calls agree on one, or
+	 * its pointers lead to the strings of one.
+	 */
+	final Map<Integer, Integer> partners = new TreeMap<>();
 	/** How far routines run past the end of their bank into the next, by bank. */
 	final Map<Integer, Integer> ends = new TreeMap<>();
 	/** Starts that are no routine, or are one that the walk cannot follow. */
@@ -492,6 +502,120 @@ final class KoeiRom {
 				targets.put(c.at(), new Target(p, 0));
 			}
 		});
+		votes.forEach(this::findPartner);
+		findPartnersByText();
+		// where no bank has a routine in bytecode, it is a native one
+		open.values().removeIf(all -> !all.isEmpty());
+		Map<Integer, Set<Integer>> known = callNatives(open.keySet());
+		for (Command c : open.keySet()) {
+			Set<Integer> banks = known.getOrDefault(wordAt(c.at(), 1), Set.of());
+			if (!targets.containsKey(c.at()) && banks.size() == 1) {
+				votes.computeIfAbsent(c.at().bank(), b -> new HashMap<>())
+						.merge(banks.iterator().next(), 1, Integer::sum);
+			}
+		}
+		votes.forEach(this::findPartner);
+		callNatives(open.keySet());
+		for (Command c : open.keySet()) { // too few calls for a partner, but all agree
+			int to = wordAt(c.at(), 1);
+			Map<Integer, Integer> v = votes.getOrDefault(c.at().bank(), Map.of());
+			if (!targets.containsKey(c.at()) && v.size() == 1 &&
+				known.getOrDefault(to, Set.of()).equals(v.keySet())) {
+				targets.put(c.at(), new Target(new Place(v.keySet().iterator().next(), to), 0));
+			}
+		}
+	}
+
+	private void findPartner(int bank, Map<Integer, Integer> votes) {
+		int sum = votes.values().stream().mapToInt(Integer::intValue).sum();
+		votes.forEach((other, n) -> {
+			if (bank != FIXED && sum >= MIN_VOTES && n * 5 >= sum * 4) {
+				partners.put(bank, other);
+			}
+		});
+	}
+
+	/** A bank whose calls do not tell can have pointers to the strings in the other window. */
+	private void findPartnersByText() {
+		Map<Integer, Set<Integer>> pointers = new TreeMap<>();
+		for (Command c : commands.values()) {
+			int bank = c.at().bank();
+			int to = c.opcode() == PUSH_WORD ? wordAt(c.at(), 1) : 0;
+			if (bank != FIXED && !partners.containsKey(bank) && to >= WINDOW && to < FIXED_START &&
+				(to < windows[bank] || to >= windows[bank] + bankSize)) {
+				pointers.computeIfAbsent(bank, b -> new TreeSet<>()).add(to);
+			}
+		}
+		pointers.forEach((bank, all) -> {
+			int best = -1;
+			long most = 0;
+			long next = 0;
+			for (int b = 0; b < windows.length; b++) {
+				int other = b;
+				int window = windows[bank] ^ bankSize;
+				if (windows[b] != window && starts.stream().anyMatch(p -> p.bank() == other)) {
+					continue; // its jumps say that it is in the same window
+				}
+				long n = all.stream().filter(to -> isString(other, to - window)).count();
+				next = Math.max(next, Math.min(n, most));
+				if (n > most) {
+					best = b;
+					most = n;
+				}
+			}
+			if (most >= MIN_STRINGS && most >= next * 2 && most * 4 >= all.size()) {
+				partners.put(bank, best);
+				windows[best] = windows[bank] ^ bankSize;
+			}
+		});
+	}
+
+	/**
+	 * {@return whether a string starts so far into a bank: text up to a 0, mostly letters, after
+	 * the 0 of the one before}
+	 */
+	private boolean isString(int bank, int at) {
+		return at > 0 && at < bankSize && isString(bank * bankSize + at);
+	}
+
+	private boolean isString(int o) {
+		if (o < 1 || prg[o - 1] != 0) {
+			return false;
+		}
+		int text = 0;
+		int letters = 0;
+		int n = 0;
+		for (; n < MAX_STRING && o + n < prg.length && prg[o + n] != 0; n++) {
+			int c = prg[o + n];
+			text += c == '\n' || (c >= ' ' && c <= '~') ? 1 : 0;
+			letters += c == ' ' || (c > 0 && Character.isLetter(c)) ? 1 : 0;
+		}
+		return n > 2 && text * 5 >= n * 4 && letters * 2 >= n;
+	}
+
+	/**
+	 * Settles the calls of native routines in the partner of the caller's bank.
+	 *
+	 * @return the banks in which there is such a routine, by address
+	 */
+	private Map<Integer, Set<Integer>> callNatives(Collection<Command> calls) {
+		Map<Integer, Set<Integer>> known = new HashMap<>();
+		for (Command c : calls) {
+			Integer bank = partners.get(c.at().bank());
+			Place p = bank == null ? null : new Place(bank, wordAt(c.at(), 1));
+			if (p != null && p.at() >= windows[bank] && p.at() < windows[bank] + bankSize &&
+				!isBytecode(p)) {
+				targets.put(c.at(), new Target(p, 0));
+				known.computeIfAbsent(p.at(), a -> new TreeSet<>()).add(bank);
+			}
+		}
+		return known;
+	}
+
+	private boolean isBytecode(Place p) {
+		Place before = commands.floorKey(p);
+		return before != null && before.bank() == p.bank() &&
+			before.at() + commands.get(before).length() > p.at();
 	}
 
 	/**
@@ -505,7 +629,8 @@ final class KoeiRom {
 				return p;
 			}
 		}
-		boolean agreed = votes.values().stream().anyMatch(n -> n * 5 >= sum * 4 && sum > 4);
+		boolean agreed =
+			sum >= MIN_VOTES && votes.values().stream().anyMatch(n -> n * 5 >= sum * 4);
 		return all.size() == 1 && !agreed ? all.get(0) : null;
 	}
 
@@ -539,6 +664,32 @@ final class KoeiRom {
 		return c.opcode() >> 4 == PUSH_SMALL ? c.opcode() & 0xf
 				: c.opcode() == PUSH_BYTE ? (byte) byteAt(c.at(), 1) & 0xffff
 						: c.opcode() == PUSH_WORD ? wordAt(c.at(), 1) : -1;
+	}
+
+	/**
+	 * {@return the strings to which constants lead, as the bank with the constant sees them: one in
+	 * the other window has that bank too}
+	 */
+	Set<Place> strings() {
+		Set<Place> all = new TreeSet<>();
+		for (Command c : commands.values()) {
+			int to = c.opcode() == PUSH_WORD ? wordAt(c.at(), 1) : 0;
+			if (to < WINDOW || (to < FIXED_START && c.at().bank() == FIXED)) {
+				continue;
+			}
+			int bank = to >= FIXED_START ? FIXED : c.at().bank();
+			Place real = new Place(bank, to);
+			if (bank != FIXED && (to < windows[bank] || to >= windows[bank] + bankSize)) {
+				Integer partner = partners.get(bank);
+				real = partner == null || to < windows[partner] ||
+					to >= windows[partner] + bankSize ? null : new Place(partner, to);
+			}
+			if (real != null && offset(real) >= 0 && !isBytecode(real) &&
+				isString(offset(real))) {
+				all.add(new Place(bank, to));
+			}
+		}
+		return all;
 	}
 
 	/** {@return the native routines that are called, in the banks that are known} */

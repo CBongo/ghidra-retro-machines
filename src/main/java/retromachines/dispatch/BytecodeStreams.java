@@ -58,6 +58,7 @@ import retromachines.dispatch.BytecodeOpcode.LengthKind;
 import retromachines.dispatch.BytecodeOpcode.Operand;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.dispatch.StreamWalker.Word;
+import retromachines.koei.KoeiRoutineAnalyzer;
 
 /**
  * Follows the streams of one interpreter, command by command (bead grm-m36q.3). Reads the program
@@ -149,6 +150,7 @@ final class BytecodeStreams {
 	final SortedMap<Address, SortedSet<Long>> crossings = new TreeMap<>();
 	/** What only the callers know: the banks of other windows. */
 	private Outcome settled = Outcome.NOTHING;
+	private final Map<Address, Address> otherWindow;
 	/** The cell that each opcode with a table of cases goes by, by opcode. */
 	final SortedMap<Integer, Integer> switches = new TreeMap<>();
 	private final Set<Address> followed = new HashSet<>();
@@ -170,6 +172,8 @@ final class BytecodeStreams {
 		listing = program.getListing();
 		cpu = new StreamWalker.Cpu(program);
 		banks = banksOf(program, interpreter);
+		otherWindow =
+			banks == null ? Map.of() : KoeiRoutineAnalyzer.callsIntoOtherWindow(program);
 		findInline();
 		findStated();
 	}
@@ -211,7 +215,7 @@ final class BytecodeStreams {
 			findFarCalls(fresh);
 			if (banks != null) {
 				do {
-					settled = BytecodeBanks.settle(program, this, banks, monitor);
+					settled = BytecodeBanks.settle(program, this, banks, otherWindow, monitor);
 				}
 				while (findFarCalls(undecided.stream().map(a -> commands.get(a)).toList()));
 			}

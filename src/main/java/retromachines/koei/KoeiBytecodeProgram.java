@@ -45,6 +45,7 @@ import ghidra.program.model.data.FunctionDefinitionDataType;
 import ghidra.program.model.data.ParameterDefinition;
 import ghidra.program.model.data.ParameterDefinitionImpl;
 import ghidra.program.model.data.Undefined2DataType;
+import ghidra.program.model.data.TerminatedStringDataType;
 import ghidra.program.model.data.WordDataType;
 import ghidra.program.model.lang.Language;
 import ghidra.program.model.lang.LanguageID;
@@ -62,6 +63,7 @@ import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.program.model.symbol.SymbolType;
+import ghidra.program.model.util.CodeUnitInsertionException;
 import ghidra.program.util.DefaultLanguageService;
 import ghidra.util.Msg;
 import ghidra.util.exception.CancelledException;
@@ -76,7 +78,8 @@ import ghidra.util.task.TaskMonitor;
  * changed; names that somebody gave in it are taken over.
  *
  * <p>The fixed bank and RAM are in the base space, and each other bank is an overlay with the name
- * that the NES loader gives it, such as {@code WA000_B16}. Machine code is not disassembled: a
+ * that the NES loader gives it, such as {@code WA000_B16}. It also shows the bank that is in the
+ * other window meanwhile, where that is known. Machine code is not disassembled: a
  * native routine is a function of one byte, with the parameters that its callers give it.
  */
 public final class KoeiBytecodeProgram {
@@ -177,6 +180,7 @@ public final class KoeiBytecodeProgram {
 		disassemble();
 		applyTargets();
 		makeFunctions();
+		makeStrings();
 		KoeiLibrary.name(program, natives);
 		copyNames();
 		giveParameters();
@@ -244,6 +248,26 @@ public final class KoeiBytecodeProgram {
 			b.setComment("The start of bank " + (e.getKey() + 1) +
 				", into which a routine of this bank runs");
 		}
+		for (Map.Entry<Integer, Integer> e : rom.partners.entrySet()) {
+			showPartner(e.getKey(), e.getValue());
+		}
+	}
+
+	/**
+	 * A pointer in a bank leads to an address in the same space. So that one into the other window
+	 * shows what is there, the space also has a view of the bank that is there.
+	 */
+	private void showPartner(int bank, int partner) throws Exception {
+		int from = rom.windowOf(partner);
+		int end = from + rom.bankSize();
+		if (from > rom.windowOf(bank)) {
+			from = Math.max(from, rom.ends.getOrDefault(bank, 0));
+		}
+		MemoryBlock b = memory.createByteMappedBlock(nameOf(bank) + "_with_B" + partner,
+			at(new KoeiRom.Place(bank, from)), at(new KoeiRom.Place(partner, from)), end - from,
+			false);
+		b.setPermissions(true, false, true);
+		b.setComment("Bank " + partner + ", which is in the other window while this bank runs");
 	}
 
 	/** Names that are not Ghidra's own: those of cells, and those of routines at the same place. */
@@ -351,6 +375,18 @@ public final class KoeiBytecodeProgram {
 			program.getFunctionManager()
 					.createFunction("native_" + a.toString().replace("::", "_"), a,
 						new AddressSet(a, a), SourceType.ANALYSIS);
+		}
+	}
+
+	/** Ghidra names a string after its text, so that the C shows what a pointer leads to. */
+	private void makeStrings() {
+		for (KoeiRom.Place p : rom.strings()) {
+			try {
+				program.getListing().createData(at(p), TerminatedStringDataType.dataType);
+			}
+			catch (CodeUnitInsertionException e) {
+				Msg.debug(this, at(p) + ": no string, because something is there", e);
+			}
 		}
 	}
 
