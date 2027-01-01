@@ -255,6 +255,9 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 	 * @return the parsed header, or {@code null} when no candidate is plausible
 	 */
 	public static SnesRomHeader parse(byte[] file, Mode mode) {
+		if (isNesImage(file)) {
+			return null;
+		}
 		boolean copier = (file.length % 0x400) == COPIER_HEADER_LEN;
 		long data = copier ? COPIER_HEADER_LEN : 0;
 		long cart = file.length - data;
@@ -288,6 +291,15 @@ public record SnesRomHeader(int headerOffset, boolean copierHeader, String title
 			}
 		}
 		return canonical;
+	}
+
+	/**
+	 * An iNES file says what it is, and its data can pass for a cartridge header: the message text
+	 * at 0x7FC0 in Romance of the Three Kingdoms does (grm-4mt9).
+	 */
+	private static boolean isNesImage(byte[] file) {
+		return file.length >= 4 && file[0] == 'N' && file[1] == 'E' && file[2] == 'S' &&
+			file[3] == 0x1A;
 	}
 
 	/**

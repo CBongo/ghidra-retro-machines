@@ -107,6 +107,16 @@ public class SnesRomHeaderTest {
 		assertEquals(1024 * 1024, header.romSizeBytes());
 	}
 
+	/** grm-4mt9: text in an iNES image can look like a cartridge header. */
+	@Test
+	public void anInesImageIsNoCartridge() {
+		byte[] file = image(0x100000, 0x7FC0, "LEMMINGS", 0x20, 0x00, 0x0A, false);
+		System.arraycopy(new byte[] { 'N', 'E', 'S', 0x1A }, 0, file, 0, 4);
+		for (SnesImageLayout.Mode mode : SnesImageLayout.Mode.values()) {
+			assertNull(mode.toString(), SnesRomHeader.parse(file, mode));
+		}
+	}
+
 	/**
 	 * grm-9nxj.86: a Super FX cart (Yoshi's Island's bytes) declares its RAM only in the extended
 	 * header -- {@code $FFDA = $33}, {@code $FFBD = 5} (32 KiB) -- with {@code $FFD8 = 0}.
