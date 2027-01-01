@@ -77,9 +77,12 @@ Each is minutes of work and settles something specific. Highest value per unit e
   with A = 0) or 4/6 (`c9ba`: 6 when `$14` bit 3 is set, otherwise 4).
   1. When `e9bb` or `e9d5` copies `$DB` into `$D3`, can `$DB` be anything but 0, 4 or 6? In an
      emulator: break on writes to `$D3` with any other value, then play through a side-view area,
-     an overhead area, a door between them, and the pause screen.
+     an overhead area, a door between them, and the pause screen. `tools/recon/blmaster_d3.lua`
+     (a Mesen 2 script) logs these writes and the banks the four places use. An unattended run of it
+     on 2027-01-01 (title, first side-view area, pause) saw only 0 and 6, and **0 does reach all
+     four places**; the overhead areas and doors are still to be played.
   2. If yes: which value, and does it reach one of the four places above?
-  - **Why it matters:** if it is always 4 or 6, those four calls have a known pair of banks and can
+  - **Why it matters:** if it is always 0, 4 or 6, those four calls have a known set of banks and can
     be worked on; if not, they stay unknown and the bead closes.
 
 - [ ] **Review a few NES decompiles with inferred parameters and returns** (`grm-etbh` E2, P3,
