@@ -1,0 +1,242 @@
+# Sleigh specification for the virtual machine of Koei's NES games, language id KoeiVM:LE:16:default
+# (bead grm-m36q.27). Written for this project; no code or table is taken from another module.
+#
+# Koei compiled C to this bytecode. Effects were read from the interpreter of Romance of the Three
+# Kingdoms II (entry E4D1, opcode table ECE6/EDE6, page B7 EF33). Eight more games have the same
+# machine: tools/recon/koei_vm.py finds it in an image and compares every opcode's code.
+#
+# Registers are the interpreter's cells: SP $02, FP $04, acc $08-$0B, rhs $0C-$0F. Operations of 16
+# bits use the low half. A call pushes the address to go on at (2 bytes). A routine starts with a
+# JSR to the interpreter and a word, the size of its variables as a negative number. That puts the
+# frame 9 bytes below the stack pointer and keeps the caller's FP at FP+4, so that the first
+# parameter is at FP+0xb. The caller takes the parameters from the stack. The result is in acc.
+#
+# Simplifications:
+#   - What a division, a shift or a return leaves in rhs is not modelled.
+#   - Opcodes E0-E2 (bit fields), which no game is known to use, are left out, and so is what B2
+#     does besides nothing.
+#   - Shifts use all of rhs, as the interpreter does.
+
+define endian=little;
+define alignment=1;
+define space ram type=ram_space size=2 default;
+define space register type=register_space size=2;
+define register offset=0x00 size=2 [ PC SP FP ];
+define register offset=0x08 size=4 [ acc32 rhs32 ];
+define register offset=0x08 size=2 [ acc acch rhs rhsh ];
+define register offset=0x08 size=1 [ accl _1 _2 _3 rhsl _5 _6 _7 ];
+define register offset=0x20 size=4 [ contextreg ];
+define context contextreg
+	cases  = (0,7) noflow    # entries of a switch by value still to come
+	incase = (8,8) noflow
+	far    = (9,10) noflow   # a call through the bank switcher whose target is known: its own words
+;
+define token opb (8) op=(0,7) hi=(4,7) lo=(0,3);
+define token sub (8) o2=(0,7);
+define token b8 (8) i8=(0,7) s8=(0,7) signed;
+define token w16 (16) i16=(0,15) s16=(0,15) signed add16=(0,15) num16=(0,15) val16=(0,15);
+define token x32 (32) i32=(0,31);
+define pcodeop copyBytes;
+
+macro push2(v) { SP = SP - 2; *:2 SP = v; }
+macro push4(v) { SP = SP - 4; *:4 SP = v; }
+macro pop2(v) { v = *:2 SP; SP = SP + 2; }
+macro enter(size) {
+	local base:2 = SP - 9;
+	local old:2 = base + 4;
+	*:2 old = FP;
+	FP = base;
+	SP = base + size;
+}
+macro truth(c) { acc = zext(c); }
+
+var: "(FP-"n")" is lo<12 & lo  [ n = 0x18 - lo*2; ]  { local p:2 = FP - n; export *:2 p; }
+var: "(FP+"n")" is lo>=12 & lo [ n = lo*2 - 0xd; ]   { local p:2 = FP + n; export *:2 p; }
+fb:  "(FP,"s8")"  is s8   { local p:2 = FP + s8; export p; }
+fw:  "(FP,"s16")" is s16  { local p:2 = FP + s16; export p; }
+mem: "("i16")"    is i16  { local p:2 = i16; export p; }
+dst: i16      is i16  { export *:1 i16; }
+back: t is i8 [ t = inst_start + i8 - 0xfe; ] { export *:1 t; }
+fwd:  t is i8 [ t = inst_start + i8 + 2; ] { export *:1 t; }
+
+with : incase=0 {
+# The native call that starts a routine, and the size of its frame (negative). The address is part of
+# the pattern because 20 alone is a store.
+:ENTER s16 is op=0x20; i16=0xe4d1; s16 { enter(s16); } # Romance of the Three Kingdoms II
+:ENTER s16 is op=0x20; i16=0xeeb4; s16 { enter(s16); } # Romance of the Three Kingdoms
+:ENTER s16 is op=0x20; i16=0xe823; s16 { enter(s16); } # Nobunaga's Ambition
+:ENTER s16 is op=0x20; i16=0xe414; s16 { enter(s16); } # Nobunaga's Ambition II
+:ENTER s16 is op=0x20; i16=0xe42a; s16 { enter(s16); } # Bandit Kings of Ancient China
+:ENTER s16 is op=0x20; i16=0xe509; s16 { enter(s16); } # L'Empereur
+:ENTER s16 is op=0x20; i16=0xdfaa; s16 { enter(s16); } # Gemfire
+:ENTER s16 is op=0x20; i16=0xef85; s16 { enter(s16); } # Genghis Khan
+:ENTER s16 is op=0x20; i16=0xe4bf; s16 { enter(s16); } # Uncharted Waters
+:RETURN is op=0xcf {
+	SP = FP + 9;
+	local old:2 = FP + 4;
+	FP = *:2 old;
+	local ret:2 = *:2 SP;
+	SP = SP + 2;
+	return [ret];
+}
+:LD acc,var   is hi=0 & var & acc { acc = var; }
+:LD rhs,var   is hi=1 & var & rhs { rhs = var; }
+:ST var,acc   is hi=2 & var & acc { var = acc; }
+:PUSH var     is hi=3 & var { local v:2 = var; push2(v); }
+:LD acc,lo    is hi=4 & lo & acc { acc = lo; }
+:LD rhs,lo    is hi=5 & lo & rhs { rhs = lo; }
+:PUSH lo      is hi=6 & lo { local v:2 = lo; push2(v); }
+:ADD acc,lo   is hi=7 & lo & acc { acc = acc + lo; }
+:NOP          is op=0x70 { }
+:LD acc,fb    is op=0x81 & acc; fb { acc = *:2 fb; }
+:LD acc,fw    is op=0x82 & acc; fw { acc = *:2 fw; }
+:LD rhs,fb    is op=0x83 & rhs; fb { rhs = *:2 fb; }
+:LD rhs,fw    is op=0x84 & rhs; fw { rhs = *:2 fw; }
+:ST fb,acc    is op=0x85 & acc; fb { *:2 fb = acc; }
+:ST fw,acc    is op=0x86 & acc; fw { *:2 fw = acc; }
+:PUSH fb      is op=0x87; fb { local v:2 = *:2 fb; push2(v); }
+:PUSH fw      is op=0x88; fw { local v:2 = *:2 fw; push2(v); }
+:LD acc,s8    is op=0x89 & acc; s8 { acc = s8; }
+:LD acc,i16   is op=0x8a & acc; i16 { acc = i16; }
+:LD rhs,s8    is op=0x8b & rhs; s8 { rhs = s8; }
+:LD rhs,i16   is op=0x8c & rhs; i16 { rhs = i16; }
+:PUSH s8      is op=0x8d; s8 { local v:2 = s8; push2(v); }
+:PUSH i16     is op=0x8e; i16 { local v:2 = i16; push2(v); }
+:ADD acc,s8   is op=0x8f & acc; s8 { acc = acc + s8; }
+:ADD acc,s16  is op=0x90 & acc; s16 { acc = acc + s16; }
+:LDB acc,fw   is op=0xa0 & acc; fw { acc = zext(*:1 fw); }
+:LDB rhs,fw   is op=0xa1 & rhs; fw { rhs = zext(*:1 fw); }
+:STB fw,acc   is op=0xa2 & acc; fw { *:1 fw = accl; }
+:PUSHB fw     is op=0xa3; fw { local v:2 = zext(*:1 fw); push2(v); }
+:LD acc,mem   is op=0xa4 & acc; mem { acc = *:2 mem; }
+:LDB acc,mem  is op=0xa5 & acc; mem { acc = zext(*:1 mem); }
+:LD rhs,mem   is op=0xa6 & rhs; mem { rhs = *:2 mem; }
+:LDB rhs,mem  is op=0xa7 & rhs; mem { rhs = zext(*:1 mem); }
+:ST mem,acc   is op=0xa8 & acc; mem { *:2 mem = acc; }
+:STB mem,acc  is op=0xa9 & acc; mem { *:1 mem = accl; }
+:PUSH mem     is op=0xaa; mem { local v:2 = *:2 mem; push2(v); }
+:PUSHB mem    is op=0xab; mem { local v:2 = zext(*:1 mem); push2(v); }
+:CALL dst     is op=0xac; dst { local r:2 = inst_next; push2(r); call dst; }
+:COPY i16     is op=0xad; i16 { copyBytes(rhs, acc, i16:2); }
+:ADDSP s8     is op=0xae; s8 { SP = SP + s8; }
+:ADDSP s16    is op=0xaf; s16 { SP = SP + s16; }
+:LD acc,"(acc)" is op=0xb0 & acc { acc = *:2 acc; }
+:STPOP acc    is op=0xb1 & acc { pop2(rhs); *:2 rhs = acc; }
+:NOP2         is op=0xb2 { }
+:PUSH acc     is op=0xb3 & acc { push2(acc); }
+:POP rhs      is op=0xb4 & rhs { pop2(rhs); }
+:MUL          is op=0xb5 { acc = acc * rhs; }
+:SDIV         is op=0xb6 { acc = acc s/ rhs; }
+:DIV          is op=0xb8 { acc = acc / rhs; }
+:SMOD         is op=0xb9 { acc = acc s% rhs; }
+:MOD          is op=0xba { acc = acc % rhs; }
+:ADD          is op=0xbb { acc = acc + rhs; }
+:SUB          is op=0xbc { acc = acc - rhs; }
+:SHL          is op=0xbd { acc = acc << rhs; }
+:SHR          is op=0xbe { acc = acc >> rhs; }
+:SAR          is op=0xbf { acc = acc s>> rhs; }
+:EQ           is op=0xc0 { truth(acc == rhs); }
+:NE           is op=0xc1 { truth(acc != rhs); }
+:SLT          is op=0xc2 { truth(acc s< rhs); }
+:SLE          is op=0xc3 { truth(acc s<= rhs); }
+:SGT          is op=0xc4 { truth(rhs s< acc); }
+:SGE          is op=0xc5 { truth(rhs s<= acc); }
+:LT           is op=0xc6 { truth(acc < rhs); }
+:LE           is op=0xc7 { truth(acc <= rhs); }
+:GT           is op=0xc8 { truth(rhs < acc); }
+:GE           is op=0xc9 { truth(rhs <= acc); }
+:NOT          is op=0xca { truth(acc == 0); }
+:NEG          is op=0xcb { acc = -acc; }
+:CPL          is op=0xcc { acc = ~acc; }
+:SWAP         is op=0xcd { local t:2 = acc; acc = rhs; rhs = t; }
+:INC acc      is op=0xd0 & acc { acc = acc + 1; }
+:DEC acc      is op=0xd1 & acc { acc = acc - 1; }
+:DBL acc      is op=0xd2 & acc { acc = acc << 1; }
+:LDB acc,"(acc)" is op=0xd3 & acc { acc = zext(*:1 acc); }
+:STBPOP acc   is op=0xd4 & acc { pop2(rhs); *:1 rhs = accl; }
+# A switch with a table: what to add, the number of cases, the default, the addresses.
+:SWITCH add16,num16,dst is op=0xd5; add16; num16; dst {
+	acc = acc + add16;
+	if (acc >= num16) goto dst;
+	local p:2 = inst_next + acc * 2;
+	local t:2 = *:2 p;
+	goto [t];
+}
+# A switch by value: the number of entries; each is a value and an address; then the default.
+:SWITCHV o2 is op=0xd9; o2; i8=0 [ cases = o2; incase = 1; globalset(inst_next, cases); globalset(inst_next, incase); ] { }
+:JP dst       is op=0xd6; dst { goto dst; }
+:JNZ dst      is op=0xd7; dst { if (acc != 0) goto dst; }
+:JZ dst       is op=0xd8; dst { if (acc == 0) goto dst; }
+:AND          is op=0xda { acc = acc & rhs; }
+:OR           is op=0xdb { acc = acc | rhs; }
+:XOR          is op=0xdc { acc = acc ^ rhs; }
+:CALL (acc)   is op=0xdd & acc { local t:2 = acc; local r:2 = inst_next; push2(r); call [t]; }
+:LEA acc,fw   is op=0xde & acc; fw { acc = fw; }
+:LEA rhs,fw   is op=0xdf & rhs; fw { rhs = fw; }
+:JP back      is op=0xe3; back { goto back; }
+:JNZ back     is op=0xe4; back { if (acc != 0) goto back; }
+:JZ back      is op=0xe5; back { if (acc == 0) goto back; }
+:JP fwd       is op=0xe6; fwd { goto fwd; }
+:JNZ fwd      is op=0xe7; fwd { if (acc != 0) goto fwd; }
+:JZ fwd       is op=0xe8; fwd { if (acc == 0) goto fwd; }
+:CALL dst,s8  is op=0xe9; dst; s8 { local r:2 = inst_next; push2(r); call dst; SP = SP + s8; }
+:CALL (acc),s8 is op=0xea & acc; s8 { local t:2 = acc; local r:2 = inst_next; push2(r); call [t]; SP = SP + s8; }
+
+# farcall(window, bank, function, arguments...) and farcall(function, arguments...): the reference at
+# the call gives the function.
+:CALLF dst,s8 is far=3 & op=0xe9; dst; s8 { SP = SP + 6; local r:2 = inst_next; push2(r); call dst; SP = SP + s8 - 6; }
+:CALLF dst,s8 is far=1 & op=0xe9; dst; s8 { SP = SP + 2; local r:2 = inst_next; push2(r); call dst; SP = SP + s8 - 2; }
+
+# Page B7: 32 bits. Comparisons give 16.
+:MUL.L   is op=0xb7; o2=0x01 { acc32 = acc32 * rhs32; }
+:SDIV.L  is op=0xb7; o2=0x02 { acc32 = acc32 s/ rhs32; }
+:ADD.L   is op=0xb7; o2=0x03 { acc32 = acc32 + rhs32; }
+:SUB.L   is op=0xb7; o2=0x04 { acc32 = acc32 - rhs32; }
+:NEG.L   is op=0xb7; o2=0x05 { acc32 = -acc32; }
+:EQ.L    is op=0xb7; o2=0x06 { truth(acc32 == rhs32); }
+:NE.L    is op=0xb7; o2=0x07 { truth(acc32 != rhs32); }
+:SLT.L   is op=0xb7; o2=0x08 { truth(acc32 s< rhs32); }
+:SLE.L   is op=0xb7; o2=0x09 { truth(acc32 s<= rhs32); }
+:SGT.L   is op=0xb7; o2=0x0a { truth(rhs32 s< acc32); }
+:SGE.L   is op=0xb7; o2=0x0b { truth(rhs32 s<= acc32); }
+:LD.L acc32,fw  is op=0xb7 & acc32; o2=0x0c; fw { acc32 = *:4 fw; }
+:LD.L rhs32,fw  is op=0xb7 & rhs32; o2=0x0d; fw { rhs32 = *:4 fw; }
+:ST.L fw,acc32  is op=0xb7 & acc32; o2=0x0e; fw { *:4 fw = acc32; }
+:PUSH.L fw      is op=0xb7; o2=0x0f; fw { local v:4 = *:4 fw; push4(v); }
+:LD.L acc32,mem is op=0xb7 & acc32; o2=0x10; mem { acc32 = *:4 mem; }
+:LD.L rhs32,mem is op=0xb7 & rhs32; o2=0x11; mem { rhs32 = *:4 mem; }
+:ST.L mem,acc32 is op=0xb7 & acc32; o2=0x12; mem { *:4 mem = acc32; }
+:PUSH.L mem     is op=0xb7; o2=0x13; mem { local v:4 = *:4 mem; push4(v); }
+:PUSH.L acc32   is op=0xb7 & acc32; o2=0x14 { push4(acc32); }
+:POP.L rhs32    is op=0xb7 & rhs32; o2=0x15 { rhs32 = *:4 SP; SP = SP + 4; }
+:LD.L acc32,"(acc)" is op=0xb7 & acc32; o2=0x16 { acc32 = *:4 acc; }
+:STPOP.L acc32  is op=0xb7 & acc32; o2=0x17 { local p:2 = 0; pop2(p); *:4 p = acc32; }
+:LD.L acc32,i32 is op=0xb7 & acc32; o2=0x18; i32 { acc32 = i32; }
+:LD.L rhs32,i32 is op=0xb7 & rhs32; o2=0x19; i32 { rhs32 = i32; }
+:SWAP.L  is op=0xb7; o2=0x1a { local t:4 = acc32; acc32 = rhs32; rhs32 = t; }
+:INC.L   is op=0xb7; o2=0x1b { acc32 = acc32 + 1; }
+:DEC.L   is op=0xb7; o2=0x1c { acc32 = acc32 - 1; }
+:BOOL.L  is op=0xb7; o2=0x1d { truth(acc32 != 0); }
+:SMOD.L  is op=0xb7; o2=0x1e { acc32 = acc32 s% rhs32; }
+:SHL.L   is op=0xb7; o2=0x1f { acc32 = acc32 << rhs32; }
+:SAR.L   is op=0xb7; o2=0x20 { acc32 = acc32 s>> rhs32; }
+:CPL.L   is op=0xb7; o2=0x21 { acc32 = ~acc32; }
+:AND.L   is op=0xb7; o2=0x22 { acc32 = acc32 & rhs32; }
+:OR.L    is op=0xb7; o2=0x23 { acc32 = acc32 | rhs32; }
+:XOR.L   is op=0xb7; o2=0x24 { acc32 = acc32 ^ rhs32; }
+:SEXT.L  is op=0xb7; o2=0x25 { acc32 = sext(acc); }
+:ZEXT.L  is op=0xb7; o2=0x26 { acc32 = zext(acc); }
+:TRUNC.L is op=0xb7; o2=0x27 { }
+:NOT.L   is op=0xb7; o2=0x28 { truth(acc32 == 0); }
+:LT.L    is op=0xb7; o2=0x29 { truth(acc32 < rhs32); }
+:LE.L    is op=0xb7; o2=0x2a { truth(acc32 <= rhs32); }
+:GT.L    is op=0xb7; o2=0x2b { truth(rhs32 < acc32); }
+:GE.L    is op=0xb7; o2=0x2c { truth(rhs32 <= acc32); }
+:SHR.L   is op=0xb7; o2=0x2d { acc32 = acc32 >> rhs32; }
+:DIV.L   is op=0xb7; o2=0x2e { acc32 = acc32 / rhs32; }
+:MOD.L   is op=0xb7; o2=0x2f { acc32 = acc32 % rhs32; }
+}
+with : incase=1 {
+:CASE val16,dst is val16; dst [ cases = cases - 1; incase = 1; globalset(inst_next, cases); globalset(inst_next, incase); ] { if (acc == val16) goto dst; }
+:DEFAULT dst is cases=0; dst { goto dst; }
+}

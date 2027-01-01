@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<language_definitions>
+  <language processor="KoeiVM" endian="little" size="16" variant="default" version="1.0"
+            slafile="koeivm.sla" processorspec="koeivm.pspec" id="KoeiVM:LE:16:default">
+    <description>Bytecode of Koei's NES games, compiled from C</description>
+    <compiler name="default" spec="koeivm.cspec" id="default"/>
+  </language>
+</language_definitions>
