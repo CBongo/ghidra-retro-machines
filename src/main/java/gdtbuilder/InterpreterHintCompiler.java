@@ -47,7 +47,7 @@ final class InterpreterHintCompiler {
 			Map<String, Object> e = new LinkedHashMap<>();
 			String ctx = "interpreters item";
 			keys(in, ctx, "table", "block", "name", "opcodes", "other", "streams",
-				"voice", "provenance");
+				"voice", "home", "provenance");
 			long table = number(in, "table", ctx, 0, 0xFFFFFF);
 			ctx += " (table " + table + ")";
 			e.put("table", table);
@@ -68,8 +68,27 @@ final class InterpreterHintCompiler {
 			if (in.containsKey("voice")) {
 				e.put("voice", voice(in.get("voice"), ctx + ": 'voice:'"));
 			}
+			if (in.containsKey("home")) {
+				e.put("home", home(in.get("home"), ctx));
+			}
 			text(in, "provenance", ctx, e, true);
 			out.add(e);
+		}
+		return out;
+	}
+
+	private static List<String> home(Object obj, String ctx) {
+		if (!(obj instanceof List<?> in) || in.isEmpty()) {
+			throw new IllegalArgumentException(
+				ctx + ": 'home:' must be a non-empty list of bank state fields");
+		}
+		List<String> out = new ArrayList<>();
+		for (Object o : in) {
+			if (!(o instanceof String name) || name.isBlank() || out.contains(name)) {
+				throw new IllegalArgumentException(
+					ctx + ": 'home:' names '" + o + "', which is no name or is listed twice");
+			}
+			out.add(name);
 		}
 		return out;
 	}

@@ -58,6 +58,8 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 	private ProgramBuilder builder;
 	/** The rest of the memory: address and bytes, alternately. */
 	private String[] more = {};
+	/** The bank fields that are at home while the interpreter runs, in JSON. */
+	private String home;
 	/** Which of them to disassemble. */
 	private String codeAt;
 	private String opcode0 = "e6 08 4c 00 80";
@@ -144,9 +146,30 @@ public class BytecodeFarCallsTest extends AbstractBundledLanguageTest {
 					.setString(DescriptorHints.MAP_PATH_PROPERTY, "machines/nes-mmc5.map");
 			program.getOptions(Program.PROGRAM_INFO)
 					.setString(DescriptorHints.LAYOUT_MODE_PROPERTY, "3");
+			if (home != null) {
+				program.getOptions(Program.PROGRAM_INFO)
+						.setString(DescriptorHints.INTERPRETERS_PROPERTY,
+							"{\"interpreters\": [{\"table\": 33280, \"home\": " + home + "}]}");
+			}
 		});
 		inTx(program, "analyze", () -> new BytecodeInterpreterAnalyzer().added(program,
 			new AddressSet(program.getMemory()), TaskMonitor.DUMMY, new MessageLog()));
+	}
+
+	/**
+	 * grm-m36q.29: a sound driver borrows the window at C000 and puts its bank back, so a call
+	 * there from bytecode is certain only when the game file says so.
+	 */
+	@Test
+	public void aWindowCanBeAtHomeWhileTheInterpreterRuns() throws Exception {
+		for (String fields : new String[] { null, "[\"bank_5116\"]" }) {
+			home = fields;
+			more = new String[] { "0xc100", "a9 01 60" };
+			create("60", "01 00 c1 06");
+			assertEquals(fields != null, builder.getProgram()
+					.getFunctionManager()
+					.getFunctionAt(builder.addr("0xc100")) != null);
+		}
 	}
 
 	private String comment(String at) {

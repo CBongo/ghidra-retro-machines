@@ -744,10 +744,11 @@ public final class DescriptorHints {
 	 * @param other the name of a stream byte that does not go through the table, or null
 	 * @param streams where streams start
 	 * @param voice the state it keeps for each voice, or null
+	 * @param home the bank fields that have their initial value whenever it runs
 	 */
 	public record StatedInterpreter(long table, String block, String name,
 			Map<Integer, StatedOpcode> opcodes, String other, List<StatedStreams> streams,
-			StatedVoice voice) {}
+			StatedVoice voice, List<String> home) {}
 
 	/**
 	 * The state that an interpreter keeps for each voice or object.
@@ -856,7 +857,8 @@ public final class DescriptorHints {
 				}
 				out.add(new StatedInterpreter(o.get("table").getAsLong(), stringOrNull(o, "block"),
 					stringOrNull(o, "name"), opcodes, stringOrNull(o, "other"),
-					streams(o.getAsJsonArray("streams")), voice(o.getAsJsonObject("voice"))));
+					streams(o.getAsJsonArray("streams")), voice(o.getAsJsonObject("voice")),
+					strings(o.getAsJsonArray("home"))));
 			}
 		}
 		catch (RuntimeException e) {
@@ -905,6 +907,14 @@ public final class DescriptorHints {
 			out.add(new StatedStreams(s.get(table ? "table" : "start").getAsLong(),
 				table ? s.get("count").getAsInt() : 0, stringOrNull(s, "block"),
 				s.get("name").getAsString(), fields));
+		}
+		return out;
+	}
+
+	private static List<String> strings(JsonArray in) {
+		List<String> out = new java.util.ArrayList<>();
+		if (in != null) {
+			in.forEach(e -> out.add(e.getAsString()));
 		}
 		return out;
 	}

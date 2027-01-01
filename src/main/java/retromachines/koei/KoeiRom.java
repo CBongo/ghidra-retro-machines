@@ -247,6 +247,11 @@ final class KoeiRom {
 		return new Place(bank, windows[bank] + offset % bankSize);
 	}
 
+	/** {@return where the byte at a place is in the file} */
+	long inFile(Place p) {
+		return (long) start + offset(p);
+	}
+
 	/** {@return the place of a byte of the file, or null when it is not in the PRG ROM} */
 	Place placeInFile(long offset) {
 		long o = offset - start;

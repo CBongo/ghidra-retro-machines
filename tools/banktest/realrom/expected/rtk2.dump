@@ -143,7 +143,7 @@ REALROM count blocks.total 137
 REALROM count blocks.overlay 124
 REALROM count refs.intoOverlay.retargeted 9
 REALROM count refs.intoOverlay.intraOverlay 324
-REALROM count instrs.inOverlay 2561
+REALROM count instrs.inOverlay 2620
 REALROM count bankComments 12
 REALROM count warnings 5
 REALROM count notes 18
@@ -324,7 +324,7 @@ REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table 
 REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 59388 f53ab6ee7ac1ffe7db19fd28cdc7e37bd75e1f7140565454ea0544fea4c79a0e
+REALROM hash.bytecode 63956 7812573385e66685fe17f290bd6a0d2647860f068f31d9887211be55d3f5a2c2
 REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; acc = low(param2)
 REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; acc = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1
@@ -575,7 +575,7 @@ REALROM sample.bytecode 8056 load_0b[1] load_0b; acc = local_2
 REALROM sample.bytecode 8056 push_b3[1] push_b3; push acc
 REALROM sample.bytecode 8056 shl_bd[1] shl_bd; acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
 REALROM sample.bytecode 8057 add_8f[2] add_8f 15; acc += 0x15
-REALROM sample.bytecode.truncated 250 of 59388
+REALROM sample.bytecode.truncated 250 of 63956
 REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B17::8945 UNCONDITIONAL_JUMP primary=true

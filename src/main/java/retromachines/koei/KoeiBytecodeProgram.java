@@ -113,7 +113,7 @@ public final class KoeiBytecodeProgram {
 	}
 
 	/** {@return the .nes file that a program was imported from, or null} */
-	private static byte[] fileOf(Program program) {
+	static byte[] fileOf(Program program) {
 		for (FileBytes f : program.getMemory().getAllFileBytes()) {
 			try {
 				byte[] bytes = new byte[(int) f.getSize()];

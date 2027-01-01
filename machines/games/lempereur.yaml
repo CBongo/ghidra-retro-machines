@@ -1,0 +1,45 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/lempereur.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $E509 starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: lempereur
+  title: "L'Empereur (U)"
+  board: nes_mmc5
+  identity:
+    prg_sha256: "9b2ee44f42e91b5574fb0432da8fe4e1ed9049b4946b8c7aaa342aee59eb9a7d"
+    file_sha256: "4a08faf6db996c4235add5b7db3024c7757514377b0c52ed5a55a557c670e458"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+# $5100 is never written, so mode 3 stays. $F561 sets the banks: $5116 gets $FE, bank 126, which
+# wraps to 30 on this cartridge of 32 banks. The code at $C000-$DFFF is that bank.
+# It is not fixed for all code: with X = 3 the helper $F9DD maps the sound driver's bank $FD there, calls it,
+# and maps the old bank again. Bytecode never runs in between: see home: below.
+banking:
+  initial_state: { prg_mode: 3, bank_5116: 126 }
+  fixed_after_init: [prg_mode, bank_5117]
+
+pointer_tables:
+  # The system calls, which bytecode calls by number. The table ends where the routine at
+  # $F9C1 begins.
+  - start: 0xF98B
+    count: 27
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "read from the ROM 2027-01-01, bead grm-m36q.29: indexed by $F976 LDA $F98B,X;
+      $F9C1, the byte after the last word, is called with JSR"
+
+interpreters:
+  - table: 0xED1E
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    home: [bank_5116]
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

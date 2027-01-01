@@ -191,7 +191,8 @@ All analyzers appear in Ghidra's Auto Analysis options. The ones a user will not
   comments their streams and handlers, and gives the memory they keep for each voice a data
   type. The script `DocumentInterpreter.java` (Tools > Retro Machines > Document Interpreter)
   writes it all as a Markdown document, with a line to fill in for what is not known.
-  `DecompileKoeiBytecode.java` goes further for Koei's NES games: it makes a second program of
+  In Koei's NES games the routines in bytecode are all found, and
+  `DecompileKoeiBytecode.java` goes further: it makes a second program of
   their bytecode, which Ghidra decompiles to C.
 - **C64 Forth Threads**: presents Adventure Construction Set's Forth threaded code
   ([docs/FORTH.md](docs/FORTH.md)).

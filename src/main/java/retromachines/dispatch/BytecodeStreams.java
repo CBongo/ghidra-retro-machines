@@ -169,9 +169,16 @@ final class BytecodeStreams {
 		this.monitor = monitor;
 		listing = program.getListing();
 		cpu = new StreamWalker.Cpu(program);
-		banks = BankContext.forProgram(program);
+		banks = banksOf(program, interpreter);
 		findInline();
 		findStated();
+	}
+
+	/** {@return the banks as they are while the interpreter runs, or null without banks} */
+	static BankContext banksOf(Program program, Interpreter interpreter) {
+		BankContext banks = BankContext.forProgram(program);
+		return banks == null || interpreter.stated() == null ? banks
+				: banks.withInitial(interpreter.stated().home());
 	}
 
 	/**

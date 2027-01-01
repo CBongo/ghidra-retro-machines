@@ -1,0 +1,25 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/genghis.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $EF85 starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: genghis
+  title: "Genghis Khan (U)"
+  board: nes_mmc1
+  identity:
+    prg_sha256: "2a2f75c2be5f6952428612f019a4a4efa86bc64aace21a08d8d2b9d8859c3034"
+    file_sha256: "2084e5d36ae363a471057a2a411fb97a8d3e1c1d5ad4db6d2940fb948986d9b2"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+interpreters:
+  - table: 0xF788
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

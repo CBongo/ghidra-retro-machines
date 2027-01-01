@@ -229,12 +229,13 @@ public class GameCompilerTest {
 			"length: 4, operands: [{ offset: 2, name: target }] }, " +
 			"{ opcode: 0x20, last: 0x2F, name: tie }], other: note, " +
 			"streams: [{ table: 0x8A50, count: 24, name: song, " +
-			"fields: [{ offset: 1, name: sq1 }] }] }\n")
+			"fields: [{ offset: 1, name: sq1 }] }], home: [prg_bank] }\n")
 						.getAsJsonArray("interpreters")
 						.get(0)
 						.getAsJsonObject();
 		assertEquals(0x87C3, e.get("table").getAsInt());
 		assertEquals("music", e.get("name").getAsString());
+		assertEquals("[\"prg_bank\"]", e.get("home").toString());
 		JsonObject o = e.getAsJsonArray("opcodes").get(0).getAsJsonObject();
 		assertEquals(4, o.get("length").getAsInt());
 		JsonObject s = e.getAsJsonArray("streams").get(0).getAsJsonObject();
@@ -253,6 +254,9 @@ public class GameCompilerTest {
 		String v = validYaml() + "interpreters:\n  - { table: 1, provenance: p, opcodes: ";
 		expectError("iempty", validYaml() + "interpreters: []\n", "non-empty list");
 		expectError("inoprov", validYaml() + "interpreters:\n  - { table: 1 }\n", "'provenance:'");
+		String h = validYaml() + "interpreters:\n  - { table: 1, provenance: p, home: ";
+		expectError("ihome", h + "[] }\n", "'home:'");
+		expectError("ihome2", h + "[a, a] }\n", "listed twice");
 		expectError("inotable", validYaml() + "interpreters:\n  - { provenance: p }\n", "'table:'");
 		expectError("iunk", v + "[{ opcode: 1, kind: x }] }\n", "unknown key");
 		expectError("iopcode", v + "[{ opcode: 256, name: x }] }\n", "outside 0..255");

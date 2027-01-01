@@ -1,0 +1,25 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/nobunaga1.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $E823 starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: nobunaga1
+  title: "Nobunaga's Ambition (U)"
+  board: nes_mmc1
+  identity:
+    prg_sha256: "9d35bccd23f8caf0f93f953e8b6d04e7e8a27dda0ff526cfbe65b0f6dbb3f560"
+    file_sha256: "fa2ceb4df19338823f32f66440399c5b6b46e6602c4b9dc968f2f6b091ec842a"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+interpreters:
+  - table: 0xF026
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

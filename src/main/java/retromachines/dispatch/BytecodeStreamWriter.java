@@ -15,6 +15,7 @@
  */
 package retromachines.dispatch;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -376,23 +377,25 @@ final class BytecodeStreamWriter {
 			for (int k = 0; k < bytes.length; k++) {
 				bytes[k] = byteAt(c.at().add(k));
 			}
-			String does = m.text(names.of(c.opcode()), bytes);
+			String does = Arrays.stream(bytes).anyMatch(b -> b < 0) ? ""
+					: m.text(names.of(c.opcode()), bytes);
 			sb.append(does.isEmpty() ? "" : "; " + does);
 		}
 		return sb.toString();
 	}
 
 	private String hex(Address at, int offset) {
-		return String.format("%02x", byteAt(at.add(offset)));
+		int b = byteAt(at.add(offset));
+		return b < 0 ? "??" : String.format("%02x", b);
 	}
 
-	/** A byte of a command; {@link BytecodeStreams} has read it before. */
+	/** A byte of a command, or -1: its end can be in the next window, in a bank not known. */
 	private int byteAt(Address at) {
 		try {
 			return program.getMemory().getByte(at) & 0xff;
 		}
 		catch (MemoryAccessException e) {
-			throw new IllegalStateException(e);
+			return -1;
 		}
 	}
 

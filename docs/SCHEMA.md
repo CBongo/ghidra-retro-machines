@@ -1656,7 +1656,7 @@ by number, not by handler, because handlers are shared.
 
 Validation (`InterpreterHintCompiler`): non-empty lists; the ranges above; an operand offset inside the
 stated length; no other keys; unique `(block, table)`, opcode and offset; an opcode must state something;
-`provenance` non-blank. Published by both ROM loaders as the `Retro Machines.Interpreters` program-info
+`provenance` non-blank; `home` names, each once. Published by both ROM loaders as the `Retro Machines.Interpreters` program-info
 property; `ExportGameDescriptor.java` carries it verbatim.
 
 **Streams** (bead `grm-m36q.3`). Each command of a stream becomes one structure under `/Bytecode/<name>/`,
@@ -1704,6 +1704,9 @@ starts there is followed in turn. That needs the routine's bank: it is certain i
 the interpreter's, and in a window that never changes. State the last kind with `banking.fixed_after_init`
 and `initial_state`, using the bank number as the cartridge decodes it (Romance of the Three Kingdoms II
 writes 126 for bank 30 of 32: state 30). In any other bank the address is shown in the comment only.
+When other code borrows a window and puts the bank back before the interpreter goes on, such as a sound driver in
+an interrupt, the window is not fixed, but it is for the bytecode: name its field in `home: [bank_5116]` of the
+interpreter's item (bead `grm-m36q.29`). First user: `machines/games/lempereur.yaml`.
 
 **Calls into other banks** (bead `grm-m36q.11`). A native routine may switch a bank and jump into it, with
 the bank taken from what earlier commands pushed. No statement is needed: the interpreter is run on those

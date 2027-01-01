@@ -1,0 +1,44 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/gemfire.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $DFAA starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: gemfire
+  title: "Gemfire (U)"
+  board: nes_mmc5
+  identity:
+    prg_sha256: "7b9a3a139e7b9f7d870d9be49df88f33714459af40b816fa9d2a01e94d2c90ba"
+    file_sha256: "b46a7b5fb2cac3b55b4d0e6b9617e27358a2412b1c99df37723d463dc1f72110"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+# $5100 is never written, so mode 3 stays. $F569 sets the banks: $5116 gets $FE, bank 126, which
+# wraps to 30 on this cartridge of 32 banks. The code at $C000-$DFFF is that bank.
+# After that only the helper $F99A writes the bank registers, and each caller with a constant X
+# passes 1 or 2. NOT PROVEN: system calls take X from an argument that bytecode supplies.
+banking:
+  initial_state: { prg_mode: 3, bank_5116: 126 }
+  fixed_after_init: [prg_mode, bank_5116, bank_5117]
+
+pointer_tables:
+  # The system calls, which bytecode calls by number. The table ends where the routine at
+  # $F97E begins.
+  - start: 0xF946
+    count: 28
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "read from the ROM 2027-01-01, bead grm-m36q.29: indexed by $F931 LDA $F946,X;
+      $F97E, the byte after the last word, is called with JSR"
+
+interpreters:
+  - table: 0xE7BF
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

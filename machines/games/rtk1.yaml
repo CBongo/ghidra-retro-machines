@@ -1,0 +1,25 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/rtk1.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $EEB4 starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: rtk1
+  title: "Romance of the Three Kingdoms (U)"
+  board: nes_mmc1
+  identity:
+    prg_sha256: "62fa1b7ec8e926380d3060c5728a9103f7ea190ee82fc15b4a9543042921fc3f"
+    file_sha256: "4d1a12eb1ee02096f794719de6d70a6315ffc3b8826c7db5f6324636b98a8f44"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+interpreters:
+  - table: 0xF6B7
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

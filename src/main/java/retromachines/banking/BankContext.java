@@ -17,6 +17,7 @@ package retromachines.banking;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
+import retromachines.banking.BoardDescriptorModel.FieldSpec;
 import retromachines.apple2.AppleBankingAnalyzer;
 import retromachines.atari8.AtariBankingAnalyzer;
 import retromachines.banking.strategy.BankStrategyRegistry.ConfiguredMechanism;
@@ -101,16 +103,18 @@ public final class BankContext {
 	private final List<ConfiguredMechanism> mechanisms;
 	private final Map<String, Set<Integer>> bankUniverse;
 	private final Map<String, Integer> placementOverride;
+	private final List<FieldSpec> fields;
 	private final BankState walkSeed;
 
 	private BankContext(Program program, BoardModel board, List<ConfiguredMechanism> mechanisms,
 			Map<String, Set<Integer>> bankUniverse, Map<String, Integer> placementOverride,
-			BankState walkSeed) {
+			List<FieldSpec> fields, BankState walkSeed) {
 		this.program = program;
 		this.board = board;
 		this.mechanisms = mechanisms;
 		this.bankUniverse = bankUniverse;
 		this.placementOverride = placementOverride;
+		this.fields = fields;
 		this.walkSeed = walkSeed;
 	}
 
@@ -183,7 +187,7 @@ public final class BankContext {
 		}
 		return new BankContext(program, board, mechanisms,
 			BankAnnotationAdapter.bankUniverse(program, board), placementOverride,
-			walkSeed(program, board));
+			BoardStateFields.parseStateFields(map), walkSeed(program, board));
 	}
 
 	/**
@@ -634,6 +638,26 @@ public final class BankContext {
 	 */
 	public Address resolveFixed(Address target) {
 		return resolveUnder(walkSeed, target);
+	}
+
+	/**
+	 * The same for code that only runs while some fields have their initial value (bead
+	 * grm-m36q.29): {@link #resolveFixed} then counts on them too.
+	 *
+	 * @param names the fields; one that the board does not have is ignored
+	 * @return the context for that code
+	 */
+	public BankContext withInitial(Collection<String> names) {
+		int mask = 0;
+		for (String name : names) {
+			FieldSpec field = BoardStateFields.findField(fields, name);
+			mask |= field == null ? 0 : field.positionedMask() & board.mask();
+		}
+		mask &= ~walkSeed.knownMask();
+		return mask == 0 ? this
+				: new BankContext(program, board, mechanisms, bankUniverse, placementOverride,
+					fields, new BankState(walkSeed.knownMask() | mask,
+						walkSeed.bits() | (board.initialState() & mask)));
 	}
 
 	/** {@return what {@link #resolveFixed} goes by: what holds before any code is seen} */

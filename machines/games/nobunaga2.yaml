@@ -1,0 +1,44 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/nobunaga2.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.29 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. Most of this game is bytecode for the virtual machine of Koei's games, like
+# Romance of the Three Kingdoms II (rtk2.yaml says more): JSR $E414 starts a bytecode routine.
+# DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: nobunaga2
+  title: "Nobunaga's Ambition II (U)"
+  board: nes_mmc5
+  identity:
+    prg_sha256: "99be6724ef8b2d7e6c755e5a52e104db3656e40d12a93b7a6b23f08da171e425"
+    file_sha256: "1497c5f4524964d2a068ce71718b89bc181b0ffc6e05aa8c9187c6b08eef6651"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.29"
+
+# $5100 is never written, so mode 3 stays. $F53F sets the banks: $5116 gets $FE, bank 126, which
+# wraps to 30 on this cartridge of 32 banks. The code at $C000-$DFFF is that bank.
+# After that only the helper $F96B writes the bank registers, and each caller with a constant X
+# passes 1 or 2. NOT PROVEN: system calls take X from an argument that bytecode supplies.
+banking:
+  initial_state: { prg_mode: 3, bank_5116: 126 }
+  fixed_after_init: [prg_mode, bank_5116, bank_5117]
+
+pointer_tables:
+  # The system calls, which bytecode calls by number. The table ends where the routine at
+  # $F94F begins.
+  - start: 0xF911
+    count: 31
+    stride: 2
+    width: 2
+    kind: code
+    provenance: "read from the ROM 2027-01-01, bead grm-m36q.29: indexed by $F8FC LDA $F911,X;
+      $F94F, the byte after the last word, is called with JSR"
+
+interpreters:
+  - table: 0xEC29
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2026-12-31, bead grm-m36q.27: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"

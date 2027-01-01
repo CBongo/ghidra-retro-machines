@@ -220,7 +220,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 			BytecodeStreams streams, Collection<Command> commands, TaskMonitor monitor)
 			throws CancelledException {
 		Found found = new Found(new TreeMap<>(), new HashMap<>(), new TreeSet<>());
-		BankContext banks = BankContext.forProgram(program);
+		BankContext banks = BytecodeStreams.banksOf(program, interpreter);
 		if (banks == null) {
 			return found;
 		}
@@ -267,7 +267,7 @@ final class BytecodeFarCalls implements Nmos6502.Bus {
 			BytecodeStreams streams, Collection<Command> commands, TaskMonitor monitor)
 			throws CancelledException {
 		Map<Address, Set<Words>> found = new TreeMap<>();
-		BankContext banks = BankContext.forProgram(program);
+		BankContext banks = BytecodeStreams.banksOf(program, interpreter);
 		if (banks == null || commands.stream().noneMatch(BytecodeFarCalls::isComputed)) {
 			return found;
 		}

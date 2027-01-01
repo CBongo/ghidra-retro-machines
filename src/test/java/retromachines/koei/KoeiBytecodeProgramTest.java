@@ -46,9 +46,12 @@ public class KoeiBytecodeProgramTest extends AbstractProgramTest {
 	private static final int FIXED = KoeiRom.FIXED;
 	private static final String ENTER = "20 d1 e4 00 00 ";
 
-	private final byte[] file = new byte[16 + 0x8000];
+	/** The size of the image. */
+	static final int SIZE = 16 + 0x8000;
 
-	private void put(int bank, int address, String hex) {
+	private final byte[] file = new byte[SIZE];
+
+	private static void put(byte[] file, int bank, int address, String hex) {
 		int at = 16 + (bank == FIXED ? 0x4000 + address - 0xc000
 				: bank * 0x2000 + (address & 0x1fff));
 		for (String b : hex.trim().split(" ")) {
@@ -57,20 +60,26 @@ public class KoeiBytecodeProgramTest extends AbstractProgramTest {
 	}
 
 	private KoeiRom image() {
+		return KoeiRom.of(image(file));
+	}
+
+	/** Fills {@code file} with the image and returns it. */
+	static byte[] image(byte[] file) {
 		byte[] header = { 'N', 'E', 'S', 0x1a, 2, 0, 0x50, 0 };
 		System.arraycopy(header, 0, file, 0, header.length);
-		put(FIXED, 0xe4d1, "68 85 08 68 85 09 68 85 00 68 85 01 a0 07 38 a5 02 e9 09");
-		put(FIXED, 0xf412, "20 f9 f3 20 e7 f3 a5 08 a0 04 91 02 c8 a5 09 91 02 a0 06 b1 02 85 0c");
+		put(file, FIXED, 0xe4d1, "68 85 08 68 85 09 68 85 00 68 85 01 a0 07 38 a5 02 e9 09");
+		put(file, FIXED, 0xf412,
+			"20 f9 f3 20 e7 f3 a5 08 a0 04 91 02 c8 a5 09 91 02 a0 06 b1 02 85 0c");
 		// far(2, 0x81, a100, 5), then a call into a window, a native one, and the return
-		put(FIXED, 0xc100,
+		put(file, FIXED, 0xc100,
 			ENTER + "65 8e 00 a1 8e 81 00 62 e9 12 f4 08 ac 00 80 61 e9 00 f0 02 cf");
-		put(FIXED, 0xf000, "60");
-		put(0, 0x8000, ENTER + "d6 09 80 cf cf");
-		put(0, 0x9ffa, ENTER + "40"); // and goes on in the next bank
-		put(1, 0xa000, "cf");
-		put(1, 0xa100, ENTER + "0c d8 0b a1 41 cf 42 cf"); // param1 == 0 ? 2 : 1
-		put(1, 0xa200, ENTER + "80"); // no such opcode
-		return KoeiRom.of(file);
+		put(file, FIXED, 0xf000, "60");
+		put(file, 0, 0x8000, ENTER + "d6 09 80 cf cf");
+		put(file, 0, 0x9ffa, ENTER + "40"); // and goes on in the next bank
+		put(file, 1, 0xa000, "cf");
+		put(file, 1, 0xa100, ENTER + "0c d8 0b a1 41 cf 42 cf"); // param1 == 0 ? 2 : 1
+		put(file, 1, 0xa200, ENTER + "80"); // no such opcode
+		return file;
 	}
 
 	private static KoeiRom.Place place(int bank, int at) {
