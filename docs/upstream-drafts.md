@@ -29,7 +29,9 @@ applies to every draft above and to anything an agent writes through `gh` or the
 Separate paragraphs with a blank line; list items, headings, tables and fenced code keep their
 own lines as usual. The rest of a bead (context, decision notes) can stay wrapped; only the
 text between the markers is what gets pasted. Re-verify version-specific
-claims against the current target before calling a draft ready. The owner runs
+claims against the current target before calling a draft ready. Search upstream for duplicates in
+**pull requests as well as issues**, open and closed: #10669 was posted while PR #10097, open for
+eight weeks, already made the change it suggests. The owner runs
 `python -I tools/upstream-draft.py <bead>`, which writes `docs/drafts/<bead>.md` (a throwaway
 copy) and puts the title, a blank line, then the body on the clipboard.
 
