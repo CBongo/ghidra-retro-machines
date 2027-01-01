@@ -231,7 +231,6 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
-| Blaster Master (U): is `$D3` always 0, 4 or 6 at the four places that switch to it (`cc68`, `df0a`, `e302`, `f024`)? | **No (owner, in Mesen with `tools/recon/blmaster_d3.lua`, 2027-01-01).** `e9bb` saved `$DB` = 2 over the area's 4 (frame 27002), and four frames later `$E304` switched to bank 2. Bank 0 reaches all four places (title and pause screen), and 6 was seen at all four too. Bank 2 was seen only at `$E304`, which does not show that the other three never get it. So `$D3` holds whatever bank was live at the last save, and the four calls stay unresolved | `grm-lrdv` (closed) |
 | (none) | | | |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`
@@ -312,6 +311,7 @@ Agents don't write into your ROM library or other personal directories.
 
 | question | answer | bead |
 |---|---|---|
+| Blaster Master (U): is `$D3` always 0, 4 or 6 at the four places that switch to it (`cc68`, `df0a`, `e302`, `f024`)? | **No (owner, in Mesen with `tools/recon/blmaster_d3.lua`, 2027-01-01).** `e9bb` saved `$DB` = 2 over the area's 4 (frame 27002), and four frames later `$E304` switched to bank 2. Bank 0 reaches all four places (title and pause screen), and 6 was seen at all four too. Bank 2 was seen only at `$E304`, which does not show that the other three never get it. So `$D3` holds whatever bank was live at the last save, and the four calls stay unresolved | `grm-lrdv` (closed) |
 | PETSCII strings: how should control codes and no-glyph bytes render? | **With petcat-style names inside the string, `{clr}{wht}HELLO`, and `{$xx}` for a byte with no name (owner, 2026-12-23).** The same names as the BASIC line comments. The string data type supplies the text, so it is not limited to one character per byte. Do not split the strings or map the bytes to Private Use codepoints. | `grm-g3wi` |
 | Is there a SAVEd Atari BASIC program to test with? Which further Atari titles matter? | **Laser Chess and Ancient Empire, `.bas` files in the Atari programs folder (owner, 2026-12-23).** Both list to the end; Laser Chess calls code it POKEs into page 6, Ancient Empire calls code in strings. The titles of most interest there are M.U.L.E. (`.atr`), Ballblazer (`.atx`, already pinned) and The Last V8 (`.cas` tape only). The folder now also holds an 800XL OS ROM. | `grm-1.11.28`, `grm-1.11.30`, `grm-1.11.16` |
 | Which TI-99/4A titles should we test with, and where are they? | **Parsec and Alpiner first; `H:/emulators/ti994a/images` and its subdirectories (owner, 2026-12-23).** `Command Modules` holds 350 zipped cartridge parts (`.g` GROM, `.c` ROM, `.d` second ROM page) and `Various` 1376 zipped sector-dump disks. Both titles are GROM plus an 8K ROM with no header: the ROM is entered through the table at `>6010`. The console ROM and GROMs are in the owner's MAME set (`ti99_4a.zip`). | `grm-1.12.18` |
