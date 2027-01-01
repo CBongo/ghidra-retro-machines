@@ -69,22 +69,6 @@ Each is minutes of work and settles something specific. Highest value per unit e
     opening; a guessed signature either never fires or fires on the wrong code. The PETSCII text
     rule does not wait on this.
 
-- [ ] **Blaster Master (U): is `$D3` always the area's own bank, 4 or 6?** (`grm-lrdv` P3, asked
-  2026-12-28). You already answered (2026-09-07) that `$DB` is the live bank and that `e9b8`/`e9cf`
-  save it in `$D3`. This is about the other four places that switch to the bank in `$D3`, with no
-  save in the same routine: `cc68`, `df0a`, `e302` and `f024` (all in the fixed bank).
-  Besides those saves, the only writes found store 0 (`c251`; `e692`, called once, from `c32e`,
-  with A = 0) or 4/6 (`c9ba`: 6 when `$14` bit 3 is set, otherwise 4).
-  1. When `e9bb` or `e9d5` copies `$DB` into `$D3`, can `$DB` be anything but 0, 4 or 6? In an
-     emulator: break on writes to `$D3` with any other value, then play through a side-view area,
-     an overhead area, a door between them, and the pause screen. `tools/recon/blmaster_d3.lua`
-     (a Mesen 2 script) logs these writes and the banks the four places use. An unattended run of it
-     on 2027-01-01 (title, first side-view area, pause) saw only 0 and 6, and **0 does reach all
-     four places**; the overhead areas and doors are still to be played.
-  2. If yes: which value, and does it reach one of the four places above?
-  - **Why it matters:** if it is always 0, 4 or 6, those four calls have a known set of banks and can
-    be worked on; if not, they stay unknown and the bead closes.
-
 - [ ] **Review a few NES decompiles with inferred parameters and returns** (`grm-etbh` E2, P3,
   asked 2026-12-15; landed in `22c78d3d` on 2026-11-21). `ParamReturnAnalyzer` now writes
   caller-confirmed register parameters (`inA`/`inX`/`inY`) and an A/X/Y or carry (`bool`) return
@@ -247,6 +231,7 @@ decide not to post, retires it to `## Answered` with the reason).
 
 | bead | draft (title) | kind | notes |
 |---|---|---|---|
+| Blaster Master (U): is `$D3` always 0, 4 or 6 at the four places that switch to it (`cc68`, `df0a`, `e302`, `f024`)? | **No (owner, in Mesen with `tools/recon/blmaster_d3.lua`, 2027-01-01).** `e9bb` saved `$DB` = 2 over the area's 4 (frame 27002), and four frames later `$E304` switched to bank 2. Bank 0 reaches all four places (title and pause screen), and 6 was seen at all four too. Bank 2 was seen only at `$E304`, which does not show that the other three never get it. So `$D3` holds whatever bank was live at the last save, and the four calls stay unresolved | `grm-lrdv` (closed) |
 | (none) | | | |
 
 **Current state of everything upstream** — full re-check against GitHub 2026-10-04; `#9655`/`#9765`

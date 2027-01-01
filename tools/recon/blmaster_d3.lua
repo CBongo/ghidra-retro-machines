@@ -1,5 +1,6 @@
 -- Blaster Master (U), Mesen 2: log the writes to $D3, and the bank that the four unexplained
--- restores take from it (bead grm-lrdv; the question is in docs/human-research-todo.md).
+-- restores take from it (bead grm-lrdv).
+-- Answered 2027-01-01: not only 0, 4 and 6. $E9BB saved bank 2, and $E304 then switched to it.
 --
 -- Use: load the game, open Debug > Script Window, open this file, press Run, then play through
 -- a side-view area, an overhead area, a door between them, and the pause screen. The log is in the
