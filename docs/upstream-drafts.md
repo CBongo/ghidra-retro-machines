@@ -30,8 +30,11 @@ Separate paragraphs with a blank line; list items, headings, tables and fenced c
 own lines as usual. The rest of a bead (context, decision notes) can stay wrapped; only the
 text between the markers is what gets pasted. Re-verify version-specific
 claims against the current target before calling a draft ready. Search upstream for duplicates in
-**pull requests as well as issues**, open and closed: #10669 was posted while PR #10097, open for
-eight weeks, already made the change it suggests. The owner runs
+**issues, pull requests and discussions**, open and closed. GitHub searches each of the three by
+itself: the GitHub MCP server has `search_issues` and `search_pull_requests`, and for discussions
+fetch `https://github.com/NationalSecurityAgency/ghidra/discussions?discussions_q=<words>`. Say on
+the bead what was searched. (#10669 was posted while PR #10097, open for eight weeks, already made
+the change it suggests.) The owner runs
 `python -I tools/upstream-draft.py <bead>`, which writes `docs/drafts/<bead>.md` (a throwaway
 copy) and puts the title, a blank line, then the body on the clipboard.
 
