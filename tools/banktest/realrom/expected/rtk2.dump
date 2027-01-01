@@ -162,419 +162,419 @@ REALROM sample.bankcomment feaf bank -> prg_mode=3,bank_5114=124 (wraps to 28),b
 REALROM sample.bankcomment feca bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=1,bank_5114.3=1,bank_5114.4=1,bank_5114.5=1,bank_5114.6=1,bank_5115.0=0,bank_5115.1=0,bank_5115.2=0,bank_5115.3=0,bank_5115.5=0,bank_5115.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.4] [switch-value flow]
 REALROM sample.bankcomment fed4 bank -> prg_mode=3,bank_5114=124 (wraps to 28),bank_5115=125 (wraps to 29),bank_5116=30,bank_5117=31 via FUN_f99e [switch-value flow]
 REALROM sample.bankcomment ff62 bank -> prg_mode=3,bank_5114=0,bank_5115=0,bank_5116=30,bank_5117=31? via FUN_f99e [known: prg_mode.0=1,prg_mode.1=1,bank_5114.0=0,bank_5114.1=0,bank_5114.2=0,bank_5114.3=0,bank_5114.4=0,bank_5114.5=0,bank_5114.6=0,bank_5116.0=0,bank_5116.1=1,bank_5116.2=1,bank_5116.3=1,bank_5116.4=1,bank_5116.5=0,bank_5116.6=0,bank_5117.0=1,bank_5117.1=1,bank_5117.2=1,bank_5117.3=1,bank_5117.4=1,bank_5117.5=0,bank_5117.6=0; assumed from initial: bank_5115.0,bank_5115.1,bank_5115.2,bank_5115.3,bank_5115.4,bank_5115.5,bank_5115.6] [switch-value flow]
-REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; native call of a computed address: dd ea; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8; stack pointer $02; for general script: has a stack and calls native code (grm-ljnv)
-REALROM sample.opcode e52d opcode 00 of vm: 1 byte does: $08 = word[$04 - 0x18] (grm-m36q.1)
-REALROM sample.opcode e531 opcode 01 of vm: 1 byte does: $08 = word[$04 - 0x16] (grm-m36q.1)
-REALROM sample.opcode e535 opcode 02 of vm: 1 byte does: $08 = word[$04 - 0x14] (grm-m36q.1)
-REALROM sample.opcode e539 opcode 03 of vm: 1 byte does: $08 = word[$04 - 0x12] (grm-m36q.1)
-REALROM sample.opcode e53d opcode 04 of vm: 1 byte does: $08 = word[$04 - 0x10] (grm-m36q.1)
-REALROM sample.opcode e541 opcode 05 of vm: 1 byte does: $08 = word[$04 - 0xe] (grm-m36q.1)
-REALROM sample.opcode e545 opcode 06 of vm: 1 byte does: $08 = word[$04 - 0xc] (grm-m36q.1)
-REALROM sample.opcode e549 opcode 07 of vm: 1 byte does: $08 = word[$04 - 0xa] (grm-m36q.1)
-REALROM sample.opcode e54d opcode 08 of vm: 1 byte does: $08 = word[$04 - 8] (grm-m36q.1)
-REALROM sample.opcode e551 opcode 09 of vm: 1 byte does: $08 = word[$04 - 6] (grm-m36q.1)
-REALROM sample.opcode e555 opcode 0a of vm: 1 byte does: $08 = word[$04 - 4] (grm-m36q.1)
-REALROM sample.opcode e559 opcode 0b of vm: 1 byte does: $08 = word[$04 - 2] (grm-m36q.1)
-REALROM sample.opcode e572 opcode 0f of vm: 1 byte does: $08 = word[$04 + 0x11] (grm-m36q.1)
-REALROM sample.opcode e576 opcode 0e of vm: 1 byte does: $08 = word[$04 + 0xf] (grm-m36q.1)
-REALROM sample.opcode e57a opcode 0d of vm: 1 byte does: $08 = word[$04 + 0xd] (grm-m36q.1)
-REALROM sample.opcode e57e opcode 0c of vm: 1 byte does: $08 = word[$04 + 0xb] (grm-m36q.1)
-REALROM sample.opcode e58c opcode 10 of vm: 1 byte does: $0c = word[$04 - 0x18] (grm-m36q.1)
-REALROM sample.opcode e590 opcode 11 of vm: 1 byte does: $0c = word[$04 - 0x16] (grm-m36q.1)
-REALROM sample.opcode e594 opcode 12 of vm: 1 byte does: $0c = word[$04 - 0x14] (grm-m36q.1)
-REALROM sample.opcode e598 opcode 13 of vm: 1 byte does: $0c = word[$04 - 0x12] (grm-m36q.1)
-REALROM sample.opcode e59c opcode 14 of vm: 1 byte does: $0c = word[$04 - 0x10] (grm-m36q.1)
-REALROM sample.opcode e5a0 opcode 15 of vm: 1 byte does: $0c = word[$04 - 0xe] (grm-m36q.1)
-REALROM sample.opcode e5a4 opcode 16 of vm: 1 byte does: $0c = word[$04 - 0xc] (grm-m36q.1)
-REALROM sample.opcode e5a8 opcode 17 of vm: 1 byte does: $0c = word[$04 - 0xa] (grm-m36q.1)
-REALROM sample.opcode e5ac opcode 18 of vm: 1 byte does: $0c = word[$04 - 8] (grm-m36q.1)
-REALROM sample.opcode e5b0 opcode 19 of vm: 1 byte does: $0c = word[$04 - 6] (grm-m36q.1)
-REALROM sample.opcode e5b4 opcode 1a of vm: 1 byte does: $0c = word[$04 - 4] (grm-m36q.1)
-REALROM sample.opcode e5b8 opcode 1b of vm: 1 byte does: $0c = word[$04 - 2] (grm-m36q.1)
-REALROM sample.opcode e5d1 opcode 1f of vm: 1 byte does: $0c = word[$04 + 0x11] (grm-m36q.1)
-REALROM sample.opcode e5d5 opcode 1e of vm: 1 byte does: $0c = word[$04 + 0xf] (grm-m36q.1)
-REALROM sample.opcode e5d9 opcode 1d of vm: 1 byte does: $0c = word[$04 + 0xd] (grm-m36q.1)
-REALROM sample.opcode e5dd opcode 1c of vm: 1 byte does: $0c = word[$04 + 0xb] (grm-m36q.1)
-REALROM sample.opcode e5eb opcode 20 of vm: 1 byte does: word[$04 - 0x18] = $08 (grm-m36q.1)
-REALROM sample.opcode e5ef opcode 21 of vm: 1 byte does: word[$04 - 0x16] = $08 (grm-m36q.1)
-REALROM sample.opcode e5f3 opcode 22 of vm: 1 byte does: word[$04 - 0x14] = $08 (grm-m36q.1)
-REALROM sample.opcode e5f7 opcode 23 of vm: 1 byte does: word[$04 - 0x12] = $08 (grm-m36q.1)
-REALROM sample.opcode e5fb opcode 24 of vm: 1 byte does: word[$04 - 0x10] = $08 (grm-m36q.1)
-REALROM sample.opcode e5ff opcode 25 of vm: 1 byte does: word[$04 - 0xe] = $08 (grm-m36q.1)
-REALROM sample.opcode e603 opcode 26 of vm: 1 byte does: word[$04 - 0xc] = $08 (grm-m36q.1)
-REALROM sample.opcode e607 opcode 27 of vm: 1 byte does: word[$04 - 0xa] = $08 (grm-m36q.1)
-REALROM sample.opcode e60b opcode 28 of vm: 1 byte does: word[$04 - 8] = $08 (grm-m36q.1)
-REALROM sample.opcode e60f opcode 29 of vm: 1 byte does: word[$04 - 6] = $08 (grm-m36q.1)
-REALROM sample.opcode e613 opcode 2a of vm: 1 byte does: word[$04 - 4] = $08 (grm-m36q.1)
-REALROM sample.opcode e617 opcode 2b of vm: 1 byte does: word[$04 - 2] = $08 (grm-m36q.1)
-REALROM sample.opcode e630 opcode 2f of vm: 1 byte does: word[$04 + 0x11] = $08 (grm-m36q.1)
-REALROM sample.opcode e634 opcode 2e of vm: 1 byte does: word[$04 + 0xf] = $08 (grm-m36q.1)
-REALROM sample.opcode e638 opcode 2d of vm: 1 byte does: word[$04 + 0xd] = $08 (grm-m36q.1)
-REALROM sample.opcode e63c opcode 2c of vm: 1 byte does: word[$04 + 0xb] = $08 (grm-m36q.1)
-REALROM sample.opcode e64a opcode 30 of vm: 1 byte does: push word[$04 - 0x18] (grm-m36q.1)
-REALROM sample.opcode e64e opcode 31 of vm: 1 byte does: push word[$04 - 0x16] (grm-m36q.1)
-REALROM sample.opcode e652 opcode 32 of vm: 1 byte does: push word[$04 - 0x14] (grm-m36q.1)
-REALROM sample.opcode e656 opcode 33 of vm: 1 byte does: push word[$04 - 0x12] (grm-m36q.1)
-REALROM sample.opcode e65a opcode 34 of vm: 1 byte does: push word[$04 - 0x10] (grm-m36q.1)
-REALROM sample.opcode e65e opcode 35 of vm: 1 byte does: push word[$04 - 0xe] (grm-m36q.1)
-REALROM sample.opcode e662 opcode 36 of vm: 1 byte does: push word[$04 - 0xc] (grm-m36q.1)
-REALROM sample.opcode e666 opcode 37 of vm: 1 byte does: push word[$04 - 0xa] (grm-m36q.1)
-REALROM sample.opcode e66a opcode 38 of vm: 1 byte does: push word[$04 - 8] (grm-m36q.1)
-REALROM sample.opcode e66e opcode 39 of vm: 1 byte does: push word[$04 - 6] (grm-m36q.1)
-REALROM sample.opcode e672 opcode 3a of vm: 1 byte does: push word[$04 - 4] (grm-m36q.1)
-REALROM sample.opcode e676 opcode 3b of vm: 1 byte does: push word[$04 - 2] (grm-m36q.1)
-REALROM sample.opcode e68d opcode 3f of vm: 1 byte does: push word[$04 + 0x11] (grm-m36q.1)
-REALROM sample.opcode e691 opcode 3e of vm: 1 byte does: push word[$04 + 0xf] (grm-m36q.1)
-REALROM sample.opcode e695 opcode 3d of vm: 1 byte does: push word[$04 + 0xd] (grm-m36q.1)
-REALROM sample.opcode e699 opcode 3c of vm: 1 byte does: push word[$04 + 0xb] (grm-m36q.1)
-REALROM sample.opcode e6a4 opcode 41 and 14 more of vm: 1 byte 41 does: $08 = 1 (grm-m36q.1)
-REALROM sample.opcode e6ae opcode 40 of vm: 1 byte does: $08 = 0 (grm-m36q.1)
-REALROM sample.opcode e6b5 opcode 51 and 14 more of vm: 1 byte 51 does: $0c = 1 (grm-m36q.1)
-REALROM sample.opcode e6bf opcode 50 of vm: 1 byte does: $0c = 0 (grm-m36q.1)
+REALROM sample.interpreter e52a bytecode interpreter: vm, table ece6 (high bytes at ede6), stream pointer $06, 218 opcodes; native call: ac e9; native call of a computed address: dd ea; goto: d5 d6 d7 d8 d9 e3 e4 e5 e6 e7 e8; stack pointer stack; for general script: has a stack and calls native code (grm-ljnv)
+REALROM sample.opcode e52d opcode 00 of vm: 1 byte does: acc = local_18 (grm-m36q.1)
+REALROM sample.opcode e531 opcode 01 of vm: 1 byte does: acc = local_16 (grm-m36q.1)
+REALROM sample.opcode e535 opcode 02 of vm: 1 byte does: acc = local_14 (grm-m36q.1)
+REALROM sample.opcode e539 opcode 03 of vm: 1 byte does: acc = local_12 (grm-m36q.1)
+REALROM sample.opcode e53d opcode 04 of vm: 1 byte does: acc = local_10 (grm-m36q.1)
+REALROM sample.opcode e541 opcode 05 of vm: 1 byte does: acc = local_e (grm-m36q.1)
+REALROM sample.opcode e545 opcode 06 of vm: 1 byte does: acc = local_c (grm-m36q.1)
+REALROM sample.opcode e549 opcode 07 of vm: 1 byte does: acc = local_a (grm-m36q.1)
+REALROM sample.opcode e54d opcode 08 of vm: 1 byte does: acc = local_8 (grm-m36q.1)
+REALROM sample.opcode e551 opcode 09 of vm: 1 byte does: acc = local_6 (grm-m36q.1)
+REALROM sample.opcode e555 opcode 0a of vm: 1 byte does: acc = local_4 (grm-m36q.1)
+REALROM sample.opcode e559 opcode 0b of vm: 1 byte does: acc = local_2 (grm-m36q.1)
+REALROM sample.opcode e572 opcode 0f of vm: 1 byte does: acc = param4 (grm-m36q.1)
+REALROM sample.opcode e576 opcode 0e of vm: 1 byte does: acc = param3 (grm-m36q.1)
+REALROM sample.opcode e57a opcode 0d of vm: 1 byte does: acc = param2 (grm-m36q.1)
+REALROM sample.opcode e57e opcode 0c of vm: 1 byte does: acc = param1 (grm-m36q.1)
+REALROM sample.opcode e58c opcode 10 of vm: 1 byte does: rhs = local_18 (grm-m36q.1)
+REALROM sample.opcode e590 opcode 11 of vm: 1 byte does: rhs = local_16 (grm-m36q.1)
+REALROM sample.opcode e594 opcode 12 of vm: 1 byte does: rhs = local_14 (grm-m36q.1)
+REALROM sample.opcode e598 opcode 13 of vm: 1 byte does: rhs = local_12 (grm-m36q.1)
+REALROM sample.opcode e59c opcode 14 of vm: 1 byte does: rhs = local_10 (grm-m36q.1)
+REALROM sample.opcode e5a0 opcode 15 of vm: 1 byte does: rhs = local_e (grm-m36q.1)
+REALROM sample.opcode e5a4 opcode 16 of vm: 1 byte does: rhs = local_c (grm-m36q.1)
+REALROM sample.opcode e5a8 opcode 17 of vm: 1 byte does: rhs = local_a (grm-m36q.1)
+REALROM sample.opcode e5ac opcode 18 of vm: 1 byte does: rhs = local_8 (grm-m36q.1)
+REALROM sample.opcode e5b0 opcode 19 of vm: 1 byte does: rhs = local_6 (grm-m36q.1)
+REALROM sample.opcode e5b4 opcode 1a of vm: 1 byte does: rhs = local_4 (grm-m36q.1)
+REALROM sample.opcode e5b8 opcode 1b of vm: 1 byte does: rhs = local_2 (grm-m36q.1)
+REALROM sample.opcode e5d1 opcode 1f of vm: 1 byte does: rhs = param4 (grm-m36q.1)
+REALROM sample.opcode e5d5 opcode 1e of vm: 1 byte does: rhs = param3 (grm-m36q.1)
+REALROM sample.opcode e5d9 opcode 1d of vm: 1 byte does: rhs = param2 (grm-m36q.1)
+REALROM sample.opcode e5dd opcode 1c of vm: 1 byte does: rhs = param1 (grm-m36q.1)
+REALROM sample.opcode e5eb opcode 20 of vm: 1 byte does: local_18 = acc (grm-m36q.1)
+REALROM sample.opcode e5ef opcode 21 of vm: 1 byte does: local_16 = acc (grm-m36q.1)
+REALROM sample.opcode e5f3 opcode 22 of vm: 1 byte does: local_14 = acc (grm-m36q.1)
+REALROM sample.opcode e5f7 opcode 23 of vm: 1 byte does: local_12 = acc (grm-m36q.1)
+REALROM sample.opcode e5fb opcode 24 of vm: 1 byte does: local_10 = acc (grm-m36q.1)
+REALROM sample.opcode e5ff opcode 25 of vm: 1 byte does: local_e = acc (grm-m36q.1)
+REALROM sample.opcode e603 opcode 26 of vm: 1 byte does: local_c = acc (grm-m36q.1)
+REALROM sample.opcode e607 opcode 27 of vm: 1 byte does: local_a = acc (grm-m36q.1)
+REALROM sample.opcode e60b opcode 28 of vm: 1 byte does: local_8 = acc (grm-m36q.1)
+REALROM sample.opcode e60f opcode 29 of vm: 1 byte does: local_6 = acc (grm-m36q.1)
+REALROM sample.opcode e613 opcode 2a of vm: 1 byte does: local_4 = acc (grm-m36q.1)
+REALROM sample.opcode e617 opcode 2b of vm: 1 byte does: local_2 = acc (grm-m36q.1)
+REALROM sample.opcode e630 opcode 2f of vm: 1 byte does: param4 = acc (grm-m36q.1)
+REALROM sample.opcode e634 opcode 2e of vm: 1 byte does: param3 = acc (grm-m36q.1)
+REALROM sample.opcode e638 opcode 2d of vm: 1 byte does: param2 = acc (grm-m36q.1)
+REALROM sample.opcode e63c opcode 2c of vm: 1 byte does: param1 = acc (grm-m36q.1)
+REALROM sample.opcode e64a opcode 30 of vm: 1 byte does: push local_18 (grm-m36q.1)
+REALROM sample.opcode e64e opcode 31 of vm: 1 byte does: push local_16 (grm-m36q.1)
+REALROM sample.opcode e652 opcode 32 of vm: 1 byte does: push local_14 (grm-m36q.1)
+REALROM sample.opcode e656 opcode 33 of vm: 1 byte does: push local_12 (grm-m36q.1)
+REALROM sample.opcode e65a opcode 34 of vm: 1 byte does: push local_10 (grm-m36q.1)
+REALROM sample.opcode e65e opcode 35 of vm: 1 byte does: push local_e (grm-m36q.1)
+REALROM sample.opcode e662 opcode 36 of vm: 1 byte does: push local_c (grm-m36q.1)
+REALROM sample.opcode e666 opcode 37 of vm: 1 byte does: push local_a (grm-m36q.1)
+REALROM sample.opcode e66a opcode 38 of vm: 1 byte does: push local_8 (grm-m36q.1)
+REALROM sample.opcode e66e opcode 39 of vm: 1 byte does: push local_6 (grm-m36q.1)
+REALROM sample.opcode e672 opcode 3a of vm: 1 byte does: push local_4 (grm-m36q.1)
+REALROM sample.opcode e676 opcode 3b of vm: 1 byte does: push local_2 (grm-m36q.1)
+REALROM sample.opcode e68d opcode 3f of vm: 1 byte does: push param4 (grm-m36q.1)
+REALROM sample.opcode e691 opcode 3e of vm: 1 byte does: push param3 (grm-m36q.1)
+REALROM sample.opcode e695 opcode 3d of vm: 1 byte does: push param2 (grm-m36q.1)
+REALROM sample.opcode e699 opcode 3c of vm: 1 byte does: push param1 (grm-m36q.1)
+REALROM sample.opcode e6a4 opcode 41 and 14 more of vm: 1 byte 41 does: acc = 1 (grm-m36q.1)
+REALROM sample.opcode e6ae opcode 40 of vm: 1 byte does: acc = 0 (grm-m36q.1)
+REALROM sample.opcode e6b5 opcode 51 and 14 more of vm: 1 byte 51 does: rhs = 1 (grm-m36q.1)
+REALROM sample.opcode e6bf opcode 50 of vm: 1 byte does: rhs = 0 (grm-m36q.1)
 REALROM sample.opcode e6c6 opcode 60 and 15 more of vm: 1 byte 60 does: push 0 (grm-m36q.1)
-REALROM sample.opcode e6ce opcode 71 and 14 more of vm: 1 byte 71 does: $08 += 1 (grm-m36q.1)
+REALROM sample.opcode e6ce opcode 71 and 14 more of vm: 1 byte 71 does: acc += 1 (grm-m36q.1)
 REALROM sample.opcode e6da opcode 70 of vm: 1 byte (grm-m36q.1)
-REALROM sample.opcode e6dd opcode 82 of vm: 3 bytes; operands +1 byte, +2 byte does: $08 = word[$04 + arg1_2] (grm-m36q.1)
-REALROM sample.opcode e6e2 opcode 81 of vm: 2 bytes; operands +1 byte does: $08 = word[$04 + signed arg1] (grm-m36q.1)
-REALROM sample.opcode e6f1 opcode a4 of vm: 3 bytes; operands +1 address, +2 address does: $08 = word[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e6f6 opcode 83 of vm: 2 bytes; operands +1 byte does: $0c = word[$04 + signed arg1] (grm-m36q.1)
-REALROM sample.opcode e705 opcode 84 of vm: 3 bytes; operands +1 byte, +2 byte does: $0c = word[$04 + arg1_2] (grm-m36q.1)
-REALROM sample.opcode e70a opcode a6 of vm: 3 bytes; operands +1 address, +2 address does: $0c = word[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e70f opcode 85 of vm: 2 bytes; operands +1 byte does: word[$04 + signed arg1] = $08 (grm-m36q.1)
-REALROM sample.opcode e71e opcode 86 of vm: 3 bytes; operands +1 byte, +2 byte does: word[$04 + arg1_2] = $08 (grm-m36q.1)
-REALROM sample.opcode e723 opcode a8 of vm: 3 bytes; operands +1 address, +2 address does: word[arg1_2] = $08 (grm-m36q.1)
-REALROM sample.opcode e728 opcode 87 of vm: 2 bytes; operands +1 byte does: push word[$04 + signed arg1] (grm-m36q.1)
-REALROM sample.opcode e735 opcode 88 of vm: 3 bytes; operands +1 byte, +2 byte does: push word[$04 + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e6dd opcode 82 of vm: 3 bytes; operands +1 byte, +2 byte does: acc = word[frame + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e6e2 opcode 81 of vm: 2 bytes; operands +1 byte does: acc = word[frame + signed arg1] (grm-m36q.1)
+REALROM sample.opcode e6f1 opcode a4 of vm: 3 bytes; operands +1 address, +2 address does: acc = word[arg1_2] (grm-m36q.1)
+REALROM sample.opcode e6f6 opcode 83 of vm: 2 bytes; operands +1 byte does: rhs = word[frame + signed arg1] (grm-m36q.1)
+REALROM sample.opcode e705 opcode 84 of vm: 3 bytes; operands +1 byte, +2 byte does: rhs = word[frame + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e70a opcode a6 of vm: 3 bytes; operands +1 address, +2 address does: rhs = word[arg1_2] (grm-m36q.1)
+REALROM sample.opcode e70f opcode 85 of vm: 2 bytes; operands +1 byte does: word[frame + signed arg1] = acc (grm-m36q.1)
+REALROM sample.opcode e71e opcode 86 of vm: 3 bytes; operands +1 byte, +2 byte does: word[frame + arg1_2] = acc (grm-m36q.1)
+REALROM sample.opcode e723 opcode a8 of vm: 3 bytes; operands +1 address, +2 address does: word[arg1_2] = acc (grm-m36q.1)
+REALROM sample.opcode e728 opcode 87 of vm: 2 bytes; operands +1 byte does: push word[frame + signed arg1] (grm-m36q.1)
+REALROM sample.opcode e735 opcode 88 of vm: 3 bytes; operands +1 byte, +2 byte does: push word[frame + arg1_2] (grm-m36q.1)
 REALROM sample.opcode e73a opcode aa of vm: 3 bytes; operands +1 address, +2 address does: push word[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e73f opcode de of vm: 3 bytes; operands +1 byte, +2 byte does: $08 = $04 + arg1_2 (grm-m36q.1)
-REALROM sample.opcode e74e opcode df of vm: 3 bytes; operands +1 byte, +2 byte does: $0c = $04 + arg1_2 (grm-m36q.1)
-REALROM sample.opcode e75d opcode 89 of vm: 2 bytes; operands +1 byte does: $08 = signed arg1 (grm-m36q.1)
-REALROM sample.opcode e767 opcode 8a of vm: 3 bytes; operands +1 byte, +2 byte does: $08 = arg1_2 (grm-m36q.1)
-REALROM sample.opcode e76c opcode 8b of vm: 2 bytes; operands +1 byte does: $0c = signed arg1 (grm-m36q.1)
-REALROM sample.opcode e776 opcode 8c of vm: 3 bytes; operands +1 byte, +2 byte does: $0c = arg1_2 (grm-m36q.1)
+REALROM sample.opcode e73f opcode de of vm: 3 bytes; operands +1 byte, +2 byte does: acc = frame + arg1_2 (grm-m36q.1)
+REALROM sample.opcode e74e opcode df of vm: 3 bytes; operands +1 byte, +2 byte does: rhs = frame + arg1_2 (grm-m36q.1)
+REALROM sample.opcode e75d opcode 89 of vm: 2 bytes; operands +1 byte does: acc = signed arg1 (grm-m36q.1)
+REALROM sample.opcode e767 opcode 8a of vm: 3 bytes; operands +1 byte, +2 byte does: acc = arg1_2 (grm-m36q.1)
+REALROM sample.opcode e76c opcode 8b of vm: 2 bytes; operands +1 byte does: rhs = signed arg1 (grm-m36q.1)
+REALROM sample.opcode e776 opcode 8c of vm: 3 bytes; operands +1 byte, +2 byte does: rhs = arg1_2 (grm-m36q.1)
 REALROM sample.opcode e77b opcode 8d of vm: 2 bytes; operands +1 byte does: push signed arg1 (grm-m36q.1)
 REALROM sample.opcode e781 opcode 8e of vm: 3 bytes; operands +1 byte, +2 byte does: push arg1_2 (grm-m36q.1)
-REALROM sample.opcode e787 opcode 8f of vm: 2 bytes; operands +1 byte does: $08 += signed arg1 (grm-m36q.1)
-REALROM sample.opcode e796 opcode 90 of vm: 3 bytes; operands +1 byte, +2 byte does: $08 += arg1_2 (grm-m36q.1)
-REALROM sample.opcode e79b opcode a0 of vm: 3 bytes; operands +1 byte, +2 byte does: $08 = byte[$04 + arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7a7 opcode a5 of vm: 3 bytes; operands +1 address, +2 address does: $08 = byte[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7ac opcode a1 of vm: 3 bytes; operands +1 byte, +2 byte does: $0c = byte[$04 + arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7b8 opcode a7 of vm: 3 bytes; operands +1 address, +2 address does: $0c = byte[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7bd opcode a2 of vm: 3 bytes; operands +1 byte, +2 byte does: byte[$04 + arg1_2] = low($08) (grm-m36q.1)
-REALROM sample.opcode e7c7 opcode a9 of vm: 3 bytes; operands +1 address, +2 address does: byte[arg1_2] = low($08) (grm-m36q.1)
-REALROM sample.opcode e7cc opcode a3 of vm: 3 bytes; operands +1 byte, +2 byte does: push byte[$04 + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e787 opcode 8f of vm: 2 bytes; operands +1 byte does: acc += signed arg1 (grm-m36q.1)
+REALROM sample.opcode e796 opcode 90 of vm: 3 bytes; operands +1 byte, +2 byte does: acc += arg1_2 (grm-m36q.1)
+REALROM sample.opcode e79b opcode a0 of vm: 3 bytes; operands +1 byte, +2 byte does: acc = byte[frame + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e7a7 opcode a5 of vm: 3 bytes; operands +1 address, +2 address does: acc = byte[arg1_2] (grm-m36q.1)
+REALROM sample.opcode e7ac opcode a1 of vm: 3 bytes; operands +1 byte, +2 byte does: rhs = byte[frame + arg1_2] (grm-m36q.1)
+REALROM sample.opcode e7b8 opcode a7 of vm: 3 bytes; operands +1 address, +2 address does: rhs = byte[arg1_2] (grm-m36q.1)
+REALROM sample.opcode e7bd opcode a2 of vm: 3 bytes; operands +1 byte, +2 byte does: byte[frame + arg1_2] = low(acc) (grm-m36q.1)
+REALROM sample.opcode e7c7 opcode a9 of vm: 3 bytes; operands +1 address, +2 address does: byte[arg1_2] = low(acc) (grm-m36q.1)
+REALROM sample.opcode e7cc opcode a3 of vm: 3 bytes; operands +1 byte, +2 byte does: push byte[frame + arg1_2] (grm-m36q.1)
 REALROM sample.opcode e7d6 opcode ab of vm: 3 bytes; operands +1 address, +2 address does: push byte[arg1_2] (grm-m36q.1)
-REALROM sample.opcode e7db opcode ea of vm: 2 bytes; operands +1 byte; native call of a computed address does: $02 += arg1; call native code at $08 (grm-m36q.1)
-REALROM sample.opcode e7e6 opcode e9 of vm: 4 bytes; operands +1 native address, +2 native address, +3 byte; native call does: $02 += arg3; call native code at arg1_2 (grm-m36q.1)
-REALROM sample.opcode e7f1 opcode dd of vm: 1 byte; native call of a computed address does: call native code at $08 (grm-m36q.1)
+REALROM sample.opcode e7db opcode ea of vm: 2 bytes; operands +1 byte; native call of a computed address does: stack += arg1; call native code at acc (grm-m36q.1)
+REALROM sample.opcode e7e6 opcode e9 of vm: 4 bytes; operands +1 native address, +2 native address, +3 byte; native call does: stack += arg3; call native code at arg1_2 (grm-m36q.1)
+REALROM sample.opcode e7f1 opcode dd of vm: 1 byte; native call of a computed address does: call native code at acc (grm-m36q.1)
 REALROM sample.opcode e7fc opcode ac of vm: 3 bytes; operands +1 native address, +2 native address; native call does: call native code at arg1_2 (grm-m36q.1)
-REALROM sample.opcode e82b opcode ad of vm: probably 3 bytes; operands +1 byte, +2 byte does: $09 += arg2 if 1 <=s arg2; $0d += arg2 if 1 <=s arg2; copy 1 <=s arg2 ? arg1_2 : arg1 bytes from [$08] to [$0c] not worked out: runs too long to tell when arg2 is 07-80 (grm-m36q.1)
-REALROM sample.opcode e84c opcode ae of vm: 2 bytes; operands +1 byte does: $02 += arg1 (grm-m36q.1)
-REALROM sample.opcode e85a opcode af of vm: 3 bytes; operands +1 byte, +2 byte does: $02 += arg1_2 (grm-m36q.1)
+REALROM sample.opcode e82b opcode ad of vm: probably 3 bytes; operands +1 byte, +2 byte does: $09 += arg2 if 1 <=s arg2; $0d += arg2 if 1 <=s arg2; copy 1 <=s arg2 ? arg1_2 : arg1 bytes from [acc] to [rhs] not worked out: runs too long to tell when arg2 is 07-80 (grm-m36q.1)
+REALROM sample.opcode e84c opcode ae of vm: 2 bytes; operands +1 byte does: stack += arg1 (grm-m36q.1)
+REALROM sample.opcode e85a opcode af of vm: 3 bytes; operands +1 byte, +2 byte does: stack += arg1_2 (grm-m36q.1)
 REALROM sample.opcode e869 opcode d6 of vm: reads 3 bytes; operands +1 stream address, +2 stream address; goto does: goto arg1_2 (grm-m36q.1)
-REALROM sample.opcode e873 opcode d7 of vm: 3 bytes; operands +1 stream address, +2 stream address; goto does: if $08 != 0 goto arg1_2 (grm-m36q.1)
-REALROM sample.opcode e87f opcode d8 of vm: 3 bytes; operands +1 stream address, +2 stream address; goto does: if $08 == 0 goto arg1_2 (grm-m36q.1)
+REALROM sample.opcode e873 opcode d7 of vm: 3 bytes; operands +1 stream address, +2 stream address; goto does: if acc != 0 goto arg1_2 (grm-m36q.1)
+REALROM sample.opcode e87f opcode d8 of vm: 3 bytes; operands +1 stream address, +2 stream address; goto does: if acc == 0 goto arg1_2 (grm-m36q.1)
 REALROM sample.opcode e887 opcode e3 of vm: reads 2 bytes; operands +1 stream address; goto does: goto here + arg1 - 0xfe (grm-m36q.1)
-REALROM sample.opcode e895 opcode e4 of vm: 2 bytes; operands +1 stream address; goto does: if $08 != 0 goto here + arg1 - 0xfe (grm-m36q.1)
-REALROM sample.opcode e8a1 opcode e5 of vm: 2 bytes; operands +1 stream address; goto does: if $08 == 0 goto here + arg1 - 0xfe (grm-m36q.1)
+REALROM sample.opcode e895 opcode e4 of vm: 2 bytes; operands +1 stream address; goto does: if acc != 0 goto here + arg1 - 0xfe (grm-m36q.1)
+REALROM sample.opcode e8a1 opcode e5 of vm: 2 bytes; operands +1 stream address; goto does: if acc == 0 goto here + arg1 - 0xfe (grm-m36q.1)
 REALROM sample.opcode e8a9 opcode e6 of vm: reads 2 bytes; operands +1 stream address; goto does: goto here + arg1 + 2 (grm-m36q.1)
-REALROM sample.opcode e8b7 opcode e7 of vm: 2 bytes; operands +1 stream address; goto does: if $08 != 0 goto here + arg1 + 2 (grm-m36q.1)
-REALROM sample.opcode e8c3 opcode e8 of vm: 2 bytes; operands +1 stream address; goto does: if $08 == 0 goto here + arg1 + 2 (grm-m36q.1)
+REALROM sample.opcode e8b7 opcode e7 of vm: 2 bytes; operands +1 stream address; goto does: if acc != 0 goto here + arg1 + 2 (grm-m36q.1)
+REALROM sample.opcode e8c3 opcode e8 of vm: 2 bytes; operands +1 stream address; goto does: if acc == 0 goto here + arg1 + 2 (grm-m36q.1)
 REALROM sample.opcode e8cb opcode d9 of vm: unknown length; goto not worked out: goes on at an address not worked out; changes $0c in a way not worked out (grm-m36q.1)
-REALROM sample.opcode e913 opcode d5 of vm: unknown length; goto does: switch on $08 (grm-m36q.1)
-REALROM sample.opcode e94c opcode b0 of vm: 1 byte does: $08 = word[$08] (grm-m36q.1)
-REALROM sample.opcode e959 opcode d3 of vm: 1 byte does: $08 = byte[$08] (grm-m36q.1)
-REALROM sample.opcode e962 opcode b1 of vm: 1 byte does: $0c = pop(); word[$0c] = $08 (grm-m36q.1)
-REALROM sample.opcode e971 opcode d4 of vm: 1 byte does: $0c = pop(); byte[$0c] = low($08) (grm-m36q.1)
-REALROM sample.opcode e97c opcode b3 of vm: 1 byte does: push $08 (grm-m36q.1)
-REALROM sample.opcode e983 opcode b4 of vm: 1 byte does: $0c = pop() (grm-m36q.1)
-REALROM sample.opcode e99e opcode b5 of vm: 1 byte does: $08 = $08 * $0c (grm-m36q.1)
-REALROM sample.opcode e9d8 opcode b8 of vm: 1 byte does: $08 = $08 / $0c (grm-m36q.1)
-REALROM sample.opcode e9de opcode b6 of vm: 1 byte does: $08 = $08 /s $0c; $0c = -$0c if ($0c & 0x8000) != 0 (grm-m36q.1)
-REALROM sample.opcode ea14 opcode b9 of vm: 1 byte does: $08 = $08 %s $0c; $0c = -$0c if ($0c & 0x8000) != 0 (grm-m36q.1)
-REALROM sample.opcode ea2c opcode ba of vm: 1 byte does: $08 = $08 % $0c (grm-m36q.1)
-REALROM sample.opcode ea61 opcode bb of vm: 1 byte does: $08 += $0c (grm-m36q.1)
-REALROM sample.opcode ea71 opcode bc of vm: 1 byte does: $08 = $08 - $0c (grm-m36q.1)
-REALROM sample.opcode ea81 opcode bd of vm: probably 1 byte does: $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
-REALROM sample.opcode ea95 opcode bf of vm: probably 1 byte does: $08 = $08 < 0x8000 ? (0x100 <=s $0c ? 0 : ($08 >> low($0c))) : (0x100 <=s $0c ? 0xffff : ($08 >>s low($0c))); $0c = 0x100 <=s $0c ? (low($0c) - 0x100) : ($0c - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
-REALROM sample.opcode eaae opcode be of vm: probably 1 byte does: $08 = 1 <=s $0d ? 0 : ($08 >> low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
-REALROM sample.opcode eac2 opcode da of vm: 1 byte does: $08 &= $0c (grm-m36q.1)
-REALROM sample.opcode ead1 opcode db of vm: 1 byte does: $08 |= $0c (grm-m36q.1)
-REALROM sample.opcode eae0 opcode dc of vm: 1 byte does: $08 ^= $0c (grm-m36q.1)
-REALROM sample.opcode eaef opcode c0 of vm: 1 byte does: $08 = $08 == $0c (grm-m36q.1)
-REALROM sample.opcode eb03 opcode c1 of vm: 1 byte does: $08 = $08 != $0c (grm-m36q.1)
-REALROM sample.opcode eb17 opcode c2 of vm: 1 byte does: $08 = $08 <s $0c (grm-m36q.1)
-REALROM sample.opcode eb2e opcode c4 of vm: 1 byte does: $08 = $0c <s $08 (grm-m36q.1)
-REALROM sample.opcode eb45 opcode c3 of vm: 1 byte does: $08 = $08 <=s $0c (grm-m36q.1)
-REALROM sample.opcode eb5c opcode c5 of vm: 1 byte does: $08 = $0c <=s $08 (grm-m36q.1)
-REALROM sample.opcode eb73 opcode c6 of vm: 1 byte does: $08 = $08 < $0c (grm-m36q.1)
-REALROM sample.opcode eb85 opcode c8 of vm: 1 byte does: $08 = $0c < $08 (grm-m36q.1)
-REALROM sample.opcode eb97 opcode c7 of vm: 1 byte does: $08 = $08 <= $0c (grm-m36q.1)
-REALROM sample.opcode eba9 opcode c9 of vm: 1 byte does: $08 = $0c <= $08 (grm-m36q.1)
-REALROM sample.opcode ebbb opcode ca of vm: 1 byte does: $08 = $08 == 0 (grm-m36q.1)
-REALROM sample.opcode ebc9 opcode cb of vm: 1 byte does: $08 = -$08 (grm-m36q.1)
-REALROM sample.opcode ebd7 opcode cc of vm: 1 byte does: $08 = ~$08 (grm-m36q.1)
-REALROM sample.opcode ebe6 opcode cd of vm: 1 byte does: $08 = $0c; $0c = $08 (grm-m36q.1)
-REALROM sample.opcode ebf9 opcode d0 of vm: 1 byte does: $08 += 1 (grm-m36q.1)
-REALROM sample.opcode ec02 opcode d1 of vm: 1 byte does: $08 -= 1 (grm-m36q.1)
-REALROM sample.opcode ec0d opcode d2 of vm: 1 byte does: $08 = $08 << 1 (grm-m36q.1)
+REALROM sample.opcode e913 opcode d5 of vm: unknown length; goto does: switch on acc (grm-m36q.1)
+REALROM sample.opcode e94c opcode b0 of vm: 1 byte does: acc = word[acc] (grm-m36q.1)
+REALROM sample.opcode e959 opcode d3 of vm: 1 byte does: acc = byte[acc] (grm-m36q.1)
+REALROM sample.opcode e962 opcode b1 of vm: 1 byte does: rhs = pop(); word[rhs] = acc (grm-m36q.1)
+REALROM sample.opcode e971 opcode d4 of vm: 1 byte does: rhs = pop(); byte[rhs] = low(acc) (grm-m36q.1)
+REALROM sample.opcode e97c opcode b3 of vm: 1 byte does: push acc (grm-m36q.1)
+REALROM sample.opcode e983 opcode b4 of vm: 1 byte does: rhs = pop() (grm-m36q.1)
+REALROM sample.opcode e99e opcode b5 of vm: 1 byte does: acc = acc * rhs (grm-m36q.1)
+REALROM sample.opcode e9d8 opcode b8 of vm: 1 byte does: acc = acc / rhs (grm-m36q.1)
+REALROM sample.opcode e9de opcode b6 of vm: 1 byte does: acc = acc /s rhs; rhs = -rhs if (rhs & 0x8000) != 0 (grm-m36q.1)
+REALROM sample.opcode ea14 opcode b9 of vm: 1 byte does: acc = acc %s rhs; rhs = -rhs if (rhs & 0x8000) != 0 (grm-m36q.1)
+REALROM sample.opcode ea2c opcode ba of vm: 1 byte does: acc = acc % rhs (grm-m36q.1)
+REALROM sample.opcode ea61 opcode bb of vm: 1 byte does: acc += rhs (grm-m36q.1)
+REALROM sample.opcode ea71 opcode bc of vm: 1 byte does: acc = acc - rhs (grm-m36q.1)
+REALROM sample.opcode ea81 opcode bd of vm: probably 1 byte does: acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
+REALROM sample.opcode ea95 opcode bf of vm: probably 1 byte does: acc = acc < 0x8000 ? (0x100 <=s rhs ? 0 : (acc >> low(rhs))) : (0x100 <=s rhs ? 0xffff : (acc >>s low(rhs))); rhs = 0x100 <=s rhs ? (low(rhs) - 0x100) : (rhs - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
+REALROM sample.opcode eaae opcode be of vm: probably 1 byte does: acc = 1 <=s $0d ? 0 : (acc >> low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100) not worked out: runs too long to tell when $0d is 0a-80 (grm-m36q.1)
+REALROM sample.opcode eac2 opcode da of vm: 1 byte does: acc &= rhs (grm-m36q.1)
+REALROM sample.opcode ead1 opcode db of vm: 1 byte does: acc |= rhs (grm-m36q.1)
+REALROM sample.opcode eae0 opcode dc of vm: 1 byte does: acc ^= rhs (grm-m36q.1)
+REALROM sample.opcode eaef opcode c0 of vm: 1 byte does: acc = acc == rhs (grm-m36q.1)
+REALROM sample.opcode eb03 opcode c1 of vm: 1 byte does: acc = acc != rhs (grm-m36q.1)
+REALROM sample.opcode eb17 opcode c2 of vm: 1 byte does: acc = acc <s rhs (grm-m36q.1)
+REALROM sample.opcode eb2e opcode c4 of vm: 1 byte does: acc = rhs <s acc (grm-m36q.1)
+REALROM sample.opcode eb45 opcode c3 of vm: 1 byte does: acc = acc <=s rhs (grm-m36q.1)
+REALROM sample.opcode eb5c opcode c5 of vm: 1 byte does: acc = rhs <=s acc (grm-m36q.1)
+REALROM sample.opcode eb73 opcode c6 of vm: 1 byte does: acc = acc < rhs (grm-m36q.1)
+REALROM sample.opcode eb85 opcode c8 of vm: 1 byte does: acc = rhs < acc (grm-m36q.1)
+REALROM sample.opcode eb97 opcode c7 of vm: 1 byte does: acc = acc <= rhs (grm-m36q.1)
+REALROM sample.opcode eba9 opcode c9 of vm: 1 byte does: acc = rhs <= acc (grm-m36q.1)
+REALROM sample.opcode ebbb opcode ca of vm: 1 byte does: acc = acc == 0 (grm-m36q.1)
+REALROM sample.opcode ebc9 opcode cb of vm: 1 byte does: acc = -acc (grm-m36q.1)
+REALROM sample.opcode ebd7 opcode cc of vm: 1 byte does: acc = ~acc (grm-m36q.1)
+REALROM sample.opcode ebe6 opcode cd of vm: 1 byte does: swap acc and rhs (grm-m36q.1)
+REALROM sample.opcode ebf9 opcode d0 of vm: 1 byte does: acc += 1 (grm-m36q.1)
+REALROM sample.opcode ec02 opcode d1 of vm: 1 byte does: acc -= 1 (grm-m36q.1)
+REALROM sample.opcode ec0d opcode d2 of vm: 1 byte does: acc = acc << 1 (grm-m36q.1)
 REALROM sample.opcode ec14 opcode e0 of vm: 3 bytes; operands +1 byte, +2 byte not worked out: changes $08, $09 in a way not worked out (grm-m36q.1)
 REALROM sample.opcode ec1f opcode e1 of vm: 3 bytes; operands +1 byte, +2 byte not worked out: changes $08, $09 in a way not worked out (grm-m36q.1)
 REALROM sample.opcode ec2a opcode e2 of vm: probably 3 bytes; operands +1 table index, +2 byte not worked out: changes byte[$0c], byte[$0c + 1], $08, $09 in a way not worked out (grm-m36q.1)
-REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1 (grm-m36q.1)
+REALROM sample.opcode ec35 opcode cf return of vm: 1 byte; load pointer does: stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1 (grm-m36q.1)
 REALROM sample.opcode ece0 opcode b2 of vm: 1 byte (grm-m36q.1)
 REALROM sample.opcode ef18 opcode b7 of vm: unknown length does: jump to native code at word[((arg1 << 1) & 0xff) + 0xef33] (grm-m36q.1)
-REALROM hash.bytecode 59388 5db89009a16cc76f931e21b515c475eaad9fb88e93d8bab8fe3787da328aae3b
-REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
-REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
+REALROM hash.bytecode 59388 f53ab6ee7ac1ffe7db19fd28cdc7e37bd75e1f7140565454ea0544fea4c79a0e
+REALROM sample.bytecode 8008 load_a0[3] load_a0 0d 00; acc = low(param2)
+REALROM sample.bytecode 8008 load_a5[3] load_a5 2e 78; acc = byte[0x782e]
 REALROM sample.bytecode 8008 push_61[1] push_61; push 1
 REALROM sample.bytecode 8008 push_62[1] push_62; push 2
 REALROM sample.bytecode 8008 push_62[1] push_62; push 2
-REALROM sample.bytecode 8008 set_40[1] set_40; $08 = 0
+REALROM sample.bytecode 8008 set_40[1] set_40; acc = 0
 REALROM sample.bytecode 8009 goto_d6[3] goto_d6 W8000_B18::808c
 REALROM sample.bytecode 8009 push_64[1] push_64; push 4
 REALROM sample.bytecode 8009 push_64[1] push_64; push 4
 REALROM sample.bytecode 8009 push_8e[3] push_8e 7a a5; push 0xa57a
-REALROM sample.bytecode 800a call_native_e9[4] call_native_e9 eee6 04; native call; $02 += 4
-REALROM sample.bytecode 800a call_native_e9[4] call_native_e9 eee6 04; native call; $02 += 4
-REALROM sample.bytecode 800b set_8c[3] set_8c f0 00; $0c = 0xf0
-REALROM sample.bytecode 800b store_a9[3] store_a9 09 7d; byte[0x7d09] = low($08)
-REALROM sample.bytecode 800c load_0f[1] load_0f; $08 = word[$04 + 0x11]
+REALROM sample.bytecode 800a call_native_e9[4] call_native_e9 eee6 04; native call; stack += 4
+REALROM sample.bytecode 800a call_native_e9[4] call_native_e9 eee6 04; native call; stack += 4
+REALROM sample.bytecode 800b set_8c[3] set_8c f0 00; rhs = 0xf0
+REALROM sample.bytecode 800b store_a9[3] store_a9 09 7d; byte[0x7d09] = low(acc)
+REALROM sample.bytecode 800c load_0f[1] load_0f; acc = param4
 REALROM sample.bytecode 800c push_8e[3] push_8e e0 00; push 0xe0
-REALROM sample.bytecode 800d store_2a[1] store_2a; word[$04 - 4] = $08
-REALROM sample.bytecode 800e and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 800e load_0d[1] load_0d; $08 = word[$04 + 0xd]
-REALROM sample.bytecode 800e load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
-REALROM sample.bytecode 800e store_2b[1] store_2b; word[$04 - 2] = $08
-REALROM sample.bytecode 800e store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08)
-REALROM sample.bytecode 800f load_1e[1] load_1e; $0c = word[$04 + 0xf]
+REALROM sample.bytecode 800d store_2a[1] store_2a; local_4 = acc
+REALROM sample.bytecode 800e and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 800e load_0d[1] load_0d; acc = param2
+REALROM sample.bytecode 800e load_a0[3] load_a0 0b 00; acc = low(param1)
+REALROM sample.bytecode 800e store_2b[1] store_2b; local_2 = acc
+REALROM sample.bytecode 800e store_a2[3] store_a2 ff ff; byte local_1 = low(acc)
+REALROM sample.bytecode 800f load_1e[1] load_1e; rhs = param3
 REALROM sample.bytecode 800f push_62[1] push_62; push 2
 REALROM sample.bytecode 800f push_8e[3] push_8e ee 00; push 0xee
-REALROM sample.bytecode 800f set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 8010 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8010 call_native_e9[4] call_native_e9 f412 08; native call; switches a bank and calls a57a; $02 += 8
-REALROM sample.bytecode 8010 shr_be[1] shr_be; $08 = 1 <=s $0d ? 0 : ($08 >> low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
+REALROM sample.bytecode 800f set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 8010 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8010 call_native_e9[4] call_native_e9 f412 08; native call; switches a bank and calls a57a; stack += 8
+REALROM sample.bytecode 8010 shr_be[1] shr_be; acc = 1 <=s $0d ? 0 : (acc >> low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
 REALROM sample.bytecode 8011 push_8e[3] push_8e f0 00; push 0xf0
-REALROM sample.bytecode 8011 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8011 store_2b[1] store_2b; word[$04 - 2] = $08
-REALROM sample.bytecode 8011 store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08)
+REALROM sample.bytecode 8011 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8011 store_2b[1] store_2b; local_2 = acc
+REALROM sample.bytecode 8011 store_a2[3] store_a2 ff ff; byte local_1 = low(acc)
 REALROM sample.bytecode 8012 goto_d6[3] goto_d6 W8000_B18::8082
 REALROM sample.bytecode 8012 push_62[1] push_62; push 2
 REALROM sample.bytecode 8012 push_62[1] push_62; push 2
 REALROM sample.bytecode 8013 push_62[1] push_62; push 2
 REALROM sample.bytecode 8013 push_63[1] push_63; push 3
-REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
-REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B10::a000 or WA000_B11::a000 or WA000_B12::a000; $02 += 6
-REALROM sample.bytecode 8014 load_a5[3] load_a5 2e 78; $08 = byte[0x782e]
+REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; stack += 6
+REALROM sample.bytecode 8014 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B10::a000 or WA000_B11::a000 or WA000_B12::a000; stack += 6
+REALROM sample.bytecode 8014 load_a5[3] load_a5 2e 78; acc = byte[0x782e]
 REALROM sample.bytecode 8014 push_62[1] push_62; push 2
-REALROM sample.bytecode 8014 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8015 load_0b[1] load_0b; $08 = word[$04 - 2]
+REALROM sample.bytecode 8014 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8015 load_0b[1] load_0b; acc = local_2
 REALROM sample.bytecode 8015 push_63[1] push_63; push 3
-REALROM sample.bytecode 8016 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
-REALROM sample.bytecode 8016 sub_d1[1] sub_d1; $08 -= 1
-REALROM sample.bytecode 8017 set_5f[1] set_5f; $0c = 0xf
-REALROM sample.bytecode 8017 set_5f[1] set_5f; $0c = 0xf
-REALROM sample.bytecode 8018 and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 8018 and_da[1] and_da; $08 &= $0c
+REALROM sample.bytecode 8016 call_native_e9[4] call_native_e9 eee6 06; native call; stack += 6
+REALROM sample.bytecode 8016 sub_d1[1] sub_d1; acc -= 1
+REALROM sample.bytecode 8017 set_5f[1] set_5f; rhs = 0xf
+REALROM sample.bytecode 8017 set_5f[1] set_5f; rhs = 0xf
+REALROM sample.bytecode 8018 and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 8018 and_da[1] and_da; acc &= rhs
 REALROM sample.bytecode 8018 call_native_ac[3] call_native_ac W8000_B13::8235; native call
-REALROM sample.bytecode 8018 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8019 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8019 store_a2[3] store_a2 fe ff; byte[$04 - 2] = low($08)
-REALROM sample.bytecode 801a load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
-REALROM sample.bytecode 801a load_a5[3] load_a5 5d 78; $08 = byte[0x785d]
-REALROM sample.bytecode 801a push_3e[1] push_3e; push word[$04 + 0xf]
-REALROM sample.bytecode 801b push_3b[1] push_3b; push word[$04 - 2]
-REALROM sample.bytecode 801b push_3d[1] push_3d; push word[$04 + 0xd]
-REALROM sample.bytecode 801c load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 801c push_3c[1] push_3c; push word[$04 + 0xb]
+REALROM sample.bytecode 8018 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8019 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8019 store_a2[3] store_a2 fe ff; byte local_2 = low(acc)
+REALROM sample.bytecode 801a load_a0[3] load_a0 0b 00; acc = low(param1)
+REALROM sample.bytecode 801a load_a5[3] load_a5 5d 78; acc = byte[0x785d]
+REALROM sample.bytecode 801a push_3e[1] push_3e; push param3
+REALROM sample.bytecode 801b push_3b[1] push_3b; push local_2
+REALROM sample.bytecode 801b push_3d[1] push_3d; push param2
+REALROM sample.bytecode 801c load_a0[3] load_a0 ff ff; acc = byte local_1
+REALROM sample.bytecode 801c push_3c[1] push_3c; push param1
 REALROM sample.bytecode 801c push_62[1] push_62; push 2
 REALROM sample.bytecode 801d push_63[1] push_63; push 3
 REALROM sample.bytecode 801d push_8e[3] push_8e 4e a2; push 0xa24e
-REALROM sample.bytecode 801d set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 801d set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 801e call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
-REALROM sample.bytecode 801e load_0c[1] load_0c; $08 = word[$04 + 0xb]
-REALROM sample.bytecode 801e shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
-REALROM sample.bytecode 801e test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 801f goto_if_d8[3] goto_if_d8 W8000_B15::8028; if $08 == 0 goto
-REALROM sample.bytecode 801f pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 801f set_52[1] set_52; $0c = 2
-REALROM sample.bytecode 801f set_8c[3] set_8c f4 73; $0c = 0x73f4
-REALROM sample.bytecode 8020 add_bb[1] add_bb; $08 += $0c
+REALROM sample.bytecode 801d set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 801d set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 801e call_native_e9[4] call_native_e9 eee6 06; native call; stack += 6
+REALROM sample.bytecode 801e load_0c[1] load_0c; acc = param1
+REALROM sample.bytecode 801e shl_bd[1] shl_bd; acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
+REALROM sample.bytecode 801e test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 801f goto_if_d8[3] goto_if_d8 W8000_B15::8028; if acc == 0 goto
+REALROM sample.bytecode 801f pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 801f set_52[1] set_52; rhs = 2
+REALROM sample.bytecode 801f set_8c[3] set_8c f4 73; rhs = 0x73f4
+REALROM sample.bytecode 8020 add_bb[1] add_bb; acc += rhs
 REALROM sample.bytecode 8020 push_8e[3] push_8e e0 00; push 0xe0
-REALROM sample.bytecode 8020 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 8021 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if $08 == 0 goto
-REALROM sample.bytecode 8021 set_8c[3] set_8c b8 8c; $0c = 0x8cb8
+REALROM sample.bytecode 8020 test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 8021 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if acc == 0 goto
+REALROM sample.bytecode 8021 set_8c[3] set_8c b8 8c; rhs = 0x8cb8
 REALROM sample.bytecode 8022 call_native_ac[3] call_native_ac W8000_B15::88db; native call
-REALROM sample.bytecode 8022 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8022 sub_bc[1] sub_bc; $08 = $08 - $0c
+REALROM sample.bytecode 8022 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8022 sub_bc[1] sub_bc; acc = acc - rhs
 REALROM sample.bytecode 8023 push_62[1] push_62; push 2
-REALROM sample.bytecode 8023 set_8b[2] set_8b 19; $0c = 0x19
-REALROM sample.bytecode 8024 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8024 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls a24e; $02 += 0xc
-REALROM sample.bytecode 8024 load_a0[3] load_a0 fe ff; $08 = byte[$04 - 2]
-REALROM sample.bytecode 8025 div_b8[1] div_b8; $08 = $08 / $0c
+REALROM sample.bytecode 8023 set_8b[2] set_8b 19; rhs = 0x19
+REALROM sample.bytecode 8024 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8024 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls a24e; stack += 0xc
+REALROM sample.bytecode 8024 load_a0[3] load_a0 fe ff; acc = byte local_2
+REALROM sample.bytecode 8025 div_b8[1] div_b8; acc = acc / rhs
 REALROM sample.bytecode 8025 goto_d6[3] goto_d6 W8000_B15::802b
-REALROM sample.bytecode 8025 load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 8026 add_d0[1] add_d0; $08 += 1
-REALROM sample.bytecode 8026 set_5f[1] set_5f; $0c = 0xf
-REALROM sample.bytecode 8027 and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 8027 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8027 set_55[1] set_55; $0c = 5
+REALROM sample.bytecode 8025 load_d3[1] load_d3; acc = byte[acc]
+REALROM sample.bytecode 8026 add_d0[1] add_d0; acc += 1
+REALROM sample.bytecode 8026 set_5f[1] set_5f; rhs = 0xf
+REALROM sample.bytecode 8027 and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 8027 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8027 set_55[1] set_55; rhs = 5
 REALROM sample.bytecode 8028 call_native_ac[3] call_native_ac WA000_B16::a2b8; native call, in the bank its callers have there
-REALROM sample.bytecode 8028 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
-REALROM sample.bytecode 8028 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8028 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8028 set_8a[3] set_8a 31 60; $08 = 0x6031
-REALROM sample.bytecode 8028 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 8029 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if $08 == 0 goto
-REALROM sample.bytecode 8029 load_a0[3] load_a0 fb ff; $08 = byte[$04 - 5]
-REALROM sample.bytecode 802b load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 802b push_b3[1] push_b3; push $08
-REALROM sample.bytecode 802b store_2b[1] store_2b; word[$04 - 2] = $08
-REALROM sample.bytecode 802c load_a0[3] load_a0 0f 00; $08 = byte[$04 + 0xf]
+REALROM sample.bytecode 8028 load_a0[3] load_a0 0d 00; acc = low(param2)
+REALROM sample.bytecode 8028 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8028 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8028 set_8a[3] set_8a 31 60; acc = 0x6031
+REALROM sample.bytecode 8028 test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 8029 goto_if_d8[3] goto_if_d8 W8000_B1::8032; if acc == 0 goto
+REALROM sample.bytecode 8029 load_a0[3] load_a0 fb ff; acc = byte local_5
+REALROM sample.bytecode 802b load_a0[3] load_a0 ff ff; acc = byte local_1
+REALROM sample.bytecode 802b push_b3[1] push_b3; push acc
+REALROM sample.bytecode 802b store_2b[1] store_2b; local_2 = acc
+REALROM sample.bytecode 802c load_a0[3] load_a0 0f 00; acc = low(param3)
 REALROM sample.bytecode 802c push_8e[3] push_8e e7 00; push 0xe7
-REALROM sample.bytecode 802c set_40[1] set_40; $08 = 0
-REALROM sample.bytecode 802c set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 802d shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
-REALROM sample.bytecode 802d store_a2[3] store_a2 fd ff; byte[$04 - 3] = low($08)
-REALROM sample.bytecode 802e load_a0[3] load_a0 0f 00; $08 = byte[$04 + 0xf]
-REALROM sample.bytecode 802e pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 802e push_b3[1] push_b3; push $08
-REALROM sample.bytecode 802f add_bb[1] add_bb; $08 += $0c
+REALROM sample.bytecode 802c set_40[1] set_40; acc = 0
+REALROM sample.bytecode 802c set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 802d shl_bd[1] shl_bd; acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
+REALROM sample.bytecode 802d store_a2[3] store_a2 fd ff; byte local_3 = low(acc)
+REALROM sample.bytecode 802e load_a0[3] load_a0 0f 00; acc = low(param3)
+REALROM sample.bytecode 802e pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 802e push_b3[1] push_b3; push acc
+REALROM sample.bytecode 802f add_bb[1] add_bb; acc += rhs
 REALROM sample.bytecode 802f goto_d6[3] goto_d6 W8000_B1::8051
 REALROM sample.bytecode 802f push_62[1] push_62; push 2
-REALROM sample.bytecode 802f set_5d[1] set_5d; $0c = 0xd
+REALROM sample.bytecode 802f set_5d[1] set_5d; rhs = 0xd
 REALROM sample.bytecode 8030 goto_d6[3] goto_d6 W8000_B13::805c
-REALROM sample.bytecode 8030 mul_b5[1] mul_b5; $08 = $08 * $0c
+REALROM sample.bytecode 8030 mul_b5[1] mul_b5; acc = acc * rhs
 REALROM sample.bytecode 8030 push_63[1] push_63; push 3
-REALROM sample.bytecode 8030 store_a2[3] store_a2 fa ff; byte[$04 - 6] = low($08)
-REALROM sample.bytecode 8031 call_native_e9[4] call_native_e9 eee6 06; native call; $02 += 6
-REALROM sample.bytecode 8031 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8031 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8032 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8032 load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
-REALROM sample.bytecode 8032 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 8033 load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 8033 load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 8033 set_8c[3] set_8c 90 7e; $0c = 0x7e90
-REALROM sample.bytecode 8034 add_8f[2] add_8f 13; $08 += 0x13
-REALROM sample.bytecode 8034 sub_d1[1] sub_d1; $08 -= 1
-REALROM sample.bytecode 8035 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8035 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8035 set_55[1] set_55; $0c = 5
-REALROM sample.bytecode 8035 set_5f[1] set_5f; $0c = 0xf
-REALROM sample.bytecode 8036 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8036 and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 8036 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
-REALROM sample.bytecode 8036 load_b0[1] load_b0; $08 = word[$08]
-REALROM sample.bytecode 8036 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 8037 goto_if_d8[3] goto_if_d8 W8000_B1::8048; if $08 == 0 goto
-REALROM sample.bytecode 8037 load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 8037 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8037 set_8b[2] set_8b ff; $0c = 0xffff
-REALROM sample.bytecode 8038 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
-REALROM sample.bytecode 8038 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8039 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; $08 = $08 != $0c
-REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; $08 = $08 != $0c
-REALROM sample.bytecode 803a goto_if_d7[3] goto_if_d7 W8000_B8::8057; if $08 != 0 goto
-REALROM sample.bytecode 803a goto_if_d8[3] goto_if_d8 W8000_B13::804e; if $08 == 0 goto
-REALROM sample.bytecode 803a load_a0[3] load_a0 fe ff; $08 = byte[$04 - 2]
+REALROM sample.bytecode 8030 store_a2[3] store_a2 fa ff; byte local_6 = low(acc)
+REALROM sample.bytecode 8031 call_native_e9[4] call_native_e9 eee6 06; native call; stack += 6
+REALROM sample.bytecode 8031 pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 8031 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8032 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8032 load_a0[3] load_a0 0d 00; acc = low(param2)
+REALROM sample.bytecode 8032 load_a0[3] load_a0 ff ff; acc = byte local_1
+REALROM sample.bytecode 8033 load_0b[1] load_0b; acc = local_2
+REALROM sample.bytecode 8033 load_0b[1] load_0b; acc = local_2
+REALROM sample.bytecode 8033 set_8c[3] set_8c 90 7e; rhs = 0x7e90
+REALROM sample.bytecode 8034 add_8f[2] add_8f 13; acc += 0x13
+REALROM sample.bytecode 8034 sub_d1[1] sub_d1; acc -= 1
+REALROM sample.bytecode 8035 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8035 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8035 set_55[1] set_55; rhs = 5
+REALROM sample.bytecode 8035 set_5f[1] set_5f; rhs = 0xf
+REALROM sample.bytecode 8036 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8036 and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 8036 load_a0[3] load_a0 0b 00; acc = low(param1)
+REALROM sample.bytecode 8036 load_b0[1] load_b0; acc = word[acc]
+REALROM sample.bytecode 8036 test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 8037 goto_if_d8[3] goto_if_d8 W8000_B1::8048; if acc == 0 goto
+REALROM sample.bytecode 8037 load_d3[1] load_d3; acc = byte[acc]
+REALROM sample.bytecode 8037 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8037 set_8b[2] set_8b ff; rhs = 0xffff
+REALROM sample.bytecode 8038 load_a0[3] load_a0 0b 00; acc = low(param1)
+REALROM sample.bytecode 8038 pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 8039 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; acc = acc != rhs
+REALROM sample.bytecode 8039 test_ne_c1[1] test_ne_c1; acc = acc != rhs
+REALROM sample.bytecode 803a goto_if_d7[3] goto_if_d7 W8000_B8::8057; if acc != 0 goto
+REALROM sample.bytecode 803a goto_if_d8[3] goto_if_d8 W8000_B13::804e; if acc == 0 goto
+REALROM sample.bytecode 803a load_a0[3] load_a0 fe ff; acc = byte local_2
 REALROM sample.bytecode 803a push_8e[3] push_8e 6f ab; push 0xab6f
-REALROM sample.bytecode 803b set_40[1] set_40; $08 = 0
-REALROM sample.bytecode 803b set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 803c shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
-REALROM sample.bytecode 803c store_a2[3] store_a2 ff ff; byte[$04 - 1] = low($08)
-REALROM sample.bytecode 803d load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
-REALROM sample.bytecode 803d load_a0[3] load_a0 0d 00; $08 = byte[$04 + 0xd]
-REALROM sample.bytecode 803d pop_b4[1] pop_b4; $0c = pop()
+REALROM sample.bytecode 803b set_40[1] set_40; acc = 0
+REALROM sample.bytecode 803b set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 803c shl_bd[1] shl_bd; acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
+REALROM sample.bytecode 803c store_a2[3] store_a2 ff ff; byte local_1 = low(acc)
+REALROM sample.bytecode 803d load_a0[3] load_a0 0b 00; acc = low(param1)
+REALROM sample.bytecode 803d load_a0[3] load_a0 0d 00; acc = low(param2)
+REALROM sample.bytecode 803d pop_b4[1] pop_b4; rhs = pop()
 REALROM sample.bytecode 803d push_8e[3] push_8e e0 00; push 0xe0
-REALROM sample.bytecode 803d set_55[1] set_55; $0c = 5
-REALROM sample.bytecode 803e add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 803e test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 803f goto_if_d8[3] goto_if_d8 W8000_B1::8048; if $08 == 0 goto
-REALROM sample.bytecode 803f load_0c[1] load_0c; $08 = word[$04 + 0xb]
-REALROM sample.bytecode 803f set_8c[3] set_8c b8 8c; $0c = 0x8cb8
-REALROM sample.bytecode 8040 load_b0[1] load_b0; $08 = word[$08]
+REALROM sample.bytecode 803d set_55[1] set_55; rhs = 5
+REALROM sample.bytecode 803e add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 803e test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 803f goto_if_d8[3] goto_if_d8 W8000_B1::8048; if acc == 0 goto
+REALROM sample.bytecode 803f load_0c[1] load_0c; acc = param1
+REALROM sample.bytecode 803f set_8c[3] set_8c b8 8c; rhs = 0x8cb8
+REALROM sample.bytecode 8040 load_b0[1] load_b0; acc = word[acc]
 REALROM sample.bytecode 8040 push_62[1] push_62; push 2
-REALROM sample.bytecode 8040 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8040 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8041 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls ab6f; $02 += 0xc
-REALROM sample.bytecode 8041 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if $08 == 0 goto
-REALROM sample.bytecode 8041 load_a0[3] load_a0 0f 00; $08 = byte[$04 + 0xf]
+REALROM sample.bytecode 8040 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8040 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8041 call_native_e9[4] call_native_e9 f412 0c; native call; switches a bank and calls ab6f; stack += 0xc
+REALROM sample.bytecode 8041 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if acc == 0 goto
+REALROM sample.bytecode 8041 load_a0[3] load_a0 0f 00; acc = low(param3)
 REALROM sample.bytecode 8041 push_61[1] push_61; push 1
-REALROM sample.bytecode 8042 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8042 push_3b[1] push_3b; push word[$04 - 2]
+REALROM sample.bytecode 8042 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8042 push_3b[1] push_3b; push local_2
 REALROM sample.bytecode 8042 push_8e[3] push_8e f5 00; push 0xf5
-REALROM sample.bytecode 8043 call_native_e9[4] call_native_e9 c05f 04; native call; $02 += 4
-REALROM sample.bytecode 8043 load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 8044 load_0c[1] load_0c; $08 = word[$04 + 0xb]
-REALROM sample.bytecode 8044 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8044 set_5d[1] set_5d; $0c = 0xd
-REALROM sample.bytecode 8045 add_72[1] add_72; $08 += 2
+REALROM sample.bytecode 8043 call_native_e9[4] call_native_e9 c05f 04; native call; stack += 4
+REALROM sample.bytecode 8043 load_d3[1] load_d3; acc = byte[acc]
+REALROM sample.bytecode 8044 load_0c[1] load_0c; acc = param1
+REALROM sample.bytecode 8044 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8044 set_5d[1] set_5d; rhs = 0xd
+REALROM sample.bytecode 8045 add_72[1] add_72; acc += 2
 REALROM sample.bytecode 8045 goto_d6[3] goto_d6 W8000_B1::8051
-REALROM sample.bytecode 8045 load_a0[3] load_a0 fa ff; $08 = byte[$04 - 6]
-REALROM sample.bytecode 8045 mul_b5[1] mul_b5; $08 = $08 * $0c
-REALROM sample.bytecode 8045 return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 8046 load_b0[1] load_b0; $08 = word[$08]
-REALROM sample.bytecode 8046 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8047 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8047 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if $08 == 0 goto
-REALROM sample.bytecode 8047 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8048 load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 8048 pop_b4[1] pop_b4; $0c = pop()
-REALROM sample.bytecode 8048 set_8c[3] set_8c f4 7d; $0c = 0x7df4
-REALROM sample.bytecode 8048 test_eq_c0[1] test_eq_c0; $08 = $08 == $0c
-REALROM sample.bytecode 8049 goto_if_d8[3] goto_if_d8 W8000_B13::804e; if $08 == 0 goto
-REALROM sample.bytecode 8049 test_gt_c8[1] test_gt_c8; $08 = $0c < $08
-REALROM sample.bytecode 804a goto_if_d8[3] goto_if_d8 W8000_B18::8061; if $08 == 0 goto
-REALROM sample.bytecode 804a load_0c[1] load_0c; $08 = word[$04 + 0xb]
-REALROM sample.bytecode 804b add_72[1] add_72; $08 += 2
-REALROM sample.bytecode 804b add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 804b set_40[1] set_40; $08 = 0
-REALROM sample.bytecode 804b set_8c[3] set_8c 4e 9e; $0c = 0x9e4e
+REALROM sample.bytecode 8045 load_a0[3] load_a0 fa ff; acc = byte local_6
+REALROM sample.bytecode 8045 mul_b5[1] mul_b5; acc = acc * rhs
+REALROM sample.bytecode 8045 return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 8046 load_b0[1] load_b0; acc = word[acc]
+REALROM sample.bytecode 8046 pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 8047 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8047 goto_if_d8[3] goto_if_d8 W8000_B15::8081; if acc == 0 goto
+REALROM sample.bytecode 8047 pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 8048 load_a0[3] load_a0 ff ff; acc = byte local_1
+REALROM sample.bytecode 8048 pop_b4[1] pop_b4; rhs = pop()
+REALROM sample.bytecode 8048 set_8c[3] set_8c f4 7d; rhs = 0x7df4
+REALROM sample.bytecode 8048 test_eq_c0[1] test_eq_c0; acc = acc == rhs
+REALROM sample.bytecode 8049 goto_if_d8[3] goto_if_d8 W8000_B13::804e; if acc == 0 goto
+REALROM sample.bytecode 8049 test_gt_c8[1] test_gt_c8; acc = rhs < acc
+REALROM sample.bytecode 804a goto_if_d8[3] goto_if_d8 W8000_B18::8061; if acc == 0 goto
+REALROM sample.bytecode 804a load_0c[1] load_0c; acc = param1
+REALROM sample.bytecode 804b add_72[1] add_72; acc += 2
+REALROM sample.bytecode 804b add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 804b set_40[1] set_40; acc = 0
+REALROM sample.bytecode 804b set_8c[3] set_8c 4e 9e; rhs = 0x9e4e
 REALROM sample.bytecode 804c goto_d6[3] goto_d6 W8000_B17::8067
-REALROM sample.bytecode 804c load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 804c load_b0[1] load_b0; $08 = word[$08]
-REALROM sample.bytecode 804c load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 804d load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 804d push_b3[1] push_b3; push $08
-REALROM sample.bytecode 804d return[1] return; end; $02 = word[$04 + 2]; $04 = word[$04 + 4]; $0c = $04; jump to native code at word[$04] + 1
-REALROM sample.bytecode 804d set_8b[2] set_8b 2f; $0c = 0x2f
-REALROM sample.bytecode 804e add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 804e load_0c[1] load_0c; $08 = word[$04 + 0xb]
-REALROM sample.bytecode 804e load_a0[3] load_a0 fd ff; $08 = byte[$04 - 3]
-REALROM sample.bytecode 804e sub_d1[1] sub_d1; $08 -= 1
-REALROM sample.bytecode 804f and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 804f load_a0[3] load_a0 ff ff; $08 = byte[$04 - 1]
-REALROM sample.bytecode 804f load_b0[1] load_b0; $08 = word[$08]
-REALROM sample.bytecode 804f load_d3[1] load_d3; $08 = byte[$08]
-REALROM sample.bytecode 804f set_5f[1] set_5f; $0c = 0xf
-REALROM sample.bytecode 8050 and_da[1] and_da; $08 &= $0c
-REALROM sample.bytecode 8050 goto_if_d7[3] goto_if_d7 W8000_B8::8057; if $08 != 0 goto
-REALROM sample.bytecode 8050 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8050 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8051 add_d0[1] add_d0; $08 += 1
-REALROM sample.bytecode 8051 call_native_e9[4] call_native_e9 W8000_B15::94b9 04; native call; $02 += 4
+REALROM sample.bytecode 804c load_0b[1] load_0b; acc = local_2
+REALROM sample.bytecode 804c load_b0[1] load_b0; acc = word[acc]
+REALROM sample.bytecode 804c load_d3[1] load_d3; acc = byte[acc]
+REALROM sample.bytecode 804d load_0b[1] load_0b; acc = local_2
+REALROM sample.bytecode 804d push_b3[1] push_b3; push acc
+REALROM sample.bytecode 804d return[1] return; end; stack = word[frame + 2]; frame = word[frame + 4]; rhs = frame; jump to native code at word[frame] + 1
+REALROM sample.bytecode 804d set_8b[2] set_8b 2f; rhs = 0x2f
+REALROM sample.bytecode 804e add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 804e load_0c[1] load_0c; acc = param1
+REALROM sample.bytecode 804e load_a0[3] load_a0 fd ff; acc = byte local_3
+REALROM sample.bytecode 804e sub_d1[1] sub_d1; acc -= 1
+REALROM sample.bytecode 804f and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 804f load_a0[3] load_a0 ff ff; acc = byte local_1
+REALROM sample.bytecode 804f load_b0[1] load_b0; acc = word[acc]
+REALROM sample.bytecode 804f load_d3[1] load_d3; acc = byte[acc]
+REALROM sample.bytecode 804f set_5f[1] set_5f; rhs = 0xf
+REALROM sample.bytecode 8050 and_da[1] and_da; acc &= rhs
+REALROM sample.bytecode 8050 goto_if_d7[3] goto_if_d7 W8000_B8::8057; if acc != 0 goto
+REALROM sample.bytecode 8050 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8050 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8051 add_d0[1] add_d0; acc += 1
+REALROM sample.bytecode 8051 call_native_e9[4] call_native_e9 W8000_B15::94b9 04; native call; stack += 4
 REALROM sample.bytecode 8051 push_62[1] push_62; push 2
-REALROM sample.bytecode 8051 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8052 load_a0[3] load_a0 0b 00; $08 = byte[$04 + 0xb]
+REALROM sample.bytecode 8051 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8052 load_a0[3] load_a0 0b 00; acc = low(param1)
 REALROM sample.bytecode 8052 push_62[1] push_62; push 2
-REALROM sample.bytecode 8052 set_8c[3] set_8c 10 7d; $0c = 0x7d10
-REALROM sample.bytecode 8052 store_a2[3] store_a2 fd ff; byte[$04 - 3] = low($08)
-REALROM sample.bytecode 8053 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B6::a000 or WA000_B7::a000; $02 += 6
-REALROM sample.bytecode 8053 set_40[1] set_40; $08 = 0
+REALROM sample.bytecode 8052 set_8c[3] set_8c 10 7d; rhs = 0x7d10
+REALROM sample.bytecode 8052 store_a2[3] store_a2 fd ff; byte local_3 = low(acc)
+REALROM sample.bytecode 8053 call_native_e9[4] call_native_e9 eee6 06; native call; switches a bank and calls WA000_B21::a000 or WA000_B6::a000 or WA000_B7::a000; stack += 6
+REALROM sample.bytecode 8053 set_40[1] set_40; acc = 0
 REALROM sample.bytecode 8054 goto_d6[3] goto_d6 W8000_B8::8058
-REALROM sample.bytecode 8055 add_bb[1] add_bb; $08 += $0c
-REALROM sample.bytecode 8055 set_54[1] set_54; $0c = 4
-REALROM sample.bytecode 8055 store_2a[1] store_2a; word[$04 - 4] = $08
-REALROM sample.bytecode 8055 sub_d1[1] sub_d1; $08 -= 1
-REALROM sample.bytecode 8056 goto_if_d7[3] goto_if_d7 W8000_B15::8063; if $08 != 0 goto
-REALROM sample.bytecode 8056 load_0b[1] load_0b; $08 = word[$04 - 2]
-REALROM sample.bytecode 8056 push_b3[1] push_b3; push $08
-REALROM sample.bytecode 8056 shl_bd[1] shl_bd; $08 = 1 <=s $0d ? 0 : ($08 << low($0c)); $0c = 1 <=s $0d ? (low($0c) - 0x100) : ($0c - 0x100)
-REALROM sample.bytecode 8057 add_8f[2] add_8f 15; $08 += 0x15
+REALROM sample.bytecode 8055 add_bb[1] add_bb; acc += rhs
+REALROM sample.bytecode 8055 set_54[1] set_54; rhs = 4
+REALROM sample.bytecode 8055 store_2a[1] store_2a; local_4 = acc
+REALROM sample.bytecode 8055 sub_d1[1] sub_d1; acc -= 1
+REALROM sample.bytecode 8056 goto_if_d7[3] goto_if_d7 W8000_B15::8063; if acc != 0 goto
+REALROM sample.bytecode 8056 load_0b[1] load_0b; acc = local_2
+REALROM sample.bytecode 8056 push_b3[1] push_b3; push acc
+REALROM sample.bytecode 8056 shl_bd[1] shl_bd; acc = 1 <=s $0d ? 0 : (acc << low(rhs)); rhs = 1 <=s $0d ? (low(rhs) - 0x100) : (rhs - 0x100)
+REALROM sample.bytecode 8057 add_8f[2] add_8f 15; acc += 0x15
 REALROM sample.bytecode.truncated 250 of 59388
 REALROM sample.ref 8000 -> W8000_B13::8003 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B15::8003 UNCONDITIONAL_JUMP primary=true

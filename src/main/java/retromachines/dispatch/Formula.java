@@ -157,6 +157,14 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 
 		/** {@return the operand of {@code size} bytes at {@code offset}} */
 		String operand(int offset, int size, boolean signed);
+
+		/**
+		 * {@return the name of the variable at {@code offset} from where the word at {@code cell}
+		 * points, or null when there is none}
+		 */
+		default String variable(int cell, int offset) {
+			return null;
+		}
 	}
 
 	/** So many registers of the sound chip are for one voice. */
@@ -369,20 +377,34 @@ record Formula(Op op, Formula x, Formula y, Formula z, int n) {
 			case CELL8 -> names.cell(n, 1);
 			case CELL16 -> names.cell(n, 2);
 			case INDEX -> "X";
-			case LOAD8 -> "byte[" + x.text(names) + "]";
-			case LOAD16 -> "word[" + x.text(names) + "]";
+			case LOAD8 -> x.variable(names) != null ? byteOf(x.variable(names))
+					: "byte[" + x.text(names) + "]";
+			case LOAD16 -> x.variable(names) != null ? x.variable(names)
+					: "word[" + x.text(names) + "]";
 			case POP -> "pop()";
 			case DSP -> "DSP " + (x == null ? SpcSnapshotLoader.dspName(n) : voiceRegister(names));
 			case NOT, NEG -> op.sign + x.part(names);
 			case STEP -> "(" + x.part(names) + " - " + y.part(names) + ") * 0x100 /s " +
 				z.part(names);
 			case IF -> x.text(names) + " ? " + y.part(names) + " : " + z.part(names);
-			case ADD -> y.op == Op.NUMBER && y.n >= 0xff00
+			case ADD -> variable(names) != null ? "&" + variable(names)
+					: y.op == Op.NUMBER && y.n >= 0xff00
 					? (x.op == Op.ADD ? x.text(names) : x.part(names)) + " - " + hex(0x10000 - y.n)
 					: sum(names);
 			case CLEAR -> x.part(names) + " & ~" + y.part(names);
 			default -> x.part(names) + " " + op.sign + (op.signed() ? "s " : " ") + y.part(names);
 		};
+	}
+
+	/** A parameter is always pushed as a word, but a local variable can be a byte. */
+	private static String byteOf(String variable) {
+		return variable.startsWith("param") ? "low(" + variable + ")" : "byte " + variable;
+	}
+
+	/** The variable this is the address of, or null. */
+	private String variable(Names names) {
+		return op == Op.ADD && x.op == Op.CELL16 && y.op == Op.NUMBER ? names.variable(x.n, y.n)
+				: null;
 	}
 
 	/** A register of the voice that an index chooses: {@code ADSR1[...]}. */

@@ -121,7 +121,7 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 			String s = switch (kind) {
 				case SET -> ChangeText.of(place.text(names), place, value, place.isWide(), names);
 				case STORE -> ChangeText.of(
-					(isWord() ? "word[" : "byte[") + place.text(names) + "]",
+					Formula.of(isWord() ? Formula.Op.LOAD16 : Formula.Op.LOAD8, place).text(names),
 					Formula.of(isWord() ? Formula.Op.LOAD16 : Formula.Op.LOAD8, place), value,
 					isWord(), names);
 				case DSP -> ChangeText.of(place.text(names), place, value, false, names);
@@ -282,12 +282,23 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 		return String.join("; ", texts(statements, names, false));
 	}
 
+	/** Whether two cells get what the other one held: the values are those before the command. */
+	private static boolean isSwap(List<Statement> all) {
+		return all.size() == 2 && all.stream()
+				.allMatch(s -> s.kind == Kind.SET && s.when == null) &&
+			all.get(0).value.equals(all.get(1).place) && all.get(1).value.equals(all.get(0).place);
+	}
+
 	/**
 	 * {@return the statements in words} What is put in a cell and also goes elsewhere, such as from
 	 * the copy of a register to the register, is worked out in words only for the cell.
 	 */
 	private static List<String> texts(List<Statement> all, Names names, boolean brief) {
 		List<String> out = new ArrayList<>();
+		if (isSwap(all)) {
+			return new ArrayList<>(List.of("swap " + all.get(0).place.text(names) + " and " +
+				all.get(1).place.text(names)));
+		}
 		for (Statement s : all) {
 			String text = s.text(names, brief);
 			for (Statement cell : s.kind == Kind.DSP ? all : List.<Statement> of()) {

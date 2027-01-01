@@ -18,8 +18,10 @@ package retromachines.dispatch;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,7 +40,9 @@ import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryAccessException;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -48,6 +52,7 @@ import retromachines.dispatch.BytecodeStreams.Start;
 import retromachines.dispatch.InterpreterDetector.Interpreter;
 import retromachines.dispatch.InterpreterState.Field;
 import retromachines.dispatch.InterpreterState.Known;
+import retromachines.dispatch.OpcodeMeaning.Kind;
 
 /**
  * Documentation in Markdown for the bytecode interpreters of a program (bead grm-m36q.2): how one
@@ -61,6 +66,11 @@ public final class InterpreterDocument {
 	private static final int MAX_PLACES = 4;
 	/** What an opcode does is in the table when it is no longer than this. */
 	private static final int MAX_IN_TABLE = 100;
+	/** A routine with at most so many commands is written out in the list of routines. */
+	private static final int MAX_SHORT = 8;
+	private static final int MAX_CALLED = 5;
+	private static final int MIN_VOTES = 3;
+	private static final int MAX_MOST_CALLED = 12;
 	private static final int DECOMPILE_SECONDS = 30;
 	private static final String BLANK = "_(not known: fill in)_";
 
@@ -200,7 +210,7 @@ public final class InterpreterDocument {
 			this.state = state;
 			this.voices = voices;
 			this.decompiler = decompiler;
-			names = new CellNames(program, meanings.words());
+			names = new CellNames(program, meanings);
 			field = Pattern.compile("(byte|word)\\[" +
 				Pattern.quote(voices.isBlock() ? names.cell(voices.pointer(), 2) : "X") +
 				"(?: \\+ (0x[0-9a-f]+|[0-9]+))?\\]");
@@ -234,6 +244,7 @@ public final class InterpreterDocument {
 			voices();
 			cells();
 			where();
+			routines();
 			natives();
 			boolean any = false;
 			for (BytecodeOpcode o : i.opcodes()) {
@@ -287,17 +298,49 @@ public final class InterpreterDocument {
 							"itself and skips the others.\n");
 			}
 			if (meanings.stack() != null) {
-				int n = meanings.stack().n();
 				out.append("- **Stack**: the interpreter has its own, with the pointer in ")
-						.append(code(names.cell(n, meanings.words().contains(n) ? 2 : 1)))
+						.append(cell(meanings.stack().n()))
 						.append(".\n");
 			}
+			registers();
 			out.append("- **Streams**: ")
 					.append(streams.commands.isEmpty()
 							? "none found, so there are no numbers of uses below"
 							: streams.commands.size() + " commands followed from " +
 								streams.starts.size() + " starts")
 					.append(".\n\n");
+		}
+
+		private void registers() {
+			MachineRegisters r = MachineRegisters.of(meanings);
+			if (r == null) {
+				return;
+			}
+			out.append("- **Registers**: ")
+					.append(cell(r.accumulator()))
+					.append(" is the accumulator. Operations work on it and on ")
+					.append(cell(r.operand()))
+					.append(", the other operand.\n");
+			if (r.frame() >= 0) {
+				out.append("- **Variables**: ")
+						.append(cell(r.frame()))
+						.append(" points at the frame of the routine that runs. ")
+						.append(code("local_N"))
+						.append(" is the variable N bytes below it. The parameters are above it: ")
+						.append(code("param1"))
+						.append(String.format(" at +0x%x, ", r.parameters()))
+						.append(code("param2"))
+						.append(String.format(" at +0x%x, and so on. ", r.parameters() + 2))
+						.append(code("&"))
+						.append(" before a name is its address.\n");
+			}
+		}
+
+		/** A cell with its address and, when it has one, its name. */
+		private String cell(int at) {
+			String address = code(String.format("$%02x", at));
+			String name = code(names.cell(at, meanings.words().contains(at) ? 2 : 1));
+			return name.equals(address) ? address : address + " (" + name + ")";
 		}
 
 		// ------------------------------------------------------------ opcodes
@@ -386,7 +429,23 @@ public final class InterpreterDocument {
 				"the opcode byte in it. What does not fit here, or is not all known, is under " +
 				"\"Opcodes in detail\".");
 			header("Opcode", "Name", "Length", "Uses", "Handler", "What it does");
-			for (BytecodeOpcode o : i.opcodes()) {
+			List<BytecodeOpcode> opcodes = new ArrayList<>(i.opcodes());
+			for (int n = 0; n < opcodes.size(); n++) {
+				BytecodeOpcode o = opcodes.get(n);
+				OpcodeFamily family = familyAt(opcodes, n);
+				if (family != null) {
+					List<BytecodeOpcode> all = opcodes.subList(n, n + family.size());
+					BytecodeOpcode last = all.get(all.size() - 1);
+					boolean one = all.stream().allMatch(x -> x.handler().equals(o.handler()));
+					row(code(hex(o.opcode())) + "-" + code(hex(last.opcode())), nameOf(o),
+						lengthOf(o),
+						streams.commands.isEmpty() ? ""
+								: "" + all.stream().mapToInt(x -> usesOf(x).size()).sum(),
+						code(o.handler().toString()) + (one ? "" : " and on"),
+						code(family.text()) + ", N = " + family.values());
+					n += family.size() - 1;
+					continue;
+				}
 				BytecodeOpcode twin = twinOf(o);
 				String does = twin != null
 						? "same as " + code(hex(twin.opcode())) + aheadOf(o, twin)
@@ -402,6 +461,21 @@ public final class InterpreterDocument {
 				line("Bytes that do not go through the table are used " + times(others.size()) +
 					".");
 			}
+		}
+
+		/** The opcodes from {@code from} on that do the same with different numbers, or null. */
+		private OpcodeFamily familyAt(List<BytecodeOpcode> opcodes, int from) {
+			BytecodeOpcode first = opcodes.get(from);
+			List<String> texts = new ArrayList<>();
+			for (int n = from; n < opcodes.size(); n++) {
+				BytecodeOpcode o = opcodes.get(n);
+				if (o.opcode() != first.opcode() + n - from || !isWhole(o) || hasDetail(o) ||
+					!nameOf(o).equals(nameOf(first)) || !lengthOf(o).equals(lengthOf(first))) {
+					break;
+				}
+				texts.add(doesOf(o));
+			}
+			return OpcodeFamily.of(texts);
 		}
 
 		private List<Command> usesOf(BytecodeOpcode o) {
@@ -505,6 +579,10 @@ public final class InterpreterDocument {
 
 		private String routine(Address at) {
 			Function f = program.getFunctionManager().getFunctionAt(at);
+			if (f != null && f.isThunk() && f.getSymbol().getSource() == SourceType.DEFAULT &&
+				streams.inlineEntries.contains(f.getThunkedFunction(true).getEntryPoint())) {
+				return code(at.toString()); // the name would be that of the interpreter
+			}
 			return f == null || f.getName().endsWith("_" + at.toString().replace("::", "__"))
 					? code(f == null ? at.toString() : f.getName())
 					: code(f.getName()) + " at " + code(at.toString());
@@ -584,15 +662,22 @@ public final class InterpreterDocument {
 				return;
 			}
 			line("### Streams");
-			Set<Address> inSongs = songs();
+			Set<Address> listed = songs();
+			Map<Address, Routine> routines = findRoutines();
+			if (!routines.isEmpty()) {
+				line("Streams that other streams call: " + routines.size() + ", see " +
+					"\"Routines in bytecode\".");
+				listed.addAll(routines.keySet());
+			}
 			List<Start> rest =
-				streams.starts.values().stream().filter(s -> !inSongs.contains(s.at())).toList();
+				streams.starts.values().stream().filter(s -> !listed.contains(s.at())).toList();
 			if (!rest.isEmpty()) {
-				header("Start", "Name", "First command");
+				header("Start", "Name", "Commands", "First command");
 			}
 			for (Start s : rest) {
 				Command first = streams.commands.get(s.at());
 				row(code(s.at().toString()), s.name() == null ? "" : s.name(),
+					"" + streams.commandsFrom(s.at()).size(),
 					first == null ? "not followed" : code(writer.text(first)));
 			}
 			out.append('\n');
@@ -632,18 +717,205 @@ public final class InterpreterDocument {
 			return found;
 		}
 
+		// ------------------------------------------------------------ routines in bytecode
+
+		/** A stream that other streams call, through native code that runs the interpreter. */
+		private static final class Routine {
+			/** The native code before the stream. */
+			final Address entry;
+			final Collection<Command> commands;
+			int called;
+			/** How many bytes of parameters its callers take from the stack afterwards. */
+			final SortedSet<Integer> parameters = new TreeSet<>();
+			/** The same for far calls, which have parameters of their own. */
+			final SortedSet<Integer> far = new TreeSet<>();
+			/** The routines it calls, in bytecode or not. */
+			final Set<Address> calls = new LinkedHashSet<>();
+
+			Routine(Address entry, Collection<Command> commands) {
+				this.entry = entry;
+				this.commands = commands;
+			}
+		}
+
+		private Map<Address, Routine> found;
+		/** How many bytes of parameters a far call has for itself, or -1. */
+		private int own = -1;
+
+		/** {@return the routines, by the start of the stream; none when no stream calls another} */
+		private Map<Address, Routine> findRoutines() {
+			if (found != null) {
+				return found;
+			}
+			found = new TreeMap<>();
+			streams.callsByStart().forEach((start, calls) -> {
+				if (streams.commands.containsKey(start)) {
+					found.put(start, new Routine(calls.first(), streams.commandsFrom(start)));
+				}
+			});
+			for (Command c : streams.commands.values()) {
+				for (Address to : streams.startsCalledBy(c)) {
+					Routine r = found.get(to);
+					if (r != null) {
+						r.called++;
+						int bytes = parametersOf(c);
+						if (bytes >= 0) {
+							(streams.isFarCall(c) ? r.far : r.parameters).add(bytes);
+						}
+					}
+				}
+			}
+			found.values().removeIf(r -> r.called == 0);
+			own = ownOfFarCalls();
+			found.values().forEach(r -> r.far.stream()
+					.filter(bytes -> own >= 0 && bytes >= own)
+					.forEach(bytes -> r.parameters.add(bytes - own)));
+			for (Routine r : found.values()) {
+				for (Command c : r.commands) {
+					Set<Address> starts = streams.startsCalledBy(c);
+					starts.stream()
+							.filter(found::containsKey)
+							.forEach(s -> r.calls.add(found.get(s).entry));
+					if (starts.isEmpty()) {
+						r.calls.addAll(nativesOf(c));
+					}
+				}
+			}
+			return found;
+		}
+
+		/**
+		 * How many bytes of parameters a far call has for itself, or -1: the difference that most
+		 * routines show that are called in both ways.
+		 */
+		private int ownOfFarCalls() {
+			Map<Integer, Integer> votes = new TreeMap<>();
+			int all = 0;
+			for (Routine r : found.values()) {
+				if (r.parameters.size() == 1 && r.far.size() == 1) {
+					votes.merge(r.far.first() - r.parameters.first(), 1, Integer::sum);
+					all++;
+				}
+			}
+			for (Map.Entry<Integer, Integer> e : votes.entrySet()) {
+				if (e.getKey() >= 0 && e.getValue() >= MIN_VOTES && e.getValue() * 2 > all) {
+					return e.getKey();
+				}
+			}
+			return -1;
+		}
+
+		/** How many bytes a call takes from the stack when it comes back, or -1. */
+		private int parametersOf(Command c) {
+			OpcodeMeaning m =
+				c.opcode() == null ? null : meanings.opcodes().get(c.opcode().opcode());
+			if (m == null || meanings.stack() == null ||
+				m.statements().stream().noneMatch(s -> s.kind() == Kind.CALL)) {
+				return -1;
+			}
+			int[] bytes = new int[c.length()];
+			try {
+				for (int n = 0; n < bytes.length; n++) {
+					bytes[n] = program.getMemory().getByte(c.at().add(n)) & 0xff;
+				}
+			}
+			catch (MemoryAccessException e) {
+				return -1;
+			}
+			return m.statements()
+					.stream()
+					.filter(s -> s.kind() == Kind.SET && s.place().n() == meanings.stack().n())
+					.map(s -> s.value().with(bytes).distanceFrom(s.place()))
+					.filter(by -> by != null && by >= 0)
+					.findFirst()
+					.orElse(0);
+		}
+
+		private void routines() {
+			Map<Address, Routine> all = findRoutines();
+			if (all.isEmpty()) {
+				return;
+			}
+			line("### Routines in bytecode");
+			line("Native code at the address given here runs the stream after it. " +
+				"\"Parameters\" is how many bytes the callers put on the stack" +
+				(own > 0 ? ", without the " + own +
+					" that a far call has for itself" : "") +
+				"; several numbers can mean that the routine takes a varying number of them. " +
+				"A short routine is written out, without the return at its end.");
+			String most = all.values()
+					.stream()
+					.sorted(Comparator.comparingInt((Routine r) -> -r.called))
+					.limit(MAX_MOST_CALLED)
+					.filter(r -> r.called > 1)
+					.map(r -> routine(r.entry) + " (" + r.called + ")")
+					.collect(Collectors.joining(", "));
+			if (!most.isEmpty()) {
+				line("The most used, a good place to start: " + most + ".");
+			}
+			header("Routine", "Parameters", "Commands", "Used", "Calls", "What it does");
+			all.values()
+					.forEach(r -> row(routine(r.entry), r.parameters.stream()
+							.map(String::valueOf)
+							.collect(Collectors.joining(", ")),
+						"" + r.commands.size(), "" + r.called, callsOf(r), shortText(r)));
+			out.append('\n');
+		}
+
+		private String callsOf(Routine r) {
+			return r.calls.stream().limit(MAX_CALLED).map(this::routine)
+					.collect(Collectors.joining(", ")) +
+				(r.calls.size() > MAX_CALLED ? " and " + (r.calls.size() - MAX_CALLED) + " more"
+						: "");
+		}
+
+		/** What a routine without jumps does, or nothing when it is long. */
+		private String shortText(Routine r) {
+			if (r.commands.size() > MAX_SHORT ||
+				r.commands.stream().anyMatch(c -> c.opcode() == null || !c.jumps().isEmpty())) {
+				return "";
+			}
+			if (r.commands.size() == 1) {
+				return "nothing";
+			}
+			List<String> texts = new ArrayList<>();
+			for (Command c : r.commands) {
+				if (c.last()) {
+					continue;
+				}
+				Set<Address> to = new LinkedHashSet<>();
+				streams.startsCalledBy(c).stream().filter(found::containsKey).forEach(
+					s -> to.add(found.get(s).entry));
+				to.addAll(to.isEmpty() ? nativesOf(c) : List.of());
+				String text = writer.text(c);
+				texts.add(!to.isEmpty() ? "call " +
+					to.stream().map(Address::toString).collect(Collectors.joining(" or "))
+						: text.contains("; ") ? text.substring(text.indexOf("; ") + 2) : text);
+			}
+			return code(String.join("; ", texts));
+		}
+
+		/** The functions that the operands of a command refer to. */
+		private Set<Address> nativesOf(Command c) {
+			Set<Address> here = new LinkedHashSet<>();
+			for (Address from : new AddressSet(c.at(), c.at().add(c.length() - 1))
+					.getAddresses(true)) {
+				for (Reference r : program.getReferenceManager().getReferencesFrom(from)) {
+					here.add(r.getToAddress());
+				}
+			}
+			here.removeIf(a -> program.getFunctionManager().getFunctionAt(a) == null);
+			return here;
+		}
+
 		/** The routines that streams lead to. */
 		private void natives() {
 			Map<Address, Integer> count = new TreeMap<>();
+			Set<Address> entries =
+				findRoutines().values().stream().map(r -> r.entry).collect(Collectors.toSet());
 			for (Command c : streams.commands.values()) {
-				Set<Address> here = new HashSet<>();
-				for (Address from : new AddressSet(c.at(), c.at().add(c.length() - 1))
-						.getAddresses(true)) {
-					for (Reference r : program.getReferenceManager().getReferencesFrom(from)) {
-						here.add(r.getToAddress());
-					}
-				}
-				here.removeIf(a -> program.getFunctionManager().getFunctionAt(a) == null);
+				Set<Address> here = nativesOf(c);
+				here.removeIf(a -> entries.contains(a) || streams.stubAt(a) != null);
 				here.forEach(a -> count.merge(a, 1, Integer::sum));
 			}
 			if (count.isEmpty()) {

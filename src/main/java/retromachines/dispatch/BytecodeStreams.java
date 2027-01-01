@@ -330,6 +330,38 @@ final class BytecodeStreams {
 		return found;
 	}
 
+	/** {@return whether {@code c} calls a routine that calls the one its parameters choose} */
+	boolean isFarCall(Command c) {
+		return farCalls.containsKey(c.at()) && !farCalls.get(c.at()).isEmpty();
+	}
+
+	/** {@return the calls of the interpreter that have a stream after them, by that stream} */
+	Map<Address, SortedSet<Address>> callsByStart() {
+		Map<Address, SortedSet<Address>> found = new HashMap<>();
+		stubs.forEach(
+			(call, start) -> found.computeIfAbsent(start, s -> new TreeSet<>()).add(call));
+		return found;
+	}
+
+	/** {@return the commands that can run from {@code start} on, not those of called streams} */
+	Collection<Command> commandsFrom(Address start) {
+		SortedMap<Address, Command> found = new TreeMap<>();
+		Deque<Address> work = new ArrayDeque<>(List.of(start));
+		while (!work.isEmpty()) {
+			Address at = work.remove();
+			Command c = commands.get(at);
+			if (c == null || found.putIfAbsent(at, c) != null) {
+				continue;
+			}
+			work.addAll(c.jumps());
+			Address next = c.last() ? null : onward(at, at.getOffset() + c.length());
+			if (next != null) {
+				work.add(next);
+			}
+		}
+		return found.values();
+	}
+
 	/**
 	 * Looks for streams again, after more code has been found.
 	 *

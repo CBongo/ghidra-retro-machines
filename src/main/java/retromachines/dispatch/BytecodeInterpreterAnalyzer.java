@@ -112,7 +112,7 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 				found++;
 				OpcodeMeanings.Result meanings = OpcodeMeanings.of(program, i, monitor);
 				known.add(new InterpreterState.Known(i, meanings));
-				CellNames names = new CellNames(program, meanings.words());
+				CellNames names = new CellNames(program, meanings);
 				String said = meanings.stack() == null ? text
 						: text.replace(LAST, "; stack pointer " + names.cell(meanings.stack().n(),
 							meanings.words().contains(meanings.stack().n()) ? 2 : 1) + LAST);
@@ -147,6 +147,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					commentLookAhead(program, i, writer);
 				}
 				if (TRACE.contains(i.jump())) {
+					System.out.println("INTERP-REGS " + i.jump() + " " + i.table() + " " +
+						MachineRegisters.of(meanings));
 					trace(i, streams, writer);
 					calls.trace();
 					i.opcodes().forEach(o -> traceMeaning(i, o, writer.meaningOf(o), names));

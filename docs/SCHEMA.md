@@ -1687,6 +1687,12 @@ sound driver. Without evidence nothing is said. A name you state is shown beside
 labels of streams and the types of the state begin with `sound_`, `picture_` or `script_`, or with `bytecode_` when
 the purpose is not known.
 
+**Registers of a virtual machine** (bead `grm-m36q.25`). When many different operations work on one cell with the
+same other cell, the texts call them `acc` and `rhs`. A frame pointer makes `local_2` of the word 2 bytes below it
+and `param1` of the first parameter above it. The cells get the labels `<name>_acc`, `_rhs`, `_frame` and `_stack`; a
+label of yours is used instead. In the document, opcodes in a row that differ in one number are one line, and a
+stream that other streams call is a routine with its parameters, callers and calls (bead `grm-m36q.26`).
+
 **Documentation** (bead `grm-m36q.2`). `DocumentInterpreter.java` writes all of this as Markdown: how the stream
 is read, a table of the opcodes with their use counts, the state, the streams (a row for each song when a
 stated table has fields), the native routines, and by themselves the opcodes that the table cannot explain in

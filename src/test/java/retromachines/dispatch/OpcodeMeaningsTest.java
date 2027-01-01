@@ -94,7 +94,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 			List<Interpreter> found = InterpreterDetector.find(program, TaskMonitor.DUMMY);
 			assertEquals(1, found.size());
 			result = OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
-			names = new CellNames(program, result.words());
+			names = new CellNames(program, result);
 		}
 		return result.opcodes().get(opcode);
 	}
@@ -164,7 +164,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertEquals("0548", found.get(0).ahead().stream().fetch().toString());
 		OpcodeMeanings.Result r =
 			OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
-		CellNames cells = new CellNames(program, r.words());
+		CellNames cells = new CellNames(program, r);
 		OpcodeMeaning fe = r.opcodes().get(0xfe);
 		assertEquals("set", fe.verb());
 		assertEquals("in the look-ahead: $a0 = 0", fe.fullText(cells));
@@ -195,7 +195,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertNotNull(found.ahead());
 		assertEquals("0548", found.ahead().stream().fetch().toString());
 		OpcodeMeanings.Result r = OpcodeMeanings.of(program, found, TaskMonitor.DUMMY);
-		CellNames cells = new CellNames(program, r.words());
+		CellNames cells = new CellNames(program, r);
 		assertEquals("goto $00 + arg1_2; in the look-ahead: goto arg1_2",
 			r.opcodes().get(0xff).fullText(cells));
 		assertNull("only skipped", r.opcodes().get(0xfd).ahead());
@@ -224,7 +224,7 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertNull(found.get(0).ahead());
 		OpcodeMeanings.Result r =
 			OpcodeMeanings.of(program, found.get(0), TaskMonitor.DUMMY);
-		CellNames cells = new CellNames(program, r.words());
+		CellNames cells = new CellNames(program, r);
 		List<String> does = new ArrayList<>();
 		r.opcodes().values().forEach(m -> does.add(m.text(cells) + m.gapText()));
 		assertEquals(List.of("byte[X + 0x300] += arg1",

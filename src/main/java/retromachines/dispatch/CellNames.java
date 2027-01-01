@@ -28,33 +28,36 @@ import retromachines.descriptor.DescriptorHints.StatedOpcode;
 /**
  * Writes the cells and operands in what an opcode does (bead grm-m36q.4). The user's names come
  * first: a label at the cell, or a name that the game descriptor gives an operand. The shadow of a
- * hardware register has its name too.
+ * hardware register has its name too, and so has a register of a virtual machine.
  */
 final class CellNames implements Formula.Names {
 
 	private final Program program;
 	private final Set<Integer> words;
 	private final StatedOpcode stated;
+	private final MachineRegisters registers;
 
 	/**
 	 * Creates names for the opcodes of an interpreter.
 	 *
 	 * @param program the program
-	 * @param words the cells that hold a word, by their low byte
+	 * @param meanings what they do
 	 */
-	CellNames(Program program, Set<Integer> words) {
-		this(program, words, null);
+	CellNames(Program program, OpcodeMeanings.Result meanings) {
+		this(program, meanings.words(), MachineRegisters.of(meanings), null);
 	}
 
-	private CellNames(Program program, Set<Integer> words, StatedOpcode stated) {
+	private CellNames(Program program, Set<Integer> words, MachineRegisters registers,
+			StatedOpcode stated) {
 		this.program = program;
 		this.words = words;
+		this.registers = registers;
 		this.stated = stated;
 	}
 
 	/** {@return names for the operands of {@code opcode}} */
 	CellNames of(BytecodeOpcode opcode) {
-		return new CellNames(program, words, opcode.stated());
+		return new CellNames(program, words, registers, opcode.stated());
 	}
 
 	@Override
@@ -68,7 +71,15 @@ final class CellNames implements Formula.Names {
 				s.getName().endsWith(HardwareShadows.SUFFIX)))) {
 			name = s.getName();
 		}
+		else if (registers != null && registers.names().containsKey(addr)) {
+			name = registers.names().get(addr);
+		}
 		return size == 1 && words.contains(addr) ? "low(" + name + ")" : name;
+	}
+
+	@Override
+	public String variable(int cell, int offset) {
+		return registers == null || registers.frame() != cell ? null : registers.variable(offset);
 	}
 
 	@Override

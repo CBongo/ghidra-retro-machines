@@ -330,6 +330,10 @@ record InterpreterState(Interpreter owner, int pointer, int base, int stride, in
 			if (known.meanings.stack() != null) {
 				named.put("stack", Set.of(known.meanings.stack().n()));
 			}
+			MachineRegisters registers = MachineRegisters.of(known.meanings);
+			if (registers != null) {
+				registers.names().forEach((at, name) -> named.put(name, Set.of(at)));
+			}
 			for (BytecodeOpcode o : i.opcodes()) {
 				OpcodeMeaning m = known.meanings.opcodes().get(o.opcode());
 				for (Statement s : m == null ? List.<Statement> of() : m.statements()) {

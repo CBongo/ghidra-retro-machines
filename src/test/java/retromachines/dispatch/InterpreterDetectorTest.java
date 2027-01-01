@@ -302,6 +302,21 @@ public class InterpreterDetectorTest extends AbstractBundledLanguageTest {
 			program.getSymbolTable().getPrimarySymbol(addr(0x9003)).getName());
 	}
 
+	/** grm-m36q.26: a stream that another one calls is a routine. */
+	@Test
+	public void aStreamThatIsCalledIsARoutineInTheDocument() throws Exception {
+		inlineStream("01 00 91 01 00 91 03 60");
+		builder.setBytes("0x9100", "20 00 87 00 00 03 60", false);
+		Program program = builder.getProgram();
+		settle(program);
+		String text = InterpreterDocument.of(program, null, false, TaskMonitor.DUMMY);
+		assertTrue(text, text.contains("### Routines in bytecode"));
+		assertTrue(text, text.contains(
+			"| `9100` |  | 3 | 2 |  | `$08 += 1; $08 += 1` |"));
+		assertTrue(text, text.contains("| `9003` |  | 3 | "));
+		assertFalse("not a native one", text.contains("### Native routines"));
+	}
+
 	/** Has the analysis disassemble, stop calls and interpret in turn, as it does by itself. */
 	private void settle(Program program) throws Exception {
 		for (int round = 0; round < 3; round++) {
