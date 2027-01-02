@@ -24,6 +24,10 @@ import java.util.SortedMap;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.database.ProgramBuilder;
 import ghidra.program.model.address.AddressSet;
@@ -434,13 +438,17 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 	private static final String COUNTER = "f5 20 03 ";
 
 	private OpcodeMeaning fading(String handler, String tick) throws Exception {
+		return meaningsOf(fadingDriver(handler, tick).getProgram()).get(0xfd);
+	}
+
+	private ProgramBuilder fadingDriver(String handler, String tick) throws Exception {
 		ProgramBuilder builder = soundDriver("5f 00 07", "6f"); // JMP $0700
 		builder.setBytes("0x700", handler, true);
 		builder.setBytes("0x560", tick, true);
 		builder.createFunction("0x560");
 		Program program = builder.getProgram();
 		builder.setWrite(program.getMemory().getBlock(builder.addr("0x0")), true);
-		return meaningsOf(program).get(0xfd);
+		return builder;
 	}
 
 	/** As in theStepOfAFade, from $0301+X, and with MOV A,$50 / MOV !$0320+X,A before the RET. */
@@ -462,6 +470,41 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertTrue(one, one.startsWith("byte[X + 0x301] goes to 0xc8 in 0x10 ticks"));
 		String none = m.text(Formula.PLAIN, new int[] { 0xfd, 0, 200 });
 		assertFalse(none, none.contains("goes to"));
+	}
+
+	/** grm-m36q.33: the same as JSON, with the timer whose setting depends on the path. */
+	@Test
+	public void theProfileOfADriver() throws Exception {
+		ProgramBuilder builder = fadingDriver(FADE, COUNTER + "f0 17 " + MOVE);
+		// BCS +4 / MOV A,#$2a / BRA +2 / MOV A,#1 / MOV $fa,A / MOV $f1,#1 / MOV Y,$fd / RET
+		builder.setBytes("0x5c0", "b0 04 e8 2a 2f 02 e8 01 c4 fa 8f 01 f1 eb fd 6f", true);
+		builder.createFunction("0x5c0");
+		String text = DriverProfile.of(builder.getProgram(), TaskMonitor.DUMMY);
+		assertEquals("the same every time", text,
+			DriverProfile.of(builder.getProgram(), TaskMonitor.DUMMY));
+
+		JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+		assertEquals(DriverProfile.VERSION, root.get("schema_version").getAsString());
+		JsonObject driver = root.getAsJsonArray("interpreters").get(0).getAsJsonObject();
+		JsonObject timer = driver.getAsJsonObject("timing").getAsJsonArray("timers").get(0)
+				.getAsJsonObject();
+		assertEquals("[{\"target\":1,\"period_us\":125.0,\"set_at\":[\"05c8\"]}," +
+			"{\"target\":42,\"period_us\":5250.0,\"set_at\":[\"05c8\"]}]",
+			timer.get("targets").toString());
+		assertEquals("[\"05cd\"]", timer.get("read_at").toString());
+
+		JsonObject opcode = null;
+		for (JsonElement o : driver.getAsJsonArray("opcodes")) {
+			if (o.getAsJsonObject().get("opcode").getAsInt() == 0xfd) {
+				opcode = o.getAsJsonObject();
+			}
+		}
+		JsonObject fade = opcode.getAsJsonArray("fades").get(0).getAsJsonObject();
+		assertEquals("{\"op\":\"operand\",\"offset\":2,\"size\":1}",
+			fade.get("target").toString());
+		assertEquals("{\"op\":\"operand\",\"offset\":1,\"size\":1}",
+			fade.get("ticks").toString());
+		assertTrue("says what it does not know", driver.getAsJsonArray("gaps").size() > 0);
 	}
 
 	/** A counter that does not stop what goes on is that of something else. */

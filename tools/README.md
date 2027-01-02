@@ -17,6 +17,7 @@ hardcoded.
 | Why did a bank switch not resolve: store never seen, call unresolved, or nobody consumes it | `banktest/bankprobe/BankReachProbe.java`, `HelperShapeProbe.java`, `BankConsumerProbe.java` |
 | Does an NES ROM hold a bytecode interpreter (game script, virtual machine, music driver), and which opcodes call 6502 code | `recon/interpscan.py [-v] [<rom\|dir>... \| --row <row-id>...]`; no path scans all of `GRM_ROM_DIR` in under a minute (grm-ljnv) |
 | Which NES images have the virtual machine of Koei's games, and do their opcode handlers match Romance of the Three Kingdoms II | `recon/koei_vm.py` (grm-m36q.27) |
+| Does a music driver exported by `ExportMusicDriver.java` fit its JSON Schema | `recon/check-driver-profile.py FILE.json...` (grm-m36q.33) |
 | Do the meanings the analysis gives an interpreter's opcodes agree with a list of their known names (a `game-music-extraction` YAML) | `recon/interp-vs-yaml.py LOG YAML --table <addr>` on a log made with `GRM_INTERP_TRACE=all` (grm-m36q.7) |
 | Do the analyzer's Mega Man 2 music commands, and the pitch and duration of each note, still agree with the owner's decoder | `recon/mm2_stream_check.py <INTERP-CMD lines>` (grm-m36q.3, grm-m36q.13) |
 | Does an NES ROM route far calls through an inline-argument thunk (`JSR thunk / .byte bank / .word target`), and how many stubs call it | `recon/inline_arg_thunk_scan.py <rom.nes> \| --find <row-id>` |

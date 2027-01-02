@@ -190,7 +190,8 @@ All analyzers appear in Ghidra's Auto Analysis options. The ones a user will not
 - **Bytecode interpreters**: finds the script languages and music drivers inside a program,
   comments their streams and handlers, and gives the memory they keep for each voice a data
   type. The script `DocumentInterpreter.java` (Tools > Retro Machines > Document Interpreter)
-  writes it all as a Markdown document, with a line to fill in for what is not known.
+  writes it all as a Markdown document, with a line to fill in for what is not known;
+  `ExportMusicDriver.java` writes a music driver as JSON for other programs.
   In Koei's NES games the routines in bytecode are all found, and
   `DecompileKoeiBytecode.java` goes further: it makes a second program of
   their bytecode, which Ghidra decompiles to C.

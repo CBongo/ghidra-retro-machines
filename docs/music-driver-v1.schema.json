@@ -1,0 +1,1087 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CBongo/game-music-extraction/schemas/music-driver-v1.schema.json",
+  "title": "What a music driver's code does, from ghidra-retro-machines",
+  "description": "Written by ExportMusicDriver.java. Facts about the code only: which of them is the volume or the pitch is for the reader to find out. Names that a person gave are called stated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generator",
+    "source",
+    "interpreters"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "music-driver/v1"
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "ghidra"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "ghidra": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "language"
+      ],
+      "properties": {
+        "program": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        }
+      }
+    },
+    "interpreters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/interpreter"
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "address": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An address as Ghidra prints it. With banks, the overlay comes first: W8000_B12::87c3."
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What is not worked out, in words. An absent fact is always named here."
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/address"
+        },
+        "file_offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "formula": {
+      "description": "A tree. A command's bytes are operands by offset; offset 0 is the opcode.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "number"
+              ]
+            },
+            "value": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "offset",
+            "size"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "operand"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size": {
+              "enum": [
+                1,
+                2
+              ]
+            },
+            "signed": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "address",
+            "size"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "cell"
+              ]
+            },
+            "address": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size": {
+              "enum": [
+                1,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "size",
+            "address"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "load"
+              ]
+            },
+            "size": {
+              "enum": [
+                1,
+                2
+              ]
+            },
+            "address": {
+              "$ref": "#/$defs/formula"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "dsp"
+              ]
+            },
+            "register": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "register_at": {
+              "$ref": "#/$defs/formula"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "here",
+                "base",
+                "index",
+                "pop",
+                "add",
+                "sub",
+                "mul",
+                "div",
+                "mod",
+                "sdiv",
+                "smod",
+                "shl",
+                "shr",
+                "sar",
+                "and",
+                "clear",
+                "or",
+                "xor",
+                "not",
+                "neg",
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "slt",
+                "sle",
+                "step",
+                "if"
+              ]
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/formula"
+              },
+              "minItems": 1,
+              "maxItems": 3
+            }
+          },
+          "description": "index is what chooses the voice; here is the command's address; base is the start of the stream's block; pop is the top of the interpreter's stack; clear is x without the bits of y; an s in front means signed; step is (x - y) / z in 1/256, rounded to 0; if is y when x is not 0, else z."
+        }
+      ]
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "set",
+            "store",
+            "dsp",
+            "push",
+            "goto",
+            "call",
+            "jump",
+            "end",
+            "return",
+            "copy",
+            "fill",
+            "repeat",
+            "call_stream",
+            "switch"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/formula"
+        },
+        "place": {
+          "$ref": "#/$defs/formula"
+        },
+        "value": {
+          "$ref": "#/$defs/formula"
+        },
+        "size": {
+          "$ref": "#/$defs/formula"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "upper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/formula"
+        },
+        "step": {
+          "$ref": "#/$defs/formula"
+        },
+        "value_at": {
+          "$ref": "#/$defs/formula"
+        },
+        "step_at": {
+          "$ref": "#/$defs/formula"
+        }
+      }
+    },
+    "fade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticks",
+        "step_set_elsewhere",
+        "statements",
+        "text"
+      ],
+      "properties": {
+        "ticks": {
+          "$ref": "#/$defs/formula"
+        },
+        "step_set_elsewhere": {
+          "type": "boolean"
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/formula"
+        },
+        "value": {
+          "$ref": "#/$defs/formula"
+        },
+        "target": {
+          "$ref": "#/$defs/formula"
+        },
+        "step": {
+          "$ref": "#/$defs/formula"
+        },
+        "upper_bytes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/upper"
+          }
+        },
+        "delay": {
+          "$ref": "#/$defs/formula"
+        }
+      },
+      "description": "A change that the opcode starts. statements are the indexes of those that store its counter and step."
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size",
+        "counter_at",
+        "value_at",
+        "text"
+      ],
+      "properties": {
+        "size": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "counter_at": {
+          "$ref": "#/$defs/formula"
+        },
+        "value_at": {
+          "$ref": "#/$defs/formula"
+        },
+        "text": {
+          "type": "string"
+        },
+        "delay_at": {
+          "$ref": "#/$defs/formula"
+        },
+        "step_at": {
+          "$ref": "#/$defs/formula"
+        },
+        "upper_bytes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/upper"
+          }
+        },
+        "set_at_last_tick_from": {
+          "$ref": "#/$defs/formula"
+        }
+      },
+      "description": "What the code outside the handlers adds to a value at each tick while a counter runs."
+    },
+    "users": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opcodes",
+        "routines",
+        "instructions"
+      ],
+      "properties": {
+        "opcodes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "routines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "size",
+        "written_by",
+        "read_by"
+      ],
+      "properties": {
+        "at": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "written_by": {
+          "$ref": "#/$defs/users"
+        },
+        "read_by": {
+          "$ref": "#/$defs/users"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "period_us"
+      ],
+      "properties": {
+        "target": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "period_us": {
+          "type": "number"
+        },
+        "set_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        }
+      }
+    },
+    "timer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timer",
+        "targets",
+        "enabled_at",
+        "read_at"
+      ],
+      "properties": {
+        "timer": {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/period"
+          }
+        },
+        "enabled_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "read_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "target_not_worked_out_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "in_loaded_memory": {
+          "$ref": "#/$defs/period"
+        }
+      },
+      "description": "A timer of the SPC700. in_loaded_memory is what a snapshot holds: the setting when it was taken."
+    },
+    "meaning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "statements",
+        "whole"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "whole": {
+          "type": "boolean"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "fades": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fade"
+          }
+        },
+        "gaps": {
+          "$ref": "#/$defs/gaps"
+        }
+      }
+    },
+    "opcode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opcode",
+        "hex",
+        "handler",
+        "length",
+        "operands",
+        "stream_effects",
+        "ends"
+      ],
+      "properties": {
+        "opcode": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{2}$"
+        },
+        "handler": {
+          "$ref": "#/$defs/place"
+        },
+        "length": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "certainty"
+          ],
+          "properties": {
+            "certainty": {
+              "enum": [
+                "stated",
+                "proven",
+                "skipped",
+                "read",
+                "variable",
+                "stays",
+                "likely",
+                "unknown"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "offset",
+              "use"
+            ],
+            "properties": {
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "use": {
+                "enum": [
+                  "byte",
+                  "table index",
+                  "address",
+                  "stream address",
+                  "native address"
+                ]
+              },
+              "stated_name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "stream_effects": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "native",
+              "native_computed",
+              "goto",
+              "resume",
+              "save",
+              "load",
+              "advance"
+            ]
+          }
+        },
+        "ends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "next",
+                  "yield",
+                  "goto",
+                  "load",
+                  "resume",
+                  "lost"
+                ]
+              },
+              "bytes_on": {
+                "type": "integer"
+              },
+              "operand": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "stated_name": {
+          "type": "string"
+        },
+        "look_ahead": {
+          "$ref": "#/$defs/meaning"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        },
+        "fades": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fade"
+          }
+        },
+        "whole": {
+          "type": "boolean"
+        },
+        "gaps": {
+          "$ref": "#/$defs/gaps"
+        }
+      }
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "divisor",
+        "pitch_is_quotient",
+        "text",
+        "bytes"
+      ],
+      "properties": {
+        "divisor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pitch_is_quotient": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "byte",
+              "kind"
+            ],
+            "properties": {
+              "byte": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "enum": [
+                  "note",
+                  "rest",
+                  "tie",
+                  "rest_or_tie"
+                ]
+              },
+              "pitch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "duration": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "frequency_table": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_table": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cells"
+      ],
+      "properties": {
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "layout": {
+          "enum": [
+            "blocks",
+            "arrays"
+          ]
+        },
+        "pointer": {
+          "type": "integer"
+        },
+        "base": {
+          "type": "integer"
+        },
+        "stride": {
+          "type": "integer"
+        },
+        "voices": {
+          "type": "integer"
+        },
+        "voice_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "bytes"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/address"
+        },
+        "bytes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "file_offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_table": {
+          "type": "boolean"
+        },
+        "opcode": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "goes_on_at": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "last": {
+          "type": "boolean"
+        }
+      }
+    },
+    "streams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "starts",
+        "songs",
+        "commands",
+        "stops"
+      ],
+      "properties": {
+        "starts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/address"
+              },
+              "file_offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "address_from": {
+                "$ref": "#/$defs/address"
+              }
+            }
+          }
+        },
+        "songs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "table",
+              "name",
+              "at",
+              "parts"
+            ],
+            "properties": {
+              "table": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "at": {
+                "$ref": "#/$defs/address"
+              },
+              "parts": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/address"
+                }
+              },
+              "file_offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "why"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/address"
+              },
+              "why": {
+                "type": "string"
+              },
+              "file_offset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "interpreter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dispatch",
+        "timing",
+        "opcodes",
+        "changes_per_tick",
+        "state",
+        "streams",
+        "gaps"
+      ],
+      "properties": {
+        "dispatch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fetch",
+            "jump",
+            "table",
+            "high_table",
+            "position",
+            "slots"
+          ],
+          "properties": {
+            "fetch": {
+              "$ref": "#/$defs/address"
+            },
+            "jump": {
+              "$ref": "#/$defs/address"
+            },
+            "table": {
+              "$ref": "#/$defs/address"
+            },
+            "high_table": {
+              "$ref": "#/$defs/address"
+            },
+            "position": {
+              "type": "string"
+            },
+            "slots": {
+              "type": "boolean"
+            },
+            "look_ahead_fetch": {
+              "$ref": "#/$defs/address"
+            },
+            "stated_other_bytes": {
+              "type": "string"
+            }
+          }
+        },
+        "timing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "timers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/timer"
+              }
+            }
+          }
+        },
+        "opcodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opcode"
+          }
+        },
+        "changes_per_tick": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "streams": {
+          "$ref": "#/$defs/streams"
+        },
+        "gaps": {
+          "$ref": "#/$defs/gaps"
+        },
+        "stated_name": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "notes": {
+          "$ref": "#/$defs/notes"
+        }
+      }
+    }
+  }
+}

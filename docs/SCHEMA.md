@@ -1699,6 +1699,13 @@ stated table has fields), the native routines, and by themselves the opcodes tha
 full. Names stated here appear in it, so run it again after adding some. When the analysis does not
 report an interpreter, give the script an address in the routine that jumps to the handlers.
 
+**For other programs** (bead `grm-m36q.33`). `ExportMusicDriver.java <file.json>` writes the same facts as JSON, for
+programs that extract music: what each opcode does as formulas, the fades and slides, which bytes are notes, the
+SPC700's timers with their periods, the state, and every command of the streams. The format is `music-driver/v1`, in
+[music-driver-v1.schema.json](music-driver-v1.schema.json); `tools/recon/check-driver-profile.py` checks a file
+against it. It says what the code does and not what that means to a musician, and lists what is not worked out under
+`gaps`. A snapshot of the sound processor (`.spc`) also tells what the timers were set to.
+
 **Native routines** (bead `grm-m36q.6`). A routine that a stream calls becomes a function, and a stream that
 starts there is followed in turn. That needs the routine's bank: it is certain in the stream's own bank, in
 the interpreter's, and in a window that never changes. State the last kind with `banking.fixed_after_init`
