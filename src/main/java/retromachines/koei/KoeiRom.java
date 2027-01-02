@@ -39,6 +39,9 @@ import java.util.regex.Pattern;
  *
  * <p>A routine starts with a JSR to the interpreter and the size of its variables. Each bank is
  * made for one place in memory: the jumps in its routines say which.
+ *
+ * <p>Win, Lose or Draw, which is not by Koei, has the same virtual machine (bead grm-m36q.31). Its
+ * interpreter has other cells in the zero page, and is in a bank with all of the bytecode.
  */
 final class KoeiRom {
 
@@ -77,9 +80,12 @@ final class KoeiRom {
 	private static final int PUSH_BYTE = 0x8d;
 	private static final int PUSH_WORD = 0x8e;
 
-	/** Takes the two return addresses to $08 and $00, then LDY #7 / SEC / LDA $02 / SBC #9. */
+	/**
+	 * Takes the two return addresses to acc and the first cell, then LDY #7 / SEC / LDA SP /
+	 * SBC #9. The cells are at $00 and up in Koei's games, and at $02 and up in Win, Lose or Draw.
+	 */
 	private static final Pattern ENTRY =
-		bytes("68 85 08 68 85 09 68 85 00 68 85 01 a0 07 38 a5 02 e9 09");
+		bytes("68 85 .. 68 85 .. 68 85 .. 68 85 .. a0 07 38 a5 .. e9 09");
 	/** Calls a function in another bank: (window, bank, function, arguments...). */
 	private static final Pattern FAR_BANK =
 		bytes("20 .. .. 20 .. .. a5 08 a0 04 91 02 c8 a5 09 91 02 a0 06 b1 02 85 0c");
@@ -135,7 +141,7 @@ final class KoeiRom {
 	private final byte[] prg;
 	private final int start;
 	private final int bankSize;
-	private final int entry;
+	private final Place entry;
 	private final int[] windows;
 
 	/** The routines in bytecode. */
@@ -155,7 +161,7 @@ final class KoeiRom {
 	/** Starts that are no routine, or are one that the walk cannot follow. */
 	final List<Place> rejected = new ArrayList<>();
 
-	private KoeiRom(byte[] prg, int start, int bankSize, int entry) {
+	private KoeiRom(byte[] prg, int start, int bankSize, Place entry) {
 		this.start = start;
 		this.prg = prg;
 		this.bankSize = bankSize;
@@ -198,17 +204,22 @@ final class KoeiRom {
 		}
 		byte[] prg = Arrays.copyOfRange(file, start, start + size);
 		Matcher m = ENTRY.matcher(text(prg));
-		if (!m.find() || m.start() < size - FIXED_SIZE) {
+		if (!m.find()) {
 			return null;
 		}
-		KoeiRom rom = new KoeiRom(prg, start, mapper == MMC5 ? BANK_MMC5 : BANK_MMC1,
-			m.start() - (size - FIXED_SIZE) + FIXED_START);
+		int fixed = size - FIXED_SIZE;
+		if (m.start() < fixed && mapper == MMC5) {
+			return null; // no such game is known, and the bank could be in either window
+		}
+		Place entry = m.start() >= fixed ? new Place(FIXED, m.start() - fixed + FIXED_START)
+				: new Place(m.start() / BANK_MMC1, m.start() % BANK_MMC1 + WINDOW);
+		KoeiRom rom = new KoeiRom(prg, start, mapper == MMC5 ? BANK_MMC5 : BANK_MMC1, entry);
 		rom.read();
 		return rom;
 	}
 
 	/** {@return where the interpreter starts} */
-	int entry() {
+	Place entry() {
 		return entry;
 	}
 
@@ -283,7 +294,10 @@ final class KoeiRom {
 	/** {@return whether a routine in bytecode can start there} */
 	boolean isStart(Place p) {
 		int size = wordAt(p, 3);
-		return byteAt(p, 0) == JSR && wordAt(p, 1) == entry && size >= 0 &&
+		// an interpreter in a bank is not there while another bank is
+		boolean reached =
+			entry.bank() == FIXED || p.bank() == FIXED || p.bank() == entry.bank();
+		return reached && byteAt(p, 0) == JSR && wordAt(p, 1) == entry.at() && size >= 0 &&
 			(size == 0 || size >= 0x10000 - MAX_FRAME);
 	}
 
@@ -292,8 +306,8 @@ final class KoeiRom {
 	private void read() {
 		List<Integer> found = new ArrayList<>();
 		for (int o = 0; o + ENTER_SIZE <= prg.length; o++) {
-			if ((prg[o] & 0xff) == JSR && (prg[o + 1] & 0xff) == (entry & 0xff) &&
-				(prg[o + 2] & 0xff) == entry >> 8) {
+			if ((prg[o] & 0xff) == JSR && (prg[o + 1] & 0xff) == (entry.at() & 0xff) &&
+				(prg[o + 2] & 0xff) == entry.at() >> 8) {
 				found.add(o);
 			}
 		}

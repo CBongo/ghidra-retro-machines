@@ -93,7 +93,7 @@ public class KoeiBytecodeProgramTest extends AbstractProgramTest {
 	@Test
 	public void routinesAndTheirCallsComeFromTheBytes() {
 		KoeiRom rom = image();
-		assertEquals(0xe4d1, rom.entry());
+		assertEquals(place(FIXED, 0xe4d1), rom.entry());
 		assertEquals(0x8000, rom.windowOf(0));
 		assertEquals(0xa000, rom.windowOf(1));
 		assertEquals(Set.of(place(FIXED, 0xc100), place(0, 0x8000), place(0, 0x9ffa),
@@ -118,6 +118,44 @@ public class KoeiBytecodeProgramTest extends AbstractProgramTest {
 		put(file, 3, 0xb000, "a9 01 60");
 		put(file, 3, 0xb100, "48 65 6c 6c 6f 00");
 		return file;
+	}
+
+	/** Win, Lose or Draw: the interpreter is in a bank with the bytecode, and other cells. */
+	static byte[] inABank() {
+		byte[] file = new byte[16 + 0xc000];
+		byte[] header = { 'N', 'E', 'S', 0x1a, 3, 0, 0x10, 0 };
+		System.arraycopy(header, 0, file, 0, header.length);
+		// bank 1 of 16K is banks 2 and 3 of 8K here
+		put(file, 3, 0xaa39, "68 85 0a 68 85 0b 68 85 02 68 85 03 a0 07 38 a5 04 e9 09");
+		put(file, 2, 0x8000, "20 39 aa 00 00 62 e9 00 b0 02 ac 06 c0 cf");
+		put(file, 3, 0xb000, "20 39 aa 00 00 0c 72 cf");
+		put(file, 0, 0x8000, "20 39 aa 00 00 cf"); // the interpreter is not there
+		return file;
+	}
+
+	@Test
+	public void theInterpreterCanBeInABank() throws Exception {
+		byte[] image = inABank();
+		KoeiRom rom = KoeiRom.of(image);
+		assertEquals(place(1, 0xaa39), rom.entry());
+		assertEquals(Set.of(place(1, 0x8000), place(1, 0xb000)), rom.starts);
+		assertEquals(Map.of(place(1, 0x8006), new KoeiRom.Target(place(1, 0xb000), 0),
+			place(1, 0x800a), new KoeiRom.Target(place(FIXED, 0xc006), 0)), rom.targets);
+		builder = newBuilder("Game", "6502:LE:16:2a03");
+		program = builder.getProgram();
+		inTx(program, "image", () -> program.getMemory()
+				.createFileBytes("game.nes", 0, image.length, new ByteArrayInputStream(image),
+					TaskMonitor.DUMMY));
+		Program made = KoeiBytecodeProgram.create(program, "bytecode", this, t -> {},
+			TaskMonitor.DUMMY);
+		try {
+			String c = KoeiLanguageTest.decompile(made, made.getFunctionManager()
+					.getFunctionAt(made.getAddressFactory().getAddress("W8000_B1::b000")));
+			assertTrue(c, c.contains("return param_1 + 2;"));
+		}
+		finally {
+			made.release(this);
+		}
 	}
 
 	/** A copy of an image with four banks. */

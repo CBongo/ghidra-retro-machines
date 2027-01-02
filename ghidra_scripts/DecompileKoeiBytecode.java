@@ -16,6 +16,7 @@
 // Makes a program of the bytecode in one of Koei's NES games and has Ghidra decompile it (bead
 // grm-m36q.27). Koei compiled C to bytecode: Romance of the Three Kingdoms, Nobunaga's Ambition,
 // Bandit Kings of Ancient China, L'Empereur, Gemfire, Genghis Khan and Uncharted Waters have it.
+// So has Win, Lose or Draw, which is not by Koei.
 //
 // Run it in the analyzed 6502 program of the game, which is not changed. The new program is saved
 // beside it as "<name> bytecode" and opened. Its routines are at the same addresses, so names that

@@ -80,7 +80,7 @@ public class KoeiRoutineAnalyzer extends AbstractAnalyzer {
 		}
 		Map<Long, Address> places = new HashMap<>();
 		addresses(program, rom, rom.starts, places);
-		Address entry = places.get(rom.inFile(new KoeiRom.Place(KoeiRom.FIXED, rom.entry())));
+		Address entry = places.get(rom.inFile(rom.entry()));
 		if (entry == null) {
 			return true;
 		}
@@ -161,7 +161,7 @@ public class KoeiRoutineAnalyzer extends AbstractAnalyzer {
 				continue;
 			}
 			long first = from.getFileBytesOffset(b.getStart());
-			add(rom, new KoeiRom.Place(KoeiRom.FIXED, rom.entry()), b, first, places);
+			add(rom, rom.entry(), b, first, places);
 			wanted.forEach(p -> add(rom, p, b, first, places));
 		}
 	}

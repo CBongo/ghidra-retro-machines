@@ -146,7 +146,7 @@ Ghidra ships a plain 6502 and no 6510, 65C02 with correct decimal flags, SPC700,
 | `SPC700:LE:16:retro` | SNES sound co-processor | Vendored decode table, p-code rewritten and checked against the SingleStepTests vectors |
 | `TMS9900:BE:16:retro` | TI-99/4A | Ghidra has none. The workspace registers are modelled as a register file, so C has parameters and results; the context field `wsRam` switches to the exact model, where they are RAM at WP |
 | `GPL:BE:16:retro` | TI-99/4A GROMs | TI's Graphics Programming Language, the byte code that the console ROM interprets. CPU memory and video RAM are address spaces of their own. |
-| `KoeiVM:LE:16:default` | Koei's NES games | The byte code that Koei compiled its C programs to. The script `DecompileKoeiBytecode.java` makes a program of it from nine games, among them Romance of the Three Kingdoms II and Uncharted Waters. |
+| `KoeiVM:LE:16:default` | Koei's NES games | The byte code that Koei compiled its C programs to. The script `DecompileKoeiBytecode.java` makes a program of it from nine games, among them Romance of the Three Kingdoms II and Uncharted Waters, and from Win, Lose or Draw, which has the same byte code. |
 | `6502:LE:16:undoc`, `6502:LE:16:2a03undoc`, `6510:LE:16:undoc` | any of the above | Opt-in undocumented-opcode variants (`SLO`, `LAX`, `SAX`, `DCP`, ...) |
 
 The undocumented-opcode variants are deliberately not the default: once all 256 opcode bytes

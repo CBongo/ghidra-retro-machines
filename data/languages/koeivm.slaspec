@@ -3,7 +3,8 @@
 #
 # Koei compiled C to this bytecode. Effects were read from the interpreter of Romance of the Three
 # Kingdoms II (entry E4D1, opcode table ECE6/EDE6, page B7 EF33). Eight more games have the same
-# machine: tools/recon/koei_vm.py finds it in an image and compares every opcode's code.
+# machine: tools/recon/koei_vm.py finds it in an image and compares every opcode's code. So has Win,
+# Lose or Draw, which is not by Koei (bead grm-m36q.31): there each cell is 2 higher.
 #
 # Registers are the interpreter's cells: SP $02, FP $04, acc $08-$0B, rhs $0C-$0F. Operations of 16
 # bits use the low half. A call pushes the address to go on at (2 bytes). A routine starts with a
@@ -71,6 +72,7 @@ with : incase=0 {
 :ENTER s16 is op=0x20; i16=0xdfaa; s16 { enter(s16); } # Gemfire
 :ENTER s16 is op=0x20; i16=0xef85; s16 { enter(s16); } # Genghis Khan
 :ENTER s16 is op=0x20; i16=0xe4bf; s16 { enter(s16); } # Uncharted Waters
+:ENTER s16 is op=0x20; i16=0xaa39; s16 { enter(s16); } # Win, Lose or Draw
 :RETURN is op=0xcf {
 	SP = FP + 9;
 	local old:2 = FP + 4;

@@ -76,6 +76,31 @@ public class KoeiRoutineAnalyzerTest extends AbstractProgramTest {
 	}
 
 	@Test
+	public void theInterpreterCanBeInABank() throws Exception {
+		byte[] file = KoeiBytecodeProgramTest.inABank();
+		builder = newBuilder("Game", "6502:LE:16:2a03");
+		program = builder.getProgram();
+		inTx(program, "image", () -> {
+			FileBytes bytes = program.getMemory()
+					.createFileBytes("game.nes", 0, file.length, new ByteArrayInputStream(file),
+						TaskMonitor.DUMMY);
+			for (int bank = 0; bank < 2; bank++) {
+				program.getMemory()
+						.createInitializedBlock("W8000_B" + bank, addr("0x8000"), bytes,
+							16 + bank * 0x4000, 0x4000, true);
+			}
+			new KoeiRoutineAnalyzer().added(program, new AddressSet(program.getMemory()),
+				TaskMonitor.DUMMY, new MessageLog());
+		});
+		for (String a : new String[] { "W8000_B1::8000", "W8000_B1::b000" }) {
+			assertNotNull(a, at(a));
+			assertEquals(a, 3, at(a).getBody().getNumAddresses());
+		}
+		assertNotNull("the interpreter", at("W8000_B1::aa39"));
+		assertNull("the interpreter is in the other bank", at("W8000_B0::8000"));
+	}
+
+	@Test
 	public void anotherGameIsLeftAlone() throws Exception {
 		byte[] file = KoeiBytecodeProgramTest.image(new byte[KoeiBytecodeProgramTest.SIZE]);
 		file[16 + 0x4000 + 0x24d1] = 0;

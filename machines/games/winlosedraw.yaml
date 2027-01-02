@@ -1,0 +1,28 @@
+# Curated per-game descriptor (title tier). Compiled to data/games/winlosedraw.gmap.
+# docs/per-game-descriptors-design.md; bead grm-m36q.31 (2027-01-01).
+#
+# WHY THIS FILE EXISTS. The game logic is bytecode for the virtual machine of Koei's games
+# (rtk2.yaml says more), although the game is not by Koei. The interpreter and all of the bytecode
+# are in bank 1: JSR $AA39 starts a bytecode routine. Its cells are 2 higher than in Koei's games:
+# first cell $02, stack pointer $04, frame $06, instruction pointer $08, accumulator $0A, operand
+# $0E. DecompileKoeiBytecode.java (grm-m36q.27) makes C of it.
+
+schema: 2
+
+game:
+  id: winlosedraw
+  title: "Win, Lose or Draw (U)"
+  board: nes_mmc1
+  identity:
+    prg_sha256: "818c7648979f86afe15f8f07ad267befe4b462d64a1e07decf49cf132ea436bd"
+    file_sha256: "58dc31354eac101359b5ddc5afc96d8c0fe89ca43488c599d40fcf28a6387ad9"
+  provenance: "static analysis of the image by an agent, 2027-01-01, bead grm-m36q.31"
+
+interpreters:
+  - table: 0xB23C
+    block: W8000_B1
+    name: vm
+    opcodes:
+      - { opcode: 0xCF, name: return, length: 1 }
+    provenance: "read from the ROM 2027-01-01, bead grm-m36q.31: the handler is the same code as in
+      Romance of the Three Kingdoms II, and leaves through the return address in the frame"
