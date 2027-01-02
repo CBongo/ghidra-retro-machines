@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import retromachines.dispatch.Formula.Names;
@@ -30,20 +31,21 @@ import retromachines.dispatch.HandlerRuns.Patch;
  *
  * @param verb a word for it, such as {@code push}; null when there is none, or it is not certain
  * @param statements what it does, in order
+ * @param fades what it starts that goes on at every tick; the stores that do it are statements too
  * @param gaps what is not worked out; empty when nothing is left
  * @param untried the values, of an operand or a cell, with which no run came to an end
  * @param ahead what the driver's look-ahead does with it ({@link LookAhead}), or null when that
  *            only skips it
  */
-record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
+record OpcodeMeaning(String verb, List<Statement> statements, List<Fade> fades, List<String> gaps,
 		Map<Patch, BitSet> untried, OpcodeMeaning ahead) {
 
 	private static final String AHEAD = "in the look-ahead: ";
 
-	/** A meaning without a look-ahead. */
+	/** A meaning without a fade or a look-ahead. */
 	OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 			Map<Patch, BitSet> untried) {
-		this(verb, statements, gaps, untried, null);
+		this(verb, statements, List.of(), gaps, untried, null);
 	}
 
 	/**
@@ -60,7 +62,7 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 		boolean sets = there.statements.stream()
 				.allMatch(s -> s.kind == Kind.SET || s.kind == Kind.STORE);
 		return new OpcodeMeaning(!"nop".equals(verb) ? verb : sets ? there.verb : null, statements,
-			gaps, untried, there);
+			fades, gaps, untried, there);
 	}
 
 	/** The kinds of a statement. */
@@ -177,6 +179,59 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 		}
 	}
 
+	/**
+	 * Something that changes little by little from now on, until a counter has run out. Where it
+	 * goes to is right but for a rounded step, which can leave it a little short.
+	 *
+	 * @param when the condition, or null
+	 * @param place what changes
+	 * @param to what it goes to, or null when that is not known
+	 * @param step what is added at each tick, when {@code to} is null
+	 * @param upper the higher bytes of both, when they are kept apart; else empty
+	 * @param ticks for how long
+	 * @param delay how many ticks go by first, or null
+	 * @param later whether something else than this opcode sets the step
+	 * @param parts the statements that start it
+	 */
+	record Fade(Formula when, Formula place, Formula to, Formula step, List<Upper> upper,
+			Formula ticks, Formula delay, boolean later, Set<Statement> parts) {
+
+		/**
+		 * A higher byte.
+		 *
+		 * @param place where it is
+		 * @param step what is added to it, and the carry
+		 */
+		record Upper(Formula place, Formula step) {}
+
+		/** {@return this in words} */
+		String text(Names names) {
+			String time = ticks.part(names) + (ticks.isNumber(1) ? " tick" : " ticks");
+			return (when == null ? "" : "if " + when.text(names) + " ") + place.text(names) +
+				(to != null ? " goes to " + to.text(names) + " in " + time
+						: " += " + step.text(names) + upper.stream()
+								.map(u -> ", with carry " + u.place.text(names) + " += " +
+									u.step.text(names))
+								.collect(Collectors.joining()) +
+							" at each tick, for " + time) +
+				(delay == null || delay.isNumber(0) ? ""
+						: ", after " + delay.part(names) +
+							(delay.isNumber(1) ? " tick" : " ticks"));
+		}
+
+		/** This with the operands filled in, or null when nothing fades. */
+		private Fade with(int[] bytes) {
+			Formula cond = when == null ? null : when.with(bytes);
+			Formula time = ticks.with(bytes);
+			if (time.isNumber(0) || (cond != null && cond.isNumber(0))) {
+				return null;
+			}
+			return new Fade(cond != null && cond.op() == Formula.Op.NUMBER ? null : cond, place,
+				to == null ? null : to.with(bytes), step, upper, time,
+				delay == null ? null : delay.with(bytes), later, parts);
+		}
+	}
+
 	private static final int MAX_RANGES = 4;
 	/** Stands for a repeat without an end. */
 	static final int FOREVER = 0xffff;
@@ -200,11 +255,18 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 			if (whole) {
 				return filled.text(names, true);
 			}
-			if (known && !plain && filled != null) {
+			if (known && !plain && filled != null && !isPartOfFade(s)) {
 				said.add(filled);
 			}
 		}
-		List<String> out = texts(said, names, true);
+		List<String> out = new ArrayList<>();
+		for (Fade f : fades) {
+			Fade filled = f.with(bytes);
+			if (filled != null) {
+				out.add(filled.text(names));
+			}
+		}
+		out.addAll(texts(said, names, true));
 		String later = ahead == null ? "" : ahead.text(names, bytes);
 		if (!later.isEmpty()) {
 			out.add(AHEAD + later);
@@ -270,7 +332,7 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 
 	/** {@return what it does in words, one thing in each, the look-ahead last} */
 	List<String> lines(Names names) {
-		List<String> out = texts(statements, names, false);
+		List<String> out = ownTexts(names);
 		if (ahead != null) {
 			out.add(aheadText(names));
 		}
@@ -279,7 +341,19 @@ record OpcodeMeaning(String verb, List<Statement> statements, List<String> gaps,
 
 	/** {@return what the handler does in words} */
 	String text(Names names) {
-		return String.join("; ", texts(statements, names, false));
+		return String.join("; ", ownTexts(names));
+	}
+
+	private List<String> ownTexts(Names names) {
+		List<String> out = new ArrayList<>();
+		fades.forEach(f -> out.add(f.text(names)));
+		out.addAll(texts(statements.stream().filter(s -> !isPartOfFade(s)).toList(), names,
+			false));
+		return out;
+	}
+
+	private boolean isPartOfFade(Statement s) {
+		return fades.stream().anyMatch(f -> f.parts().contains(s));
 	}
 
 	/** Whether two cells get what the other one held: the values are those before the command. */

@@ -426,4 +426,61 @@ public class OpcodeMeaningsTest extends AbstractBundledLanguageTest {
 		assertTrue(m.text(Formula.PLAIN) + " / " + m.gapText(), m.text(Formula.PLAIN)
 				.contains("word[X + 0x310] = (arg2 - byte[X + 0x300]) * 0x100 /s arg1"));
 	}
+
+	/** DEC A / MOV !$0320+X,A / CLRC / add the word at $0310+X to the one at $0300+X / RET */
+	private static final String MOVE = "9c d5 20 03 60 f5 00 03 95 10 03 d5 00 03 f5 01 03 " +
+		"95 11 03 d5 01 03 6f";
+	/** MOV A,!$0320+X: the counter. */
+	private static final String COUNTER = "f5 20 03 ";
+
+	private OpcodeMeaning fading(String handler, String tick) throws Exception {
+		ProgramBuilder builder = soundDriver("5f 00 07", "6f"); // JMP $0700
+		builder.setBytes("0x700", handler, true);
+		builder.setBytes("0x560", tick, true);
+		builder.createFunction("0x560");
+		Program program = builder.getProgram();
+		builder.setWrite(program.getMemory().getBlock(builder.addr("0x0")), true);
+		return meaningsOf(program).get(0xfd);
+	}
+
+	/** As in theStepOfAFade, from $0301+X, and with MOV A,$50 / MOV !$0320+X,A before the RET. */
+	private static final String FADE = "c4 50 3f 30 05 80 b5 01 03 0d b0 03 48 ff bc f8 50 8d 00" +
+		" 9e c4 53 e8 00 9e c4 52 8e b0 06 ba 7e 9a 52 2f 02 ba 52 f8 44 d5 10 03 dd d5 11 03" +
+		" e4 50 d5 20 03 6f";
+
+	/** grm-m36q.32: the code of every tick says what the stored step and counter are for. */
+	@Test
+	public void aFadeSaysWhereItGoes() throws Exception {
+		OpcodeMeaning m = fading(FADE, COUNTER + "f0 17 " + MOVE); // BEQ to the RET
+		String all = m.text(Formula.PLAIN);
+		assertTrue(all, all.startsWith("byte[X + 0x301] goes to arg2 in arg1 ticks"));
+		assertFalse("the counter is a part of it: " + all, all.contains("0x320"));
+		assertFalse("and so is the step: " + all, all.contains("0x310"));
+		assertTrue("but the state still has it", m.statements().stream()
+				.anyMatch(s -> s.place() != null && s.place().toString().contains("n=800")));
+		String one = m.text(Formula.PLAIN, new int[] { 0xfd, 16, 200 });
+		assertTrue(one, one.startsWith("byte[X + 0x301] goes to 0xc8 in 0x10 ticks"));
+		String none = m.text(Formula.PLAIN, new int[] { 0xfd, 0, 200 });
+		assertFalse(none, none.contains("goes to"));
+	}
+
+	/** A counter that does not stop what goes on is that of something else. */
+	@Test
+	public void whatNeverEndsIsNoFade() throws Exception {
+		OpcodeMeaning m = fading(FADE, COUNTER + "00 00 " + MOVE); // NOP / NOP
+		assertEquals(List.of(), m.fades());
+		assertTrue(m.text(Formula.PLAIN), m.text(Formula.PLAIN).contains("byte[X + 0x320] = arg1"));
+	}
+
+	/** grm-m36q.32, Nintendo's f9: it waits first, and something else sets the step. */
+	@Test
+	public void aSlideAfterADelay() throws Exception {
+		// MOV !$0330+X,A / CALL fetch / MOV !$0320+X,A / RET
+		OpcodeMeaning m = fading("d5 30 03 3f 30 05 d5 20 03 6f",
+			// MOV A,!$0330+X / BEQ +5 / DEC A / MOV !$0330+X,A / RET
+			"f5 30 03 f0 05 9c d5 30 03 6f " + COUNTER + "f0 17 " + MOVE);
+		assertSays("word[X + 0x300] += word[X + 0x310] at each tick, for arg2 ticks, " +
+			"after arg1 ticks", m);
+		assertEquals("slide", m.verb());
+	}
 }

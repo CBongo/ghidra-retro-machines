@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 import retromachines.dispatch.Formula.Op;
+import retromachines.dispatch.OpcodeMeaning.Fade;
 import retromachines.dispatch.OpcodeMeaning.Kind;
 import retromachines.dispatch.OpcodeMeaning.Statement;
 
@@ -41,9 +42,30 @@ final class OpcodeVerbs {
 	 * Names an opcode.
 	 *
 	 * @param does everything it does
+	 * @param fades what it starts that goes on at every tick
 	 * @return the word, or null when none fits
 	 */
-	static String of(List<Statement> does) {
+	static String of(List<Statement> does, List<Fade> fades) {
+		if (!fades.isEmpty()) {
+			if (!fades.stream().allMatch(Fade::later)) {
+				return "fade";
+			}
+			// something else, such as the next note, decides how far it goes
+			if (fades.stream().noneMatch(f -> does.stream().anyMatch(s -> sets(s, f)))) {
+				return "slide";
+			}
+		}
+		return of(does);
+	}
+
+	/** Whether {@code s} sets what {@code f} changes, or its high byte. */
+	private static boolean sets(Statement s, Fade f) {
+		Formula at = f.place().x() == null ? Formula.number(f.place().n()) : f.place().x();
+		return (s.kind() == Kind.SET && at.isNumber(s.place().n())) ||
+			(s.kind() == Kind.STORE && s.place().equals(at));
+	}
+
+	private static String of(List<Statement> does) {
 		if (does.isEmpty()) {
 			return "nop";
 		}

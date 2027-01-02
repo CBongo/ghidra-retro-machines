@@ -123,6 +123,8 @@ final class StateWalk {
 	final SortedMap<Integer, Use> byAny = new TreeMap<>();
 	/** The uses through a pointer, by its cell and then by the distance. */
 	final Map<Integer, SortedMap<Integer, Use>> byPointer = new HashMap<>();
+	/** The uses of plain cells by their address. */
+	final SortedMap<Integer, Use> byCell = new TreeMap<>();
 	/** Constants stored in a cell, and the instructions that do it. */
 	final Map<Integer, SortedMap<Address, Integer>> constants = new HashMap<>();
 	/** What is added to a cell in place, and the instructions that do it. */
@@ -414,6 +416,7 @@ final class StateWalk {
 	private void note(Address at, Value place, int size, boolean write) {
 		Map<Integer, Use> to = switch (place.kind) {
 			case INDEX -> byIndex;
+			case NUMBER -> byCell;
 			case ANY -> place.n == 0 ? null : byAny;
 			case POINTER -> byPointer.computeIfAbsent(place.cell, k -> new TreeMap<>());
 			default -> null;

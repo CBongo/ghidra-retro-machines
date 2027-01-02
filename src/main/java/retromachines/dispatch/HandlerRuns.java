@@ -164,6 +164,10 @@ final class HandlerRuns implements Nmos6502.Bus {
 		final Map<Integer, Boolean> branches = new HashMap<>();
 		/** The address that each instruction read data from the first time. */
 		final Map<Integer, Integer> readAt = new TreeMap<>();
+		/** Whether what the program loads into memory that can be written counts as unknown. */
+		private boolean doubtful;
+		/** What it wrote first, by address. */
+		final Map<Integer, Integer> first = new HashMap<>();
 
 		private Run(int seed) {
 			this.seed = seed;
@@ -212,6 +216,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 	private final int[] handlers = new int[256];
 	/** Loaded bytes that cannot change, by page; an empty array where there are none. */
 	private final int[][] rom = new int[0x100][];
+	/** Whether a page is in memory that can be written. */
+	private final Map<Integer, Boolean> writable = new HashMap<>();
 	private final List<Integer> pages = new ArrayList<>();
 	/** Cells that hold the low byte of a pointer to the state of the stream. */
 	private final Set<Integer> blocks = new HashSet<>();
@@ -654,6 +660,53 @@ final class HandlerRuns implements Nmos6502.Bus {
 	 */
 	Run direct(int b, int seed) {
 		return run(seed, List.of(b), new HashMap<>());
+	}
+
+	/**
+	 * Runs code that is not in a handler, such as what the driver does at every tick.
+	 *
+	 * @param seed the junk depends on it
+	 * @param pc where to start
+	 * @param x the X register there
+	 * @param y the Y register there, or -1 for junk
+	 * @param given what some bytes of memory hold in place of junk
+	 * @param steps the most instructions to run
+	 * @return what it did until it returned, came to a fetch, or had run so many instructions
+	 */
+	Run from(int seed, int pc, int x, int y, Map<Integer, Integer> given, int steps) {
+		patchedCells = given;
+		Run r = prepare(seed, List.of(interpreter.opcodes().get(0).opcode()));
+		patchedCells = Map.of();
+		r.doubtful = true; // the other voices' fields have no store of their own
+		r.x = x;
+		cpu.setX(x);
+		cpu.setPc(pc);
+		if (y >= 0) {
+			cpu.setY(y);
+		}
+		recording = true;
+		r.end = End.LONG;
+		for (int n = 0; n < steps; n++) {
+			int op = romByte(cpu.pc());
+			if (op < 0) {
+				r.end = End.LOST;
+				break;
+			}
+			if (cpu.isReturn(op) && cpu.s() >= STACK_TOP) {
+				r.end = End.RETURN;
+				break;
+			}
+			if (loads.contains(cpu.pc())) {
+				r.end = End.NEXT;
+				break;
+			}
+			if (!step()) {
+				r.end = End.LOST;
+				break;
+			}
+		}
+		recording = false;
+		return r;
 	}
 
 	/**
@@ -1202,6 +1255,15 @@ final class HandlerRuns implements Nmos6502.Bus {
 		return rom[page];
 	}
 
+	/** {@return whether {@code addr} is in memory that the program can change} */
+	boolean isWritable(int addr) {
+		return writable.computeIfAbsent(addr >> 8 & 0xff, page -> {
+			Address at = view.locate(page << 8);
+			MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
+			return block == null || block.isWrite();
+		});
+	}
+
 	private int[] load(int page) {
 		Address at = view.locate(page << 8);
 		MemoryBlock block = at == null ? null : program.getMemory().getBlock(at);
@@ -1234,11 +1296,14 @@ final class HandlerRuns implements Nmos6502.Bus {
 		if (k >= 0 && k < STREAM) {
 			return r.stream[k];
 		}
-		int loaded = romByte(addr);
+		Integer given = r.given.get(addr);
+		if (given != null && r.doubtful) {
+			return given;
+		}
+		int loaded = r.doubtful && isWritable(addr) ? -1 : romByte(addr);
 		if (loaded >= 0) {
 			return loaded;
 		}
-		Integer given = r.given.get(addr);
 		if (given != null) {
 			return given;
 		}
@@ -1403,6 +1468,9 @@ final class HandlerRuns implements Nmos6502.Bus {
 		}
 		if (!stacking) {
 			note(addr, true);
+			if (recording) {
+				run.first.putIfAbsent(addr, value);
+			}
 			if (!recording || run.at < 0 || addr < run.at || addr >= run.at + STREAM) {
 				memory.put(addr, value);
 			}

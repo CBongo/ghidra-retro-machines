@@ -32,6 +32,8 @@ FACTS = [
     (r"noise_on|pitchmod_on|echo_on|slur_on|roll_on", r"\| \$|\$\w+ \| "),
     (r"noise_off|pitchmod_off|echo_off|slur_off|roll_off", r"& ~"),
     (r"_off$", r"= 0"),
+    (r"_fade$", r" goes to .* ticks?|at each tick"),
+    (r"^portamento(_on)?$", r"at each tick"),
     (r"_set$|^volume$|^pan$|^tempo$|^patch|^program|transpose$|detune$", r"= .*arg1"),
     (r"^nop|unused", r""),
 ]

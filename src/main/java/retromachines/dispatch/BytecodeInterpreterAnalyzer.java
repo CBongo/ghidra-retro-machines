@@ -152,6 +152,9 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					trace(i, streams, writer);
 					System.out.println("INTERP-NOTES " + i.jump() + " " + i.table() + " " +
 						(meanings.notes() == null ? "-" : meanings.notes().describe()));
+					meanings.changes()
+							.forEach(c -> System.out.println(
+								"INTERP-FADE " + i.jump() + " " + i.table() + " " + c));
 					calls.trace();
 					i.opcodes().forEach(o -> traceMeaning(i, o, writer.meaningOf(o), names));
 				}

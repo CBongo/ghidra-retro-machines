@@ -85,10 +85,11 @@ final class OpcodeMeanings {
 	 * @param words the cells that hold a word, by their low byte
 	 * @param stack the cell of the interpreter's own stack pointer, or null
 	 * @param savedIndex the cells that hold the index register while a handler uses it
+	 * @param changes what the code of every tick changes while a counter runs
 	 * @param notes what the bytes are that do not go through the table, if they are notes; or null
 	 */
 	record Result(SortedMap<Integer, OpcodeMeaning> opcodes, Set<Integer> words,
-			Formula stack, Set<Integer> savedIndex, NoteBytes notes) {}
+			Formula stack, Set<Integer> savedIndex, List<Fades.Change> changes, NoteBytes notes) {}
 
 	// the results hold addresses, and so the program's address factory, but not the program
 	private static final Map<Program, Map<List<Object>, Result>> CACHE = new WeakHashMap<>();
@@ -292,7 +293,7 @@ final class OpcodeMeanings {
 		OpcodeMeanings m = new OpcodeMeanings(program, interpreter);
 		SortedMap<Integer, OpcodeMeaning> out = new TreeMap<>();
 		if (!m.runner.usable()) {
-			return new Result(out, Set.of(), null, Set.of(), null);
+			return new Result(out, Set.of(), null, Set.of(), List.of(), null);
 		}
 		for (BytecodeOpcode o : interpreter.opcodes()) {
 			monitor.checkCancelled();
@@ -303,6 +304,16 @@ final class OpcodeMeanings {
 		}
 		m.findWords();
 		m.findScratch();
+		List<Fades.Change> changes =
+			Fades.find(program, interpreter, m.runner, m.storedBytes(), monitor);
+		for (Fades.Change c : changes) {
+			// the handler may use it up, but it stays for the code of every tick
+			for (Formula kept : new Formula[] { c.counter(), c.delay(), c.goal() }) {
+				if (kept != null && kept.op() == Op.NUMBER) {
+					m.scratch.remove(kept.n());
+				}
+			}
+		}
 		Map<Seen, List<Statement>> plain = new LinkedHashMap<>();
 		for (Seen s : m.seen) {
 			plain.put(s, m.statements(s));
@@ -318,13 +329,15 @@ final class OpcodeMeanings {
 			if (tried != null) {
 				does.add(0, tried);
 			}
-			String verb = s.gaps.isEmpty() || tried != null ? OpcodeVerbs.of(does) : null;
-			out.put(s.opcode.opcode(), new OpcodeMeaning(verb, does, s.gaps, s.untried));
+			List<OpcodeMeaning.Fade> fades = Fades.startedBy(changes, does);
+			String verb = s.gaps.isEmpty() || tried != null ? OpcodeVerbs.of(does, fades) : null;
+			out.put(s.opcode.opcode(),
+				new OpcodeMeaning(verb, does, fades, s.gaps, s.untried, null));
 		});
 		Set<Integer> wordCells = new TreeSet<>();
 		m.words.stream().filter(Place::cell).forEach(p -> wordCells.add(p.offset()));
 		return new Result(out, wordCells, m.stack, m.runner.indexCells(),
-			NoteBytes.find(m.runner, monitor));
+			changes, NoteBytes.find(m.runner, monitor));
 	}
 
 	// ---------------------------------------------------------------- one opcode
@@ -789,6 +802,16 @@ final class OpcodeMeanings {
 				scratch.add(a);
 			}
 		});
+	}
+
+	/** The addresses of all bytes that some opcode changes. */
+	private Set<Formula> storedBytes() {
+		Set<Formula> out = new LinkedHashSet<>();
+		for (Seen s : seen) {
+			s.changed.forEach(p -> out.add(runner.named(p.address())));
+			new TreeSet<>(s.written).forEach(a -> out.add(Formula.number(a)));
+		}
+		return out;
 	}
 
 	private List<Statement> statements(Seen s) {
