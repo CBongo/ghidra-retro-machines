@@ -74,7 +74,8 @@ public class OpcodeFamilyTest {
 
 	private MachineRegisters registers() {
 		return MachineRegisters
-				.of(new OpcodeMeanings.Result(opcodes, Set.of(), cell(0x02), Set.of()));
+				.of(new OpcodeMeanings.Result(opcodes, Set.of(), cell(0x02), Set.of(),
+					null));
 	}
 
 	private void frameLoads() {

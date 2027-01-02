@@ -291,6 +291,11 @@ public final class InterpreterDocument {
 						.append(other)
 						.append(".\n");
 			}
+			if (meanings.notes() != null) {
+				out.append("- **Notes**: bytes that do not go through the table are ")
+						.append(meanings.notes().describe())
+						.append(".\n");
+			}
 			if (i.ahead() != null) {
 				out.append("- **Look-ahead**: the code at ")
 						.append(code(i.ahead().stream().fetch().toString()))

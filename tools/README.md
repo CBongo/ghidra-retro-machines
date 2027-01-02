@@ -18,7 +18,7 @@ hardcoded.
 | Does an NES ROM hold a bytecode interpreter (game script, virtual machine, music driver), and which opcodes call 6502 code | `recon/interpscan.py [-v] [<rom\|dir>... \| --row <row-id>...]`; no path scans all of `GRM_ROM_DIR` in under a minute (grm-ljnv) |
 | Which NES images have the virtual machine of Koei's games, and do their opcode handlers match Romance of the Three Kingdoms II | `recon/koei_vm.py` (grm-m36q.27) |
 | Do the meanings the analysis gives an interpreter's opcodes agree with a list of their known names (a `game-music-extraction` YAML) | `recon/interp-vs-yaml.py LOG YAML --table <addr>` on a log made with `GRM_INTERP_TRACE=all` (grm-m36q.7) |
-| Do the analyzer's Mega Man 2 music commands still agree with the owner's decoder | `recon/mm2_stream_check.py <INTERP-CMD lines>` (grm-m36q.3) |
+| Do the analyzer's Mega Man 2 music commands, and the pitch and duration of each note, still agree with the owner's decoder | `recon/mm2_stream_check.py <INTERP-CMD lines>` (grm-m36q.3, grm-m36q.13) |
 | Does an NES ROM route far calls through an inline-argument thunk (`JSR thunk / .byte bank / .word target`), and how many stubs call it | `recon/inline_arg_thunk_scan.py <rom.nes> \| --find <row-id>` |
 | Which banks does Blaster Master keep in `$D3` while it runs (a Mesen 2 script; also a pattern for logging writes to any cell) | `recon/blmaster_d3.lua` (grm-lrdv) |
 | Which references land in a different bank than the locally proven one | `banktest/bankprobe/BankContextProbe.java` |

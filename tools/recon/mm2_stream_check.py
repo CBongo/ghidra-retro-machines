@@ -9,7 +9,9 @@ Usage (from the repo root; needs GRM_ROM_DIR):
 
 Walks the 24 songs with the command lengths of do_voice_txt in nes/megaman2/mm2mid.pl
 (game-music-extraction repository) and compares the command positions. One deliberate difference:
-the interpreter reads a tie ($20-$2F) and the note after it as one command. Exits 1 on a mismatch.
+the interpreter reads a tie ($20-$2F) and the note after it as one command. It also compares what
+each note byte says with the rule of that decoder: pitch (0 is a rest) in the low 5 bits, and the
+high 3 bits choose the duration in the table at $8975 (bead grm-m36q.13). Exits 1 on a mismatch.
 """
 import re
 import subprocess
@@ -38,4 +40,14 @@ for l in open(sys.argv[1]):
 print("want",len(want),"got",len(got))
 print("only owner",[hex(a) for a in sorted(set(want)-set(got))][:20], len(set(want)-set(got)))
 x=sorted(set(got)-set(want)); print("only ours",len(x),[(hex(a),got[a]) for a in x][:20])
-sys.exit(want.keys() != got.keys())
+notes=wrong=0
+for a in sorted(got):
+    op=b(a)
+    if op<0x10 or 0x20<=op<0x40: continue
+    notes+=1
+    says=("pitch %02x"%(op&0x1f) if op&0x1f else "rest")+", duration %02x"%b(0x8975+(op>>5))
+    if got[a].partition("; ")[2]!=says:
+        wrong+=1
+        if wrong<=20: print("note",hex(a),"ours",got[a],"| owner",says)
+print("notes",notes,"wrong",wrong)
+sys.exit(want.keys() != got.keys() or wrong>0 or notes==0)

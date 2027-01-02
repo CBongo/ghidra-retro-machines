@@ -283,8 +283,12 @@ final class BytecodeStreamWriter {
 		if (c.opcode() == null) {
 			StatedInterpreter stated = interpreter.stated();
 			StatedOpcode o = stated == null ? null : stated.opcodes().get(byteAt(c.at()));
-			return o != null && o.name() != null ? o.name()
-					: stated == null || stated.other() == null ? "direct" : stated.other();
+			if (o != null && o.name() != null) {
+				return o.name();
+			}
+			NoteBytes.Note note = noteOf(c);
+			return stated != null && stated.other() != null ? stated.other()
+					: note == null ? "direct" : note.kind().label;
 		}
 		if (c.opcode().stated() != null && c.opcode().stated().name() != null) {
 			return c.opcode().stated().name();
@@ -292,6 +296,12 @@ final class BytecodeStreamWriter {
 		OpcodeMeaning m = meaningOf(c.opcode());
 		return String.format("%s_%02x", m == null || m.verb() == null ? "op" : m.verb(),
 			c.opcode().opcode());
+	}
+
+	/** What a byte says that does not go through the table, or null when it is no note. */
+	private NoteBytes.Note noteOf(Command c) {
+		return c.opcode() != null || meanings.notes() == null ? null
+				: meanings.notes().notes().get(byteAt(c.at()));
 	}
 
 	/** Letters, digits and underscores only. */
@@ -373,6 +383,10 @@ final class BytecodeStreamWriter {
 		}
 		if (c.last() && c.jumps().isEmpty() && !streams.crossings.containsKey(c.at())) {
 			sb.append("; end");
+		}
+		NoteBytes.Note note = noteOf(c);
+		if (note != null) {
+			sb.append("; ").append(note.text());
 		}
 		OpcodeMeaning m = c.opcode() == null ? null : meaningOf(c.opcode());
 		if (m != null) {

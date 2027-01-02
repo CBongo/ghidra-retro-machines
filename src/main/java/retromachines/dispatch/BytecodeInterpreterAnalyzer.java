@@ -150,6 +150,8 @@ public class BytecodeInterpreterAnalyzer extends AbstractAnalyzer {
 					System.out.println("INTERP-REGS " + i.jump() + " " + i.table() + " " +
 						MachineRegisters.of(meanings));
 					trace(i, streams, writer);
+					System.out.println("INTERP-NOTES " + i.jump() + " " + i.table() + " " +
+						(meanings.notes() == null ? "-" : meanings.notes().describe()));
 					calls.trace();
 					i.opcodes().forEach(o -> traceMeaning(i, o, writer.meaningOf(o), names));
 				}

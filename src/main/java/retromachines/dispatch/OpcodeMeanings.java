@@ -85,9 +85,10 @@ final class OpcodeMeanings {
 	 * @param words the cells that hold a word, by their low byte
 	 * @param stack the cell of the interpreter's own stack pointer, or null
 	 * @param savedIndex the cells that hold the index register while a handler uses it
+	 * @param notes what the bytes are that do not go through the table, if they are notes; or null
 	 */
 	record Result(SortedMap<Integer, OpcodeMeaning> opcodes, Set<Integer> words,
-			Formula stack, Set<Integer> savedIndex) {}
+			Formula stack, Set<Integer> savedIndex, NoteBytes notes) {}
 
 	// the results hold addresses, and so the program's address factory, but not the program
 	private static final Map<Program, Map<List<Object>, Result>> CACHE = new WeakHashMap<>();
@@ -291,7 +292,7 @@ final class OpcodeMeanings {
 		OpcodeMeanings m = new OpcodeMeanings(program, interpreter);
 		SortedMap<Integer, OpcodeMeaning> out = new TreeMap<>();
 		if (!m.runner.usable()) {
-			return new Result(out, Set.of(), null, Set.of());
+			return new Result(out, Set.of(), null, Set.of(), null);
 		}
 		for (BytecodeOpcode o : interpreter.opcodes()) {
 			monitor.checkCancelled();
@@ -322,7 +323,8 @@ final class OpcodeMeanings {
 		});
 		Set<Integer> wordCells = new TreeSet<>();
 		m.words.stream().filter(Place::cell).forEach(p -> wordCells.add(p.offset()));
-		return new Result(out, wordCells, m.stack, m.runner.indexCells());
+		return new Result(out, wordCells, m.stack, m.runner.indexCells(),
+			NoteBytes.find(m.runner, monitor));
 	}
 
 	// ---------------------------------------------------------------- one opcode

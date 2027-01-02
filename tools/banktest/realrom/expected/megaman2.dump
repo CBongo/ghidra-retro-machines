@@ -128,257 +128,257 @@ REALROM sample.opcode 887a opcode 06 dotted_note of music: probably 2 bytes; ope
 REALROM sample.opcode 888d opcode 07 set_vs0d_vs0f of music: 3 bytes; operands +1 vs0d (byte), +2 vs0f (byte) does: byte[$ec + 0xd] = vs0d; byte[$ec + 0xe] = 0 if (vs0d & 0x7f) != 0; byte[$ec + 0xf] = (vs0d & 0x7f) == 0 ? vs0f : ((vs0d & 0x80) == 0 ? (vs0f & 0xf0) : (vs0f | 0xf)) (grm-m36q.1)
 REALROM sample.opcode 88c7 opcode 08 set_vs06_vs14 of music: probably 2 bytes; operands +1 value (byte) does: clear bits 0-4 of byte[$ec + 6], then byte[$ec + 6] |= value; byte[$ec + 0x14] = byte[$57c + ((value << 2) & 0xff)] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + ((value << 2) & 0xff) + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + ((value << 2) & 0xff) + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + ((value << 2) & 0xff) + 3] if ($ef & 1) == 0 (grm-m36q.1)
 REALROM sample.opcode 8917 opcode 09 halt of music: reads 1 byte; load pointer does: clear bits 0-3 of $e0; end the stream; return to the interpreter's caller not worked out: writes memory at an address not worked out; changes $4015 in a way not worked out (grm-m36q.1)
-REALROM hash.bytecode 9329 00dfb4c11de75c5096eb87fcc0d2d9c94d378c34c31cd02bd67d7db70c44b958
+REALROM hash.bytecode 9329 eb8163d2e47ea3a60c39fa3ace03d28698635bf6f9d249bfb46abeaed94ba197
 REALROM sample.bytecode 8ae1 tempo[2] tempo tempo=06; byte[$ec + 4] = 6
 REALROM sample.bytecode 8ae3 volume_envelope[2] volume_envelope volume=3d; byte[$ec + 0xc] = $ee == 2 ? 0x3d : (0x3d | (byte[$ec + 0xc] & 0xc0))
 REALROM sample.bytecode 8ae5 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=86 vs0f=10; byte[$ec + 0xd] = 0x86; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8ae8 octave_transpose[2] octave_transpose note_base=17; word[$ec + 7] = 0x89b3
 REALROM sample.bytecode 8aea duty_cycle[2] duty_cycle duty=00; clear bits 6-7 of byte[$ec + 0xc]
-REALROM sample.bytecode 8aec note[1] note a5
-REALROM sample.bytecode 8aed note[1] note 68
-REALROM sample.bytecode 8aee note[1] note 60
-REALROM sample.bytecode 8aef note[1] note 6c
-REALROM sample.bytecode 8af0 note[1] note 60
+REALROM sample.bytecode 8aec note[1] note a5; pitch 05, duration 10
+REALROM sample.bytecode 8aed note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8aee note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8aef note[1] note 6c; pitch 0c, duration 04
+REALROM sample.bytecode 8af0 note[1] note 60; rest, duration 04
 REALROM sample.bytecode 8af1 dotted_note[2] dotted_note note=8f
 REALROM sample.bytecode 8af3 dotted_note[2] dotted_note note=8e
-REALROM sample.bytecode 8af5 note[1] note 8a
+REALROM sample.bytecode 8af5 note[1] note 8a; pitch 0a, duration 08
 REALROM sample.bytecode 8af6 dotted_note[2] dotted_note note=8d
 REALROM sample.bytecode 8af8 dotted_note[2] dotted_note note=8c
-REALROM sample.bytecode 8afa note[1] note 88
-REALROM sample.bytecode 8afb note[1] note 6a
-REALROM sample.bytecode 8afc note[1] note 60
-REALROM sample.bytecode 8afd note[1] note 68
-REALROM sample.bytecode 8afe note[1] note 60
-REALROM sample.bytecode 8aff note[1] note 65
-REALROM sample.bytecode 8b00 note[1] note 63
-REALROM sample.bytecode 8b01 note[1] note 60
-REALROM sample.bytecode 8b02 note[1] note 65
-REALROM sample.bytecode 8b03 note[1] note 80
-REALROM sample.bytecode 8b04 note[1] note 73
-REALROM sample.bytecode 8b05 note[1] note 73
-REALROM sample.bytecode 8b06 note[1] note 73
-REALROM sample.bytecode 8b07 note[1] note 74
-REALROM sample.bytecode 8b08 note[1] note 80
-REALROM sample.bytecode 8b09 note[1] note 73
-REALROM sample.bytecode 8b0a note[1] note 73
-REALROM sample.bytecode 8b0b note[1] note 73
-REALROM sample.bytecode 8b0c note[1] note 74
+REALROM sample.bytecode 8afa note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8afb note[1] note 6a; pitch 0a, duration 04
+REALROM sample.bytecode 8afc note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8afd note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8afe note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8aff note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8b00 note[1] note 63; pitch 03, duration 04
+REALROM sample.bytecode 8b01 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b02 note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8b03 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b04 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b05 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b06 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b07 note[1] note 74; pitch 14, duration 04
+REALROM sample.bytecode 8b08 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b09 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b0a note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b0b note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b0c note[1] note 74; pitch 14, duration 04
 REALROM sample.bytecode 8b0d dotted_note[2] dotted_note note=a0
-REALROM sample.bytecode 8b0f note[1] note 73
-REALROM sample.bytecode 8b10 note[1] note 73
-REALROM sample.bytecode 8b11 note[1] note 73
-REALROM sample.bytecode 8b12 note[1] note 74
-REALROM sample.bytecode 8b13 note[1] note 60
-REALROM sample.bytecode 8b14 note[1] note 78
-REALROM sample.bytecode 8b15 note[1] note 60
-REALROM sample.bytecode 8b16 note[1] note 78
-REALROM sample.bytecode 8b17 note[1] note 76
-REALROM sample.bytecode 8b18 note[1] note 60
-REALROM sample.bytecode 8b19 note[1] note 74
-REALROM sample.bytecode 8b1a note[1] note 60
-REALROM sample.bytecode 8b1b note[1] note 93
+REALROM sample.bytecode 8b0f note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b10 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b11 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b12 note[1] note 74; pitch 14, duration 04
+REALROM sample.bytecode 8b13 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b14 note[1] note 78; pitch 18, duration 04
+REALROM sample.bytecode 8b15 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b16 note[1] note 78; pitch 18, duration 04
+REALROM sample.bytecode 8b17 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b18 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b19 note[1] note 74; pitch 14, duration 04
+REALROM sample.bytecode 8b1a note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b1b note[1] note 93; pitch 13, duration 08
 REALROM sample.bytecode 8b1c repeat[4] repeat count=02 target=W8000_B12::8aea; repeat, 3 times
-REALROM sample.bytecode 8b20 note[1] note a5
-REALROM sample.bytecode 8b21 note[1] note 68
-REALROM sample.bytecode 8b22 note[1] note 60
-REALROM sample.bytecode 8b23 note[1] note 6c
-REALROM sample.bytecode 8b24 note[1] note 60
+REALROM sample.bytecode 8b20 note[1] note a5; pitch 05, duration 10
+REALROM sample.bytecode 8b21 note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8b22 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b23 note[1] note 6c; pitch 0c, duration 04
+REALROM sample.bytecode 8b24 note[1] note 60; rest, duration 04
 REALROM sample.bytecode 8b25 dotted_note[2] dotted_note note=8f
 REALROM sample.bytecode 8b27 dotted_note[2] dotted_note note=8e
-REALROM sample.bytecode 8b29 note[1] note 8a
+REALROM sample.bytecode 8b29 note[1] note 8a; pitch 0a, duration 08
 REALROM sample.bytecode 8b2a dotted_note[2] dotted_note note=8d
 REALROM sample.bytecode 8b2c dotted_note[2] dotted_note note=8c
-REALROM sample.bytecode 8b2e note[1] note 88
-REALROM sample.bytecode 8b2f note[1] note 6a
-REALROM sample.bytecode 8b30 note[1] note 60
-REALROM sample.bytecode 8b31 note[1] note 68
-REALROM sample.bytecode 8b32 note[1] note 60
-REALROM sample.bytecode 8b33 note[1] note 65
-REALROM sample.bytecode 8b34 note[1] note 63
-REALROM sample.bytecode 8b35 note[1] note 60
-REALROM sample.bytecode 8b36 note[1] note 65
-REALROM sample.bytecode 8b37 note[1] note 80
-REALROM sample.bytecode 8b38 note[1] note 73
-REALROM sample.bytecode 8b39 note[1] note 73
-REALROM sample.bytecode 8b3a note[1] note 73
-REALROM sample.bytecode 8b3b note[1] note 74
+REALROM sample.bytecode 8b2e note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b2f note[1] note 6a; pitch 0a, duration 04
+REALROM sample.bytecode 8b30 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b31 note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8b32 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b33 note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8b34 note[1] note 63; pitch 03, duration 04
+REALROM sample.bytecode 8b35 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b36 note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8b37 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b38 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b39 note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b3a note[1] note 73; pitch 13, duration 04
+REALROM sample.bytecode 8b3b note[1] note 74; pitch 14, duration 04
 REALROM sample.bytecode 8b3c repeat[4] repeat count=01 target=W8000_B12::8b37; repeat, 2 times
-REALROM sample.bytecode 8b40 note[1] note a0
-REALROM sample.bytecode 8b41 note[1] note 76
-REALROM sample.bytecode 8b42 note[1] note 76
-REALROM sample.bytecode 8b43 note[1] note 60
-REALROM sample.bytecode 8b44 note[1] note 76
-REALROM sample.bytecode 8b45 note[1] note 60
-REALROM sample.bytecode 8b46 note[1] note 76
-REALROM sample.bytecode 8b47 note[1] note 60
-REALROM sample.bytecode 8b48 note[1] note 76
-REALROM sample.bytecode 8b49 note[1] note b8
-REALROM sample.bytecode 8b4a note[1] note a0
+REALROM sample.bytecode 8b40 note[1] note a0; rest, duration 10
+REALROM sample.bytecode 8b41 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b42 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b43 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b44 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b45 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b46 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b47 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8b48 note[1] note 76; pitch 16, duration 04
+REALROM sample.bytecode 8b49 note[1] note b8; pitch 18, duration 10
+REALROM sample.bytecode 8b4a note[1] note a0; rest, duration 10
 REALROM sample.bytecode 8b4b octave_transpose[2] octave_transpose note_base=23; word[$ec + 7] = 0x89cb
 REALROM sample.bytecode 8b4d duty_cycle[2] duty_cycle duty=40; bits 6-7 of byte[$ec + 0xc] = 1
 REALROM sample.bytecode 8b4f volume_envelope[2] volume_envelope volume=3d; byte[$ec + 0xc] = $ee == 2 ? 0x3d : (0x3d | (byte[$ec + 0xc] & 0xc0))
 REALROM sample.bytecode 8b51 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=92 vs0f=10; byte[$ec + 0xd] = 0x92; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
-REALROM sample.bytecode 8b54 note[1] note 80
-REALROM sample.bytecode 8b55 note[1] note 85
-REALROM sample.bytecode 8b56 note[1] note 8c
-REALROM sample.bytecode 8b57 note[1] note 8a
-REALROM sample.bytecode 8b58 note[1] note ac
-REALROM sample.bytecode 8b59 note[1] note 8a
-REALROM sample.bytecode 8b5a note[1] note 88
-REALROM sample.bytecode 8b5b note[1] note 8a
-REALROM sample.bytecode 8b5c note[1] note 8c
-REALROM sample.bytecode 8b5d note[1] note 80
+REALROM sample.bytecode 8b54 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b55 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8b56 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8b57 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b58 note[1] note ac; pitch 0c, duration 10
+REALROM sample.bytecode 8b59 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b5a note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b5b note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b5c note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8b5d note[1] note 80; rest, duration 08
 REALROM sample.bytecode 8b5e tie[2] tie 21 a5
 REALROM sample.bytecode 8b60 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b62 note[1] note a5
+REALROM sample.bytecode 8b62 note[1] note a5; pitch 05, duration 10
 REALROM sample.bytecode 8b63 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b65 note[1] note 88
-REALROM sample.bytecode 8b66 note[1] note 87
-REALROM sample.bytecode 8b67 note[1] note 80
-REALROM sample.bytecode 8b68 note[1] note 87
-REALROM sample.bytecode 8b69 note[1] note 80
-REALROM sample.bytecode 8b6a note[1] note 87
-REALROM sample.bytecode 8b6b note[1] note 85
-REALROM sample.bytecode 8b6c note[1] note 83
+REALROM sample.bytecode 8b65 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b66 note[1] note 87; pitch 07, duration 08
+REALROM sample.bytecode 8b67 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b68 note[1] note 87; pitch 07, duration 08
+REALROM sample.bytecode 8b69 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b6a note[1] note 87; pitch 07, duration 08
+REALROM sample.bytecode 8b6b note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8b6c note[1] note 83; pitch 03, duration 08
 REALROM sample.bytecode 8b6d tie[2] tie 21 85
-REALROM sample.bytecode 8b6f note[1] note c5
-REALROM sample.bytecode 8b70 note[1] note 80
-REALROM sample.bytecode 8b71 note[1] note 85
-REALROM sample.bytecode 8b72 note[1] note 88
-REALROM sample.bytecode 8b73 note[1] note 8a
-REALROM sample.bytecode 8b74 note[1] note 80
-REALROM sample.bytecode 8b75 note[1] note 85
-REALROM sample.bytecode 8b76 note[1] note 8c
-REALROM sample.bytecode 8b77 note[1] note 8a
-REALROM sample.bytecode 8b78 note[1] note ac
-REALROM sample.bytecode 8b79 note[1] note 8a
-REALROM sample.bytecode 8b7a note[1] note 88
-REALROM sample.bytecode 8b7b note[1] note 8a
-REALROM sample.bytecode 8b7c note[1] note 8c
-REALROM sample.bytecode 8b7d note[1] note 80
+REALROM sample.bytecode 8b6f note[1] note c5; pitch 05, duration 20
+REALROM sample.bytecode 8b70 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b71 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8b72 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b73 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b74 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b75 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8b76 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8b77 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b78 note[1] note ac; pitch 0c, duration 10
+REALROM sample.bytecode 8b79 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b7a note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b7b note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b7c note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8b7d note[1] note 80; rest, duration 08
 REALROM sample.bytecode 8b7e tie[2] tie 21 a5
 REALROM sample.bytecode 8b80 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b82 note[1] note a5
+REALROM sample.bytecode 8b82 note[1] note a5; pitch 05, duration 10
 REALROM sample.bytecode 8b83 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b85 note[1] note 88
-REALROM sample.bytecode 8b86 note[1] note 87
-REALROM sample.bytecode 8b87 note[1] note 80
-REALROM sample.bytecode 8b88 note[1] note 87
-REALROM sample.bytecode 8b89 note[1] note 80
-REALROM sample.bytecode 8b8a note[1] note 88
-REALROM sample.bytecode 8b8b note[1] note 8a
-REALROM sample.bytecode 8b8c note[1] note 87
+REALROM sample.bytecode 8b85 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b86 note[1] note 87; pitch 07, duration 08
+REALROM sample.bytecode 8b87 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b88 note[1] note 87; pitch 07, duration 08
+REALROM sample.bytecode 8b89 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b8a note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b8b note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8b8c note[1] note 87; pitch 07, duration 08
 REALROM sample.bytecode 8b8d tie[2] tie 21 85
 REALROM sample.bytecode 8b8f tie[2] tie 21 a5
 REALROM sample.bytecode 8b91 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b93 note[1] note a5
+REALROM sample.bytecode 8b93 note[1] note a5; pitch 05, duration 10
 REALROM sample.bytecode 8b94 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8b96 note[1] note 80
-REALROM sample.bytecode 8b97 note[1] note 85
-REALROM sample.bytecode 8b98 note[1] note 88
-REALROM sample.bytecode 8b99 note[1] note 8c
+REALROM sample.bytecode 8b96 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8b97 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8b98 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8b99 note[1] note 8c; pitch 0c, duration 08
 REALROM sample.bytecode 8b9a duty_cycle[2] duty_cycle duty=c0; set bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8b9c set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=a2 vs0f=10; byte[$ec + 0xd] = 0xa2; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8b9f tie[2] tie 21 cf
 REALROM sample.bytecode 8ba1 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8ba3 note[1] note cf
+REALROM sample.bytecode 8ba3 note[1] note cf; pitch 0f, duration 20
 REALROM sample.bytecode 8ba4 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8ba6 tie[2] tie 21 ae
 REALROM sample.bytecode 8ba8 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8baa note[1] note ae
+REALROM sample.bytecode 8baa note[1] note ae; pitch 0e, duration 10
 REALROM sample.bytecode 8bab set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bad tie[2] tie 21 ad
 REALROM sample.bytecode 8baf set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8bb1 note[1] note ad
+REALROM sample.bytecode 8bb1 note[1] note ad; pitch 0d, duration 10
 REALROM sample.bytecode 8bb2 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bb4 duty_cycle[2] duty_cycle duty=80; bits 6-7 of byte[$ec + 0xc] = 2
-REALROM sample.bytecode 8bb6 note[1] note 88
+REALROM sample.bytecode 8bb6 note[1] note 88; pitch 08, duration 08
 REALROM sample.bytecode 8bb7 dotted_note[2] dotted_note note=a5
-REALROM sample.bytecode 8bb9 note[1] note 80
-REALROM sample.bytecode 8bba note[1] note 85
-REALROM sample.bytecode 8bbb note[1] note 88
-REALROM sample.bytecode 8bbc note[1] note 8a
-REALROM sample.bytecode 8bbd note[1] note 8b
-REALROM sample.bytecode 8bbe note[1] note 8c
-REALROM sample.bytecode 8bbf note[1] note 8b
-REALROM sample.bytecode 8bc0 note[1] note 8c
-REALROM sample.bytecode 8bc1 note[1] note 8a
-REALROM sample.bytecode 8bc2 note[1] note 88
-REALROM sample.bytecode 8bc3 note[1] note 85
-REALROM sample.bytecode 8bc4 note[1] note 83
+REALROM sample.bytecode 8bb9 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8bba note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8bbb note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8bbc note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8bbd note[1] note 8b; pitch 0b, duration 08
+REALROM sample.bytecode 8bbe note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8bbf note[1] note 8b; pitch 0b, duration 08
+REALROM sample.bytecode 8bc0 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8bc1 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8bc2 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8bc3 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8bc4 note[1] note 83; pitch 03, duration 08
 REALROM sample.bytecode 8bc5 duty_cycle[2] duty_cycle duty=c0; set bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8bc7 tie[2] tie 21 cf
 REALROM sample.bytecode 8bc9 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8bcb note[1] note cf
+REALROM sample.bytecode 8bcb note[1] note cf; pitch 0f, duration 20
 REALROM sample.bytecode 8bcc set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bce tie[2] tie 21 ae
 REALROM sample.bytecode 8bd0 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8bd2 note[1] note ae
+REALROM sample.bytecode 8bd2 note[1] note ae; pitch 0e, duration 10
 REALROM sample.bytecode 8bd3 set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bd5 tie[2] tie 21 ad
 REALROM sample.bytecode 8bd7 set_vs06_vs14[2] set_vs06_vs14 value=01; bits 0-4 of byte[$ec + 6] = 1; byte[$ec + 0x14] = byte[$57c + 4] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 4 + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 4 + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 4 + 3] if ($ef & 1) == 0
-REALROM sample.bytecode 8bd9 note[1] note ad
+REALROM sample.bytecode 8bd9 note[1] note ad; pitch 0d, duration 10
 REALROM sample.bytecode 8bda set_vs06_vs14[2] set_vs06_vs14 value=00; clear bits 0-4 of byte[$ec + 6]; byte[$ec + 0x14] = byte[$57c] if ($ef & 1) == 0; byte[$ec + 0x15] = byte[$57c + 1] if ($ef & 1) == 0; byte[$ec + 0x16] = byte[$57c + 2] if ($ef & 1) == 0; byte[$ec + 0x17] = byte[$57c + 3] if ($ef & 1) == 0
 REALROM sample.bytecode 8bdc duty_cycle[2] duty_cycle duty=80; bits 6-7 of byte[$ec + 0xc] = 2
-REALROM sample.bytecode 8bde note[1] note 88
+REALROM sample.bytecode 8bde note[1] note 88; pitch 08, duration 08
 REALROM sample.bytecode 8bdf dotted_note[2] dotted_note note=a5
-REALROM sample.bytecode 8be1 note[1] note 80
-REALROM sample.bytecode 8be2 note[1] note 85
-REALROM sample.bytecode 8be3 note[1] note 88
-REALROM sample.bytecode 8be4 note[1] note 8a
-REALROM sample.bytecode 8be5 note[1] note 91
-REALROM sample.bytecode 8be6 note[1] note 8c
-REALROM sample.bytecode 8be7 note[1] note 8c
-REALROM sample.bytecode 8be8 note[1] note 8c
-REALROM sample.bytecode 8be9 note[1] note 90
-REALROM sample.bytecode 8bea note[1] note 93
-REALROM sample.bytecode 8beb note[1] note 96
-REALROM sample.bytecode 8bec note[1] note 98
+REALROM sample.bytecode 8be1 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8be2 note[1] note 85; pitch 05, duration 08
+REALROM sample.bytecode 8be3 note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8be4 note[1] note 8a; pitch 0a, duration 08
+REALROM sample.bytecode 8be5 note[1] note 91; pitch 11, duration 08
+REALROM sample.bytecode 8be6 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8be7 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8be8 note[1] note 8c; pitch 0c, duration 08
+REALROM sample.bytecode 8be9 note[1] note 90; pitch 10, duration 08
+REALROM sample.bytecode 8bea note[1] note 93; pitch 13, duration 08
+REALROM sample.bytecode 8beb note[1] note 96; pitch 16, duration 08
+REALROM sample.bytecode 8bec note[1] note 98; pitch 18, duration 08
 REALROM sample.bytecode 8bed repeat[4] repeat count=00 target=W8000_B12::8b4d; repeat, for ever
 REALROM sample.bytecode 8bf1 tempo[2] tempo tempo=06; byte[$ec + 4] = 6
 REALROM sample.bytecode 8bf3 duty_cycle[2] duty_cycle duty=00; clear bits 6-7 of byte[$ec + 0xc]
 REALROM sample.bytecode 8bf5 octave_transpose[2] octave_transpose note_base=17; word[$ec + 7] = 0x89b3
 REALROM sample.bytecode 8bf7 set_vs0d_vs0f[3] set_vs0d_vs0f vs0d=e0 vs0f=10; byte[$ec + 0xd] = 0xe0; byte[$ec + 0xe] = 0; byte[$ec + 0xf] = 0x1f
 REALROM sample.bytecode 8bfa volume_envelope[2] volume_envelope volume=38; byte[$ec + 0xc] = $ee == 2 ? 0x38 : (0x38 | (byte[$ec + 0xc] & 0xc0))
-REALROM sample.bytecode 8bfc note[1] note 80
-REALROM sample.bytecode 8bfd note[1] note a5
-REALROM sample.bytecode 8bfe note[1] note 68
-REALROM sample.bytecode 8bff note[1] note 60
-REALROM sample.bytecode 8c00 note[1] note 6c
-REALROM sample.bytecode 8c01 note[1] note 60
+REALROM sample.bytecode 8bfc note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8bfd note[1] note a5; pitch 05, duration 10
+REALROM sample.bytecode 8bfe note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8bff note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c00 note[1] note 6c; pitch 0c, duration 04
+REALROM sample.bytecode 8c01 note[1] note 60; rest, duration 04
 REALROM sample.bytecode 8c02 dotted_note[2] dotted_note note=8f
 REALROM sample.bytecode 8c04 dotted_note[2] dotted_note note=8e
-REALROM sample.bytecode 8c06 note[1] note 8a
+REALROM sample.bytecode 8c06 note[1] note 8a; pitch 0a, duration 08
 REALROM sample.bytecode 8c07 dotted_note[2] dotted_note note=8d
 REALROM sample.bytecode 8c09 dotted_note[2] dotted_note note=8c
-REALROM sample.bytecode 8c0b note[1] note 88
-REALROM sample.bytecode 8c0c note[1] note 6a
-REALROM sample.bytecode 8c0d note[1] note 60
-REALROM sample.bytecode 8c0e note[1] note 68
-REALROM sample.bytecode 8c0f note[1] note 60
-REALROM sample.bytecode 8c10 note[1] note 65
-REALROM sample.bytecode 8c11 note[1] note 63
-REALROM sample.bytecode 8c12 note[1] note 60
-REALROM sample.bytecode 8c13 note[1] note 65
-REALROM sample.bytecode 8c14 note[1] note 6f
-REALROM sample.bytecode 8c15 note[1] note 6f
-REALROM sample.bytecode 8c16 note[1] note 6f
-REALROM sample.bytecode 8c17 note[1] note 71
-REALROM sample.bytecode 8c18 note[1] note 80
-REALROM sample.bytecode 8c19 note[1] note 6f
-REALROM sample.bytecode 8c1a note[1] note 6f
-REALROM sample.bytecode 8c1b note[1] note 6f
-REALROM sample.bytecode 8c1c note[1] note 71
-REALROM sample.bytecode 8c1d note[1] note a0
-REALROM sample.bytecode 8c1e note[1] note 80
-REALROM sample.bytecode 8c1f note[1] note 6f
-REALROM sample.bytecode 8c20 note[1] note 6f
-REALROM sample.bytecode 8c21 note[1] note 6f
-REALROM sample.bytecode 8c22 note[1] note 71
-REALROM sample.bytecode 8c23 note[1] note 60
-REALROM sample.bytecode 8c24 note[1] note 74
-REALROM sample.bytecode 8c25 note[1] note 60
-REALROM sample.bytecode 8c26 note[1] note 74
+REALROM sample.bytecode 8c0b note[1] note 88; pitch 08, duration 08
+REALROM sample.bytecode 8c0c note[1] note 6a; pitch 0a, duration 04
+REALROM sample.bytecode 8c0d note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c0e note[1] note 68; pitch 08, duration 04
+REALROM sample.bytecode 8c0f note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c10 note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8c11 note[1] note 63; pitch 03, duration 04
+REALROM sample.bytecode 8c12 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c13 note[1] note 65; pitch 05, duration 04
+REALROM sample.bytecode 8c14 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c15 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c16 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c17 note[1] note 71; pitch 11, duration 04
+REALROM sample.bytecode 8c18 note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8c19 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c1a note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c1b note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c1c note[1] note 71; pitch 11, duration 04
+REALROM sample.bytecode 8c1d note[1] note a0; rest, duration 10
+REALROM sample.bytecode 8c1e note[1] note 80; rest, duration 08
+REALROM sample.bytecode 8c1f note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c20 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c21 note[1] note 6f; pitch 0f, duration 04
+REALROM sample.bytecode 8c22 note[1] note 71; pitch 11, duration 04
+REALROM sample.bytecode 8c23 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c24 note[1] note 74; pitch 14, duration 04
+REALROM sample.bytecode 8c25 note[1] note 60; rest, duration 04
+REALROM sample.bytecode 8c26 note[1] note 74; pitch 14, duration 04
 REALROM sample.bytecode.truncated 250 of 9329
 REALROM sample.ref 8000 -> W8000_B11::a451 UNCONDITIONAL_JUMP primary=true
 REALROM sample.ref 8000 -> W8000_B12::8235 UNCONDITIONAL_JUMP primary=true

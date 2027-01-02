@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -161,6 +162,8 @@ final class HandlerRuns implements Nmos6502.Bus {
 		private Set<Integer> position = Set.of();
 		/** Which way each branch went the first time. */
 		final Map<Integer, Boolean> branches = new HashMap<>();
+		/** The address that each instruction read data from the first time. */
+		final Map<Integer, Integer> readAt = new TreeMap<>();
 
 		private Run(int seed) {
 			this.seed = seed;
@@ -611,6 +614,48 @@ final class HandlerRuns implements Nmos6502.Bus {
 		return all;
 	}
 
+	/** {@return the bytes that the dispatch deals with itself: they come to no handler} */
+	List<Integer> directBytes() {
+		List<Integer> out = new ArrayList<>();
+		for (int b = 0; b < 256; b++) {
+			if (handlers[b] < 0) {
+				out.add(b);
+			}
+		}
+		return out;
+	}
+
+	/** Gets ready for {@link #direct}: finds the pointers that the code for {@code bytes} uses. */
+	void learnDirect(List<Integer> bytes) {
+		numbers.clear();
+		own.clear();
+		fixedJumps.clear();
+		pointers.clear();
+		pointers.addAll(blocks);
+		learning = true;
+		for (int pass = 0; pass < 2; pass++) {
+			Map<Integer, Set<Integer>> jumps = new HashMap<>();
+			for (int seed = 0; seed < 4 * PROBES; seed++) {
+				run(seed, bytes, jumps);
+			}
+			jumps.forEach((pc, to) -> {
+				if (to.size() == 1) {
+					fixedJumps.add(pc);
+				}
+			});
+		}
+		learning = false;
+		numbers.clear();
+	}
+
+	/**
+	 * Runs the dispatch on a byte that comes to no handler. Runs with the same {@code seed} differ
+	 * in that byte only.
+	 */
+	Run direct(int b, int seed) {
+		return run(seed, List.of(b), new HashMap<>());
+	}
+
 	/**
 	 * Runs the handler with every value of every byte it has read.
 	 *
@@ -887,12 +932,14 @@ final class HandlerRuns implements Nmos6502.Bus {
 		Run r = prepare(seed, bytes);
 		int handler = handlers[r.stream[0]];
 		boolean inside = false;
+		boolean loaded = false;
 		Deque<int[]> calls = new ArrayDeque<>();
 		r.end = End.LONG;
 		recording = true;
 		for (int n = 0; n < MAX_STEPS; n++) {
 			int pc = cpu.pc();
-			inside |= n > 0 && pc == handler;
+			inside |= handler < 0 ? loaded : n > 0 && pc == handler;
+			loaded |= loads.contains(pc);
 			if (inside) {
 				covered.add(pc);
 				if (cpu.s() == STACK_TOP && (sites.contains(pc) || heads.contains(pc))) {
@@ -1131,6 +1178,18 @@ final class HandlerRuns implements Nmos6502.Bus {
 
 	// ---------------------------------------------------------------- memory
 
+	/** {@return the loaded byte at {@code addr}, or -1 when there is none that cannot change} */
+	int loadedByte(int addr) {
+		return romByte(addr & 0xffff);
+	}
+
+	/** {@return the same for a word, low byte first} */
+	int loadedWord(int addr) {
+		int low = loadedByte(addr);
+		int high = loadedByte(addr + 1);
+		return low < 0 || high < 0 ? -1 : low | high << 8;
+	}
+
 	/** {@return whether the program loads a byte at {@code addr} that cannot change} */
 	boolean isLoaded(int addr) {
 		return romByte(addr) >= 0;
@@ -1317,6 +1376,10 @@ final class HandlerRuns implements Nmos6502.Bus {
 		int at = register(addr);
 		lastRead = at;
 		note(at, false);
+		if (recording && !stacking && !position.contains(at) &&
+			(at < run.at || at >= run.at + STREAM)) {
+			run.readAt.putIfAbsent(codeAt, at);
+		}
 		return peek(at);
 	}
 
